@@ -54,6 +54,18 @@ function accessorOf(profile: TargetProfile, path: readonly string[], rule: NameR
   return Object.freeze({ name, path: Object.freeze(profile.joiner === " " ? segments : [name]), rule, pinned });
 }
 
+/** Every node of a resource tree: the root first, then depth first with parents before their children, the order the plan built them. */
+export function resourceNodes(root: ResourceNode): ResourceNode[] {
+  const out: ResourceNode[] = [];
+  const pending: ResourceNode[] = [root];
+  while (pending.length) {
+    const node = pending.shift()!;
+    out.push(node);
+    pending.unshift(...node.children);
+  }
+  return out;
+}
+
 /** The flat accessors that a nested chain replaced, keyed by the flat identifier of the node that now holds all their operations. */
 function flatOverlay(plan: CanonicalPlan, byId: ReadonlyMap<string, NameNode>, topLevel: ReadonlySet<string>): Map<string, string[][]> {
   if (plan.style.nesting !== "nested") return new Map();

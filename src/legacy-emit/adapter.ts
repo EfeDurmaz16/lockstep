@@ -35,11 +35,12 @@ import { sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
 import { IDEMPOTENCY_HEADER, type Operation } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
-import type { ClientModel, ExampleValues, OperationContract, PageStrategy, ResourceNode, TargetSymbol, WireField } from "../client/model.js";
+import type { ClientModel, ExampleValues, OperationContract, PageStrategy, TargetSymbol, WireField } from "../client/model.js";
 import { childAccessor, namespaceOf, type MemberTarget } from "../client/names/collisions.js";
 import { rawMethodIds, rawPagerIds, rawPathParamNames, resourceClassNames, type RawPagers, type ResourceClassNames } from "../client/names/legacy.js";
 import { flatIdent } from "../client/names/solve.js";
 import { legacyResources } from "../client/plan.js";
+import { resourceNodes } from "../client/resources.js";
 import type { TargetId } from "../client/targets/registry.js";
 import type {
   PythonSemanticFieldPlan,
@@ -328,17 +329,6 @@ function pythonInputs(contract: OperationContract, node: OperationNode, index: G
   return Object.freeze({ path: Object.freeze(path), ...(body ? { body } : {}), query: inLocation("query"), headers: inLocation("header"), cookies: inLocation("cookie") });
 }
 
-/** Resource tree nodes in the order the plan made them: depth first, parents before children. */
-function treeNodes(root: ResourceNode): ResourceNode[] {
-  const out: ResourceNode[] = [];
-  const gatherNodes = (node: ResourceNode): void => {
-    if (node.path.length) out.push(node);
-    node.children.forEach(gatherNodes);
-  };
-  gatherNodes(root);
-  return out;
-}
-
 function classOf(classes: ReadonlyMap<string, ResourceClassNames>, name: string, kind: "sync" | "async"): string {
   const found = classes.get(name);
   if (kind === "async") return found?.async ?? "AsyncApiResource";
@@ -358,7 +348,7 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph): Surface
   const keys = [...model.operations.keys()];
   const tsResources = [...new Set(keys.map((key) => adapterMember(model, key, "ts").namespace))];
   const pyResources = [...new Set(keys.map((key) => adapterMember(model, key, "python").namespace))];
-  const nodes = treeNodes(model.resources);
+  const nodes = resourceNodes(model.resources).filter((node) => node.path.length > 0);
   const nested = nodes.some((node) => node.children.length > 0);
   const holderOnlyNamespaces = (target: MemberTarget, have: readonly string[]): string[] =>
     nested ? [...new Set(nodes.map((node) => namespaceOf(flatIdent(node.path), target)))].filter((name) => !have.includes(name)) : [];

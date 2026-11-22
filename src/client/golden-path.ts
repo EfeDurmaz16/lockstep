@@ -20,6 +20,7 @@
 import type { OperationKey } from "../match/key.js";
 import { isTypeRef } from "../graph/types.js";
 import type { OperationContract, ResourceNode, WireField } from "./model.js";
+import { resourceNodes } from "./resources.js";
 
 /** At most this many required body fields for a create to be a quickstart. */
 const CREATE_FIELD_LIMIT = 6;
@@ -75,13 +76,7 @@ function rankOf(contract: OperationContract, listed: ReadonlySet<string>): numbe
 }
 
 function operationCounts(tree: ResourceNode): Map<string, number> {
-  const out = new Map<string, number>();
-  const walk = (node: ResourceNode): void => {
-    out.set(node.path.join("."), node.operations.length);
-    for (const child of node.children) walk(child);
-  };
-  walk(tree);
-  return out;
+  return new Map(resourceNodes(tree).map((node) => [node.path.join("."), node.operations.length] as const));
 }
 
 export function goldenPath(operations: ReadonlyMap<OperationKey, OperationContract>, tree: ResourceNode): OperationKey[] {

@@ -19,6 +19,7 @@ import { join } from "node:path";
 import type { ClientModel, ResourceNode } from "../client/model.js";
 import { words } from "../client/names/words.js";
 import { planClient, type ClientConfig } from "../client/plan.js";
+import { resourceNodes } from "../client/resources.js";
 import { TARGETS, type TargetId } from "../client/targets/registry.js";
 import { namespaceUnitKey, operationRouteUnitKey, operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor, type UnitKey } from "../client/units.js";
 import { CanonicalHasher, contractDigest } from "../graph/hash.js";
@@ -252,18 +253,6 @@ function namespaceContract(node: ResourceNode): Digest {
   return new CanonicalHasher().update(["namespace", node.path, [...node.operations].sort()]).digest();
 }
 
-/** Every resource node below the root, parents before their children. */
-function namespacesOf(root: ResourceNode): ResourceNode[] {
-  const out: ResourceNode[] = [];
-  const pending: ResourceNode[] = [root];
-  while (pending.length) {
-    const node = pending.shift()!;
-    if (node.path.length) out.push(node);
-    pending.unshift(...node.children);
-  }
-  return out;
-}
-
 /** A unit's symbols: the model's spelling per target, else the earlier pin of a target the model names nothing for. */
 function symbolsOf(names: Partial<Record<TargetId, { name: string; path: readonly string[] }>>, before: LockUnitV2 | undefined): LockUnitV2["symbols"] {
   const out: LockUnitV2["symbols"] = {};
@@ -310,7 +299,7 @@ export function lockFrom(model: ClientModel, index: GraphIndex, previous?: LockV
     const digest = contractDigest(index, { type: type.id });
     units[key] = { kind: "type", key, contract: digest, symbols: symbolsOf(type.names, before), ...polishCarried(before, digest) };
   }
-  for (const node of namespacesOf(model.resources)) {
+  for (const node of resourceNodes(model.resources).filter((node) => node.path.length > 0)) {
     const key = namespaceUnitKey(node.path);
     const before = unitOfKind(previous, key, "namespace");
     const digest = namespaceContract(node);
