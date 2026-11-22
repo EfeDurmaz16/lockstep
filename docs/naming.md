@@ -1,11 +1,12 @@
 # Naming
 
 How an operation in your spec becomes `client.emails.send()` in TypeScript,
-`client.emails.send()` in Python and `emails send` on the CLI. One engine
-decides those names. It is deterministic: the same spec and the same
-`lockstep.yaml` give the same names. The Go module takes its service and method
-names from the TypeScript names; classic MCP tool names do not read the engine yet
-(see [Casing per surface](#casing-per-surface)).
+`client.emails.send()` in Python and `emails send` on the CLI. One planner
+decides those names for all six targets: TypeScript, Python, Go, the CLI, MCP
+and the docs anchors. Every emitter looks its names up there, and generation
+stops when an emitter writes a name the plan does not hold. It is
+deterministic: the same spec, the same `lockstep.yaml` and the same
+`lockstep.lock` give the same names.
 
 See what it decided, and why:
 
@@ -18,14 +19,15 @@ lockstep names --strict   # exit 1 if any emitted name is a fallback
 ```
 
 ```text
-orders.addItem    POST /v1/orders/{id}/items  id.verb
-    python orders.add_item  cli orders add-item  mcp orders_addItem  go Orders.AddItem
+orders.items.add   POST /v1/orders/{id}/items  id.verb
+    ts orders.items.add  python orders.items.add  go OrdersItems.Add  cli orders-items add  mcp harbor_orders_items_add  docs ordersItems.add
     why  resource: static path segments, in order
     why  method: operationId "addOrderItem" leads with the verb "add"
-    why  flat: orders is the resource; items joins the method
-    alt  orders.create  (crud: the author's verb is more specific than the inferred one)
-    alt  orders.items.add  (path: names.nesting is flat; set it to nested for this spelling)
+    alt  orders.items.create  (crud: the author's verb is more specific than the inferred one)
 ```
+
+`lockstep names --json` prints the same per operation: the key, the
+operationId, the canonical name, and the name and path on each target.
 
 ## The rules, in order of authority
 
@@ -35,6 +37,7 @@ orders.addItem    POST /v1/orders/{id}/items  id.verb
 | `config` | `names.operations` in `lockstep.yaml`. | `sendEmail: mail.deliver` |
 | `config.legacy` | The older `naming:` maps. Still honored. | `methods: { "GET /v1/customers/{id}": retrieve }` |
 | `extension` | `x-lockstep-name` on the operation in the spec. | `x-lockstep-name: emails.send` |
+| `owner-hint` | The names another generator's keys in the spec already give: `x-fern-sdk-group-name` with `x-fern-sdk-method-name`, or `x-speakeasy-group` with `x-speakeasy-name-override`. `hints: off` in `lockstep.yaml` stops reading them. A hint that cannot be a name is skipped, with an `info` row `hint.unusable`. | `x-speakeasy-group: emails` plus `x-speakeasy-name-override: send` is `emails.send` |
 | `graphql.field` | A GraphQL field is already a name. | `issues.issueCreate` |
 | `rpc.path` | A dotted route is the method name, casing and version included. | `/admin.users.setRegular` is `admin.users.setRegular` |
 | `id.scope` | `scope/phrase` operationIds, when the scope is not where the path starts. | `pulls/list-review-comments` is `pulls.listReviewComments` |
@@ -76,11 +79,11 @@ the route does not end in. On the benchmark APIs no name reaches them.
 
 ```yaml
 names:
-  nesting: nested   # default: flat
+  nesting: nested   # default for a new kit
   maxDepth: 4
 ```
 
-| | `flat` (default) | `nested` |
+| | `flat` | `nested` (default) |
 | --- | --- | --- |
 | `GET /inboxes/{id}/threads` | `inboxes.listThreads` | `inboxes.threads.list` |
 | `POST /inboxes/{id}/threads/{tid}/emails/{eid}/reply` | `inboxes.replyThreadEmail` | `inboxes.threads.emails.reply` |
@@ -98,11 +101,16 @@ its parent (`webhooks.rotateSigningSecret`); a plural leaf stays a resource
 even with one operation, because a collection grows and a name that has to
 move later is worse than a deep one now.
 
-In nested mode the TypeScript and Python SDKs expose the chain as accessors:
-`client.inboxes.threads.emails.reply(...)`. The flat property
-(`client.inboxesThreadsEmails`) is the same object and stays, because the
-CLI, the MCP module and the README examples still address resources by it.
-That is why nested is not the default yet.
+A new kit is nested. In nested mode the TypeScript and Python SDKs expose the
+chain as accessors: `client.inboxes.threads.emails.reply(...)`. The flat
+namespace property (`client.inboxesThreadsEmails`) is the same object and
+stays. The flat spelling the kit would have had (`client.inboxes.replyThreadEmail`)
+stays too, marked deprecated for one major: a deprecated method in TypeScript
+and Python, and a deprecated CLI command that names the new one.
+
+A kit that already has a `lockstep.lock` keeps the style its lock was written
+in. A lock whose names are all one resource deep keeps the kit flat, so an
+upgrade of Lockstep renames nothing. Set `names.nesting` to move such a kit.
 
 ## Overrides
 
@@ -154,13 +162,12 @@ that carries it, instead of leaving a name unchanged:
 | TypeScript | camelCase members. No word is reserved in member position, so `delete` and `import` stay. | `apiKeys.rotate` |
 | Python | snake_case. Keywords get the PEP 8 underscore: `import_`. | `api_keys.rotate` |
 | CLI | resource then verb in kebab-case. The TypeScript spelling (`apiKeys rotate`) runs the same command, so a script written against an older kit keeps working. A kebab word that would shadow another command is not used. | `api-keys rotate` |
-| MCP (classic tools) | resource and verb as the TypeScript SDK spells them, joined by an underscore. A tool name is a contract with every agent prompt that mentions it, and there is no alias mechanism, so it is not respelled. | `apiKeys_rotate` |
+| MCP (classic tools in `mcp.ts`) | resource and verb as the TypeScript SDK spells them, joined by an underscore. A tool name is a contract with every agent prompt that mentions it, and there is no alias mechanism, so it is not respelled. | `apiKeys_rotate` |
+| MCP server (`mcp-server.ts`) | the server name, the resource path and the verb in snake_case. | `acme_api_keys_rotate` |
 | Go | a service per resource and an exported method, both from the TypeScript names (`docs/limitations.md` lists the two exceptions). | `APIKeys.Rotate` |
 
-`lockstep names --json` also carries the engine's own spelling for MCP
-(`api_keys_rotate`) and Go (`APIKeys.Rotate`) under `proposed`. The MCP
-emitter does not consume it yet; Go matches it except where
-`docs/limitations.md` says otherwise.
+The lock pins one spelling per target for every operation, so a later
+collision or a change to these rules does not move a name a kit shipped.
 
 ## Benchmark
 
