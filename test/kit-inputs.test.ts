@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { planClient } from "../src/client/plan.js";
+import { contractDigest } from "../src/graph/hash.js";
 import { openApi } from "../src/graph/lower.js";
 import { inputsFingerprint, resolveInputs, type Invocation } from "../src/kit/inputs.js";
 import { formatRelease, RELEASE_FILE, RELEASE_SCHEMA } from "../src/kit/release.js";
@@ -106,6 +107,39 @@ describe("resolveInputs", () => {
     expect(reads.get(join(LOCK_V1, "openapi.yaml"))).toBe(1);
     expect(inputs.lockNotes[0]).toContain("no stored spec copy");
     expect(inputs.lockNotes[1]).toContain("lock format 1 migrated to format 2");
+  });
+
+  it("migrates on the graph the project's hints setting gives, so a unit's contract is the one generation reads", () => {
+    // Polar's slice carries x-speakeasy-pagination, which the graph reads as an owner hint unless `hints: off`.
+    const spec = readFileSync(resolve("test/fixtures/hints/polar-slice.json"), "utf8");
+    const key = "GET /v1/events/names" as const;
+    const v1Lock = JSON.stringify({
+      format: 1, polishVersion: "", modelId: "", promptHash: "",
+      units: {
+        [`op:${key} events:list_names`]: {
+          kind: "operation", key: `op:${key} events:list_names`, sourceHash: "0".repeat(64), resource: "events", method: "list_names",
+          alias: { js: "listNames", py: "list_names" }, httpMethod: "GET", path: "/v1/events/names",
+          docs: { summary: "List event names", params: {}, returns: "ok" }, polishVersion: "", modelId: "", promptHash: "",
+        },
+      },
+    });
+    const contractOf = (hints: "on" | "off" | undefined): string => {
+      const kit = scratch();
+      writeFileSync(join(kit, "openapi.yaml"), spec);
+      writeFileSync(join(kit, "lockstep.lock"), v1Lock);
+      writeFileSync(join(kit, "lockstep.yaml"), `name: Polar Slice\napi:\n  spec: ./openapi.yaml\n${hints ? `hints: ${hints}\n` : ""}`);
+      const unit = resolveInputs(kit, { cwd: kit }).lock?.units["op:id:events:list_names"];
+      expect(unit?.kind).toBe("operation");
+      return unit!.contract;
+    };
+    const lowered = (readOwnerHints: boolean): string => {
+      const { index } = openApi("openapi.yaml", { text: spec, readOwnerHints });
+      return contractDigest(index, { operation: key });
+    };
+    expect(lowered(false)).not.toBe(lowered(true));
+    expect(contractOf("off")).toBe(lowered(false));
+    expect(contractOf("on")).toBe(lowered(true));
+    expect(contractOf(undefined)).toBe(lowered(true));
   });
 
   it("reads a format 2 lock as it is, with no notes", () => {

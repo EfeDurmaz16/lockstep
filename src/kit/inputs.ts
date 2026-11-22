@@ -99,7 +99,10 @@ function specVersionOf(input: string, text: string): string {
   return isRecord(root) && isRecord(root.info) ? asString(root.info.version, "0.0.0") : "0.0.0";
 }
 
-/** The graph of a spec text: openApi for OpenAPI and Swagger, parseGraphql through graphFromLegacyIr for SDL (cut C3). */
+/**
+ * The graph of a spec text: openApi for OpenAPI and Swagger, parseGraphql through graphFromLegacyIr for SDL (cut C3).
+ * The project's `hints: off` reaches the lowerer, so a unit's contract digest is taken on the graph generation reads.
+ */
 function graphOfText(input: string, text: string, project: ProjectConfig | undefined, graphqlName: string | undefined): ApiGraph {
   if (sniffDialect(input, text) === "graphql") {
     const doc = loadApi(input, { text });
@@ -109,6 +112,7 @@ function graphOfText(input: string, text: string, project: ProjectConfig | undef
     text,
     ...(project?.overlay ? { overlay: project.overlay } : {}),
     ...(project?.webhookSignature ? { webhookSignature: project.webhookSignature } : {}),
+    ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
   }).graph;
 }
 
