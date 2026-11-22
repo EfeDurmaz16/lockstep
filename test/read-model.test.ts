@@ -98,6 +98,23 @@ describe("assemble", () => {
     expect(model.unread.map((site) => `${site.impl}:${site.site.line}`)).toEqual(["Users.raw:9"]);
   });
 
+  it("resolves the one unread site of a function another producer read, by its name in its own file when the name repeats", () => {
+    // Generated code repeats a function name in every file (Speakeasy's $do in each funcs/*.ts).
+    const inFile = (file: string, line: number) => ({ site: { file, line }, via: [{ at: { file, line }, rule: "pack-rule" }], impl: "$do" });
+    const dialect: ProducerOutput = { producer: "dialect", requests: [fact({ ...inFile("src/funcs/a.ts", 4), id: "rq_a" }), fact({ ...inFile("src/funcs/b.ts", 4), id: "rq_b", shape: "GET /v1/b", pathTemplate: "/v1/b" })], unread: [] };
+    const evaluator: ProducerOutput = {
+      producer: "evaluator",
+      requests: [],
+      unread: [unread({ impl: "$do", site: { file: "src/funcs/a.ts", line: 9 } }), unread({ impl: "$do", site: { file: "src/funcs/b.ts", line: 9 } }), unread({ impl: "$do", site: { file: "src/funcs/c.ts", line: 9 } })],
+    };
+    const model = assemble(identity, [dialect, evaluator], context);
+    // a.ts and b.ts are read by the pack; c.ts holds a $do no producer read.
+    expect(model.unread.map((site) => `${site.site.file}:${site.site.line}`)).toEqual(["src/funcs/c.ts:9"]);
+    // Two unread sites of one function in one file both stay.
+    const twice: ProducerOutput = { ...evaluator, unread: [unread({ impl: "$do", site: { file: "src/funcs/a.ts", line: 9 } }), unread({ impl: "$do", site: { file: "src/funcs/a.ts", line: 12 } })] };
+    expect(assemble(identity, [dialect, twice], context).unread).toHaveLength(2);
+  });
+
   it("never merges a name-guessed request into a read one, and keeps two sites of one producer apart", () => {
     const guessed: ProducerOutput = { producer: "dialect", requests: [fact({ provenance: { verb: "name-guess", path: "literal" } })], unread: [] };
     const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({}), fact({ site: { file: "src/users.js", line: 7 } })], unread: [] };

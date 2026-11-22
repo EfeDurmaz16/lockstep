@@ -95,25 +95,41 @@ function mergeFacts(outputs: readonly ProducerOutput[], basePaths: readonly stri
   return placed.map((entry) => entry.fact);
 }
 
-/** Unread sites, minus those a stronger producer resolved: same file and line, or same impl and no other site. */
+/**
+ * Unread sites, minus those another producer resolved: same file and line, or the same function and no other
+ * site of it. A function is its impl, unique in the output, or its impl in its own file: generated code
+ * repeats a name in every file (Speakeasy's `$do`), so the name alone never resolves one of those. A fact's
+ * function lives where its outermost via step is.
+ */
 function keptUnread(outputs: readonly ProducerOutput[], basePaths: readonly string[]): UnreadSite[] {
   const out: UnreadSite[] = [];
+  const count = (map: Map<string, number>, key: string): void => {
+    map.set(key, (map.get(key) ?? 0) + 1);
+  };
   for (const output of outputs) {
     const resolvedLines = new Set<string>();
     const resolvedImpls = new Set<string>();
+    const resolvedFileImpls = new Set<string>();
     for (const other of outputs) {
       if (other === output) continue;
       for (const fact of other.requests) {
         if (hasNameGuess(fact)) continue;
         resolvedLines.add(`${fact.site.file}:${fact.site.line}`);
         resolvedImpls.add(fact.impl);
+        resolvedFileImpls.add(`${fact.via[0]?.at.file ?? fact.site.file}|${fact.impl}`);
       }
     }
     const perImpl = new Map<string, number>();
-    for (const site of output.unread) perImpl.set(site.impl, (perImpl.get(site.impl) ?? 0) + 1);
+    const perFileImpl = new Map<string, number>();
+    for (const site of output.unread) {
+      count(perImpl, site.impl);
+      count(perFileImpl, `${site.site.file}|${site.impl}`);
+    }
     for (const site of output.unread) {
       if (resolvedLines.has(`${site.site.file}:${site.site.line}`)) continue;
       if (resolvedImpls.has(site.impl) && perImpl.get(site.impl) === 1) continue;
+      const own = `${site.site.file}|${site.impl}`;
+      if (resolvedFileImpls.has(own) && perFileImpl.get(own) === 1) continue;
       out.push({ ...site, region: site.pathPrefix ? regionOf(site.pathPrefix, site.site, basePaths) : `file:${site.site.file}` });
     }
   }
