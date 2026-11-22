@@ -49,8 +49,11 @@ function wheelMetadataVerdict(ctx: RunContext, wheel: WheelInfo) {
   if (!wheelHeader(wheel, "License-Expression") && !wheelHeader(wheel, "License") && !classifiers.some((line) => line.startsWith("License ::"))) gaps.push("no license");
   if (!(wheel.headers["Project-URL"] ?? []).length && !wheelHeader(wheel, "Home-page")) gaps.push("no project URLs");
   if (low < 10) gaps.push(`the floor 3.${low} is past its end of life`);
-  gaps.push("the sdist is not part of the pinned artifact, so the wheel-and-sdist half was not checked");
-  return ctx.partial(`ranged dependencies and a declared floor; ${gaps.join("; ")}`, evidence);
+  // The sdist is not part of a pinned wheel, and building one would run the exemplar's build backend: that
+  // half is not measured, so a wheel with no other gap is unknown, not pass (and not partial).
+  const unmeasured = "the sdist is not part of the pinned artifact, so the wheel-and-sdist half was not checked";
+  if (gaps.length) return ctx.partial(`ranged dependencies and a declared floor; ${gaps.join("; ")}; ${unmeasured}`, evidence);
+  return ctx.unknown(`the wheel's METADATA holds every part the rule names; ${unmeasured}`, evidence);
 }
 
 export const x1 = defineCriterion({
@@ -266,8 +269,11 @@ export const g3 = defineCriterion({
     const pinned = wheelOf(pkg);
     if (pinned) {
       const shipped = pinned.entries.filter((entry) => /(^|\/)(AGENTS\.md|llms(-full)?\.txt)$/.test(entry));
-      const evidence: EvidenceRef[] = [{ kind: "file", summary: `the pinned wheel (${pinned.distInfo}): agent docs ${shipped.join(", ") || "none"}` }];
-      if (!shipped.length) return ctx.fail("the wheel ships no AGENTS.md or llms.txt for the package", evidence);
+      // The project beside the wheel (a composite exemplar's repository), read as a kit's project is.
+      const project = pyprojectDir(pkg);
+      const local = project ? readdirSync(project).filter((name) => /^(AGENTS\.md|llms(-full)?\.txt|CLAUDE\.md)$/.test(name) && (readText(join(project, name)) ?? "").trim().length >= 200) : [];
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `the pinned wheel (${pinned.distInfo}): agent docs ${shipped.join(", ") || "none"}${project ? `; in the project beside it: ${local.join(", ") || "none"}` : ""}` }];
+      if (!shipped.length) return local.length ? ctx.partial(`${local.join(", ")} exist but are not in the wheel`, evidence) : ctx.fail("the wheel ships no AGENTS.md or llms.txt for the package", evidence);
       const methods = (ctx.subject.manifest?.operations ?? []).flatMap((row) => (row.python?.kind === "python" ? [row.python.path.join(".")] : []));
       const text = shipped.map((entry) => readText(join(pkg.importRoot, entry)) ?? "").join("\n");
       const named = methods.filter((method) => text.includes(`${method}(`)).length;
