@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { operationSourceHash } from "../src/lockfile.js";
-import { parseOpenApi } from "./helpers/compat.js";
+import { contractDigest } from "../src/graph/hash.js";
+import { indexGraph } from "../src/graph/index.js";
+import { legacyOperationKey } from "../src/graph/legacy.js";
+import { graphOf, parseOpenApi } from "./helpers/compat.js";
 
 const fixture = readFileSync(resolve("test/fixtures/auth-authority.openapi.json"), "utf8");
 
@@ -10,6 +12,11 @@ function operation(ir: ReturnType<typeof parseOpenApi>, id: string) {
   const found = ir.resources.flatMap((resource) => resource.operations).find((item) => item.id === id);
   if (!found) throw new Error(`missing operation ${id}`);
   return found;
+}
+
+/** The lock's contract digest of one operation (lock format 2): what decides whether its polished docs are reused. */
+function operationContract(ir: ReturnType<typeof parseOpenApi>, id: string): string {
+  return contractDigest(indexGraph(graphOf(ir)), { operation: legacyOperationKey(operation(ir, id))! });
 }
 
 function minimalDoc(extra: Record<string, unknown>): string {
@@ -83,19 +90,13 @@ describe("OpenAPI auth authority", () => {
       },
     ]);
     expect(first.authRequirements).toEqual(second.authRequirements);
-    expect(operationSourceHash(operation(first, "getItems"))).toBe(
-      operationSourceHash(operation(second, "getItems")),
-    );
+    expect(operationContract(first, "getItems")).toBe(operationContract(second, "getItems"));
   });
 
-  it("makes effective auth part of the lock source hash", () => {
+  it("makes effective auth part of the lock contract", () => {
     const ir = parseOpenApi("auth-authority.openapi.json", fixture);
-    const inherited = operation(ir, "getInherited");
-    const publicOperation = operation(ir, "getPublic");
-    const query = operation(ir, "getQuery");
-
-    expect(operationSourceHash(inherited)).not.toBe(operationSourceHash(publicOperation));
-    expect(operationSourceHash(inherited)).not.toBe(operationSourceHash(query));
+    expect(operationContract(ir, "getInherited")).not.toBe(operationContract(ir, "getPublic"));
+    expect(operationContract(ir, "getInherited")).not.toBe(operationContract(ir, "getQuery"));
   });
 
   it("supports Swagger 2 basic and apiKey requirements with operation no-auth override", () => {
