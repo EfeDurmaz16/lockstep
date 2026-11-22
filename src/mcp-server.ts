@@ -16,6 +16,7 @@ import { SAFE_METHODS } from "./ir.js";
 import type { McpOperationSeed } from "./generate.js";
 import { exampleBody, exampleValue } from "./serve.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
+import { legacyOrigin } from "./graph/legacy.js";
 
 export type McpServerMode = "auto" | "tools" | "search";
 
@@ -320,10 +321,25 @@ const SCHEMA_DEPTH_MAX = 8;
  * JSON Schema 2020-12 for one IR schema. `strict` keeps `required` and
  * `additionalProperties: false` (inputs); the relaxed form drops both, because an
  * output may have been narrowed by `fields` or cut to fit the result budget and
- * must still conform. A named ref is inlined; a cycle or a very deep tree stops at `{}`.
+ * must still conform. A very deep inline tree stops at `{}`.
+ *
+ * Without `defs` a named ref is inlined and a cycle stops at `{}`. With `defs`
+ * (design-pr3 G4.9, decision 5) each component the schema reaches is written once
+ * into `defs`, which the caller puts at the root of the tool's schema as `$defs`,
+ * and every use of it is `{ "$ref": "#/$defs/<name>" }`: a schema is the size of
+ * its closure, not of every path through it (Stripe's output schemas were 189 MB
+ * expanded). MCP 2026-07-28 reads tool schemas as JSON Schema 2020-12, where
+ * `$defs` and local `$ref` are core keywords. A use of a component the legacy
+ * view expanded (a named object) is the ref when it says what the component
+ * says; an object that only shares the name (an inline schema's title) stays
+ * inline.
  */
-export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, strict: boolean, seen: ReadonlySet<string> = new Set(), depth = 0): Json {
+export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, strict: boolean, seen: ReadonlySet<string> = new Set(), depth = 0, defs?: McpSchemaDefs): Json {
   if (depth > SCHEMA_DEPTH_MAX) return {};
+  if (defs) {
+    const ref = definedRef(schema, schemas, defs, (part) => mcpJsonSchema(part, schemas, strict, new Set(), 0, defs));
+    if (ref) return ref;
+  }
   const nullable = "nullable" in schema && Boolean(schema.nullable);
   const typed = (kind: string, rest: Json = {}): Json => ({ type: nullable ? [kind, "null"] : kind, ...rest });
   switch (schema.kind) {
@@ -347,11 +363,11 @@ export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, s
     case "boolean":
       return typed(schema.kind);
     case "array":
-      return typed("array", { items: mcpJsonSchema(schema.items, schemas, strict, seen, depth + 1) });
+      return typed("array", { items: mcpJsonSchema(schema.items, schemas, strict, seen, depth + 1, defs) });
     case "object":
       return typed("object", {
         properties: Object.fromEntries(
-          Object.entries(schema.properties).map(([name, property]) => [name, mcpJsonSchema(property, schemas, strict, seen, depth + 1)]),
+          Object.entries(schema.properties).map(([name, property]) => [name, mcpJsonSchema(property, schemas, strict, seen, depth + 1, defs)]),
         ),
         ...(strict && schema.required.length ? { required: schema.required } : {}),
         ...(strict && !schema.additional ? { additionalProperties: false } : {}),
@@ -359,11 +375,96 @@ export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, s
     case "union":
       return {
         anyOf: [
-          ...schema.variants.map((variant) => mcpJsonSchema(variant, schemas, strict, seen, depth + 1)),
+          ...schema.variants.map((variant) => mcpJsonSchema(variant, schemas, strict, seen, depth + 1, defs)),
           ...(nullable ? [{ type: "null" }] : []),
         ],
       };
   }
+}
+
+/** The `$defs` of one tool schema while it is written: the entries, and the components whose entry is being written (a use inside one is its ref). */
+export interface McpSchemaDefs {
+  readonly table: Record<string, Json>;
+  readonly defining: Set<string>;
+  /** What the tools of one plan share (one writer, one mode): see McpDefsShare. */
+  readonly shared?: McpDefsShare;
+  /** The components the entry being written refers to. */
+  refers?: Set<string>;
+}
+
+/**
+ * Shared by every tool schema one plan writes with one writer and one mode. `memo` holds each entry once,
+ * with the entries it refers to, so a tool's `$defs` is assembled, not written again. `components` are the
+ * component names no inline schema's title shares: a named object with one of them is that component.
+ */
+export interface McpDefsShare {
+  readonly memo: Map<string, { readonly body: Json; readonly refers: ReadonlySet<string> }>;
+  readonly components?: ReadonlySet<string>;
+}
+
+/** The component names of the graph behind a legacy view that no inline decl's title shares, for McpDefsShare. */
+export function unsharedComponentNames(api: ApiIR): ReadonlySet<string> | undefined {
+  const graph = legacyOrigin(api)?.graph;
+  if (!graph) return undefined;
+  const titles = new Set<string>();
+  const names = new Set<string>();
+  for (const decl of graph.types.values()) {
+    if (decl.origin === "component" && decl.hint.authored !== undefined) names.add(decl.hint.authored);
+    else if (decl.doc?.title) titles.add(decl.doc.title);
+  }
+  for (const title of titles) names.delete(title);
+  return names;
+}
+
+/**
+ * `{ "$ref": "#/$defs/<name>" }` (with `null` beside it for a nullable use) when `schema` is a use of a
+ * component: a legacy ref, or a named object that says what the component's table entry says. Writes the
+ * entry into `defs` first, with `build` (the caller's schema writer, in its $defs mode). Undefined when the
+ * schema is not a component use, so the caller writes it inline. Shared by mcpJsonSchema and the classic
+ * MCP tool schemas (legacy-emit/mcp-code.ts).
+ */
+export function definedRef(schema: Schema, schemas: Record<string, Schema>, defs: McpSchemaDefs, build: (part: Schema) => Json): Json | undefined {
+  const name = schema.kind === "ref" || (schema.kind === "object" && schema.name) ? (schema as { name: string }).name : undefined;
+  const target = name !== undefined ? schemas[name] : undefined;
+  if (name === undefined || !target) return undefined;
+  const { table, defining, shared } = defs;
+  defs.refers?.add(name);
+  if (!(name in table) && !defining.has(name)) {
+    const cached = shared?.memo.get(name);
+    if (cached) {
+      // Written for an earlier tool: copy it and everything it refers to.
+      const pending = [name];
+      while (pending.length) {
+        const next = pending.pop()!;
+        const entry = shared!.memo.get(next);
+        if (next in table || !entry) continue;
+        table[next] = entry.body;
+        pending.push(...entry.refers);
+      }
+    } else {
+      defining.add(name);
+      const outer = defs.refers;
+      const refers = new Set<string>();
+      defs.refers = refers;
+      table[name] = build({ ...target, ...(target.kind === "object" ? { name: undefined } : {}) } as Schema);
+      defs.refers = outer;
+      defining.delete(name);
+      shared?.memo.set(name, { body: table[name]!, refers });
+    }
+  }
+  if (schema.kind === "object" && !defining.has(name) && !shared?.components?.has(name)) {
+    // The legacy view expands a component at its first use; it is the component when it says the same.
+    const own = build({ ...schema, name: undefined, nullable: "nullable" in target ? Boolean(target.nullable) : false } as Schema);
+    if (JSON.stringify(own) !== JSON.stringify(table[name])) return undefined;
+  }
+  const ref: Json = { $ref: `#/$defs/${defPointerToken(name)}` };
+  const nullable = "nullable" in schema && Boolean(schema.nullable) && !("nullable" in target && target.nullable);
+  return nullable ? { anyOf: [ref, { type: "null" }] } : ref;
+}
+
+/** A component name as one JSON pointer token inside a URI fragment: `~` and `/` escaped, then percent-encoded. */
+function defPointerToken(name: string): string {
+  return name.replace(/~/g, "~0").replace(/\//g, "~1").replace(/[^A-Za-z0-9._~!$&'()*+,;=:@-]/g, (char) => encodeURIComponent(char));
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, hops = 0): Schema {
@@ -527,6 +628,8 @@ export function buildMcpServerPlan(
   const takenIds = new Set<string>();
   const takenTitles = new Set<string>();
   const operations: McpOperationRow[] = [];
+  // Output schema components are written once for the whole plan and copied into each tool's $defs (G4.9).
+  const outputShare: McpDefsShare = { memo: new Map(), components: unsharedComponentNames(api) };
   const calls: Array<{ id: string; call: string }> = [];
 
   for (const seed of seeds) {
@@ -626,6 +729,8 @@ export function buildMcpServerPlan(
     const listSibling = seeds.find((other) => other.resource === resource && other.op.kind === "list" && other.op.pathParams.length === 0)
       ?? seeds.find((other) => other.resource === resource && other.op.kind === "list");
 
+    // The output schema's components, written once at its root as $defs (G4.9).
+    const outputDefs: McpSchemaDefs = { table: {}, defining: new Set(), shared: outputShare };
     operations.push({
       id,
       operationId: op.id,
@@ -642,7 +747,7 @@ export function buildMcpServerPlan(
       outputSchema: {
         type: "object",
         properties: {
-          result: mcpJsonSchema(op.success, api.schemas, false),
+          result: mcpJsonSchema(op.success, api.schemas, false, undefined, 0, outputDefs),
           ...(cursorPaging ? {
             page: {
               type: "object",
@@ -658,6 +763,8 @@ export function buildMcpServerPlan(
           // A notice (fields named keys the result lacks) may also appear. It is left out of
           // the schema, which allows extra keys, to keep the per-tool list small.
         },
+        // Sorted, so a tool's schema does not depend on which tool wrote an entry first.
+        ...(Object.keys(outputDefs.table).length ? { $defs: Object.fromEntries(Object.keys(outputDefs.table).sort().map((name) => [name, outputDefs.table[name]!])) } : {}),
       },
       access,
       destructiveHint: access === "destructive" || (access === "write" && !additiveWrite(verb, summary)),

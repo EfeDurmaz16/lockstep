@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiIR } from "../src/ir.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName, kitVersion, mcpOperationSeeds, mcpServerAuthSchemes } from "../src/generate.js";
-import { buildMcpServerPlan, parseMcpServerConfig, snakeName, type McpServerConfig } from "../src/mcp-server.js";
+import { buildMcpServerPlan, mcpJsonSchema, parseMcpServerConfig, snakeName, type McpSchemaDefs, type McpServerConfig } from "../src/mcp-server.js";
 import { connectHttp, connectStdio, type McpToolInfo, type McpToolResult } from "../src/mcp-client.js";
 import { mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "../bench/lab/mcp-eval.js";
 import { fatIr } from "../src/mcp-budget.js";
@@ -348,6 +348,87 @@ describe("generated MCP server: Streamable HTTP", () => {
     bearer.config.log = () => undefined;
     const verified = await harborKit.module.serveHttp(bearer, { verifyToken: () => undefined });
     await verified.close();
+  });
+});
+
+/** Every `$ref` in a tool schema: each must be local and name an entry of the schema's own `$defs`. */
+function refsOf(value: unknown, out: string[] = []): string[] {
+  if (Array.isArray(value)) for (const item of value) refsOf(item, out);
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "$ref" && typeof item === "string") out.push(item);
+      else refsOf(item, out);
+    }
+  }
+  return out;
+}
+
+function expectLocalRefs(schema: Record<string, unknown>, where: string): void {
+  const defs = (schema.$defs ?? {}) as Record<string, unknown>;
+  for (const ref of refsOf(schema)) {
+    expect(ref, where).toMatch(/^#\/\$defs\//);
+    const token = decodeURIComponent(ref.slice("#/$defs/".length)).replace(/~1/g, "/").replace(/~0/g, "~");
+    expect(defs[token], `${where} ${ref}`).toBeDefined();
+  }
+}
+
+describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", () => {
+  it("writes each component once under $defs and refers to it locally, over the real stdio transport", async () => {
+    const client = await connectStdio(process.execPath, [harborKit.bin], { env: harborEnv });
+    try {
+      const tools = (await client.request("tools/list")).result?.tools as McpToolInfo[];
+      const get = tools.find((tool) => tool.name === "harbor_customers_get")!;
+      const output = get.outputSchema as { properties: { result: Record<string, unknown> }; $defs: Record<string, unknown> };
+      expect(output.properties.result).toEqual({ $ref: "#/$defs/Customer" });
+      expect(output.$defs.Customer).toMatchObject({ type: "object" });
+      for (const tool of tools) {
+        if (tool.outputSchema) expectLocalRefs(tool.outputSchema as Record<string, unknown>, tool.name);
+        const defs = Object.keys(((tool.outputSchema ?? {}) as { $defs?: object }).$defs ?? {});
+        expect(defs, tool.name).toEqual([...defs].sort());
+        // Inputs stay expanded until the runtime validator follows $ref (see the stage report).
+        expect(refsOf(tool.inputSchema), tool.name).toEqual([]);
+      }
+      const called = await client.callTool("harbor_customers_get", { id: "customer_1" });
+      expect(called.isError).toBeUndefined();
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("refers to a component, keeps an object that only shares its name inline, and cuts a cycle with a ref", () => {
+    const api = parseOpenApi("defs", `
+openapi: 3.0.3
+info: { title: Defs, version: 1.0.0 }
+paths: {}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        id: { type: string }
+        next: { $ref: "#/components/schemas/Node" }
+        parent: { allOf: [{ $ref: "#/components/schemas/Node" }], nullable: true }
+    Pair:
+      type: object
+      properties:
+        left: { $ref: "#/components/schemas/Node" }
+        right: { $ref: "#/components/schemas/Node" }
+        label: { type: object, title: Node, properties: { text: { type: string } } }
+`);
+    const defs: McpSchemaDefs = { table: {}, defining: new Set() };
+    // The table entry is a use of itself: the ref, with the entry written once under $defs.
+    expect(mcpJsonSchema(api.schemas.Pair!, api.schemas, false, undefined, 0, defs)).toEqual({ $ref: "#/$defs/Pair" });
+    const pair = defs.table.Pair as { properties: Record<string, unknown> };
+    expect(pair.properties.left).toEqual({ $ref: "#/$defs/Node" });
+    expect(pair.properties.right).toEqual({ $ref: "#/$defs/Node" });
+    // An inline object titled like the component says something else: it is not the component.
+    expect(pair.properties.label).toMatchObject({ type: "object", properties: { text: { type: "string" } } });
+    const node = defs.table.Node as { properties: Record<string, unknown> };
+    expect(node.properties.next).toEqual({ $ref: "#/$defs/Node" });
+    expect(node.properties.parent).toEqual({ anyOf: [{ $ref: "#/$defs/Node" }, { type: "null" }] });
+    expect(Object.keys(defs.table).sort()).toEqual(["Node", "Pair"]);
+    // Without defs the old expansion stands, for the input schemas the runtime validator reads.
+    expect(refsOf(mcpJsonSchema(api.schemas.Pair!, api.schemas, true))).toEqual([]);
   });
 });
 
