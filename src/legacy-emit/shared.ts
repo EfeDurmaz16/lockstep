@@ -1,4 +1,4 @@
-import { type ApiIR, type Operation, type Param, type Resource, type Schema, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../ir.js";
+import { type ApiIR, type AuthRequirement, type Operation, type Param, type Resource, type Schema, IDEMPOTENCY_HEADER, SAFE_METHODS } from "../ir.js";
 import { jsIdent } from "../ident.js";
 import { typePascalOf } from "../client/names/collisions.js";
 import { declaredArg, dispatchParams, pickUnionVariant, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
@@ -17,6 +17,16 @@ export const IDEMPOTENCY_HEADER_JSON = JSON.stringify(IDEMPOTENCY_HEADER);
  * registry, which the client model's type names read too.
  */
 export { GENERATED_ERROR_TYPES, GENERATED_PY_RUNTIME_TYPES, GENERATED_TS_RUNTIME_TYPES } from "../client/targets/registry.js";
+
+/**
+ * The requirements a generated call sends: the operation's own, else the API's,
+ * else the first compiled scheme alone, else none. Both runtimes write this
+ * list next to each request (without an operation: the client default).
+ */
+export function sentAuthRequirements(api: ApiIR, compiledSchemes: Record<string, unknown>, op?: Operation): AuthRequirement[] {
+  const first = Object.keys(compiledSchemes).sort()[0];
+  return op?.authRequirements ?? api.authRequirements ?? (first !== undefined ? [{ schemes: [{ name: first, scopes: [] }] }] : []);
+}
 
 /** Client members and operation control names the runtimes own: defined in the target registry. */
 export { JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, TS_OPERATION_CONTROL_NAMES } from "../client/targets/registry.js";

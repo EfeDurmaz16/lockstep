@@ -11,7 +11,7 @@ import { baseClientModule, constantsModule, exceptionsModule, streamingModule, t
 import type { NamingOverlay } from "../client/names/overlay.js";
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
-import { PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral } from "./shared.js";
+import { PY_OPERATION_CONTROL_NAMES, PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral, sentAuthRequirements } from "./shared.js";
 import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, pySchemaAliases, clientClassName, aliasIdent, methodIds, methodId, uniqueParamNames, opKey, type SurfaceOperationPlan, type PythonSemanticFieldPlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, camelToSnake, pagerMethodId, isPageable, kitVersion } from "./plan.js";
 import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
 
@@ -484,11 +484,6 @@ export function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, 
   const legacyAuthScheme = api.authRequirements?.[0]?.schemes[0]?.name
     ?? Object.keys(compiledAuthSchemes).sort()[0]
     ?? "";
-  const authRequirementsFor = (op: Operation) => op.authRequirements ?? api.authRequirements ?? (
-    Object.keys(compiledAuthSchemes).length
-      ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }]
-      : []
-  );
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
   const planFor = (resource: Resource, op: Operation): SurfaceOperationPlan => {
     const found = surfacePlan.operations.find((row) => row.sourceResource === resource.name && row.operationId === op.id && row.path === op.path && row.method === op.method.toUpperCase());
@@ -693,7 +688,7 @@ export function generatePySdk(api: ApiIR, buggyEmail = false, sanitize = false, 
     const encoding = op.bodyEncoding === "form" ? ", form=True" : op.bodyEncoding === "multipart" ? ", multipart=True" : "";
     const graphql = op.graphql ? `, graphql_query=_GRAPHQL_DOCUMENTS[${JSON.stringify(op.id)}], graphql_field=${JSON.stringify(op.graphql.field)}` : "";
     return `    ${def} ${id}(${args.join(", ")}) -> ${pyRet}:
-${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        _data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(authRequirementsFor(op))})
+${pyDoc(op, resolved.fullDocs, lockDocsFor(op, lock, resolved), pythonWireDocParameters(api, op, pathNames))}${bodyGuard}        _data: ${pyRet} = ${call}(${JSON.stringify(op.method.toUpperCase())}, f"${path}", ${bodyArg}, ${pyWire.query}, ${op.idempotent ? "True" : "False"}${extraArgs}${encoding}${graphql}${media}, auth_requirements=${JSON.stringify(sentAuthRequirements(api, compiledAuthSchemes, op))})
 ${qualifiesForValidation(op) ? `        if self._client._validate:
             _validate_response(_KIT_VALIDATION["responses"][${JSON.stringify(op.id)}], _data)
 ` : ""}${lie}        return _data`;
@@ -736,7 +731,7 @@ ${qualifiesForValidation(op) ? `        if self._client._validate:
     const streamHeaders = op.headerParams.length ? "headers" : "None";
     const streamBody = op.body ? "body" : "None";
     const streamCookies = op.cookieParams.length ? "cookies" : "None";
-    const open = `lambda: self._client._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(authRequirementsFor(op))})`;
+    const open = `lambda: self._client._open_sse(${streamMethod}, f"${streamPath}", ${streamBody}, ${streamQuery}, ${op.idempotent ? "True" : "False"}, ${streamHeaders}, ${streamCookies}, max_retries, timeout, idempotency_key, last_event_id, auth_requirements=${JSON.stringify(sentAuthRequirements(api, compiledAuthSchemes, op))})`;
     // Plumbing for the resource stream helpers: private on client.raw, like the raw pagers.
     if (asyncMode) {
       return `    def _${helper.stream}(${args.join(", ")}) -> _AsyncSseStream:

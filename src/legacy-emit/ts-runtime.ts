@@ -7,7 +7,7 @@ import type { ExampleHints } from "../example-synth.js";
 import type { NamingOverlay } from "../client/names/overlay.js";
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
-import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps } from "./shared.js";
+import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps, sentAuthRequirements } from "./shared.js";
 import { nsPagerName, PAGER_DEPRECATED, authOf, credentialNames, schemaAliases, clientClassName, methodIds, methodId, type SurfaceOperationPlan, type SurfaceNamespacePlan, buildSurfacePlan, resourceAliasMaps, gqlResourceOf, surfaceNs, groupSurfaceEntries, aliasName, pagerMethodId, isPageable } from "./plan.js";
 import { tsType, emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
 
@@ -31,9 +31,6 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
     : authOf(api).kind === "none"
       ? {}
       : { [fallbackAuthName]: authOf(api) };
-  const authRequirementsFor = (op: Operation) => op.authRequirements ?? api.authRequirements ?? (
-    Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []
-  );
   const streamUsed = new Set(ids.values());
   const streamIds = new Map<Operation, string>();
   const streamManagerIds = new Map<Operation, string>();
@@ -121,12 +118,12 @@ export function generateTsSdkMarked(api: ApiIR, sanitize: boolean, naming: Namin
   const helpersName = takeTypeName(reg, `${className}Helpers`);
   const memberAccess = (name: string): string => /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `[${JSON.stringify(name)}]`;
   const escapeRe = (raw: string): string => raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const defaultAuthJson = JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [] }] }] : []));
+  const defaultAuthJson = JSON.stringify(sentAuthRequirements(api, compiledAuthSchemes));
   const requestCall = (op: Operation, contract: ReturnType<typeof tsOpContract>, generic: string, owned: boolean): string => {
     // Each value fills one segment: the tag encodes it, so "x/../other" cannot leave the segment.
     const pathExpr = op.path.replace(/\{([^}]+)\}/g, (_, name: string) => `\${${contract.pathNameMap.get(name) ?? (sanitize ? jsIdent(name) : name)}}`);
     const wire = tsWireArgs(op);
-    const auth = JSON.stringify(authRequirementsFor(op));
+    const auth = JSON.stringify(sentAuthRequirements(api, compiledAuthSchemes, op));
     const disc = op.graphql ? undefined : logicalErrorDiscriminator(op.success, api.schemas);
     const accept = op.stream ? (owned ? op.successMediaType ?? "text/event-stream" : "text/event-stream") : op.successMediaType;
     // Only what differs from the default is written, so a resource file reads as the request it sends.
