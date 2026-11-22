@@ -513,6 +513,16 @@ export function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
   return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
 }
 
+/**
+ * The scalar kind of a paged list's cursor or limit field, so a pager sends the value it advances in the type the
+ * spec declares: the request body property when the list pages through its body, else the query parameter.
+ */
+export function pageFieldKind(api: ApiIR, op: Operation, name: string): "string" | "integer" | "number" | "boolean" | undefined {
+  const body = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
+  const schema = body?.properties[name] ?? op.queryParams.find((param) => param.name === name)?.schema;
+  return schema ? scalarKind(schema, api.schemas) : undefined;
+}
+
 /** Which registries the project declared: explicit, else an explicit registry name in `publish`. */
 export function declaredRegistries(options: Pick<GenerateOptions, "registries" | "publish"> | undefined): { npm: boolean; pypi: boolean } {
   return options?.registries ?? { npm: Boolean(options?.publish?.npm?.name), pypi: Boolean(options?.publish?.pypi?.distribution) };

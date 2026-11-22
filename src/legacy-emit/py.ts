@@ -2,7 +2,7 @@ import { type ApiIR, type Operation, type Resource, type Schema, IDEMPOTENCY_HEA
 import { kitValidationTables, pyValidationSource, qualifiesForValidation } from "../kit-validate.js";
 import { pyIdent, PY_TYPE_RESERVED } from "../ident.js";
 import { parsePythonFloor, pyOptional, pyUnion, usesPep604 } from "../python-floor.js";
-import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, resolveSchema, scalarKind } from "../schema.js";
+import { asObject, CURSOR_ENVELOPES, CURSOR_KEYS, ENVELOPE_SKIP, isAfterParam, LOOSE_ROW_KEYS, NESTED_CURSOR_KEYS, resolveSchema } from "../schema.js";
 import { pythonBrand } from "../py-sdk/brand.js";
 import { linkPythonSdk, relativeFrom, type PyBlock } from "../py-sdk/linker.js";
 import { pyModuleName } from "../py-sdk/names.js";
@@ -11,7 +11,7 @@ import type { DocsLookup } from "./shared.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral, sentAuthRequirements } from "./shared.js";
 import type { SurfaceOperationPlan, PythonSemanticFieldPlan } from "./plan.js";
-import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, groupSurfaceEntries, camelToSnake } from "./shared.js";
+import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, groupSurfaceEntries, camelToSnake, pageFieldKind } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyPathParams, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
 import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
@@ -45,15 +45,10 @@ function pyListAllFn(
   const style = op.pagination?.style ?? "cursor";
   const cursorKey = op.pagination?.param ?? "cursor";
   const limitKey = op.pagination?.limitParam;
-  const paginationBody = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
-  const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
-    const schema = paginationBody?.properties[name] ?? op.queryParams.find((param) => param.name === name)?.schema;
-    return schema ? scalarKind(schema, api.schemas) : undefined;
-  };
-  const pyCoerce = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+  const pyCoerce = (expr: string, kind: ReturnType<typeof pageFieldKind>): string =>
     kind === "string" ? `str(${expr})` : kind === "integer" ? `int(${expr})` : kind === "number" ? `float(${expr})` : expr;
-  const cursorKind = kindOf(cursorKey);
-  const limitKind = limitKey ? kindOf(limitKey) : undefined;
+  const cursorKind = pageFieldKind(api, op, cursorKey);
+  const limitKind = limitKey ? pageFieldKind(api, op, limitKey) : undefined;
   const pyLimitRead = limitKey ? `        limit = q.get(${JSON.stringify(limitKey)})
         if limit is not None:
             limit = ${pyCoerce("limit", limitKind)}

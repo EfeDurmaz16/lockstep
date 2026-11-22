@@ -7,7 +7,7 @@ import type { ExampleHints } from "../example-synth.js";
 import type { DocsLookup } from "./shared.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { TS_UNSAFE_EXPR, IDEMPOTENCY_HEADER_JSON, logicalErrorDiscriminator, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, uniqueIdent, lockDocsFor, tsWireArgs, hasStreamOps, sentAuthRequirements } from "./shared.js";
-import type { SurfaceOperationPlan, SurfaceNamespacePlan } from "./plan.js";
+import type { SurfaceNamespacePlan } from "./plan.js";
 import { PAGER_DEPRECATED, authOf, credentialNames, groupSurfaceEntries } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
@@ -31,7 +31,6 @@ export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: Gen
     if (!found) throw new Error(`surface plan has no namespace pager for ${op.method.toUpperCase()} ${op.path}`);
     return found;
   };
-  const planFor = (_resource: Resource, op: Operation): SurfaceOperationPlan => legacyRow(planned, op);
   const stream = hasStreamOps(api);
   const declaredAuthSchemes = api.authSchemes ?? {};
   const fallbackAuthName = "$default";
@@ -179,7 +178,7 @@ export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: Gen
   const exampleContext: Omit<TsExampleContext, "resource"> = {
     api,
     ...(hints ? { hints } : {}),
-    names: (resource, op) => planFor(resource, op).semantic.ts,
+    names: (_resource, op) => legacyRow(planned, op).semantic.ts,
     pager: (op) => pagerMembers.get(op),
   };
   const docsFor = (resource: Resource): TsExampleContext => ({ ...exampleContext, resource });
@@ -207,7 +206,7 @@ export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: Gen
   const tsEmitted = new Map<Operation, EmittedSymbol>();
   const tsAliases = legacyAliases(planned, "ts");
   const resourceModules: Array<{ ns: string; classId: string; file: string; source: string }> = surfaceGroups.map(([ns, rows]) => {
-    const classId = planFor(rows[0]!.resource, rows[0]!.op).semantic.ts.resourceClass;
+    const classId = legacyRow(planned, rows[0]!.op).semantic.ts.resourceClass;
     const nsId = jsIdent(ns);
     const chain = legacyChain(surfacePlan, nsId, "ts");
     const handle = `this.${nsId}`;

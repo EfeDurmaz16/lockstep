@@ -1,14 +1,14 @@
 import { type ApiIR, type Operation, type Resource, type Schema, IDEMPOTENCY_HEADER } from "../ir.js";
 import { jsIdent } from "../ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "../typenode.js";
-import { asObject, isAfterParam, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
+import { asObject, isAfterParam, resolveSchema, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
 import type { LockDocs } from "../lock/v2.js";
 import type { DocsLookup } from "./shared.js";
 import type { GenerateStyle } from "../kit/options.js";
 import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED } from "./shared.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED, pageFieldKind } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
 import { legacyPageable, legacyPathParams, legacyRawId, legacyRawPager, type LegacyNames } from "./adapter.js";
 
@@ -561,11 +561,7 @@ export function tsListAll(
   // the declared query or body field as a string. Send the injected value in that
   // field's scalar type so the generated call type-checks.
   const paginationBody = op.pagination?.location === "body" ? asObject(op.body ?? { kind: "any" }, api.schemas) : undefined;
-  const kindOf = (name: string): "string" | "integer" | "number" | "boolean" | undefined => {
-    const schema = paginationBody?.properties[name] ?? op.queryParams.find((p) => p.name === name)?.schema;
-    return schema ? scalarKind(schema, api.schemas) : undefined;
-  };
-  const coerce = (expr: string, kind: ReturnType<typeof kindOf>, nullable = false): string => {
+  const coerce = (expr: string, kind: ReturnType<typeof pageFieldKind>, nullable = false): string => {
     const wrap = kind === "string" ? `String(${expr})` : kind === "integer" || kind === "number" ? `Number(${expr})` : expr;
     if (wrap === expr) return expr;
     // The empty branch is a literal `undefined`, not the variable: under a non-strict
@@ -576,10 +572,10 @@ export function tsListAll(
   };
   // The counter and the read limit are already numbers, so only a string-typed
   // param needs a cast; a numeric param takes the value unchanged.
-  const coerceNumeric = (expr: string, kind: ReturnType<typeof kindOf>): string =>
+  const coerceNumeric = (expr: string, kind: ReturnType<typeof pageFieldKind>): string =>
     kind === "string" ? `String(${expr})` : expr;
-  const cursorKind = kindOf(cursorKey);
-  const limitKind = limitKey ? kindOf(limitKey) : undefined;
+  const cursorKind = pageFieldKind(api, op, cursorKey);
+  const limitKind = limitKey ? pageFieldKind(api, op, limitKey) : undefined;
   // No declared limit param means no limit to send. An undeclared query key is drift
   // we would be adding ourselves, and some APIs reject it.
   const limitRead = limitKey ? `    let limit = query[${JSON.stringify(limitKey)}];\n` : "";
