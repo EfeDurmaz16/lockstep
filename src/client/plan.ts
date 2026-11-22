@@ -97,14 +97,25 @@ const SENDABLE_KINDS = new Set(["bearer", "basic", "apiKey", "inferredHeaderKey"
  * Config.
  * --------------------------------------------------------------------- */
 
-/** The project's mcp.auth (`none` or `header:<name>`) is the auth fallback for a spec that declares no scheme. */
+/**
+ * The auth fallback for a spec that declares no scheme: the project's `auth.fallback`, else its `mcp.auth`
+ * (`none` or `header:<name>`), the older setting that said the same thing for the MCP server alone and is read
+ * as an alias of `auth.fallback` for every surface. Absent: the bearer default (decision 3).
+ */
 function fallbackOf(project: ProjectConfig | undefined): ClientConfig["auth"] {
+  const declared = project?.auth?.fallback;
+  if (declared !== undefined) return { fallback: declared };
   const raw = project?.mcp?.auth;
   if (raw === "none") return { fallback: "none" };
   if (raw?.startsWith("header:")) return { fallback: { header: raw.slice("header:".length) } };
   return undefined;
 }
 
+/**
+ * The planner's settings from the project file (design-pr3 3.10) and the command line. Reads `api.tokenEnv`,
+ * `publish:`, `names:` and `naming:`, `generate.mcp`, `mcp.serverName`, `hints:`, `safety:`, `pagination:`,
+ * `idempotency:` and `auth:`. `name:` is not read: kit names stay the spec's until the owner opts in.
+ */
 export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcpMode?: McpMode; version?: string }): ClientConfig {
   const naming = project?.naming;
   const legacy = naming?.resources || naming?.methods ? { ...(naming.resources ? { resources: naming.resources } : {}), ...(naming.methods ? { methods: naming.methods } : {}) } : undefined;
@@ -118,7 +129,11 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     ...(naming?.names ? { names: naming.names } : {}),
     ...(legacy ? { naming: legacy } : {}),
     mcpMode: flags?.mcpMode ?? project?.mcpMode ?? "code",
+    ...(project?.idempotency ? { idempotency: { ...project.idempotency } } : {}),
     ...(auth ? { auth } : {}),
+    ...(project?.safety ? { safety: { operations: { ...project.safety } } } : {}),
+    ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
+    ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
   };
 }
