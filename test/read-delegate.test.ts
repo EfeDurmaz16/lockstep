@@ -132,3 +132,25 @@ describe("resolveDelegation", () => {
     expect(out.unresolved.map((entry) => entry.callPath)).toEqual(["client.customers.list", "client.customers.merge"]);
   });
 });
+
+describe("delegation through a sibling the reader read", () => {
+  it("names each command of a Go CLI and gives it the sibling's request, with a via chain from the call site into the SDK", async () => {
+    const { runRead } = await import("../src/commands/read.js");
+    const result = await runRead({ source: resolve(DIR, "mercury-cli"), specs: [], claims: false, json: true, kind: "cli", siblings: [resolve(DIR, "mercury-go")] });
+    const model = JSON.parse(result.stdout).model as SdkModel;
+    const byId = new Map(model.requests.map((request) => [request.id, request]));
+    const sent = (callPath: string): string[] => (model.methods.find((method) => method.callPath === callPath)?.requests ?? []).map((id) => `${byId.get(id)?.verb} ${byId.get(id)?.pathTemplate}`);
+    expect(sent("mercury accounts list")).toEqual(["GET /accounts"]);
+    expect(sent("mercury accounts get")).toEqual(["GET /account/{accountID}"]);
+    const get = model.requests.find((request) => request.pathTemplate === "/account/{accountID}")!;
+    expect(get.via.length).toBeGreaterThanOrEqual(2);
+    expect(get.via[0]).toEqual({ at: { file: "pkg/cmd/account.go", line: 43 }, symbol: "client.Accounts.Get", rule: "delegate:github.com/MercuryTechnologies/mercury-go" });
+    expect(get.via.slice(1).every((step) => step.at.file === "account.go")).toBe(true);
+    expect(get).toMatchObject({ site: { file: "pkg/cmd/account.go", line: 43 }, impl: "handleAccountsGet", language: "go" });
+    expect(get.provenance.verb).not.toBe("name-guess");
+    // The sibling snippet has no card service: the call stays unresolved and is counted on its command, never guessed.
+    expect(model.methods.find((method) => method.callPath === "mercury cards get")).toMatchObject({ requests: [], unread: 1 });
+    expect(model.unread).toContainEqual(expect.objectContaining({ site: { file: "pkg/cmd/account.go", line: 49 }, callee: "client.Cards.Get", reason: "unresolved-callee" }));
+    expect(model.notes).toContain("delegates to github.com/MercuryTechnologies/mercury-go; 1 call(s) on it unresolved");
+  });
+});

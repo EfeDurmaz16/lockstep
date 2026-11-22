@@ -2,11 +2,11 @@
 // reader's judgment (not its confidence level or the fleet median), reports an SDK as lacking an
 // operation only when the absence is proven, and calls nothing undocumented on a thin reference.
 // test/fleet.test.ts keeps the behavior without the hooks.
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { fleetReport, runFleet } from "../src/routes/command.js";
+import { CONSENSUS_NOTE, fleetReport, formatFleetText, runFleet } from "../src/routes/command.js";
 import { buildFleet, type FleetReaderHooks, type SurfaceInput, type SurfaceRoute } from "../src/routes/fleet.js";
 
 const DIR = resolve("test/fixtures/read/claims/fleet");
@@ -100,5 +100,45 @@ describe("fleet with the reader, on real sources", () => {
     const result = await runFleet({ sources: ["notes=" + join(DIR, "notes-js"), "opaque=" + join(DIR, "opaque-js")], json: false, registry: false, out, reader: true });
     expect(result.exitCode).toBe(2);
     expect(result.stdout).toMatch(/opaque: not compared, not judged: .*\(call-style-unread\)/);
+  });
+});
+
+describe("fleet with no spec and no docs", () => {
+  /** Three small SDKs of one API, written for this test: two or more of them agree on three operations. */
+  function threeSdks(): string[] {
+    const root = mkdtempSync(join(tmpdir(), "fleet-consensus-"));
+    scratch.push(root);
+    const sdk = (name: string, routes: Array<[string, string, string]>): string => {
+      const dir = join(root, name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name, version: "1.0.0", main: "index.js" }));
+      const methods = routes.map(([method, verb, path]) => `  ${method}(id) {\n    return fetch(\`https://api.example.test${path}\`, { method: "${verb}" });\n  }`);
+      writeFileSync(join(dir, "index.js"), `class Notes {\n${methods.join("\n")}\n}\nmodule.exports = { Notes };\n`);
+      return `${name}=${dir}`;
+    };
+    return [
+      sdk("notes-a", [["list", "GET", "/v1/notes"], ["create", "POST", "/v1/notes"], ["get", "GET", "/v1/notes/${id}"], ["tags", "GET", "/v1/tags"]]),
+      sdk("notes-b", [["list", "GET", "/v1/notes"], ["create", "POST", "/v1/notes"], ["get", "GET", "/v1/notes/${id}"]]),
+      sdk("notes-c", [["list", "GET", "/v1/notes"], ["get", "GET", "/v1/notes/${id}"], ["remove", "DELETE", "/v1/notes/${id}"]]),
+    ];
+  }
+
+  it("builds a consensus reference from three judged sources and prints its quorum and members", async () => {
+    const { report } = await fleetReport({ sources: threeSdks(), json: false, registry: false, now: NOW, reader: true });
+    expect(report.surfaces.map((surface) => `${surface.id} ${surface.judged}`)).toEqual(["sdk:notes-a true", "sdk:notes-b true", "sdk:notes-c true"]);
+    const line = report.notes.find((note) => note.startsWith(CONSENSUS_NOTE));
+    expect(line).toBe(`${CONSENSUS_NOTE} 3 operation(s) sent by at least 2 of the 3 judged SDKs (notes-a, notes-b, notes-c) or listed in one SDK's answer key; absences are proved against it.`);
+    expect(formatFleetText(report)).toContain(line);
+    // The consensus holds 3 of the 5 distinct requests, under the coverage bar: nothing is called SDK-only.
+    expect(report.notes).toContain("The consensus holds 3 operation(s), under 80% of the distinct requests the judged SDKs send, so no route is called undocumented or SDK-only.");
+    expect(report.findings.filter((finding) => finding.kind === "sdk-only" || finding.kind === "undocumented")).toEqual([]);
+  });
+
+  it("builds no consensus from one judged source, or when a spec is the reference", async () => {
+    const [first] = threeSdks();
+    const one = await fleetReport({ sources: [first!], json: false, registry: false, now: NOW, reader: true });
+    expect(one.report.notes.some((note) => note.startsWith(CONSENSUS_NOTE))).toBe(false);
+    const withSpec = await fleetReport({ sources: threeSdks(), spec: join(DIR, "notes.yaml"), json: false, registry: false, now: NOW, reader: true });
+    expect(withSpec.report.notes.some((note) => note.startsWith(CONSENSUS_NOTE))).toBe(false);
   });
 });

@@ -228,6 +228,12 @@ It writes three files to `--out` (default `lockstep-fleet/`):
    `/system/plan/FREE`) is joined to the SDK route that has a parameter in that
    position, when exactly one fits.
 4. The reference is the spec if given, else the docs, else the majority of SDKs.
+   With neither `--spec` nor `--docs` and at least two judged SDKs, the
+   operations at least two of them send, plus those one SDK's own answer key
+   lists, are the consensus reference that absences are proved against (rule 6) and
+   the coverage rule checks (rule 7). The report and the text output name it in
+   one line: `Consensus reference: N operation(s) sent by at least Q of the M
+   judged SDKs (members) ...`. The matrix itself still compares by majority.
 5. A surface is **not judged** when the reader does not judge it (the rule
    under `lockstep routes`) or when nothing was read from it; it is marked
    `not judged: <reason>`. Its column stays in the matrix with the reason, but

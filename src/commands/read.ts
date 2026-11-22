@@ -29,6 +29,11 @@ export interface ReadArgs {
   deadline?: string;
   json: boolean;
   out?: string;
+  /**
+   * The company's own SDKs a CLI or MCP source may call (a path, npm:pkg, pypi:pkg or github:org/repo).
+   * Each is read first as an SDK; delegation copies its requests to the calls the source makes on it.
+   */
+  siblings?: string[];
   fetch?: FetchLike;
   /** Fetched sources go through its workspace (quota, caps, cache). */
   runtime?: RuntimeContext;
@@ -51,7 +56,7 @@ export interface ReadCommandResult {
 const KINDS = new Set<SdkModel["kind"]>(["sdk", "cli", "mcp"]);
 
 export const USAGE =
-  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--deadline <seconds>] [--json] [--out <file>]";
+  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]... [--deadline <seconds>] [--json] [--out <file>]";
 
 function usageError(message: string): ReadCommandResult {
   return { exitCode: EXIT.cannotJudge, stdout: "", stderr: `lockstep read: ${message}\nUsage: ${USAGE}\n` };
@@ -119,6 +124,8 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
   if (args.kind !== undefined && !KINDS.has(args.kind as SdkModel["kind"])) return usageError(`--kind ${args.kind}: expected sdk, cli or mcp`);
   const deadline = args.deadline === undefined ? undefined : Number(args.deadline);
   if (deadline !== undefined && (!Number.isFinite(deadline) || deadline <= 0)) return usageError(`--deadline ${args.deadline}: expected a positive number of seconds`);
+  // Only a CLI or an MCP server delegates; a sibling given for an SDK would be read and never used.
+  if (args.siblings?.length && args.kind !== "cli" && args.kind !== "mcp") return usageError("--sibling needs --kind cli or --kind mcp");
 
   // Imported here so `lockstep --version` and help never load the reader.
   const { parseLanguages, readSource } = await import("../routes/command.js");
@@ -128,15 +135,21 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
     let reference: ReferenceModel | undefined;
     if (args.specs.length) reference = referenceFromSpec(loadSpecView(args.specs.map((file) => resolve(file))));
     else if (args.docs) reference = referenceFromDocs(await extractDocs(args.docs, args.fetch));
+    const common = {
+      ...(deadline !== undefined ? { deadlineMs: Math.round(deadline * 1000) } : {}),
+      ...(args.fetch ? { fetch: args.fetch } : {}),
+      ...(args.runtime ? { runtime: args.runtime } : {}),
+    };
+    // Each sibling is read as an SDK first, in every language it has; the source then resolves its calls on them.
+    const siblings = await Promise.all((args.siblings ?? []).map(async (sibling) => (await readSource(sibling, { ...common, kind: "sdk" })).read.model));
     const result = await readSource(
       args.source,
       {
         ...(languages ? { languages } : {}),
         ...(args.kind ? { kind: args.kind as SdkModel["kind"] } : {}),
-        ...(deadline !== undefined ? { deadlineMs: Math.round(deadline * 1000) } : {}),
         ...(reference ? { reference } : {}),
-        ...(args.fetch ? { fetch: args.fetch } : {}),
-        ...(args.runtime ? { runtime: args.runtime } : {}),
+        ...(siblings.length ? { siblings } : {}),
+        ...common,
       },
       // Claims and their excerpts are built while a fetched source is still on disk.
       (root, sourceRead) => {
@@ -146,6 +159,9 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
       },
     );
     output = { schema: "lockstep.read/v1", model: result.read.model, ...(result.inspected ?? {}) };
+    for (const sibling of siblings) {
+      if (!isJudged(sibling)) output.model.notes.push(`sibling ${sibling.label} is not judged (${sibling.abstain!.code}): a call on it is copied only where it read the method, else it stays unresolved`);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof SourceError || (error as NodeJS.ErrnoException)?.code === "ENOENT") return { exitCode: EXIT.cannotJudge, stdout: "", stderr: `lockstep read: ${message}\n` };
@@ -169,22 +185,25 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
   return { exitCode: serious ? EXIT.finding : EXIT.ok, stdout, stderr, output };
 }
 
-const VALUE_FLAGS = new Set(["--spec", "--docs", "--lang", "--kind", "--deadline", "--out"]);
+/** The flags parseReadArgs takes a value for; the command table's row for read must list each of them. */
+export const READ_VALUE_FLAGS: ReadonlySet<string> = new Set(["--spec", "--docs", "--lang", "--kind", "--sibling", "--deadline", "--out"]);
 
-/** argv to ReadArgs: repeated --spec and --lang collect; the first word that is not a flag or a flag's value is the source. */
+/** argv to ReadArgs: repeated --spec, --lang and --sibling collect; the first word that is not a flag or a flag's value is the source. */
 export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: string } {
   const specs: string[] = [];
   const languages: string[] = [];
+  const siblings: string[] = [];
   const values: Record<string, string> = {};
   const positionals: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
     const word = argv[index]!;
-    if (VALUE_FLAGS.has(word)) {
+    if (READ_VALUE_FLAGS.has(word)) {
       const value = argv[index + 1];
       if (value === undefined || value.startsWith("--")) return { error: `${word} requires a value` };
       index += 1;
       if (word === "--spec") specs.push(value);
       else if (word === "--lang") languages.push(value);
+      else if (word === "--sibling") siblings.push(value);
       else values[word] = value;
       continue;
     }
@@ -199,6 +218,7 @@ export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: stri
     claims: argv.includes("--claims"),
     ...(languages.length ? { languages } : {}),
     ...(values["--kind"] ? { kind: values["--kind"] } : {}),
+    ...(siblings.length ? { siblings } : {}),
     ...(values["--deadline"] ? { deadline: values["--deadline"] } : {}),
     json: argv.includes("--json"),
     ...(values["--out"] ? { out: values["--out"] } : {}),

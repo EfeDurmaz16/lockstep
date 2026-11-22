@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { findCommand } from "../src/commands/registry.js";
-import { parseReadArgs, run, runRead, type ReadArgs } from "../src/commands/read.js";
+import { parseReadArgs, READ_VALUE_FLAGS, run, runRead, type ReadArgs } from "../src/commands/read.js";
 import { createRuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer } from "../src/wirekit/index.js";
 import { tarGz } from "./helpers/runtime-archives.js";
@@ -86,9 +86,44 @@ describe("lockstep read --json", () => {
   });
 });
 
+describe("lockstep read --sibling", () => {
+  const DELEGATE = resolve("test/fixtures/read/delegate");
+
+  it("reads each sibling as an SDK first and prints what the source sends through it, in text and in JSON", async () => {
+    const json = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "mercury-go")] }));
+    const doc = JSON.parse(json.stdout) as { model: { kind: string; producers: string[]; methods: Array<{ callPath: string }> } };
+    expect(Object.keys(doc)).toEqual(["schema", "model"]);
+    expect(doc.model.kind).toBe("cli");
+    expect(doc.model.producers).toContain("delegate");
+    expect(doc.model.methods.map((method) => method.callPath)).toEqual(expect.arrayContaining(["mercury accounts list", "mercury accounts get", "mercury cards get"]));
+    const text = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "mercury-go")], json: false }));
+    expect(text.stdout).toMatch(/^GET\s+\/account\/\{accountID\}\s+literal\/literal\s+pkg\/cmd\/account\.go:43 handleAccountsGet$/m);
+    expect(text.stdout).toContain("note: delegates to github.com/MercuryTechnologies/mercury-go; 1 call(s) on it unresolved");
+    // Without the sibling the same CLI sends nothing it can name: delegation needs the SDK's model.
+    const alone = JSON.parse((await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli" }))).stdout) as { model: { requests: unknown[]; producers: string[] } };
+    expect(alone.model.producers).not.toContain("delegate");
+  });
+
+  it("refuses a sibling for an SDK read, and exits 2 for a sibling that cannot be resolved", async () => {
+    const sdk = await runRead(args(join(DELEGATE, "mercury-cli"), { siblings: [join(DELEGATE, "mercury-go")] }));
+    expect(sdk.exitCode).toBe(2);
+    expect(sdk.stderr).toMatch(/--sibling needs --kind cli or --kind mcp/);
+    const missing = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "no-such-sdk")] }));
+    expect(missing.exitCode).toBe(2);
+    expect(missing.stderr).toMatch(/^lockstep read: /);
+  });
+});
+
 describe("the read command module", () => {
   it("is one integrator row of the command table", () => {
     expect(findCommand("read")).toMatchObject({ name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends" });
+  });
+
+  it("lists in its row every flag the parser takes a value for, so the command table never refuses one (--sibling)", () => {
+    const flags = findCommand("read")!.flags;
+    expect(Array.isArray(flags)).toBe(true);
+    const values = (flags as Array<{ name: string; kind: string }>).filter((spec) => spec.kind === "value").map((spec) => spec.name).sort();
+    expect(values).toEqual([...READ_VALUE_FLAGS].sort());
   });
 
   it("parses repeated --spec and --lang, and refuses two sources", () => {
@@ -101,6 +136,8 @@ describe("the read command module", () => {
       deadline: "30",
       json: true,
     });
+    expect(parseReadArgs(["cli", "--kind", "mcp", "--sibling", "../sdk-go", "--sibling", "npm:@acme/sdk"])).toEqual({ source: "cli", specs: [], claims: false, kind: "mcp", siblings: ["../sdk-go", "npm:@acme/sdk"], json: false });
+    expect(parseReadArgs(["cli", "--sibling"])).toEqual({ error: "--sibling requires a value" });
     expect(parseReadArgs(["a", "b"])).toEqual({ error: "one source at a time, got 2" });
     expect(parseReadArgs(["--spec"])).toEqual({ error: "--spec requires a value" });
   });

@@ -12,7 +12,7 @@ import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../mat
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import { globRegex, type SourceFile } from "./files.js";
 import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
-import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
+import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 
 export interface TableRule {
   /** "route-string", "record-method-path", "go-swagger-operation", "mcp-tool-table". */
@@ -20,8 +20,12 @@ export interface TableRule {
   languages: LanguageId[];
   /** Path patterns relative to the source root, "/" separated, "*" and "**" only. Default: every file. */
   files?: string[];
-  /** record: an object or struct literal that holds both keys. route-string: a string "VERB /path" used as a key or an element. */
-  shape: "record" | "route-string";
+  /**
+   * record: an object or struct literal that holds both keys (or, with `callee`, a constructor call with keyword
+   * arguments). route-string: a string "VERB /path" used as a key or an element. route-tuple: a pair ("GET", "/x")
+   * or ["GET", "/x"] held by a list or a dict, never a call's arguments.
+   */
+  shape: "record" | "route-string" | "route-tuple";
   /** RegExp source for the key name: "^(HTTPMethod|Method|method|verb)$". */
   verbKey?: string;
   /** RegExp source: "^(Path|PathPattern|path|url|endpoint)$". */
@@ -32,6 +36,14 @@ export interface TableRule {
   verbDefault?: HttpVerb;
   /** One more key the record must hold for this rule ("inputSchema" for an MCP tool). Added by stage s3-tables. */
   requireKey?: string;
+  /** The requireKey entry must hold a list of strings (Notion's pathParams: [], queryParams: ["filter"]). */
+  requireList?: boolean;
+  /** RegExp source for the last name of a constructor whose keyword arguments are the record: Route(method="GET", path="/x"). */
+  callee?: string;
+  /** The row's name is the name of the one MCP tool its file declares ({ name, inputSchema }), as Stainless writes one tool per file. */
+  toolInFile?: boolean;
+  /** A record without a literal value for nameKey is not a row of this rule (an MCP tool has a name). */
+  nameRequired?: boolean;
   /** A table counts only with at least this many rows in one file. Default 5. */
   minRows?: number;
 }
@@ -46,6 +58,10 @@ export const TABLE_RULES: readonly TableRule[] = [
   // go-swagger: &runtime.ClientOperation{ID: "createSnapshot", Method: "POST", PathPattern: "/snapshots"}, one per client
   // method. PathPattern exists nowhere else, so one row in a file is a table. The dialect pack reads the same idiom.
   { id: "go-swagger-operation", languages: ["go"], shape: "record", verbKey: "^Method$", pathKey: "^PathPattern$", nameKey: "^ID$", minRows: 1 },
+  // Stainless MCP servers: export const metadata: Metadata = { resource, operation, httpMethod: 'post', httpPath: '/api/x' }
+  // next to the file's one tool ({ name: 'create_x', inputSchema }), one tool per file; the code-mode servers keep the same
+  // two keys in one sdkMethods list. httpMethod and httpPath together name nothing else, so one row is a table.
+  { id: "stainless-mcp-metadata", languages: ["ts", "js"], shape: "record", verbKey: "^httpMethod$", pathKey: "^httpPath$", toolInFile: true, minRows: 1 },
   // A first-party MCP server's tool list: a tool name, an input schema, and the request the tool sends.
   {
     id: "mcp-tool-table",
@@ -55,6 +71,30 @@ export const TABLE_RULES: readonly TableRule[] = [
     pathKey: "^(path|httpPath|http_path|endpoint|url|pathTemplate)$",
     nameKey: "^(name|toolName|tool_name|tool)$",
     requireKey: "^(inputSchema|input_schema|parameters|args|annotations)$",
+    nameRequired: true,
+  },
+  // Notion's endpoint descriptors: { method: "get", pathParams: ["page_id"], queryParams: [...], bodyParams: [...],
+  // path: (p) => `pages/${p.page_id}` }. The parameter lists make one descriptor a table row on its own, so a file
+  // with one or two of them (oauth.ts, search.ts) counts.
+  {
+    id: "request-descriptor",
+    languages: ALL,
+    shape: "record",
+    verbKey: "^(method|Method)$",
+    pathKey: "^(path|Path)$",
+    requireKey: "^(pathParams|queryParams|bodyParams|path_params|query_params|body_params)$",
+    requireList: true,
+    minRows: 1,
+  },
+  // A Python route list built with a constructor and keyword arguments: Route(method="GET", path="/v1/x", name="list_x").
+  {
+    id: "route-call",
+    languages: ["python"],
+    shape: "record",
+    callee: "^(?:[A-Z]\\w*)?(?:Route|Endpoint|Operation)$",
+    verbKey: "^(method|verb|http_method)$",
+    pathKey: "^(path|url|endpoint|path_template|route)$",
+    nameKey: "^(name|operation_id|operationId)$",
   },
   // ldcli OperationData{Use, HTTPMethod, Path}, stripe-cli OperationSpec{Name, Path, Method}, Amplitude
   // CLI_OPERATIONS [{ method, operationId, path }], Notion { method: "get", path: (p) => `pages/${p.page_id}` }.
@@ -66,6 +106,8 @@ export const TABLE_RULES: readonly TableRule[] = [
     pathKey: "^(Path|path|pathTemplate|path_template|PathTemplate|url|URL|endpoint|Endpoint)$",
     nameKey: "^(Use|Name|name|command|Command)$",
   },
+  // A list or dict of verb and path pairs: ROUTES = [("GET", "/v1/users"), ...], { list_users: ["GET", "/v1/users"] }.
+  { id: "route-tuple", languages: ["python", "ts", "js", "ruby"], shape: "route-tuple" },
   // octokit endpoints.ts: actions: { addCustomLabels...: ["POST /orgs/{org}/actions/runners/{runner_id}/labels"] }.
   { id: "route-string", languages: ALL, shape: "route-string" },
 ];
@@ -75,9 +117,13 @@ const OPERATION_ID_KEY = /^(operationId|operation_id|operationID|OperationID|ID)
 const QUERY_KEY = /^(queryParams|query_params|queryParameters)$/;
 const BODY_KEY = /^(bodyParams|body_params|bodyParameters)$/;
 const ROUTE_STRING = /^(GET|POST|PUT|PATCH|DELETE|HEAD)\s+(\S+)$/;
-/** Cheap tests before a file is lexed: it names a verb key, or holds a "VERB /path" string. */
-const RECORD_HINT = /\b(?:[Mm]ethod|HTTPMethod|HttpMethod|http_method|[Vv]erb)\b/;
+/** Cheap tests before a file is lexed: it names a verb key, or holds a "VERB /path" string or a ("VERB", "/path") pair. */
+const RECORD_HINT = /\b(?:[Mm]ethod|HTTPMethod|HttpMethod|httpMethod|http_method|[Vv]erb)\b/;
 const ROUTE_HINT = /["'`](?:GET|POST|PUT|PATCH|DELETE|HEAD) /;
+const TUPLE_HINT = /["'](?:GET|POST|PUT|PATCH|DELETE|HEAD|get|post|put|patch|delete|head)["']\s*,\s*["']/;
+const TUPLE_VERB = /^(GET|POST|PUT|PATCH|DELETE|HEAD)$/i;
+/** A path in a pair: "/v1/x", "/x/{id}", "v1/x/{id}" (a slash somewhere), never a sentence or a URL. */
+const TUPLE_PATH = /^\/?[\w{][\w{}.:~-]*(?:\/[\w{}.:~-]*)*$/;
 
 // ---------------------------------------------------------------------------
 // Brackets and tokens over the lexed code.
@@ -276,6 +322,9 @@ interface Entry {
   key: string;
   keyAt: number;
   value: Value;
+  /** Offsets of the value: from after the separator to the comma or the closing bracket. */
+  valueStart: number;
+  valueEnd: number;
 }
 
 const ARROW_HEAD = /^(?:async\s+)?(?:\([^]*\)|[A-Za-z_$][\w$]*)\s*(?::\s*[\w$.<>[\]|, ]+)?\s*=>\s*$|^lambda\b[^:]*:\s*$/;
@@ -329,7 +378,7 @@ function entriesOf(s: Structure, index: number): Entry[] {
     if (separator.text === "=" && code[separator.end] === "=") return;
     let valueStart = separator.end;
     while (valueStart < to && /\s/.test(code[valueStart]!) && !s.literalAt.has(valueStart)) valueStart += 1;
-    entries.push({ key: name, keyAt: key.start, value: valueOf(s, valueStart, to) });
+    entries.push({ key: name, keyAt: key.start, value: valueOf(s, valueStart, to), valueStart, valueEnd: to });
   };
   let from = container.open + 1;
   for (let at = container.open + 1; at < container.close; at += 1) {
@@ -378,6 +427,7 @@ interface CompiledRule {
   path?: RegExp;
   name?: RegExp;
   require?: RegExp;
+  callee?: RegExp;
   files?: RegExp;
 }
 
@@ -388,8 +438,15 @@ function compile(rule: TableRule): CompiledRule {
     ...(rule.pathKey ? { path: new RegExp(rule.pathKey) } : {}),
     ...(rule.nameKey ? { name: new RegExp(rule.nameKey) } : {}),
     ...(rule.requireKey ? { require: new RegExp(rule.requireKey) } : {}),
+    ...(rule.callee ? { callee: new RegExp(rule.callee) } : {}),
     ...(rule.files ? { files: globRegex(rule.files) } : {}),
   };
+}
+
+/** The constructor a call container belongs to: `Route(` gives "Route", `api.Route(` gives "Route"; a tuple gives undefined. */
+function calleeOf(s: Structure, index: number): string | undefined {
+  const token = prevToken(s, s.containers[index]!.open);
+  return token?.kind === "ident" && !NOT_A_TYPE.has(token.text) ? lastSegment(token.text) : undefined;
 }
 
 /** A verb written as a known constant: http.MethodPost, HttpMethod.GET, Method.Post, Ruby :get. A bare name is a variable. */
@@ -410,6 +467,19 @@ interface Row {
   query?: string[];
   body?: string[];
   snippet: string;
+  /** The record that holds the row, for its place in a command tree. */
+  container?: number;
+  /**
+   * What a user types to run the row, when the row names it: a command word (Use: "delete", Name: "create"),
+   * a whole command (command: ["agent-analytics", "datasets", "create"]) or an MCP tool name.
+   */
+  command?: { words: string[]; kind: "word" | "whole" | "tool" };
+}
+
+/** The words of a command name: "list [flags]" is "list", "beta:deployments" stays one word. */
+function commandWords(text: string): string[] {
+  const first = text.trim().split(/\s+/)[0] ?? "";
+  return COMMAND_WORD.test(first) ? [first] : [];
 }
 
 function snippetOf(text: string, start: number): string {
@@ -428,21 +498,56 @@ function isCallArgument(s: Structure, index: number): boolean {
   return !typed;
 }
 
+/** An MCP tool declaration in a file: a record with a literal name and an input schema ({ name: 'create_x', inputSchema }). */
+const TOOL_NAME_KEY = /^(name|Name)$/;
+const TOOL_SCHEMA_KEY = /^(inputSchema|InputSchema|input_schema)$/;
+
+/** The names of the MCP tools a file declares as records, in order. */
+function toolNamesOf(s: Structure): string[] {
+  const names: string[] = [];
+  s.containers.forEach((container, index) => {
+    if (container.char !== "{") return;
+    const entries = entriesOf(s, index);
+    const name = entries.find((entry) => TOOL_NAME_KEY.test(entry.key) && entry.value.kind === "string");
+    if (name?.value.kind === "string" && entries.some((entry) => TOOL_SCHEMA_KEY.test(entry.key))) names.push(s.lexed.literals[name.value.literal]!.text);
+  });
+  return names;
+}
+
+/** A record a rule may read: a brace (a PHP array) not handed straight to a call, or a keyword call to the rule's constructor. */
+function recordFor(s: Structure, index: number, compiled: CompiledRule): boolean {
+  const container = s.containers[index]!;
+  if (compiled.callee) {
+    if (container.char !== "(") return false;
+    const callee = calleeOf(s, index);
+    return callee !== undefined && compiled.callee.test(callee);
+  }
+  return (container.char === "{" || (container.char === "[" && s.language === "php")) && !isCallArgument(s, index);
+}
+
 function recordRows(s: Structure, rules: readonly CompiledRule[], rel: string): Row[] {
   const rows: Row[] = [];
   const { literals, text } = s.lexed;
+  let tools: string[] | undefined;
   s.containers.forEach((container, index) => {
-    if (!(container.char === "{" || (container.char === "[" && s.language === "php"))) return;
-    if (isCallArgument(s, index)) return;
+    if (container.char !== "{" && container.char !== "(" && !(container.char === "[" && s.language === "php")) return;
+    const applicable = rules.filter((compiled) => recordFor(s, index, compiled));
+    if (!applicable.length) return;
     const entries = entriesOf(s, index);
     if (entries.length < 2) return;
-    for (const compiled of rules) {
+    for (const compiled of applicable) {
       const verbEntry = compiled.verb ? entries.find((entry) => compiled.verb!.test(entry.key)) : undefined;
       const pathEntry = entries.find((entry) => compiled.path!.test(entry.key));
       if (!pathEntry || (!verbEntry && !compiled.rule.verbDefault)) continue;
       if (verbEntry && verbEntry.value.kind !== "string" && verbEntry.value.kind !== "ident") continue;
-      if (compiled.require && !entries.some((entry) => compiled.require!.test(entry.key))) continue;
+      const required = compiled.require ? entries.find((entry) => compiled.require!.test(entry.key)) : undefined;
+      if (compiled.require && !required) continue;
+      if (compiled.rule.requireList && !(required?.value.kind === "array" && stringArray(s, required.value.container))) continue;
       const nameEntry = compiled.name ? entries.find((entry) => compiled.name!.test(entry.key) && entry.value.kind === "string") : undefined;
+      if (compiled.rule.nameRequired && !nameEntry) continue;
+      // A whole command written as a list of words: command: ["agent-analytics", "datasets", "create"].
+      const wholeEntry = compiled.name && !nameEntry ? entries.find((entry) => compiled.name!.test(entry.key) && entry.value.kind === "array") : undefined;
+      const whole = wholeEntry?.value.kind === "array" ? stringArray(s, wholeEntry.value.container)?.filter((word) => COMMAND_WORD.test(word)) : undefined;
       const idEntry = entries.find((entry) => OPERATION_ID_KEY.test(entry.key) && entry.value.kind === "string");
       const own = labelOf(s, index);
       // The name key names the row; a list element with no name of its own (CLI_OPERATIONS[i]) takes its operationId.
@@ -451,7 +556,19 @@ function recordRows(s: Structure, rules: readonly CompiledRule[], rel: string): 
       // A record held by a local variable (op := &runtime.ClientOperation{ID: ...}) is named by its name key alone.
       const chain = [...(container.parent >= 0 ? chainOf(s, container.parent) : []), ...(own && !(name && isLocalBinding(s, index)) ? [own] : [])];
       const impl = [...chain, ...(name ? [name] : [])].join(".") || `${fileStem(rel)}:${lineAt(s, container.open)}`;
-      const row: Row = { rule: compiled.rule, line: lineAt(s, pathEntry.keyAt), impl, snippet: snippetOf(text, container.open) };
+      const row: Row = { rule: compiled.rule, line: lineAt(s, pathEntry.keyAt), impl, snippet: snippetOf(text, container.open), container: index };
+      if (whole?.length) row.command = { words: whole, kind: "whole" };
+      else if (nameEntry?.value.kind === "string") {
+        const words = compiled.rule.id === "mcp-tool-table" ? [literals[nameEntry.value.literal]!.text.trim()].filter(Boolean) : commandWords(literals[nameEntry.value.literal]!.text);
+        if (words.length) row.command = { words, kind: compiled.rule.id === "mcp-tool-table" ? "tool" : "word" };
+      } else if (compiled.rule.toolInFile) {
+        tools ??= toolNamesOf(s);
+        // Only a file that declares exactly one tool names its row; the code-mode list of SDK methods names none.
+        if (tools.length === 1) {
+          row.command = { words: [tools[0]!], kind: "tool" };
+          row.impl = tools[0]!;
+        }
+      }
       if (verbEntry?.value.kind === "string") {
         const verb = asVerb(literals[verbEntry.value.literal]!.text);
         if (verb) row.verb = { verb, provenance: "literal" };
@@ -506,6 +623,66 @@ function routeStringRows(s: Structure, rule: TableRule, rel: string): Row[] {
     if (!isRouteEntry(s, literal, container)) return;
     const impl = (container >= 0 ? chainOf(s, container) : []).join(".") || `${fileStem(rel)}:${literal.line}`;
     rows.push({ rule, line: literal.line, impl, verb: { verb: match[1] as HttpVerb, provenance: "literal" }, path: { text: match[2]!, line: literal.line }, snippet: literal.text.slice(0, 160) });
+  });
+  return rows;
+}
+
+/** The literal of each top-level element of a container, or undefined for an element that is not one literal. */
+function elementLiterals(s: Structure, index: number): Array<number | undefined> {
+  const { code } = s.lexed;
+  const container = s.containers[index]!;
+  const out: Array<number | undefined> = [];
+  let from = container.open + 1;
+  const take = (to: number): void => {
+    const token = nextToken(s, from);
+    if (!token || token.start >= to) return;
+    out.push(token.kind === "literal" && /^\s*$/.test(code.slice(token.end, to)) ? s.literalAt.get(token.start) : undefined);
+  };
+  for (let at = container.open + 1; at < container.close; at += 1) {
+    const child = s.openAt.get(at);
+    if (child !== undefined) {
+      at = s.containers[child]!.close;
+      continue;
+    }
+    if (code[at] === ",") {
+      take(at);
+      from = at + 1;
+    }
+  }
+  take(container.close);
+  return out;
+}
+
+/**
+ * Verb and path pairs held as data: a Python tuple or a JS or Ruby array of two or three literals, the first a
+ * verb, the second a path, as an element of a list or a value of a dict. A call's arguments are never a pair
+ * (client.stream("POST", "/chat/completions") is a request, read by the evaluator).
+ */
+function routeTupleRows(s: Structure, rule: TableRule, rel: string): Row[] {
+  const rows: Row[] = [];
+  const { literals } = s.lexed;
+  s.containers.forEach((container, index) => {
+    if (container.char !== "(" && container.char !== "[") return;
+    if (container.char === "(" && s.language !== "python") return;
+    const before = prevToken(s, container.open);
+    // A call or an index: f(...), x[...], d["k"]. A tuple or list follows punctuation or opens a statement.
+    if (before && (before.kind === "ident" ? !NOT_A_TYPE.has(before.text) : before.kind === "literal" || before.text === ")" || before.text === "]")) return;
+    if (container.parent < 0) return;
+    const parent = s.containers[container.parent]!;
+    if (parent.char === "(" && calleeOf(s, container.parent) !== undefined) return;
+    const items = elementLiterals(s, index);
+    if (items.length < 2 || items.length > 3 || items[0] === undefined || items[1] === undefined) return;
+    const verbText = literals[items[0]]!.text;
+    const pathLiteral = literals[items[1]]!;
+    if (!TUPLE_VERB.test(verbText) || !TUPLE_PATH.test(pathLiteral.text) || !pathLiteral.text.includes("/")) return;
+    const named = items[2] !== undefined ? literals[items[2]]!.text : undefined;
+    const name = named && /^[A-Za-z_][\w.-]*$/.test(named) ? named : undefined;
+    // A pair is named by its key ("list_members": ("GET", ...)); labelOf names braces and lists only.
+    const key = before?.kind === "punct" && (before.text === ":" || before.text === "=>") ? prevToken(s, before.start) : undefined;
+    const label = container.char === "[" ? labelOf(s, index) : key?.kind === "literal" || key?.kind === "ident" ? lastSegment(key.text) : undefined;
+    const chain = [...chainOf(s, container.parent), ...(label ? [label] : [])];
+    const impl = [...chain, ...(name ? [name] : [])].join(".") || `${fileStem(rel)}:${pathLiteral.line}`;
+    rows.push({ rule, line: pathLiteral.line, impl, verb: { verb: verbText.toUpperCase() as HttpVerb, provenance: "literal" }, path: { text: pathLiteral.text, line: pathLiteral.line }, snippet: snippetOf(s.lexed.text, container.open), container: index });
   });
   return rows;
 }
@@ -565,25 +742,423 @@ function factOrUnread(row: Row, file: SourceFile): { fact?: RequestFact; unread?
   return { fact };
 }
 
-/** The rows of one file, rule by rule, before the minRows count. */
-function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): Row[] {
+// ---------------------------------------------------------------------------
+// Command trees: the words a user types to run a CLI command or an MCP tool, read from the code that builds
+// the tree. Three idioms, all lexical: a constructor bound to a variable, named by its first command-word
+// literal and hung under its first argument (gen_X := NewResourceCmd(rootCmd, ..., "access-tokens", ...));
+// an attach call that hangs a variable or a record under its first argument (NewOperationCmd(gen_X, ...,
+// OperationData{...}), resource.NewOperationCmd(rAccountsCmd.Cmd, &V1AccountsCreate, cfg), root.AddCommand(x));
+// and command records that list their children (cli.Command{Name: "accounts", Commands: []*cli.Command{&accountsList}}).
+// MCP tools are records with a literal name and an input schema (mcp.Tool{Name: "create_issue", InputSchema: ...}).
+
+/** A word of a command: "list", "beta:deployments", "account-usage-beta", "v2". */
+const COMMAND_WORD = /^[A-Za-z0-9][\w:.-]*$/;
+/** Calls that build or attach commands end in Cmd or Command (NewResourceCmd, NewOperationCmd, AddCommand). */
+const COMMAND_CALL = /(?:Cmd|Command)$/;
+const COMMAND_HINT = /(?:Cmd|Command)\s*[({]|\b(?:Commands|Subcommands|subcommands)\s*:|(?:inputSchema|InputSchema|input_schema)\b|[Tt]ool\s*\(\s*["'`]/;
+/** A call that registers an MCP tool by name: server.tool("x", ...), server.registerTool("x", ...), CreateXeroTool("x", ...). */
+const TOOL_CALL = /(?:^tool|Tool)$/;
+const TOOL_WORD = /^[A-Za-z][\w.:-]*$/;
+const COMMAND_NAME_KEY = /^(Name|Use|name|command)$/;
+const CHILDREN_KEY = /^(Commands|Subcommands|subcommands|commands)$/;
+const ACTION_KEY = /^(Action|Run|RunE|Handler|handler|action)$/;
+
+/** One command or tool as the tree names it. */
+export interface CliCommand {
+  /** Words from the outermost named command down: ["accounts", "list"]; a tool has one word, its name. */
+  path: string[];
+  kind: "command" | "tool";
+  file: string;
+  /** Lines of the code that declares it: the record, or the call that registers a tool with its handler. */
+  line: number;
+  endLine: number;
+  /** The function the command runs, when the declaration names it (Action: handleAccountsList). */
+  handler?: string;
+}
+
+interface Ref {
+  name: string;
+  file: string;
+  scope: number;
+}
+type Link = { ref: Ref } | { node: string };
+
+interface CommandNode {
+  id: string;
+  /** Own words; empty for a namespace root (NewNamespaceCmd(rootCmd, "")). */
+  words: string[];
+  kind: "command" | "tool";
+  file: string;
+  line: number;
+  endLine: number;
+  handler?: string;
+}
+
+interface CommandScan {
+  nodes: Map<string, CommandNode>;
+  /** `${file}|${scope}|${name}` to node id; scope -1 is the file's top level. */
+  vars: Map<string, string>;
+  /** Top-level names of every file to node ids, for a variable declared in another file of the package. */
+  globals: Map<string, string[]>;
+  links: Array<{ child: Link; parent: Link }>;
+  /** Go function parameters by `${file}|${body scope}|${name}`: the function and the position, to follow a call's argument. */
+  params: Map<string, { fn: string; at: number }>;
+  /** Go calls of plain functions in the package: the reference written at each argument position. */
+  calls: Map<string, Array<Array<Ref | undefined>>>;
+}
+
+const topLevel = new WeakMap<Structure, number[]>();
+
+/** The outermost container around an offset, -1 at the top level: the scope of a variable declared there. */
+function scopeAt(s: Structure, offset: number): number {
+  let tops = topLevel.get(s);
+  if (!tops) {
+    const list: number[] = [];
+    s.containers.forEach((container, index) => {
+      if (container.parent === -1) list.push(index);
+    });
+    topLevel.set(s, (tops = list));
+  }
+  // Top-level containers do not overlap and are in source order: the last one opening before the offset.
+  let low = 0;
+  let high = tops.length - 1;
+  let best = -1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (s.containers[tops[mid]!]!.open < offset) {
+      best = tops[mid]!;
+      low = mid + 1;
+    } else high = mid - 1;
+  }
+  return best !== -1 && offset <= s.containers[best]!.close ? best : -1;
+}
+
+function nodeId(rel: string, index: number): string {
+  return `${rel}#${index}`;
+}
+
+/** The reference an argument range holds: x, &x, *x, x.Cmd (its receiver), never a literal or a call. */
+function refAt(s: Structure, rel: string, from: number, to: number): Ref | undefined {
+  let token = nextToken(s, from);
+  while (token?.kind === "punct" && (token.text === "&" || token.text === "*")) token = nextToken(s, token.end);
+  if (token?.kind !== "ident" || token.start >= to || !/^\s*$/.test(s.lexed.code.slice(token.end, to))) return undefined;
+  const name = token.text.split(".")[0]!;
+  if (!name || name === "_" || NOT_A_TYPE.has(name)) return undefined;
+  return { name, file: rel, scope: scopeAt(s, token.start) };
+}
+
+/** Top-level argument ranges of a call container. */
+function argumentsOf(s: Structure, index: number): Array<[number, number]> {
+  const { code } = s.lexed;
+  const container = s.containers[index]!;
+  const out: Array<[number, number]> = [];
+  let from = container.open + 1;
+  for (let at = container.open + 1; at < container.close; at += 1) {
+    const child = s.openAt.get(at);
+    if (child !== undefined) {
+      at = s.containers[child]!.close;
+      continue;
+    }
+    if (code[at] === ",") {
+      out.push([from, at]);
+      from = at + 1;
+    }
+  }
+  if (/\S/.test(code.slice(from, container.close))) out.push([from, container.close]);
+  return out;
+}
+
+/** The variable a call or a record is assigned to (x := F(...), var x = T{...}, const x = {...}), if any. */
+function boundVariable(s: Structure, start: number): { name: string; at: number } | undefined {
+  const op = prevToken(s, start);
+  if (op?.kind !== "punct" || (op.text !== ":=" && op.text !== "=")) return undefined;
+  const target = prevToken(s, op.start);
+  if (target?.kind !== "ident") return undefined;
+  const name = lastSegment(target.text);
+  return name === "_" ? undefined : { name, at: target.start };
+}
+
+function declare(scan: CommandScan, s: Structure, rel: string, variable: { name: string; at: number } | undefined, id: string): void {
+  if (!variable) return;
+  const scope = scopeAt(s, variable.at);
+  scan.vars.set(`${rel}|${scope}|${variable.name}`, id);
+  if (scope === -1) scan.globals.set(variable.name, [...(scan.globals.get(variable.name) ?? []), id]);
+}
+
+/** The records of a container that is a children list: its brace elements and its variable references. */
+function childrenOf(s: Structure, rel: string, list: number, parent: string, scan: CommandScan): void {
+  for (const [from, to] of argumentsOf(s, list)) {
+    const ref = refAt(s, rel, from, to);
+    if (ref) {
+      scan.links.push({ child: { ref }, parent: { node: parent } });
+      continue;
+    }
+    for (let at = from; at < to; at += 1) {
+      const child = s.openAt.get(at);
+      if (child === undefined) continue;
+      if (s.containers[child]!.char === "{") scan.links.push({ child: { node: nodeId(rel, child) }, parent: { node: parent } });
+      break;
+    }
+  }
+}
+
+/** The container a value range holds as a whole list ([]*cli.Command{...}, [a, b]): the widest bracket in it. */
+function listIn(s: Structure, from: number, to: number): number | undefined {
+  let best: number | undefined;
+  for (let at = from; at < to; at += 1) {
+    const child = s.openAt.get(at);
+    if (child === undefined) continue;
+    const container = s.containers[child]!;
+    if ((container.char === "{" || container.char === "[") && container.close > container.open + 1 && (best === undefined || container.close - container.open > s.containers[best]!.close - s.containers[best]!.open)) best = child;
+    at = container.close;
+  }
+  return best;
+}
+
+/** The command nodes and links one file declares. Table rows that name a command are passed in as nodes. */
+function scanCommands(s: Structure, rel: string, rows: readonly Row[], scan: CommandScan): void {
+  for (const row of rows) {
+    if (row.container === undefined || !row.command) continue;
+    const container = s.containers[row.container]!;
+    const id = nodeId(rel, row.container);
+    scan.nodes.set(id, { id, words: row.command.words, kind: row.command.kind === "tool" ? "tool" : "command", file: rel, line: lineAt(s, container.open), endLine: lineAt(s, container.close) });
+    declare(scan, s, rel, boundVariable(s, beforeTypeStart(s, row.container)), id);
+  }
+  const { literals } = s.lexed;
+  s.containers.forEach((container, index) => {
+    if (container.char === "(") {
+      const callee = prevToken(s, container.open);
+      if (callee?.kind !== "ident") return;
+      const last = lastSegment(callee.text);
+      if (s.language === "go" && !callee.text.includes(".")) noteGoFunction(s, rel, index, callee, scan);
+      if (TOOL_CALL.test(last)) {
+        // A tool registered by a call runs what the call holds: its handler is an argument, inline or by name.
+        const args = argumentsOf(s, index);
+        const first = args[0] ? nextToken(s, args[0][0]) : undefined;
+        const literal = first?.kind === "literal" ? s.literalAt.get(first.start) : undefined;
+        const name = literal !== undefined ? literals[literal]!.text : undefined;
+        if (!name || !TOOL_WORD.test(name)) return;
+        const id = nodeId(rel, index);
+        const handler = args.length > 1 ? refAt(s, rel, args[args.length - 1]![0], args[args.length - 1]![1])?.name : undefined;
+        scan.nodes.set(id, { id, words: [name], kind: "tool", file: rel, line: lineAt(s, container.open), endLine: lineAt(s, container.close), ...(handler ? { handler } : {}) });
+        return;
+      }
+      if (!COMMAND_CALL.test(last)) return;
+      const args = argumentsOf(s, index);
+      if (last === "AddCommand") {
+        const receiver = callee.text.slice(0, -"AddCommand".length).replace(/\.$/, "");
+        if (!receiver) return;
+        const parent: Ref = { name: receiver.split(".")[0]!, file: rel, scope: scopeAt(s, callee.start) };
+        for (const [from, to] of args) {
+          const ref = refAt(s, rel, from, to);
+          if (ref) scan.links.push({ child: { ref }, parent: { ref: parent } });
+        }
+        return;
+      }
+      if (!args.length) return;
+      const parent = refAt(s, rel, args[0]![0], args[0]![1]);
+      // A constructor bound to a variable and named by a literal: the variable is a command under the first argument.
+      const word = args
+        .slice(1)
+        .map(([from, to]) => {
+          const token = nextToken(s, from);
+          return token?.kind === "literal" && /^\s*$/.test(s.lexed.code.slice(token.end, to)) ? literals[s.literalAt.get(token.start)!]!.text : undefined;
+        })
+        .find((text) => text !== undefined && (text === "" || COMMAND_WORD.test(text)));
+      const variable = boundVariable(s, callee.start);
+      if (word !== undefined && variable) {
+        const id = nodeId(rel, index);
+        scan.nodes.set(id, { id, words: word ? [word] : [], kind: "command", file: rel, line: lineAt(s, container.open), endLine: lineAt(s, container.close) });
+        declare(scan, s, rel, variable, id);
+        if (parent) scan.links.push({ child: { node: id }, parent: { ref: parent } });
+        return;
+      }
+      // An attach call: every other argument that is a variable or a record hangs under the first.
+      if (!parent) return;
+      for (const [from, to] of args.slice(1)) {
+        const ref = refAt(s, rel, from, to);
+        if (ref) {
+          scan.links.push({ child: { ref }, parent: { ref: parent } });
+          continue;
+        }
+        const record = listIn(s, from, to);
+        if (record !== undefined && s.containers[record]!.char === "{") scan.links.push({ child: { node: nodeId(rel, record) }, parent: { ref: parent } });
+      }
+      return;
+    }
+    if (container.char !== "{") return;
+    const id = nodeId(rel, index);
+    const existing = scan.nodes.get(id);
+    const entries = entriesOf(s, index);
+    const nameEntry = entries.find((entry) => COMMAND_NAME_KEY.test(entry.key) && entry.value.kind === "string");
+    const children = entries.find((entry) => CHILDREN_KEY.test(entry.key));
+    const action = entries.find((entry) => ACTION_KEY.test(entry.key));
+    const tool = entries.some((entry) => TOOL_SCHEMA_KEY.test(entry.key));
+    if (!existing) {
+      if (!nameEntry || nameEntry.value.kind !== "string" || !(children || action || tool)) return;
+      const text = literals[nameEntry.value.literal]!.text;
+      const words = tool ? [text.trim()].filter(Boolean) : commandWords(text);
+      if (!words.length) return;
+      // A tool record handed to a registering call (NewTool(..., mcp.Tool{...}, handler)) runs what that call holds.
+      const call = container.parent >= 0 && s.containers[container.parent]!.char === "(" && tool ? s.containers[container.parent]! : container;
+      const node: CommandNode = { id, words, kind: tool ? "tool" : "command", file: rel, line: lineAt(s, call.open), endLine: lineAt(s, call.close) };
+      if (action?.value.kind === "ident") node.handler = lastSegment(action.value.text);
+      scan.nodes.set(id, node);
+      declare(scan, s, rel, boundVariable(s, beforeTypeStart(s, index)) ?? wrapperBinding(s, index), id);
+    }
+    if (children) {
+      const list = listIn(s, children.valueStart, children.valueEnd);
+      if (list !== undefined) childrenOf(s, rel, list, id, scan);
+    }
+  });
+}
+
+/** A record wrapped by a call bound to a variable: var betaAgentsCreate = requestflag.WithInnerFlags(cli.Command{...}). */
+function wrapperBinding(s: Structure, index: number): { name: string; at: number } | undefined {
+  const parent = s.containers[index]!.parent;
+  if (parent < 0 || s.containers[parent]!.char !== "(") return undefined;
+  const first = argumentsOf(s, parent)[0];
+  if (!first || beforeTypeStart(s, index) < first[0] || /\S/.test(s.lexed.code.slice(first[0], beforeTypeStart(s, index)))) return undefined;
+  const callee = prevToken(s, s.containers[parent]!.open);
+  return callee?.kind === "ident" ? boundVariable(s, callee.start) : undefined;
+}
+
+/** Where the composite type in front of a record starts (var x = pkg.Type{ ... starts at pkg.Type), for its binding. */
+function beforeTypeStart(s: Structure, index: number): number {
+  const open = s.containers[index]!.open;
+  const token = prevToken(s, open);
+  if (token?.kind !== "ident" || NOT_A_TYPE.has(token.text)) return open;
+  let start = token.start;
+  for (let previous = prevToken(s, start), guard = 0; previous && guard < 6; previous = prevToken(s, start), guard += 1) {
+    if (previous.kind === "punct" && (previous.text === "*" || previous.text === "&")) start = previous.start;
+    else if (previous.kind === "punct" && previous.text === "]") {
+      const bracket = s.lexed.code.lastIndexOf("[", previous.start);
+      if (bracket === -1) break;
+      start = bracket;
+    } else break;
+  }
+  return start;
+}
+
+/**
+ * Go: a function declaration records its parameter names in its body's scope; a call of a plain function records
+ * the references it passes (addV2ResourcesCmds(v2root, cfg) hangs the body's rootCmd under v2root).
+ */
+function noteGoFunction(s: Structure, rel: string, index: number, callee: Token, scan: CommandScan): void {
+  const before = prevToken(s, callee.start);
+  const args = argumentsOf(s, index);
+  if (before?.kind === "ident" && before.text === "func") {
+    let body = index + 1;
+    while (body < s.containers.length && !(s.containers[body]!.char === "{" && s.containers[body]!.open > s.containers[index]!.close)) body += 1;
+    if (body >= s.containers.length || s.containers[body]!.parent !== -1) return;
+    args.forEach(([from], at) => {
+      const name = nextToken(s, from);
+      if (name?.kind === "ident") scan.params.set(`${rel}|${body}|${name.text}`, { fn: callee.text, at });
+    });
+    return;
+  }
+  const list = scan.calls.get(callee.text) ?? [];
+  list.push(args.map(([from, to]) => refAt(s, rel, from, to)));
+  scan.calls.set(callee.text, list);
+}
+
+function resolveRef(scan: CommandScan, ref: Ref, depth = 0): string | undefined {
+  const local = scan.vars.get(`${ref.file}|${ref.scope}|${ref.name}`) ?? scan.vars.get(`${ref.file}|-1|${ref.name}`);
+  if (local) return local;
+  const global = scan.globals.get(ref.name);
+  if (global?.length === 1) return global[0];
+  // A parameter: the one reference every call of the function passes at its position.
+  const param = depth < 4 ? scan.params.get(`${ref.file}|${ref.scope}|${ref.name}`) : undefined;
+  if (!param) return undefined;
+  const passed = new Set((scan.calls.get(param.fn) ?? []).map((args) => args[param.at]).filter((arg): arg is Ref => arg !== undefined).map((arg) => resolveRef(scan, arg, depth + 1) ?? ""));
+  return passed.size === 1 ? [...passed][0] || undefined : undefined;
+}
+
+const MAX_PATHS = 4;
+const MAX_DEPTH = 8;
+
+/** Every path of every node, root first. A node whose parent does not resolve starts a path of its own. */
+function commandPaths(scan: CommandScan): Map<string, string[][]> {
+  const parents = new Map<string, string[]>();
+  for (const link of scan.links) {
+    const child = "node" in link.child ? link.child.node : resolveRef(scan, link.child.ref);
+    const parent = "node" in link.parent ? link.parent.node : resolveRef(scan, link.parent.ref);
+    if (!child || !parent || child === parent || !scan.nodes.has(child) || !scan.nodes.has(parent)) continue;
+    const list = parents.get(child) ?? [];
+    if (!list.includes(parent)) list.push(parent);
+    parents.set(child, list);
+  }
+  const memo = new Map<string, string[][]>();
+  const walk = (id: string, seen: ReadonlySet<string>): string[][] => {
+    const cached = memo.get(id);
+    if (cached) return cached;
+    const node = scan.nodes.get(id)!;
+    const up = (parents.get(id) ?? []).filter((parent) => !seen.has(parent));
+    const next = new Set(seen).add(id);
+    const above = up.length && seen.size < MAX_DEPTH ? up.flatMap((parent) => walk(parent, next)) : [[]];
+    const out = above.slice(0, MAX_PATHS).map((path) => [...path, ...node.words]);
+    if (seen.size === 0) memo.set(id, out);
+    return out;
+  };
+  const out = new Map<string, string[][]>();
+  for (const id of scan.nodes.keys()) out.set(id, walk(id, new Set()));
+  return out;
+}
+
+function emptyScan(): CommandScan {
+  return { nodes: new Map(), vars: new Map(), globals: new Map(), links: [], params: new Map(), calls: new Map() };
+}
+
+/**
+ * The commands and tools a CLI or MCP source declares, with their full paths. A command whose path holds a
+ * single word is listed only when it is a tool: a command's own word under a parent that does not resolve
+ * ("create") is never a command of its own, so it cannot stand for every create command.
+ */
+export function commandIndex(files: readonly SourceFile[]): CliCommand[] {
+  const scan = emptyScan();
+  for (const file of files) {
+    let text: string;
+    try {
+      text = readFileSync(file.path, "utf8");
+    } catch {
+      continue;
+    }
+    if (!COMMAND_HINT.test(text)) continue;
+    scanCommands(structureOf(lexSource(text, file.language), file.language), file.rel, [], scan);
+  }
+  const paths = commandPaths(scan);
+  const out: CliCommand[] = [];
+  for (const node of scan.nodes.values()) {
+    for (const path of paths.get(node.id) ?? []) {
+      if (!path.length || (path.length < 2 && node.kind !== "tool")) continue;
+      out.push({ path, kind: node.kind, file: node.file, line: node.line, endLine: node.endLine, ...(node.handler ? { handler: node.handler } : {}) });
+    }
+  }
+  return out;
+}
+
+/** The rows of one file, rule by rule, before the minRows count, and the file's structure when it was lexed. */
+function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: Row[]; structure?: Structure } {
   const applicable = rules.filter((compiled) => compiled.rule.languages.includes(file.language) && (!compiled.files || compiled.files.test(file.rel)));
-  if (!applicable.length) return [];
+  if (!applicable.length) return { rows: [] };
   let text: string;
   try {
     text = readFileSync(file.path, "utf8");
   } catch {
-    return [];
+    return { rows: [] };
   }
   const records = applicable.filter((compiled) => compiled.rule.shape === "record" && compiled.path);
   const strings = applicable.filter((compiled) => compiled.rule.shape === "route-string");
+  const tuples = applicable.filter((compiled) => compiled.rule.shape === "route-tuple");
   const wantRecords = records.length > 0 && RECORD_HINT.test(text);
   const wantStrings = strings.length > 0 && ROUTE_HINT.test(text);
-  if (!wantRecords && !wantStrings) return [];
+  const wantTuples = tuples.length > 0 && TUPLE_HINT.test(text);
+  if (!wantRecords && !wantStrings && !wantTuples) return { rows: [] };
   const s = structureOf(lexSource(text, file.language), file.language);
   const rows = wantRecords ? recordRows(s, records, file.rel) : [];
   for (const compiled of wantStrings ? strings : []) for (const row of routeStringRows(s, compiled.rule, file.rel)) rows.push(row);
-  return rows;
+  for (const compiled of wantTuples ? tuples : []) for (const row of routeTupleRows(s, compiled.rule, file.rel)) rows.push(row);
+  return { rows, structure: s };
 }
 
 /**
@@ -591,22 +1166,78 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): Row[] {
  * literal (constant for a verb written as http.MethodPost), operationId comes from an operationId or ID
  * key, impl is the row's name (its keys and variable, then the name key), and one ViaStep carries the
  * rule id. A row whose verb or path cannot be read is an unread site. `rules` defaults to TABLE_RULES.
+ *
+ * A row that names a command or a tool also gives a MethodNode whose callPath is what a user types:
+ * the tool name, the whole command a row writes out, or the row's word under the command tree that hangs
+ * it (ldcli "access-tokens delete", stripe-cli "billing meters create"). A row whose parents do not
+ * resolve gives no MethodNode, so a bare "create" never stands for every create command.
  */
 export function readTables(files: readonly SourceFile[], rules: readonly TableRule[] = TABLE_RULES): ProducerOutput {
   const compiled = rules.map(compile);
   const requests: RequestFact[] = [];
   const unread: UnreadSite[] = [];
+  const named: Array<{ row: Row; file: SourceFile; id?: string; unreadSite: boolean }> = [];
+  const lexed = new Map<string, Structure>();
+  const kept = new Map<string, Row[]>();
   for (const file of files) {
-    const rows = rowsOfFile(file, compiled);
+    const { rows, structure } = rowsOfFile(file, compiled);
     if (!rows.length) continue;
     const counts = new Map<TableRule, number>();
     for (const row of rows) counts.set(row.rule, (counts.get(row.rule) ?? 0) + 1);
+    const counted: Row[] = [];
     for (const row of rows) {
       if ((counts.get(row.rule) ?? 0) < (row.rule.minRows ?? DEFAULT_MIN_ROWS)) continue;
+      // A file of many metadata rows is a list of SDK methods, not one tool's file: its tool name names none of them.
+      if (row.rule.toolInFile && (counts.get(row.rule) ?? 0) > 1) delete row.command;
+      counted.push(row);
       const out = factOrUnread(row, file);
       if (out.fact) requests.push(out.fact);
       if (out.unread) unread.push(out.unread);
+      if (row.command) named.push({ row, file, ...(out.fact ? { id: out.fact.id } : {}), unreadSite: out.unread !== undefined });
+    }
+    if (structure && counted.some((row) => row.command)) {
+      lexed.set(file.rel, structure);
+      kept.set(file.rel, counted);
     }
   }
-  return { producer: "table", requests, unread };
+  const methods = named.length ? commandMethods(files, named, lexed, kept) : [];
+  return { producer: "table", requests, unread, ...(methods.length ? { methods } : {}) };
+}
+
+/** The MethodNodes of the named rows: one per distinct path, holding the ids of the rows' facts. */
+function commandMethods(files: readonly SourceFile[], named: ReadonlyArray<{ row: Row; file: SourceFile; id?: string; unreadSite: boolean }>, lexed: ReadonlyMap<string, Structure>, kept: ReadonlyMap<string, Row[]>): MethodNode[] {
+  // Rows that name only a word need the tree around them, which may live in files with no table (resources_gen.go).
+  const needTree = named.some((entry) => entry.row.command!.kind === "word");
+  const paths = new Map<string, string[][]>();
+  if (needTree) {
+    const scan = emptyScan();
+    for (const file of files) {
+      let s = lexed.get(file.rel);
+      if (!s) {
+        let text: string;
+        try {
+          text = readFileSync(file.path, "utf8");
+        } catch {
+          continue;
+        }
+        if (!COMMAND_HINT.test(text)) continue;
+        s = structureOf(lexSource(text, file.language), file.language);
+      }
+      scanCommands(s, file.rel, kept.get(file.rel) ?? [], scan);
+    }
+    for (const [id, list] of commandPaths(scan)) paths.set(id, list);
+  }
+  const byPath = new Map<string, MethodNode>();
+  for (const { row, file, id, unreadSite } of named) {
+    const command = row.command!;
+    const candidates = command.kind === "word" ? (paths.get(nodeId(file.rel, row.container!)) ?? []).filter((path) => path.length >= 2) : [command.words];
+    for (const path of candidates) {
+      const callPath = path.join(" ");
+      let method = byPath.get(callPath);
+      if (!method) byPath.set(callPath, (method = { callPath, impl: row.impl, params: [], requests: [], unread: 0 }));
+      if (id && !method.requests.includes(id)) method.requests.push(id);
+      if (unreadSite) method.unread += 1;
+    }
+  }
+  return [...byPath.values()];
 }

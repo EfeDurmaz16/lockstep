@@ -4,11 +4,13 @@ import type { ProducerOutput } from "../src/read/assemble.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lexSource } from "../src/read/lex.js";
 import { readTables, TABLE_RULES, type TableRule } from "../src/read/tables.js";
+import { withFixtureCopy } from "./helpers/read.js";
 
 const DIR = resolve("test/fixtures/read/tables");
 
+/** The table producer over a fixture folder, read from a copy so `.ts.txt` snippets are TypeScript there. */
 function tablesOf(name: string, rules?: readonly TableRule[]): ProducerOutput {
-  return readTables(listSourceFiles(resolve(DIR, name)).files, rules);
+  return withFixtureCopy(resolve(DIR, name), (copy) => readTables(listSourceFiles(copy).files, rules));
 }
 
 function routes(output: ProducerOutput): string[] {
@@ -117,6 +119,98 @@ describe("readTables", () => {
       ["ENDPOINTS.options", "verb-unknown", "record-method-path"],
     ]);
     expect(routes(out)).not.toContain("PUT /not/a/row");
+  });
+});
+
+describe("readTables: command names and small tables", () => {
+  const methods = (output: ProducerOutput): Array<[string, string[]]> => {
+    const byId = new Map(output.requests.map((fact) => [fact.id, `${fact.verb} ${fact.pathTemplate}`]));
+    return (output.methods ?? []).map((method) => [method.callPath, method.requests.map((id) => byId.get(id) ?? id)]);
+  };
+
+  it("names ldcli's rows by the resource command they hang under: the CLI's own words, one MethodNode each", () => {
+    const out = tablesOf("ldcli-tree");
+    expect(methods(out)).toEqual([
+      ["access-tokens delete", ["DELETE /api/v2/tokens/{id}"]],
+      ["access-tokens get", ["GET /api/v2/tokens/{id}"]],
+      ["access-tokens update", ["PATCH /api/v2/tokens/{id}"]],
+      ["code-refs delete-branches", ["POST /api/v2/code-refs/repositories/{repo}/branch-delete-tasks"]],
+      ["code-refs delete-repository", ["DELETE /api/v2/code-refs/repositories/{repo}"]],
+    ]);
+    expect(out.methods![0]).toMatchObject({ impl: "gen_AccessTokensResourceCmd.delete", params: [], unread: 0 });
+  });
+
+  it("follows stripe-cli's wiring from another file, and names no row that nothing hangs", () => {
+    const out = tablesOf("stripe-cli-tree");
+    expect(out.requests).toHaveLength(5);
+    // v2 hangs under a function parameter: addV2ResourcesCmds(v2root, cfg) gives the body's rootCmd the "v2" command.
+    expect(methods(out)).toEqual([
+      ["billing meters create", ["POST /v1/billing/meters"]],
+      ["charges retrieve", ["GET /v1/charges/{charge}"]],
+      ["v2 core accounts list", ["GET /v2/core/accounts"]],
+    ]);
+    expect(out.methods!.some((method) => method.callPath === "create" || method.callPath === "delete")).toBe(false);
+  });
+
+  it("takes a whole command written as a list of words", () => {
+    const out = tablesOf("amplitude");
+    expect(out.requests.every((fact) => fact.via[0]?.rule === "record-method-path")).toBe(true);
+    expect(methods(out).map(([callPath]) => callPath)).toEqual([
+      "agent-analytics insights list",
+      "agent-analytics insights get",
+      "agent-analytics datasets create",
+      "agent-analytics datasets update",
+      "agent-analytics datasets remove-sessions",
+    ]);
+  });
+
+  it("reads Notion descriptors in a file of three: the parameter lists make each one a row", () => {
+    const out = tablesOf("notion-small");
+    expect(routes(out)).toEqual(["POST /oauth/token", "POST /oauth/revoke", "POST /oauth/introspect"]);
+    expect(out.requests.every((fact) => fact.via[0]?.rule === "request-descriptor")).toBe(true);
+    expect(out.requests[1]).toMatchObject({ impl: "oauthRevoke", body: ["token"], query: [], paramsOpen: false });
+    expect(out.methods).toBeUndefined();
+  });
+
+  it("reads Stainless MCP metadata one tool per file, named by the file's tool, and the code-mode method list unnamed", () => {
+    const out = tablesOf("stainless-mcp");
+    expect(out.requests.every((fact) => fact.via[0]?.rule === "stainless-mcp-metadata")).toBe(true);
+    const tools = out.requests.filter((fact) => fact.site.file.includes("/tools/"));
+    expect(tools.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} ${fact.operationId}`)).toEqual([
+      "POST /api/counterparties create_counterparties createCounterparty",
+      "GET /api/counterparties/{id} retrieve_counterparties getCounterparty",
+    ]);
+    expect(methods(out)).toEqual([
+      ["create_counterparties", ["POST /api/counterparties"]],
+      ["retrieve_counterparties", ["GET /api/counterparties/{id}"]],
+    ]);
+    const listed = out.requests.filter((fact) => fact.site.file.endsWith("methods.ts"));
+    expect(listed.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /api/ping", "GET /api/connections", "POST /api/counterparties/{id}/collect_account", "GET /api/counterparties"]);
+  });
+
+  it("reads Python Route(method=..., path=...) calls and (verb, path) pairs, never a call's arguments or two pairs alone", () => {
+    const out = tablesOf("python-routes");
+    expect(out.requests.filter((fact) => fact.via[0]?.rule === "route-call").map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`)).toEqual([
+      "GET /v1/projects ROUTES.list_projects",
+      "POST /v1/projects ROUTES.create_project",
+      "GET /v1/projects/{project_id} ROUTES.get_project",
+      "PATCH /v1/projects/{project_id} ROUTES.update_project",
+      "DELETE /v1/projects/{project_id} ROUTES.delete_project",
+    ]);
+    expect(out.requests.filter((fact) => fact.via[0]?.rule === "route-tuple").map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`)).toEqual([
+      "GET /v1/members ENDPOINTS.list_members",
+      "POST /v1/members ENDPOINTS.invite_member",
+      "GET /v1/members/{member_id} ENDPOINTS.get_member",
+      "DELETE /v1/members/{member_id} ENDPOINTS.remove_member",
+      "GET /v1/roles ENDPOINTS.list_roles",
+    ]);
+    expect(routes(out)).not.toContain("GET /v1/health");
+    expect(routes(out)).not.toContain("GET /not/a/row");
+    expect(routes(out)).not.toContain("GET /v0/ping");
+  });
+
+  it("gives no MethodNode for a table whose rows name no command", () => {
+    for (const name of ["octokit", "notion", "grafana", "python", "four-rows"]) expect(tablesOf(name).methods).toBeUndefined();
   });
 });
 

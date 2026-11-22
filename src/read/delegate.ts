@@ -11,6 +11,7 @@ import { regionOf, type ProducerOutput } from "./assemble.js";
 import type { SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
 import { lexSource } from "./lex.js";
+import { commandIndex, type CliCommand } from "./tables.js";
 
 export interface DelegationResult extends ProducerOutput {
   /** Calls into a sibling SDK that did not resolve to a method of its model. */
@@ -332,6 +333,9 @@ function resolveCall(call: CallChain, bound: Bindings, index: MethodIndex): Reso
   const root = boundPrefix(chain, bound.paths);
   if (root === 0) return { kind: "none" };
   for (let at = root; at < chain.length - 1; at += 1) if (bound.namespaces.has(looseKey([chain[at]!]))) return { kind: "unresolved", callPath: call.text };
+  // Go: an exported field then a method on the SDK client (client.Beta.Deployments.New) is a service call even when the
+  // sibling's graph never reached that service; a method straight on the client (client.Close) is not.
+  if (call.language === "go" && chain.length - root >= 2 && /^[A-Z]/.test(chain[root]!)) return { kind: "unresolved", callPath: call.text };
   return { kind: "none" };
 }
 
@@ -408,5 +412,47 @@ export function resolveDelegation(files: readonly SourceFile[], dependencies: re
     const result = resolveAgainst(scanned, sibling);
     if (best.sibling === undefined || result.requests.length > best.requests.length) best = result;
   }
+  if (best.requests.length || best.unread.length) {
+    const methods = commandMethods(commandIndex(files), best);
+    if (methods.length) best.methods = methods;
+  }
   return best;
+}
+
+/**
+ * The commands a call site belongs to: those whose declaration names the function around it as their handler,
+ * else the innermost declaration whose lines hold it (a closure in a cobra record, a tool registered with its handler).
+ */
+function commandsAt(commands: readonly CliCommand[], site: SourceRef, impl: string): CliCommand[] {
+  const named = commands.filter((command) => command.handler !== undefined && command.handler === impl);
+  if (named.length) return named;
+  let best: CliCommand | undefined;
+  for (const command of commands) {
+    if (command.file !== site.file || site.line < command.line || site.line > command.endLine) continue;
+    if (!best || command.endLine - command.line < best.endLine - best.line) best = command;
+  }
+  return best ? commands.filter((command) => command.file === best!.file && command.line === best!.line && command.endLine === best!.endLine) : [];
+}
+
+/**
+ * The commands and tools of the source as MethodNodes: what a user types (accounts list, create_issue), and the
+ * delegated requests its handler sends. A command none of whose calls reached the sibling gives no node; one whose
+ * calls stayed unresolved keeps them as its unread count.
+ */
+function commandMethods(commands: readonly CliCommand[], result: DelegationResult): MethodNode[] {
+  const byPath = new Map<string, MethodNode>();
+  const methodOf = (command: CliCommand): MethodNode => {
+    const callPath = command.path.join(" ");
+    let method = byPath.get(callPath);
+    if (!method) byPath.set(callPath, (method = { callPath, impl: command.handler ?? `${command.file}:${command.line}`, params: [], requests: [], unread: 0 }));
+    return method;
+  };
+  for (const fact of result.requests) {
+    for (const command of commandsAt(commands, fact.site, fact.impl)) {
+      const method = methodOf(command);
+      if (!method.requests.includes(fact.id)) method.requests.push(fact.id);
+    }
+  }
+  for (const site of result.unread) for (const command of commandsAt(commands, site.site, site.impl)) methodOf(command).unread += 1;
+  return [...byPath.values()];
 }

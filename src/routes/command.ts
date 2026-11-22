@@ -10,8 +10,8 @@ import { REFERENCE_COVERAGE_MIN, referenceCovers } from "../read/claims/claim.js
 import { readSdkIsolated, type ReadResult } from "../read/index.js";
 import { answerKeysOf, generatorOf, type AnswerKey } from "../read/inputs.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
-import type { SdkModel } from "../read/model.js";
-import { referenceBasePaths, referenceFromDocs, referenceFromSpec, referenceOperations, type ReferenceModel } from "../read/reference.js";
+import { isJudged, type SdkModel } from "../read/model.js";
+import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenceFromSpec, referenceOperations, type ReferenceModel } from "../read/reference.js";
 import { loadSpecView, type SpecView } from "../read/spec-view.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReaderHooks, type FleetReport, type SurfaceInput } from "./fleet.js";
@@ -58,6 +58,8 @@ export interface ReadSourceOptions {
   deadlineMs?: number;
   /** Counts witnessed-but-unread sites against these operations (design 4.1); reading never depends on it otherwise. */
   reference?: ReferenceModel;
+  /** Sibling SDK models a CLI or MCP source delegates to (lockstep read --sibling). */
+  siblings?: readonly SdkModel[];
 }
 
 /** One source read once: the model, the routes view of it, and the rows of the answer key it ships (if any). */
@@ -80,6 +82,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       ...(options.kind ? { kind: options.kind } : {}),
       ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
       ...(options.reference ? { reference: options.reference } : {}),
+      ...(options.siblings?.length ? { siblings: options.siblings } : {}),
     });
     const model = read.model;
     model.source = source;
@@ -266,19 +269,29 @@ export function readerHooks(reads: ReadonlyMap<string, SourceRead>, reference: R
   };
 }
 
+/** The first words of the report note that names a consensus reference; the text output prints that note. */
+export const CONSENSUS_NOTE = "Consensus reference:";
+
+/** "Consensus reference: 12 operation(s) sent by at least 2 of the 3 judged SDKs (node, python, go) or listed in one SDK's answer key." */
+export function consensusLine(reference: ReferenceModel): string {
+  if (reference.kind !== "sdk-consensus") return "";
+  return `${CONSENSUS_NOTE} ${reference.operations.length} operation(s) sent by at least ${reference.quorum} of the ${reference.members.length} judged SDKs (${reference.members.join(", ")}) or listed in one SDK's answer key; absences are proved against it.`;
+}
+
 export async function fleetReport(args: FleetArgs): Promise<{ report: FleetReport; extractions: RouteExtraction[] }> {
   const notes: string[] = [];
   const inputs: SurfaceInput[] = [];
   const extractions: RouteExtraction[] = [];
   const seenIds = new Set<string>();
-  // With the reader, the reference is known before reading: it counts the sites a literal names and no fact reads.
+  // With the reader, a spec or docs reference is known before reading: it counts the sites a literal names and no fact reads.
   const view = args.reader && args.spec ? specViewOf(args.spec) : undefined;
   const docs = args.reader && args.docs ? await extractDocs(args.docs, args.fetch) : undefined;
-  const reference = view ? referenceFromSpec(view) : docs ? referenceFromDocs(docs) : undefined;
+  const given = view ? referenceFromSpec(view) : docs ? referenceFromDocs(docs) : undefined;
+  let reference = given;
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
-      const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}), ...(reference ? { reference } : {}) });
+      const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}), ...(given ? { reference: given } : {}) });
       const extraction = read.extraction;
       let release: ReleaseInfo | undefined;
       if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
@@ -290,7 +303,8 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   // colliding label gets its language, and the source when the language does not tell them apart.
   for (const label of distinctLabels(scanned.map((entry) => entry.extraction))) {
     const entry = scanned[label.index]!;
-    entry.extraction.label = label.label;
+    // The model carries the same label, so a consensus names its members the way the report names its surfaces.
+    entry.extraction.label = entry.read.read.model.label = label.label;
   }
   for (const { extraction, release, read } of scanned) {
     let id = `sdk:${extraction.label}`;
@@ -310,9 +324,19 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
     if (extracted.endpoints.length === 0) notes.push(`No endpoints could be read from ${args.docs}. Docs are read from "VERB /path" text and curl samples only.`);
   }
   if (args.spec) inputs.push(specSurface(args.spec, view));
+  // Design 5.3 step 3.3: with no spec and no docs, what two or more judged SDKs agree on is the reference the
+  // reader's hooks use (absence proofs and the coverage rule). The matrix itself still compares by majority.
+  if (args.reader && !args.spec && !args.docs) {
+    const judged = [...reads.values()].map((entry) => entry.read.model).filter(isJudged);
+    if (judged.length >= 2) {
+      reference = referenceFromConsensus(judged);
+      notes.push(consensusLine(reference));
+    }
+  }
   const reader = args.reader ? readerHooks(reads, reference) : undefined;
   if (reader && reference && !reader.referenceCovers()) {
-    notes.push(`The docs list ${referenceOperations(reference).length} operation(s), under ${Math.round(REFERENCE_COVERAGE_MIN * 100)}% of the distinct requests the judged SDKs send, so no route is called undocumented or SDK-only.`);
+    const what = reference.kind === "sdk-consensus" ? "The consensus holds" : "The docs list";
+    notes.push(`${what} ${referenceOperations(reference).length} operation(s), under ${Math.round(REFERENCE_COVERAGE_MIN * 100)}% of the distinct requests the judged SDKs send, so no route is called undocumented or SDK-only.`);
   }
   if (!args.registry) notes.push("Registry lookups were skipped (--no-registry), so release dates and release lag are not reported.");
   notes.push("Which side of a disagreement is right is not decided here: that takes one live request per finding. The report shows where the surfaces differ and where to look.");
@@ -339,6 +363,8 @@ export function formatFleetText(report: FleetReport): string {
   const lines: string[] = [];
   lines.push(`${report.title}: ${report.summary.verdict === "drift" ? "DRIFT" : report.summary.verdict === "no-drift" ? "no drift" : "cannot judge"}. ${report.summary.reason}`);
   lines.push(`${report.summary.operations} operations, ${report.summary.inEverySurface} in every surface. Reference: ${report.reference}.`);
+  const consensus = report.notes.find((note) => note.startsWith(CONSENSUS_NOTE));
+  if (consensus) lines.push(consensus);
   lines.push("");
   const width = Math.max(...report.surfaces.map((surface) => surface.label.length), 7);
   lines.push(`${pad("SURFACE", width + 2)}${pad("OPS", 6)}${pad("READ", 12)}${pad("RELEASE", 44)}${pad("LAG", 8)}LAST COMMIT`);

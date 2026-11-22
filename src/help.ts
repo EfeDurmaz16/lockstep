@@ -355,7 +355,7 @@ not confirmed absent. Exit 0 when every SDK was mapped and judged, 1 when one
 failed to install, 2 when none could be mapped or the reader did not judge an
 SDK (not judged: the reason is printed). See docs/adapt.md.
 `,
-  read: `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec file]... | [--docs url|dir] [--claims] [--lang id]... [--kind sdk|cli|mcp] [--deadline seconds] [--json] [--out file]
+  read: `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec file]... | [--docs url|dir] [--claims] [--lang id]... [--kind sdk|cli|mcp] [--sibling sdk]... [--deadline seconds] [--json] [--out file]
 
 Read the requests one SDK, CLI or MCP source sends: verb, path template, the
 method that sends it, and how each field was read (literal, local, constant,
@@ -371,6 +371,10 @@ in a worker with a deadline and a memory cap; nothing is installed or run.
 (verb, path, parameter names), is undocumented, is absent with a proof (the
 region is fully read and no string in the source names the route), or is not
 confirmed absent, which is never reported as drift.
+--sibling (with --kind cli or mcp) reads the company's own SDK first; a call
+the source makes on it gets the SDK's request, and a call that matches no
+method the SDK read stays unread. Commands and tools are named as a user
+types them.
 Exit 0 read (and with --claims no high or medium finding), 1 a high or medium
 finding, 2 not judged or the source cannot be resolved (cannot judge).
 See docs/cli.md.

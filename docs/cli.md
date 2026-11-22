@@ -93,7 +93,8 @@ Operations Lockstep cannot model mean different things per command. `check` judg
 lockstep read <path | npm:pkg | pypi:pkg | github:org/repo>
   [--spec <file>]... | [--docs <url or dir>]     the reference; without one the model alone is printed
   [--claims]                                     print claims and findings (needs a reference)
-  [--lang <id>]... [--kind sdk|cli|mcp] [--deadline <seconds>] [--json] [--out <file>]
+  [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]...
+  [--deadline <seconds>] [--json] [--out <file>]
 ```
 
 `read` prints the reader's model of one source. Each request has its verb, path
@@ -123,6 +124,19 @@ omits it); or not confirmed absent, which is never drift. A deprecated reference
 Each claim other than `sends` is a finding in the kernel shape (code, kind,
 blame, evidence with file, line and the source line, evidence class, severity,
 confidence, fingerprint).
+
+With `--kind cli` or `--kind mcp`, the source's commands and tools are listed
+as methods named the way a user types them (`accounts list`, `create_issue`):
+from route tables (`OperationData{Use, HTTPMethod, Path}` under the resource
+command that holds it, `command: ["a", "b"]`, an MCP tool's name) and from the
+command tree (`cli.Command{Name, Action}`, `NewResourceCmd(parent, "name")`,
+`AddCommand`). `--sibling <path | npm:pkg | pypi:pkg | github:org/repo>`
+(repeat it for more) reads the company's own SDK first; a call the source makes
+on that SDK (`client.Accounts.Get(...)`) is matched to the SDK's method and
+gets the SDK's request, with the call site first in its `via` chain and the
+SDK's provenance. A call on the SDK that matches no method it read stays an
+unread site, listed as unresolved, never guessed. `--sibling` needs `--kind cli`
+or `--kind mcp`.
 
 `--json` prints `lockstep.read/v1`:
 

@@ -20,6 +20,7 @@ const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--claims", kind: "boolean", summary: "print claims and findings against the reference" },
   { name: "--lang", kind: "value", summary: "read only this language (repeat for more): ts, js, py, go, php, rb, java" },
   { name: "--kind", kind: "value", summary: "sdk, cli or mcp (default sdk)" },
+  { name: "--sibling", kind: "value", summary: "an SDK of the same company (path, npm:pkg, pypi:pkg, github:org/repo), read first; a call the CLI or MCP source makes on it gets its request (repeat for more; needs --kind cli or mcp)" },
   { name: "--deadline", kind: "value", summary: "seconds before the read stops and the source is not judged (default 60)" },
   { name: "--json", kind: "boolean", summary: "print lockstep.read/v1 JSON" },
   { name: "--out", kind: "value", summary: "also write the JSON to this file" },
