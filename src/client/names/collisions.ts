@@ -625,9 +625,9 @@ export function spellTarget(plan: CanonicalPlan, profile: TargetProfile, pins: R
 
 /**
  * Pager entry point names. TypeScript and Python: `paginate` when the namespace
- * has one pageable list, `paginate<Alias>` per list when it has several (the
- * Python pager is left out for a list paged through its request body, which has
- * no query to hand over). Go: `<Method>AutoPaging`. CLI: `--all`. MCP and docs
+ * has one pageable list, `paginate<Alias>` per list when it has several, a list
+ * paged through its request body included (both SDKs emit one that takes the
+ * body). Go: `<Method>AutoPaging`. CLI: `--all`. MCP and docs
  * have no pager. A pin wins.
  */
 export function spellPagers(operations: readonly OperationContract[], profile: TargetProfile, pins: ReadonlyMap<OperationKey, string>): Map<OperationKey, TargetSymbol> {
@@ -645,8 +645,6 @@ export function spellPagers(operations: readonly OperationContract[], profile: T
     for (const contract of paged) {
       const own = contract.names[id];
       if (!own) continue;
-      const scheme = contract.page!.scheme;
-      if (id === "python" && "in" in scheme && scheme.in.in === "body") continue;
       const pin = pins.get(contract.key);
       const name = pin ?? namespacePager(id, own.name, counts.get(nsOf(contract)) === 1);
       out.set(contract.key, symbol(name, [...own.path.slice(0, -1), name], pin ? "lockfile" : own.rule, Boolean(pin)));
