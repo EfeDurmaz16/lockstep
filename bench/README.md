@@ -49,7 +49,8 @@ worktree's `node_modules`, never installing) and runs one check through that bui
 reports the median per-round ratio with a 95% interval; merge and nightly tiers only, results in
 `<cache>/last-perf.json`. Calibration (`calibrate/`) compares a run with the regrade cells in
 `data/calibration/2026-11-17/`; every disagreement and every row a gold exemplar does not pass has a
-written ruling in `data/calibration/settlements.json`. Exemplar hosts run behind a dead proxy for any
+written ruling in `data/calibration/settlements.json`; an exemplar ruling is bound to the bench note it
+was written against and goes stale when the note changes. Exemplar hosts run behind a dead proxy for any
 non-local host (`NO_EGRESS`), so an SDK that ignores the base URL fails locally instead of calling
 the real API.
 

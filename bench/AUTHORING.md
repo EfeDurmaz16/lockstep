@@ -36,7 +36,9 @@ write criteria: what a criterion is, the helper API, how to run one area, and th
    the query values the caller passed), and a role the spec has but the subject lost is still handed
    out, with the spec's operation key. A mismatch, or a spec operation the subject does not serve,
    fails the criterion whatever it concluded. Adapter and probe bindings (`probe:call`) are bench's own
-   and are not checked. `ctx.spec()` gives the model; it is undefined for exemplars and fixtures.
+   and are not checked. `ctx.spec()` gives the model; it is undefined for fixtures and for an exemplar
+   whose lock pins no spec. Read what the API declares (schemes, webhooks, deprecations, enum and
+   nullable fields, paging parameters) from `ctx.spec()`, never from the subject's `ir.json`.
 
 ## Ids
 
@@ -213,4 +215,8 @@ A public repo at a pinned commit for a tool (fleet sources) comes from `core/sou
 fleet's clone refuses. Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
 surface manifest v2 shape and its roles are `roles.json` (`schema: "bench.roles/v1"`). A criterion
 that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or settle it in
-the ledger.
+the ledger. A settlement in `data/calibration/settlements.json` stores the bench note it rules on
+(`note`): it settles the verdict only while the note still says the same (numbers aside), so a ruling
+written for an earlier note shows as stale in `bench exemplars` and must be ruled again. An `open`
+ruling never settles; the report prints open, stale and unruled counts per exemplar, and the exit code
+is 1 while any of them is left.
