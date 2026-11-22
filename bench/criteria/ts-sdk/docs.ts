@@ -1,16 +1,23 @@
 // ts-sdk docs, versioning, testing and agent rows read from the shipped package: V1 a written versioning
-// and support policy; D3 a reference that lists every method and a changelog, shipped; Ag1 AGENTS.md,
-// skills and a machine-readable surface; Te1 a test per operation; Te2 mechanics and ecosystem tests.
+// and support policy; D3 a reference that lists every method and type with links, and a changelog that
+// names each release's changes; Ag1 AGENTS.md, skills and a machine-readable surface; Te1 a test per
+// operation; Te2 mechanics and ecosystem tests.
 // Te1 and Te2 can only fail or say unknown here: bench does not run the kit's own suites yet.
+// C2 follow-up: D3, Ag1, Te1 and Te2 are rows about the SDK's repository. They read the package and the
+// subject root (a kit is its repo; a composite exemplar has the repo at its root and the package under
+// package/), and on a package-only exemplar a piece the package does not carry is unknown, not fail
+// (scope.ts). v1 failed openai-node for an AGENTS.md, an api.md and tests that live in its repository.
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFiles, writeFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
-import { runProcess } from "../../core/proc.js";
 import type { EvidenceRef } from "../../core/types.js";
+import { kitSpec, regenerate } from "../mcp/regen.js";
+import { releaseNotes, removeResponseField, wordPattern } from "./changeflow.js";
 import { packageJson } from "./client.js";
 import { ref } from "./refs.js";
+import { packageOnly, readRoots, repoScope } from "./scope.js";
 
 function headings(markdown: string): Array<{ title: string; body: string }> {
   const out: Array<{ title: string; body: string }> = [];
@@ -73,10 +80,36 @@ export const v1 = defineCriterion({
   ],
 });
 
+/** The non-empty files among `names` in the read roots, once each (a composite's package sits inside its root). */
+function rootFiles(roots: string[], names: (root: string) => string[]): Array<{ root: string; file: string; text: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ root: string; file: string; text: string }> = [];
+  for (const root of roots) {
+    for (const file of names(root)) {
+      const path = resolve(root, file);
+      if (seen.has(path) || !existsSync(path)) continue;
+      seen.add(path);
+      const text = readFileSync(path, "utf8");
+      if (text.trim().length > 0) out.push({ root, file, text });
+    }
+  }
+  return out;
+}
+
+const RELEASE_HEADING = /^#{1,3}\s*\[?v?\d+\.\d+\.\d+/;
+
 export const d3 = defineCriterion({
   id: "ts-sdk/D3",
   area: "ts-sdk",
-  version: 1,
+  // v2: reads the package and the subject root, and on a package-only exemplar a missing reference or
+  // changelog is unknown (scope.ts). Link markup in the reference is read as its text, and the rule's
+  // "with links" is read: a reference with no link is a gap. The reference no longer has to ship in the
+  // npm tarball: the rule allows api.md or a docs site, so where it lives is a layout choice v1 assumed.
+  // The changelog half is read, not only its presence: a kit is regenerated with one response field
+  // removed (generate --previous, the documented change flow) and its CHANGELOG.md or MIGRATION.md must
+  // name that field as breaking and give a migration note; an exemplar's CHANGELOG.md must have release
+  // headings with entries under the latest, and migration notes when it announces a breaking change.
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -88,29 +121,64 @@ export const d3 = defineCriterion({
     return packageJson(ctx.subject) ? true : { na: "no package.json above the TypeScript entry" };
   },
   async run(ctx) {
-    const { dir } = packageJson(ctx.subject)!;
-    const references = ["api.md", ...listFiles(join(dir, "reference")).map((file) => `reference/${file}`)].filter((file) => existsSync(join(dir, file)) && readFileSync(join(dir, file), "utf8").trim().length > 0);
-    const text = references.map((file) => readFileSync(join(dir, file), "utf8")).join("\n");
+    const roots = readRoots(ctx);
+    const scope = repoScope(ctx);
+    const references = rootFiles(roots, (root) => ["api.md", ...listFiles(join(root, "reference")).filter((file) => file.endsWith(".md")).map((file) => `reference/${file}`)]);
+    // Link markup is read as its text: openai-node's api.md writes client.files.<a href="...">retrieve</a>(fileID).
+    const text = references
+      .map((entry) => entry.text)
+      .join("\n")
+      .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, "$1")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/<\/?[A-Za-z][^>]*>/g, "");
     const methods = (ctx.subject.manifest?.operations ?? []).flatMap((row) => (row.ts?.kind === "ts" ? [row.ts.path.join(".")] : []));
     const listed = methods.filter((method) => text.includes(method));
-    const changelog = existsSync(join(dir, "CHANGELOG.md"));
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `reference files ${references.length}, listing ${listed.length} of ${methods.length} methods; CHANGELOG.md ${changelog ? "present" : "absent"}` }];
-    if (!references.length || listed.length === 0) return ctx.fail("no reference lists the client's methods", evidence);
-    const packed = await runProcess("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], { cwd: dir, timeoutMs: 120_000, env: { npm_config_cache: join(ctx.scratch, "npm-cache"), npm_config_update_notifier: "false" } });
-    let shipped: string[] | undefined;
-    try {
-      shipped = (JSON.parse(packed.stdout) as Array<{ files: Array<{ path: string }> }>)[0]?.files.map((file) => file.path);
-    } catch {
-      shipped = undefined;
-    }
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `reference files ${references.length} (${references.slice(0, 3).map((entry) => entry.file).join(", ") || "none"}), listing ${listed.length} of ${methods.length} methods; read from ${scope === "repo" ? "the package and its repository" : "the published package only"}` }];
+    if (!references.length) return scope === "package" ? ctx.unknown(packageOnly("a reference that lists the client's methods (api.md or reference pages)"), evidence) : ctx.fail("no reference lists the client's methods", evidence);
+    if (listed.length === 0) return ctx.fail("the reference lists none of the client's methods", evidence);
     const gaps: string[] = [];
+    const unknowns: string[] = [];
     if (listed.length < methods.length) gaps.push(`${methods.length - listed.length} methods missing from the reference`);
-    if (!changelog) gaps.push("no CHANGELOG.md");
-    if (shipped === undefined) gaps.push("the tarball could not be listed");
-    else if (!references.some((file) => shipped!.includes(file))) gaps.push("the reference is not in the npm tarball");
     if (!/\binterface\b|\btype\b|Types?\b/.test(text)) gaps.push("no types reference");
+    if (!references.some((entry) => /\]\([^)\s]+\)|<a\s[^>]*href=|https?:\/\//i.test(entry.text))) gaps.push("the reference has no links");
+
+    // The changelog after a change: measured through the kit's own generator, read on an exemplar.
+    const role = ctx.role("get") ?? ctx.role("list");
+    if (ctx.subject.lockstepCli && kitSpec(ctx.subject.root) && role) {
+      let removed: string | undefined;
+      const regenerated = await regenerate(ctx, "d3-change", (doc) => {
+        removed = removeResponseField(doc, role.opKey);
+      }, { previous: true });
+      if ("unknown" in regenerated) unknowns.push(`the changelog after a change could not be made: ${regenerated.unknown}`);
+      else if (!removed) unknowns.push(`the response of ${role.opKey} has no field to remove, so the changelog after a change is not read`);
+      else {
+        const notes = releaseNotes(regenerated.dir);
+        const word = wordPattern(removed);
+        const line = notes.split("\n").find((entry) => word.test(entry) && /break|removed|incompatible/i.test(entry));
+        const migration = existsSync(join(regenerated.dir, "MIGRATION.md")) && word.test(readFileSync(join(regenerated.dir, "MIGRATION.md"), "utf8"));
+        evidence.push({ kind: "text", summary: `regenerated without the response field ${removed}: ${line ? `the release notes name it: ${line.trim().slice(0, 140)}` : "no release note names it as breaking"}; MIGRATION.md ${migration ? "covers it" : "does not mention it"}` });
+        if (!line) gaps.push(`after a spec change that removes ${removed}, the changelog does not name it as breaking`);
+        else if (!migration) gaps.push(`the breaking removal of ${removed} gets no migration note`);
+      }
+    } else {
+      const changelog = rootFiles(roots, () => ["CHANGELOG.md"])[0];
+      if (!changelog) (scope === "package" ? unknowns : gaps).push(scope === "package" ? packageOnly("a CHANGELOG.md") : "no CHANGELOG.md");
+      else {
+        const lines = changelog.text.split("\n");
+        const releases = lines.map((line, index) => ({ line, index })).filter((entry) => RELEASE_HEADING.test(entry.line));
+        const latest = releases[0] ? lines.slice(releases[0].index + 1, releases[1]?.index ?? lines.length) : [];
+        const entries = latest.filter((line) => /^\s*[-*]\s+\S/.test(line)).length;
+        const breaking = /breaking/i.test(changelog.text);
+        const migration = rootFiles(roots, () => ["MIGRATION.md"]).length > 0 || /migrat/i.test(changelog.text);
+        evidence.push({ kind: "file", summary: `${changelog.file}: ${releases.length} release headings, ${entries} entries under the latest; ${breaking ? `breaking changes announced, migration notes ${migration ? "present" : "absent"}` : "no breaking change announced"}` });
+        if (releases.length === 0) gaps.push("CHANGELOG.md has no release headings");
+        else if (entries === 0) gaps.push("the latest release in CHANGELOG.md lists no changes");
+        if (breaking && !migration) (scope === "package" ? unknowns : gaps).push(scope === "package" ? packageOnly("migration notes for the breaking changes the changelog announces") : "the changelog announces breaking changes with no migration notes");
+      }
+    }
     if (gaps.length) return ctx.partial(`a reference lists ${listed.length} of ${methods.length} methods; ${gaps.join("; ")}`, evidence);
-    return ctx.pass(`the shipped reference lists all ${methods.length} methods and their types, and a changelog ships`, evidence);
+    if (unknowns.length) return ctx.unknown(`a reference lists all ${methods.length} methods; ${unknowns.join("; ")}`, evidence);
+    return ctx.pass(`a reference lists all ${methods.length} methods and their types, and the changelog names changes per release with migration notes`, evidence);
   },
   redFixtures: [
     {
@@ -127,7 +195,9 @@ export const d3 = defineCriterion({
 export const ag1 = defineCriterion({
   id: "ts-sdk/Ag1",
   area: "ts-sdk",
-  version: 1,
+  // v2: the rule is about "the repo and package": the package and the subject root are read, and on a
+  // package-only exemplar a piece the package does not carry is unknown (scope.ts), not fail.
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -139,16 +209,18 @@ export const ag1 = defineCriterion({
     return packageJson(ctx.subject) ? true : { na: "no package.json above the TypeScript entry" };
   },
   async run(ctx) {
-    const roots = [...new Set([packageJson(ctx.subject)!.dir, ctx.subject.root])];
+    const roots = readRoots(ctx);
+    const scope = repoScope(ctx);
     const has = (file: string) => roots.some((root) => existsSync(join(root, file)) && readFileSync(join(root, file), "utf8").trim().length >= 200);
     const agents = has("AGENTS.md");
     const skills = roots.flatMap((root) => listFiles(join(root, "skills")).filter((file) => /SKILL\.md$/.test(file)));
     const surface = ["api.md", "llms.txt", "llms-full.txt"].filter(has).concat(roots.some((root) => existsSync(join(root, "surface-manifest.json"))) ? ["surface-manifest.json"] : []);
     const evidence: EvidenceRef[] = [{ kind: "file", summary: `AGENTS.md ${agents ? "present" : "absent"}; ${skills.length} skills; machine-readable surface: ${surface.join(", ") || "none"}` }];
-    if (!agents) return ctx.fail("no AGENTS.md for coding agents", evidence);
+    if (!agents) return scope === "package" ? ctx.unknown(packageOnly("an AGENTS.md for coding agents"), evidence) : ctx.fail("no AGENTS.md for coding agents", evidence);
     const gaps: string[] = [];
     if (!skills.length) gaps.push("no agent skills");
     if (!surface.length) gaps.push("no machine-readable surface (api.md, llms.txt or a manifest)");
+    if (gaps.length && scope === "package") return ctx.unknown(`AGENTS.md ships, but ${packageOnly(gaps.map((gap) => gap.replace(/^no /, "")).join(" or "))}`, evidence);
     if (gaps.length) return ctx.partial(`AGENTS.md exists; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`AGENTS.md, ${skills.length} skills and ${surface.join(", ")} (description quality is scored under D2)`, evidence);
   },
@@ -179,7 +251,9 @@ function testCases(dir: string): { files: string[]; cases: number; topics: strin
 export const te1 = defineCriterion({
   id: "ts-sdk/Te1",
   area: "ts-sdk",
-  version: 1,
+  // v2: "the SDK repo contains" the tests: on a package-only exemplar too few shipped tests is unknown
+  // (scope.ts), not fail; a kit, or a composite exemplar with its repo, is read as before.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -194,7 +268,7 @@ export const te1 = defineCriterion({
     const found = testCases(ctx.subject.root);
     const ops = ctx.subject.manifest?.operations.length ?? 0;
     const evidence: EvidenceRef[] = [{ kind: "file", summary: `${found.files.length} test files with ${found.cases} test cases for ${ops} operations` }];
-    if (found.cases < ops) return ctx.fail(`${found.cases} test cases ship with the SDK for ${ops} operations`, evidence);
+    if (found.cases < ops) return repoScope(ctx) === "package" ? ctx.unknown(packageOnly(`a test per operation (the package ships ${found.cases} test cases for ${ops} operations)`), evidence) : ctx.fail(`${found.cases} test cases ship with the SDK for ${ops} operations`, evidence);
     return ctx.unknown(`${found.cases} test cases for ${ops} operations; bench does not run the kit's own suite yet, so whether a broken path fails one is not measured`, evidence);
   },
   redFixtures: [
@@ -212,7 +286,9 @@ export const te1 = defineCriterion({
 export const te2 = defineCriterion({
   id: "ts-sdk/Te2",
   area: "ts-sdk",
-  version: 1,
+  // v2: mechanics and ecosystem tests live in the SDK's repository: on a package-only exemplar their
+  // absence from the package is unknown (scope.ts), not fail.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -227,7 +303,7 @@ export const te2 = defineCriterion({
     const found = testCases(ctx.subject.root);
     const ecosystem = listFiles(ctx.subject.root, (path) => /(^|\/)node_modules(\/|$)/.test(path)).filter((file) => /(^|\/)ecosystem(-tests)?\//.test(file));
     const evidence: EvidenceRef[] = [{ kind: "file", summary: `mechanics topics tested: ${found.topics.join(", ") || "none"}; ecosystem fixture files: ${ecosystem.length}` }];
-    if (found.topics.length < 3 && ecosystem.length === 0) return ctx.fail("no mechanics tests (retries, timeouts, pagination, streams, errors) and no ecosystem fixtures ship with the SDK", evidence);
+    if (found.topics.length < 3 && ecosystem.length === 0) return repoScope(ctx) === "package" ? ctx.unknown(packageOnly("mechanics tests (retries, timeouts, pagination, streams, errors) and ecosystem fixtures"), evidence) : ctx.fail("no mechanics tests (retries, timeouts, pagination, streams, errors) and no ecosystem fixtures ship with the SDK", evidence);
     return ctx.unknown(`mechanics topics ${found.topics.join(", ")}, ${ecosystem.length} ecosystem files; bench does not run them yet`, evidence);
   },
   redFixtures: [

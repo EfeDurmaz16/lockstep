@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { CallArgs, CallOptions, Exchange, OpBinding, Script, WorkerClient } from "../../../src/wirekit/index.js";
 import type { RunContext } from "../../core/criterion.js";
 import type { Subject } from "../../core/types.js";
-import { tsPackage } from "./support.js";
+import { constructPrelude, optionDialect, tsPackage } from "./support.js";
 
 export type TsBinding = Extract<OpBinding, { kind: "ts" }>;
 
@@ -34,6 +34,12 @@ export interface TsProbe {
   state?: boolean;
   /** Abort the call with an already-aborted signal. */
   abort?: boolean;
+  /**
+   * The argument index the declarations take request options at (decl.ts optionsIndex). Options go
+   * there, with undefined for the optional parameters before it; without it they follow the binding's
+   * arguments. stripe-node's retrieve(id, params?, options?) reads a second-argument object as params.
+   */
+  optionsAt?: number;
 }
 
 export interface TsAdapterConfig {
@@ -43,6 +49,8 @@ export interface TsAdapterConfig {
   /** Real paths of the SDK package; a recorded timer must be set from code under one of them. */
   packageDirs?: string[];
   construct?: { clientExport: string; optionName: string; shape: "str" | "credential"; kind: string; tokenPrefix: string };
+  /** The SDK's name for the retry-count request option (support.ts optionDialect); tsWorker fills it. */
+  retries?: string;
 }
 
 export interface TsReport {
@@ -69,6 +77,7 @@ export interface TsReport {
 }
 
 const SOURCE = String.raw`// bench ts-sdk probe adapter (written by bench/criteria/ts-sdk/probe.ts)
+__PRELUDE__
 const CONFIG = JSON.parse(__CONFIG__);
 let counter = 0;
 function nextToken() {
@@ -77,10 +86,9 @@ function nextToken() {
   return CONFIG.construct.shape === "credential" ? { kind: CONFIG.construct.kind, token, value: token } : token;
 }
 export function construct(ctx) {
-  if (!CONFIG.construct) {
-    const Client = (CONFIG.clientExport && ctx.module[CONFIG.clientExport]) || Object.values(ctx.module).find((value) => typeof value === "function" && /Client$/.test(value.name));
-    return new Client({ baseUrl: ctx.baseUrl, ...ctx.credentials, ...(ctx.options ?? {}) });
-  }
+  // Built as the subject is built (support.ts constructPrelude): an exemplar's own adapter, or the client export.
+  if (!CONFIG.construct) return benchConstruct(ctx);
+  if (BENCH_SUBJECT && typeof BENCH_SUBJECT.construct === "function") return benchConstruct({ ...ctx, credentials: { [CONFIG.construct.optionName]: () => nextToken() } });
   const Client = ctx.module[CONFIG.construct.clientExport];
   return new Client({ baseUrl: ctx.baseUrl, ...(ctx.options ?? {}), [CONFIG.construct.optionName]: () => nextToken() });
 }
@@ -128,7 +136,7 @@ function argsOf(binding, args) {
 function requestOptions(options, probe) {
   const opts = {};
   if (options && options.timeoutMs !== undefined) opts.timeout = options.timeoutMs;
-  if (options && options.maxRetries !== undefined) opts.maxRetries = options.maxRetries;
+  if (options && options.maxRetries !== undefined) opts[CONFIG.retries ?? "maxRetries"] = options.maxRetries;
   if (options && options.headers !== undefined) opts.headers = options.headers;
   if (options && options.idempotencyKey !== undefined) opts.idempotencyKey = options.idempotencyKey;
   if (probe.abort) { const controller = new AbortController(); controller.abort(); opts.signal = controller.signal; }
@@ -187,7 +195,14 @@ export async function invoke(ctx) {
   if (typeof fn !== "function") return { ok: false, name: "NotAFunction", message: (probe.path ?? probe.binding.path).join(".") + " does not resolve" };
   const args = argsOf(probe.binding, ctx.args);
   const opts = requestOptions(ctx.options, probe);
-  const call = () => fn.apply(owner, [...args, ...(Object.keys(opts).length ? [opts] : [])]);
+  const placed = () => {
+    if (!Object.keys(opts).length) return args;
+    if (typeof probe.optionsAt !== "number" || probe.optionsAt < args.length) return [...args, opts];
+    const out = [...args];
+    while (out.length < probe.optionsAt) out.push(undefined);
+    return [...out, opts];
+  };
+  const call = () => fn.apply(owner, placed());
   const started = Date.now();
   const { result, timers, lines } = await withHooks(probe, async () => {
     if (probe.repeat) {
@@ -250,9 +265,9 @@ export async function invoke(ctx) {
 }
 `;
 
-export function writeTsAdapter(scratch: string, config: TsAdapterConfig): string {
+export function writeTsAdapter(scratch: string, config: TsAdapterConfig, prelude = "const BENCH_SUBJECT = undefined;\nfunction benchConstruct(ctx) { const Client = Object.values(ctx.module).find((value) => typeof value === \"function\" && /Client$/.test(value.name)) ?? ctx.module.default; return new Client({ baseUrl: ctx.baseUrl, ...ctx.credentials, ...(ctx.options ?? {}) }); }\n"): string {
   const path = join(scratch, `ts-probe-${Math.random().toString(16).slice(2, 8)}.mjs`);
-  writeFileSync(path, SOURCE.replace("__CONFIG__", () => JSON.stringify(JSON.stringify(config))));
+  writeFileSync(path, SOURCE.replace("__PRELUDE__", () => prelude).replace("__CONFIG__", () => JSON.stringify(JSON.stringify(config))));
   return path;
 }
 
@@ -266,7 +281,7 @@ export function tsBinding(subject: Subject, opKey: string): TsBinding | undefine
 export async function tsWorker(ctx: RunContext, config: TsAdapterConfig, overrides: { credentials?: Record<string, string>; env?: Record<string, string | null>; options?: Record<string, unknown> } = {}): Promise<WorkerClient> {
   const pkg = tsPackage(ctx.subject);
   const dirs = pkg ? [...new Set([pkg.dir, realpathSync(pkg.dir)])] : undefined;
-  const adapter = writeTsAdapter(ctx.scratch, { ...(pkg ? { clientExport: pkg.clientExport } : {}), ...(dirs ? { packageDirs: dirs } : {}), ...config });
+  const adapter = writeTsAdapter(ctx.scratch, { ...(pkg ? { clientExport: pkg.clientExport } : {}), ...(dirs ? { packageDirs: dirs } : {}), retries: optionDialect(ctx.subject).retries, ...config }, constructPrelude(ctx.subject));
   const bindings: Record<string, OpBinding> = {};
   for (const row of ctx.subject.manifest?.operations ?? []) if (row.ts) bindings[row.key] = row.ts;
   for (const key of Object.keys(config.probes)) bindings[key] = { kind: "adapter" };

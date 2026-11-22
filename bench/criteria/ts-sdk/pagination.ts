@@ -10,7 +10,7 @@ import { describeRequest, queryParams } from "../../core/wire.js";
 import { continuationValue, pagedArgs, repeatScript } from "../py-sdk/support.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
-import { importPath, tscCheck, tsPackage } from "./support.js";
+import { clientImport, tscCheck, tsPackage } from "./support.js";
 
 const PAGES = 3;
 const PER_PAGE = 2;
@@ -178,7 +178,8 @@ const COLLECTORS = ["listAll", "toArray", "all", "collect", "collectAll", "autoP
 export const p4 = defineCriterion({
   id: "ts-sdk/P4",
   area: "ts-sdk",
-  version: 1,
+  // v2: the type check imports the client as its declarations export it (clientImport).
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -214,7 +215,9 @@ export const p4 = defineCriterion({
       .filter((name) => !name.startsWith("list()."))
       .map((name) => `  // @ts-expect-error a limit is required\n  void client${owner}[${JSON.stringify(name)}]();`);
     if (calls.length) {
-      const consumer = [`import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`, "declare const client: InstanceType<typeof Client>;", "export function check(): void {", ...calls, "}", ""].join("\n");
+      const imported = await clientImport(ctx.scratch, ctx.subject);
+      if (!imported) return ctx.unknown(`the client class ${pkg.clientExport} cannot be imported from the declarations`, evidence);
+      const consumer = [imported.line, "declare const client: InstanceType<typeof Client>;", "export function check(): void {", ...calls, "}", ""].join("\n");
       const checked = await tscCheck(ctx.scratch, consumer);
       if (!checked.ran) return ctx.unknown(checked.output, evidence);
       const unused = checked.errors.filter((error) => /TS2578/.test(error.message));

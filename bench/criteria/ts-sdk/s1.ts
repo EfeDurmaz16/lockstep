@@ -7,7 +7,7 @@ import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { importPath, tscCheck, tsPackage } from "./support.js";
+import { clientImport, tscCheck, tsPackage } from "./support.js";
 
 const EVENTS = 3;
 const access = (path: readonly string[]): string => path.map((part) => `[${JSON.stringify(part)}]`).join("");
@@ -15,7 +15,8 @@ const access = (path: readonly string[]): string => path.map((part) => `[${JSON.
 export const s1 = defineCriterion({
   id: "ts-sdk/S1",
   area: "ts-sdk",
-  version: 1,
+  // v2: the consumer imports the client as its declarations export it (clientImport).
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -63,8 +64,10 @@ export const s1 = defineCriterion({
     if (!pkg) return ctx.partial("the stream works; no TypeScript entry to type-check", evidence);
     const okBody = stream.ok().body;
     const field = okBody && "json" in okBody && okBody.json && typeof okBody.json === "object" ? Object.keys(okBody.json as object)[0] : undefined;
+    const imported = await clientImport(ctx.scratch, ctx.subject);
+    if (!imported) return ctx.unknown(`the client class ${pkg.clientExport} cannot be imported from the declarations`, evidence);
     const lines = [
-      `import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`,
+      imported.line,
       "type C = InstanceType<typeof Client>;",
       `type R = Awaited<ReturnType<C${access(binding.path)}>>;`,
       "type Item<T> = T extends AsyncIterable<infer E> ? E : T extends readonly (infer E)[] ? E : T;",

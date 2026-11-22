@@ -12,7 +12,7 @@ import { runProcess, tail } from "../../core/proc.js";
 import { readIr, roleWhere } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { declarationFiles, importPath, tsPackage } from "./support.js";
+import { clientImport, declarationFiles, importPath, tsPackage } from "./support.js";
 
 const HTTP_VERB_NAMES = new Set(["post", "put", "patch", "head", "options"]);
 const singular = (word: string) => word.toLowerCase().replace(/ies$/, "y").replace(/s$/, "");
@@ -109,7 +109,9 @@ const STRICTEST = {
 export const t4 = defineCriterion({
   id: "ts-sdk/T4",
   area: "ts-sdk",
-  version: 1,
+  // v2: the consumer imports the client as its declarations export it (clientImport); v1's named import
+  // failed with TS1484 on stripe-node, whose CommonJS declarations export the client with export =.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -125,7 +127,9 @@ export const t4 = defineCriterion({
     const root = repoRoot();
     const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
     if (!existsSync(tsc)) return ctx.unknown("typescript is not installed in the repo");
-    writeFileSync(join(ctx.scratch, "consumer.mts"), `import type * as Sdk from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};\nimport { ${pkg.clientExport} } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};\nexport type Everything = typeof Sdk;\nexport const client: ${pkg.clientExport} | undefined = undefined;\n`);
+    const imported = await clientImport(ctx.scratch, ctx.subject, "Client");
+    if (!imported) return ctx.unknown(`the client class ${pkg.clientExport} cannot be imported from the declarations`);
+    writeFileSync(join(ctx.scratch, "consumer.mts"), `import type * as Sdk from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};\n${imported.line}\nexport type Everything = typeof Sdk;\nexport const client: InstanceType<typeof Client> | undefined = undefined;\n`);
     writeFileSync(join(ctx.scratch, "tsconfig.json"), JSON.stringify({ compilerOptions: { ...STRICTEST, typeRoots: [join(root, "node_modules", "@types")] }, files: ["consumer.mts"] }, null, 2));
     const result = await runProcess(process.execPath, [tsc, "-p", join(ctx.scratch, "tsconfig.json"), "--pretty", "false"], { cwd: ctx.scratch, timeoutMs: 240_000 });
     const lines = result.stdout.split("\n").filter((line) => /error TS\d+/.test(line));
