@@ -9,6 +9,7 @@
 import type { RepoView } from "./repo-view.js";
 import type { RegistryClient, RegistryFact } from "./registry.js";
 import { githubRepoOf } from "./registry.js";
+import { stopsTheRun } from "./stops.js";
 import { parentDir, recordOf, stringOf, type PackageRef, type PackageSystem, type RepoRef, type TreeEntry } from "./types.js";
 
 export interface ManifestHit {
@@ -355,7 +356,10 @@ export async function manifestsIn(view: RepoView): Promise<ManifestHit[]> {
     let text: string | undefined;
     try {
       text = await view.read(entry.path, { maxBytes: MANIFEST_BYTES });
-    } catch {
+    } catch (error) {
+      // One manifest that cannot be read is left out; a spent budget or a rate limit stops the run instead of
+      // reading the repository with holes in it.
+      if (stopsTheRun(error)) throw error;
       continue;
     }
     if (text === undefined) continue;

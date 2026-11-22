@@ -5,7 +5,8 @@ import { manifestsIn, pickPrimaryPackages, readTomlTables } from "../src/org/pac
 import { createRegistryClient, type RegistryClient } from "../src/org/registry.js";
 import { localRepoView } from "../src/org/repo-view.js";
 import { memoryFactStore } from "../src/org/store.js";
-import type { RepoRef } from "../src/org/types.js";
+import { RateLimited } from "../src/org/github.js";
+import { BudgetSpent, type RepoRef } from "../src/org/types.js";
 import type { RuntimeContext } from "../src/runtime/index.js";
 import type { RecordingServer, Step } from "../src/wirekit/index.js";
 import { loopbackContext, ORG_FIXTURES, orgScript, registryEndpoints, serve } from "./fixtures/org/scripts.js";
@@ -118,6 +119,15 @@ describe("org packages", () => {
     expect(byPath["ruby/acme.gemspec"]!.version).toBeUndefined();
     expect(byPath["python-cfg/setup.cfg"]).toMatchObject({ system: "pypi", name: "acme-legacy", bin: ["acme-legacy"], dependencies: [{ system: "pypi", name: "requests", range: ">=2.0" }] });
     expect(byPath["python-cfg/setup.cfg"]!.version).toBeUndefined();
+  });
+
+  // A spent budget used to be swallowed like an unreadable file, so a stopped run read the repository with holes.
+  it("leaves out one manifest it cannot read, and lets a spent budget or a rate limit stop the run", async () => {
+    const base = view("monorepo");
+    const failing = (error: Error) => ({ ...base, read: async () => Promise.reject(error) });
+    expect(await manifestsIn(failing(new Error("raw answered 500")))).toEqual([]);
+    await expect(manifestsIn(failing(new BudgetSpent("raw", "this run's budget of 2 raw file reads is spent")))).rejects.toBeInstanceOf(BudgetSpent);
+    await expect(manifestsIn(failing(new RateLimited("GitHub's REST limit is spent", 403)))).rejects.toBeInstanceOf(RateLimited);
   });
 
   it("reads TOML tables, multi-line arrays and quoted keys", () => {
