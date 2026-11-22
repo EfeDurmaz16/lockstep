@@ -84,10 +84,8 @@ export interface KitDocsInput {
   readonly migration?: string;
   /** How the kit CLI (#93) takes an operation's arguments: positional path ids and flag names. */
   readonly cliShape?: (plan: SurfaceOperationPlan) => { positional: readonly string[]; flags: Readonly<Record<string, string>> } | undefined;
-  /** The variables the kit CLI reads: the kit's one credential name and base URL name. */
+  /** The variables the kit CLI reads. They follow its command name, not the API title. */
   readonly cliEnv?: { readonly apiKey: string; readonly baseUrl: string };
-  /** The golden path (design-pr3 4.14): the order README's examples are picked in. */
-  readonly goldenPath?: ReadonlyArray<{ readonly resource: Resource; readonly op: Operation }>;
 }
 
 /** One README or reference example with its predicted reference-server output. */
@@ -274,17 +272,12 @@ function safeRead(op: Operation): boolean {
  *  no runnable call still shows one labeled example instead of none. */
 export function primaryWrite(input: KitDocsInput, fallback = false): DocExample | undefined {
   const sizes = new Map(input.api.resources.map((resource) => [resource.name, resource.operations.length]));
-  const writes = ({ op }: { op: Operation }): boolean => op.kind === "create" && !op.stream && !op.graphql && op.method !== "delete";
-  // The golden path's order when the kit has one, so README and the quickstarts lead with the same call.
-  const golden = input.goldenPath?.filter(writes);
-  const candidates = golden?.length
-    ? golden
-    : allOps(input.api)
-      .filter(writes)
-      .sort((left, right) =>
-        Number(left.op.pathParams.length > 0) - Number(right.op.pathParams.length > 0)
-        || (sizes.get(right.resource.name) ?? 0) - (sizes.get(left.resource.name) ?? 0),
-      );
+  const candidates = allOps(input.api)
+    .filter(({ op }) => op.kind === "create" && !op.stream && !op.graphql && op.method !== "delete")
+    .sort((left, right) =>
+      Number(left.op.pathParams.length > 0) - Number(right.op.pathParams.length > 0)
+      || (sizes.get(right.resource.name) ?? 0) - (sizes.get(left.resource.name) ?? 0),
+    );
   let first: DocExample | undefined;
   for (const { resource, op } of candidates) {
     const example = docExample(input, resource, op);
@@ -304,19 +297,6 @@ export function primaryRead(input: KitDocsInput, prefer?: Resource): DocExample 
   ];
   const ordered = prefer ? [...input.api.resources].sort((a, b) => Number(b === prefer) - Number(a === prefer)) : input.api.resources;
   let fallback: DocExample | undefined;
-  if (input.goldenPath) {
-    // The golden path's order (design-pr3 4.14): its first read that runs, the resource of the write first.
-    const golden = prefer ? [...input.goldenPath].sort((a, b) => Number(b.resource === prefer) - Number(a.resource === prefer)) : input.goldenPath;
-    for (const { resource, op } of golden) {
-      if (!safeRead(op) || (op.kind !== "get" && op.kind !== "list")) continue;
-      const example = docExample(input, resource, op);
-      if (!example) continue;
-      fallback ??= example;
-      if (example.runnable) return example;
-    }
-    // A golden path with no read (every read needs an input the spec gives no value for): the tiers below.
-    if (fallback) return fallback;
-  }
   for (const tier of tiers) {
     for (const resource of ordered) {
       for (const op of resource.operations) {

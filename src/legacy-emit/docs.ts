@@ -622,7 +622,6 @@ export function kitDocFiles(
   const files = renderKitDocs({
     api,
     brand: adapterIdentity(planned.model).brand,
-    goldenPath: legacyGoldenPath(planned),
     plan: planned.surface,
     names: ctx.names,
     // Only an explicit registry name counts; a title-derived name may be someone else's package.
