@@ -10,6 +10,7 @@ import { asString, isRecord, type JsonObject, type JsonValue } from "../source/j
 import { pointerChild, pointerGet, pointerOf, type JsonPointer } from "../source/pointers.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import type { Diagnostic, DiagnosticSeverity } from "./diagnostics.js";
+import { graphqlGraphOf } from "./from-legacy.js";
 import { readOperationHints, type HintReading } from "./hints.js";
 import { indexGraph } from "./index.js";
 import { graphReader, resolveUse, sentMedia, unknownUse } from "./resolve.js";
@@ -146,13 +147,18 @@ class Lowering {
 }
 
 /**
- * loadApi, lowerApi and indexGraph: the call every command makes (design-pr3 3.3).
- * OpenAPI and Swagger 2 only; GraphQL enters the graph through graphFromLegacyIr.
+ * loadApi, the graph and indexGraph: the call every command makes (design-pr3 3.3). OpenAPI and
+ * Swagger 2 are lowered; GraphQL SDL enters through graphFromLegacyIr(parseGraphql(...)) (cut C3).
  */
 export function openApi(input: string, options: LoadOptions & LowerOptions = {}): { doc: SourceDocument; graph: ApiGraph; index: GraphIndex } {
   const doc = loadApi(input, options);
-  const graph = lowerApi(doc, options);
+  const graph = graphOfDocument(doc, options);
   return { doc, graph, index: indexGraph(graph) };
+}
+
+/** The graph of a loaded document of any dialect: lowerApi for OpenAPI and Swagger 2, graphqlGraphOf for GraphQL. */
+export function graphOfDocument(doc: SourceDocument, options: LowerOptions = {}): ApiGraph {
+  return doc.dialect === "graphql" ? graphqlGraphOf(doc, options) : lowerApi(doc, options);
 }
 
 export function lowerApi(doc: SourceDocument, options: LowerOptions = {}): ApiGraph {

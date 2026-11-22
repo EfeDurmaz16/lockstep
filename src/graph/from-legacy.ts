@@ -10,8 +10,9 @@ import type {
   Resource,
   Schema,
 } from "../ir.js";
+import { parseGraphql } from "../graphql.js";
 import type { OperationKey } from "../match/key.js";
-import { contentDigest, filesDigest, type Dialect, type Digest, type SourceFile } from "../source/document.js";
+import { contentDigest, filesDigest, type Dialect, type Digest, type SourceDocument, type SourceFile } from "../source/document.js";
 import { pointerChild, pointerOf, type JsonPointer } from "../source/pointers.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import type { Diagnostic, DiagnosticSeverity } from "./diagnostics.js";
@@ -148,6 +149,17 @@ function legacyDialect(openapi: string): Dialect {
   const minor = /^3\.(\d+)/.exec(openapi)?.[1];
   if (minor === undefined || minor === "0") return "openapi3.0";
   return minor === "1" ? "openapi3.1" : "openapi3.2";
+}
+
+/**
+ * A loaded GraphQL document in the graph (design-pr3 G4.2, cut C3): parseGraphql reads the SDL into its
+ * legacy IR and graphFromLegacyIr up-converts it, with the document's identity. `graphqlName` names an API
+ * whose SDL has none (the kit's `lockstep.yaml` keeps it), as parseGraphql's `name` option.
+ */
+export function graphqlGraphOf(doc: SourceDocument, options: { graphqlName?: string } = {}): ApiGraph {
+  if (doc.dialect !== "graphql") throw new Error(`${doc.input}: graphqlGraphOf reads GraphQL SDL; lowerApi reads OpenAPI and Swagger 2`);
+  const ir = parseGraphql(doc.input, doc.sdl ?? doc.text, options.graphqlName ? { name: options.graphqlName } : undefined);
+  return graphFromLegacyIr(ir, { dialect: doc.dialect, digest: doc.digest, inputBytes: doc.inputBytes, files: doc.files });
 }
 
 /** The meta `readGraph` uses for an `ir.json` it migrates: the file itself is the one input. */
@@ -606,6 +618,7 @@ function hintsOf(resource: Resource, op: Operation, pointer: JsonPointer): Opera
     group: declaredFact([resource.name] as readonly string[], pointer, "the legacy IR's resource"),
     ...(method ? { method: declaredFact(method, pointer, "the legacy IR's operation name") } : {}),
     ...(op.nameOverride ? { lockstepName: declaredFact(op.nameOverride, pointer) } : {}),
+    singular: declaredFact(resource.singular, pointer, "the legacy IR's resource singular"),
   };
 }
 

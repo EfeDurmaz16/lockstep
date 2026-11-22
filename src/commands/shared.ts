@@ -7,13 +7,13 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
-import { graphFromLegacyIr } from "../graph/from-legacy.js";
-import { legacyApi, legacyOrigin } from "../graph/legacy.js";
+import { graphFromLegacyIr, graphqlGraphOf } from "../graph/from-legacy.js";
+import { legacyApi, legacyOrigin, toLegacyIr } from "../graph/legacy.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import type { Digest } from "../source/document.js";
 import { loadApi } from "../source/load.js";
-import { isGraphqlSource, parseGraphql } from "../graphql.js";
+import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR, WebhookSignature } from "../ir.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import type { SpecOverlay } from "../overlay.js";
@@ -73,8 +73,10 @@ export function parseApiSource(
   // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
   const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
   try {
+    // GraphQL SDL enters the graph through parseGraphql and graphFromLegacyIr (design-pr3 G4.2), so every
+    // view the commands hold has a graph behind it.
     return isGraphqlSource(path) || sniff.format === "graphql-sdl"
-      ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
+      ? toLegacyIr(graphqlGraphOf(loadApi(path, { text }), options?.graphqlName ? { graphqlName: options.graphqlName } : {}))
       : legacyApi(path, { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, ...remoteRefOptions() });
   } catch (error) {
     // A fetched body of no known format: never echo it (it may be an internal page).
@@ -281,9 +283,7 @@ export function stats(file: string, overlay?: SpecOverlay): void {
   const text = sources.read(file);
   const ir = file.endsWith(".json") && text.includes("\"resources\"")
     ? JSON.parse(text) as ApiIR
-    : isGraphqlSource(file)
-      ? parseGraphql(file, text)
-      : legacyApi(file, { text, overlay });
+    : legacyApi(file, { text, overlay });
   printStats(ir);
 }
 

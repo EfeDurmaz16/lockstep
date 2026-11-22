@@ -231,6 +231,11 @@ export interface OperationHints {
   readonly lockstepName?: Fact<string>;
   readonly codeSamples?: readonly { lang: string; label?: string; source: string; pointer: JsonPointer }[];
   readonly vendor?: "fern" | "speakeasy" | "stainless";
+  /**
+   * The legacy IR's singular for `group` (graphFromLegacyIr only, beside the declared group): its front end
+   * derived it from the entity, so it cannot be read back from the plural ("search", not "searche").
+   */
+  readonly singular?: Fact<string>;
 }
 
 export interface OperationNode {

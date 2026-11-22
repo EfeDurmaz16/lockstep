@@ -22,7 +22,7 @@ import { isRecord, type JsonObject } from "../source/json.js";
 import { loadApi, type LoadOptions } from "../source/load.js";
 import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointers.js";
 import { scanUnmodeled } from "./legacy-loss.js";
-import { isScalarValue, lowerApi, singularOf, successUse, type LowerOptions } from "./lower.js";
+import { graphOfDocument, isScalarValue, singularOf, successUse, type LowerOptions } from "./lower.js";
 import { graphReader, objectOf, sentMedia, v1ResourceGrouping } from "./resolve.js";
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
@@ -70,7 +70,11 @@ import type { RouteConstraints, SpecConstraints } from "./values.js";
 export type LegacyMode = "resolved" | "by-reference";
 
 export interface LegacyOptions {
-  /** Default "resolved". */
+  /**
+   * Default "resolved" for OpenAPI and Swagger 2, "by-reference" for GraphQL: each input's view keeps the
+   * tree its v1 front end built. parseGraphql wrote a ref at every use of a named type and each named type
+   * once in `schemas`, which is the by-reference view.
+   */
   mode?: LegacyMode;
   /** Resource grouping and operation names come from the model when it is given; otherwise from v1's grouping (src/shape.ts). */
   model?: ClientModel;
@@ -120,8 +124,12 @@ function legacySchemeName(id: SchemeId): string {
 }
 
 export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR {
-  const mode = options.mode ?? "resolved";
-  const nodes = new LegacyNodes(graph, mode === "by-reference", options.doc);
+  // GraphQL enters the graph from parseGraphql's IR (graphFromLegacyIr, cut C3), so its view keeps that IR's
+  // conventions: no stamped discriminator tags, `deprecated` only when true, no per-operation or API-level
+  // requirement lists (parseGraphql records the one scheme), and pagination after the document.
+  const graphql = graph.source.dialect === "graphql";
+  const mode = options.mode ?? (graphql ? "by-reference" : "resolved");
+  const nodes = new LegacyNodes(graph, mode === "by-reference", options.doc, !graphql);
   const pages: PaginationIndex = graphReader((id) => graph.types.get(id), graph.responses.byId, "toLegacyIr");
   const schemas: Record<string, Schema> = {};
   for (const decl of graph.types.values()) {
@@ -130,13 +138,14 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
 
   const list = [...graph.operations.values()];
   const v1Grouping = v1ResourceGrouping(list);
-  const grouping: { names: readonly string[]; order: readonly string[]; methods?: readonly (string | undefined)[] } = options.model
+  const recorded = options.model ? undefined : recordedGrouping(list);
+  const grouping: { names: readonly string[]; order: readonly string[]; methods?: readonly (string | undefined)[]; singulars?: readonly (string | undefined)[] } = options.model
     ? modelGrouping(options.model, list, v1Grouping)
-    : v1Grouping;
+    : recorded ?? v1Grouping;
   const resources = new Map<string, Resource>();
   list.forEach((node, index) => {
     const name = grouping.names[index]!;
-    const resource = resources.get(name) ?? { name, singular: singularOf(name), operations: [] };
+    const resource = resources.get(name) ?? { name, singular: grouping.singulars?.[index] ?? singularOf(name), operations: [] };
     resource.operations.push(legacyOperation(graph, nodes, pages, node, name, grouping.methods?.[index]));
     resources.set(name, resource);
   });
@@ -163,8 +172,8 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     description: graph.api.description,
     auth: authScheme.kind,
     authScheme,
-    ...(Object.keys(authSchemes).length ? { authSchemes } : {}),
-    authRequirements,
+    ...(Object.keys(authSchemes).length && !graphql ? { authSchemes } : {}),
+    ...(graphql ? {} : { authRequirements }),
     resources: grouping.order.map((name) => resources.get(name)!),
     ...(webhooks.length || graph.events.signature
       ? { webhooks: { events: webhooks, ...(graph.events.signature ? { signature: graph.events.signature } : {}) } }
@@ -183,19 +192,38 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
   return api;
 }
 
+/**
+ * The grouping a legacy IR recorded: graphFromLegacyIr keeps each operation's resource and method as
+ * declared hints (the lowerer writes owner hints, never declared ones). Used when every operation has
+ * one, so a GraphQL view and a migrated ir.json keep the resources their front end named.
+ */
+function recordedGrouping(list: readonly OperationNode[]): { names: string[]; order: string[]; methods: (string | undefined)[]; singulars: (string | undefined)[] } | undefined {
+  const names: string[] = [];
+  const methods: (string | undefined)[] = [];
+  const singulars: (string | undefined)[] = [];
+  for (const node of list) {
+    const hints = node.grouping.hints;
+    if (hints?.group?.source !== "declared" || hints.group.value.length !== 1) return undefined;
+    names.push(hints.group.value[0]!);
+    methods.push(hints.method?.source === "declared" ? hints.method.value : undefined);
+    singulars.push(hints.singular?.source === "declared" ? hints.singular.value : undefined);
+  }
+  return { names, order: [...new Set(names)], methods, singulars };
+}
+
 export interface LegacyApiOptions extends LoadOptions, LowerOptions {
   mode?: LegacyMode;
 }
 
 /**
- * The legacy IR of an OpenAPI or Swagger 2 document as the product reads it: loadApi, lowerApi, then
- * toLegacyIr with the loaded document, so the loss pass runs. The call that replaced the v1 parser
- * (design-pr3 G4.4). GraphQL is refused with the message the v1 parser gave; it enters through parseGraphql.
+ * The legacy IR of a spec as the product reads it: loadApi, the graph (lowerApi for OpenAPI and
+ * Swagger 2, graphFromLegacyIr(parseGraphql) for GraphQL), then toLegacyIr with the loaded document, so
+ * the loss pass runs. The call that replaced the v1 parser (design-pr3 G4.4) and parseGraphql as an entry point (G4.2).
  */
 export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
   const doc = loadApi(input, options);
-  if (doc.dialect === "graphql") throw new Error(`${input} is not an OpenAPI document: no openapi or swagger version and no paths.`);
-  return toLegacyIr(lowerApi(doc, options), { doc, ...(options.mode ? { mode: options.mode } : {}) });
+  if (doc.dialect === "graphql") return toLegacyIr(graphOfDocument(doc, options), { ...(options.mode ? { mode: options.mode } : {}) });
+  return toLegacyIr(graphOfDocument(doc, options), { doc, ...(options.mode ? { mode: options.mode } : {}) });
 }
 
 /** A model resource chain as one legacy resource name: ["terminal", "readers"] is "terminal_readers". */
@@ -335,6 +363,7 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
   const base = node.variant ? graph.operations.get(node.variant.of) : undefined;
   const pagination = projectedPagination(graph, pages, node);
   const stream = legacyStream(graph, nodes, node);
+  const graphql = graph.source.dialect === "graphql";
   const op: Operation = {
     id: node.operationId?.value ?? node.key,
     idAuthored: node.operationId?.authored ?? false,
@@ -357,23 +386,27 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     successStatus: success.status,
     successMediaType: node.success?.mediaType,
     ...(success.empty ? { successEmpty: true } : {}),
-    destructive: node.route.method === "delete",
+    // parseGraphql: a delete-shaped field; v1: the DELETE method.
+    destructive: graphql ? kind === "delete" : node.route.method === "delete",
     idempotent: node.retry.idempotent,
     summary: node.doc?.summary,
     description: node.doc?.description,
     successDescription: node.successDescription,
-    deprecated: node.deprecated !== undefined,
+    // parseGraphql wrote `deprecated` only on a deprecated field.
+    deprecated: graphql ? (node.deprecated ? true : undefined) : node.deprecated !== undefined,
     errorStatuses,
     errorBodies: Object.keys(errorBodies).length ? errorBodies : undefined,
     stream: stream.stream || undefined,
     ...(stream.event ? { streamEvent: stream.event } : {}),
     streamJson: stream.json || undefined,
-    authRequirements: node.auth.requirements.map(requirementOf),
+    ...(graphql && node.auth.inherited ? {} : { authRequirements: node.auth.requirements.map(requirementOf) }),
     ...(node.auth.degraded ? { authDegraded: true as const } : {}),
     ...(node.variant && base ? { variant: { of: base.operationId?.value ?? base.key, name: node.variant.name } } : {}),
-    // Last, where v1 attached it (after grouping and variants), so an ir.json keeps v1's key order.
-    ...(pagination ? { pagination } : {}),
+    // Last, where each front end attached it (v1 after grouping and variants, parseGraphql after the
+    // document), so an ir.json keeps its key order.
+    ...(pagination && !node.graphql ? { pagination } : {}),
     ...(node.graphql ? { graphql: { ...node.graphql } } : {}),
+    ...(pagination && node.graphql ? { pagination } : {}),
   };
   Object.defineProperty(op, OPERATION, { value: node.key, enumerable: false });
   return op;
@@ -393,6 +426,8 @@ function dollarPath(path: ValuePath): string {
  * hint the v1 shape can express is projected as declared instead.
  */
 function projectedPagination(graph: ApiGraph, pages: PaginationIndex, node: OperationNode): Pagination | undefined {
+  // A declared fact is a legacy IR's own Pagination (graphFromLegacyIr): it reads back as written.
+  if (node.pagination?.source === "declared") return hintedPagination(node.pagination.value, true);
   if (!node.pagination || node.kind.value !== "list") return undefined;
   if (node.pagination.source === "owner-hint") {
     const declared = hintedPagination(node.pagination.value);
@@ -420,12 +455,17 @@ function projectedPagination(graph: ApiGraph, pages: PaginationIndex, node: Oper
   };
 }
 
-/** An owner-declared page strategy in v1's shape, when v1's shape can say it: a cursor with its response path, a page (with both terminal paths or none), an offset. */
-function hintedPagination(fact: PaginationFact): Pagination | undefined {
+/**
+ * A declared page strategy in v1's shape, when v1's shape can say it: a cursor with its response path, a
+ * page (with both terminal paths or none), an offset. `recorded` reads back a legacy IR's own Pagination
+ * (graphFromLegacyIr's encoding): a GraphQL variable slot is the IR's default location, and a cursor with
+ * no response path ([]) is a cursor the runtime looks up by key, so it has no cursorPath.
+ */
+function hintedPagination(fact: PaginationFact, recorded = false): Pagination | undefined {
   const scheme = fact.scheme;
   if (scheme.kind !== "cursor" && scheme.kind !== "page" && scheme.kind !== "offset") return undefined;
-  if (scheme.in.in !== "query" && scheme.in.in !== "body") return undefined;
-  if (scheme.kind === "cursor" && !scheme.nextPath.length) return undefined;
+  if (scheme.in.in !== "query" && scheme.in.in !== "body" && !(recorded && scheme.in.in === "graphqlVariable")) return undefined;
+  if (scheme.kind === "cursor" && !scheme.nextPath.length && !recorded) return undefined;
   const terminal = scheme.kind === "page" && typeof scheme.terminal === "object" && "currentPath" in scheme.terminal ? scheme.terminal : undefined;
   return {
     style: scheme.kind,
@@ -433,7 +473,7 @@ function hintedPagination(fact: PaginationFact): Pagination | undefined {
     ...(scheme.in.in === "body" ? { location: "body" as const } : {}),
     ...(fact.limit ? { limitParam: fact.limit.name } : {}),
     itemsPath: dollarPath(fact.itemsPath),
-    ...(scheme.kind === "cursor" ? { cursorPath: dollarPath(scheme.nextPath) } : {}),
+    ...(scheme.kind === "cursor" && scheme.nextPath.length ? { cursorPath: dollarPath(scheme.nextPath) } : {}),
     ...(terminal ? { currentPagePath: dollarPath(terminal.currentPath), totalPagesPath: dollarPath(terminal.totalPagesPath) } : {}),
   };
 }
@@ -558,8 +598,9 @@ class LegacyNodes {
   /** By-reference mode: one frozen ref node per component and nullability. */
   private readonly refs = new Map<string, Schema>();
 
-  constructor(private readonly graph: ApiGraph, private readonly byReference = false, private readonly doc?: SourceDocument) {
-    for (const decl of renderedUnions(graph)) {
+  /** `stampTags` false: the front end never stamped discriminator tags onto members (parseGraphql). */
+  constructor(private readonly graph: ApiGraph, private readonly byReference = false, private readonly doc?: SourceDocument, stampTags = true) {
+    for (const decl of stampTags ? renderedUnions(graph) : []) {
       if (decl.shape.kind !== "union" || !decl.shape.discriminator) continue;
       const { property, mapping } = decl.shape.discriminator;
       for (const [tag, id] of Object.entries(mapping)) {
