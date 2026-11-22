@@ -8,7 +8,7 @@ import { writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { NO_ARGS, pyPackage, pyprojectDir, pyWorker, readText, runProbe } from "./support.js";
+import { NO_ARGS, pyPackage, pyprojectDir, pyWorker, readText, runProbe, wheelHeader, wheelOf } from "./support.js";
 
 /** Each required section and the heading words that count as it. */
 export const PY_SECTIONS: Array<{ name: string; heading: RegExp }> = [
@@ -58,7 +58,7 @@ const OTHER_LANGS = new Set(["ts", "typescript", "js", "javascript", "mjs", "tsx
 export const d1 = defineCriterion({
   id: "py-sdk/D1",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -71,20 +71,33 @@ export const d1 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
     const pkg = pyPackage(ctx.subject);
-    return pkg && pyprojectDir(pkg) ? true : { na: "no pyproject.toml names a README for the package" };
+    // v3: a published wheel carries the README PyPI shows as its METADATA description.
+    return pkg && (pyprojectDir(pkg) || wheelOf(pkg)) ? true : { na: "no pyproject.toml or wheel METADATA names a README for the package" };
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    const project = pyprojectDir(pkg)!;
-    const file = readmeOf(project);
-    if (!file) return ctx.fail("pyproject.toml names no readme, so PyPI shows none");
-    const text = readText(join(project, file));
-    if (!text) return ctx.fail(`pyproject.toml names ${file}, which does not exist`);
+    const project = pyprojectDir(pkg);
+    const wheel = project ? undefined : wheelOf(pkg);
+    let file: string;
+    let text: string | undefined;
+    let dist: string | undefined;
+    if (project) {
+      const named = readmeOf(project);
+      if (!named) return ctx.fail("pyproject.toml names no readme, so PyPI shows none");
+      file = named;
+      text = readText(join(project, named));
+      if (!text) return ctx.fail(`pyproject.toml names ${file}, which does not exist`);
+      dist = distName(project);
+    } else {
+      file = `the wheel's README (${wheel!.distInfo}/METADATA)`;
+      text = wheel!.description;
+      dist = wheelHeader(wheel!, "Name");
+      if (!text.trim()) return ctx.fail("the wheel's METADATA has no description, so PyPI shows no README");
+    }
     const evidence: EvidenceRef[] = [];
     const blocks = fences(text);
     const python = blocks.filter((block) => block.lang === "python" || block.lang === "py");
     const other = blocks.filter((block) => OTHER_LANGS.has(block.lang) || /\bnpm (install|i)\b|\bpnpm add\b|\byarn add\b|\bgo get\b/.test(block.code));
-    const dist = distName(project);
     const installs = [...text.matchAll(/\bpip install\s+([^\s`'"]+)/g)].map((match) => match[1]!);
     const heads = headings(text);
     const missing = PY_SECTIONS.filter((section) => !heads.some((heading) => section.heading.test(heading))).map((section) => section.name);
@@ -118,7 +131,11 @@ export const d1 = defineCriterion({
     const worker = await pyWorker(ctx, { probes: { "probe:readme": { kind: "exec", code: python[0]!.code, env } } }, { env: NO_EGRESS, manifestBindings: false });
     const ran = await runProbe(worker, "probe:readme", NO_ARGS, { script: { steps, fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } } });
     evidence.push({ kind: "result", summary: `first Python block: ${ran.report?.ok ? "ran" : `raised ${ran.report?.name}: ${String(ran.report?.str ?? ran.failure).slice(0, 120)}`}, ${ran.wire.length} requests reached the server` });
-    if (!ran.report?.ok) gaps.push(`the first Python block raises ${ran.report?.name ?? "an error"} against a local server`);
+    // v3: a block whose requests all met bench's empty fallback (an operation no role covers) was fed a
+    // body that is not the operation's shape; its failure says nothing about the README.
+    const fedFallback = ran.wire.length > 0 && ran.wire.every((exchange) => exchange.stepIndex === -1);
+    if (!ran.report?.ok && fedFallback) gaps.push(`the first Python block calls an operation bench has no role for, so whether it runs was not measured (${ran.report?.name ?? "an error"} on an empty fallback body)`);
+    else if (!ran.report?.ok) gaps.push(`the first Python block raises ${ran.report?.name ?? "an error"} against a local server`);
 
     if (gaps.length) return ctx.partial(`${file} has Python usage; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`${file} is Python-only, installs ${dist ?? "the distribution"} by name, covers every section, and its first block runs`, evidence);

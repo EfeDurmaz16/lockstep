@@ -9,7 +9,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { brandPrefix, NO_ARGS, pyBinding, pyPackage, pyprojectDir, pyWorker, readText, runProbe } from "./support.js";
+import { brandPrefix, NO_ARGS, pyBinding, pyPackage, pyprojectDir, pyWorker, readText, runProbe, wheelHeader, wheelOf } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
@@ -24,7 +24,7 @@ function projectMeta(root: string | undefined): { name?: string; version?: strin
 export const v1 = defineCriterion({
   id: "py-sdk/V1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -37,7 +37,11 @@ export const v1 = defineCriterion({
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    const meta = projectMeta(pyprojectDir(pkg));
+    // v2: a published wheel has no pyproject.toml; its distribution version is the METADATA Version.
+    const wheel = wheelOf(pkg);
+    const wheelName = wheel ? wheelHeader(wheel, "Name") : undefined;
+    const wheelVersion = wheel ? wheelHeader(wheel, "Version") : undefined;
+    const meta: { name?: string; version?: string } = pyprojectDir(pkg) ? projectMeta(pyprojectDir(pkg)) : { ...(wheelName ? { name: wheelName } : {}), ...(wheelVersion ? { version: wheelVersion } : {}) };
     const worker = await pyWorker(ctx, { probes: { "probe:introspect": { kind: "introspect", module: pkg.module } } }, { env: NO_EGRESS });
     const { report, failure } = await runProbe(worker, "probe:introspect", NO_ARGS);
     if (!report?.ok) return ctx.unknown(`the package could not be introspected: ${failure}`);
@@ -52,7 +56,7 @@ export const v1 = defineCriterion({
       evidence.push({ kind: "wire", summary: `user-agent ${JSON.stringify(agent)}` });
       if (!agent.includes(version)) return ctx.partial(`__version__ ${version} matches the distribution, but the user agent does not carry it`, evidence);
     }
-    if (!meta.version) return ctx.partial(`__version__ is ${version}; no pyproject version to compare it with`, evidence);
+    if (!meta.version) return ctx.partial(`__version__ is ${version}; no pyproject or wheel METADATA version to compare it with`, evidence);
     return ctx.pass(`__version__ ${version} equals the distribution version and the user agent carries it`, evidence);
   },
   redFixtures: [
@@ -198,7 +202,7 @@ export const l2 = defineCriterion({
 export const l3 = defineCriterion({
   id: "py-sdk/L3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -218,7 +222,9 @@ export const l3 = defineCriterion({
     const withId = { ...ok, headers: { ...(ok.headers ?? {}), "x-request-id": "req_l3_ok", "request-id": "req_l3_ok" } };
     const success = await runProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [withId] }] } });
     const failure = await runProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [role.error(404, { requestId: "req_l3_err" })] }] }, options: { maxRetries: 0 } });
-    const onSuccess = (success.report?.access ?? []).some((entry) => entry.ok) && JSON.stringify(success.report ?? {}).includes("req_l3_ok");
+    // v2: the probe now reports the value an attribute holds; v1 looked for the id in the result's dump,
+    // which never holds a private attribute, so openai-python's FileObject._request_id read as absent.
+    const onSuccess = (success.report?.access ?? []).some((entry) => entry.ok && entry.value === "req_l3_ok") || JSON.stringify(success.report?.value ?? {}).includes("req_l3_ok");
     const onError = failure.report?.attrs?.request_id === "req_l3_err";
     const evidence: EvidenceRef[] = [{ kind: "result", summary: `success ${success.report?.type}: request id ${onSuccess ? "on the object" : "absent"}; error ${failure.report?.name}: request_id ${JSON.stringify(failure.report?.attrs?.request_id ?? null)}` }];
     if (!onSuccess && !onError) return ctx.fail("neither success objects nor errors carry the request id", evidence);
