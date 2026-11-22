@@ -1,11 +1,12 @@
 // lockstep org end to end on real sockets: a GitHub API recording server, a smart-HTTP git server for the
 // repositories, a raw server that answers 429 (files come from the partial clones), a registry server, and a
 // probe target. Then the recorded snapshot replays offline, byte for byte, with no request.
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { runOrg } from "../src/commands/org.js";
+import { ORG_FLAGS, runOrg } from "../src/commands/org.js";
 import type { OrgFactsReport } from "../src/org/report/facts.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import { type RecordingServer, type Script } from "../src/wirekit/index.js";
@@ -198,5 +199,14 @@ describe("lockstep org", () => {
     expect((await org(["acme", "--bogus"])).code).toBe(2);
     expect((await org(["acme", "--probe-contact", "a b"])).code).toBe(2);
     expect((await org(["not a name"])).code).toBe(2);
+  });
+
+  it("is a registered command: the built CLI's org --help lists every ORG_FLAGS flag and exits 0", () => {
+    const help = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "org", "--help"], { encoding: "utf8", env: { PATH: process.env.PATH } });
+    expect(help.status).toBe(0);
+    expect(help.stdout + help.stderr).not.toContain("unknown command");
+    for (const flag of ORG_FLAGS) expect(help.stdout, flag.name).toContain(flag.name);
+    const all = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "help", "--all"], { encoding: "utf8", env: { PATH: process.env.PATH } });
+    expect(all.stdout).toMatch(/\n  org </);
   });
 });

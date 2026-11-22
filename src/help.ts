@@ -1,3 +1,4 @@
+import { ORG_FLAGS } from "./commands/org.js";
 import { DOCS_CHECK_HELP } from "./docs-check/help-text.js";
 
 const PRODUCT = `lockstep <command>
@@ -31,6 +32,7 @@ Provider loop
 No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
   fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+  org <name|domain|npm:pkg|docs-url> [--out dir]   facts about a company's SDKs, CLIs and MCP servers
   recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
   import har|postman <file> [--out openapi.json]   OpenAPI 3.1 from traffic or a collection
   record --target <api-url> [--out traffic.har] [-- test command]   record your tests to HAR
@@ -81,6 +83,27 @@ Infra (CI and scripts call these)
 
 Lab instruments moved to the private bench package: pnpm build:bench, then pnpm bench lab help.
 `;
+
+/** The org page: the flag lines come from ORG_FLAGS, the list the command itself parses. */
+function orgHelp(): string {
+  const width = Math.max(...ORG_FLAGS.map((flag) => `${flag.name}${flag.kind === "value" ? " <value>" : ""}`.length));
+  const flags = ORG_FLAGS.map((flag) => `  ${`${flag.name}${flag.kind === "value" ? " <value>" : ""}`.padEnd(width)}  ${flag.summary ?? ""}`.trimEnd());
+  return `lockstep org <name | domain | npm:pkg | pypi:pkg | maven:group:artifact | https://docs-url> [flags]
+
+Facts about what a company ships for developers: its SDKs, CLIs and MCP
+servers, found on GitHub and the package registries. Each fact names what two
+files or two answers state, with two links to check it; no judgment, no score.
+Nothing is cloned by default and nothing is sent to the company's API unless
+--probe is given. Without a GitHub token GitHub allows about 60 REST calls an
+hour; one org takes about 15 to 45.
+
+Flags:
+${flags.join("\n")}
+
+Exit 0 when the report is complete, 2 when it is partial (rate limit, budget,
+offline miss) or the input or a flag is wrong. Never 1. See docs/org.md.
+`;
+}
 
 const COMMANDS: Record<string, string> = {
   names: `lockstep names [spec] [--out dir] [--fresh] [--why] [--json|--md] [--strict]
@@ -374,6 +397,7 @@ registries (read only), and ranked drift findings with file:line evidence.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
+  org: orgHelp(),
   recover: `lockstep recover [--sdk <path|npm:pkg|pypi:pkg|github:org/repo>]... [--har traffic.har]... [--postman collection.json]... [--docs url|dir|file]... [--out dir] [--title text] [--base-url url] [--redact name]... [--force] [--json]
 
 Draft an OpenAPI 3.1 document for an API that has none. SDK call sites give
