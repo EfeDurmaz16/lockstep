@@ -11,6 +11,7 @@ import { parseOperationKey } from "../../../src/match/key.js";
 import { tail } from "../../core/proc.js";
 import { ref } from "./refs.js";
 import { goCall, goRun } from "./gocall.js";
+import { apiModel, goTypeNames } from "./apimodel.js";
 import { bareType, bindingMethod, goBindingFor, goBindings, goMissing, goModule, goProbe, goReady, opsScript, probeArgs, runGo, typeDecl } from "./support.js";
 import { probeOnce } from "./errors.js";
 
@@ -84,10 +85,15 @@ export const t1 = defineCriterion({
   ],
 });
 
+// v3: the parameters are those of the API model (apimodel.ts): the kit's ir.json, or on a subject without
+// one (an exemplar) the spec its lock entry pins, read by bench. v2 looked only for ir.json and said
+// "the subject pins no API spec or model" on stripe-go and go-github although the lock pinned both specs.
+// A parameter the spec gives alternatives for (anyOf) is tried in each form, and a deepObject parameter
+// counts as sent when name[...] is on the wire (Stripe's expand[0], created[gt]).
 export const t2 = defineCriterion({
   id: "go-sdk/T2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -96,9 +102,9 @@ export const t2 = defineCriterion({
   exemplarRefs: [ref.github("github/repos.go", 294, "List(ctx, user string, opts *RepositoryListOptions)"), ref.azure("sdk/azcore/policy/policy.go", undefined, "introduction.md:229 required params after ctx, :233 an options struct for the rest")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    const ir = readIr(ctx.subject.root);
-    // A kit without a model has nothing to read; an exemplar's parameters are its API spec's, which
-    // bench does not pin yet, so the row runs and says unknown instead of not-applicable.
+    const ir = apiModel(ctx);
+    // A kit without a model has nothing to read. An exemplar's parameters are its pinned spec's
+    // (apimodel.ts); one that pins no spec runs and says unknown instead of not-applicable.
     if (!ir) return ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to list the parameters from" };
     const ops = ir.resources.flatMap((resource) => resource.operations);
     const any = goBindings(ctx.subject).some(({ key }) => {
@@ -110,7 +116,7 @@ export const t2 = defineCriterion({
   run: goRun(async (ctx) => {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
-    const ir = readIr(ctx.subject.root);
+    const ir = apiModel(ctx);
     if (!ir) return ctx.unknown(NO_SPEC);
     const ops = ir.resources.flatMap((resource) => resource.operations);
     const ready = await goReady(ctx);
@@ -127,28 +133,40 @@ export const t2 = defineCriterion({
       for (const param of params) {
         if (calls >= 300) break;
         total += 1;
-        calls += 1;
-        const value = param.example ?? synth(param.schema, ir.schemas, 0, param.name);
-        const args = {
-          path: pathArgs,
-          query: param.in === "query" ? { [param.name]: value } : {},
-          headers: param.in === "header" ? { [param.name]: String(value) } : {},
-          cookies: param.in === "cookie" ? { [param.name]: value } : {},
-          ...(binding.body && op.body ? { body: synth(op.body, ir.schemas) } : {}),
-        };
-        const result = await goCall(ctx, ready, key, args, "call", { script: { steps }, client: { maxRetries: 0 }, binding });
-        const exchange = result.wire[0];
-        const sent =
-          exchange &&
-          (param.in === "query"
-            ? queryParams(exchange).has(param.name)
-            : param.in === "header"
-              ? exchange.request.headers.some(([name]) => name === param.name.toLowerCase())
-              : exchange.request.headers.some(([name, cookie]) => name === "cookie" && cookie.includes(`${param.name}=`)));
-        if (!sent) unreachable.push(`${key} ${param.in} ${param.name}${result.outcome.kind === "error" && !exchange ? ` (${result.outcome.error.className})` : ""}`);
+        // A parameter the spec gives alternatives for (Stripe's created: a range object or an integer) is
+        // tried in each form until one reaches the wire.
+        const forms = param.example !== undefined ? [param.example] : param.schema.kind === "union" && param.schema.variants.length ? param.schema.variants.map((variant) => synth(variant, ir.schemas, 0, param.name)) : [synth(param.schema, ir.schemas, 0, param.name)];
+        // The spec's deepObject style writes a member or an element as name[key]=value.
+        const bracket = (param as { style?: string }).style === "deepObject";
+        const onWire = (name: string): boolean => name === param.name || (bracket && name.startsWith(`${param.name}[`));
+        let sent = false;
+        let last = "";
+        for (const value of forms) {
+          calls += 1;
+          const args = {
+            path: pathArgs,
+            query: param.in === "query" ? { [param.name]: value } : {},
+            headers: param.in === "header" ? { [param.name]: String(value) } : {},
+            cookies: param.in === "cookie" ? { [param.name]: value } : {},
+            ...(binding.body && op.body ? { body: synth(op.body, ir.schemas) } : {}),
+          };
+          const result = await goCall(ctx, ready, key, args, "call", { script: { steps }, client: { maxRetries: 0 }, binding });
+          const exchange = result.wire[0];
+          sent = Boolean(
+            exchange &&
+              (param.in === "query"
+                ? [...queryParams(exchange).keys()].some(onWire)
+                : param.in === "header"
+                  ? exchange.request.headers.some(([name]) => name === param.name.toLowerCase())
+                  : exchange.request.headers.some(([name, cookie]) => name === "cookie" && cookie.includes(`${param.name}=`))),
+          );
+          if (sent) break;
+          last = result.outcome.kind === "error" && !exchange ? ` (${result.outcome.error.className}: ${result.outcome.error.message.slice(0, 90)})` : "";
+        }
+        if (!sent) unreachable.push(`${key} ${param.in} ${param.name}${last}`);
       }
     }
-    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `${total - unreachable.length} of ${total} query, header and cookie parameters reached the wire, one call each` }];
+    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `${total - unreachable.length} of ${total} query, header and cookie parameters reached the wire` }];
     for (const line of unreachable.slice(0, 6)) evidence.push({ kind: "wire", summary: `unreachable: ${line}` });
     if (total === 0) return ctx.unknown("no parameter could be tried", evidence);
     if (unreachable.length === 0) return ctx.pass(`every one of ${total} query, header and cookie parameters reaches the wire`, evidence);
@@ -167,10 +185,12 @@ export const t2 = defineCriterion({
   ],
 });
 
+// v3: the nullable body field is looked for in the API model (apimodel.ts), so on an exemplar it is the
+// pinned spec's. v2 said unknown on every subject without ir.json.
 export const t3 = defineCriterion({
   id: "go-sdk/T3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -179,14 +199,14 @@ export const t3 = defineCriterion({
   exemplarRefs: [ref.anthropic("packages/param/option.go", 10, "Opt[T] with omitted, null and included"), ref.openai("README.md", 691, "omitzero, api:\"required\", param.Null[T]()")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    if (!readIr(ctx.subject.root) && ctx.subject.kind === "exemplar") return ctx.role("create") || ctx.role("update") ? true : { na: "the API has no create or update operation" };
+    if (!apiModel(ctx) && ctx.subject.kind === "exemplar") return ctx.role("create") || ctx.role("update") ? true : { na: "the API has no create or update operation" };
     const target = nullableTarget(ctx);
     return target ? true : { na: "no write operation has a nullable body field" };
   },
   run: goRun(async (ctx) => {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
-    if (!readIr(ctx.subject.root)) return ctx.unknown(NO_SPEC);
+    if (!apiModel(ctx)) return ctx.unknown(NO_SPEC);
     const target = nullableTarget(ctx);
     if (!target) return ctx.unknown("no write operation has a nullable body field");
     const { role, field } = target;
@@ -237,9 +257,10 @@ function nullableTarget(ctx: ApplyContext): { role: RoleBinding; field: string }
     const role = ctx.role(name);
     const body = role?.args.body;
     if (!role || !body || typeof body !== "object") continue;
-    const op = opOf(readIr(ctx.subject.root)?.resources.flatMap((resource) => resource.operations) ?? [], role.opKey);
+    const model = apiModel(ctx);
+    const op = opOf(model?.resources.flatMap((resource) => resource.operations) ?? [], role.opKey);
     const schema = op?.body;
-    const props = schema?.kind === "object" ? schema.properties : schema?.kind === "ref" ? (() => { const named = readIr(ctx.subject.root)?.schemas[schema.name]; return named?.kind === "object" ? named.properties : undefined; })() : undefined;
+    const props = schema?.kind === "object" ? schema.properties : schema?.kind === "ref" ? (() => { const named = model?.schemas[schema.name]; return named?.kind === "object" ? named.properties : undefined; })() : undefined;
     const field = props ? Object.entries(props).find(([, inner]) => (inner as { nullable?: boolean }).nullable && inner.kind === "string")?.[0] : undefined;
     if (field) return { role, field };
   }
@@ -463,10 +484,14 @@ export const t7 = defineCriterion({
   ],
 });
 
+// v3: enums and dates are those of the API model (apimodel.ts), so on an exemplar they are the pinned
+// spec's. A schema name is matched to a Go type as written or in PascalCase (payment_intent is
+// PaymentIntent); v2 only dropped the separators, which matches the names Lockstep emits and few others.
+// A field whose type is a struct embedding time.Time counts as time.Time.
 export const t6 = defineCriterion({
   id: "go-sdk/T6",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -475,22 +500,25 @@ export const t6 = defineCriterion({
   exemplarRefs: [ref.stripe("customer.go", 45, "type CustomerTaxExempt string with prefixed constants"), ref.anthropic("message.go", 11617, "union AsAny() returns nil for an unknown type")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    return readIr(ctx.subject.root) || ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to read enums and dates from" };
+    return apiModel(ctx) || ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to read enums and dates from" };
   },
   async run(ctx) {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    const ir = readIr(ctx.subject.root);
+    const ir = apiModel(ctx);
     if (!ir) return ctx.unknown(NO_SPEC);
     let enums = 0;
     let dates = 0;
     const untypedEnums: string[] = [];
     const noValues: string[] = [];
     const stringDates: string[] = [];
-    const goName = (name: string) => name.replace(/[^A-Za-z0-9]/g, "").replace(/^./, (char) => char.toUpperCase());
+    const goName = goTypeNames;
+    // A named struct that embeds time.Time (go-github's Timestamp) is a time.Time to its caller: every
+    // method and the value itself are promoted.
+    const embedsTime = (name: string): boolean => Boolean(typeDecl(ready.scan, name)?.fields?.some((field) => field.embedded && field.type === "time.Time"));
     for (const [name, schema] of Object.entries(ir.schemas)) {
       if (schema.kind !== "object") continue;
-      const goType = typeDecl(ready.scan, goName(name));
+      const goType = goName(name).map((candidate) => typeDecl(ready.scan, candidate)).find((decl) => decl?.fields);
       if (!goType?.fields) continue;
       for (const [prop, inner] of Object.entries(schema.properties)) {
         const field = goType.fields.find((candidate) => new RegExp(`json:"${prop}[,"]`).test(candidate.tag ?? ""));
@@ -503,7 +531,7 @@ export const t6 = defineCriterion({
         }
         if (inner.kind === "string" && (inner.format === "date-time" || inner.format === "date")) {
           dates += 1;
-          if (!/time\.Time/.test(field.type)) stringDates.push(`${goType.name}.${field.name} ${field.type}`);
+          if (!/time\.Time/.test(field.type) && !embedsTime(bare)) stringDates.push(`${goType.name}.${field.name} ${field.type}`);
         }
       }
     }

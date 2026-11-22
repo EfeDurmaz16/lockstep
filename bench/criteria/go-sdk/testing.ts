@@ -187,16 +187,18 @@ const TRANSPORT_TOPICS: Array<[string, RegExp]> = [
   ["Retry-After", /RetryAfter/],
   ["Retry-After-Ms", /RetryAfterMs|RetryAfterMilli/i],
   ["context cancel during the request", /Cancel/],
-  ["context cancel during backoff", /Cancel\w*(Backoff|Delay|Sleep)|(Backoff|Delay)\w*Cancel/],
+  ["context cancel during backoff", /Cancel\w*(Backoff|Delay|Sleep)|(Backoff|Delay|Sleep)\w*Cancel/],
   ["context deadline", /Deadline|Timeout/],
   ["streaming deadline", /Stream\w*(Deadline|Timeout)/],
   ["idempotency key stability", /Idempoten|Key\w*Stable|StableKey/],
 ];
 
+// v3: a test of a cancel during the wait is found whichever word comes first (Sleep...Cancel as well as
+// Cancel...Sleep): v2 missed go-github's TestDo_rateLimit_abortSleepContextCancelled.
 export const ts3 = defineCriterion({
   id: "go-sdk/TS3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,

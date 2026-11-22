@@ -19,7 +19,7 @@
       "key": "GET /orgs/{org}/repos",
       "operationId": "repos/list-for-org",
       "kind": "list",
-      "pageable": false,
+      "pageable": true,
       "streaming": false,
       "safe": true,
       "go": {
@@ -31,7 +31,12 @@
             "wire": "org",
             "scalar": "string"
           }
-        ]
+        ],
+        "pager": "ListByOrgIter",
+        "params": {
+          "type": "RepositoryListByOrgOptions",
+          "byValue": false
+        }
       }
     },
     {
