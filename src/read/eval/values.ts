@@ -425,8 +425,20 @@ export function capValue(value: Value, facts: ProgramFacts, fromFile: string): V
 }
 
 /** A stable text of a value without its chains, for memo keys and fixpoint comparison. */
+/** valueKey of each value once: a value is never changed after it is built, and the memo keys repeat it. */
+const VALUE_KEYS = new WeakMap<Value, string>();
+
 export function valueKey(value: Value | undefined): string {
   if (value === undefined) return "-";
+  if (value.t === "param" || value.t === "instance" || value.t === "unknown") return keyOfValue(value);
+  const known = VALUE_KEYS.get(value);
+  if (known !== undefined) return known;
+  const key = keyOfValue(value);
+  VALUE_KEYS.set(value, key);
+  return key;
+}
+
+function keyOfValue(value: Value): string {
   switch (value.t) {
     case "str":
       return `s[${value.v.alts.map(altKey).sort().join("|")}${value.v.open ? "+" : ""}:${value.v.from}]`;

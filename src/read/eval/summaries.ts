@@ -743,14 +743,7 @@ class Engine {
     const pending: UnreadSite[] = [];
     let complete = true;
     let budget = false;
-    type Event = { line: number; order: number; seq?: number; call?: FnIR["calls"][number]; assign?: FnIR["assigns"][number] };
-    const events: Event[] = [];
-    fn.calls.forEach((call, order) => events.push({ line: call.at.line, order, ...(call.seq !== undefined ? { seq: call.seq } : {}), call }));
-    fn.assigns.forEach((assign, order) => events.push({ line: assign.at.line, order: order + fn.calls.length, ...(assign.seq !== undefined ? { seq: assign.seq } : {}), assign }));
-    // The frontend's own order when it gave one; else source order, on one line the calls first, so
-    // `const x = call()` binds x after the call is read.
-    const sequenced = events.every((event) => event.seq !== undefined);
-    events.sort((a, b) => (sequenced ? a.seq! - b.seq! : a.line - b.line || Number(Boolean(a.assign)) - Number(Boolean(b.assign)) || a.order - b.order));
+    const events = eventsOf(fn);
     const env = (): EvalEnv => this.env(fn, state, depth);
 
     for (const event of events) {
@@ -1094,6 +1087,26 @@ function argOf(call: CallExpr, which: number | string, env: EvalEnv): Value {
  * The same request reached twice (through a cycle, or two calls of one helper) is one send, the shortest
  * via kept. Then sends at one site through one via chain become one send whose path holds every alternative.
  */
+type BodyEvent = { line: number; order: number; seq?: number; call?: FnIR["calls"][number]; assign?: FnIR["assigns"][number] };
+const EVENTS = new WeakMap<FnIR, readonly BodyEvent[]>();
+
+/**
+ * A function's calls and assignments in the order they run: the frontend's own order when it gave one, else
+ * source order, on one line the calls first, so `const x = call()` binds x after the call is read. Built once
+ * per function; a body is read many times, once per distinct set of arguments.
+ */
+function eventsOf(fn: FnIR): readonly BodyEvent[] {
+  const known = EVENTS.get(fn);
+  if (known) return known;
+  const events: BodyEvent[] = [];
+  fn.calls.forEach((call, order) => events.push({ line: call.at.line, order, ...(call.seq !== undefined ? { seq: call.seq } : {}), call }));
+  fn.assigns.forEach((assign, order) => events.push({ line: assign.at.line, order: order + fn.calls.length, ...(assign.seq !== undefined ? { seq: assign.seq } : {}), assign }));
+  const sequenced = events.every((event) => event.seq !== undefined);
+  events.sort((a, b) => (sequenced ? a.seq! - b.seq! : a.line - b.line || Number(Boolean(a.assign)) - Number(Boolean(b.assign)) || a.order - b.order));
+  EVENTS.set(fn, events);
+  return events;
+}
+
 /**
  * Each pending site once, by where it is and why: a cycle in the call graph hands a function's pending sites
  * back to it, and repeated copies would keep its summary changing until the fixpoint cap (reason budget).

@@ -6,13 +6,23 @@ import { asVerb, type HttpVerb } from "../match/route.js";
 const VERB_ALIASES: Record<string, HttpVerb> = { DEL: "DELETE", DESTROY: "DELETE" };
 
 /** Split an identifier into lowercase words: executeGetRequest, post_form, HTTPGet. */
-export function identWords(name: string): string[] {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .split(/[^A-Za-z0-9]+/)
-    .filter(Boolean)
-    .map((word) => word.toLowerCase());
+const WORDS = new Map<string, readonly string[]>();
+
+/** The words of an identifier, lower case. Memoized: the reader asks for the same few thousand names again and again. */
+export function identWords(name: string): readonly string[] {
+  const known = WORDS.get(name);
+  if (known) return known;
+  const words = Object.freeze(
+    name
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+      .split(/[^A-Za-z0-9]+/)
+      .filter(Boolean)
+      .map((word) => word.toLowerCase()),
+  );
+  if (WORDS.size > 50_000) WORDS.clear();
+  WORDS.set(name, words);
+  return words;
 }
 
 /**
