@@ -117,11 +117,6 @@ function sdistFiles(files: Record<string, string>, names: PackageNames, version:
   return [...included.map((path) => `${root}/${path}`), `${root}/PKG-INFO`].sort();
 }
 
-export function renderChangelog(api: ApiIR, version: string): string {
-  const operations = api.resources.flatMap((resource) => resource.operations).length;
-  return `# Changelog\n\n## [${version}]\n\n- Generated ${api.name} SDK release.\n- ${operations} operations across ${api.resources.length} resources.\n`;
-}
-
 /** Digest of every generated file except the two manifests. The IR hash binds
  * the model; this binds the bytes, so a polish or overlay change cannot ship
  * under a version whose bytes were already published. */
