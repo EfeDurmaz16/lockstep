@@ -182,9 +182,29 @@ function migrationGraph(sources: KitSources, spec: GenerationInputs["spec"], pro
  * The inputs of an in-memory regeneration of a view the caller already holds (check, audit, the docs run and
  * the other harnesses): resolveInputs over no kit folder and no project file, with no spec text, so the kit
  * holds no source copy and no project file. The product defaults apply, as they do for `lockstep generate`.
+ * `held` is a lock the caller holds in memory (polish's prose diff), read by readHeldLock against the view's
+ * graph.
  */
-export function viewInputs(invocation: Pick<Invocation, "mcpMode" | "sanitizeIds" | "pythonLie" | "strict" | "project"> = {}): GenerationInputs {
-  return inputsOf({}, { cwd: ".", project: null, specOverride: "spec", specText: "", ...invocation });
+export function viewInputs(
+  invocation: Pick<Invocation, "mcpMode" | "sanitizeIds" | "pythonLie" | "strict" | "project"> = {},
+  held?: { lock?: LockV2 | LockfileV1; graph: () => ApiGraph },
+): GenerationInputs {
+  const base = inputsOf({}, { cwd: ".", project: null, specOverride: "spec", specText: "", ...invocation });
+  if (!held?.lock) return base;
+  const { client, lock } = readHeldLock(base.client, held.lock, held.graph);
+  return { ...base, client, ...(lock ? { lock } : {}) };
+}
+
+/**
+ * A kit's lock as a generation reads it (design-pr3 decisions 1 and 4): the client config takes the style the
+ * lock implies, and a format 1 lock is migrated against `graph()` with its notes. The one place the lock rules
+ * apply, for resolveInputs, viewInputs and the test compat inputs.
+ */
+export function readHeldLock(config: ClientConfig, held: LockV2 | LockfileV1 | undefined, graph: () => ApiGraph): { client: ClientConfig; lock?: LockV2; notes: string[] } {
+  const client = lockedClientConfig(config, held);
+  if (held?.format !== 1) return { client, ...(held ? { lock: held } : {}), notes: [] };
+  const migrated = migrateLockV1(held, graph(), client);
+  return { client, lock: migrated.lock, notes: migrated.notes };
 }
 
 /** The only options builder. Reads the project file, the spec, the lock (migrating v1), release state and the action pin. */
@@ -220,22 +240,15 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
   const release: ReleaseState = explicit ? { ...read.state, version: explicit } : read.state;
 
   const found: { lock?: LockV2; v1?: LockfileV1 } = sources.lock !== undefined ? lockOfText(sources.lock) : {};
-  // A kit with a lock keeps the style its lock implies (design-pr3 decision 4).
-  const client = lockedClientConfig(clientConfigOf(project, {
-    ...(invocation.mcpMode ? { mcpMode: invocation.mcpMode } : {}),
-    ...(version ? { version } : {}),
-  }), found.lock ?? found.v1);
-
   // A spec named on the command line names itself; only the project's spec takes the project's GraphQL name.
   const graphqlName = invocation.specOverride ? undefined : project?.name;
   const lockNotes: string[] = [];
-  let lock = found.lock;
-  if (found.v1) {
-    const graph = migrationGraph(sources, spec, project, graphqlName, lockNotes);
-    const migrated = migrateLockV1(found.v1, graph, client);
-    lock = migrated.lock;
-    lockNotes.push(...migrated.notes);
-  }
+  // A kit with a lock keeps the style its lock implies (design-pr3 decision 4); a v1 lock is migrated.
+  const { client, lock, notes } = readHeldLock(clientConfigOf(project, {
+    ...(invocation.mcpMode ? { mcpMode: invocation.mcpMode } : {}),
+    ...(version ? { version } : {}),
+  }), found.lock ?? found.v1, () => migrationGraph(sources, spec, project, graphqlName, lockNotes));
+  lockNotes.push(...notes);
 
   const committedPin = sources.workflow !== undefined ? parseLockstepActionPin(sources.workflow) : undefined;
   // Only a pin to the Lockstep action repository is kept; regeneration writes the default over any other.
