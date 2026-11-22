@@ -24,7 +24,7 @@ import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js"
 import { resolveLogins } from "./input.js";
 import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
 import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
-import { FileTooLarge, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
+import { FileTooLarge, readCapped, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
 import { rangeFloor } from "./versions.js";
 import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
@@ -182,8 +182,7 @@ async function packagePointers(surface: OrgSurface, registry: RegistryFact, clie
     const repo = githubRepoOf(url);
     if (!url || !repo) continue;
     if (repo.owner === surface.repo.owner.toLowerCase() && repo.name === surface.repo.name.toLowerCase()) continue;
-    const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
-    const pageStatus = await publicPageStatus(page, ctx, store);
+    const pageStatus = await repoPageStatus(repo, ctx, store);
     const resolves = await repoResolves(repo, ctx, store, meter);
     out.push({ package: ref, version, ...(fact?.publishedAt ? { publishedAt: fact.publishedAt } : {}), url, repo: `${repo.owner}/${repo.name}`, pageStatus, resolves, registryLink: registryPageUrl(ref, version) });
   }

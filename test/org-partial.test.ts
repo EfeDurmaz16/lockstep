@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitHubReader } from "../src/org/github.js";
-import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoResolves, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
+import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
 import { factStoreFromSnapshot, memoryFactStore, OfflineMiss } from "../src/org/store.js";
 import { createRunMeter, type RepoListing } from "../src/org/types.js";
 import { detectGenerator } from "../src/read/dialects/fingerprint.js";
@@ -187,6 +187,26 @@ describe("org repo view over a partial clone", () => {
     } finally {
       await pages.close();
       rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // The key named the web endpoint, so a snapshot recorded under one endpoint missed under another (5 of 19
+  // snapshots missed when replayed with a loopback githubWeb).
+  it("keeps a repository page status under its github.com address, so a replay under other endpoints finds it", async () => {
+    const pages = await serve({ steps: [{ match: { method: "HEAD", path: "/acme/old-sdk" }, respond: [{ status: 404 }] }] });
+    const ctx = loopbackContext({ githubWeb: `${pages.url}/` }, { now: () => NOW });
+    const dead = loopbackContext({ githubWeb: "http://127.0.0.1:9" }, { now: () => NOW });
+    try {
+      const store = memoryFactStore(() => NOW);
+      expect(await repoPageStatus({ owner: "acme", name: "old-sdk" }, ctx, store)).toBe(404);
+      expect(store.snapshot().entries.map((entry) => entry.key)).toEqual([{ kind: "http", url: "HEAD https://github.com/acme/old-sdk" }]);
+      const replay = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+      expect(await repoPageStatus({ owner: "acme", name: "old-sdk" }, dead, replay)).toBe(404);
+      expect(pages.exchanges().map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["HEAD /acme/old-sdk"]);
+    } finally {
+      await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+      rmSync(dead.workspace.root, { recursive: true, force: true });
     }
   });
 

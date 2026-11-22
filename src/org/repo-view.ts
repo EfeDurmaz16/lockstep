@@ -358,11 +358,12 @@ export async function repoCommitsSince(repo: RepoRef, base: string, ctx: Runtime
 }
 
 /**
- * The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours. 0 when
- * there was no answer; that failure is kept only for a replay.
+ * The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours under
+ * `keyUrl` (the page itself unless the caller names its canonical address). 0 when there was no answer; that
+ * failure is kept only for a replay.
  */
-export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore): Promise<number> {
-  const key: StoreKey = { kind: "http", url: `HEAD ${url}` };
+export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore, keyUrl = url): Promise<number> {
+  const key: StoreKey = { kind: "http", url: `HEAD ${keyUrl}` };
   const known = store.get<{ status: number }>(key);
   if (known && (known.fresh || store.offline)) return known.value.status;
   try {
@@ -373,6 +374,15 @@ export async function publicPageStatus(url: string, ctx: RuntimeContext, store: 
     store.putFailure(key, { status: 0 });
     return 0;
   }
+}
+
+/**
+ * The status of a repository's page on the GitHub web endpoint, kept under its github.com address like
+ * resolveRepo and repoResolves, so a snapshot replays under any endpoints.
+ */
+export function repoPageStatus(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<number> {
+  const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
+  return publicPageStatus(page, ctx, store, `https://github.com/${repo.owner}/${repo.name}`);
 }
 
 /**
