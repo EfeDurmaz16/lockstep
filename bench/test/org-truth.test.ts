@@ -276,6 +276,23 @@ describe("fact precision (G2-05) and contradicted orgs (G2-06)", () => {
     expect(contradicted.lines[0]).toMatchObject({ key: "acme" });
   });
 
+  it("reads the ruling field as the verdict, counts unverifiable as never true, and refuses a label it cannot read", () => {
+    const asRuling = (labels: FactLabel[]): FactLabel[] => labels.map(({ verdict, ...rest }) => ({ ...rest, ruling: verdict! }));
+    expect(scoreFactPrecision(loadOrgLabels(labelDir({ facts: asRuling(verdicts()) })), withFacts())).toMatchObject({ successes: 3, n: 3 });
+    const planted = loadOrgLabels(labelDir({ facts: asRuling(verdicts("lsf_a2")) }));
+    expect(scoreFactPrecision(planted, withFacts())).toMatchObject({ successes: 2, n: 3 });
+    expect(scoreContradictedOrgs(planted, withFacts()).value).toBe(1);
+    const unsure = verdicts().map((label) => (label.fingerprint === "lsf_a1" ? { ...label, verdict: "unverifiable" as const } : label));
+    const measured = scoreFactPrecision(loadOrgLabels(labelDir({ facts: unsure })), withFacts());
+    expect(measured).toMatchObject({ successes: 2, n: 3 });
+    expect(line(measured, "unverifiable (counted, never as true)")).toMatchObject({ n: 1 });
+    expect(scoreContradictedOrgs(loadOrgLabels(labelDir({ facts: unsure })), withFacts()).value).toBe(0);
+    const disagree = verdicts().map((label, i) => (i === 0 ? { ...label, ruling: "false" as const } : label));
+    expect(() => loadOrgLabels(labelDir({ facts: disagree }))).toThrow(/label lsf_a1 needs one ruling/);
+    const none = verdicts().map(({ verdict: _verdict, ...rest }, i) => (i === 0 ? rest : { ...rest, verdict: "true" as const }));
+    expect(() => loadOrgLabels(labelDir({ facts: none }))).toThrow(/label lsf_a1 needs one ruling/);
+  });
+
   it("counts an org whose fact or not-published state the inventory or registry labels contradict", () => {
     const labels = loadOrgLabels(labelDir({ facts: verdicts() }));
     const replays = withFacts();

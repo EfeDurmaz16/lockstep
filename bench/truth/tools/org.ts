@@ -290,15 +290,33 @@ export interface RegistryLabel {
   readAt: string;
   case?: string;
 }
-/** One hand-checked shown fact (wire/org/facts.json, written by the fact-labels stage from a sample-facts file). */
+/** How a hand-check ended. "unverifiable": the links did not settle it either way. */
+export type FactRuling = "true" | "false" | "unverifiable";
+/**
+ * One hand-checked shown fact (wire/org/facts.json, written by the fact-labels stage from a sample-facts file).
+ * The ruling is `verdict` or `ruling` (the fact-labels case shape); a label may carry both only when they agree.
+ */
 export interface FactLabel {
   id: string;
   org: string;
   kind: string;
   fingerprint: string;
-  verdict: "true" | "false";
+  verdict?: FactRuling;
+  ruling?: FactRuling;
   settledBy?: string;
   note?: string;
+}
+
+const FACT_RULINGS: ReadonlySet<string> = new Set<FactRuling>(["true", "false", "unverifiable"]);
+
+/** The label's ruling. Throws on a label with none, with one the scorer does not know, or with two that disagree. */
+export function factRuling(label: FactLabel): FactRuling {
+  const stated = [label.verdict, label.ruling].filter((value) => value !== undefined);
+  const [first] = stated;
+  if (first === undefined || !FACT_RULINGS.has(first) || stated.some((value) => value !== first)) {
+    throw new Error(`${ORG_LABEL_FILES.facts}: label ${label.id} needs one ruling of true, false or unverifiable (verdict ${String(label.verdict)}, ruling ${String(label.ruling)})`);
+  }
+  return first;
 }
 export interface ProbeLabels {
   baseUrl: string;
@@ -337,7 +355,7 @@ export function loadOrgLabels(dir = labelsDir()): OrgLabels {
     inventory: inventory.orgs.map((org) => ({ ...org, heldOut: org.heldOut === true, sources: org.sources.map((source) => ({ ...source, dir: source.dir ?? "", regrade: source.regrade === true })) })),
     registry: registry.packages,
     probe: { baseUrl: probe.baseUrl, answer: probe.answer, routes: probe.routes },
-    ...(facts ? { facts: facts.facts } : {}),
+    ...(facts ? { facts: facts.facts.map((label) => ({ ...label, verdict: factRuling(label) })) } : {}),
   };
 }
 
@@ -651,10 +669,10 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
   const heldOut = new Set(labels.inventory.filter((org) => org.heldOut).map((org) => org.org));
   const counts = { all: { successes: 0, n: 0 }, held: { successes: 0, n: 0 } };
   let notShown = 0;
+  let unverifiable = 0;
   const judged = new Set<string>();
   for (const label of labels.facts) {
     const key = `${label.org}\0${label.fingerprint}`;
-    if (label.verdict !== "true" && label.verdict !== "false") continue;
     if (!shown.has(key)) {
       notShown += 1;
       continue;
@@ -662,7 +680,9 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
     judged.add(key);
     const target = heldOut.has(label.org) ? counts.held : counts.all;
     target.n += 1;
-    if (label.verdict === "true") target.successes += 1;
+    const ruling = factRuling(label);
+    if (ruling === "true") target.successes += 1;
+    if (ruling === "unverifiable") unverifiable += 1;
   }
   const successes = counts.all.successes + counts.held.successes;
   const n = counts.all.n + counts.held.n;
@@ -674,6 +694,7 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
     lines: [
       { key: "tuning orgs", ...counts.all, stratum: true },
       { key: "held-out", ...counts.held, stratum: true },
+      { key: "unverifiable (counted, never as true)", n: unverifiable },
       { key: "labeled facts no replay shows now (not counted)", n: notShown },
       { key: "shown facts with no label (unjudged, never counted as true)", n: shown.size - judged.size },
     ],
@@ -698,7 +719,7 @@ function contradiction(labels: OrgLabels, row: ShownFact, registry: ReadonlyMap<
   const { fact, org, doc } = row;
   const detail = fact.detail ?? {};
   const label = labels.facts?.find((candidate) => candidate.org === org && candidate.fingerprint === fact.finding.fingerprint);
-  if (label?.verdict === "false") return `${fact.kind} ${fact.finding.fingerprint} is labeled false${label.settledBy ? ` (${label.settledBy})` : ""}`;
+  if (label && factRuling(label) === "false") return `${fact.kind} ${fact.finding.fingerprint} is labeled false${label.settledBy ? ` (${label.settledBy})` : ""}`;
   const ref = factPackage(detail);
   const key = ref ? packageKey(ref.system, ref.name) : undefined;
   const truth = key ? registry.get(key) : undefined;
