@@ -1,8 +1,9 @@
 import { type ApiIR, type AuthScheme, type Operation, type Param, type Resource, type Schema, operationsOf } from "../ir.js";
 import { asObject } from "../schema.js";
 import { MCP_CLASSIC_MAX } from "../kit/options.js";
-import { schemaContainsBinary, uniqueIdent } from "./shared.js";
+import { schemaContainsBinary } from "./shared.js";
 import { authOf } from "./shared.js";
+import type { KitIdentity } from "../client/model.js";
 import { adapterClassicTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
 import { exampleCall } from "./docs.js";
 
@@ -55,11 +56,12 @@ export function mcpToolsListJson(api: ApiIR, planned: LegacyNames = legacyNames(
 }
 
 /**
- * The credential environment contract of the code-mode MCP bridge: one env var per
- * required scheme, plus which scheme the compatibility LOCKSTEP_TOKEN fills. Shared by
- * the bridge and the generated skill so the documented names are the consumed names.
+ * The credential environment contract of the code-mode MCP bridge: every scheme reads the kit's one credential
+ * name, and the client sends it the way the operation's requirement asks, as a direct SDK given that key does; a
+ * scheme sent beside another in an AND requirement reads its own name (KitIdentity.extraCredentialEnv). One key
+ * per kit (design-pr3 decision 3).
  */
-function mcpRequiredAuth(api: ApiIR): { entries: Array<{ name: string; env: string; scheme: AuthScheme }>; legacy: string } {
+function mcpRequiredAuth(api: ApiIR, identity?: KitIdentity): { entries: Array<{ name: string; env: string; scheme: AuthScheme }>; legacy: string } {
   const declaredAuthSchemes = api.authSchemes ?? {};
   const compiledAuthSchemes = Object.keys(declaredAuthSchemes).length
     ? declaredAuthSchemes
@@ -73,17 +75,13 @@ function mcpRequiredAuth(api: ApiIR): { entries: Array<{ name: string; env: stri
         : []
     )
   ).flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name))));
-  const usedEnvNames = new Set<string>();
-  const entries = Object.entries(compiledAuthSchemes)
-    .filter(([name]) => requiredAuthNames.has(name))
-    .sort(([left], [right]) => left.localeCompare(right))
-    .map(([name, scheme]) => {
-      const base = `LOCKSTEP_AUTH_${name.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_+|_+$/g, "").toUpperCase() || "DEFAULT"}`;
-      return { name, env: uniqueIdent(base, usedEnvNames), scheme };
-    });
   const legacy = api.authRequirements?.[0]?.schemes[0]?.name
     ?? Object.keys(compiledAuthSchemes).sort()[0]
     ?? "";
+  const entries = Object.entries(compiledAuthSchemes)
+    .filter(([name]) => requiredAuthNames.has(name))
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([name, scheme]) => ({ name, env: identity?.extraCredentialEnv[name] ?? identity?.credentialEnv ?? "", scheme }));
   return { entries, legacy };
 }
 
@@ -180,7 +178,8 @@ export function generateMcp(api: ApiIR, planned: LegacyNames): string {
     })),
   );
   const tools = mcpMetaTools(api, planned);
-  const requiredAuth = mcpRequiredAuth(api);
+  const identity = planned.model.identity;
+  const requiredAuth = mcpRequiredAuth(api, identity);
   const mcpAuthSchemes = Object.fromEntries(requiredAuth.entries.map(({ name, env, scheme }, index) => (
     [name, { ...scheme, marker: `__lockstep_ambient_credential_${index}__`, env }]
   )));
@@ -205,6 +204,9 @@ export function listTools() {
 // here; auth is attached only for the API's own origin, so an escaped call cannot post
 // the token to another host. The token never enters the worker's env or realm.
 const DEFAULT_BASE_URL = ${JSON.stringify(api.baseUrl)};
+// The kit's own env names, the ones the SDK, the CLI and the MCP server read.
+const BASE_URL_ENV = ${JSON.stringify(identity.baseUrlEnv)};
+const TOKEN_ENV = ${JSON.stringify(identity.credentialEnv)};
 const SDK_URL = new URL("./sdk.ts", import.meta.url).href;
 const CLASS_NAME = ${JSON.stringify(className)};
 // A public, non-secret stand-in for the ambient credential. The default client carries
@@ -309,12 +311,12 @@ async function sameOriginFetch(url: string, init: RequestInit, origin: string): 
 function runInWorker(mode: "search" | "execute", code: string): Promise<unknown> {
   // Read the environment per call, not at import: the token and base URL may be set
   // after this module loads, and the token must never be captured in a module constant.
-  const baseUrl = process.env.LOCKSTEP_BASE_URL ?? DEFAULT_BASE_URL;
-  const legacyToken = ${hasAuth ? "process.env.LOCKSTEP_TOKEN" : "undefined"};
+  const baseUrl = process.env[BASE_URL_ENV] ?? DEFAULT_BASE_URL;
+  const legacyToken = ${hasAuth ? "process.env[TOKEN_ENV]" : "undefined"};
   const credentials: Record<string, string> = {};
   const ambientAuth: Record<string, object> = {};
   for (const [name, scheme] of Object.entries(AUTH_SCHEMES)) {
-    const credential = process.env[scheme.env] ?? (name === LEGACY_AUTH_SCHEME ? legacyToken : undefined);
+    const credential = (scheme.env ? process.env[scheme.env] : undefined) ?? (name === LEGACY_AUTH_SCHEME ? legacyToken : undefined);
     if (!credential) continue;
     credentials[name] = credential;
     ambientAuth[name] = scheme.kind === "bearer"
@@ -328,7 +330,7 @@ function runInWorker(mode: "search" | "execute", code: string): Promise<unknown>
   return new Promise<unknown>((resolve, reject) => {
     const worker = new Worker(WORKER_SOURCE, {
       eval: true,
-      env: { LOCKSTEP_BASE_URL: baseUrl },
+      env: { [BASE_URL_ENV]: baseUrl },
       workerData: { sdkUrl: SDK_URL, className: CLASS_NAME, baseUrl, spec: catalog, auth: ambientAuth, token: legacyToken ? LEGACY_TOKEN_MARKER : undefined },
     });
     let settled = false;
@@ -584,8 +586,8 @@ ${branches.join("\n")}
 
 export async function callTool(name: string, args: Record<string, unknown> = {}): Promise<ToolResult> {
   const client = new ${className}({
-    baseUrl: process.env.LOCKSTEP_BASE_URL ?? ${JSON.stringify(api.baseUrl)},
-${authOf(api).kind === "none" ? "" : "    token: process.env.LOCKSTEP_TOKEN,\n"}  });
+    baseUrl: process.env[${JSON.stringify(planned.model.identity.baseUrlEnv)}] ?? ${JSON.stringify(api.baseUrl)},
+${authOf(api).kind === "none" ? "" : `    token: process.env[${JSON.stringify(planned.model.identity.credentialEnv)}],\n`}  });
   const call = plan(client, name, args ?? {});
   try {
     const value = await call();

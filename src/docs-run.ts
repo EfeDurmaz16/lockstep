@@ -13,8 +13,9 @@ import { jsonEqual } from "./normalize.js";
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
-import { kitBrand } from "./kit-brand.js";
-import { cliEnvNames } from "./cli-kit/model.js";
+import { cliEnvOfFiles } from "./cli-kit/model.js";
+import { kitIdentity } from "./client/identity.js";
+import { graphOfView } from "./graph/legacy.js";
 
 export interface DocFence {
   lang: string;
@@ -359,25 +360,23 @@ export async function runDocsExamples(opts: {
 }): Promise<DocsRunReport> {
   const fences = parseDocFences(withoutVerbatim(opts.readme));
   const examples: DocExampleResult[] = [];
-  const brand = kitBrand(opts.ir);
+  // The kit's one credential and base URL names: its CLI's table holds them; the identity, when it has no CLI.
+  const identity = kitIdentity(graphOfView(opts.ir));
+  const kitEnv = cliEnvOfFiles(opts.files) ?? { apiKey: identity.credentialEnv, baseUrl: identity.baseUrlEnv };
   // Only the names the README documents. A generator variable left in the
   // environment would let an example that forgot to pass its key still pass.
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("LOCKSTEP_")));
   const env: NodeJS.ProcessEnv = {
     ...inherited,
-    [brand.baseUrlEnv]: opts.baseUrl,
-    [brand.apiKeyEnv]: opts.token ?? "",
+    [kitEnv.baseUrl]: opts.baseUrl,
+    [kitEnv.apiKey]: opts.token ?? "",
   };
   const bins = kitBins(opts.files);
-  // The CLI gets exactly the variables the README documents for it: its own
-  // <BIN>_API_KEY and <BIN>_BASE_URL (#93). If the binary ignored them, the README's
-  // sentence would be false and this claim would show it.
+  // The CLI gets exactly the variables the README documents for it, the kit's one credential and base URL
+  // names (#93). If the binary ignored them, the README's sentence would be false and this claim would show it.
   const cliEnv: NodeJS.ProcessEnv = {
     ...env,
-    ...Object.fromEntries(bins.flatMap((bin) => {
-      const names = cliEnvNames(bin);
-      return [[names.baseUrl, opts.baseUrl], [names.apiKey, opts.token ?? ""]];
-    })),
+    ...(bins.length ? { [kitEnv.baseUrl]: opts.baseUrl, [kitEnv.apiKey]: opts.token ?? "" } : {}),
   };
   const className = clientClassName(opts.ir);
   const isCli = (fence: DocFence) => SHELL_LANGS.has(fence.lang) && bins.includes(shellWords(shellCommand(fence.body), {})[0] ?? "");

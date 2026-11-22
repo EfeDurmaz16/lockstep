@@ -490,3 +490,26 @@ export function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
 export function declaredRegistries(options: Pick<GenerateOptions, "registries" | "publish"> | undefined): { npm: boolean; pypi: boolean } {
   return options?.registries ?? { npm: Boolean(options?.publish?.npm?.name), pypi: Boolean(options?.publish?.pypi?.distribution) };
 }
+
+/**
+ * The credential the docs teach. The global scheme when the spec declares one.
+ * Otherwise the scheme most operations require on their own (Vercel declares
+ * security per operation only), so a README never says "no authentication" for
+ * an API that wants a key on every call.
+ */
+export function docsAuthScheme(api: ApiIR): AuthScheme {
+  const global = api.authScheme ?? { kind: api.auth };
+  if (global.kind !== "none") return global;
+  const counts = new Map<string, number>();
+  for (const resource of api.resources) {
+    for (const op of resource.operations) {
+      const single = (op.authRequirements ?? []).find((alternative) =>
+        alternative.schemes.length === 1 && api.authSchemes?.[alternative.schemes[0]!.name]?.kind !== undefined
+          && api.authSchemes[alternative.schemes[0]!.name]!.kind !== "none");
+      if (single) counts.set(single.schemes[0]!.name, (counts.get(single.schemes[0]!.name) ?? 0) + 1);
+    }
+  }
+  let best: string | undefined;
+  for (const [name, count] of counts) if (best === undefined || count > counts.get(best)!) best = name;
+  return (best && api.authSchemes?.[best]) || global;
+}

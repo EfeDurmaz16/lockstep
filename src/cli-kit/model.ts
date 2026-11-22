@@ -133,6 +133,8 @@ export interface CliModelInput {
   api: ApiIR;
   bin: string;
   version: string;
+  /** The env names the CLI reads: the kit identity's credential and base URL names, and its CLI-only ones. */
+  env: CliEnvNames;
   operations: CliOperationInput[];
 }
 
@@ -151,22 +153,15 @@ export function kebab(raw: string): string {
   return out || "x";
 }
 
-/** `HARBOR` from `harbor`, `ACME_PAY` from `acme-pay`. Never empty, never starts with a digit. */
-export function cliEnvPrefix(bin: string): string {
-  const upper = bin.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-  if (!upper) return "API";
-  return /^[0-9]/.test(upper) ? `API_${upper}` : upper;
-}
-
-export function cliEnvNames(bin: string): CliEnvNames {
-  const prefix = cliEnvPrefix(bin);
-  return {
-    apiKey: `${prefix}_API_KEY`,
-    baseUrl: `${prefix}_BASE_URL`,
-    profile: `${prefix}_PROFILE`,
-    configDir: `${prefix}_CONFIG_DIR`,
-    debug: `${prefix}_DEBUG`,
-  };
+/** The env names the generated CLI in `cli.ts` reads, from its command table: the kit identity's names. */
+export function cliEnvOfFiles(files: Readonly<Record<string, string>>): CliEnvNames | undefined {
+  const match = /\n {2}"env": (\{[^}]*\})/.exec(files["cli.ts"] ?? "");
+  if (!match?.[1]) return undefined;
+  try {
+    return JSON.parse(match[1]) as CliEnvNames;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The `bin` a generated package.json declares, so callers can find the CLI's env names. */
@@ -183,9 +178,8 @@ export function cliBinFromPackageJson(text: string | undefined): string | undefi
 
 /** Environment for a process that runs a generated CLI against `baseUrl`. */
 export function cliProcessEnv(files: Record<string, string>, baseUrl: string, token?: string): Record<string, string> {
-  const bin = cliBinFromPackageJson(files["package.json"]);
-  if (!bin) return {};
-  const names = cliEnvNames(bin);
+  const names = cliEnvOfFiles(files);
+  if (!names) return {};
   return { [names.baseUrl]: baseUrl, ...(token ? { [names.apiKey]: token } : {}) };
 }
 
@@ -583,7 +577,7 @@ export function buildCliModel(input: CliModelInput): CliModel {
     baseUrl: api.baseUrl,
     auth: api.authScheme?.kind ?? api.auth,
     secretNames: secretNames(api),
-    env: cliEnvNames(bin),
+    env: input.env,
     resources,
     commands,
   };

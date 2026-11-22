@@ -4,6 +4,7 @@
  * reference server accepts (cold-start.md B6). The banner now says how to send it.
  */
 import type { ApiIR } from "./ir.js";
+import { kitEnvNames } from "./client/identity.js";
 
 export function serveAuthLine(ir: Pick<ApiIR, "auth" | "authScheme">, token: string): string {
   const auth = ir.authScheme ?? { kind: ir.auth };
@@ -20,7 +21,8 @@ export function formatServeBanner(ir: Pick<ApiIR, "name" | "auth" | "authScheme"
   return [
     `${ir.name} reference server ${url}`,
     serveAuthLine(ir, token),
-    ...(open ? [] : [`The generated SDK, CLI, and MCP read this token from LOCKSTEP_TOKEN: export LOCKSTEP_TOKEN=${token}`]),
+    // The kit's one credential name (src/client/identity.ts), the one its SDK, CLI and MCP server read.
+    ...(open ? [] : [`The generated SDK, CLI, and MCP read this token from ${kitEnvNames(ir.name).credentialEnv}: export ${kitEnvNames(ir.name).credentialEnv}=${token}`]),
     "Ctrl-C to stop.",
   ].join("\n") + "\n";
 }

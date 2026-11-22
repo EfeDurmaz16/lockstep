@@ -11,7 +11,7 @@ export {
   isPageable, type GenerateResult, kitVersion, generateSurfaces, operationByKind, type GeneratedMethodPath,
   generatedMethodPaths
 } from "./legacy-emit/plan.js";
-export { docCommentLines, type TsSdkBrand, tsEnvPrefix, tsSdkBrand } from "./legacy-emit/ts.js";
+export { docCommentLines, type TsSdkBrand, tsSdkBrand } from "./legacy-emit/ts.js";
 export { type PySdkOutput } from "./legacy-emit/py.js";
 export {
   mcpToolsListJson, type McpOperationSeed, mcpServerAuthSchemes, mcpOperationSeeds

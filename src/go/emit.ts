@@ -17,7 +17,7 @@ import type { ApiIR, Operation, Param, Schema } from "../ir.js";
 import { operationsOf, operationRouteRef } from "../ir.js";
 import { dispatchParams } from "../schema.js";
 import { GoModels, type GoScalar, type GoType } from "./model.js";
-import { GoNames, goDoc, goEnvPrefix, goExported, goLocal, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
+import { GoNames, goDoc, goExported, goLocal, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
 import {
   GO_HEADER,
   GO_RUNTIME_NAMES,
@@ -90,6 +90,9 @@ export interface GoKitPlan {
   module: string;
   pkg: string;
   envPrefix: string;
+  /** The env names NewClient reads: the kit's one credential name and its base URL name. */
+  tokenEnv: string;
+  baseUrlEnv: string;
   floor: string;
   operations: GoOperationPlan[];
   /** Go struct name to the JSON members its schema declares. The check harness
@@ -129,7 +132,7 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
   const { planned } = options;
   const model = planned.model;
   const pkg = model.identity.packages.goPackage;
-  const envPrefix = goEnvPrefix(pkg);
+  const { envPrefix, credentialEnv: tokenEnv, baseUrlEnv } = model.identity;
   const module = model.identity.packages.goModule;
   const names = new GoNames([...GO_RUNTIME_NAMES, "Client"]);
   const ops = operationsOf(api);
@@ -183,6 +186,8 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     pkg,
     product: options.product || pkg,
     envPrefix,
+    tokenEnv,
+    baseUrlEnv,
     baseUrl: api.baseUrl,
     version: options.version,
     apiVersion: api.version,
@@ -220,6 +225,8 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     module,
     pkg,
     envPrefix,
+    tokenEnv,
+    baseUrlEnv,
     floor: GO_FLOOR,
     operations: [...services.values()].flatMap((service) => service.built.map((built) => built.plan)),
     declared: models.declaredMembers(),

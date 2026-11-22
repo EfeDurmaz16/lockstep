@@ -743,8 +743,8 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
     steps: prepared.map(({ input }) => input?.input ?? { op: -1, path: {}, hasBody: false, query: [], headers: {} }),
   };
   const env = goEnv();
-  delete env[`${plan.envPrefix}_API_KEY`];
-  delete env[`${plan.envPrefix}_BASE_URL`];
+  delete env[plan.tokenEnv];
+  delete env[plan.baseUrlEnv];
   const result = await spawnText(build.binary, [], { env, input: JSON.stringify(payload), timeoutMs: 120_000 });
   if (result.status !== 0) return failAll(steps, `Go harness failed: ${(result.stderr || result.stdout).trim().split("\n")[0] ?? `exit ${result.status}`}`);
   let rows: GoResultRow[];

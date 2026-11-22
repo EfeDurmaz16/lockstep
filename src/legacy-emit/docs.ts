@@ -2,9 +2,8 @@ import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY
 import { asObject, declaredArg } from "../schema.js";
 import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "../serve.js";
 import { packageNamesOf, type PackageNames } from "../package-artifacts.js";
-import { buildCliModel, cliEnvNames, pathParamsInPathOrder } from "../cli-kit/model.js";
+import { buildCliModel, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";
-import { kitBrand } from "../kit-brand.js";
 import type { ExampleHints } from "../example-synth.js";
 import { viewExampleHints } from "../graph/legacy.js";
 import { buildDocCall } from "../doc-calls.js";
@@ -16,9 +15,9 @@ import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
 import type { GenerateOptions, SurfacePlan } from "./plan.js";
 import { PAGER_PRIMARY, PAGER_DEPRECATED, authOf, groupSurfaceEntries, declaredRegistries } from "./shared.js";
-import { legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
+import { adapterIdentity, legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
-import { cliOperationInputs } from "./cli.js";
+import { cliEnvOf, cliOperationInputs } from "./cli.js";
 
 const SKILL_PER_RESOURCE_MAX = 16;
 
@@ -400,7 +399,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = legacyNames(api)
 }
 
 export function generateQuickstarts(api: ApiIR, _publish: PublishConfig | undefined, planned: LegacyNames): Record<string, string> {
-  const brand = kitBrand(api);
+  const brand = adapterIdentity(planned.model).brand;
   const names = packageNamesOf(planned.model.identity);
   const className = planned.model.identity.clientClass.ts;
   const asyncClass = planned.model.identity.clientClass.pythonAsync;
@@ -648,11 +647,12 @@ export function kitDocFiles(
   const notes = releaseNotesFor(api, ctx.version, planned.surface, ctx.options, hints);
   // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
   // says which path ids are positional and what each parameter's flag is.
-  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, operations: cliOperationInputs(api, planned) });
+  const cliEnv = cliEnvOf(planned.model.identity);
+  const cliModel = buildCliModel({ api, bin: ctx.names.npmBin, version: ctx.version, env: cliEnv, operations: cliOperationInputs(api, planned) });
   const cliCommands = new Map(cliModel.commands.map((command) => [`${command.resource} ${command.name}`, command]));
-  const cliEnv = cliEnvNames(ctx.names.npmBin);
   const files = renderKitDocs({
     api,
+    brand: adapterIdentity(planned.model).brand,
     plan: planned.surface,
     names: ctx.names,
     // Only an explicit registry name counts; a title-derived name may be someone else's package.

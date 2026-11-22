@@ -8,7 +8,6 @@ import { renderCanonicalNpmScript } from "../canonical-npm.js";
 import { packageArtifactFiles, packageNamesOf } from "../package-artifacts.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "../mcp-server.js";
 import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
-import { kitBrand } from "../kit-brand.js";
 import type { ExampleHints } from "../example-synth.js";
 import { graphOfView, viewExampleHints } from "../graph/legacy.js";
 import { kitIdentity, versionOf } from "../client/identity.js";
@@ -217,7 +216,7 @@ function kitPublishBlock(publish: PublishConfig | undefined): string {
   ].join("\n");
 }
 
-function generateKitProject(api: ApiIR, floor: string, mode: McpMode, publish?: PublishConfig): string {
+function generateKitProject(api: ApiIR, floor: string, mode: McpMode, credentialEnv: string, publish?: PublishConfig): string {
   const auth = authOf(api).kind !== "none";
   const sourceName = kitSourceName(api);
   return `# ${api.name} kit. You own this folder.
@@ -227,7 +226,7 @@ name: ${JSON.stringify(api.name)}
 
 api:
   spec: ./${sourceName}
-${auth ? `  tokenEnv: ${kitBrand(api).apiKeyEnv}\n` : ""}
+${auth ? `  tokenEnv: ${credentialEnv}\n` : ""}
 
 generate:
   out: .
@@ -311,13 +310,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   const errorNames = options?.naming?.errors;
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
   const hints = options?.exampleHints ?? viewExampleHints(api, options?.specText);
-  let sdkMarked = generateTsSdkMarked(api, planned, options?.style, lock, tsSdkBrand(api, identity, options?.publish), hints, emitted);
-  const pyOut = generatePySdk(api, options?.pythonLie, planned, pythonFloor, options?.style, lock, {
-    distribution: identity.packages.pypi,
-    importName: identity.packages.pyImport,
-    version: identity.version,
-    tokenEnv: options?.tokenEnv,
-  }, emitted);
+  let sdkMarked = generateTsSdkMarked(api, planned, options?.style, lock, tsSdkBrand(identity), hints, emitted);
+  const pyOut = generatePySdk(api, options?.pythonLie, planned, pythonFloor, options?.style, lock, emitted);
   let sdkPy = pyOut.singleFile;
   let pyModules = pyOut.modules;
   if (errorNames) {
@@ -338,6 +332,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     version,
     authSchemes: mcpServerAuthSchemes(api),
     bin: mcpServerBinName(resolvedNames.npmBin),
+    kit: identity,
   });
   // The MCP server's tool table, for bind: one tool per operation.
   emitted.push({
@@ -402,7 +397,7 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   };
   if (options?.specText !== undefined) {
     files[kitSourceName(api)] = options.specText.endsWith("\n") ? options.specText : `${options.specText}\n`;
-    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode, declaredPublish(options));
+    files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options));
   }
   try {
     // The length is counted before any string is built: the legacy view of a Stripe-sized spec is more

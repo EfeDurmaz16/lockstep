@@ -4,11 +4,10 @@ import { renderTs, tsPropertyKey, type TypeNode } from "../typenode.js";
 import { asObject, isAfterParam, resolveSchema, scalarKind, UNRESOLVED_REF_TYPE } from "../schema.js";
 import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
-import type { PublishConfig } from "../project.js";
 import type { LockDocs, Lockfile } from "../lockfile.js";
 import type { GenerateStyle } from "../kit/options.js";
 import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts } from "./shared.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
 import { legacyPageable, legacyPathParams, legacyRawId, legacyRawPager, type LegacyNames } from "./adapter.js";
 
@@ -908,24 +907,19 @@ export interface TsSdkBrand {
   /** npm package name. Sent in the user agent and used to brand error identity. */
   packageName: string;
   version: string;
-  /** Upper snake prefix for `<PREFIX>_API_KEY` and `<PREFIX>_BASE_URL`. */
-  envPrefix: string;
+  /** The one credential env name every surface of the kit reads (KitIdentity.credentialEnv). */
+  tokenEnv: string;
+  /** The base URL override every surface reads (KitIdentity.baseUrlEnv). */
+  baseUrlEnv: string;
 }
 
-/**
- * Upper snake case of the title's words. A word is never split on its inner capitals:
- * the owner writes OPENAI_API_KEY and ELEVENLABS_API_KEY, not OPEN_AI or ELEVEN_LABS.
- */
-export function tsEnvPrefix(api: ApiIR): string {
-  const prefix = apiNameParts(api).join("_").replace(/^[^A-Za-z]+/, "").toUpperCase();
-  return prefix || "API";
-}
-
-export function tsSdkBrand(api: ApiIR, identity: KitIdentity, publish?: PublishConfig): TsSdkBrand {
+/** The TypeScript SDK's brand: the kit identity's package, version and env names. */
+export function tsSdkBrand(identity: KitIdentity): TsSdkBrand {
   return {
     packageName: identity.packages.npm,
     version: identity.version,
-    envPrefix: publish?.envPrefix ?? tsEnvPrefix(api),
+    tokenEnv: identity.credentialEnv,
+    baseUrlEnv: identity.baseUrlEnv,
   };
 }
 

@@ -13,7 +13,15 @@ import {
 } from "../src/example-synth.js";
 import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
-import { envPrefixFor, productNameFor } from "../src/kit-brand.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { literalGraph } from "./support/graph-literal.js";
+
+/** The kit identity of a spec with this title (src/client/identity.ts), which names every brand string. */
+function identityOf(title: string) {
+  return kitIdentity(literalGraph({ title, operations: [] }));
+}
+const envPrefixFor = (title: string): string => identityOf(title).envPrefix;
+const productNameFor = (title: string): string => identityOf(title).product;
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 

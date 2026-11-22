@@ -15,9 +15,9 @@
  *   adapterCli              cliNames and FlagNames
  *   adapterMcpTool          buildMcpServerPlan's tool names; adapterClassicTool: classicToolName
  *   adapterDocsAnchor       the docs anchor of an operation
- *   adapterIdentity         kitBrand, envPrefixFor, productNameFor, tsSdkBrand, tsEnvPrefix, pythonBrand,
- *                           pythonEnvPrefix, goPackageName, goModulePath, goEnvPrefix, cliEnvPrefix, cliEnvNames,
- *                           packageNames, clientClassName, asyncClientClassName, kitVersion, the MCP server identity
+ *   adapterIdentity         every brand string a surface prints: the product, the one env prefix, the one
+ *                           credential and base URL names, packages, bins, client classes, the version, the
+ *                           Go package and module, and the MCP server's names
  *   adapterPageable         isPageable; adapterPage: the page strategy
  *   adapterExamples         the example value set; adapterGoldenPath: rankedExampleCandidates and pickExample
  *
@@ -211,7 +211,7 @@ export function adapterGoldenPath(model: ClientModel): readonly OperationKey[] {
  * --------------------------------------------------------------------- */
 
 export interface AdapterIdentity {
-  /** kitBrand. */
+  /** The docs' brand strings: the product and the one env prefix, credential and base URL names. */
   readonly brand: { readonly product: string; readonly envPrefix: string; readonly apiKeyEnv: string; readonly baseUrlEnv: string };
   /** packageNames. */
   readonly packages: { readonly npm: string; readonly npmBin: string; readonly pythonDistribution: string; readonly pythonImport: string; readonly pythonPath: string };
@@ -223,7 +223,7 @@ export interface AdapterIdentity {
   readonly ts: { readonly packageName: string; readonly version: string; readonly envPrefix: string; readonly tokenEnv: string; readonly baseUrlEnv: string; readonly userAgent: string };
   /** pythonBrand. `logEnv` is the one env prefix with `_LOG`, the Python runtime's log switch. */
   readonly python: { readonly importName: string; readonly distribution: string; readonly version: string; readonly tokenEnv: string; readonly baseUrlEnv: string; readonly logEnv: string; readonly userAgent: string };
-  /** goPackageName, goModulePath, goEnvPrefix. */
+  /** The Go package, module and env names. */
   readonly go: { readonly packageName: string; readonly module: string; readonly envPrefix: string; readonly tokenEnv: string; readonly baseUrlEnv: string; readonly userAgent: string };
   /** cliEnvNames, with the bin. */
   readonly cli: { readonly bin: string; readonly env: { readonly apiKey: string; readonly baseUrl: string; readonly profile: string; readonly configDir: string; readonly debug: string }; readonly userAgent: string };

@@ -17,7 +17,7 @@ import { kitValidationTables } from "./kit-validate.js";
 import { omissionLine } from "./adapter.js";
 import { fidelityReadme } from "./fidelity.js";
 import { IR_FORMAT, irSha256Of } from "./release-artifacts.js";
-import { docsAuthScheme, kitBrand, type KitBrand } from "./kit-brand.js";
+import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
@@ -43,8 +43,20 @@ export interface KitRegistries {
   readonly pypi: boolean;
 }
 
+/** The kit's brand strings in its docs: the product, the env prefix and the one credential and base URL names. */
+export interface KitBrand {
+  /** The product name: the spec title without trailing "API", "REST API", "Documentation". */
+  readonly product: string;
+  /** `HARBOR` for `Harbor`, `ELEVENLABS` for `ElevenLabs API Documentation`. */
+  readonly envPrefix: string;
+  readonly apiKeyEnv: string;
+  readonly baseUrlEnv: string;
+}
+
 export interface KitDocsInput {
   readonly api: ApiIR;
+  /** The kit identity's brand strings (src/client/identity.ts), the names every surface reads. */
+  readonly brand: KitBrand;
   readonly plan: SurfacePlan;
   readonly names: KitDocsNames;
   /** Absent means nothing is declared: every install line points at this folder. */
@@ -194,7 +206,7 @@ export function docExample(
 ): DocExample | undefined {
   const plan = planFor(input, resource, op);
   if (!plan) return undefined;
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const query = predictableQuery(input.api, resource, op);
   const tsCall = buildDocCall(input.api, resource, op, namesOf(input, plan), {
     hints: input.hints,
@@ -606,7 +618,7 @@ function errorsSection(input: KitDocsInput): string[] {
   const requestIds = [
     "### Request IDs",
     "",
-    `The \`x-request-id\` response header is kept on every error as \`requestId\` (\`request_id\` in Python). Quote it when you report a failed call to the ${kitBrand(input.api).product} team.`,
+    `The \`x-request-id\` response header is kept on every error as \`requestId\` (\`request_id\` in Python). Quote it when you report a failed call to the ${input.brand.product} team.`,
     "",
   ];
   // A lookup miss is documented only where it is a 404: an operation that declares
@@ -943,7 +955,7 @@ function omittedSection(input: KitDocsInput): string[] {
 
 export function renderReadme(rawInput: KitDocsInput): string {
   const input = withPages(rawInput);
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const runnableWrite = primaryWrite(input);
   const read = primaryRead(input, runnableWrite?.resource);
   const write = runnableWrite ?? (read ? undefined : primaryWrite(input, true));
@@ -1159,7 +1171,7 @@ function referencePage(input: KitDocsInput, group: NamespaceGroup): { page: stri
 }
 
 function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
-  const lines = [`# ${kitBrand(input.api).product} API reference`, "", `${modeledCount(input.api)} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
+  const lines = [`# ${input.brand.product} API reference`, "", `${modeledCount(input.api)} operations. TypeScript names below; Python uses the same namespaces in snake_case.`, ""];
   for (const group of groups) {
     lines.push(`## ${group.name}`, "", "| Method | HTTP | Summary |", "| --- | --- | --- |");
     for (const { op, plan } of group.rows) {
@@ -1171,7 +1183,7 @@ function renderApiIndex(input: KitDocsInput, groups: NamespaceGroup[]): string {
 }
 
 function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read: DocExample | undefined): string {
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const sourceName = SOURCE_NAME(input.api);
   const example = write?.runnable ? write : read;
   const mcpText = input.mode === "classic"
@@ -1249,7 +1261,7 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
 }
 
 function skillDescription(input: KitDocsInput, group: NamespaceGroup): string {
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const verbs = [...new Set(group.rows.map(({ op }) => op.kind === "action" ? op.method.toUpperCase() === "POST" ? "run actions on" : "change" : op.kind === "get" ? "fetch" : op.kind))]
     .map((verb) => verb === "list" ? "list" : verb === "create" ? "create" : verb === "update" ? "update" : verb === "delete" ? "delete" : verb);
   const noun = group.name.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").toLowerCase();
@@ -1258,7 +1270,7 @@ function skillDescription(input: KitDocsInput, group: NamespaceGroup): string {
 }
 
 function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): string {
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const lines = [
     `# ${brand.product} ${group.name}`,
     "",
@@ -1281,7 +1293,7 @@ function renderSkill(input: KitDocsInput, group: NamespaceGroup, dir: string): s
 }
 
 function renderCodeModeSkill(input: KitDocsInput, groups: NamespaceGroup[], dir: string): string {
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   // A list needs no identifier, so the example cannot teach an agent to invent one.
   const read = allOps(input.api)
     .filter(({ op }) => op.kind === "list" && !op.pathParams.length && safeRead(op) && !op.queryParams.some((param) => param.required) && !op.headerParams.some((param) => param.required))
@@ -1321,8 +1333,8 @@ export interface KitDocsOutput {
 }
 
 /** Skill folder for a namespace: product-prefixed so skills from two APIs never collide once installed. */
-export function skillDir(api: ApiIR, namespace: string): string {
-  return skillName(`${kitBrand(api).envPrefix}-${namespace}`);
+export function skillDir(brand: KitBrand, namespace: string): string {
+  return skillName(`${brand.envPrefix}-${namespace}`);
 }
 
 export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: number): KitDocsOutput {
@@ -1344,7 +1356,7 @@ export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: numbe
   const write = primaryWrite(input);
   const read = primaryRead(input, write?.resource);
   const codeMode = input.api.resources.length > skillPerResourceMax;
-  const codeModeDir = skillName(`${kitBrand(input.api).envPrefix}-code-mode`);
+  const codeModeDir = skillName(`${input.brand.envPrefix}-code-mode`);
   files["AGENTS.md"] = renderAgentsMd(codeMode ? { ...input, codeModeSkill: codeModeDir } : input, write, read);
   const skillPaths: string[] = [];
   if (codeMode) {
@@ -1353,14 +1365,14 @@ export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: numbe
     skillPaths.push(`skills/${dir}/SKILL.md`);
   } else {
     for (const group of groups) {
-      const dir = skillDir(input.api, group.name);
+      const dir = skillDir(input.brand, group.name);
       files[`skills/${dir}/SKILL.md`] = renderSkill(input, group, dir);
       skillPaths.push(`skills/${dir}/SKILL.md`);
     }
   }
   files["CHANGELOG.md"] = input.changelog;
   if (input.migration) files["MIGRATION.md"] = input.migration;
-  const brand = kitBrand(input.api);
+  const brand = input.brand;
   const summary = `Typed TypeScript and Python SDKs, the \`${input.names.npmBin}\` CLI and MCP tools for the ${brand.product} API: ${modeledCount(input.api)} operations across ${input.api.resources.length} resources.`;
   const details = [
     `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,

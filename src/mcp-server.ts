@@ -11,6 +11,7 @@
  *           tool list does not grow with the operation count.
  * The static protocol, transport and safety code lives in `mcp-server-runtime.ts`.
  */
+import type { KitIdentity } from "./client/model.js";
 import type { ApiIR, Operation, Param, Schema } from "./ir.js";
 import { SAFE_METHODS } from "./ir.js";
 import type { McpOperationSeed } from "./generate.js";
@@ -267,12 +268,15 @@ export function mcpServerIdentity(
   version: string,
   schemes: Array<{ name: string; kind: string }>,
   bin?: string,
+  kit?: Pick<KitIdentity, "envPrefix" | "credentialEnv" | "extraCredentialEnv">,
 ): McpServerIdentity {
   const slug = snakeName(config?.serverName ?? api.name.replace(/\s+api$/i, ""));
+  // The kit's env names when the kit identity is given: one credential name and one prefix for every surface
+  // (design-pr3 decision 3), so mcp.envPrefix and mcp.tokenEnv no longer give the server a name of its own.
   // A shell variable cannot start with a digit: "3Commas" gets API_3_COMMAS.
-  const envPrefix = config?.envPrefix ?? (/^[0-9]/.test(slug) ? `API_${slug.toUpperCase()}` : slug.toUpperCase());
+  const envPrefix = kit?.envPrefix ?? config?.envPrefix ?? (/^[0-9]/.test(slug) ? `API_${slug.toUpperCase()}` : slug.toUpperCase());
   // A project left on the generator's default token name gets a product name instead.
-  const tokenEnv = config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`;
+  const tokenEnv = kit?.credentialEnv ?? (config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`);
   const threshold = config?.searchThreshold ?? MCP_SEARCH_THRESHOLD;
   const declared = schemes.some((scheme) => scheme.kind !== "none");
   if (declared && config?.auth) throw new Error("mcp.auth applies only to a spec that declares no security scheme; this one declares " + schemes.map((scheme) => scheme.name).join(", "));
@@ -303,7 +307,11 @@ export function mcpServerIdentity(
       ...(fallback ? { fallback } : {}),
       schemes: schemes
         .filter((scheme) => scheme.name !== "$default" && scheme.kind !== "none")
+        // With the kit identity, only a scheme sent beside the primary one (an AND requirement) reads a name of its own.
+        .filter((scheme) => !kit || kit.extraCredentialEnv[scheme.name] !== undefined)
         .map((scheme) => {
+          const own = kit?.extraCredentialEnv[scheme.name];
+          if (own) return { name: scheme.name, env: own, kind: scheme.kind };
           const base = `${envPrefix}_AUTH_${snakeName(scheme.name).toUpperCase()}`;
           let env = base;
           for (let index = 2; used.has(env); index += 1) env = `${base}_${index}`;
@@ -620,10 +628,10 @@ function unique(base: string, taken: Set<string>, max: number): string {
 export function buildMcpServerPlan(
   api: ApiIR,
   seeds: readonly McpOperationSeed[],
-  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }>; bin?: string },
+  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }>; bin?: string; kit?: Pick<KitIdentity, "envPrefix" | "credentialEnv" | "extraCredentialEnv"> },
 ): McpServerPlan {
   const config = options.config;
-  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes, options.bin);
+  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes, options.bin, options.kit);
   const takenTools = new Set<string>();
   const takenIds = new Set<string>();
   const takenTitles = new Set<string>();

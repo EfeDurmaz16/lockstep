@@ -3,11 +3,17 @@ import { jsIdent } from "../ident.js";
 import { asObject } from "../schema.js";
 import { exampleBody } from "../serve.js";
 import { emitCli } from "../cli-kit/emit.js";
-import type { CliOperationInput } from "../cli-kit/model.js";
+import type { CliEnvNames, CliOperationInput } from "../cli-kit/model.js";
+import type { KitIdentity } from "../client/model.js";
 import type { EmittedSymbols } from "../client/bind.js";
 import { schemaContainsBinary, seedArg } from "./shared.js";
 import { groupSurfaceEntries, kitSourceName } from "./shared.js";
 import { adapterCli, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, type LegacyNames } from "./adapter.js";
+
+/** The env names the generated CLI reads: the identity's one credential and base URL names, then the CLI's own. */
+export function cliEnvOf(identity: KitIdentity): CliEnvNames {
+  return { apiKey: identity.credentialEnv, baseUrl: identity.baseUrlEnv, profile: identity.cliEnv.profile, configDir: identity.cliEnv.configDir, debug: identity.cliEnv.debug };
+}
 
 /** Everything the CLI emitter needs per operation that the IR alone does not carry. */
 export function cliOperationInputs(api: ApiIR, planned: LegacyNames): CliOperationInput[] {
@@ -63,6 +69,7 @@ export function generateCli(api: ApiIR, planned: LegacyNames, bin?: string, vers
     api,
     bin: bin ?? planned.model.identity.bins.cli,
     version: version ?? planned.model.identity.version,
+    env: cliEnvOf(planned.model.identity),
     operations,
     className: planned.model.identity.clientClass.ts,
     source: kitSourceName(api),

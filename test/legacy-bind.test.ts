@@ -16,7 +16,7 @@ function harborTs(): { names: ReturnType<typeof legacyNames>; emitted: EmittedSy
   const api = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8"));
   const names = legacyNames(api);
   const emitted: EmittedSymbols[] = [];
-  generateTsSdkMarked(api, names, undefined, undefined, tsSdkBrand(api, names.model.identity), undefined, emitted);
+  generateTsSdkMarked(api, names, undefined, undefined, tsSdkBrand(names.model.identity), undefined, emitted);
   return { names, emitted };
 }
 

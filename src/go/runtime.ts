@@ -25,6 +25,9 @@ export interface GoRuntimeContext {
   /** Display name for errors and the User-Agent, e.g. `Harbor`. */
   product: string;
   envPrefix: string;
+  /** The kit's one credential env name and base URL env name (KitIdentity). */
+  tokenEnv: string;
+  baseUrlEnv: string;
   baseUrl: string;
   version: string;
   apiVersion: string;
@@ -101,14 +104,14 @@ ${basicImport}	"encoding/hex"
 )
 
 // DefaultBaseURL is the server the API description declares. Override it with
-// [WithBaseURL] or the ${ctx.envPrefix}_BASE_URL environment variable.
+// [WithBaseURL] or the ${ctx.baseUrlEnv} environment variable.
 const DefaultBaseURL = ${goString(ctx.baseUrl)}
 
 const (
 	// EnvAPIKey names the environment variable [NewClient] reads the credential from.
-	EnvAPIKey = ${goString(`${ctx.envPrefix}_API_KEY`)}
+	EnvAPIKey = ${goString(ctx.tokenEnv)}
 	// EnvBaseURL names the environment variable [NewClient] reads the base URL from.
-	EnvBaseURL = ${goString(`${ctx.envPrefix}_BASE_URL`)}
+	EnvBaseURL = ${goString(ctx.baseUrlEnv)}
 )
 
 const (
@@ -185,7 +188,7 @@ func WithHTTPClient(doer HTTPDoer) Option {
 }
 
 // WithAPIKey sets the credential for the security schemes the API declares.
-// It wins over the ${ctx.envPrefix}_API_KEY environment variable. A bearer
+// It wins over the ${ctx.tokenEnv} environment variable. A bearer
 // value that already carries a scheme ("Token abc") is sent as is.
 func WithAPIKey(key string) Option {
 	return func(c *config) {
@@ -196,7 +199,7 @@ func WithAPIKey(key string) Option {
 
 // WithAPIKeyFunc asks fn for the credential before every attempt, retries
 // included, so a rotated or refreshed token reaches the next attempt. It wins
-// over the ${ctx.envPrefix}_API_KEY environment variable; a later
+// over the ${ctx.tokenEnv} environment variable; a later
 // [WithAPIKey] replaces it. An error from fn ends the call before any request.
 func WithAPIKeyFunc(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *config) { c.apiKeyFunc = fn }
@@ -300,7 +303,7 @@ ${serviceFields}
 }
 
 // NewClient returns a client for the ${ctx.product} API. It reads the credential
-// from ${ctx.envPrefix}_API_KEY and the base URL from ${ctx.envPrefix}_BASE_URL
+// from ${ctx.tokenEnv} and the base URL from ${ctx.baseUrlEnv}
 // when they are set; options win over both.
 func NewClient(opts ...Option) *Client {
 	cfg := config{

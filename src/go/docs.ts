@@ -689,7 +689,7 @@ function docFile(api: ApiIR, plan: GoKitPlan, ctx: GoRuntimeContext): string {
 // Package ${plan.pkg} is the Go client for the ${ctx.product} API (version ${api.version}).
 ${description ? `//\n${description.split("\n").map((line) => (line ? `// ${line}` : "//")).join("\n")}\n` : ""}//
 // Create one client and share it. It reads the credential from
-// ${plan.envPrefix}_API_KEY and the base URL from ${plan.envPrefix}_BASE_URL:
+// ${plan.tokenEnv} and the base URL from ${plan.baseUrlEnv}:
 //
 //	client := ${plan.pkg}.NewClient()
 ${call ? `//	out, err := ${call}\n` : ""}//
@@ -740,7 +740,7 @@ import (
 )
 
 func main() {
-	client := ${pkg}.NewClient() // reads ${plan.envPrefix}_API_KEY and ${plan.envPrefix}_BASE_URL
+	client := ${pkg}.NewClient() // reads ${plan.tokenEnv} and ${plan.baseUrlEnv}
 	ctx := context.Background()
 	${quickstart.split("\n").join("\n\t")}
 }
@@ -750,9 +750,9 @@ func main() {
 
 | Option | Effect |
 | --- | --- |
-| \`WithAPIKey(key)\` | Credential for the declared security schemes. Wins over \`${plan.envPrefix}_API_KEY\`. |
+| \`WithAPIKey(key)\` | Credential for the declared security schemes. Wins over \`${plan.tokenEnv}\`. |
 | \`WithCredential(scheme, value)\` | Credential for one named scheme, for operations that need two. |
-| \`WithBaseURL(url)\` | Another server. Wins over \`${plan.envPrefix}_BASE_URL\`. Default \`${api.baseUrl}\`. |
+| \`WithBaseURL(url)\` | Another server. Wins over \`${plan.baseUrlEnv}\`. Default \`${api.baseUrl}\`. |
 | \`WithHTTPClient(doer)\` | Any \`Do(*http.Request)\`: proxies, mTLS, tracing, a test server. |
 | \`WithHeader(name, value)\`, \`WithQueryParam(name, value)\` | Extra header or query parameter. |
 | \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). For a stream or a download the timeout bounds the wait for headers; the context bounds the body. |

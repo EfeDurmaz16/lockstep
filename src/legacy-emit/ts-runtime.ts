@@ -726,8 +726,8 @@ const DEFAULT_AUTH_REQUIREMENTS: AuthRequirementSpec[] = ${JSON.stringify(api.au
 /** The version of this package. */
 export const VERSION = ${JSON.stringify(brand.version)};
 const USER_AGENT = ${JSON.stringify(`${brand.packageName}/${brand.version}`)};
-const API_KEY_ENV = ${JSON.stringify(`${brand.envPrefix}_API_KEY`)};
-const BASE_URL_ENV = ${JSON.stringify(`${brand.envPrefix}_BASE_URL`)};
+const API_KEY_ENV = ${JSON.stringify(brand.tokenEnv)};
+const BASE_URL_ENV = ${JSON.stringify(brand.baseUrlEnv)};
 
 function envValue(name: string): string | undefined {
   const runtime = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
@@ -755,9 +755,9 @@ export interface RetryPolicy {
 }
 
 export interface ClientOptions {
-  /** Explicit override. Defaults to ${brand.envPrefix}_BASE_URL, then the first server URL the API declares. */
+  /** Explicit override. Defaults to ${brand.baseUrlEnv}, then the first server URL the API declares. */
   baseUrl?: string;
-  /** The API credential. Defaults to ${brand.envPrefix}_API_KEY. Sent the way the API's default auth scheme asks. */
+  /** The API credential. Defaults to ${brand.tokenEnv}. Sent the way the API's default auth scheme asks. */
   apiKey?: string;
   /** Same credential as apiKey, kept for callers that already pass token. */
   token?: string;

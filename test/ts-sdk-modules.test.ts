@@ -7,8 +7,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { clientClassName, tsEnvPrefix } from "../src/generate.js";
+import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/generate.js";
+import { kitIdentity } from "../src/client/identity.js";
 import { compileTsSdkModules, linkTsSdkModules, splitMarkedTsSdk } from "../src/ts-sdk-modules.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
@@ -196,13 +197,14 @@ describe("module layout", () => {
       expect(files[path], path).not.toContain("LOCKSTEP_");
       expect(files[path], path).not.toContain("lockstep-generated");
     }
-    expect(tsEnvPrefix(api)).toBe("ACME_BILLING");
+    expect(kitIdentity(graphOf(api)).envPrefix).toBe("ACME_BILLING");
     expect(files["sdk/core/options.ts"]).toContain('const API_KEY_ENV = "ACME_BILLING_API_KEY";');
     expect(files["sdk/core/options.ts"]).toContain('const BASE_URL_ENV = "ACME_BILLING_BASE_URL";');
   });
 
   it("derives the env prefix from the title's words without splitting a brand word", () => {
-    const named = (title: string): string => tsEnvPrefix(parseOpenApi("t.json", JSON.stringify({ openapi: "3.0.3", info: { title, version: "1" }, paths: {} })));
+    // The rule lives in the kit identity now (src/client/identity.ts), the one every surface reads.
+    const named = (title: string): string => kitIdentity(graphOf(parseOpenApi("t.json", JSON.stringify({ openapi: "3.0.3", info: { title, version: "1" }, paths: {} })))).envPrefix;
     expect(named("OpenAI API")).toBe("OPENAI");
     expect(named("ElevenLabs API Documentation")).toBe("ELEVENLABS");
     expect(named("GitHub v3 REST API")).toBe("GITHUB");

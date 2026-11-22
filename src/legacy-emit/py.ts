@@ -474,7 +474,7 @@ export interface PySdkOutput {
   modules: Record<string, string>;
 }
 
-export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNames: LegacyNames, pythonFloor = "3.9", style?: GenerateStyle, lock?: Lockfile, brandInput?: { distribution: string; importName: string; version: string; tokenEnv?: string }, emitted?: EmittedSymbols[]): PySdkOutput {
+export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNames: LegacyNames, pythonFloor = "3.9", style?: GenerateStyle, lock?: Lockfile, emitted?: EmittedSymbols[]): PySdkOutput {
   const sanitize = kitNames.sanitize;
   const declaredAuthSchemes = api.authSchemes ?? {};
   const compatibilityScheme = authOf(api);
@@ -511,12 +511,14 @@ export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNa
     : code;
   const identity = kitNames.model.identity;
   const brand = pythonBrand({
-    importName: brandInput?.importName ?? identity.packages.pyImport,
-    distribution: brandInput?.distribution ?? identity.packages.pypi,
-    version: brandInput?.version ?? identity.version,
+    importName: identity.packages.pyImport,
+    distribution: identity.packages.pypi,
+    version: identity.version,
     defaultBaseUrl: api.baseUrl,
     clientClassName: className,
-    tokenEnv: brandInput?.tokenEnv,
+    tokenEnv: identity.credentialEnv,
+    baseUrlEnv: identity.baseUrlEnv,
+    envPrefix: identity.envPrefix,
   });
   const typeAliases = new Map(kitNames.types.python);
   const pyValidationTables = kitValidationTables(api);

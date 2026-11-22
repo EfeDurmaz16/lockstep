@@ -6,7 +6,12 @@ import { asyncClientClassName, clientClassName, kitVersion } from "../src/genera
 import { packageNames } from "../src/package-artifacts.js";
 import { goPackageName } from "../src/go/names.js";
 import { goModulePath } from "../src/go/emit.js";
-import { productNameFor } from "../src/kit-brand.js";
+/** The product rule src/kit-brand.ts applied before the identity replaced it (m1-switch deleted it), kept as the reference. */
+function productNameFor(title: string): string {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  while (words.length > 1 && ["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi"].includes(words.at(-1)!.toLowerCase())) words.pop();
+  return words.join(" ") || "API";
+}
 import { graphFromV1, literalGraph, requires } from "./support/graph-literal.js";
 import { parseV1 } from "./support/parse-v1/index.js";
 

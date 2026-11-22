@@ -3,14 +3,11 @@
  * once from the spec title and the project's publish settings. Every surface
  * reads the one credential env name from here and no other.
  *
- * The rules below are the ones these functions decide today, moved here:
- * productNameFor and envPrefixFor (src/kit-brand.ts), packageNames
- * (src/package-artifacts.ts), clientClassName, asyncClientClassName and
- * kitVersion (src/legacy-emit/plan.ts), goPackageName (src/go/names.ts),
- * goModulePath (src/go/emit.ts). The env prefix replaces five different ones
- * (kitBrand, tsEnvPrefix, goEnvPrefix, pythonEnvPrefix, cliEnvPrefix) with one.
- * Until stage m1-switch those old functions still decide what the kit says;
- * m1-switch points their callers here and deletes them.
+ * The rules below were decided in six places before the client model: the
+ * product and env prefix of the kit docs, the package names, the client
+ * classes and version of the legacy plan, the Go package and module. The env
+ * prefix replaces the five per-surface prefixes (TypeScript, Python, Go, the
+ * CLI and the docs) with one, and every surface reads the names from here.
  *
  * Pure: no file read, no environment read, no clock.
  */
@@ -31,7 +28,7 @@ export interface IdentityConfig {
   version?: string;
 }
 
-/** Words that name no product in a title: "Vercel API" is Vercel. Same list as kit-brand.ts. */
+/** Words that name no product in a title: "Vercel API" is Vercel. */
 const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web", "the", "v1", "v2", "v3"]);
 /** Trailing words productNameFor drops. */
 const TRAILING_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi"]);
@@ -159,15 +156,22 @@ function extraCredentialEnvs(graph: ApiGraph, envPrefix: string, taken: Set<stri
   return out;
 }
 
-/** Every brand string of a kit. Replaces kitBrand, envPrefixFor, tsEnvPrefix, goEnvPrefix, pythonEnvPrefix, cliEnvPrefix, cliEnvNames, packageNames, clientClassName, asyncClientClassName, kitVersion. */
+/**
+ * The env names a kit with this title reads: its prefix, its one credential name and its base URL name. Needs no
+ * graph, so a command that only holds the title (the serve banner) prints the names the kit's surfaces read.
+ */
+export function kitEnvNames(title: string, config: IdentityConfig = {}): { product: string; envPrefix: string; credentialEnv: string; baseUrlEnv: string } {
+  const product = config.name?.trim() || titleProduct(title);
+  const envPrefix = config.publish?.envPrefix ?? envPrefixOf(product);
+  return { product, envPrefix, credentialEnv: ownTokenEnv(config.tokenEnv) ?? `${envPrefix}_API_KEY`, baseUrlEnv: `${envPrefix}_BASE_URL` };
+}
+
+/** Every brand string of a kit: the product, the one env prefix and credential name, packages, bins, classes, version. */
 export function kitIdentity(graph: ApiGraph, config: IdentityConfig = {}): KitIdentity {
   const title = graph.api.title;
   const publish = config.publish;
-  const product = config.name?.trim() || titleProduct(title);
+  const { product, envPrefix, credentialEnv, baseUrlEnv } = kitEnvNames(title, config);
   const slug = dashed(product, "api");
-  const envPrefix = publish?.envPrefix ?? envPrefixOf(product);
-  const credentialEnv = ownTokenEnv(config.tokenEnv) ?? `${envPrefix}_API_KEY`;
-  const baseUrlEnv = `${envPrefix}_BASE_URL`;
   const cliEnv = { profile: `${envPrefix}_PROFILE`, configDir: `${envPrefix}_CONFIG_DIR`, debug: `${envPrefix}_DEBUG` };
   const version = versionOf(graph.api.version, config.version ?? publish?.version);
 

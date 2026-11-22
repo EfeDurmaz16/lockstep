@@ -69,11 +69,6 @@ export function goPackageName(apiName: string): string {
   return name;
 }
 
-/** `HARBOR` from `harbor`: the prefix of the customer-branded environment variables. */
-export function goEnvPrefix(packageName: string): string {
-  return packageName.toUpperCase();
-}
-
 /** Allocates package-level identifiers without collisions, deterministically. */
 export class GoNames {
   private readonly used = new Set<string>();

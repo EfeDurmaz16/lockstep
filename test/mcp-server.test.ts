@@ -6,7 +6,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiIR } from "../src/ir.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { parseOpenApi, generateSurfaces, graphOf } from "./helpers/compat.js";
+import { kitIdentity } from "../src/client/identity.js";
 import { clientClassName, kitVersion, mcpOperationSeeds, mcpServerAuthSchemes } from "../src/generate.js";
 import { buildMcpServerPlan, mcpJsonSchema, parseMcpServerConfig, snakeName, type McpSchemaDefs, type McpServerConfig } from "../src/mcp-server.js";
 import { connectHttp, connectStdio, type McpToolInfo, type McpToolResult } from "../src/mcp-client.js";
@@ -1083,7 +1084,8 @@ paths:
       summary: Health
       responses: { "200": { description: ok } }
 `);
-    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [] });
+    // The kit's server reads the kit identity's names, the ones every surface reads.
+    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [], kit: kitIdentity(graphOf(odeme)) });
     expect(plan.identity.envPrefix).toMatch(/^[A-Z_][A-Z0-9_]*$/);
     expect(plan.identity.slug).toBe("3_commas_odeme");
     const kit = await writeKit(odeme);
