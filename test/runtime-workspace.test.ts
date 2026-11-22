@@ -300,6 +300,39 @@ describe("runtime workspace partial clone", () => {
     await ws.dispose();
   });
 
+  // box/kube-iptables-tailer: when nothing of the head's history is reachable from the tag, the shallow-exclude
+  // fetch brings the whole history and the clone is no longer shallow; `--unshallow` then refuses ("on a complete
+  // repository"), and the repository was reported as a network error.
+  it("lists every commit of the head when the tag shares no history with it", async () => {
+    const work = join(root, "orphan-work");
+    mkdirSync(work, { recursive: true });
+    const env = { ...process.env, ...fixtureGitEnv(join(root, "orphan-home")) };
+    const git = async (...args: string[]): Promise<string> => (await run("git", args, { cwd: work, env })).stdout.trim();
+    await git("init", "-q", "-b", "main");
+    writeFileSync(join(work, "a.py"), "1\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "one");
+    writeFileSync(join(work, "b.py"), "2\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "two");
+    await git("checkout", "-q", "--orphan", "old");
+    writeFileSync(join(work, "c.py"), "3\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "old");
+    await git("tag", "-a", "v0.1.0", "-m", "v0.1.0");
+    await git("checkout", "-q", "main");
+    await git("branch", "-q", "-D", "old");
+    const dir = join(serverRoot, "acme", "orphan.git");
+    await run("git", ["clone", "-q", "--bare", "--single-branch", "--branch", "main", work, dir], { env });
+    await run("git", ["--git-dir", dir, "fetch", "-q", work, "refs/tags/v0.1.0:refs/tags/v0.1.0"], { env });
+    await run("git", ["--git-dir", dir, "update-server-info"], { env });
+    const ws = workspace("orphan");
+    const clone = await ws.partialClone(`${smart.url}/acme/orphan.git`);
+    const since = await clone.commitsSince("v0.1.0");
+    expect(since?.map((commit) => commit.files.join(","))).toEqual(["b.py", "a.py"]);
+    await ws.dispose();
+  });
+
   // FusionAuth/go-client tags releases on a commit after the default branch head, so every commit of the
   // branch is reachable from the tag. `fetch --shallow-exclude=<tag>` then fails with "error processing
   // shallow info", which was reported as a network error that "a second run may read".

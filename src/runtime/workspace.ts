@@ -494,7 +494,11 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
             if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(baseSha))) return [];
             throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
           }
-          const graph = await watchedGit(repo, walk, [[...inWalk, "fetch", "--quiet", "--no-tags", "--filter=tree:0", "--unshallow", "origin", sha, baseSha]]);
+          // When nothing of the head's history is reachable from the base, the first fetch brought all of it and the
+          // clone is complete: --unshallow would refuse, and only the base's graph is still missing.
+          const shallow = await runGit([...inWalk, "rev-parse", "--is-shallow-repository"], { loopback: repo.loopback, timeoutMs: 60_000 });
+          const unshallow = shallow.exit === 0 && shallow.stdout.trim() === "false" ? [] : ["--unshallow"];
+          const graph = await watchedGit(repo, walk, [[...inWalk, "fetch", "--quiet", "--no-tags", "--filter=tree:0", ...unshallow, "origin", sha, baseSha]]);
           if (graph.exit !== 0) throw gitFailure(`git fetch of the commit graph of ${repo.canonical}`, graph);
           const log = await runGit([...inWalk, "log", "-z", "--format=%x1e%H%x1f%cI%x1f", "--name-only", "--no-renames", "-n", String(limit), sha, "--not", baseSha], {
             loopback: repo.loopback,
