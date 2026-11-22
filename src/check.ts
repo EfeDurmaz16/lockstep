@@ -1,5 +1,6 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { kitBrand } from "./kit-brand.js";
+import { kitIdentity } from "./client/identity.js";
+import { graphOfView } from "./graph/legacy.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -596,15 +597,16 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         // The kit CLI reads its own product-named variables, never the generator's, and the
         // README examples read the API's own names: a key or base URL the user exported for
         // the real API must not leak into a reference-server run.
-        const brand = kitBrand(ir);
-        const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token), [brand.baseUrlEnv]: server.url, [brand.apiKeyEnv]: server.token };
+        const brand = kitIdentity(graphOfView(ir));
+        const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token), [brand.baseUrlEnv]: server.url, [brand.credentialEnv]: server.token };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
         let cliRefusedByPick = 0;
-        const previousUrl = process.env.LOCKSTEP_BASE_URL;
-        const previousToken = process.env.LOCKSTEP_TOKEN;
-        process.env.LOCKSTEP_BASE_URL = server.url;
-        process.env.LOCKSTEP_TOKEN = server.token;
+        // mcp.ts reads the kit's own names, the ones every surface reads.
+        const previousUrl = process.env[brand.baseUrlEnv];
+        const previousToken = process.env[brand.credentialEnv];
+        process.env[brand.baseUrlEnv] = server.url;
+        process.env[brand.credentialEnv] = server.token;
         setPhase("cli and mcp");
         try {
           const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
@@ -648,10 +650,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             }
           }
         } finally {
-          if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-          else process.env.LOCKSTEP_BASE_URL = previousUrl;
-          if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-          else process.env.LOCKSTEP_TOKEN = previousToken;
+          if (previousUrl === undefined) delete process.env[brand.baseUrlEnv];
+          else process.env[brand.baseUrlEnv] = previousUrl;
+          if (previousToken === undefined) delete process.env[brand.credentialEnv];
+          else process.env[brand.credentialEnv] = previousToken;
         }
         // The SDK, CLI and MCP calls interleave on one operation, so a request
         // the spec would reject reds both claims that rest on it.
