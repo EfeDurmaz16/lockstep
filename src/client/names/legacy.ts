@@ -40,13 +40,20 @@ function namespaceIn(model: ClientModel, key: OperationKey, target: MemberTarget
 
 /**
  * methodIds: the operationId as an identifier, unique against the client's own
- * members and every namespace accessor, in model order (`_2` on a repeat).
+ * members and every namespace accessor, in model order (`_2` on a repeat). The
+ * accessors are the flat namespace fields and, for a nested name, the client's
+ * field for the root of its chain (`client.cripc` holds `cripc.certificate`, so
+ * the operation id `cripc` steps to `cripc_2`).
  * `sanitize: false` keeps the authored id as written (generate's sanitizeIds
  * option, which the demo and a few tests turn off).
  */
 export function rawMethodIds(model: ClientModel, target: MemberTarget, sanitize = true): Map<OperationKey, string> {
   const used = new Set<string>(target === "ts" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS);
-  for (const key of model.operations.keys()) used.add(namespaceIn(model, key, target));
+  for (const key of model.operations.keys()) {
+    used.add(namespaceIn(model, key, target));
+    const path = model.operations.get(key)!.names[target]!.path;
+    if (path.length > 2 && path[0]) used.add(path[0]);
+  }
   const out = new Map<OperationKey, string>();
   for (const [key, contract] of model.operations) {
     const id = contract.operationId ?? key;
