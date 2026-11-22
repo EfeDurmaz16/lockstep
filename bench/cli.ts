@@ -12,7 +12,7 @@ import { kernelLint } from "./core/lint.js";
 import { benchEnv, prFromBranch } from "./core/paths.js";
 import { recordRefusal } from "./core/record.js";
 import { formatLint, formatScorecard, formatSelftest } from "./core/report.js";
-import { ledgerShapes, runBench, type RunPlan, type RunResult } from "./core/runner.js";
+import { ledgerShapes, runBench, type RunPlan, type RunResult, stickHashes } from "./core/runner.js";
 import { selftest } from "./core/selftest.js";
 import { loadTiers } from "./core/tiers.js";
 import { isArea, VERDICT_STATUSES, type Area, type CriterionId, type OwnerPr, type VerdictStatus } from "./core/types.js";
@@ -20,7 +20,8 @@ import { runLab } from "./lab/commands.js";
 import { toolScoreLike, truthCommand, TRUTH_USAGE } from "./truth/command.js";
 import { runTruth } from "./truth/run.js";
 import { compareRun, formatCalibration, allAreas, runFile, type CalibrationResult } from "./calibrate/compare.js";
-import { formatExemplars, runExemplars } from "./calibrate/exemplars.js";
+import { writeReference } from "./calibrate/control.js";
+import { controlPasses, formatExemplars, runExemplars } from "./calibrate/exemplars.js";
 import { loadSettlements, settlementFor } from "./calibrate/settle.js";
 import { JOURNEYS, journeyById } from "./journeys/defs.js";
 import { runJourneys } from "./journeys/run.js";
@@ -65,8 +66,12 @@ ${TRUTH_USAGE}
   calibrate [--area a]... [--tier merge|stage] [--run file] [--json] [--write]
                                      agreement of the last run with the 15 regrade reports
 ${BLIND_USAGE}
-  exemplars [--id x]... [--tier t] [--json]
-                                     the gold control: the same criteria on pinned published SDKs
+  exemplars [--id x]... [--tier t] [--json] [--write]
+                                     the gold control: the same criteria on pinned published SDKs.
+                                     Exit 0 when, for every exemplar, each below-pass row has a current
+                                     ruling (none open, stale or unruled) and instrument-gap rows are at
+                                     most 10% of its applicable rows. --write stores the scores as the
+                                     reference lines of grade (bench/data/exemplars/reference.json)
   lab <command> [args]               lab instruments moved out of the lockstep CLI (pnpm bench lab help)
 
 Environment: BENCH_CACHE (default <repo>/.bench-cache).
@@ -255,6 +260,7 @@ function record(result: RunResult, env: { repoRoot: string; lockstepCli: string 
     kitSet: input.kitSet,
     facts: input.facts,
     journeys: input.journeys,
+    ...(result.references?.length ? { references: result.references.map((reference) => ({ area: reference.area, exemplar: reference.best.exemplar, version: reference.best.version, score: reference.best.score, control: reference.best.control })) } : {}),
   });
   process.stderr.write(`recorded run entry ${entry.seq} in ${ledgerPath()}\n`);
   return 0;
@@ -352,12 +358,20 @@ function writeAgreement(results: readonly CalibrationResult[], run: RunResult, p
 }
 
 async function exemplarsCommand(argv: readonly string[]): Promise<number> {
-  rejectUnknown(argv, ["--id", "--tier", "--json", "--jobs"]);
+  rejectUnknown(argv, ["--id", "--tier", "--json", "--jobs", "--write"]);
   const jobs = value(argv, "--jobs");
   const env = benchEnv(jobs ? { jobs: Number(jobs) } : {});
-  const runs = await runExemplars(env, { ids: values(argv, "--id"), tier: tierOf(value(argv, "--tier"), "merge"), log: (line) => process.stderr.write(`${line}\n`) });
+  const tier = tierOf(value(argv, "--tier"), "merge");
+  // The reference line is the score on the whole rubric: a stage run leaves the merge rows unknown.
+  if (has(argv, "--write") && tier === "stage") throw new UsageError("exemplars --write needs the merge or nightly tier: the reference line is the score on every row");
+  const runs = await runExemplars(env, { ids: values(argv, "--id"), tier, log: (line) => process.stderr.write(`${line}\n`) });
+  if (has(argv, "--write")) {
+    const hashes = stickHashes(env.repoRoot);
+    writeReference(runs, { commit: env.commit, dirty: env.dirty, at: new Date().toISOString(), tier, criteria: hashes.criteria, rubrics: hashes.rubrics }, env.repoRoot);
+  }
   process.stdout.write(has(argv, "--json") ? `${JSON.stringify(runs, null, 2)}\n` : formatExemplars(runs));
-  return runs.every((run) => run.loaded && run.verdicts.every((verdict) => verdict.status === "pass" || verdict.status === "not-applicable" || verdict.settled)) ? 0 : 1;
+  // The control (calibrate/control.ts): every below-pass row ruled, instrument gaps within the ceiling.
+  return controlPasses(runs) ? 0 : 1;
 }
 
 function cacheResult(): RunResult {
@@ -498,10 +512,10 @@ function settlementEntries(argv: readonly string[]): number {
   rejectUnknown(argv, ["--file", "--commit"]);
   const file = value(argv, "--file");
   if (!file) throw new UsageError("ledger settle needs --file");
-  const rows = JSON.parse(readFileSync(file, "utf8")) as Array<{ row: CriterionId; exemplar: string; ruling: "criterion-fixed" | "row-dropped" | "exemplar-fails"; why: string }>;
+  const rows = JSON.parse(readFileSync(file, "utf8")) as Array<{ row: CriterionId; exemplar: string; ruling: "criterion-fixed" | "row-dropped" | "exemplar-fails" | "instrument-gap"; why: string }>;
   const commit = value(argv, "--commit") ?? benchEnv().commit;
   for (const row of rows) {
-    if (!["criterion-fixed", "row-dropped", "exemplar-fails"].includes(row.ruling) || !row.why?.trim() || !row.exemplar) throw new UsageError(`bad settlement for ${row.row}: ruling must be criterion-fixed, row-dropped or exemplar-fails, with an exemplar and a why`);
+    if (!["criterion-fixed", "row-dropped", "exemplar-fails", "instrument-gap"].includes(row.ruling) || !row.why?.trim() || !row.exemplar) throw new UsageError(`bad settlement for ${row.row}: ruling must be criterion-fixed, row-dropped, exemplar-fails or instrument-gap, with an exemplar and a why`);
   }
   for (const row of rows) appendLedger({ kind: "settlement", at: new Date().toISOString(), commit, row: row.row, exemplar: row.exemplar, ruling: row.ruling, why: row.why });
   process.stdout.write(`${rows.length} settlement entries appended\n`);

@@ -74,6 +74,8 @@ export type LedgerEntry =
       kitSet?: string[];
       facts?: LedgerFact[];
       journeys?: LedgerJourney[];
+      /** Per surface area: the best public SDK's score on the same rubric when the run was made (not ratcheted). */
+      references?: Array<{ area: Area; exemplar: string; version: string; score: number; control: "pass" | "fail" }>;
       prev: string;
     }
   | {
@@ -122,7 +124,7 @@ export type LedgerEntry =
       commit: string;
       row: CriterionId;
       exemplar: string;
-      ruling: "criterion-fixed" | "row-dropped" | "exemplar-fails";
+      ruling: "criterion-fixed" | "row-dropped" | "exemplar-fails" | "instrument-gap";
       why: string;
       prev: string;
     };
