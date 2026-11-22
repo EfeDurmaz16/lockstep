@@ -463,7 +463,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const findingsByRef = new Map<string, string[]>();
   let sweep: SweepOutcome = { swept: new Set(), findings: new Map(), skipped: new Map() };
   let selectedCalls: ReturnType<typeof kitCalls> = [];
-  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated, surfacePlan) : undefined;
+  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated) : undefined;
   const goSkip = !goPlan
     ? "no Go module was generated"
     : goPlan.unsupported ?? (goToolchain() ? undefined : "no go toolchain on PATH");
