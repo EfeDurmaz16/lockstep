@@ -37,6 +37,10 @@ export interface OrgSeams {
   sleep?: (ms: number) => Promise<void>;
   /** Overrides the probe's minimum interval. */
   probeIntervalMs?: number;
+  /** Overrides the discovery budget (raw reads, REST calls, wall clock), for tests of how a run ends. */
+  budget?: Partial<import("../org/discover.js").DiscoveryBudget>;
+  /** Candidates read at the same time. */
+  concurrency?: number;
 }
 
 interface OrgFlags {
@@ -203,7 +207,8 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
       also: flags.also,
       store: facts,
       ...(credential ? { githubCredential: credential } : {}),
-      ...(flags.maxRepos ? { budget: { maxCandidates: flags.maxRepos } } : {}),
+      ...(flags.maxRepos || seams.budget ? { budget: { ...seams.budget, ...(flags.maxRepos ? { maxCandidates: flags.maxRepos } : {}) } } : {}),
+      ...(seams.concurrency ? { concurrency: seams.concurrency } : {}),
       ...(seams.siteUrl ? { siteUrl: seams.siteUrl } : {}),
     });
   } catch (error) {

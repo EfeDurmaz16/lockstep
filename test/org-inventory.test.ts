@@ -121,3 +121,69 @@ describe("org inventory: one repository that cannot be read", () => {
     expect(report.inventory.limits).toMatchObject({ complete: false, networkErrors: 1 });
   }, 60_000);
 });
+
+describe("org inventory: a recorded run replays the way it ended", () => {
+  function requestsSoFar(): number {
+    return git.requests.length + api.exchanges().length + raw.exchanges().length + registry.exchanges().length;
+  }
+
+  async function org(argv: string[], seams: Parameters<typeof runOrg>[3] = {}): Promise<{ code: number; out: string; err: string }> {
+    let out = "";
+    let err = "";
+    const code = await runOrg(argv, context(), { out: (text) => (out += text), err: (text) => (err += text) }, seams);
+    return { code, out, err };
+  }
+
+  /** Records one run, then replays the snapshot twice: same bytes, same exit code, no request, no miss. */
+  async function recordAndReplay(name: string, seams: Parameters<typeof runOrg>[3]): Promise<{ recorded: number; replayed: string }> {
+    const file = join(mkdtempSync(join(root, "snap-")), `${name}.json.gz`);
+    const recorded = await org(["acme", "--json", "--record", file], seams);
+    const before = requestsSoFar();
+    const first = await org(["acme", "--json", "--store", file], seams);
+    const second = await org(["acme", "--json", "--store", file], seams);
+    expect(first.err, name).not.toContain("not in the snapshot");
+    expect(first.code, name).toBe(recorded.code);
+    expect(second.code, name).toBe(recorded.code);
+    expect(second.out, name).toBe(first.out);
+    expect(requestsSoFar(), name).toBe(before);
+    return { recorded: recorded.code, replayed: first.out };
+  }
+
+  it("replays a complete run", async () => {
+    api.load(github(GOOD));
+    const { recorded, replayed } = await recordAndReplay("complete", {});
+    expect(recorded).toBe(0);
+    expect((JSON.parse(replayed) as { inventory: { limits: { complete: boolean } } }).inventory.limits.complete).toBe(true);
+  }, 60_000);
+
+  it("replays a run the raw-read budget stopped", async () => {
+    api.load(github(GOOD));
+    const { recorded, replayed } = await recordAndReplay("raw", { budget: { maxRawFetches: 2 } });
+    expect(recorded).toBe(2);
+    expect((JSON.parse(replayed) as { inventory: { limits: { stoppedBy?: string } } }).inventory.limits.stoppedBy).toBe("budget");
+  }, 60_000);
+
+  it("replays a run the wall budget stopped", async () => {
+    api.load(github(GOOD));
+    const { recorded, replayed } = await recordAndReplay("wall", { budget: { wallMs: 1 }, concurrency: 1 });
+    expect(recorded).toBe(2);
+    const report = JSON.parse(replayed) as { inventory: { skipped: Array<{ detail?: string }> } };
+    expect(report.inventory.skipped.some((row) => row.detail?.includes("wall budget"))).toBe(true);
+  }, 60_000);
+
+  it("replays a run the REST budget stopped while listing", async () => {
+    api.load(github(GOOD));
+    const { recorded, replayed } = await recordAndReplay("rest", { budget: { maxRestCalls: 1 } });
+    expect(recorded).toBe(2);
+    expect((JSON.parse(replayed) as { inventory: { limits: { stoppedBy?: string } } }).inventory.limits.stoppedBy).toBe("budget");
+  }, 60_000);
+
+  it("replays a run GitHub's rate limit stopped", async () => {
+    const limited = github(GOOD);
+    limited.steps[1] = { match: { method: "GET", path: "/orgs/acme/repos" }, respond: [{ status: 403, headers: { "content-type": "application/json", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" }, body: { json: { message: "API rate limit exceeded" } } }] };
+    api.load(limited);
+    const { recorded, replayed } = await recordAndReplay("rate", {});
+    expect(recorded).toBe(2);
+    expect((JSON.parse(replayed) as { inventory: { limits: { stoppedBy?: string } } }).inventory.limits.stoppedBy).toBe("rate-limit");
+  }, 60_000);
+});

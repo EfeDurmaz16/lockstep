@@ -12,19 +12,20 @@
  * stays complete. Any other error (a timeout, a reset connection, a 5xx, a failed git transfer) may not happen on a
  * second run, so the run is marked incomplete (RunLimits.networkErrors) and the command exits 2.
  */
+import { canonicalJson } from "../corpus-registry.js";
 import { detectGenerator } from "../read/dialects/fingerprint.js";
 import { readManifests, type Manifest } from "../read/manifests/index.js";
 import { readSpecShape, EMBEDDED_SPEC_MAX_BYTES } from "../read/manifests/embedded-spec.js";
 import { NetRefused, type RuntimeContext } from "../runtime/index.js";
 import { classifyRepo, type Classification } from "./classify.js";
-import { discoverRepos, discoveryBudget, runLimits, type Candidate, type DiscoveryBudget } from "./discover.js";
+import { discoverRepos, discoveryBudget, runLimits, type Candidate, type Discovery, type DiscoveryBudget } from "./discover.js";
 import { groupFamilies, orgTokensOf } from "./family.js";
 import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
 import { resolveLogins } from "./input.js";
 import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
 import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
-import { cloneUrl, FileTooLarge, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
-import { OfflineMiss, type FactStore } from "./store.js";
+import { FileTooLarge, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
+import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
 import { rangeFloor } from "./versions.js";
 import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
 
@@ -180,14 +181,8 @@ async function packagePointers(surface: OrgSurface, registry: RegistryFact, clie
     if (!url || !repo) continue;
     if (repo.owner === surface.repo.owner.toLowerCase() && repo.name === surface.repo.name.toLowerCase()) continue;
     const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
-    let pageStatus = 0;
-    try {
-      pageStatus = await publicPageStatus(page, ctx, store);
-    } catch (error) {
-      if (error instanceof OfflineMiss) throw error;
-    }
-    meter.gitFetches += 1;
-    const resolves = Boolean(await ctx.workspace.resolveRef(cloneUrl(ctx, repo)).catch(() => undefined));
+    const pageStatus = await publicPageStatus(page, ctx, store);
+    const resolves = await repoResolves(repo, ctx, store, meter);
     out.push({ package: ref, version, ...(fact?.publishedAt ? { publishedAt: fact.publishedAt } : {}), url, repo: `${repo.owner}/${repo.name}`, pageStatus, resolves, registryLink: registryPageUrl(ref, version) });
   }
   return out;
@@ -310,6 +305,30 @@ function refusedByRule(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith("refused: ");
 }
 
+/**
+ * What a replay cannot see again, kept under a "run" key at the end of a live run and read back only offline: the
+ * discovery as it ended, and the candidates the loop did not read to the end (a stop, a spent budget, the wall
+ * clock, a repository that could not be read), each with the row it wrote. Counting reads cannot stand in for it:
+ * a replay reads nothing from the network, and six readers at a time do not reach a budget in the same order twice.
+ */
+interface RecordedRun {
+  discovery: Discovery;
+  notRead: Array<{ skipped: Skipped; network?: true }>;
+  stoppedBy?: RunLimits["stoppedBy"];
+  detail?: string;
+  restResetAt?: string;
+}
+
+function recordedRun(store: FactStore, key: StoreKey): RecordedRun | undefined {
+  try {
+    return store.get<RecordedRun>(key)?.value;
+  } catch (error) {
+    // A snapshot recorded before runs were kept replays as before: read everything it holds.
+    if (error instanceof OfflineMiss) return undefined;
+    throw error;
+  }
+}
+
 function stopOf(error: unknown): StopState | undefined {
   if (error instanceof RateLimited) return { stoppedBy: "rate-limit", detail: `${error.message}${error.resetAt ? ` (resets ${error.resetAt})` : ""}` };
   if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
@@ -328,26 +347,42 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   const resolution = await resolveLogins(input, ctx, options.also ?? [], { github, registry, store, ...(options.siteUrl ? { siteUrl: options.siteUrl } : {}) });
   const logins = resolution.logins;
   const orgTokens = orgTokensOf(logins, input.kind === "domain" ? [input.domain.split(".")[0]!] : input.kind === "org" ? [input.login] : []);
-  const discovery = await discoverRepos(logins, github, budget, { now: ctx.now() });
-  const stop: StopState = discovery.stoppedBy ? { stoppedBy: discovery.stoppedBy, detail: discovery.detail ?? "" } : {};
+  // A replay ends where the recorded run ended: the recorded discovery, the same candidates left unread, no clock.
+  const runKey: StoreKey = { kind: "run", run: canonicalJson({ input, also: options.also ?? [], depth: options.depth, authenticated, budget }) };
+  const recorded = store.offline ? recordedRun(store, runKey) : undefined;
+  const notRead = recorded ? new Map(recorded.notRead.map((row) => [row.skipped.repo, row])) : undefined;
+  const discovery = recorded?.discovery ?? (await discoverRepos(logins, github, budget, { now: ctx.now() }));
+  const stop: StopState = recorded ? { ...(recorded.stoppedBy ? { stoppedBy: recorded.stoppedBy } : {}), ...(recorded.detail ? { detail: recorded.detail } : {}) } : discovery.stoppedBy ? { stoppedBy: discovery.stoppedBy, detail: discovery.detail ?? "" } : {};
   const skipped: Skipped[] = [...discovery.skipped];
+  /** Candidates this run did not read to the end, with the row it wrote: what a replay must leave out the same way. */
+  const left: RecordedRun["notRead"] = [];
+  const leave = (row: Skipped, network = false): void => {
+    skipped.push(row);
+    left.push({ skipped: row, ...(network ? { network: true as const } : {}) });
+    if (network) networkErrors += 1;
+  };
   const surfaces: OrgSurface[] = [];
   const specs: SpecRef[] = [];
   const hits = new Map<string, ManifestHit[]>();
   const queue = [...discovery.candidates];
-  const deps = { ctx, store, github, registry, meter };
   let networkErrors = 0;
+  const deps = { ctx, store, github, registry, meter };
   const worker = async (): Promise<void> => {
     for (let candidate = queue.shift(); candidate; candidate = queue.shift()) {
       const id = `${candidate.listing.owner}/${candidate.listing.name}`;
-      if (stop.stoppedBy) {
-        skipped.push({ repo: id, reason: "budget", detail: `not read: the run stopped (${stop.stoppedBy})` });
+      const replayed = notRead?.get(id);
+      if (replayed) {
+        leave(replayed.skipped, replayed.network === true);
         continue;
       }
-      if (Date.now() - started > budget.wallMs) {
+      if (!notRead && stop.stoppedBy) {
+        leave({ repo: id, reason: "budget", detail: `not read: the run stopped (${stop.stoppedBy})` });
+        continue;
+      }
+      if (!notRead && Date.now() - started > budget.wallMs) {
         stop.stoppedBy = "budget";
         stop.detail = `the ${budget.wallMs} ms wall budget ran out`;
-        skipped.push({ repo: id, reason: "budget", detail: `not read: ${stop.detail}` });
+        leave({ repo: id, reason: "budget", detail: `not read: ${stop.detail}` });
         continue;
       }
       try {
@@ -361,24 +396,26 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
         const stopped = stopOf(error);
         if (stopped) {
           if (!stop.stoppedBy) Object.assign(stop, stopped);
-          skipped.push({ repo: id, reason: "budget", detail: `not read: ${stopped.detail}` });
+          leave({ repo: id, reason: "budget", detail: `not read: ${stopped.detail}` });
           continue;
         }
         // One repository the readers could not read: listed with its error, and the other repositories are still read.
         const message = error instanceof Error ? error.message : String(error);
-        if (refusedByRule(error)) skipped.push({ repo: id, reason: "unreadable", detail: message });
-        else {
-          networkErrors += 1;
-          skipped.push({ repo: id, reason: "unreadable", detail: `${message} (a network error; a second run may read it)` });
-        }
+        if (refusedByRule(error)) leave({ repo: id, reason: "unreadable", detail: message });
+        else leave({ repo: id, reason: "unreadable", detail: `${message} (a network error; a second run may read it)` }, true);
       }
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, options.concurrency ?? 6) }, worker));
+  const restResetAt = recorded ? recorded.restResetAt : github.limits().resetAt;
+  if (!store.offline) {
+    const record: RecordedRun = { discovery, notRead: left, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(stop.detail ? { detail: stop.detail } : {}), ...(restResetAt ? { restResetAt } : {}) };
+    store.put(runKey, record);
+  }
   await attachDependencies(surfaces, hits, registry);
   const apis = groupFamilies(surfaces, specs, orgTokens, { name: logins[0] ?? "" });
   if (resolution.docsUrl) for (const family of apis) if (!family.docsUrl) family.docsUrl = resolution.docsUrl;
-  const limits = runLimits({ github, meter, offline: store.offline, wallMs: store.offline ? 0 : Date.now() - started, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(networkErrors ? { networkErrors } : {}) });
+  const limits = runLimits({ github, meter, offline: store.offline, wallMs: store.offline ? 0 : Date.now() - started, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(networkErrors ? { networkErrors } : {}), ...(restResetAt ? { restResetAt } : {}) });
   return {
     schema: "lockstep.inventory/v1",
     org: logins[0] ?? "",

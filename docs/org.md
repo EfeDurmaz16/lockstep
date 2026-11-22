@@ -90,6 +90,8 @@ Every answer goes into a fact store under the cache (`--cache-dir`, default `$XD
 - `--store <file.json.gz>` replays a snapshot with no network and no git; the report is dated when the snapshot was recorded, so two replays give the same bytes.
 - `--store <dir>` uses another fact store folder; `--offline` reads only what it holds.
 
+A run that a rate limit, a budget or the wall clock stopped replays the same way: the snapshot keeps where the run stopped and which repositories it did not read, and the replay leaves out the same ones with the same exit code. An answer the run went on without (a registry, a page or a file that did not answer) is kept for the replay too; a live run never reuses it and asks again.
+
 An offline run that needs an answer the store does not hold exits 2 and names it.
 
 ## A repository that cannot be read
