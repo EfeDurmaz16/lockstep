@@ -30,6 +30,7 @@ The input can be any of four things. Each one ends at a list of GitHub logins, a
 - For each likely surface (at most 80, ranked by name, topics, description and last push): the file tree and a few files, from `raw.githubusercontent.com` or a blobless partial clone. Nothing is built and nothing is run.
 - Package manifests (`package.json`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `composer.json`, `*.gemspec`, `*.csproj` and their neighbours), to find the published package.
 - The registries: deps.dev first, then npm, PyPI, the Go module proxy, Maven Central, RubyGems, NuGet and Packagist directly. "Not published" is said only when two sources agree.
+- A surface with no package manifest in its folder is "not published" only when deps.dev also ties no package to its repository; the report gives both reasons. When deps.dev gives no answer, names a package, or the folder holds a manifest of a registry Lockstep does not read (`Package.swift`, a podspec, `Cargo.toml`, `pubspec.yaml`, `mix.exs`), the release state stays unknown.
 - Answer keys: files a generated SDK ships that list its endpoints or name the spec it was built from (`.stats.yml`, `api.md`, `.speakeasy/gen.lock`, `kiota-lock.json`, an embedded OpenAPI file, a README endpoint table, `reference.md`, a version header).
 - Git tags and the commits after the tag of the published version, to count code commits since the release.
 

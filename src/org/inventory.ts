@@ -56,6 +56,8 @@ const NOT_CODE = /\.md$|^docs\/|^\.github\/|^LICENSE|^CHANGELOG|^examples?\//i;
 const API_ORIGIN = /https:\/\/api\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=[/"'`)\s>]|$)/gi;
 const README = /^readme(\.(md|markdown|rst|txt))?$/i;
 const MAX_SPEC_GETS = 100;
+/** Manifests of package systems Lockstep does not read (SwiftPM, CocoaPods, crates.io, pub.dev, Hex, sbt, Clojars, Hackage). */
+const UNREAD_MANIFEST = /(^|\/)(Package\.swift|[^/]+\.podspec|Cargo\.toml|pubspec\.yaml|mix\.exs|build\.sbt|project\.clj|deps\.edn|[^/]+\.cabal)$/;
 
 interface StopState {
   stoppedBy?: RunLimits["stoppedBy"];
@@ -267,14 +269,31 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     } else {
       const missing = pick.notFound.find((hit) => parentDir(hit.path) === shape.dir);
       const unresolved = pick.unresolved.find((hit) => parentDir(hit.path) === shape.dir);
-      surface.release = missing
-        ? { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` }
-        : { state: "unknown", why: unresolved ? (unresolved.unresolved ?? `${unresolved.path} names no package`) : "no package manifest names a published package here" };
+      if (missing) surface.release = { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` };
+      else if (unresolved) surface.release = { state: "unknown", why: unresolved.unresolved ?? `${unresolved.path} names no package` };
+      else if (!hits.some((hit) => own(hit.path))) surface.release = await noManifestRelease(surfaceId, ref, entries.filter((entry) => entry.type === "blob" && own(entry.path)), registry);
+      else surface.release = { state: "unknown", why: "no package manifest names a published package here" };
     }
     byId.set(surfaceId, hits.filter((hit) => own(hit.path)));
     surfaces.push(surface);
   }
   return { surfaces, hits: byId };
+}
+
+/**
+ * The release state of a surface with no package manifest in its folder (FR-08): not published only when that is a
+ * true statement, that is when deps.dev also ties no registry package to the repository. When deps.dev gives no
+ * answer, or names a package, the state stays unknown.
+ */
+async function noManifestRelease(surfaceId: string, repo: OrgSurface["repo"], files: ReadonlyArray<{ path: string }>, registry: RegistryClient): Promise<ReleaseState> {
+  const unread = files.find((file) => UNREAD_MANIFEST.test(file.path));
+  if (unread) return { state: "unknown", why: `${unread.path} names a package for a registry Lockstep does not read` };
+  const project = `${repo.host}/${repo.owner}/${repo.name}`;
+  const tied = await registry.packagesOfRepo(repo);
+  const here = `no package manifest in ${surfaceId}`;
+  if (tied === undefined) return { state: "unknown", why: `${here}, and deps.dev gave no answer about the packages of ${project}` };
+  if (!tied.length) return { state: "not-published", why: `${here}, and deps.dev ties no package to ${project}` };
+  return { state: "unknown", why: `${here}, and deps.dev ties ${tied.slice(0, 3).map((ref) => `${ref.system}:${ref.name}`).join(", ")}${tied.length > 3 ? ` and ${tied.length - 3} more` : ""} to ${project}` };
 }
 
 /** Dependencies of cli and mcp surfaces on the org's own SDK packages, with the publish date of the lowest allowed version. */

@@ -62,6 +62,10 @@ beforeAll(async () => {
     const [type, sha] = line.split(" ");
     if (type === "blob" && sha) rmSync(join(broken.dir, "objects", sha.slice(0, 2), sha.slice(2)));
   }
+  // SDKs with no package manifest at all (copied in by hand, or built by Xcode or Gradle).
+  makeBareRepo(srv, "acme/acme-swift", [{ files: { "README.md": "# Acme Swift SDK\n", "Sources/Acme/Client.swift": "public struct Client {}\n" } }]);
+  makeBareRepo(srv, "acme/acme-kotlin", [{ files: { "README.md": "# Acme Kotlin SDK\n", "src/Client.kt": "class Client\n" } }]);
+  makeBareRepo(srv, "acme/acme-ios", [{ files: { "README.md": "# Acme iOS SDK\n", "Package.swift": "// swift-tools-version:5.9\n", "Sources/Acme/Client.swift": "public struct Client {}\n" } }]);
   git = await startGitHttpServer(srv, { smart: true });
   api = await serve(github([BROKEN, ODD, ...GOOD]));
   raw = await serve({ steps: [], fallback: { status: 429, body: { text: "Too Many Requests" } } });
@@ -69,6 +73,8 @@ beforeAll(async () => {
     steps: [
       { match: { method: "GET", path: "/acme" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { name: "acme", "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { repository: { type: "git", url: "git+https://github.com/acme/acme-node.git" } } }, time: { "1.0.0": "2026-10-01T00:00:00.000Z" } } } }] },
       { match: { method: "GET", path: "/pypi/acme/json" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { info: { version: "1.0.0", project_urls: { Source: "https://github.com/acme/acme-python" } }, releases: { "1.0.0": [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] }, urls: [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] } } }] },
+      // deps.dev gives no answer about the Kotlin repository; about every other one it answers 404, the fallback.
+      { match: { method: "GET", path: "/v3/projects/github.com%2Facme%2Facme-kotlin:packageversions" }, respond: [{ status: 503, body: { text: "unavailable" } }] },
     ],
     fallback: { status: 404, headers: { "content-type": "application/json" }, body: { json: { error: "not found" } } },
   });
@@ -185,5 +191,19 @@ describe("org inventory: a recorded run replays the way it ended", () => {
     const { recorded, replayed } = await recordAndReplay("rate", {});
     expect(recorded).toBe(2);
     expect((JSON.parse(replayed) as { inventory: { limits: { stoppedBy?: string } } }).inventory.limits.stoppedBy).toBe("rate-limit");
+  }, 60_000);
+});
+
+describe("org inventory: a surface with no package manifest", () => {
+  it("is not published when deps.dev ties no package to its repository, and unknown when deps.dev gives no answer", async () => {
+    api.load(github([listing("acme-swift", "2026-10-01T00:00:00Z"), listing("acme-kotlin", "2026-10-01T00:00:00Z"), listing("acme-ios", "2026-10-01T00:00:00Z")]));
+    const inventory = await buildInventory({ kind: "org", login: "acme" }, context(), { depth: "facts", store: memoryFactStore(() => NOW) });
+    const surfaces = new Map(inventory.apis.flatMap((family) => family.surfaces).map((surface) => [surface.id, surface]));
+    expect([...surfaces.keys()].sort()).toEqual(["acme/acme-ios", "acme/acme-kotlin", "acme/acme-swift"]);
+    // A manifest of a registry Lockstep does not read is not "no manifest": SwiftPM installs from git.
+    expect(surfaces.get("acme/acme-ios")?.release).toEqual({ state: "unknown", why: "Package.swift names a package for a registry Lockstep does not read" });
+    expect(surfaces.get("acme/acme-swift")?.package).toBeUndefined();
+    expect(surfaces.get("acme/acme-swift")?.release).toEqual({ state: "not-published", why: "no package manifest in acme/acme-swift, and deps.dev ties no package to github.com/acme/acme-swift" });
+    expect(surfaces.get("acme/acme-kotlin")?.release).toEqual({ state: "unknown", why: "no package manifest in acme/acme-kotlin, and deps.dev gave no answer about the packages of github.com/acme/acme-kotlin" });
   }, 60_000);
 });
