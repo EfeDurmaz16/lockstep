@@ -207,6 +207,26 @@ export function compareSpec(file: string): SpecComparison {
   };
 }
 
+/**
+ * The legacy view as the product builds it (toLegacyIr with the loaded document, so the loss pass runs)
+ * against v1: `omitted` and `degraded` must be v1's lists row for row, in v1's order, because inspect,
+ * check and the kit README print them until PR 9 prints the capability ledger. Each mismatch is a line.
+ */
+export function productListMismatches(comparison: SpecComparison): string[] {
+  const { v1, graph, doc } = comparison.context;
+  const product = toLegacyIr(graph, { doc });
+  const out: string[] = [];
+  for (const list of ["omitted", "degraded"] as const) {
+    const a = (v1[list] ?? []).map((row) => JSON.stringify(degradedRow(row)));
+    const b = (product[list] ?? []).map((row) => JSON.stringify(degradedRow(row)));
+    for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+      if (a[index] !== b[index]) out.push(`${list}[${index}]: v1 ${a[index]?.slice(0, 200)} / graph ${b[index]?.slice(0, 200)}`);
+      if (out.length >= 12) return out;
+    }
+  }
+  return out;
+}
+
 /** A diff path as text: "/operations/GET~1a x/success". */
 export function pathText(path: DiffPath): string {
   return path.map((part) => `/${String(part).replace(/~/g, "~0").replace(/\//g, "~1")}`).join("");

@@ -15,7 +15,7 @@ import { KEYWORD_NOT_CONSUMED } from "../src/graph/schema.js";
 import type { ApiGraph, OperationNode } from "../src/graph/types.js";
 import type { OperationKey } from "../src/match/key.js";
 import { loadApi } from "../src/source/load.js";
-import { compareSpec, isQuiet, measuredDeltas, pathText, readExpectedDeltas, writeExpectedDeltas } from "./support/graph-diff.js";
+import { compareSpec, isQuiet, measuredDeltas, pathText, productListMismatches, readExpectedDeltas, writeExpectedDeltas } from "./support/graph-diff.js";
 import { deltaCounts } from "./support/parse-v1/deltas.js";
 
 const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
@@ -86,6 +86,7 @@ describe.runIf(Boolean(LIST))("graph on the corpus specs", () => {
         const expected = readExpectedDeltas(id);
         if (expected) expect(measured).toEqual(expected);
         else expect(isQuiet(measured), `${id} has deltas and no committed counts`).toBe(true);
+        expect(productListMismatches(comparison)).toEqual([]);
         operations = comparison.operations;
         deltas = measured.counts;
         normalized = measured.normalized;
@@ -106,7 +107,8 @@ describe.runIf(Boolean(LIST))("graph on the corpus specs", () => {
       expect(index.graph).toBe(graph);
       const model = inspectModel(graph);
       start = performance.now();
-      const legacy = toLegacyIr(graph);
+      // The view the product builds: with the document, so the loss pass runs.
+      const legacy = toLegacyIr(graph, { doc });
       const legacyMs = performance.now() - start;
       const rssLegacy = process.memoryUsage().rss;
       expect(legacy.resources.reduce((sum, resource) => sum + resource.operations.length, 0)).toBe(graph.operations.size);

@@ -1,6 +1,6 @@
 // `inspect --json` gains the graph's model block, and the hidden `--graph` prints only that block
-// (design-pr3 3.15, G2.2). The rest of the inspect output is unchanged; the product inspect still reads
-// the legacy IR until the flip.
+// (design-pr3 3.15, G2.2). The rest of the inspect output is unchanged: inspect reads the spec once, prints
+// the legacy view's text and counts the graph that view was built from.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectModel, run } from "../src/commands/inspect.js";
@@ -8,6 +8,8 @@ import { graphDigest } from "../src/graph/hash.js";
 import { lowerApi } from "../src/graph/lower.js";
 import { writeGraph } from "../src/graph/serialize.js";
 import { loadApi } from "../src/source/load.js";
+import { formatInspect } from "../src/adapter.js";
+import { parseV1 } from "./support/parse-v1/index.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 
@@ -75,4 +77,30 @@ describe("inspect model block", () => {
     expect(text).toContain("12 operations");
     expect(text).not.toContain("graphBytes");
   });
+});
+
+// After the flip inspect reads the graph and its legacy view (with the loss pass), and the text is the text
+// the v1 parser gave, byte for byte: the operation table, the omitted list and the reduced-fidelity block.
+describe("inspect text after the flip", () => {
+  const v1Text = (file: string): string => formatInspect(parseV1(file, readFileSync(file, "utf8")));
+  for (const file of [HARBOR, "examples/widget/openapi.yaml"]) {
+    it(`${file}: the text v1 printed`, async () => {
+      expect(await inspect([file])).toBe(v1Text(file));
+    });
+  }
+
+  /** Lines that differ on purpose, per corpus id: pagerduty's ref'd responses are typed now (response-ref-now-typed), so six singletons read as get, not list. */
+  const EXPECTED_LINES: Record<string, number> = { pagerduty: 6 };
+  const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
+  const specs = LIST ? Object.entries(JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>) : [];
+  for (const [id, file] of specs) {
+    it(`${id}: the text v1 printed, but for listed lines`, async () => {
+      const ours = (await inspect([file])).split("\n");
+      const theirs = v1Text(file).split("\n");
+      expect(ours.length).toBe(theirs.length);
+      const changed = ours.filter((line, index) => line !== theirs[index]);
+      expect(changed.length).toBe(EXPECTED_LINES[id] ?? 0);
+      for (const line of changed) expect(line).toMatch(/^\| [^|]+ \| [^|]+ \| get \| GET \|/);
+    }, 120_000);
+  }
 });

@@ -4,8 +4,10 @@
 // webhooks included. A difference that is not an intended delta fails. The count of each intended delta per
 // spec is committed in test/fixtures/graph-deltas/<spec>.json, and a count that moves fails until that
 // file changes in the same commit with the reason. LOCKSTEP_UPDATE_GRAPH_DELTAS=1 rewrites the files.
+// The view the product builds (with the document, so the loss pass of src/graph/legacy-loss.ts runs) must
+// also list v1's omitted and degraded rows exactly, with no allowlist: inspect and the README print them.
 import { describe, expect, it } from "vitest";
-import { compareSpec, fixtureSpecs, isQuiet, measuredDeltas, pathText, readExpectedDeltas, writeExpectedDeltas } from "./support/graph-diff.js";
+import { compareSpec, fixtureSpecs, isQuiet, measuredDeltas, pathText, productListMismatches, readExpectedDeltas, writeExpectedDeltas } from "./support/graph-diff.js";
 import { deltaCounts } from "./support/parse-v1/deltas.js";
 
 const UPDATE = process.env.LOCKSTEP_UPDATE_GRAPH_DELTAS === "1";
@@ -28,6 +30,10 @@ describe("graph differential against v1", () => {
       const expected = readExpectedDeltas(id);
       if (expected) expect(measured).toEqual(expected);
       else expect(isQuiet(measured), `${id} has deltas and no committed counts`).toBe(true);
+    });
+
+    it(`${id}: the product legacy view lists v1's omitted and degraded rows, in v1's order`, () => {
+      expect(productListMismatches(compareSpec(file))).toEqual([]);
     });
   }
 });
