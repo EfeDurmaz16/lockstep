@@ -227,6 +227,15 @@ describe("lockstep org", () => {
     expect((await org(["not a name"])).code).toBe(2);
   });
 
+  it("refuses --depth artifacts without --probe, before any request, because it would read nothing more", async () => {
+    const before = requestsSoFar();
+    const run = await org(["acme", "--json", "--depth", "artifacts"]);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain("--depth artifacts clones SDKs only to read GET routes for the probe; it does nothing without --probe");
+    expect(run.out).toBe("");
+    expect(requestsSoFar()).toBe(before);
+  });
+
   it("is a registered command: the built CLI's org --help lists every ORG_FLAGS flag and exits 0", () => {
     const help = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "org", "--help"], { encoding: "utf8", env: { PATH: process.env.PATH } });
     expect(help.status).toBe(0);

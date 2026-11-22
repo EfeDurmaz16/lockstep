@@ -9,7 +9,7 @@ import type { CommandContext, FlagSpec } from "./registry.js";
 
 export const ORG_FLAGS: readonly FlagSpec[] = [
   { name: "--also", kind: "value", summary: "another GitHub login of the same company (repeatable)" },
-  { name: "--depth", kind: "value", summary: "facts (default, no clone) or artifacts (clones SDKs for the probe's routes)" },
+  { name: "--depth", kind: "value", summary: "facts (default, no full clone) or artifacts (with --probe: clones SDKs to read the probe's routes)" },
   { name: "--out", kind: "value", summary: "write facts.json, facts.html and inventory.json to this folder" },
   { name: "--json", kind: "boolean", summary: "print the lockstep.org-facts/v1 JSON on stdout" },
   { name: "--probe", kind: "boolean", summary: "send the GET-only deprecation probe (25 requests, one a second, no credentials)" },
@@ -133,6 +133,8 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
   try {
     flags = parseFlags(argv);
     if (!flags.input) throw new UsageError("lockstep org needs an input");
+    // artifacts clones SDKs only to read the GET routes the probe may send; without --probe it would read nothing more.
+    if (flags.depth === "artifacts" && !flags.probe) throw new UsageError("--depth artifacts clones SDKs only to read GET routes for the probe; it does nothing without --probe");
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     io.err(`${error.message}\n${USAGE}\n`);
@@ -234,7 +236,8 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
         io.err(`lockstep org: --docs ${docsSource} gave no routes: ${error instanceof Error ? error.message : String(error)}\n`);
       }
     }
-    const sdkRead = flags.depth === "artifacts" ? await probe.sdkReadProbeRoutes(inventory, runtime).catch((error: unknown) => {
+    // The SDK clones count in the run's limits, so an artifacts run states every clone it made.
+    const sdkRead = flags.depth === "artifacts" ? await probe.sdkReadProbeRoutes(inventory, runtime, { meter: inventory.limits }).catch((error: unknown) => {
       io.err(`lockstep org: reading SDK routes for the probe stopped: ${error instanceof Error ? error.message : String(error)}\n`);
       return [];
     }) : [];

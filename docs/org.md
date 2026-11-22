@@ -105,7 +105,8 @@ Each surface gets a release state: released with no code commit since, unrelease
 - Redirects are followed only inside the same origin, and only the base URL's host is reached.
 - It stops at the first 429 or block page, and at the first request that fails.
 - The user agent is `lockstep/<version> (facts probe; GET only)`. `--probe-contact <address>` adds a contact address.
-- Routes come from, in order: a spec in the org, the SDKs' answer keys, `--docs <url|folder>`, and with `--depth artifacts` the GET routes read from SDK source on a clone. Routes with no path parameter go first, then routes with one, filled with `1`.
+- Routes come from, in order: a spec in the org, the SDKs' answer keys, `--docs <url|folder>`, and with `--depth artifacts` the GET routes read from SDK source on a clone (at most 3 SDKs of a family with no spec and no answer key that lists operations; each clone counts in the run's `clones`). Routes with no path parameter go first, then routes with one, filled with `1`.
+- `--depth artifacts` does nothing else, so `lockstep org` refuses it without `--probe` (exit 2).
 - The base URL is `--api-base-url`, else the first server of a spec in the org, else an `https://api.<domain>` origin that the READMEs of at least two surfaces name. When there is none, the report says so and nothing is sent.
 
 Only a deprecation answer becomes a fact. A 401, 403 or 404 is kept in the JSON and not shown.

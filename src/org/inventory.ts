@@ -32,7 +32,11 @@ import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type ClassE
 export interface OrgRunOptions {
   /** Extra logins. */
   also?: string[];
-  /** artifacts: shallow clones for the probe's SDK reading. The facts tier makes no clone. */
+  /**
+   * artifacts: full clones of SDKs for the probe's routes (the command refuses it without --probe). Neither tier
+   * clones a repository in full for the inventory; a tree GitHub's REST API does not give whole (no token, no
+   * budget left, or truncated) is listed through a blobless partial clone.
+   */
   depth: "facts" | "artifacts";
   budget?: Partial<DiscoveryBudget>;
   githubCredential?: string;

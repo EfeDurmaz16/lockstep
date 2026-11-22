@@ -249,7 +249,10 @@ describe("org probe routes from docs and from SDK source", () => {
   it("reads the GET routes of SDK source on a clone (--depth artifacts), each linked to the line that calls it", async () => {
     const at = (repo: BareRepo, name: string, dir = ""): OrgSurface => surface(`acme/${name}${dir ? `#${dir}` : ""}`, { repo: { host: "github.com", owner: "acme", name, sha: repo.shas[0]!, defaultBranch: "main" }, dir });
     const inventory = inventoryOf([at(node, "acme-node"), at(mono, "acme-sdks", "packages/node")]);
-    const routes = await sdkReadProbeRoutes(inventory, routesCtx);
+    // Each SDK clone counts on the run's limits, as a partial clone does.
+    const meter = { gitFetches: 3, clones: 1 };
+    const routes = await sdkReadProbeRoutes(inventory, routesCtx, { meter });
+    expect(meter).toEqual({ gitFetches: 5, clones: 3 });
     const blob = (name: string, file: string, line: number) => `https://github.com/acme/${name}/blob/${name === "acme-node" ? node.shas[0] : mono.shas[0]}/${file}#L${line}`;
     expect(routes.filter((row) => row.calledBy[0] === "acme/acme-node")).toEqual([
       { operationKey: "GET /form/{formId}", path: "/form/{formId}", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/form.ts", 9) },
@@ -272,7 +275,9 @@ describe("org probe routes from docs and from SDK source", () => {
     const archived = surface("acme/acme-node", { archived: true, repo: { host: "github.com", owner: "acme", name: "acme-node", sha: node.shas[0]!, defaultBranch: "main" } });
     expect(await sdkReadProbeRoutes(inventoryOf([archived]), routesCtx)).toEqual([]);
     const specced = inventoryOf([surface("acme/acme-node", { repo: { host: "github.com", owner: "acme", name: "acme-node", sha: node.shas[0]!, defaultBranch: "main" } })], [{ path: "openapi.yaml" }]);
-    expect(await sdkReadProbeRoutes(specced, routesCtx)).toEqual([]);
+    const meter = { gitFetches: 0, clones: 0 };
+    expect(await sdkReadProbeRoutes(specced, routesCtx, { meter })).toEqual([]);
+    expect(meter).toEqual({ gitFetches: 0, clones: 0 });
     expect(git.uploadPacks()).toBe(before);
   });
 

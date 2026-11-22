@@ -16,7 +16,7 @@ import type { FetchLike } from "../routes/registry.js";
 import { NetRefused, type PolicyFetch, type RuntimeContext } from "../runtime/index.js";
 import { isHttpsLink } from "./facts.js";
 import { cloneUrl, repoLink } from "./repo-view.js";
-import { recordOf, type OrgInventory, type OrgSurface, type ProbeBudget, type ProbeObservation, type ProbeResult, type ProbeRoute } from "./types.js";
+import { recordOf, type OrgInventory, type OrgSurface, type ProbeBudget, type ProbeObservation, type ProbeResult, type ProbeRoute, type RunMeter } from "./types.js";
 
 export type { ProbeBudget, ProbeObservation, ProbeResult, ProbeRoute } from "./types.js";
 
@@ -306,9 +306,9 @@ export async function docsProbeRoutes(source: string, ctx: RuntimeContext): Prom
 /**
  * For families with no spec and no answer key that lists operations: the GET routes read from SDK source
  * (extractRoutes, called as a library) on a clone made by the workspace. Needs --depth artifacts. At most
- * `maxRepos` surfaces are cloned.
+ * `maxRepos` surfaces are cloned; each clone is counted on `meter` (the run's limits), as a partial clone is.
  */
-export async function sdkReadProbeRoutes(inventory: OrgInventory, ctx: RuntimeContext, options: { maxRepos?: number } = {}): Promise<ProbeRoute[]> {
+export async function sdkReadProbeRoutes(inventory: OrgInventory, ctx: RuntimeContext, options: { maxRepos?: number; meter?: Pick<RunMeter, "gitFetches" | "clones"> } = {}): Promise<ProbeRoute[]> {
   const picked: OrgSurface[] = [];
   for (const family of inventory.apis) {
     if (family.specs.length || family.surfaces.some((surface) => surface.manifests.some((manifest) => manifest.operations?.length))) continue;
@@ -316,6 +316,10 @@ export async function sdkReadProbeRoutes(inventory: OrgInventory, ctx: RuntimeCo
   }
   const routes: ProbeRoute[] = [];
   for (const surface of picked.slice(0, options.maxRepos ?? 3)) {
+    if (options.meter) {
+      options.meter.gitFetches += 1;
+      options.meter.clones += 1;
+    }
     const checkout = await ctx.workspace.clone(cloneUrl(ctx, surface.repo), surface.repo.sha);
     const extraction = extractRoutes(surface.dir ? join(checkout.dir, surface.dir) : checkout.dir, { label: surface.id });
     for (const operation of extraction.operations) {
