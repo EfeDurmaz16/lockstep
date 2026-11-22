@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { asVerb } from "../match/route.js";
 import { proveAbsence } from "../read/claims/absence.js";
 import { REFERENCE_COVERAGE_MIN, referenceCovers } from "../read/claims/claim.js";
-import { readSdkIsolated, type ReadResult } from "../read/index.js";
-import { answerKeysOf, generatorOf, type AnswerKey } from "../read/inputs.js";
+import type { ReadResult } from "../read/index.js";
+import { readSdkIsolated } from "../read/isolate.js";
+import type { AnswerKey } from "../read/inputs.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
 import { isJudged, type SdkModel } from "../read/model.js";
 import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenceFromSpec, referenceOperations, type ReferenceModel } from "../read/reference.js";
@@ -100,7 +101,9 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       extraction.label = model.label = /^github:[^/]+\/([^#]+)/.exec(source)?.[1] ?? extraction.label;
     }
     // The model keeps an answer key's counts; an absence proof needs its rows.
-    const answerKeys = model.answerKey ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
+    // Loaded here, not at the top: the worker reads the source, and the main thread needs these only for a key.
+    const { answerKeysOf, generatorOf } = model.answerKey ? await import("../read/inputs.js") : { answerKeysOf: undefined, generatorOf: undefined };
+    const answerKeys = answerKeysOf && generatorOf ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
     const result: SourceRead = { read, extraction, answerKeys };
     if (!inspect) return result;
     return { ...result, inspected: await inspect(resolved.root, result) };

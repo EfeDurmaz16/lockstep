@@ -42,7 +42,11 @@
 //   lists the files `export *` reaches; `lazy` maps a getter export that requires a module to its file.
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import ts from "typescript";
+import { createRequire } from "node:module";
+import type * as TS from "typescript";
+// The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
+// scanner over all of it first, about 70 ms of every read worker's start.
+const ts: typeof TS = createRequire(import.meta.url)("typescript");
 import type { LanguageId } from "../../lang.js";
 import type { Arg, CallGuard, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
 import type { SourceFile } from "../files.js";
@@ -60,7 +64,7 @@ const MAX_ERRORS_PER_FILE = 20;
 const UNKNOWN_TEXT = 80;
 
 type Call = Extract<Expr, { k: "call" | "new" }>;
-type FnNode = ts.FunctionDeclaration | ts.MethodDeclaration | ts.ConstructorDeclaration | ts.GetAccessorDeclaration | ts.SetAccessorDeclaration | ts.ArrowFunction | ts.FunctionExpression;
+type FnNode = TS.FunctionDeclaration | TS.MethodDeclaration | TS.ConstructorDeclaration | TS.GetAccessorDeclaration | TS.SetAccessorDeclaration | TS.ArrowFunction | TS.FunctionExpression;
 
 interface Arm {
   id: number;
@@ -92,7 +96,7 @@ interface Work {
 
 interface FileState {
   rel: string;
-  sf: ts.SourceFile;
+  sf: TS.SourceFile;
   /** Local name to the id it declares: a class, function, enum, or constant key. */
   decls: Map<string, string>;
   importsByLocal: Map<string, ImportIR>;
@@ -139,7 +143,7 @@ interface Hint {
   role?: "module" | "method";
 }
 
-function scriptKind(rel: string): ts.ScriptKind {
+function scriptKind(rel: string): TS.ScriptKind {
   if (rel.endsWith(".tsx")) return ts.ScriptKind.TSX;
   if (rel.endsWith(".jsx")) return ts.ScriptKind.JSX;
   return /\.[cm]?ts$/.test(rel) ? ts.ScriptKind.TS : ts.ScriptKind.JS;
@@ -149,19 +153,19 @@ function isTsFile(rel: string): boolean {
   return !/\.d\.[cm]?ts$/.test(rel) && TS_EXTENSIONS.some((extension) => rel.endsWith(extension));
 }
 
-function lineOf(f: FileState, node: ts.Node): number {
+function lineOf(f: FileState, node: TS.Node): number {
   return f.sf.getLineAndCharacterOfPosition(node.getStart(f.sf)).line + 1;
 }
 
-function refOf(f: FileState, node: ts.Node): SourceRef {
+function refOf(f: FileState, node: TS.Node): SourceRef {
   return { file: f.rel, line: lineOf(f, node) };
 }
 
-function textOf(f: FileState, node: ts.Node): string {
+function textOf(f: FileState, node: TS.Node): string {
   return clip(node.getText(f.sf).replace(/\s+/g, " "), UNKNOWN_TEXT);
 }
 
-function unknownOf(f: FileState, node: ts.Node, why?: string): Expr {
+function unknownOf(f: FileState, node: TS.Node, why?: string): Expr {
   return { k: "unknown", text: why ? `${why}: ${textOf(f, node)}` : textOf(f, node), at: refOf(f, node) };
 }
 
@@ -180,7 +184,7 @@ function uniqueId(p: Program, base: string): string {
 }
 
 /** Parentheses, casts, non-null assertions, await, `Page<T>` used as a value, and the compiled-import comma `(0, f)`. */
-function unwrap(node: ts.Expression): ts.Expression {
+function unwrap(node: TS.Expression): TS.Expression {
   let current = node;
   for (;;) {
     if (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current) || ts.isNonNullExpression(current) || ts.isTypeAssertionExpression(current) || ts.isAwaitExpression(current) || ts.isExpressionWithTypeArguments(current)) {
@@ -193,11 +197,11 @@ function unwrap(node: ts.Expression): ts.Expression {
   }
 }
 
-function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+function hasModifier(node: TS.Node, kind: TS.SyntaxKind): boolean {
   return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
 }
 
-function propName(name: ts.PropertyName | ts.BindingName | undefined): string | undefined {
+function propName(name: TS.PropertyName | TS.BindingName | undefined): string | undefined {
   if (!name) return undefined;
   if (ts.isIdentifier(name) || ts.isPrivateIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) return name.text;
   if (ts.isComputedPropertyName(name)) {
@@ -208,9 +212,9 @@ function propName(name: ts.PropertyName | ts.BindingName | undefined): string | 
 }
 
 /** Dotted name of an identifier chain: "Core.APIResource", "this._client", "emails_1.Emails". */
-function dottedName(node: ts.Expression): string | undefined {
+function dottedName(node: TS.Expression): string | undefined {
   const parts: string[] = [];
-  let current: ts.Expression = unwrap(node);
+  let current: TS.Expression = unwrap(node);
   for (;;) {
     if (ts.isIdentifier(current) || ts.isPrivateIdentifier(current)) {
       parts.push(current.text);
@@ -235,9 +239,9 @@ function dottedName(node: ts.Expression): string | undefined {
   return parts.reverse().join(".");
 }
 
-function entityName(name: ts.EntityName): string {
+function entityName(name: TS.EntityName): string {
   const parts: string[] = [];
-  let current: ts.EntityName = name;
+  let current: TS.EntityName = name;
   while (ts.isQualifiedName(current)) {
     parts.push(current.right.text);
     current = current.left;
@@ -247,7 +251,7 @@ function entityName(name: ts.EntityName): string {
 }
 
 /** A type annotation reduced to the name the call graph resolves: Foo<T> | undefined is "Foo". */
-function typeText(f: FileState, node: ts.TypeNode | undefined): string | undefined {
+function typeText(f: FileState, node: TS.TypeNode | undefined): string | undefined {
   if (!node) return undefined;
   if (ts.isTypeReferenceNode(node)) return entityName(node.typeName);
   if (ts.isUnionTypeNode(node)) {
@@ -259,19 +263,19 @@ function typeText(f: FileState, node: ts.TypeNode | undefined): string | undefin
   return textOf(f, node);
 }
 
-function isFnValue(node: ts.Expression | undefined): node is ts.ArrowFunction | ts.FunctionExpression {
+function isFnValue(node: TS.Expression | undefined): node is TS.ArrowFunction | TS.FunctionExpression {
   if (!node) return false;
   const inner = unwrap(node);
   return ts.isArrowFunction(inner) || ts.isFunctionExpression(inner);
 }
 
-function isRequireCall(node: ts.Expression): boolean {
+function isRequireCall(node: TS.Expression): boolean {
   const inner = unwrap(node);
   return ts.isCallExpression(inner) && ts.isIdentifier(inner.expression) && inner.expression.text === "require" && inner.arguments.length === 1 && ts.isStringLiteralLike(inner.arguments[0]!);
 }
 
 /** require("x"), __importDefault(require("x")), require("x").y: the specifier and the name read off it. */
-function requireOf(node: ts.Expression): { spec: string; imported: string } | undefined {
+function requireOf(node: TS.Expression): { spec: string; imported: string } | undefined {
   let inner = unwrap(node);
   let imported = "*";
   if (ts.isPropertyAccessExpression(inner) && isRequireCall(inner.expression)) {
@@ -280,7 +284,7 @@ function requireOf(node: ts.Expression): { spec: string; imported: string } | un
   }
   if (ts.isCallExpression(inner) && !isRequireCall(inner) && inner.arguments.length === 1 && /__import(Default|Star)$/.test(dottedName(inner.expression) ?? "")) inner = unwrap(inner.arguments[0]!);
   if (!ts.isCallExpression(inner) || !isRequireCall(inner)) return undefined;
-  return { spec: (inner.arguments[0] as ts.StringLiteralLike).text, imported };
+  return { spec: (inner.arguments[0] as TS.StringLiteralLike).text, imported };
 }
 
 const RESOLVE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -324,7 +328,7 @@ function addReexport(cx: Cx, exported: string, from: string, imported: string): 
 
 // ---- functions -------------------------------------------------------------------------------
 
-function newFn(cx: Cx, init: { name: string; owner?: string; qual: string; node: ts.Node; visibility: FnIR["visibility"]; isStatic?: boolean; isAsync?: boolean; isModule?: boolean }): FnState {
+function newFn(cx: Cx, init: { name: string; owner?: string; qual: string; node: TS.Node; visibility: FnIR["visibility"]; isStatic?: boolean; isAsync?: boolean; isModule?: boolean }): FnState {
   const end = cx.f.sf.getLineAndCharacterOfPosition(init.node.getEnd()).line + 1;
   const ir: FnIR = {
     id: uniqueId(cx.p, `${cx.f.rel}#${init.qual}`),
@@ -351,7 +355,7 @@ function moduleFn(cx: Cx): FnState {
   return cx.f.moduleFn;
 }
 
-function annotationsOf(cx: Cx, node: ts.Node): FnIR["annotations"] {
+function annotationsOf(cx: Cx, node: TS.Node): FnIR["annotations"] {
   if (!ts.canHaveDecorators(node)) return [];
   const out: FnIR["annotations"] = [];
   const bare: Cx = { ...cx, fn: undefined };
@@ -365,7 +369,7 @@ function annotationsOf(cx: Cx, node: ts.Node): FnIR["annotations"] {
 }
 
 /** A function value (arrow, function expression, object method) becomes its own FnIR. */
-function lambdaOf(cx: Cx, node: ts.ArrowFunction | ts.FunctionExpression | ts.MethodDeclaration | ts.GetAccessorDeclaration | ts.SetAccessorDeclaration, hint: Hint = {}): Expr {
+function lambdaOf(cx: Cx, node: TS.ArrowFunction | TS.FunctionExpression | TS.MethodDeclaration | TS.GetAccessorDeclaration | TS.SetAccessorDeclaration, hint: Hint = {}): Expr {
   const own = ts.isFunctionExpression(node) && node.name ? node.name.text : undefined;
   const name = hint.name ?? own ?? `<lambda@${lineOf(cx.f, node)}>`;
   const parent = cx.fn && !cx.fn.isModule ? cx.fn : undefined;
@@ -381,9 +385,9 @@ function lambdaOf(cx: Cx, node: ts.ArrowFunction | ts.FunctionExpression | ts.Me
 }
 
 /** Names assigned anywhere in the body, nested functions left out. Iterative. */
-function assignedNames(body: ts.Node): Set<string> {
+function assignedNames(body: TS.Node): Set<string> {
   const out = new Set<string>();
-  const stack: ts.Node[] = [body];
+  const stack: TS.Node[] = [body];
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (node !== body && (ts.isFunctionLike(node) || ts.isClassLike(node))) continue;
@@ -397,7 +401,7 @@ function assignedNames(body: ts.Node): Set<string> {
 }
 
 /** return __awaiter(this, void 0, void 0, function* () { ... }): the generator's statements. */
-function awaiterBody(statements: readonly ts.Statement[]): readonly ts.Statement[] | undefined {
+function awaiterBody(statements: readonly TS.Statement[]): readonly TS.Statement[] | undefined {
   if (statements.length !== 1) return undefined;
   const only = statements[0]!;
   if (!ts.isReturnStatement(only) || !only.expression) return undefined;
@@ -413,8 +417,8 @@ function lowerBody(cx: Cx, item: Work): void {
   const body = node.body;
   fn.reassigned = body ? assignedNames(body) : new Set();
   let index = 0;
-  const bound: Array<{ pattern: ts.BindingPattern; index: number; name: string }> = [];
-  const initializers: Array<{ param: ParamIR; init: ts.Expression }> = [];
+  const bound: Array<{ pattern: TS.BindingPattern; index: number; name: string }> = [];
+  const initializers: Array<{ param: ParamIR; init: TS.Expression }> = [];
   for (const parameter of node.parameters) {
     if (ts.isIdentifier(parameter.name) && parameter.name.text === "this") continue;
     const name = ts.isIdentifier(parameter.name) ? parameter.name.text : `$${index}`;
@@ -463,19 +467,19 @@ function targetExpr(fn: FnState | undefined, target: string, at: SourceRef): Exp
   return expr;
 }
 
-function destructure(cx: Cx, pattern: ts.BindingPattern | ts.ObjectLiteralExpression | ts.ArrayLiteralExpression, source: Expr, depth: number, declaration: boolean): void {
+function destructure(cx: Cx, pattern: TS.BindingPattern | TS.ObjectLiteralExpression | TS.ArrayLiteralExpression, source: Expr, depth: number, declaration: boolean): void {
   const at = refOf(cx.f, pattern);
   if (depth > 16) return;
-  const bind = (name: ts.Node, value: Expr): void => {
+  const bind = (name: TS.Node, value: Expr): void => {
     if (ts.isIdentifier(name)) recordAssign(cx, name.text, value, refOf(cx.f, name), false, declaration);
     else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name) || ts.isObjectLiteralExpression(name) || ts.isArrayLiteralExpression(name)) destructure(cx, name, value, depth + 1, declaration);
     else {
-      const target = dottedName(name as ts.Expression);
+      const target = dottedName(name as TS.Expression);
       if (target) recordAssign(cx, target, value, refOf(cx.f, name), false, declaration);
     }
   };
   // A destructuring default applies when the value is undefined: nullish.
-  const withDefault = (value: Expr, init: ts.Expression | undefined): Expr => (init ? { k: "cond", branches: [value, lowerExpr(cx, init, depth + 1)], short: "nullish" } : value);
+  const withDefault = (value: Expr, init: TS.Expression | undefined): Expr => (init ? { k: "cond", branches: [value, lowerExpr(cx, init, depth + 1)], short: "nullish" } : value);
   if (ts.isObjectBindingPattern(pattern)) {
     for (const element of pattern.elements) {
       if (element.dotDotDotToken) {
@@ -511,8 +515,8 @@ function destructure(cx: Cx, pattern: ts.BindingPattern | ts.ObjectLiteralExpres
   }
 }
 
-function mentions(node: ts.Node, name: string): boolean {
-  const stack: ts.Node[] = [node];
+function mentions(node: TS.Node, name: string): boolean {
+  const stack: TS.Node[] = [node];
   while (stack.length > 0) {
     const current = stack.pop()!;
     if (ts.isIdentifier(current) && current.text === name) return true;
@@ -523,7 +527,7 @@ function mentions(node: ts.Node, name: string): boolean {
   return false;
 }
 
-function lowerAssignment(cx: Cx, node: ts.BinaryExpression, depth: number): Expr {
+function lowerAssignment(cx: Cx, node: TS.BinaryExpression, depth: number): Expr {
   const op = node.operatorToken.kind;
   const left = unwrap(node.left);
   const at = refOf(cx.f, node);
@@ -539,14 +543,14 @@ function lowerAssignment(cx: Cx, node: ts.BinaryExpression, depth: number): Expr
   if (proto && op === ts.SyntaxKind.EqualsToken) {
     const owner = proto[1]!;
     if (!cx.f.protoMethods.has(owner)) cx.f.protoMethods.set(owner, []);
-    if (proto[2] && isFnValue(right)) return lambdaOf(cx, right as ts.ArrowFunction | ts.FunctionExpression, { name: proto[2], owner, role: "method" });
+    if (proto[2] && isFnValue(right)) return lambdaOf(cx, right as TS.ArrowFunction | TS.FunctionExpression, { name: proto[2], owner, role: "method" });
     if (!proto[2] && ts.isObjectLiteralExpression(right)) return lowerObject(cx, right, depth + 1, { owner, role: "method" });
   }
   const leaf = target?.split(".").pop();
   const owner = target && leaf && target !== leaf ? target.slice(0, target.length - leaf.length - 1) : undefined;
   const nested = cx.fn !== undefined && !cx.fn.isModule;
   const hint: Hint | undefined = leaf && isFnValue(right) ? (nested ? { name: leaf } : owner === undefined ? { name: leaf, role: "module" } : { name: leaf, owner, role: "method" }) : undefined;
-  const value = hint ? lambdaOf(cx, right as ts.ArrowFunction | ts.FunctionExpression, hint) : lowerExpr(cx, node.right, depth + 1);
+  const value = hint ? lambdaOf(cx, right as TS.ArrowFunction | TS.FunctionExpression, hint) : lowerExpr(cx, node.right, depth + 1);
   if (!target) {
     // result[fields[key]] = config[key]: a key computed at run time. Recorded as `result[]`, so the object is
     // known to hold keys the reader cannot name instead of looking empty.
@@ -585,7 +589,7 @@ function lowerAssignment(cx: Cx, node: ts.BinaryExpression, depth: number): Expr
 }
 
 /** module.exports = X, exports.X = Y, module.exports.X = Y. True when the assignment was an export. */
-function commonJsExport(cx: Cx, target: string, right: ts.Expression): boolean {
+function commonJsExport(cx: Cx, target: string, right: TS.Expression): boolean {
   const f = cx.f;
   if (target === "module.exports") {
     if (ts.isObjectLiteralExpression(right)) {
@@ -593,7 +597,7 @@ function commonJsExport(cx: Cx, target: string, right: ts.Expression): boolean {
         if (ts.isShorthandPropertyAssignment(property)) f.exportsLocal.set(property.name.text, property.name.text);
         else if (ts.isPropertyAssignment(property) && ts.isIdentifier(unwrap(property.initializer))) {
           const key = propName(property.name);
-          if (key !== undefined) f.exportsLocal.set(key, (unwrap(property.initializer) as ts.Identifier).text);
+          if (key !== undefined) f.exportsLocal.set(key, (unwrap(property.initializer) as TS.Identifier).text);
         }
       }
     }
@@ -607,7 +611,7 @@ function commonJsExport(cx: Cx, target: string, right: ts.Expression): boolean {
   return true;
 }
 
-function exportValue(cx: Cx, name: string, value: ts.Expression): void {
+function exportValue(cx: Cx, name: string, value: TS.Expression): void {
   const f = cx.f;
   if (ts.isIdentifier(value)) {
     f.exportsLocal.set(name, value.text);
@@ -628,7 +632,7 @@ function exportValue(cx: Cx, name: string, value: ts.Expression): void {
     return;
   }
   if (isFnValue(value)) {
-    lambdaOf(cx, value as ts.ArrowFunction | ts.FunctionExpression, { name, role: "module" });
+    lambdaOf(cx, value as TS.ArrowFunction | TS.FunctionExpression, { name, role: "module" });
     f.exportsLocal.set(name, name);
     return;
   }
@@ -642,11 +646,11 @@ function exportValue(cx: Cx, name: string, value: ts.Expression): void {
 
 // ---- expressions -----------------------------------------------------------------------------
 
-function lowerArgs(cx: Cx, args: readonly ts.Expression[] | undefined, depth: number): Arg[] {
+function lowerArgs(cx: Cx, args: readonly TS.Expression[] | undefined, depth: number): Arg[] {
   return (args ?? []).map((arg): Arg => (ts.isSpreadElement(arg) ? { value: lowerExpr(cx, arg.expression, depth + 1), spread: true } : { value: lowerExpr(cx, arg, depth + 1) }));
 }
 
-function lowerObject(cx: Cx, node: ts.ObjectLiteralExpression, depth: number, hint?: Hint): Expr {
+function lowerObject(cx: Cx, node: TS.ObjectLiteralExpression, depth: number, hint?: Hint): Expr {
   const entries: Array<{ key: string; value: Expr }> = [];
   const spreads: Expr[] = [];
   for (const property of node.properties) {
@@ -658,13 +662,13 @@ function lowerObject(cx: Cx, node: ts.ObjectLiteralExpression, depth: number, hi
     if (key === undefined) continue;
     const member: Hint = { name: key, ...(hint?.owner !== undefined ? { owner: hint.owner, role: hint.role ?? "method" } : {}) };
     if (ts.isShorthandPropertyAssignment(property)) entries.push({ key, value: identifier(cx, property.name) });
-    else if (ts.isPropertyAssignment(property)) entries.push({ key, value: isFnValue(property.initializer) ? lambdaOf(cx, unwrap(property.initializer) as ts.ArrowFunction | ts.FunctionExpression, member) : lowerExpr(cx, property.initializer, depth + 1) });
+    else if (ts.isPropertyAssignment(property)) entries.push({ key, value: isFnValue(property.initializer) ? lambdaOf(cx, unwrap(property.initializer) as TS.ArrowFunction | TS.FunctionExpression, member) : lowerExpr(cx, property.initializer, depth + 1) });
     else if (ts.isMethodDeclaration(property) || ts.isGetAccessorDeclaration(property) || ts.isSetAccessorDeclaration(property)) entries.push({ key, value: lambdaOf(cx, property, member) });
   }
   return { k: "obj", entries, spreads };
 }
 
-function identifier(cx: Cx, node: ts.Identifier): Expr {
+function identifier(cx: Cx, node: TS.Identifier): Expr {
   if (node.text === "undefined") return { k: "null" };
   const fn = cx.fn;
   const index = fn?.params.get(node.text);
@@ -673,9 +677,9 @@ function identifier(cx: Cx, node: ts.Identifier): Expr {
 }
 
 /** Operands of a left- or right-nested chain of one operator, in source order. Iterative. */
-function chain(node: ts.BinaryExpression, kinds: readonly ts.SyntaxKind[]): ts.Expression[] {
-  const out: ts.Expression[] = [];
-  const stack: ts.Expression[] = [node];
+function chain(node: TS.BinaryExpression, kinds: readonly TS.SyntaxKind[]): TS.Expression[] {
+  const out: TS.Expression[] = [];
+  const stack: TS.Expression[] = [node];
   while (stack.length > 0) {
     const current = stack.pop()!;
     if (ts.isBinaryExpression(current) && kinds.includes(current.operatorToken.kind)) {
@@ -701,7 +705,7 @@ function concatOf(parts: Expr[], at: SourceRef): Expr {
   return merged.length === 1 ? merged[0]! : { k: "concat", parts: merged };
 }
 
-function templateOf(cx: Cx, node: ts.TemplateLiteral, depth: number): Expr {
+function templateOf(cx: Cx, node: TS.TemplateLiteral, depth: number): Expr {
   const at = refOf(cx.f, node);
   if (ts.isNoSubstitutionTemplateLiteral(node)) return { k: "lit", v: node.text, at };
   const parts: Expr[] = [{ k: "lit", v: node.head.text, at }];
@@ -717,13 +721,13 @@ function recordCall(cx: Cx, call: Call): Call {
 }
 
 /** A name or a chain of names (`method`, `options.method`): lowering it records no call. */
-function isNameChain(node: ts.Expression): boolean {
+function isNameChain(node: TS.Expression): boolean {
   if (ts.isIdentifier(node)) return true;
   return ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name) && (isNameChain(node.expression) || node.expression.kind === ts.SyntaxKind.ThisKeyword);
 }
 
 /** The guards of a condition: `x === "A"`, `x !== "A"`, `a && b`, parentheses (facts.ts CallGuard). */
-function guardsOfCondition(cx: Cx, node: ts.Expression): CallGuard[] | undefined {
+function guardsOfCondition(cx: Cx, node: TS.Expression): CallGuard[] | undefined {
   if (ts.isParenthesizedExpression(node)) return guardsOfCondition(cx, node.expression);
   if (!ts.isBinaryExpression(node)) return undefined;
   const op = node.operatorToken.kind;
@@ -733,14 +737,14 @@ function guardsOfCondition(cx: Cx, node: ts.Expression): CallGuard[] | undefined
   }
   const negate = op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken;
   if (!negate && op !== ts.SyntaxKind.EqualsEqualsEqualsToken && op !== ts.SyntaxKind.EqualsEqualsToken) return undefined;
-  const literal = (side: ts.Expression): side is ts.StringLiteral | ts.NoSubstitutionTemplateLiteral => ts.isStringLiteral(side) || ts.isNoSubstitutionTemplateLiteral(side);
+  const literal = (side: TS.Expression): side is TS.StringLiteral | TS.NoSubstitutionTemplateLiteral => ts.isStringLiteral(side) || ts.isNoSubstitutionTemplateLiteral(side);
   const [subject, value] = literal(node.right) ? [node.left, node.right] : literal(node.left) ? [node.right, node.left] : [undefined, undefined];
   if (!subject || !value || !isNameChain(subject)) return undefined;
   return [{ test: lowerExpr(cx, subject, 0), eq: [value.text], ...(negate ? { negate: true } : {}) }];
 }
 
 /** Guards per arm of an if/else-if chain: its own, and the negation of each earlier single comparison. */
-function ifArmGuards(cx: Cx, conditions: ReadonlyArray<ts.Expression | undefined>): CallGuard[][] {
+function ifArmGuards(cx: Cx, conditions: ReadonlyArray<TS.Expression | undefined>): CallGuard[][] {
   const earlier: CallGuard[] = [];
   return conditions.map((condition) => {
     const own = condition ? guardsOfCondition(cx, condition) : undefined;
@@ -751,7 +755,7 @@ function ifArmGuards(cx: Cx, conditions: ReadonlyArray<ts.Expression | undefined
 }
 
 /** Calls the module code makes to declare exports: defineProperty getters and __exportStar. */
-function moduleCall(cx: Cx, node: ts.CallExpression): boolean {
+function moduleCall(cx: Cx, node: TS.CallExpression): boolean {
   const callee = dottedName(node.expression) ?? "";
   const [first, second, third] = node.arguments;
   if (/(^|\.)__exportStar$|(^|\.)__export$/.test(callee) && first) {
@@ -763,9 +767,9 @@ function moduleCall(cx: Cx, node: ts.CallExpression): boolean {
     }
     return Boolean(required);
   }
-  if (callee === "Object.defineProperty" && first && ts.isIdentifier(unwrap(first)) && (unwrap(first) as ts.Identifier).text === "exports" && second && ts.isStringLiteralLike(second) && third && ts.isObjectLiteralExpression(unwrap(third))) {
+  if (callee === "Object.defineProperty" && first && ts.isIdentifier(unwrap(first)) && (unwrap(first) as TS.Identifier).text === "exports" && second && ts.isStringLiteralLike(second) && third && ts.isObjectLiteralExpression(unwrap(third))) {
     if (second.text === "__esModule") return true;
-    const getter = (unwrap(third) as ts.ObjectLiteralExpression).properties.find((property) => propName(property.name) === "get");
+    const getter = (unwrap(third) as TS.ObjectLiteralExpression).properties.find((property) => propName(property.name) === "get");
     const fnNode = getter && ts.isPropertyAssignment(getter) ? unwrap(getter.initializer) : getter;
     const ret = fnNode && (ts.isFunctionExpression(fnNode) || ts.isMethodDeclaration(fnNode) || ts.isArrowFunction(fnNode)) ? returned(fnNode) : undefined;
     if (!ret) return false;
@@ -796,7 +800,7 @@ function moduleCall(cx: Cx, node: ts.CallExpression): boolean {
   return false;
 }
 
-function returned(node: ts.FunctionExpression | ts.MethodDeclaration | ts.ArrowFunction): ts.Expression | undefined {
+function returned(node: TS.FunctionExpression | TS.MethodDeclaration | TS.ArrowFunction): TS.Expression | undefined {
   const body = node.body;
   if (!body) return undefined;
   if (!ts.isBlock(body)) return body;
@@ -804,7 +808,7 @@ function returned(node: ts.FunctionExpression | ts.MethodDeclaration | ts.ArrowF
   return statement?.expression;
 }
 
-function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Expr {
+function lowerExpr(cx: Cx, input: TS.Expression, depth: number, hint?: Hint): Expr {
   const f = cx.f;
   const node = unwrap(input);
   if (depth > MAX_EXPR_DEPTH) return unknownOf(f, node, "depth");
@@ -840,8 +844,8 @@ function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Ex
     const callee = node.expression.kind === ts.SyntaxKind.ImportKeyword ? ({ k: "var", name: "import", at: refOf(f, node) } as Expr) : lowerExpr(cx, node.expression, depth + 1);
     const args = lowerArgs(cx, node.arguments, depth);
     const call = recordCall(cx, { k: "call", callee, args, at: refOf(f, node) });
-    if (ts.isPropertyAccessExpression(unwrap(node.expression)) && (unwrap(node.expression) as ts.PropertyAccessExpression).name.text === "push") {
-      const target = dottedName((unwrap(node.expression) as ts.PropertyAccessExpression).expression);
+    if (ts.isPropertyAccessExpression(unwrap(node.expression)) && (unwrap(node.expression) as TS.PropertyAccessExpression).name.text === "push") {
+      const target = dottedName((unwrap(node.expression) as TS.PropertyAccessExpression).expression);
       if (target) for (const arg of args) recordAssign(cx, target, arg.value, call.at, true, false);
     }
     return call;
@@ -903,7 +907,7 @@ function lowerExpr(cx: Cx, input: ts.Expression, depth: number, hint?: Hint): Ex
 
 // ---- statements ------------------------------------------------------------------------------
 
-function lowerDeclaration(cx: Cx, declaration: ts.VariableDeclaration, isModule: boolean, exported: boolean): void {
+function lowerDeclaration(cx: Cx, declaration: TS.VariableDeclaration, isModule: boolean, exported: boolean): void {
   const f = cx.f;
   const init = declaration.initializer;
   if (!init) return;
@@ -919,7 +923,7 @@ function lowerDeclaration(cx: Cx, declaration: ts.VariableDeclaration, isModule:
     }
     const inner = unwrap(init);
     if (isFnValue(inner)) {
-      const value = lambdaOf(cx, inner as ts.ArrowFunction | ts.FunctionExpression, isModule ? { name, role: "module" } : { name });
+      const value = lambdaOf(cx, inner as TS.ArrowFunction | TS.FunctionExpression, isModule ? { name, role: "module" } : { name });
       recordAssign(cx, name, value, at, false, true);
       return;
     }
@@ -960,14 +964,14 @@ function lowerDeclaration(cx: Cx, declaration: ts.VariableDeclaration, isModule:
 }
 
 /** var __awaiter = (this && this.__awaiter) || function () {...}: a helper tsc or tslib emits, not SDK code. */
-function isCompilerHelper(name: string, init: ts.Expression): boolean {
+function isCompilerHelper(name: string, init: TS.Expression): boolean {
   if (!/^__[A-Za-z]+$/.test(name)) return false;
   const inner = unwrap(init);
   return ts.isBinaryExpression(inner) && inner.operatorToken.kind === ts.SyntaxKind.BarBarToken;
 }
 
 /** A module-level object whose every value is a string or number literal reads like an enum. */
-function literalEnum(cx: Cx, name: string, node: ts.ObjectLiteralExpression): void {
+function literalEnum(cx: Cx, name: string, node: TS.ObjectLiteralExpression): void {
   const members: Record<string, string | number> = {};
   for (const property of node.properties) {
     if (!ts.isPropertyAssignment(property)) return;
@@ -982,7 +986,7 @@ function literalEnum(cx: Cx, name: string, node: ts.ObjectLiteralExpression): vo
   cx.p.enums.push({ id: uniqueId(cx.p, `${cx.f.rel}#${name}`), name, file: cx.f.rel, members });
 }
 
-function lowerEnum(cx: Cx, node: ts.EnumDeclaration): void {
+function lowerEnum(cx: Cx, node: TS.EnumDeclaration): void {
   const members: Record<string, string | number> = {};
   let next = 0;
   for (const member of node.members) {
@@ -1008,12 +1012,12 @@ function lowerEnum(cx: Cx, node: ts.EnumDeclaration): void {
  * earlier value as an alternative (`req = await hook(req)` in a loop over hooks). A loop join
  * (`path += "/" + s` over a list) stays a plain assignment: it already reads every element and the empty list.
  */
-function lowerLoopBody(cx: Cx, body: ts.Statement, end: ts.Node, depth: number): void {
+function lowerLoopBody(cx: Cx, body: TS.Statement, end: TS.Node, depth: number): void {
   lowerArms(cx, [statementsOf(body)], false, end, depth, true);
 }
 
 /** Arms of one conditional, each lowered under its own branch id, then the synthetic T = T assigns. */
-function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaustive: boolean, end: ts.Node, depth: number, loop = false, guards: ReadonlyArray<readonly CallGuard[]> = []): void {
+function lowerArms(cx: Cx, arms: ReadonlyArray<readonly TS.Statement[]>, exhaustive: boolean, end: TS.Node, depth: number, loop = false, guards: ReadonlyArray<readonly CallGuard[]> = []): void {
   const fn = cx.fn;
   if (!fn) return;
   const saved = { branch: fn.branch, arms: fn.arms, guards: fn.guards };
@@ -1051,11 +1055,11 @@ function lowerArms(cx: Cx, arms: ReadonlyArray<readonly ts.Statement[]>, exhaust
   }
 }
 
-function statementsOf(statement: ts.Statement): readonly ts.Statement[] {
+function statementsOf(statement: TS.Statement): readonly TS.Statement[] {
   return ts.isBlock(statement) ? statement.statements : [statement];
 }
 
-function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
+function lowerStatement(cx: Cx, statement: TS.Statement, depth: number): void {
   const f = cx.f;
   if (depth > MAX_STMT_DEPTH) {
     cx.p.errors.push({ file: f.rel, line: lineOf(f, statement), reason: `statements nested deeper than ${MAX_STMT_DEPTH} were not read` });
@@ -1073,9 +1077,9 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
   } else if (ts.isReturnStatement(statement)) {
     if (statement.expression) fn?.ir.returns.push(lowerExpr(cx, statement.expression, 0));
   } else if (ts.isIfStatement(statement)) {
-    const arms: Array<readonly ts.Statement[]> = [];
-    const conditions: Array<ts.Expression | undefined> = [];
-    let current: ts.IfStatement = statement;
+    const arms: Array<readonly TS.Statement[]> = [];
+    const conditions: Array<TS.Expression | undefined> = [];
+    let current: TS.IfStatement = statement;
     let exhaustive = false;
     for (;;) {
       lowerExpr(cx, current.expression, 0);
@@ -1102,7 +1106,7 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
     // clauses that fall into it. Guarded only when every label so far is a string and no arm falls through
     // into the next (each ends in return, break or throw); a default arm gets no guard.
     const subject = isNameChain(statement.expression) ? statement.expression : undefined;
-    const ends = (list: readonly ts.Statement[]): boolean => {
+    const ends = (list: readonly TS.Statement[]): boolean => {
       const last = list[list.length - 1];
       return last !== undefined && (ts.isReturnStatement(last) || ts.isBreakStatement(last) || ts.isThrowStatement(last));
     };
@@ -1170,7 +1174,7 @@ function lowerStatement(cx: Cx, statement: ts.Statement, depth: number): void {
   // Interfaces, type aliases, empty statements, break, continue and debugger hold no value.
 }
 
-function lowerFunctionDeclaration(cx: Cx, node: ts.FunctionDeclaration): void {
+function lowerFunctionDeclaration(cx: Cx, node: TS.FunctionDeclaration): void {
   if (!node.body) return;
   const parent = cx.fn && !cx.fn.isModule ? cx.fn : undefined;
   const isDefault = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
@@ -1196,7 +1200,7 @@ function lowerFunctionDeclaration(cx: Cx, node: ts.FunctionDeclaration): void {
   cx.f.work.push({ fn, node });
 }
 
-function lowerModuleStatement(cx: Cx, statement: ts.ImportDeclaration | ts.ExportDeclaration | ts.ExportAssignment | ts.ImportEqualsDeclaration): void {
+function lowerModuleStatement(cx: Cx, statement: TS.ImportDeclaration | TS.ExportDeclaration | TS.ExportAssignment | TS.ImportEqualsDeclaration): void {
   const f = cx.f;
   if (ts.isImportDeclaration(statement)) {
     if (!ts.isStringLiteralLike(statement.moduleSpecifier)) return;
@@ -1242,7 +1246,7 @@ function lowerModuleStatement(cx: Cx, statement: ts.ImportDeclaration | ts.Expor
 
 // ---- classes ---------------------------------------------------------------------------------
 
-function lowerClass(cx: Cx, node: ts.ClassLikeDeclaration, nameHint: string | undefined): ClassIR {
+function lowerClass(cx: Cx, node: TS.ClassLikeDeclaration, nameHint: string | undefined): ClassIR {
   const f = cx.f;
   const isDefault = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
   const name = nameHint ?? (isDefault ? "default" : `<class@${lineOf(f, node)}>`);
@@ -1260,7 +1264,7 @@ function lowerClass(cx: Cx, node: ts.ClassLikeDeclaration, nameHint: string | un
   f.decls.set(name, cls.id);
   if (hasModifier(node, ts.SyntaxKind.ExportKeyword)) f.exportsLocal.set(isDefault ? "default" : name, name);
   const outer: Cx = { ...cx, fn: moduleFn(cx) };
-  const ctorNode = node.members.find((member): member is ts.ConstructorDeclaration => ts.isConstructorDeclaration(member) && member.body !== undefined);
+  const ctorNode = node.members.find((member): member is TS.ConstructorDeclaration => ts.isConstructorDeclaration(member) && member.body !== undefined);
   let ctor: FnState | undefined;
   const ctorFn = (): FnState => {
     if (!ctor) {
@@ -1269,7 +1273,7 @@ function lowerClass(cx: Cx, node: ts.ClassLikeDeclaration, nameHint: string | un
     }
     return ctor;
   };
-  const member = (fnNode: FnNode, memberName: string, decl: ts.ClassElement): FnIR => {
+  const member = (fnNode: FnNode, memberName: string, decl: TS.ClassElement): FnIR => {
     const isPrivate = hasModifier(decl, ts.SyntaxKind.PrivateKeyword) || hasModifier(decl, ts.SyntaxKind.ProtectedKeyword) || memberName.startsWith("#") || memberName.startsWith("_");
     const fn = newFn(cx, { name: memberName, owner: name, qual: `${name}.${memberName}`, node: decl, visibility: isPrivate ? "private" : "public", isStatic: hasModifier(decl, ts.SyntaxKind.StaticKeyword), isAsync: hasModifier(fnNode, ts.SyntaxKind.AsyncKeyword) });
     fn.ir.annotations = annotationsOf(cx, decl);
@@ -1292,7 +1296,7 @@ function lowerClass(cx: Cx, node: ts.ClassLikeDeclaration, nameHint: string | un
       const init = element.initializer;
       const isStatic = hasModifier(element, ts.SyntaxKind.StaticKeyword);
       if (init && isFnValue(init)) {
-        member(unwrap(init) as ts.ArrowFunction | ts.FunctionExpression, elementName, element);
+        member(unwrap(init) as TS.ArrowFunction | TS.FunctionExpression, elementName, element);
       } else if (isStatic) {
         if (init) cls.constants[elementName] = lowerExpr(outer, init, 0);
       } else {
@@ -1358,7 +1362,7 @@ function finishClasses(p: Program, f: FileState, fileFns: readonly FnIR[]): void
 /** Polyfills patch these prototypes; they are not classes of the SDK. */
 const BUILTINS = new Set(["Array", "Object", "String", "Number", "Boolean", "Function", "Promise", "Error", "Date", "RegExp", "Map", "Set", "Symbol", "Buffer"]);
 
-function newFileState(rel: string, sf: ts.SourceFile): FileState {
+function newFileState(rel: string, sf: TS.SourceFile): FileState {
   return { rel, sf, decls: new Map(), importsByLocal: new Map(), exportsLocal: new Map(), exportsFrom: new Map(), stars: [], lazy: new Map(), protoMethods: new Map(), classes: [], topFns: [], getters: [], moduleFn: undefined, work: [] };
 }
 
@@ -1486,7 +1490,7 @@ function entryExports(states: ReadonlyMap<string, FileState>, entry: string | un
 
 function syntaxErrors(p: Program, states: readonly FileState[]): void {
   const byName = new Map(states.map((state) => [`/${state.rel}`, state.sf]));
-  const host: ts.CompilerHost = {
+  const host: TS.CompilerHost = {
     getSourceFile: (fileName) => byName.get(fileName),
     getDefaultLibFileName: () => "/lib.d.ts",
     writeFile: () => undefined,
@@ -1497,7 +1501,7 @@ function syntaxErrors(p: Program, states: readonly FileState[]): void {
     fileExists: (fileName) => byName.has(fileName),
     readFile: () => undefined,
   };
-  let program: ts.Program;
+  let program: TS.Program;
   try {
     program = ts.createProgram({ rootNames: [...byName.keys()], options: { noLib: true, noResolve: true, allowJs: true, noEmit: true, types: [] }, host });
   } catch (error) {
@@ -1505,7 +1509,7 @@ function syntaxErrors(p: Program, states: readonly FileState[]): void {
     return;
   }
   for (const state of states) {
-    let diagnostics: readonly ts.Diagnostic[];
+    let diagnostics: readonly TS.Diagnostic[];
     try {
       diagnostics = program.getSyntacticDiagnostics(state.sf);
     } catch (error) {
@@ -1562,7 +1566,7 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
       p.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${(error as Error).message}` });
       continue;
     }
-    let sf: ts.SourceFile;
+    let sf: TS.SourceFile;
     try {
       sf = ts.createSourceFile(`/${file.rel}`, text, ts.ScriptTarget.Latest, false, scriptKind(file.rel));
     } catch (error) {

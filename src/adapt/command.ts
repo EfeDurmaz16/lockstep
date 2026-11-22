@@ -11,8 +11,8 @@ import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
 import { readPySurface } from "./read-py.js";
 import { prepareSandbox, SandboxRefusedError, sealSandbox } from "./sandbox.js";
-import { readSdkIsolated, type ReadResult } from "../read/index.js";
-import { answerKeysOf, generatorOf } from "../read/inputs.js";
+import type { ReadResult } from "../read/index.js";
+import { readSdkIsolated } from "../read/isolate.js";
 import { toSdkSurface } from "../read/legacy/adapt-view.js";
 import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
@@ -346,7 +346,9 @@ function realPathOf(path: string): string {
  */
 export async function readModelOf(surface: Pick<SdkSurface, "root" | "language" | "package">, read?: ReadResult): Promise<CoverageInput> {
   const model = read ?? (await readSdkIsolated(surface.root, { label: surface.package, kind: "sdk", languages: surface.language === "ts" ? ["ts", "js"] : ["python"] }));
-  const answerKeys = model.model.answerKey ? await answerKeysOf(surface.root, await generatorOf(surface.root)) : undefined;
+  // Loaded here, not at the top: the main thread needs the key readers only for a source that ships a key.
+  const inputs = model.model.answerKey ? await import("../read/inputs.js") : undefined;
+  const answerKeys = inputs ? await inputs.answerKeysOf(surface.root, await inputs.generatorOf(surface.root)) : undefined;
   return { read: model, ...(answerKeys ? { answerKeys } : {}) };
 }
 

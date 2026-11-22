@@ -12,7 +12,11 @@
 // the client class signature, design 2.12; built by the Python stage).
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import { createRequire } from "node:module";
+import type * as TS from "typescript";
+// The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
+// scanner over all of it first, about 70 ms of every read worker's start.
+const ts: typeof TS = createRequire(import.meta.url)("typescript");
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { isSkippedDir } from "../files.js";
@@ -63,18 +67,18 @@ function pascalToCamel(raw: string): string {
   return raw[0]!.toLowerCase() + raw.slice(1);
 }
 
-function isIdent(name: ts.PropertyName | ts.DeclarationName | undefined): name is ts.Identifier {
+function isIdent(name: TS.PropertyName | TS.DeclarationName | undefined): name is TS.Identifier {
   return Boolean(name && ts.isIdentifier(name));
 }
 
-function typeRefName(node: ts.TypeNode | undefined): string {
+function typeRefName(node: TS.TypeNode | undefined): string {
   if (!node) return "";
   if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) return node.typeName.text;
   if (ts.isTypeReferenceNode(node) && ts.isQualifiedName(node.typeName)) return node.typeName.right.text;
   return "";
 }
 
-function hasCallSignature(node: ts.TypeNode | undefined): boolean {
+function hasCallSignature(node: TS.TypeNode | undefined): boolean {
   let current = node;
   while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
   if (!current) return false;
@@ -84,7 +88,7 @@ function hasCallSignature(node: ts.TypeNode | undefined): boolean {
   return /Method|Callback|Handler|Endpoint/i.test(typeRefName(current));
 }
 
-function typeLiteral(node: ts.TypeNode | undefined): ts.TypeLiteralNode | undefined {
+function typeLiteral(node: TS.TypeNode | undefined): TS.TypeLiteralNode | undefined {
   let current = node;
   while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
   return current && ts.isTypeLiteralNode(current) ? current : undefined;
@@ -116,8 +120,8 @@ function pushPath(out: string[], prefix: string, leaf: string): void {
 }
 
 /** Call paths of nested type members, in member order. Iterative (frames keep the old order). */
-function walkTypeMembers(members: readonly ts.TypeElement[], prefix: string, out: string[]): void {
-  const frames: Array<{ members: readonly ts.TypeElement[]; prefix: string; index: number }> = [{ members, prefix, index: 0 }];
+function walkTypeMembers(members: readonly TS.TypeElement[], prefix: string, out: string[]): void {
+  const frames: Array<{ members: readonly TS.TypeElement[]; prefix: string; index: number }> = [{ members, prefix, index: 0 }];
   while (frames.length > 0) {
     const frame = frames[frames.length - 1]!;
     if (frame.index >= frame.members.length) {
@@ -147,7 +151,7 @@ export function declarationPathsFromText(text: string, fileName = "types.d.ts"):
   const useFileNs = !/methods\.d\.ts$|method-types\.d\.ts$/i.test(fileName.replace(/\\/g, "/"));
   const out: string[] = [];
   // Pre-order over the tree, children in source order: the stack takes them reversed.
-  const stack: ts.Node[] = [source];
+  const stack: TS.Node[] = [source];
   while (stack.length > 0) {
     const node = stack.pop()!;
     if (ts.isClassDeclaration(node) && node.name) {
@@ -162,11 +166,11 @@ export function declarationPathsFromText(text: string, fileName = "types.d.ts"):
         }
       }
     } else if (ts.isInterfaceDeclaration(node) || (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type))) {
-      const members = ts.isInterfaceDeclaration(node) ? node.members : (node.type as ts.TypeLiteralNode).members;
+      const members = ts.isInterfaceDeclaration(node) ? node.members : (node.type as TS.TypeLiteralNode).members;
       const skipFile = /Methods|RestEndpoint/i.test(node.name.text) || !useFileNs;
       walkTypeMembers(members, skipFile ? "" : fileNs, out);
     }
-    const children: ts.Node[] = [];
+    const children: TS.Node[] = [];
     ts.forEachChild(node, (child) => {
       children.push(child);
     });
@@ -311,7 +315,7 @@ export function packageTypesEntry(pkgDir: string): string | undefined {
   return undefined;
 }
 
-const ENTRY_COMPILER_OPTIONS: ts.CompilerOptions = {
+const ENTRY_COMPILER_OPTIONS: TS.CompilerOptions = {
   noEmit: true,
   skipLibCheck: true,
   skipDefaultLibCheck: true,
@@ -325,13 +329,13 @@ interface RootSurface {
   name: string;
   aliased: boolean;
   paths: string[];
-  symbol: ts.Symbol;
+  symbol: TS.Symbol;
 }
 
 interface EntryRead {
   exports: string[];
   roots: RootSurface[];
-  checker: ts.TypeChecker;
+  checker: TS.TypeChecker;
 }
 
 /**
@@ -341,7 +345,7 @@ interface EntryRead {
  * the package (or adapt's own install folder, whose packages are linked by npm, so links that stay
  * inside it are allowed there).
  */
-function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): ts.CompilerHost {
+function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): TS.CompilerHost {
   const base = ts.createCompilerHost(ENTRY_COMPILER_OPTIONS, true);
   const libDir = dirname(ts.getDefaultLibFilePath(ENTRY_COMPILER_OPTIONS));
   const cache = new Map<string, boolean>();
@@ -377,8 +381,8 @@ function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; lin
   const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
   if (!moduleSymbol) return undefined;
 
-  const shipped = (symbol: ts.Symbol): boolean => (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
-  const instanceTypeOf = (symbol: ts.Symbol): ts.Type | undefined => {
+  const shipped = (symbol: TS.Symbol): boolean => (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
+  const instanceTypeOf = (symbol: TS.Symbol): TS.Type | undefined => {
     if (symbol.flags & ts.SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
     // `export = StripeConstructor` and other `new (): Client` factory shapes.
     const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
@@ -388,7 +392,7 @@ function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; lin
   };
 
   const exported = checker.getExportsOfModule(moduleSymbol);
-  const roots = new Map<ts.Symbol, RootSurface>();
+  const roots = new Map<TS.Symbol, RootSurface>();
   for (const item of exported) {
     const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
     if (roots.has(symbol) || !shipped(symbol)) continue;
@@ -406,10 +410,10 @@ function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; lin
  * ends, and a silent depth limit is exactly the quiet truncation that drops real operations. The path
  * budget bounds output, not depth. Iterative; frames keep the order the recursive walk had.
  */
-function walkInstance(program: ts.Program, checker: ts.TypeChecker, instance: ts.Type, shipped: (symbol: ts.Symbol) => boolean): string[] {
+function walkInstance(program: TS.Program, checker: TS.TypeChecker, instance: TS.Type, shipped: (symbol: TS.Symbol) => boolean): string[] {
   const paths: string[] = [];
-  const onPath = new Set<ts.Symbol>();
-  const frames: Array<{ props: ts.Symbol[]; index: number; prefix: string; depth: number; symbol?: ts.Symbol }> = [{ props: checker.getPropertiesOfType(instance), index: 0, prefix: "", depth: 0 }];
+  const onPath = new Set<TS.Symbol>();
+  const frames: Array<{ props: TS.Symbol[]; index: number; prefix: string; depth: number; symbol?: TS.Symbol }> = [{ props: checker.getPropertiesOfType(instance), index: 0, prefix: "", depth: 0 }];
   while (frames.length > 0) {
     const frame = frames[frames.length - 1]!;
     if (frame.index >= frame.props.length) {
@@ -520,7 +524,7 @@ function keywordsOf(ctor: readonly CtorArg[]): Keywords | undefined {
 }
 
 /** Property names of a parameter type; a union contributes the keys of each object member. */
-function optionKeys(checker: ts.TypeChecker, type: ts.Type): Set<string> {
+function optionKeys(checker: TS.TypeChecker, type: TS.Type): Set<string> {
   const keys = new Set<string>();
   const members = type.isUnion() ? type.types : [type];
   for (const member of members) {
@@ -531,7 +535,7 @@ function optionKeys(checker: ts.TypeChecker, type: ts.Type): Set<string> {
 }
 
 /** The constructor of the root export read from its declaration: the signature with the most parameters. */
-function declaredCtor(checker: ts.TypeChecker, symbol: ts.Symbol): CtorArg[] | undefined {
+function declaredCtor(checker: TS.TypeChecker, symbol: TS.Symbol): CtorArg[] | undefined {
   const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
   if (!decl) return undefined;
   const signatures = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
