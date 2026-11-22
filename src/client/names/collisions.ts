@@ -847,10 +847,17 @@ export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: Readon
     ? new Set<string>([clientClasses.sync, "Client", ...(profile.runtimeNames.types ?? [])])
     : reservedTypeNames(profile.id, clientClasses);
   const decls = [...graph.types.values()];
+  // A pin is one name per sameAs group: shapes that share a name pin it each, so a second member of the group
+  // keeps the pin the first one took rather than losing it to the collision step.
+  const pinnedBy = new Map<string, TypeId>();
+  const pinGroupOf = (decl: TypeDecl): TypeId => decl.sameAs ?? decl.id;
   for (const decl of decls) {
     const pin = pins.get(decl.id);
-    if (pin === undefined || used.has(pin)) continue;
+    if (pin === undefined) continue;
+    const holder = pinnedBy.get(pin);
+    if (holder !== undefined ? holder !== pinGroupOf(decl) : used.has(pin)) continue;
     used.add(pin);
+    pinnedBy.set(pin, pinGroupOf(decl));
     out.set(decl.id, symbol(pin, [pin], "lockfile", true));
   }
   const spelled = (decl: TypeDecl): string => {
