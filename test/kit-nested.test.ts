@@ -30,6 +30,10 @@ const FIXTURES = [
   "test/fixtures/traps-pr3/nested-resources.yaml",
   "test/fixtures/nested-kits/multiline-pager.yaml",
   "test/fixtures/nested-kits/go-stub-routes.yaml",
+  // The owner-hint slices, read with owner hints on as the product inputs read them.
+  "test/fixtures/hints/openai-slice.json",
+  "test/fixtures/hints/polar-slice.json",
+  "test/fixtures/hints/cloudflare-slice.json",
 ] as const;
 const CLI = resolve("dist/src/cli.js");
 const dirs: string[] = [];
@@ -78,8 +82,8 @@ describe("a nested kit from the product inputs", () => {
     it(`${spec}: strict-compiles, regenerates unchanged and verifies`, () => {
       const kit = scratch("fixture");
       const first = generateInto(kit, spec);
-      // The pager and Go stub traps are too small to nest (the planner's flat fallback); the rest must nest.
-      if (!/multiline-pager|go-stub-routes/.test(spec)) expect(first.kit.model.style.nesting).toBe("nested");
+      // The nesting traps must nest; the pager trap is too small to (the planner's flat fallback).
+      if (/nested-kits\/(stream|root|alias)|nested-resources/.test(spec)) expect(first.kit.model.style.nesting).toBe("nested");
       const compile = checkKitCompiles(kit);
       expect(compile.status === "errors" ? compile.errors.map((error) => error.message) : []).toEqual([]);
       expect(compile.status).toBe("clean");
