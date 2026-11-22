@@ -2,10 +2,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { graphFromLegacyIr, legacyFileMeta } from "../src/graph/from-legacy.js";
-import { graphDigest } from "../src/graph/hash.js";
+import { graphDigest, nodeDigest } from "../src/graph/hash.js";
+import { lowerApi } from "../src/graph/lower.js";
 import { GRAPH_FILE, graphLines, readGraph, writeGraph } from "../src/graph/serialize.js";
-import { GRAPH_FORMAT, type ApiGraph } from "../src/graph/types.js";
+import { GRAPH_FORMAT, type ApiGraph, type TypeId } from "../src/graph/types.js";
 import type { ApiIR } from "../src/ir.js";
+import { loadApi } from "../src/source/load.js";
 import { fixtureSpecs, graphqlGraph, legacyGraph, LINEAR } from "./fixtures/graph-infra/graphs.js";
 
 function fileOf(graph: ApiGraph): { text: string; digest: string } {
@@ -52,6 +54,19 @@ describe("the graph file", () => {
       const { text, digest } = fileOf(each);
       expect(graphDigest(readGraph(text)), each.api.title).toBe(digest);
     }
+  });
+
+  it("round trips an object discriminator, required names with no property and written formats from the lowerer", () => {
+    const lowered = lowerApi(loadApi("test/fixtures/graph/formats.yaml"));
+    const { text, digest } = fileOf(lowered);
+    const back = readGraph(text);
+    expect(graphDigest(back)).toBe(digest);
+    const pet = back.types.get("c:Pet" as TypeId)!;
+    expect(pet.shape).toEqual(lowered.types.get("c:Pet" as TypeId)!.shape);
+    expect(pet.shape).toMatchObject({ kind: "object", requiredUndeclared: ["legacy_id"], discriminator: { property: "kind", mapping: { dog: "c:Dog" } } });
+    expect(nodeDigest(pet)).toBe(nodeDigest(lowered.types.get("c:Pet" as TypeId)!));
+    expect(back.types.get("c:Animal" as TypeId)!.shape).toMatchObject({ discriminator: { mapping: { cat: "c:Cat" } } });
+    expect(fileOf(back).text).toBe(text);
   });
 
   it("refuses a truncated file", () => {
