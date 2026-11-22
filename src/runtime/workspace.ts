@@ -290,6 +290,11 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
       "-c", "http.followRedirects=false",
       "-c", "advice.detachedHead=false",
       "-c", "submodule.recurse=false",
+      // No detached gc or maintenance after a fetch: it kept writing into a throwaway clone while the clone was
+      // being removed (ENOTEMPTY on DataDog/dd-sdk-roku and getsentry/sentry-php, 2026-11-22).
+      "-c", "gc.auto=0",
+      "-c", "maintenance.auto=false",
+      "-c", "fetch.writeCommitGraph=false",
     ];
     return deps.spawn.run("git", [...flags, ...args], {
       cwd: options.cwd ?? gitHome,
@@ -516,7 +521,12 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
           }
           return commits;
         } finally {
-          rmSync(walk, { recursive: true, force: true });
+          // A folder the removal cannot empty is left for the cache to hold; it never fails the read.
+          try {
+            rmSync(walk, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+          } catch {
+            /* left in the cache folder */
+          }
         }
       },
     };
