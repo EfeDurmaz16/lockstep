@@ -1078,11 +1078,11 @@ class Table implements LoweringTypeTable {
       if (own.values && !extraValues) extraValues = own.values;
       if (own.groups) groups.push(...own.groups.map((group) => [...group]));
     };
-    const add = (plan: MergePlan): void => {
+    const addMerge = (plan: MergePlan): void => {
       if (plan.kind === "other") return;
       if (plan.kind === "nested") {
         if (!plan.ref) plan.cursor.take("allOf");
-        for (const part of plan.parts) add(part);
+        for (const part of plan.parts) addMerge(part);
         this.finishMember(plan.cursor, plan.ref === true);
         return;
       }
@@ -1100,7 +1100,7 @@ class Table implements LoweringTypeTable {
       take(this.inlineFields(plan.cursor, plan.raw, plan.site));
       if (!plan.own) this.finishMember(plan.cursor, false);
     };
-    for (const plan of plans) add(plan);
+    for (const plan of plans) addMerge(plan);
     const merged = [...fields.values()].map((field) => (required.has(field.wire) === field.required ? field : { ...field, required: required.has(field.wire) }));
     const undeclared = [...required].filter((name) => !fields.has(name));
     return {

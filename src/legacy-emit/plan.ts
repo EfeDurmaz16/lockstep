@@ -219,7 +219,7 @@ export function prettyJsonLength(value: unknown, limit: number): number {
   };
   const skipped = (item: unknown): boolean => item === undefined || typeof item === "function" || typeof item === "symbol";
   let total = 0;
-  const visit = (item: unknown, depth: number): void => {
+  const measure = (item: unknown, depth: number): void => {
     if (total > limit) return;
     if (item === null) total += 4;
     else if (typeof item === "string") total += textLength(item);
@@ -234,7 +234,7 @@ export function prettyJsonLength(value: unknown, limit: number): number {
       total += 3 + 2 * depth + item.length * (1 + 2 * (depth + 1)) + (item.length - 1);
       for (const entry of item) {
         if (skipped(entry)) total += 4;
-        else visit(entry, depth + 1);
+        else measure(entry, depth + 1);
       }
     } else if (typeof item === "object") {
       const entries = Object.entries(item as Record<string, unknown>).filter(([, entry]) => !skipped(entry));
@@ -245,11 +245,11 @@ export function prettyJsonLength(value: unknown, limit: number): number {
       total += 3 + 2 * depth + entries.length * (1 + 2 * (depth + 1) + 2) + (entries.length - 1);
       for (const [key, entry] of entries) {
         total += textLength(key);
-        visit(entry, depth + 1);
+        measure(entry, depth + 1);
       }
     }
   };
-  visit(value, 0);
+  measure(value, 0);
   return total;
 }
 

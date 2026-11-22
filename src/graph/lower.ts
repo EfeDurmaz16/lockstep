@@ -361,7 +361,7 @@ function rawParams(doc: SourceDocument, item: JsonObject, op: JsonObject): JsonO
 function mergedParams(doc: SourceDocument, item: JsonObject, op: JsonObject, itemAt: JsonPointer, opAt: JsonPointer): Array<{ value: JsonObject; at: JsonPointer }> {
   const byKey = new Map<string, { value: JsonObject; at: JsonPointer }>();
   let anon = 0;
-  const visit = (list: unknown, base: JsonPointer): void => {
+  const collectParams = (list: unknown, base: JsonPointer): void => {
     if (!Array.isArray(list)) return;
     list.forEach((raw, index) => {
       const { value, at } = derefOnce(doc, raw, pointerChild(base, "parameters", index));
@@ -371,8 +371,8 @@ function mergedParams(doc: SourceDocument, item: JsonObject, op: JsonObject, ite
       byKey.set(name ? `${location}:${name}` : `${location}:anon${anon++}`, { value, at });
     });
   };
-  visit(item.parameters, itemAt);
-  visit(op.parameters, opAt);
+  collectParams(item.parameters, itemAt);
+  collectParams(op.parameters, opAt);
   return [...byKey.values()];
 }
 

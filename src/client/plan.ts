@@ -486,23 +486,23 @@ type Usage = TypeSymbol["usage"][number];
 /** Which roles each decl plays: every decl reachable from a request, a success, an error or an event. */
 function typeUsage(graph: ApiGraph): Map<TypeId, Set<Usage>> {
   const roots: Record<Usage, TypeId[]> = { input: [], output: [], error: [], event: [] };
-  const add = (usage: Usage, use: Use | undefined): void => {
+  const addUsage = (usage: Usage, use: Use | undefined): void => {
     if (use && isTypeRef(use)) roots[usage].push(use.id);
   };
   for (const node of graph.operations.values()) {
-    for (const param of node.params) add("input", param.type);
-    for (const media of node.body?.media ?? []) add("input", media.type);
+    for (const param of node.params) addUsage("input", param.type);
+    for (const media of node.body?.media ?? []) addUsage("input", media.type);
     const errors = new Set(node.errors.map((error) => error.response));
     for (const use of node.responses) {
       const decl = graph.responses.byId.get(use.response);
       if (!decl) continue;
       const usage: Usage = errors.has(use.response) ? "error" : "output";
-      for (const media of decl.content) add(usage, media.type);
-      for (const header of decl.headers) add(usage, header.type);
+      for (const media of decl.content) addUsage(usage, media.type);
+      for (const header of decl.headers) addUsage(usage, header.type);
     }
-    add("output", node.stream?.event);
+    addUsage("output", node.stream?.event);
   }
-  for (const delivery of graph.events.deliveries) add("event", delivery.body);
+  for (const delivery of graph.events.deliveries) addUsage("event", delivery.body);
   const out = new Map<TypeId, Set<Usage>>();
   for (const usage of ["input", "output", "error", "event"] as const) {
     const queue = [...roots[usage]];

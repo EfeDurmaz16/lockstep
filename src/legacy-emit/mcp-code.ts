@@ -449,7 +449,7 @@ function jsonSchemaOf(schema: Schema, schemas: Record<string, Schema>, seen: Rea
 function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { schema: Record<string, unknown>; required: string[] } {
   const properties: Record<string, unknown> = {};
   const required: string[] = [];
-  const add = (param: Param, always: boolean) => {
+  const addParam = (param: Param, always: boolean) => {
     if (param.name in properties) return;
     properties[param.name] = {
       ...jsonSchemaOf(param.schema, schemas),
@@ -457,8 +457,8 @@ function classicToolSchema(op: Operation, schemas: Record<string, Schema>): { sc
     };
     if (always || param.required) required.push(param.name);
   };
-  for (const param of op.pathParams) add(param, true);
-  for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) add(param, false);
+  for (const param of op.pathParams) addParam(param, true);
+  for (const param of [...op.queryParams, ...op.headerParams, ...op.cookieParams]) addParam(param, false);
   if (op.body && !("body" in properties)) {
     properties.body = jsonSchemaOf(op.body, schemas);
     if (op.bodyRequired) required.push("body");

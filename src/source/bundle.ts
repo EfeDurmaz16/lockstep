@@ -354,7 +354,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
     return { abs: target.abs, remote: target.remote, pointer: target.pointer };
   }
 
-  function locate(ref: string, fromFile: string): Target | undefined {
+  function locateRef(ref: string, fromFile: string): Target | undefined {
     const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
     const from = mapped !== ref ? entryAbs : fromFile;
     const hash = mapped.indexOf("#");
@@ -466,7 +466,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
     if (ref.startsWith("#") && fromFile === entryAbs && !(refs && rewriteRef(ref, refs) !== ref)) {
       return walkEntries(node, fromFile, stack, slot, at);
     }
-    const target = locate(ref, fromFile);
+    const target = locateRef(ref, fromFile);
     // Outside the spec folder, or not a URL: left as written, and named by the scan.
     if (!target) return walkEntries(node, fromFile, stack, slot, at);
     const extras = walkEntries(node, fromFile, stack, slot, at, "$ref");
@@ -487,7 +487,7 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
   for (const [name, value] of Object.entries(existing)) {
     if (!isRecord(value) || typeof value.$ref !== "string" || Object.keys(value).length !== 1) continue;
     if (value.$ref.startsWith("#")) continue;
-    const target = locate(value.$ref, entryAbs);
+    const target = locateRef(value.$ref, entryAbs);
     if (target && !(target.abs === entryAbs && !target.remote)) hoist(target, name);
   }
 

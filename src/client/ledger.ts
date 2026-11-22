@@ -243,18 +243,18 @@ function scalarConstraints(use: Use): string[] {
 function declConstraints(decl: TypeDecl): string[] {
   const shape = decl.shape;
   const found = new Set<string>();
-  const add = (words: readonly string[]): void => words.forEach((word) => found.add(word));
+  const addConstraints = (words: readonly string[]): void => words.forEach((word) => found.add(word));
   switch (shape.kind) {
-    case "scalar": add(scalarConstraints({ scalar: shape.scalar, nullable: false, origin: decl.pointer })); break;
-    case "array": add(Object.keys(shape.constraints ?? {})); add(scalarConstraints(shape.items)); break;
+    case "scalar": addConstraints(scalarConstraints({ scalar: shape.scalar, nullable: false, origin: decl.pointer })); break;
+    case "array": addConstraints(Object.keys(shape.constraints ?? {})); addConstraints(scalarConstraints(shape.items)); break;
     case "object":
-      for (const field of shape.fields) add(scalarConstraints(field.type));
+      for (const field of shape.fields) addConstraints(scalarConstraints(field.type));
       if (shape.requiredOneOf?.length) found.add("requiredOneOf");
       break;
     case "map":
       if (shape.keys?.pattern !== undefined) found.add("patternProperties");
       if (shape.keys?.enum !== undefined) found.add("propertyNames");
-      add(scalarConstraints(shape.values));
+      addConstraints(scalarConstraints(shape.values));
       break;
     // A number enum is a plain number in the legacy view: its values are not typed.
     case "enum": if (shape.base !== "string") found.add("enum"); break;

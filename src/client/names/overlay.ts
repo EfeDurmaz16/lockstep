@@ -136,7 +136,7 @@ export function nameOperation(op: Pick<Operation, "method" | "path" | "kind" | "
   if (row.role === "action" && segments.length <= 1 && (op.method === "get" || op.method === "delete")) {
     method = op.method;
   }
-  const named = applyOverlay(resource, method, op, overlay);
+  const named = applyNamingOverlay(resource, method, op, overlay);
   return { ...named, role: row.role, operationId: op.id };
 }
 
@@ -160,11 +160,11 @@ export function nameSurfaceOperation(
   const row = classify(op);
   const nested = nestedCollectionName(row, op);
   if (!nested) return nameOperation(op, overlay);
-  const named = applyOverlay(nested.resource, nested.method, op, overlay);
+  const named = applyNamingOverlay(nested.resource, nested.method, op, overlay);
   return { ...named, role: row.role, operationId: op.id };
 }
 
-function applyOverlay(
+function applyNamingOverlay(
   resource: string,
   method: string,
   op: Pick<Operation, "method" | "path" | "id">,

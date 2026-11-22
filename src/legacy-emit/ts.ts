@@ -284,7 +284,7 @@ export interface TsExampleContext {
 
 /** The example a caller copies, so an operation with required headers is shown with them. */
 function tsSurfaceExample(resourceName: string, alias: string, op: Operation, schemas?: Record<string, Schema>, docs?: TsExampleContext): string | undefined {
-  const member = tsMember(resourceName, alias);
+  const member = tsMemberAccess(resourceName, alias);
   if (alias === PAGER_PRIMARY.js || alias === PAGER_DEPRECATED.js) {
     return `for await (const row of client.${member}()) {}`;
   }
@@ -378,7 +378,7 @@ function tsExampleValue(schema: Schema): string {
 }
 
 function tsPagerExample(resourceName: string, alias: string, op: Operation, deprecated: boolean, docs?: TsExampleContext): string {
-  const member = tsMember(resourceName, alias);
+  const member = tsMemberAccess(resourceName, alias);
   const pager = docs?.pager(op);
   if (docs && pager) {
     // The pager the client exposes (`client.audit_logs` is not an accessor;
@@ -413,7 +413,7 @@ function exampleHeaderValue(name: string): string {
   return name.toLowerCase() === IDEMPOTENCY_HEADER ? '"your-stable-request-id"' : '"..."';
 }
 
-function tsMember(resource: string, alias: string): string {
+function tsMemberAccess(resource: string, alias: string): string {
   const ns = jsIdent(resource);
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(alias) ? `${ns}.${alias}` : `${ns}[${JSON.stringify(alias)}]`;
 }
