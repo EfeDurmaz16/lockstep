@@ -237,9 +237,15 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     // a module path (a Go import path, a Python dotted module). One segment ("axios") is a library.
     const segments = (specifier.includes("/") ? stemOf(specifier).split("/") : specifier.split(".")).filter(Boolean);
     if (segments.length < 2) return [];
-    const tail = segments.slice(-2).join("/");
-    for (const [stem, list] of stems) if (stem === tail || stem.endsWith(`/${tail}`) || stem.endsWith(`/${tail}/__init__`)) for (const file of list) found.add(file);
-    for (const [dir, list] of dirs) if (dir === tail || dir.endsWith(`/${tail}`)) for (const file of list) found.add(file);
+    const matching = (path: string): void => {
+      for (const [stem, list] of stems) if (stem === path || stem.endsWith(`/${path}`) || stem === `${path}/__init__` || stem.endsWith(`/${path}/__init__`)) for (const file of list) found.add(file);
+      for (const [dir, list] of dirs) if (dir === path || dir.endsWith(`/${path}`)) for (const file of list) found.add(file);
+    };
+    // A Python dotted module names its whole path (src/ layouts by suffix): stripe.treasury._x is
+    // stripe/treasury/_x.py, never stripe/test_helpers/treasury/_x.py. Only when the whole name matches
+    // nothing do its last two segments decide, as for a Go import path.
+    if (!specifier.includes("/")) matching(segments.join("/"));
+    if (found.size === 0) matching(segments.slice(-2).join("/"));
     return [...found];
   };
 

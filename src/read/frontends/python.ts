@@ -77,23 +77,6 @@ function fileOfSpecifier(cx: { files: readonly string[]; shared: Map<string, unk
   return resolveModule(cx, from, dots, specifier.slice(dots));
 }
 
-const moduleTables = new WeakMap<readonly string[], Map<string, unknown>>();
-
-/**
- * The package file a Python module specifier names, seen from `fromFile` (".core", "..utils.http",
- * "stripe.treasury._inbound_transfer_service"), or undefined for a library. The whole dotted name is
- * matched, so stripe/treasury/_x.py and stripe/test_helpers/treasury/_x.py stay apart. `files` is
- * ProgramFacts.files; the table is built once per list.
- */
-export function pythonModuleFile(files: readonly string[], fromFile: string, specifier: string): string | undefined {
-  let shared = moduleTables.get(files);
-  if (!shared) {
-    shared = new Map();
-    moduleTables.set(files, shared);
-  }
-  return fileOfSpecifier({ files, shared }, fromFile, specifier);
-}
-
 // ---- strings ----
 
 function stringPrefix(node: Node, cx: LowerCx): string {

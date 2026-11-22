@@ -1,8 +1,9 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { pythonModuleFile } from "../src/read/frontends/python.js";
+import { programIndex } from "../src/read/eval/program.js";
 import { readSdk } from "../src/read/index.js";
 import { judgedRequests, type SdkModel } from "../src/read/model.js";
+import { fn, program } from "./fixtures/read/eval/build.js";
 
 // The client graph on Python: from the client class the package exports, through constructed fields,
 // typed field declarations and string-keyed service tables read by __getattr__, to the request facts.
@@ -37,9 +38,12 @@ describe("client graph: stripe-python StripeClient (17.0.0 excerpt)", () => {
   it("keeps two service classes of one name apart by their whole module name (treasury and test_helpers.treasury)", async () => {
     const { model } = await readSdk(join(FIXTURES, "stripe-client"), { legacy: "off" });
     expect(Object.keys(reach(model)).filter((path) => path.startsWith("v1.treasury."))).toEqual(["v1.treasury.inbound_transfers.cancel"]);
-    const files = ["stripe/treasury/_inbound_transfer_service.py", "stripe/test_helpers/treasury/_inbound_transfer_service.py", "stripe/_treasury_service.py"];
-    expect(pythonModuleFile(files, "stripe/_treasury_service.py", "stripe.treasury._inbound_transfer_service")).toBe("stripe/treasury/_inbound_transfer_service.py");
-    expect(pythonModuleFile(files, "stripe/_treasury_service.py", "stripe.test_helpers.treasury._inbound_transfer_service")).toBe("stripe/test_helpers/treasury/_inbound_transfer_service.py");
-    expect(pythonModuleFile(files, "stripe/_treasury_service.py", "requests")).toBeUndefined();
+    // The program index resolves a dotted module by its whole name; its last two segments decide only when that finds nothing.
+    const at = (file: string) => fn(file, "<module>");
+    const index = programIndex(program("python", { fns: [at("stripe/treasury/_inbound_transfer_service.py"), at("stripe/test_helpers/treasury/_inbound_transfer_service.py"), at("stripe/_treasury_service.py"), at("src/acme/http/client.py")] }));
+    expect(index.moduleFiles("stripe/_treasury_service.py", "stripe.treasury._inbound_transfer_service")).toEqual(["stripe/treasury/_inbound_transfer_service.py"]);
+    expect(index.moduleFiles("stripe/_treasury_service.py", "stripe.test_helpers.treasury._inbound_transfer_service")).toEqual(["stripe/test_helpers/treasury/_inbound_transfer_service.py"]);
+    expect(index.moduleFiles("stripe/_treasury_service.py", "acme.http.client")).toEqual(["src/acme/http/client.py"]);
+    expect(index.moduleFiles("stripe/_treasury_service.py", "requests")).toEqual([]);
   });
 });
