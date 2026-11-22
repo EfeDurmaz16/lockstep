@@ -271,10 +271,14 @@ export const a3 = defineCriterion({
 // model names no signature scheme was not-applicable, although OpenAPI has no signature-scheme field:
 // the resend kit (37 webhook events, no verifier) escaped the failure ts-sdk/A3 and docs/A2 give it.
 // Not-applicable now only when the spec declares no webhooks.
+// v3: a verifier is local work on a delivery: it takes the payload and a header, signature or secret (two
+// or more of []byte, string, http.Header, *http.Request, io.Reader) and no context.Context. v2 counted
+// an API method (resend's DomainsService.Verify(ctx, domainID)) and a model helper (the openai kit's
+// WebhookLive...FromString(s)) and said unknown on kits that ship no webhook verifier.
 export const a4 = defineCriterion({
   id: "go-sdk/A4",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -296,13 +300,15 @@ export const a4 = defineCriterion({
     const events = specWebhookEvents(model);
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
-    // A verifier takes the delivery (bytes or a string payload); an error type's Unwrap() does not count.
+    // A verifier takes the delivery (bytes or a string payload) and calls no API (no context.Context);
+    // an error type's Unwrap() does not count.
     const verifiers = ready.scan.decls.filter(
       (decl) =>
         (decl.kind === "func" || decl.kind === "method") &&
         decl.exported &&
         /webhook|verif|signature|unwrap|constructevent/i.test(decl.name) &&
-        (decl.params ?? []).some((param) => /\[\]byte|^string$|io\.Reader|\*http\.Request/.test(param.type)),
+        (decl.params ?? []).filter((param) => /\[\]byte|^string$|io\.Reader|\*http\.Request|http\.Header/.test(param.type)).length >= 2 &&
+        !(decl.params ?? []).some((param) => /context\.Context/.test(param.type)),
     );
     const evidence: EvidenceRef[] = [{ kind: "text", summary: `the spec declares ${events.length} webhook events (${events.slice(0, 3).join(", ")}); exported webhook-like funcs: ${verifiers.map((decl) => decl.name).join(", ") || "none"}` }];
     if (verifiers.length === 0) return ctx.fail(`the spec declares ${events.length} webhook events and the Go SDK ships no verifier`, evidence);
