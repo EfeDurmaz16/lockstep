@@ -19,8 +19,9 @@ import type { OperationKey } from "../src/match/key.js";
 import { loadApi } from "../src/source/load.js";
 import { compareSpec, isQuiet, measuredDeltas, pathText, productListMismatches, readExpectedDeltas, writeExpectedDeltas } from "./support/graph-diff.js";
 import { deltaCounts } from "./support/parse-v1/deltas.js";
+import { corpusSpecs } from "./support/corpus.js";
 
-const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
+const SPECS = Object.entries(corpusSpecs("graph-corpus"));
 // LOCKSTEP_GRAPH_SIZE_GATE=1 holds every listed spec to the AR-14 gate (graph.ndjson at most 1.5 times its
 // input bytes, the list's total at most 100 MB); without it the size table is measured and printed only.
 const SIZE_GATE = process.env.LOCKSTEP_GRAPH_SIZE_GATE === "1";
@@ -72,9 +73,9 @@ function hintNumbers(graph: ApiGraph): Record<string, number> {
   };
 }
 
-describe.runIf(Boolean(LIST))("graph on the corpus specs", () => {
+describe.runIf(SPECS.length > 0)("graph on the corpus specs", () => {
   // vitest collects a skipped describe too, so the list is read only when it is named.
-  const specs = LIST ? Object.entries(JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>) : [];
+  const specs = SPECS;
 
   for (const [id, file] of specs) {
     it(`${id}: intended deltas only, counted, and what lowering costs`, () => {
@@ -161,8 +162,8 @@ function sizeTable(rows: readonly SizeRow[]): string {
   return lines.join("\n");
 }
 
-describe.runIf(Boolean(LIST))("graph.ndjson size on the corpus specs", () => {
-  const specs = LIST ? Object.entries(JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>) : [];
+describe.runIf(SPECS.length > 0)("graph.ndjson size on the corpus specs", () => {
+  const specs = SPECS;
   const rows: SizeRow[] = [];
 
   for (const [id, file] of specs) {

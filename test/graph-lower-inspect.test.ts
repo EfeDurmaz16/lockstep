@@ -10,6 +10,7 @@ import { writeGraph } from "../src/graph/serialize.js";
 import { loadApi } from "../src/source/load.js";
 import { formatInspect } from "../src/adapter.js";
 import { parseV1 } from "./support/parse-v1/index.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 
@@ -93,8 +94,7 @@ describe("inspect text after the flip", () => {
 
   /** Lines that differ on purpose, per corpus id: pagerduty's ref'd responses are typed now (response-ref-now-typed), so six singletons read as get, not list. */
   const EXPECTED_LINES: Record<string, number> = { pagerduty: 6 };
-  const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
-  const specs = LIST ? Object.entries(JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>) : [];
+  const specs = Object.entries(corpusSpecs("graph-lower-inspect"));
   for (const [id, file] of specs) {
     it(`${id}: the text v1 printed, but for listed lines`, async () => {
       const ours = (await inspect([file])).split("\n");

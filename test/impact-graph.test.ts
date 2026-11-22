@@ -12,6 +12,7 @@ import type { ApiIR } from "../src/ir.js";
 import { parseSpecText } from "../src/source/document.js";
 import { isRecord } from "../src/source/json.js";
 import { stringifyYaml } from "../src/source/yaml.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-impact-graph-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -109,8 +110,7 @@ describe("schema change attribution", () => {
 });
 
 // Opt-in: the attribution count on the pinned Intercom spec, when LOCKSTEP_CORPUS_SPECS lists s53-intercom.
-const LIST = process.env.LOCKSTEP_CORPUS_SPECS;
-const INTERCOM = LIST ? (JSON.parse(readFileSync(LIST, "utf8")) as Record<string, string>)["s53-intercom"] : undefined;
+const INTERCOM = corpusSpecs("impact-graph")["s53-intercom"];
 
 describe.runIf(Boolean(INTERCOM))("attribution on the pinned Intercom spec", () => {
   it("counts operations per changed component, graph against text search", () => {

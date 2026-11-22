@@ -5,15 +5,14 @@ import { nameInputs, planNames, type CanonicalPlan, type NamePlan, type PlanOpti
 import { camel } from "../src/client/names/words.js";
 import { parseV1 } from "./support/parse-v1/index.js";
 import { fact, graphFromV1, literalGraph } from "./support/graph-literal.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
 /** Every spec of the name-parity set that is on disk: the fixture documents, Harbor, Widget, and the smoke corpus when LOCKSTEP_CORPUS_SPECS names it. */
 function paritySpecs(): { id: string; file: string }[] {
   const index = JSON.parse(readFileSync(join(ROOT, "test/fixtures/name-parity/index.json"), "utf8")) as { specs: Record<string, { spec?: string; corpus?: string }> };
-  const corpus = process.env.LOCKSTEP_CORPUS_SPECS && existsSync(process.env.LOCKSTEP_CORPUS_SPECS)
-    ? (JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>)
-    : {};
+  const corpus = corpusSpecs("client-names-input");
   return Object.entries(index.specs).flatMap(([id, row]) => {
     const file = row.spec ? join(ROOT, row.spec) : row.corpus ? corpus[row.corpus] : undefined;
     return file && existsSync(file) ? [{ id, file }] : [];

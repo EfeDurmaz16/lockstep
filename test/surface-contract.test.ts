@@ -16,6 +16,7 @@ import { TARGETS } from "../src/client/targets/registry.js";
 import { openApi } from "../src/graph/lower.js";
 import type { ApiGraph } from "../src/graph/types.js";
 import { parseSurfaceManifest, SURFACE_NAMES, type SurfaceManifestV2, type SurfaceOperationV2 } from "../src/surface/manifest.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 const CONFIG: ClientConfig = { identity: {}, mcpMode: "code", defaultNesting: "flat", readOwnerHints: false };
 const DIR = resolve("test/fixtures/name-parity");
@@ -86,7 +87,7 @@ describe("surfaceManifestOf", () => {
     });
   });
 
-  const corpusPaths = process.env.LOCKSTEP_CORPUS_SPECS ? (JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>) : {};
+  const corpusPaths = corpusSpecs("surface-contract");
   const CORPUS = Object.entries(INDEX.specs).filter(([id, entry]) => !entry.spec && entry.code && corpusPaths[id]).map(([id]) => [id, corpusPaths[id]!] as const);
   it.runIf(CORPUS.length > 0).each(CORPUS)("%s (smoke corpus): rows equal today's", (id, path) => {
     const { manifest } = built(path);

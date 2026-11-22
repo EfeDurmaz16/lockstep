@@ -27,6 +27,7 @@ import type { ClientModel } from "../src/client/model.js";
 import { openApi } from "../src/graph/lower.js";
 import type { ApiGraph } from "../src/graph/types.js";
 import { legacyGraph } from "./fixtures/graph-infra/graphs.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 interface Kw { wire: string; name: string }
 interface SnapshotOp {
@@ -212,7 +213,7 @@ for (const variant of VARIANTS) {
   });
 
   describe.runIf(process.env.LOCKSTEP_CORPUS_SPECS)(`name parity on the smoke corpus (M1.4), ${variant.name}`, () => {
-    const paths = process.env.LOCKSTEP_CORPUS_SPECS ? (JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>) : {};
+    const paths = corpusSpecs(`client-names-parity (${variant.name})`);
     it.each(corpus.filter(([id]) => paths[id]).map(([id]) => [id, paths[id]!] as const))("%s", (id, path) => {
       const { diffs } = check(id, path, variant.graphOf);
       for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));

@@ -1,13 +1,14 @@
 // No silent loss (design-pr3 4.3, the AR-17 rule): every operation the graph cannot type says why. Run on
 // every fixture spec; with LOCKSTEP_CORPUS_SPECS (a JSON file mapping ids to spec paths) also on that list,
 // for example the 15-spec smoke, the pinned 53 or the large specs.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { graphOfDocument, lowerApi } from "../src/graph/lower.js";
 import type { ApiGraph } from "../src/graph/types.js";
 import { loadApi } from "../src/source/load.js";
 import { fixtureSpecs } from "./support/graph-diff.js";
 import { typeDroppedSites, undiagnosedLoss, untypedSites } from "./support/graph-loss.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 function loaded(file: string): { graph: ApiGraph; root: unknown } {
   const doc = loadApi(file, { text: readFileSync(file, "utf8") });
@@ -82,10 +83,8 @@ describe("every untyped operation is diagnosed", () => {
     process.stdout.write(`graph-loss: ${ran} fixture specs\n`);
   });
 
-  const list = process.env.LOCKSTEP_CORPUS_SPECS;
-  describe.runIf(list && existsSync(list))("the corpus list in LOCKSTEP_CORPUS_SPECS", () => {
-    const specs = list && existsSync(list) ? (JSON.parse(readFileSync(list, "utf8")) as Record<string, string>) : {};
-    if (list && existsSync(list)) process.stdout.write(`graph-loss: ${Object.keys(specs).length} corpus specs from ${list}\n`);
+  const specs = corpusSpecs("graph-loss");
+  describe.runIf(Object.keys(specs).length > 0)("the corpus list in LOCKSTEP_CORPUS_SPECS", () => {
     for (const [id, file] of Object.entries(specs)) {
       it(`${id}: 0 undiagnosed, 0 dropped`, () => {
         const { graph, root } = loaded(file);

@@ -9,6 +9,7 @@ import { GRAPH_FORMAT, type ApiGraph, type Field, type TypeDecl, type TypeId } f
 import type { ApiIR } from "../src/ir.js";
 import { loadApi } from "../src/source/load.js";
 import { fixtureSpecs, graphqlGraph, legacyGraph, LINEAR } from "./fixtures/graph-infra/graphs.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 function fileOf(graph: ApiGraph): { text: string; digest: string } {
   const chunks: string[] = [];
@@ -284,10 +285,10 @@ describe("the compact graph file", () => {
 
 // Opt-in: LOCKSTEP_CORPUS_SPECS names a JSON file mapping spec ids to spec paths (the 15-spec smoke,
 // the four large specs, the pinned 53).
-const CORPUS = process.env.LOCKSTEP_CORPUS_SPECS;
+const CORPUS = Object.entries(corpusSpecs("graph-serialize"));
 
-describe.runIf(Boolean(CORPUS))("the compact graph file on the corpus specs", () => {
-  const specs = CORPUS ? Object.entries(JSON.parse(readFileSync(CORPUS, "utf8")) as Record<string, string>) : [];
+describe.runIf(CORPUS.length > 0)("the compact graph file on the corpus specs", () => {
+  const specs = CORPUS;
   for (const [id, file] of specs) {
     it(`${id}: gives back the lowered graph equal, key order included`, () => {
       const graph = lowerApi(loadApi(file));

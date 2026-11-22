@@ -4,7 +4,6 @@
 // of the m1-switch references (byte-identical before and after the switch, the one Ably presence name aside).
 // Kept here: one credential name and one env prefix through the adapter, the TypeScript member `client`, and lock
 // pins reaching the SurfacePlan. No HTTP.
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { openApi } from "../src/graph/lower.js";
 import { toLegacyIr } from "../src/graph/legacy.js";
@@ -18,6 +17,7 @@ import type { Digest } from "../src/source/document.js";
 import { adapterIdentity, adapterMember, adapterSurfacePlan } from "../src/legacy-emit/adapter.js";
 import type { SurfacePlan } from "../src/legacy-emit/plan.js";
 import { fixtureSpecs } from "./fixtures/graph-infra/graphs.js";
+import { corpusSpecs } from "./support/corpus.js";
 
 const CONFIG: ClientConfig = { identity: {}, mcpMode: "code", defaultNesting: "flat", readOwnerHints: false };
 
@@ -28,9 +28,7 @@ const CLIENT_FIXTURES = ["client-member", "widgets", "widgets-added"].map((name)
 
 function cases(): Case[] {
   const fixtures = [...fixtureSpecs().map(({ id, path }) => ({ id, path })), ...CLIENT_FIXTURES];
-  const corpus = process.env.LOCKSTEP_CORPUS_SPECS
-    ? Object.entries(JSON.parse(readFileSync(process.env.LOCKSTEP_CORPUS_SPECS, "utf8")) as Record<string, string>).map(([id, path]) => ({ id, path }))
-    : [];
+  const corpus = Object.entries(corpusSpecs("legacy-adapter")).map(([id, path]) => ({ id, path }));
   return [...fixtures, ...corpus];
 }
 
