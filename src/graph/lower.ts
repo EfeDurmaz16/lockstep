@@ -458,7 +458,7 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
     const at = params.findIndex((candidate) => candidate.in === "path" && candidate.wire === param);
     const declared = at >= 0 ? params.splice(at, 1)[0] : undefined;
     params.push({
-      ...(declared ?? { type: { scalar: { kind: "string" }, nullable: false, origin: pointerOf("paths", path) }, style: defaultStyle("query"), pointer: pointerOf("paths", path) }),
+      ...(declared ?? { type: { scalar: { kind: "string" }, nullable: false, origin: pointerOf("paths", path) }, style: defaultParamStyle("query"), pointer: pointerOf("paths", path) }),
       in: "query",
       wire: key,
       required: true,
@@ -468,7 +468,7 @@ function lowerOperation(lowering: Lowering, path: string, wirePath: string, meth
   for (const match of wirePath.matchAll(/\{([^}]+)\}/g)) {
     const name = match[1];
     if (!name || params.some((param) => param.in === "path" && param.wire === name)) continue;
-    params.push({ in: "path", wire: name, type: { scalar: { kind: "string" }, nullable: false, origin: pointerOf("paths", path) }, required: true, style: defaultStyle("path"), pointer: pointerOf("paths", path) });
+    params.push({ in: "path", wire: name, type: { scalar: { kind: "string" }, nullable: false, origin: pointerOf("paths", path) }, required: true, style: defaultParamStyle("path"), pointer: pointerOf("paths", path) });
   }
 
   // The body: a Swagger 2 body parameter, Swagger 2 form fields, or the requestBody's media types.
@@ -623,8 +623,14 @@ function formBody(lowering: Lowering, op: JsonObject, owner: string, opAt: JsonP
   };
 }
 
-function defaultStyle(location: ParamLocation): ParamStyle {
-  return location === "query" || location === "cookie" ? { style: "form", explode: true } : { style: "simple", explode: false };
+/**
+ * The style a parameter has when its spec writes none: OpenAPI 3's defaults (form and exploded in the query
+ * and cookies, simple elsewhere), or with `dialect` Swagger 2 the csv default, which never explodes. Shared
+ * with graph.ndjson (serialize.ts), which predicts the field with it instead of writing it.
+ */
+export function defaultParamStyle(location: ParamLocation, dialect?: Dialect): ParamStyle {
+  const form = location === "query" || location === "cookie";
+  return { style: form ? "form" : "simple", explode: form && dialect !== "swagger2" };
 }
 
 const STYLES = new Set(["simple", "form", "spaceDelimited", "pipeDelimited", "deepObject", "label", "matrix"]);
@@ -636,9 +642,9 @@ function styleOf(doc: SourceDocument, raw: JsonObject, location: ParamLocation):
     if (format === "ssv") return { style: "spaceDelimited", explode: false };
     if (format === "tsv") return { style: "tsv", explode: false };
     if (format === "pipes") return { style: "pipeDelimited", explode: false };
-    return location === "query" || location === "cookie" ? { style: "form", explode: false } : { style: "simple", explode: false };
+    return defaultParamStyle(location, doc.dialect);
   }
-  const style = typeof raw.style === "string" && STYLES.has(raw.style) ? (raw.style as ParamStyle["style"]) : defaultStyle(location).style;
+  const style = typeof raw.style === "string" && STYLES.has(raw.style) ? (raw.style as ParamStyle["style"]) : defaultParamStyle(location).style;
   const explode = typeof raw.explode === "boolean" ? raw.explode : style === "form";
   return { style, explode };
 }

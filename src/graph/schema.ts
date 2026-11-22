@@ -202,6 +202,29 @@ export class DiagnosticSink {
   }
 }
 
+/**
+ * `sameAs`: inline decls with the same structural digest and the same last hint word form a group, and the
+ * smallest id stands for the rest. Maps every other id of a group to that id. finish() fills `sameAs` with
+ * it, and graph.ndjson (serialize.ts) predicts the field with it instead of writing it.
+ */
+export function sameAsGroups(decls: Iterable<Pick<TypeDecl, "id" | "origin" | "structural" | "hint">>): Map<TypeId, TypeId> {
+  const groups = new Map<string, TypeId[]>();
+  for (const decl of decls) {
+    if (decl.origin !== "inline") continue;
+    const key = `${decl.structural} ${decl.hint.words.at(-1) ?? ""}`;
+    const list = groups.get(key);
+    if (list) list.push(decl.id);
+    else groups.set(key, [decl.id]);
+  }
+  const out = new Map<TypeId, TypeId>();
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    const first = ids.reduce((a, b) => (b < a ? b : a));
+    for (const id of ids) if (id !== first) out.set(id, first);
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------------
  * The table
  * --------------------------------------------------------------------- */
@@ -367,20 +390,7 @@ class Table implements LoweringTypeTable {
       if (!decl) throw new Error(`type table: component ${id} was declared and never lowered`);
       decl.structural = structuralDigest(decl);
     }
-    // sameAs: inline decls with the same structure and the same last hint word; the smallest id represents the group.
-    const groups = new Map<string, TypeId[]>();
-    for (const decl of this.decls.values()) {
-      if (decl.origin !== "inline") continue;
-      const key = `${decl.structural} ${decl.hint.words.at(-1) ?? ""}`;
-      const list = groups.get(key);
-      if (list) list.push(decl.id);
-      else groups.set(key, [decl.id]);
-    }
-    for (const ids of groups.values()) {
-      if (ids.length < 2) continue;
-      const first = ids.reduce((a, b) => (b < a ? b : a));
-      for (const id of ids) if (id !== first) this.decls.get(id)!.sameAs = first;
-    }
+    for (const [id, first] of sameAsGroups(this.decls.values())) this.decls.get(id)!.sameAs = first;
     for (const decl of this.decls.values()) deepFreeze(decl);
     this.diagnostics.push(...this.sink.collect());
     this.finished = this.decls as ReadonlyMap<TypeId, TypeDecl>;

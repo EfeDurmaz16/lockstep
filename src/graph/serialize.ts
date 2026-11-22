@@ -9,7 +9,8 @@ import { graphFromLegacyIr, legacyFileMeta } from "./from-legacy.js";
 import { CanonicalHasher, digestOfTriples, graphDigest, graphRecordTriples, nodeDigest } from "./hash.js";
 import { sentMedia } from "./resolve.js";
 import { mediaKindOf } from "./responses.js";
-import { breadcrumbName, componentOwner, structuralDigest } from "./schema.js";
+import { defaultParamStyle } from "./lower.js";
+import { breadcrumbName, componentOwner, sameAsGroups, structuralDigest } from "./schema.js";
 import { retryFacts } from "./semantics/retry.js";
 import {
   GRAPH_FORMAT,
@@ -512,13 +513,6 @@ function expectedHint(id: unknown, origin: unknown, view: FileView): NameHint | 
   return undefined;
 }
 
-/** The style a parameter has when its spec writes none (OpenAPI 3 defaults; Swagger 2 csv). */
-function expectedStyle(location: unknown, dialect: Dialect): ParamDecl["style"] {
-  const form = location === "query" || location === "cookie";
-  if (dialect === "swagger2") return form ? { style: "form", explode: false } : { style: "simple", explode: false };
-  return form ? { style: "form", explode: true } : { style: "simple", explode: false };
-}
-
 /* ------------------------------------------------------------------------
  * Node rules
  * --------------------------------------------------------------------- */
@@ -754,25 +748,6 @@ const TYPE_DECL: Shape<FileView> = {
   order: ["id", "origin", "hint", "shape", "nullable", "doc", "examples", "default", "deprecated", "hints", "pointer", "structural", "sameAs"],
 };
 
-/** finish()'s grouping: inline decls with one structural digest and one last hint word; the smallest id stands for the rest. */
-function expectedSameAs(decls: Iterable<Pick<TypeDecl, "id" | "origin" | "structural" | "hint">>): Map<string, string> {
-  const groups = new Map<string, string[]>();
-  for (const decl of decls) {
-    if (decl.origin !== "inline") continue;
-    const key = `${decl.structural} ${decl.hint.words.at(-1) ?? ""}`;
-    const list = groups.get(key);
-    if (list) list.push(decl.id);
-    else groups.set(key, [decl.id]);
-  }
-  const out = new Map<string, string>();
-  for (const ids of groups.values()) {
-    if (ids.length < 2) continue;
-    const first = ids.reduce((a, b) => (b < a ? b : a));
-    for (const id of ids) if (id !== first) out.set(id, first);
-  }
-  return out;
-}
-
 /** A response's owner token, status label and component name, from its id. */
 function responseSite(id: unknown, view: FileView): { pointer?: string; token?: string; label?: string } {
   if (typeof id !== "string") return {};
@@ -895,7 +870,7 @@ const PARAM: Shape<ParamCtx> = {
       };
     }),
     { key: "required", expect: (node) => node.in === "path" },
-    { key: "style", expect: (node, { view }) => expectedStyle(node.in, view.dialect) },
+    { key: "style", expect: (node, { view }) => defaultParamStyle(node.in as ParamDecl["in"], view.dialect) },
     nestedSlot("deprecated", (node) => ({ shape: DEPRECATION, ctx: { pointer: stringValue(node.pointer) } })),
     { key: "default", expect: (node) => scalarUseOf(node.type)?.default },
     { key: "examples", expect: (node) => scalarUseOf(node.type)?.examples },
@@ -1056,7 +1031,7 @@ const DIAGNOSTIC: Shape<unknown> = {
  * --------------------------------------------------------------------- */
 
 function writerView(graph: ApiGraph): FileView {
-  const sameAs = expectedSameAs(graph.types.values());
+  const sameAs = sameAsGroups(graph.types.values());
   const structural = new WeakMap<object, string>();
   return {
     dialect: graph.source.dialect,
@@ -1066,7 +1041,7 @@ function writerView(graph: ApiGraph): FileView {
     typeDoc: (id) => graph.types.get(id as TypeId)?.doc,
     response: (id) => graph.responses.byId.get(id as ResponseId),
     authDefault: graph.auth.default,
-    sameAs: (id) => sameAs.get(id),
+    sameAs: (id) => sameAs.get(id as TypeId),
     bodyMedia: (token) => sentMedia(graph.operations.get(token as OperationKey)?.body)?.mediaType,
     structuralOf: (node) => {
       let digest = structural.get(node);
@@ -1339,7 +1314,7 @@ function decodeGraph(head: JsonObject, compact: Record<RecordKind, JsonObject[]>
   // In file order: a decl read early as some child's parent keeps its place.
   const ordered = new Map<TypeId, TypeDecl>();
   for (const id of written.keys()) ordered.set(id as TypeId, decodedDecl(id)!);
-  const sameAs = expectedSameAs(ordered.values());
+  const sameAs = sameAsGroups(ordered.values());
   for (const decl of later) {
     const representative = sameAs.get(decl.id);
     if (representative !== undefined) (decl as { sameAs?: TypeId }).sameAs = representative as TypeId;
