@@ -19,6 +19,8 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 ### lockstep org
 
 - New: `lockstep org <name | domain | npm:pkg | docs url>` reports facts about a company's SDKs, CLIs and MCP servers from public data, each with two links, as text, JSON and one static HTML file; `--probe` sends at most 25 GET requests without credentials, and `init` without a spec and `run` on a docs page now name `lockstep org`, `lockstep fleet` and `lockstep recover`. See `docs/org.md`.
+- A fact is held back when the registry names another repository as the package's source, when semantic-release or a `0.0.0` placeholder explains a version difference, or when the registry's default is a prerelease. A surface whose own files disagree is left out of the comparison. Generator inputs compare only within one scope and one kind of file. See "What a fact needs before it is shown" in `docs/org.md`.
+- A part of a monorepo takes the generator, confidence, version and provenance of its own folder.
 
 ### Start in one line
 

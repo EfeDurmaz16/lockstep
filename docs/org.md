@@ -30,7 +30,7 @@ The input can be any of four things. Each one ends at a list of GitHub logins, a
 - For each likely surface (at most 80, ranked by name, topics, description and last push): the file tree and a few files, from `raw.githubusercontent.com` or a blobless partial clone. Nothing is built and nothing is run.
 - Package manifests (`package.json`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `composer.json`, `*.gemspec`, `*.csproj` and their neighbours), to find the published package.
 - The registries: deps.dev first, then npm, PyPI, the Go module proxy, Maven Central, RubyGems, NuGet and Packagist directly. "Not published" is said only when two sources agree.
-- A surface with no package manifest in its folder is "not published" only when deps.dev also ties no package to its repository; the report gives both reasons. When deps.dev gives no answer, names a package, or the folder holds a manifest of a registry Lockstep does not read (`Package.swift`, a podspec, `Cargo.toml`, `pubspec.yaml`, `mix.exs`), the release state stays unknown.
+- A surface with no package manifest in its folder is "not published" only when deps.dev also ties no package to its repository (see "Release state and not published" below).
 - Answer keys: files a generated SDK ships that list its endpoints or name the spec it was built from (`.stats.yml`, `api.md`, `.speakeasy/gen.lock`, `kiota-lock.json`, an embedded OpenAPI file, a README endpoint table, `reference.md`, a version header).
 - Git tags and the commits after the tag of the published version, to count code commits since the release.
 
@@ -40,6 +40,8 @@ The input can be any of four things. Each one ends at a list of GitHub logins, a
 - No private repository, no account page, nothing behind a login.
 - Forks, empty repositories and repositories that look like examples, plugins, Terraform providers or websites are left out, each with the reason. Leaving a repository out says nothing about it.
 - GitLab, Bitbucket and self-hosted git are not read. crates.io, CocoaPods, SwiftPM, pub.dev and Hex are not read; those surfaces appear without a package.
+- No lock file is read: a dependency range is reported by its lowest allowed version, not by what an install resolves today.
+- The live API is not called unless `--probe` is given. Without `--depth artifacts` no repository is cloned in full.
 
 ## The facts
 
@@ -55,9 +57,38 @@ The input can be any of four things. Each one ends at a list of GitHub logins, a
 | A CLI or MCP server and the company's own SDK version | A CLI or MCP server declares the company's SDK at a range whose lowest version is older than the SDK's default version |
 | The live API answers with a deprecation signal | A GET sent by the probe answered with a Deprecation or Sunset header, a deprecation Link, or a body that says deprecated |
 
-A comparison the rules will not make is written under "What was not compared, and why": two SDKs built by different generators, answer keys that cover different parts of the API, paths under different prefixes, a package that could not be matched, a registry that gave no clear answer, a run that stopped early. A fact held back by a show rule (a release younger than a year, a weaker fact on a pair that already has a stronger one) stays in the JSON with the reason.
+A comparison the rules will not make is written under "What was not compared, and why": two SDKs built by different generators, answer keys that cover different parts of the API, paths under different prefixes, a package that could not be matched, a registry that gave no clear answer, a run that stopped early. A fact held back by a show rule (a release younger than a year, a weaker fact on a pair that already has a stronger one) stays in the JSON with `shown: false` and the reason in `hiddenBecause`.
 
-Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails if one holds a judgment word (stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor, fail).
+## What a fact needs before it is shown
+
+Every rule first checks when it will not compare. A refusal is a row under "What was not compared, and why", never a fact. Then a fact is shown only when its show rule holds, both of its links are https links a reader can open, and no stronger fact already covers the same pair of surfaces.
+
+| Kind | Compared when | Not compared, or held back, when |
+| --- | --- | --- |
+| API version differs | Two or more surfaces of one API family state an API version in the same scope (the API named above the version, when a repository ships several), all in one form: all dates with the same number of parts, all numbers, or all `v<number>` | The forms differ (`71` and `2025-10`, or a month and a day); a surface states two different versions in one scope (it is left out); only one surface states a version |
+| Generator inputs differ | Two or more surfaces built by the same generator state a spec hash, a spec version or an endpoint count in the same kind of file (`gen.lock` with `gen.lock`, `.stats.yml` with `.stats.yml`), inside one scope. Endpoint counts are compared only between surfaces that state no spec hash. `v2.1` and `2.1` are the same version | The generators differ; the values come from different kinds of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things); a surface's own files disagree about the value (it is left out) |
+| Operations one answer key lists and another does not | Two surfaces of one family list operations, built by the same generator or both read from an embedded OpenAPI file. Paths are compared by shape, after the prefix every operation of that side shares (`/v1`) is taken off | More than half of one side is missing from the other, or both sides miss much of each other (different parts of the API); the prefixes differ and taking them off moves the count by more than a fifth. Only the gaps of the surface with the most operations, among the surfaces it was compared with, are shown |
+| Time and commits since the last release | The surface has a published package. Shown when the default version is 365 days old or more and the repository is not archived, or when 5 or more commits that change code (not only `.md` files, `docs/`, `.github/`, `LICENSE`, `CHANGELOG` or `examples/`) follow the release tag and the oldest of them is 90 days old or more | No tag for the default version was found (then only the age rule can show it); the registry's default version names another repository as its source |
+| Version in the repository and on the registry | The version in the package manifest on the default branch and the registry's default version both parse and differ | The registry's default is a prerelease (nothing is said). Held back: the repository is ahead but holds a prerelease or `0.0.0`, or release-please owns the version; the registry is ahead but the manifest holds a `0.0.0` placeholder, or semantic-release (which never writes the released version back) runs the releases; the default version names another repository as its source |
+| Package points to a repository that answers 404 | A published version (the default one, and the newest prerelease) names a GitHub repository other than the surface's own, that page answers 404 to a reader who is not signed in, and `git ls-remote` cannot find it either. One fact per package and repository | Only one of the two holds: the registry answer is then "unknown" for it |
+| Archived or deprecated, still installable | The repository is archived, or its description or the first 40 lines of its README say deprecated, and the registry's default version carries no deprecation mark | The registry already marks it deprecated (nothing is said); the default version names another repository as its source (held back) |
+| A CLI or MCP server and the company's own SDK version | A CLI or MCP server declares a dependency on the package of one of the org's SDKs, and the lowest version the range allows is older than that SDK's default version. Shown when the major version differs, or when the lowest allowed version was published 180 days or more before the default version | The same major version inside 180 days (held back); a range with no lowest version (`*`, `workspace:*`, a git or file reference) |
+| The live API answers with a deprecation signal | The probe sent a GET and the answer had a Deprecation header (any value but `false`), a Sunset header, a Link with rel `deprecation`, `sunset` or `successor-version`, or a 400, 404 or 410 whose body says deprecated, sunset, no longer supported or available, removed, retired or discontinued | Any other answer. A route listed only in a local `--docs` folder has no link a reader can open, so its fact is held back |
+
+Of facts about the same pair of surfaces, an API version fact is stronger than a generator input fact, which is stronger than an operation list fact. The weaker one is held back. A fact's fingerprint holds no version and no date, so it keeps its identity when the versions move.
+
+A part of a monorepo (a package in its own folder) takes the generator whose marker sits in its folder, when the repository's main generator has none there, with that generator's confidence and version. Its provenance follows that generator too (vendor-generated or first-party), unless the repository is archived, deprecated or not under the company's login. Two parts built by different generators are then not compared with each other.
+
+Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails if one holds a judgment word (stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor, fail). Text read from outside (a README line, a repository description, an error, a probe answer) is quoted only when it passes the same check; otherwise the sentence points to the JSON, which keeps the text as it was read. Names (repositories, packages, files, versions, URLs) are shown as they are.
+
+## Release state and "not published"
+
+Each surface gets a release state: released with no code commit since, unreleased code changes, not published, or unknown.
+
+- A package manifest names a package that every registry source answers "not found" for: not published. One source alone is not enough.
+- No package manifest in the surface's folder: not published only when deps.dev also ties no package to the repository; the report gives both reasons. When deps.dev gives no answer or names a package, the state stays unknown.
+- A folder that holds a manifest of a registry Lockstep does not read (`Package.swift`, a podspec, `Cargo.toml`, `pubspec.yaml`, `mix.exs`, `build.sbt`, `project.clj`, `deps.edn`, a `.cabal` file): unknown.
+- A manifest whose coordinates cannot be read statically (a Gradle group set in code): unknown, never "not published".
 
 ## Output
 
@@ -88,8 +119,9 @@ Without a token GitHub allows 60 REST calls an hour from one address; one org ta
 Every answer goes into a fact store under the cache (`--cache-dir`, default `$XDG_CACHE_HOME/lockstep` or `~/.cache/lockstep`), in `facts/`. Answers that name a commit or a version never expire; listings, tags and pages live 24 hours, package answers 6 hours. A second run on the same day reads almost nothing from the network.
 
 - `--record <file.json.gz>` writes everything this run read as one snapshot.
-- `--store <file.json.gz>` replays a snapshot with no network and no git; the report is dated when the snapshot was recorded, so two replays give the same bytes.
+- `--store <file.json.gz>` replays a snapshot with no network and no git (it implies `--offline`); the report is dated when the snapshot was recorded, so two replays give the same bytes. The probe never runs offline.
 - `--store <dir>` uses another fact store folder; `--offline` reads only what it holds.
+- A replay finds the recorded run by the input, the `--also` logins and `--depth`, not by the token or the budget, so anyone can replay a snapshot with the same command.
 
 A run that a rate limit, a budget or the wall clock stopped replays the same way: the snapshot keeps where the run stopped and which repositories it did not read, and the replay leaves out the same ones with the same exit code. An answer the run went on without (a registry, a page or a file that did not answer) is kept for the replay too; a live run never reuses it and asks again.
 
@@ -107,8 +139,11 @@ One repository that cannot be read stops nothing. It is listed under the reposit
 
 | Code | Meaning |
 | --- | --- |
-| 0 | The report is complete |
-| 2 | The report is partial (rate limit, budget, a repository a network error kept out), the input names nothing, a flag is wrong, or an offline run missed. A partial report is still written |
+| 0 | The report is complete: every repository the run chose was read, or left out by Lockstep's own rules |
+| 2 | The report is partial (a rate limit, the run's budget or wall clock, a repository a network error kept out); a partial report is still written and the reason is on stderr |
+| 2 | Nothing was reported: the input is none of the four doors or names no login, a flag is wrong, a `--github-token-env` name holds no token, or an offline run needed an answer the store does not hold |
+
+A replay of a partial run exits 2 again, as the recorded run did.
 
 There is no exit 1: a facts report has no pass or fail.
 

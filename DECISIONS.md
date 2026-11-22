@@ -1271,6 +1271,14 @@ Second, no judgment words. Every sentence the report prints lives in `src/org/re
 
 Third, a comparison the rules will not make is a row under "What was not compared, and why", never a fact: two generators, answer keys that cover different parts of the API, different path prefixes, a package that was not matched, a registry that gave no clear answer, a run that stopped early.
 
+Hold-back rules added on 2026-11-22, after replays of the first 19 org snapshots showed facts a reader could not trust (Adyen, Algolia, Anthropic, Atlassian, Clerk). Each one holds a fact back in the JSON with `hiddenBecause`, or leaves the comparison out with a "not compared" row:
+- the registry names another GitHub repository as the source of the default version (the package is published from somewhere else): release lag, version mismatch and archived-still-installable are held back;
+- semantic-release runs the releases, or the manifest holds a `0.0.0` placeholder: a registry that is ahead of the repository is held back, because the version is never written back;
+- the registry's default version is a prerelease: no mismatch fact, because two prereleases do not order reliably and a prerelease-only default often belongs to another artifact;
+- the repository is ahead but holds a prerelease or `0.0.0`: kept, held back;
+- a surface whose own files state two different API versions or generator inputs in one scope is left out of that comparison;
+- generator inputs compare only inside one scope and only between values from one kind of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things), and dates of a different number of parts (a month and a day) are different forms.
+
 Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
 
 What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
