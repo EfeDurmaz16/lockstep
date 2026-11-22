@@ -6,7 +6,7 @@ import { emitCli } from "../cli-kit/emit.js";
 import type { CliOperationInput } from "../cli-kit/model.js";
 import type { EmittedSymbols } from "../client/bind.js";
 import { schemaContainsBinary, seedArg } from "./shared.js";
-import { groupSurfaceEntries, kitSourceName } from "./plan.js";
+import { groupSurfaceEntries, kitSourceName } from "./shared.js";
 import { adapterCli, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, type LegacyNames } from "./adapter.js";
 
 /** Everything the CLI emitter needs per operation that the IR alone does not carry. */

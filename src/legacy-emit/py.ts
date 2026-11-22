@@ -10,7 +10,8 @@ import { baseClientModule, constantsModule, exceptionsModule, streamingModule, t
 import type { Lockfile } from "../lockfile.js";
 import { type GenerateStyle, resolveStyle } from "../kit/options.js";
 import { PYDANTIC_MODEL_RESERVED, statusSeg, pascalTypeName, type Hoist, newTypeRegistry, takeTypeName, schemaContainsBinary, uniqueIdent, lockDocsFor, pyWireArgs, pathSegments, hasStreamOps, seedArg, pyLiteral, sentAuthRequirements } from "./shared.js";
-import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, type SurfaceOperationPlan, type PythonSemanticFieldPlan, groupSurfaceEntries, camelToSnake } from "./plan.js";
+import type { SurfaceOperationPlan, PythonSemanticFieldPlan } from "./plan.js";
+import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, groupSurfaceEntries, camelToSnake } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyPathParams, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
 import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";

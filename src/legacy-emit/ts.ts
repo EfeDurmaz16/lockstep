@@ -8,7 +8,7 @@ import type { PublishConfig } from "../project.js";
 import type { LockDocs, Lockfile } from "../lockfile.js";
 import type { GenerateStyle } from "../kit/options.js";
 import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
-import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts } from "./plan.js";
+import { PAGER_PRIMARY, PAGER_DEPRECATED, apiNameParts } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
 import { legacyPageable, legacyPathParams, legacyRawId, legacyRawPager, type LegacyNames } from "./adapter.js";
 

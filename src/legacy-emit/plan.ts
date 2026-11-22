@@ -1,9 +1,9 @@
-import { type ApiIR, type AuthScheme, type Operation, type OperationKind, type Resource, type Schema, IDEMPOTENCY_HEADER } from "../ir.js";
+import { type ApiIR, type Operation, type OperationKind, type Resource, IDEMPOTENCY_HEADER } from "../ir.js";
 import { jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "../ident.js";
 import { generateGoKit } from "../go/emit.js";
 import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
-import { asObject, listItemsPath, resolveSchema, unionArraySchema } from "../schema.js";
+import { resolveSchema } from "../schema.js";
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import { generatorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
@@ -17,10 +17,13 @@ import { viewExampleHints } from "../graph/legacy.js";
 import type { PublishConfig } from "../project.js";
 import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "../client/names/overlay.js";
-import { tsMemberIdent } from "../client/names/words.js";
 import { buildLockfile, formatLockfile, LOCKFILE_NAME, namingFromLock, namingUnit, type Lockfile, recordAliases } from "../lockfile.js";
 import { MCP_CLASSIC_MAX, type McpMode, type GenerateStyle } from "../kit/options.js";
-import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES, GENERATED_PY_RUNTIME_TYPES, JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, reserveClientMember, schemaTypeName, pascalTypeName, uniqueIdent, pathSegments } from "./shared.js";
+import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES, GENERATED_PY_RUNTIME_TYPES, JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, reserveClientMember, schemaTypeName, pascalTypeName, uniqueIdent } from "./shared.js";
+import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations } from "./shared.js";
+
+// Re-exported for the importers of their old home: the emitters import them from shared.ts, so plan.ts is no cycle's middle.
+export { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations };
 import { TS_MODULE_MARK, tsSdkBrand, stripTsModuleMarks } from "./ts.js";
 import { generateTsSdkMarked } from "./ts-runtime.js";
 import { generatePySdk } from "./py.js";
@@ -30,46 +33,7 @@ import { generateQuickstarts, kitDocFiles } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
 import type { PlannerSettings } from "../client/plan.js";
-import { legacyMember, legacyNames, type LegacyNames } from "./adapter.js";
-
-/** Handwritten auto-pager name from C1 pins. Semantic pairs have none. */
-export const PAGER_PRIMARY = { js: "paginate", py: "paginate" } as const;
-
-/** Namespace pager names: a single list keeps the classic paginate/listAll pair;
- *  several lists each get paginate<Alias>, so no pageable op loses its pager. */
-export function nsPagerName(lang: "js" | "py", alias: string, single: boolean): string {
-  if (single) return PAGER_PRIMARY[lang];
-  const pascal = alias.replace(/[^A-Za-z0-9]+(.)/g, (_, c: string) => c.toUpperCase()).replace(/^./, (c) => c.toUpperCase());
-  return lang === "py" ? `paginate_${alias}` : `paginate${pascal}`;
-}
-export const PAGER_DEPRECATED = { js: "listAll", py: "list_all" } as const;
-
-export function authOf(api: ApiIR): AuthScheme {
-  return api.authScheme ?? { kind: api.auth };
-}
-
-export function credentialNames(api: ApiIR): { headers: string[]; query: string[] } {
-  const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
-  const query = new Set<string>();
-  // Every declared scheme is redacted, not only the legacy projection: a credential
-  // sent for a non-legacy scheme must never survive into lastRequest or a report.
-  for (const auth of [...Object.values(api.authSchemes ?? {}), authOf(api)]) {
-    if (auth.kind === "apiKey" && auth.name) {
-      if (auth.in === "query") query.add(auth.name.toLowerCase());
-      else headers.add(auth.name.toLowerCase());
-    }
-  }
-  return { headers: [...headers].sort(), query: [...query].sort() };
-}
-
-const KIND_RANK: Record<OperationKind, number> = {
-  create: 0,
-  get: 1,
-  update: 2,
-  delete: 3,
-  list: 4,
-  action: 5,
-};
+import { legacyMember, legacyNames } from "./adapter.js";
 
 export interface GenerateOptions {
   publish?: PublishConfig;
@@ -107,15 +71,6 @@ export interface GenerateOptions {
    * product defaults here: nested resources and owner hints (design-pr3 decision 2 and 4).
    */
   client?: PlannerSettings;
-}
-
-export function orderOperations(ops: Operation[], conventional?: boolean): Operation[] {
-  if (!conventional) return ops;
-  return [...ops].sort((left, right) => {
-    const rank = KIND_RANK[left.kind] - KIND_RANK[right.kind];
-    if (rank !== 0) return rank;
-    return left.path.localeCompare(right.path) || left.method.localeCompare(right.method) || left.id.localeCompare(right.id);
-  });
 }
 
 export function schemaAliases(api: ApiIR): Map<string, string> {
@@ -169,24 +124,8 @@ export function pySchemaAliases(api: ApiIR): Map<string, string> {
   return aliases;
 }
 
-function asciiName(name: string): string {
-  return name.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^A-Za-z0-9]+/g, " ").trim();
-}
-
 export function asyncClientClassName(api: ApiIR): string {
   return `Async${clientClassName(api)}`;
-}
-
-const TITLE_NOISE = new Set(["api", "apis", "rest", "http", "documentation", "docs", "reference", "specification", "spec", "openapi", "platform", "service", "web"]);
-
-/** The words of info.title that name the API: boilerplate words and version tokens dropped. */
-export function apiNameParts(api: ApiIR): string[] {
-  const parts = asciiName(api.name.replace(/\bOpen\s*API\b/gi, " "))
-    .split(" ")
-    .filter(Boolean)
-    .filter((part) => !/^v?\d[\d.]*$/.test(part));
-  while (parts.length > 1 && TITLE_NOISE.has(parts.at(-1)?.toLowerCase() ?? "")) parts.pop();
-  return parts;
 }
 
 export function clientClassName(api: ApiIR): string {
@@ -221,12 +160,6 @@ function compactPathIdent(path: string): string {
     .filter(Boolean)
     .map((seg) => pascalSeg(seg.replace(/[{}]/g, "")))
     .join("");
-}
-
-export function aliasIdent(raw: string, lang: "js" | "py"): string {
-  // A method is a class member. TypeScript reserves no word in member position
-  // (`client.items.delete()` is legal), so nothing gets a trailing underscore.
-  return lang === "py" ? pyIdent(camelToSnake(raw)) : tsMemberIdent(raw);
 }
 
 /** The client property a resource chain is stored under, per language. */
@@ -326,10 +259,6 @@ export function methodId(op: Operation, lang: "js" | "py", sanitize: boolean, id
 export function uniqueParamNames(params: { name: string }[], ident: (raw: string) => string, reserved: Iterable<string> = []): string[] {
   const used = new Set<string>(reserved);
   return params.map((param) => uniqueIdent(ident(param.name), used));
-}
-
-export function opKey(resource: Resource, op: Operation): string {
-  return `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
 }
 
 export interface SurfaceOperationPlan {
@@ -687,36 +616,8 @@ export function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverl
   return nsIdentOf(resource, lang);
 }
 
-/** The operations of each namespace an SDK emits, in resource order (the model's namespaces). */
-export function groupSurfaceEntries(
-  planned: LegacyNames,
-  api: ApiIR,
-  target: "ts" | "python",
-  conventional?: boolean,
-): Array<[string, Array<{ resource: Resource; op: Operation }>]> {
-  const groups = new Map<string, Array<{ resource: Resource; op: Operation }>>();
-  for (const resource of api.resources) {
-    for (const op of orderOperations(resource.operations, conventional)) {
-      const ns = legacyMember(planned, op, target).namespace;
-      const rows = groups.get(ns) ?? [];
-      rows.push({ resource, op });
-      groups.set(ns, rows);
-    }
-  }
-  return [...groups.entries()];
-}
-
 export function aliasName(maps: Map<string, string>, resource: Resource, op: Operation): string {
   return maps.get(opKey(resource, op)) ?? op.kind;
-}
-
-export function camelToSnake(raw: string): string {
-  return raw
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2")
-    .replace(/[^A-Za-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "")
-    .toLowerCase();
 }
 
 export function pagerMethodId(
@@ -765,61 +666,12 @@ export function pagerMethodId(
 
 const pagerIdState = new WeakMap<Map<string, string>, { used: Set<string>; assigned: Map<string, string> }>();
 
-/** JSON body pagination is explicit in the IR and carries its own pager. Any other
- * request-body slot, including an optional one, occupies the query position that
- * pagers inject into, and GraphQL variables still have no generic pager contract. */
-function requiresUnsupportedPagerBody(op: Operation): boolean {
-  if (op.graphql) return true;
-  if (op.pagination?.location === "body") return op.bodyEncoding !== undefined && op.bodyEncoding !== "json";
-  return Boolean(op.body);
-}
-
-/**
- * Which list ops get an async-generator pager. Emission requires declared continuation
- * authority and a response row shape. JSON body pagination carries its own stable clone;
- * other body-bearing operations and GraphQL remain on the plain operation method, which
- * still exists and can receive an explicit body and query.
- */
-function listResponseField(op: Operation, schemas: Record<string, Schema>): Schema | undefined {
-  const direct = unionArraySchema(op.success, schemas);
-  if (direct) return direct;
-  const path = op.pagination?.itemsPath ?? listItemsPath(op.success, schemas);
-  if (path === "$") return op.success;
-  let current = op.success;
-  for (const segment of pathSegments(path)) {
-    const object = asObject(current, schemas);
-    const field = object?.properties[segment];
-    if (!field) return undefined;
-    current = field;
-  }
-  return current;
-}
-
-function hasListResponseShape(op: Operation, schemas: Record<string, Schema>): boolean {
-  const field = listResponseField(op, schemas);
-  if (!field) return false;
-  // An explicit pagination contract is authoritative even when the response
-  // envelope is intentionally loose and rows must be located at runtime.
-  if (op.pagination) return true;
-  if (unionArraySchema(field, schemas)) return true;
-  return false;
-}
-
-export function isPageable(op: Operation, schemas: Record<string, Schema>): boolean {
-  return Boolean(op.pagination) && op.kind === "list" && op.pathParams.length === 0 && !op.stream
-    && !requiresUnsupportedPagerBody(op) && hasListResponseShape(op, schemas);
-}
-
 export function classicToolName(ns: string, verb: string, taken: Set<string>): string {
   const base = `${ns}_${verb}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
   let name = base;
   for (let i = 2; taken.has(name); i += 1) name = `${base.slice(0, 61)}_${i}`;
   taken.add(name);
   return name;
-}
-
-export function kitSourceName(api: ApiIR): "openapi.yaml" | "schema.graphql" {
-  return api.source.openapi === "graphql" ? "schema.graphql" : "openapi.yaml";
 }
 
 export interface GenerateResult {
@@ -856,11 +708,6 @@ webhooks:
   signature:
 ${rows.join("\n")}
 `;
-}
-
-/** Which registries the project declared: explicit, else an explicit registry name in `publish`. */
-export function declaredRegistries(options: GenerateOptions | undefined): { npm: boolean; pypi: boolean } {
-  return options?.registries ?? { npm: Boolean(options?.publish?.npm?.name), pypi: Boolean(options?.publish?.pypi?.distribution) };
 }
 
 /** The declared registry names only: a name the release manifest fills in for a regeneration is not a declaration. */

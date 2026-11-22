@@ -2,7 +2,7 @@ import { type ApiIR, type AuthScheme, type Operation, type Param, type Resource,
 import { asObject } from "../schema.js";
 import { MCP_CLASSIC_MAX } from "../kit/options.js";
 import { schemaContainsBinary, uniqueIdent } from "./shared.js";
-import { authOf } from "./plan.js";
+import { authOf } from "./shared.js";
 import { adapterClassicTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
 import { exampleCall } from "./docs.js";
 
