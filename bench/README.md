@@ -21,7 +21,15 @@ pnpm bench calibrate [--write]           # agreement of the last merge run with 
 pnpm bench run --tier merge --area cli --kit harbor --kit adyen-checkout --kit github --json > run.json
 pnpm bench calibrate --run run.json      # calibration on the kits a regrade report graded (never recorded)
 pnpm bench exemplars [--id openai-node]  # the gold control: the same criteria on pinned published SDKs
+pnpm bench blind build [--row cold-start/CS-10]   # blind bundles for the judged rows (no model call)
+pnpm bench blind ingest --result panel.json --key key.json --write   # panel answers to judged records
 ```
+
+Blind (`blind/`): a judged row has no machine check, so a panel compares the Lockstep kit of an
+exemplar's own API with that exemplar. `blind build` writes one bundle per row (sides a and b by a
+coin toss, producer names scrubbed) and a key outside the bundles dir; `blind ingest` maps the
+panel's answers back through the key, refuses an answer for another bundle (sha256), and writes
+`data/judged/<area>/<ROW>.json` for the subject side. Bench never calls a model.
 
 Journeys (`journeys/defs.ts`) are what a stranger does, step by step through the CLI, each step with
 the exit and output the user was told to expect: J01 first kit, J02 regenerate is a no-op, J03 the
@@ -64,9 +72,11 @@ its anchor ratio rose above the recorded one, or a live truth score fell below t
 unless an `accept` entry names that key, the move, the reason and a person. A changed instrument,
 kit set or criterion version needs its ledger entry too. Merge runs print the ratchet even when not
 recording. Truth runs live where its input is on disk or pinned (`truth/tools/live.ts`): diff,
-bump, adapt, audit and the check mutants at merge; check on the false-red specs and fleet on the
-labeled orgs at nightly only. The rest are recorded outputs of 9338690, which the ratchet does not
-hold (they cannot move).
+bump, adapt, audit, the check mutants, check on the false-red specs (the Whop spec only at nightly),
+fleet on the pinned orgs (findings, known drift, release state; each source the local path of its
+pinned commit, fetched once into `<cache>/sources` by `core/sources.ts`) and the drift-matrix plants
+that DM-01 and DM-02 re-measure in the same run, at merge. The rest are recorded outputs of 9338690,
+which the ratchet does not hold (they cannot move).
 
 The guard: a diff may change the product (`src`, `examples`, `scripts`, `action`) or the stick that
 measures it (all of `bench` except `lab`, `test`, the ledger and prose, plus `src/data/precision.json`),

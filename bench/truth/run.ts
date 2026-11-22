@@ -2,7 +2,7 @@
 // sets it holds (one per tool), get the outputs (recorded from the regrade evidence, or live from
 // the build under test where the input is on disk), and score them.
 import type { BenchEnv } from "../core/types.js";
-import { DATASETS, newestLabeledAt, type Dataset } from "./datasets.js";
+import { DATASETS, newestLabeledAt, type Dataset, type TruthRunContext } from "./datasets.js";
 import { labelsDir, verifyLock, type LockCheck } from "./lock.js";
 import { scoreTool } from "./score.js";
 import type { ToolScore } from "./types.js";
@@ -37,7 +37,7 @@ export function datasetsFor(ids: readonly string[] | "all"): Dataset[] {
 }
 
 /** tier: the bench tier that asked (merge or nightly); a set live only at other tiers is scored recorded. */
-export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mode: "recorded" | "live", tier?: "merge" | "nightly"): Promise<TruthRun> {
+export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mode: "recorded" | "live", tier?: "merge" | "nightly", run?: TruthRunContext): Promise<TruthRun> {
   const dir = labelsDir(env.repoRoot);
   const check = verifyLock(dir);
   if (!check.ok) throw new LabelsLockError(check);
@@ -47,12 +47,15 @@ export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mo
     const sets = dataset.sets(dir);
     for (const set of sets) {
       const liveHere = mode === "live" && set.live !== undefined && (tier === undefined || !set.liveTiers || set.liveTiers.includes(tier));
-      const outputs = liveHere ? await set.live!(env) : set.recorded();
-      const score = scoreTool(set.file, outputs, liveHere ? "live" : "recorded");
+      const outputs = liveHere ? await set.live!(env, { ...run, ...(tier ? { tier } : {}) }) : set.recorded();
+      const fallback = [...outputs.values()].filter((output) => output.note?.startsWith("recorded at 9338690")).length;
+      // A live set that measured nothing this time (every output is the recorded fallback) is a recorded score.
+      const measured = liveHere && (outputs.size === 0 || fallback < outputs.size);
+      const score = scoreTool(set.file, outputs, measured ? "live" : "recorded");
       if (mode === "live" && !set.live) score.notes.unshift("no live input on disk: scored from the recorded outputs");
       else if (mode === "live" && !liveHere) score.notes.unshift(`live only at ${set.liveTiers?.join(", ")}: scored from the recorded outputs at ${tier}`);
-      const fallback = [...outputs.values()].filter((output) => output.note?.startsWith("recorded at 9338690")).length;
-      if (liveHere && fallback) score.notes.push(`${fallback} case(s) have no live input and keep the output recorded at 9338690`);
+      else if (liveHere && !measured) score.notes.unshift(`nothing measured live in this run: ${[...outputs.values()][0]?.note ?? "no output"}`);
+      if (measured && fallback) score.notes.push(`${fallback} case(s) have no live input and keep the output recorded at 9338690`);
       if (set.inPrecision === false) {
         score.inPrecision = false;
         score.notes.push("re-scores labels another set exports: left out of precision.json");

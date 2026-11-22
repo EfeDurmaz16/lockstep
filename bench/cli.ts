@@ -153,15 +153,16 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   result.pr = pr;
   // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
   // ledger entry when --record is given. Live mode: every data set whose input is on disk (or pinned
-  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit and the check
-  // mutants at merge; check on the false-red specs and fleet on the labeled orgs only at nightly
-  // (liveTiers). The rest are scored from the outputs recorded at 9338690 and say mode "recorded"
-  // (constants of the label files, which the ratchet skips).
+  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit, the check
+  // mutants and fleet on the pinned orgs (findings, known drift, release state) at merge, and the
+  // drift-matrix plants DM-01 and DM-02 re-measure in this run; check on the false-red specs at merge
+  // but for the Whop spec (about 6 minutes), which is live at nightly. The rest are scored from the outputs recorded at 9338690 and say mode
+  // "recorded" (constants of the label files, which the ratchet skips).
   const extraStarted = performance.now();
   // Truth, journeys and perf run on full plans only: a --id, --owner, --area or --kit run is about criteria.
   const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas && !result.plan.subjects;
   if (plan.tier !== "stage" && full) {
-    const truth = await runTruth("all", env, "live", plan.tier);
+    const truth = await runTruth("all", env, "live", plan.tier, { verdicts: result.verdicts });
     result.tools = truth.scores.map(toolScoreLike);
     const live = truth.scores.filter((score) => score.mode === "live").length;
     process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)} (${live} live, ${truth.scores.length - live} from recorded outputs)\n`);
