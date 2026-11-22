@@ -136,10 +136,14 @@ export const x2 = defineCriterion({
   ],
 });
 
+// v3: when the subject carries a built wheel (a published exemplar, composite or not), its METADATA and
+// RECORD are what is judged, and nothing is built. v2 preferred a pyproject.toml when one was present,
+// so on the composite openai-python it judged the repository's pyproject and ran the exemplar's build
+// backend, and the shipped wheel's METADATA was never read.
 export const v4 = defineCriterion({
   id: "py-sdk/V4",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -153,8 +157,8 @@ export const v4 = defineCriterion({
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    // v2: a published wheel states the same metadata in its METADATA file.
-    const wheel = pyprojectDir(pkg) ? undefined : wheelOf(pkg);
+    // A published wheel states the metadata in its METADATA file; that is the artifact users install.
+    const wheel = wheelOf(pkg);
     if (wheel) return wheelMetadataVerdict(ctx, wheel);
     const text = pyproject(pyprojectDir(pkg));
     const window = supportWindow(text);
@@ -193,10 +197,12 @@ export const v4 = defineCriterion({
 
 const CATALOG = /(^|\/)(surface-manifest[^/]*|catalog|operations|tools|openapi)\.(json|ya?ml)$/i;
 
+// v3: a carried wheel's RECORD is read even when a pyproject.toml is also present (a composite
+// exemplar), so the exemplar's build backend is never run and the shipped wheel is what is judged.
 export const g1 = defineCriterion({
   id: "py-sdk/G1",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -210,8 +216,8 @@ export const g1 = defineCriterion({
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    // v2: a published wheel lists its files in RECORD; there is nothing to build.
-    const pinned = pyprojectDir(pkg) ? undefined : wheelOf(pkg);
+    // A published wheel lists its files in RECORD; there is nothing to build.
+    const pinned = wheelOf(pkg);
     const dists: { wheel?: string[]; why?: string } = pinned ? { wheel: pinned.entries } : await buildDists(ctx, pkg);
     if (dists.why || !dists.wheel) return ctx.unknown(`the wheel could not be built: ${dists.why ?? "no wheel"}`);
     const prefix = `${pkg.module.replace(/\./g, "/")}/`;
@@ -237,10 +243,12 @@ export const g1 = defineCriterion({
   ],
 });
 
+// v3: a carried wheel's RECORD is read even when a pyproject.toml is also present (a composite
+// exemplar), so the exemplar's build backend is never run and the shipped wheel is what is judged.
 export const g3 = defineCriterion({
   id: "py-sdk/G3",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -254,8 +262,8 @@ export const g3 = defineCriterion({
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    // v2: a published wheel is judged by what it ships (its RECORD); an agent doc outside it is not visible.
-    const pinned = pyprojectDir(pkg) ? undefined : wheelOf(pkg);
+    // A published wheel is judged by what it ships (its RECORD); an agent doc outside it is not visible.
+    const pinned = wheelOf(pkg);
     if (pinned) {
       const shipped = pinned.entries.filter((entry) => /(^|\/)(AGENTS\.md|llms(-full)?\.txt)$/.test(entry));
       const evidence: EvidenceRef[] = [{ kind: "file", summary: `the pinned wheel (${pinned.distInfo}): agent docs ${shipped.join(", ") || "none"}` }];
