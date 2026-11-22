@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { runGithubCommand } from "../../src/github/commands.js";
 import { GitHubClient } from "../../src/github/client.js";
 import { FakeGitHub, type FakeGitHubOptions } from "../../src/github/fake.js";
-import { generateKit, parseSpec } from "../../src/github/kit.js";
+import { generateRepoKit as generateKit, parseSpec } from "../../src/github/kit.js";
 import type { ApiIR } from "../../src/ir.js";
 import type { ProjectConfig } from "../../src/project.js";
 
