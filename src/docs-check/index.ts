@@ -7,7 +7,7 @@ import { extractPage } from "./extract.js";
 import { pythonHttpCalls } from "./py-parse.js";
 import { checkPythonSdkCalls, readPythonScript, type PySdkIndex } from "./py-sdk.js";
 import { parseCliInvocations, parseCurlCalls, parseHttpBlock, type HttpCall } from "./shell.js";
-import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, matchRoute, nearestName, objectView, opLabel, specServers, swallowedMessage, swallowedSegment, type SpecIndex } from "./spec.js";
+import { allFieldNames, buildSpecIndex, hostIsApi, markDeclaredOpenObjects, routeDocPath, nearestName, objectView, opLabel, specServers, swallowedMessage, swallowedSegment, type SpecIndex } from "./spec.js";
 import { crawlDocs, readLocalDocs, type CrawlOptions } from "./source.js";
 import { checkScriptExamples, type TsSdk } from "./ts-check.js";
 import type {
@@ -276,7 +276,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
     if (!op && distinct.length === 1) op = distinct[0];
     const pageEndpoint = context.extracted.pageEndpoint;
     if (!op && pageEndpoint) {
-      const route = matchRoute(index, pageEndpoint.method, pageEndpoint.path.replace(/^https?:\/\/[^/]+/, ""));
+      const route = routeDocPath(index, pageEndpoint.method, pageEndpoint.path.replace(/^https?:\/\/[^/]+/, ""));
       if (route.kind === "match") op = route.op;
     }
     if (!op) {
@@ -327,7 +327,7 @@ export async function runDocsCheck(options: DocsCheckOptions): Promise<DocsCheck
         const key = `${mention.method} ${path}`;
         if (seen.has(key)) continue;
         seen.add(key);
-        const route = matchRoute(index, mention.method, path);
+        const route = routeDocPath(index, mention.method, path);
         const swallowed = route.kind === "none" ? undefined : swallowedSegment(index, route.kind === "match" ? route.op.path : route.template, route.path);
         if (swallowed) {
           prose.push({ kind: "unknown-endpoint", severity: "warning", file: mention.file, line: mention.line, language: "prose", message: swallowedMessage(mention.method, path, swallowed), found: key });
@@ -471,7 +471,7 @@ function sdkOnly(param: ParamDoc): boolean {
 function opForParam(index: SpecIndex, param: ParamDoc, pageOps: Operation[]): Operation | undefined {
   if (param.endpoint) {
     const url = /^https?:\/\//.test(param.endpoint.path) ? param.endpoint.path.replace(/^https?:\/\/[^/]+/, "") : param.endpoint.path;
-    const route = matchRoute(index, param.endpoint.method, url);
+    const route = routeDocPath(index, param.endpoint.method, url);
     if (route.kind === "match") return route.op;
     return undefined;
   }

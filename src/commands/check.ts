@@ -15,6 +15,7 @@ import { isSpecUrl } from "../spec-source.js";
 import { arg, parseHeaders, positiveNumberFlag, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { loadProjectApi, mcpModeOf, mcpServerOf, projectOf, refuseStub, remoteRefOptions, reportJudgment, sources, specFrom } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 /** `check --ir file --base-url url --gen dir`: the first check, kept for its callers. */
 async function checkIr(argv: string[]): Promise<void> {
@@ -48,7 +49,7 @@ async function checkIr(argv: string[]): Promise<void> {
   const py = await runPython(resolve(gen, "sdk.py"), clientClassName(ir), ir, steps, baseUrl);
   const report = compare(http, [...ts, ...py], ir.schemas);
   process.stdout.write(formatReport(report));
-  process.exit(report.ok ? 0 : 1);
+  return exitAfterOutput(report.ok ? 0 : 1);
 }
 
 export async function run({ argv }: CommandContext): Promise<void> {

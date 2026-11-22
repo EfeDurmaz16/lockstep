@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSpecIndex, matchRoute as docsMatchRoute } from "../src/docs-check/spec.js";
+import { buildSpecIndex, routeDocPath as docsMatchRoute } from "../src/docs-check/spec.js";
 import { compileRoutes, matchAll, matchRoute, pathShape, routeShape, templatePattern } from "../src/match/route.js";
 import { parseOpenApi } from "../src/parse.js";
 
@@ -21,6 +21,7 @@ describe("matchRoute", () => {
       value: "item",
       template: "/orders/{id}/items/{itemId}",
       params: { id: "o_1", itemId: "i 2" },
+      path: "/orders/o_1/items/i%202",
     });
   });
 
@@ -31,7 +32,7 @@ describe("matchRoute", () => {
     // The concrete path names the route whatever its methods (OpenAPI matches concrete paths
     // before templated ones): GET on it is a wrong method, not GET /orders/{id} with id=export.
     // Changed on purpose in F1: the first kernel picked the method before the path.
-    expect(matchRoute(table, "GET", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"] });
+    expect(matchRoute(table, "GET", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"], path: "/orders/export" });
   });
 
   it("ignores a trailing slash, the query string and the method case", () => {
@@ -44,11 +45,11 @@ describe("matchRoute", () => {
   });
 
   it("names the allowed methods when the path matches and the method does not", () => {
-    expect(matchRoute(table, "PATCH", "/orders/o_1")).toEqual({ kind: "wrong-method", template: "/orders/{id}", allowed: ["DELETE", "GET"] });
+    expect(matchRoute(table, "PATCH", "/orders/o_1")).toEqual({ kind: "wrong-method", template: "/orders/{id}", allowed: ["DELETE", "GET"], path: "/orders/o_1" });
     // allowed is the methods of the template that names the route (Changed on purpose in F1:
     // it listed every method of every template that matched).
-    expect(matchRoute(table, "PUT", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"] });
-    expect(matchRoute(table, "DELETE", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"] });
+    expect(matchRoute(table, "PUT", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"], path: "/orders/export" });
+    expect(matchRoute(table, "DELETE", "/orders/export")).toEqual({ kind: "wrong-method", template: "/orders/export", allowed: ["POST"], path: "/orders/export" });
   });
 
   it("a concrete path on another method is wrong-method, not the templated sibling", () => {
@@ -56,7 +57,7 @@ describe("matchRoute", () => {
       { method: "GET", path: "/users/{id}", value: "get" },
       { method: "DELETE", path: "/users/me", value: "delete-me" },
     ]);
-    expect(matchRoute(users, "GET", "/users/me")).toEqual({ kind: "wrong-method", template: "/users/me", allowed: ["DELETE"] });
+    expect(matchRoute(users, "GET", "/users/me")).toEqual({ kind: "wrong-method", template: "/users/me", allowed: ["DELETE"], path: "/users/me" });
     expect(matchRoute(users, "GET", "/users/u_1")).toMatchObject({ kind: "match", value: "get", params: { id: "u_1" } });
   });
 
@@ -68,7 +69,7 @@ describe("matchRoute", () => {
       ],
       { basePaths: ["/v1"] },
     );
-    expect(matchRoute(based, "GET", "/v1/orders")).toEqual({ kind: "match", value: "orders", template: "/orders", params: {} });
+    expect(matchRoute(based, "GET", "/v1/orders")).toEqual({ kind: "match", value: "orders", template: "/orders", params: {}, path: "/orders" });
     expect(matchRoute(based, "GET", "/acme/orders")).toMatchObject({ kind: "match", value: "tenant", params: { tenant: "acme" } });
   });
 
@@ -117,6 +118,13 @@ describe("matchRoute", () => {
     expect(matchRoute(table, "GET", "/files/report.xml")).toEqual({ kind: "none" });
   });
 
+  it("matches a mixed segment whose literal text the client percent-encoded", () => {
+    const actions = compileRoutes([{ method: "POST", path: "/users/{id}:activate", value: "activate" }]);
+    expect(matchRoute(actions, "POST", "/users/1%3Aactivate")).toMatchObject({ kind: "match", params: { id: "1" } });
+    expect(matchRoute(actions, "POST", "/users/a%20b:activate")).toMatchObject({ kind: "match", params: { id: "a b" } });
+    expect(matchRoute(actions, "POST", "/users/1%3Adeactivate")).toEqual({ kind: "none" });
+  });
+
   it("strips a server base path the request carries", () => {
     const based = compileRoutes(table.rows, { basePaths: ["/api/v2", "/api"] });
     expect(matchRoute(based, "GET", "/api/v2/orders/o_9")).toMatchObject({ kind: "match", value: "get", params: { id: "o_9" } });
@@ -156,9 +164,10 @@ describe("moved path helpers", () => {
   });
 });
 
-// The kernel matcher replaces docs-check's (PR 9) and serve's (PR 5). On one table they must give
-// the same answer, except the cases listed as intended, each with the reason.
-describe("kernel matcher against the docs-check matcher", () => {
+// docs-check, serve and the raw oracle route through the kernel matcher. docs-check's adapter
+// (routeDocPath) must give the kernel's answer on one table, including the case where its old
+// matcher differed on purpose (listed with the reason).
+describe("docs-check routes through the kernel matcher", () => {
   const spec = `openapi: 3.1.0
 info: { title: Diff, version: "1" }
 servers: [{ url: "https://api.example.test/v1" }]
@@ -222,14 +231,15 @@ paths:
     ["GET", "/customers"],
     ["GET", "/acme/reports"],
   ];
-  /** Intended differences. docs-check scores a longer template higher, so with base /v1 it reads
-   *  /v1/reports as tenant "v1"; the kernel counts the stripped server base as literal and picks /reports. */
-  const intended: Array<[string, string, string, string]> = [["GET", "/v1/reports", "match /reports", "match /{tenant}/reports"]];
+  /** Where docs-check's old matcher answered differently. It scored a longer template higher, so with
+   *  base /v1 it read /v1/reports as tenant "v1"; the kernel counts the stripped server base as literal
+   *  and picks /reports, and docs-check now gives that answer too (changed on purpose with the swap). */
+  const intended: Array<[string, string, string, string]> = [["GET", "/v1/reports", "match /reports", "match /reports"]];
 
   it.each(agree)("%s %s: same answer", (method, path) => {
     expect(answer(method, path)).toBe(docs(method, path));
   });
-  it.each(intended)("%s %s: kernel %s, docs-check %s (intended)", (method, path, kernelAnswer, docsAnswer) => {
+  it.each(intended)("%s %s: kernel %s, docs-check %s (was match /{tenant}/reports)", (method, path, kernelAnswer, docsAnswer) => {
     expect(answer(method, path)).toBe(kernelAnswer);
     expect(docs(method, path)).toBe(docsAnswer);
   });

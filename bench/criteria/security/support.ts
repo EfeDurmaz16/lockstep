@@ -3,10 +3,11 @@
 // command sends through a recording proxy, read a kit through its own RunContext, and look for a
 // canary in files. Nothing here names an operation or a producer.
 import { spawn } from "node:child_process";
-import { createServer, request as httpRequest, type IncomingHttpHeaders, type Server } from "node:http";
+import { createServer, request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { AddressInfo } from "node:net";
+import { bodyText, startRecordingServer, type Respond, type WireRequest } from "../../../src/wirekit/index.js";
 import { createRunContext, type OwnedRunContext } from "../../core/context.js";
 import type { FixtureContext, RunContext } from "../../core/criterion.js";
 import { allowlistedEnv, runProcess, type ProcOptions, type ProcResult } from "../../core/proc.js";
@@ -164,40 +165,59 @@ export interface CountingProxy {
   close(): Promise<void>;
 }
 
-/** A recording proxy on a real socket: every request is kept, then forwarded to upstream unchanged. */
+/** Headers that belong to one connection, not to the message, so a proxy does not copy them. */
+const HOP_BY_HOP = new Set(["connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade", "proxy-connection", "content-length"]);
+
+/** Forward one recorded request to upstream unchanged (host rewritten) and answer with what upstream said. */
+function forward(target: URL, wire: WireRequest): Promise<Respond> {
+  const headers: Record<string, string | string[]> = {};
+  for (const [name, value] of wire.headers) {
+    if (HOP_BY_HOP.has(name) || name === "host") continue;
+    const seen = headers[name];
+    headers[name] = seen === undefined ? value : [...(Array.isArray(seen) ? seen : [seen]), value];
+  }
+  headers.host = target.host;
+  const body = Buffer.from(wire.bodyBase64, "base64");
+  return new Promise((resolveAnswer) => {
+    const outgoing = httpRequest(
+      { host: target.hostname, port: target.port, path: `${wire.path}${wire.query ? `?${wire.query}` : ""}`, method: wire.method, headers: { ...headers, "content-length": String(body.length) } },
+      (answer) => {
+        const chunks: Buffer[] = [];
+        answer.on("data", (chunk: Buffer) => chunks.push(chunk));
+        answer.on("end", () => {
+          const out: Record<string, string | string[]> = {};
+          for (const [name, value] of Object.entries(answer.headers)) if (value !== undefined && !HOP_BY_HOP.has(name)) out[name] = value;
+          resolveAnswer({ status: answer.statusCode ?? 502, headers: out, body: { base64: Buffer.concat(chunks).toString("base64") } });
+        });
+        answer.on("error", () => resolveAnswer({ status: 502 }));
+      },
+    );
+    outgoing.on("error", () => resolveAnswer({ status: 502 }));
+    outgoing.end(body);
+  });
+}
+
+/**
+ * A recording proxy on a real socket: every request is kept, then forwarded to upstream unchanged.
+ * It is the responder of the one wirekit recording server, so what it saw is that server's exchanges.
+ */
 export async function startCountingProxy(upstream: string): Promise<CountingProxy> {
   const target = new URL(upstream);
-  const seen: SeenRequest[] = [];
-  const server: Server = createServer((incoming, outgoing) => {
-    const chunks: Buffer[] = [];
-    incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
-    incoming.on("end", () => {
-      const body = Buffer.concat(chunks);
-      seen.push({ method: incoming.method ?? "GET", path: incoming.url ?? "/", headers: incoming.headers, body: body.toString("utf8") });
-      const forward = httpRequest(
-        { host: target.hostname, port: target.port, path: incoming.url, method: incoming.method, headers: { ...incoming.headers, host: target.host } },
-        (answer) => {
-          outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
-          answer.pipe(outgoing);
-        },
-      );
-      forward.on("error", () => {
-        outgoing.writeHead(502);
-        outgoing.end();
-      });
-      forward.end(body);
-    });
-  });
-  await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", () => resolveListen()));
-  const { port } = server.address() as AddressInfo;
+  const server = await startRecordingServer({ maxBodyBytes: 64 * 1024 * 1024, responder: (wire) => forward(target, wire) });
   return {
-    url: `http://127.0.0.1:${port}`,
-    seen,
-    close: () =>
-      new Promise((resolveClose) => {
-        server.closeAllConnections?.();
-        server.close(() => resolveClose());
-      }),
+    url: server.url,
+    get seen(): SeenRequest[] {
+      return server.exchanges().map((exchange) => {
+        const headers: IncomingHttpHeaders = {};
+        for (const [name, value] of exchange.request.headers) {
+          const before = headers[name];
+          headers[name] = before === undefined ? value : Array.isArray(before) ? [...before, value] : [before, value];
+        }
+        const query = exchange.request.query;
+        return { method: exchange.request.method, path: `${exchange.request.path}${query ? `?${query}` : ""}`, headers, body: bodyText(exchange.request) };
+      });
+    },
+    close: () => server.close(),
   };
 }
 

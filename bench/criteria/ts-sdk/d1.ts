@@ -3,12 +3,12 @@
 // streaming (when it streams), request ids, logging, raw responses, undocumented requests, runtimes and
 // semver. Maintainer content (regenerate, publish, maintenance, limits) is not in the shipped README.
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
 import { writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { tsPackage } from "./support.js";
+import { packageRootOf, tsPackage } from "./support.js";
 
 interface Topic {
   id: string;
@@ -35,14 +35,8 @@ export const README_TOPICS: Topic[] = [
 const MAINTAINER = /^(regenerat|publish|maintenance|maintain|limits|release process|how this (package|sdk) is (built|generated))/;
 
 function readmeOf(entry: string): string | undefined {
-  let dir = dirname(entry);
-  for (let depth = 0; depth < 8; depth += 1) {
-    if (existsSync(join(dir, "package.json"))) return existsSync(join(dir, "README.md")) ? join(dir, "README.md") : undefined;
-    const up = dirname(dir);
-    if (up === dir) return undefined;
-    dir = up;
-  }
-  return undefined;
+  const dir = packageRootOf(entry);
+  return dir && existsSync(join(dir, "README.md")) ? join(dir, "README.md") : undefined;
 }
 
 export const d1 = defineCriterion({

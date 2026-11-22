@@ -559,13 +559,14 @@
     {
       "id": "s53-whop",
       "key": "whop",
-      "pin": "none",
+      "pin": "url-sha256",
       "sha256": "b681d9c343657a936119cc99f12ed97a9a14ef620eb97e57704e77415ef4c2c1",
       "bytes": 6129485,
       "format": "json",
       "openapi": "3.1.0",
       "specOps": 389,
-      "note": "a local copy with no public URL recorded"
+      "url": "https://raw.githubusercontent.com/whopio/whop-mcp-server/f4e42f90cf149b2a319807e509c07c7610d9bdc4/packages/server/inputs/openapi.json",
+      "note": "pinned at whopio/whop-mcp-server f4e42f90, the commit whose file is byte-identical to the regrade copy"
     },
     {
       "id": "s53-stripe",

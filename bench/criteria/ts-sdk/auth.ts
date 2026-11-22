@@ -5,7 +5,7 @@
 // credential crosses origins on a redirect. All by behavior through the TS host.
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { startRecordingServer, type OpBinding } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
@@ -15,7 +15,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
-import { tsPackage } from "./support.js";
+import { packageRootOf, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
@@ -132,10 +132,9 @@ function declaresWebhooks(root: string): boolean | undefined {
 /** Every module of the TS package that may hold a verifier: the entry and any subpath export named like webhooks. */
 function verifierModules(entry: string): string[] {
   const out = [entry];
-  let dir = dirname(entry);
-  for (let depth = 0; depth < 6 && !existsSync(join(dir, "package.json")); depth += 1) dir = dirname(dir);
+  const dir = packageRootOf(entry);
+  if (!dir) return out;
   const pkgPath = join(dir, "package.json");
-  if (!existsSync(pkgPath)) return out;
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { exports?: Record<string, unknown> };
   for (const [key, value] of Object.entries(pkg.exports ?? {})) {
     if (!/webhook/i.test(key)) continue;

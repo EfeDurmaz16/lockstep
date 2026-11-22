@@ -101,12 +101,15 @@ export function criterionBlocks(text: string | undefined): { blocks: CriterionBl
   return { blocks, rest: rest.join("\n") };
 }
 
-/** Every line of before is in after, in order: lines were only added (an index.ts that registers a new criterion). */
+/**
+ * Every token of before is in after, in order: code was only added (an index.ts that imports and
+ * registers a new criterion, also when the criteria array is one line that gains an entry).
+ */
 function onlyAdded(before: string, after: string): boolean {
-  const old = before.split("\n");
-  const next = after.split("\n");
+  const tokens = (text: string) => text.match(/[A-Za-z0-9_$]+|[^\sA-Za-z0-9_$]/g) ?? [];
+  const old = tokens(before);
   let at = 0;
-  for (const line of next) if (at < old.length && line === old[at]) at += 1;
+  for (const token of tokens(after)) if (at < old.length && token === old[at]) at += 1;
   return at === old.length;
 }
 

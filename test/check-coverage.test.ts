@@ -208,10 +208,13 @@ describe("each of the four claims can go red", () => {
   }, 120_000);
 });
 
-describe("a path the reference server cannot route", () => {
+describe("a GitLab path with literal parentheses", () => {
   // GitLab writes `/groups/{id}/(-/)epics`. The oracle accepts the request as
-  // written; the stand-in server has no route for it. That is a limit of the
-  // stand-in, so the operation is skipped with that cause, not failed as a kit bug.
+  // written. The stand-in server used to have no route for it (its own path
+  // compiler read the parentheses as a regex group) and skipped it as a stand-in
+  // limit. It now routes through the kernel matcher (src/match/route.ts), which
+  // reads `(-` and `)epics` as literal segments, so the operation is checked like
+  // any other: changed on purpose with the route matcher swap.
   const doc = {
     openapi: "3.0.3",
     info: { title: "groups", version: "1" },
@@ -222,12 +225,11 @@ describe("a path the reference server cannot route", () => {
     components: { schemas: { Group: { type: "object", required: ["id"], properties: { id: { type: "integer" }, name: { type: "string" } } } } },
   };
 
-  it("is skipped with the stand-in server named, and the run is not failed by it", async () => {
+  it("is routed by the stand-in server and checked, and the run is not failed by it", async () => {
     const ir = parseOpenApi("groups", JSON.stringify(doc));
     const report = await runLocalCheck(ir, { limit: 1, claims: false, rawSpec: doc });
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /groups/{id}/(-/)epics");
-    expect(row, formatCheck(report)).toMatchObject({ status: "skipped", oracle: "pass" });
-    expect(row?.causes[0]).toMatch(/^the reference server could not route this path/);
+    expect(row, formatCheck(report)).toMatchObject({ status: "swept", oracle: "pass" });
     expect(report.coverage.failed).toBe(0);
     expect(report.ok, formatCheck(report)).toBe(true);
   }, 120_000);

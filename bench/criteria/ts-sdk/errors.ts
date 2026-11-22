@@ -1,15 +1,15 @@
 // ts-sdk error rows beyond E1: E2 the error payload is complete and machine-usable (status and server
 // text in the message, the request id from the header the API uses, a retryable flag, a JSON form);
 // E3 error identity survives two copies of the SDK (the CJS build next to the ESM one).
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { OpBinding } from "../../../src/wirekit/index.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
-import { tsPackage } from "./support.js";
+import { packageRootOf, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
@@ -96,10 +96,9 @@ export const e2 = defineCriterion({
 
 /** The CJS build of the package: package.json exports["."].require, else main ending in .cjs. */
 function cjsEntry(entry: string): string | undefined {
-  let dir = dirname(entry);
-  for (let depth = 0; depth < 6 && !existsSync(join(dir, "package.json")); depth += 1) dir = dirname(dir);
+  const dir = packageRootOf(entry);
+  if (!dir) return undefined;
   const path = join(dir, "package.json");
-  if (!existsSync(path)) return undefined;
   const pkg = JSON.parse(readFileSync(path, "utf8")) as { main?: string; exports?: Record<string, unknown> };
   const root = pkg.exports?.["."] as { require?: string | { default?: string } } | string | undefined;
   const required = typeof root === "object" && root ? (typeof root.require === "string" ? root.require : root.require?.default) : undefined;

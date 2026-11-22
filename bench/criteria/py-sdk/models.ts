@@ -4,16 +4,26 @@
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFiles, writeFile } from "../../core/mutation.js";
-import { readIr, type IrOperation, type Schema } from "../../core/roles.js";
+import { readIr, roleWhere, type IrOperation, type Schema } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { join } from "node:path";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
 import { PLAIN_DICTS_PATCH, pyBinding, pyWorker, readText, runProbe } from "./support.js";
 
-function mainRole(ctx: Pick<RunContext, "role">) {
-  return ctx.role("get");
+/**
+ * The get role, or another get of the API whose response has the field the row needs (policy rule 6:
+ * not-applicable only when no operation has one). The test runs on the operation's object schema.
+ */
+function mainRole(ctx: Pick<RunContext, "role" | "subject">, test: (node: Schema) => boolean) {
+  return roleWhere(ctx, "get", (opKey, op) => {
+    if (op.method !== "get" || op.kind === "list") return false;
+    const found = successObject(ctx.subject.root, opKey);
+    return Boolean(found && firstField(found.schema, found.schemas, test));
+  });
 }
+const ENUM = (node: Schema): boolean => node.kind === "string" && Boolean(node.enum?.length);
+const DATE = (node: Schema): boolean => node.kind === "string" && (node.format === "date-time" || node.format === "date");
 
 /** The kit model's operation and object schema behind a role. */
 function successObject(root: string, opKey: string): { op: IrOperation; schema: Extract<Schema, { kind: "object" }>; schemas: Record<string, Schema> } | undefined {
@@ -45,7 +55,8 @@ const STRICT_OPTIONS = [{ validate: true }, { strict_response_validation: true }
 export const t4 = defineCriterion({
   id: "py-sdk/T4",
   area: "py-sdk",
-  version: 1,
+  // v2: picks a get whose response has an enum field (roleWhere) instead of not-applicable on the get role.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -54,13 +65,13 @@ export const t4 = defineCriterion({
   exemplarRefs: [ref.stripe("README.md", 300, "open vs closed enums"), ref.azureGuide("docs/python/design.md", 528, "python-models-enum-string")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    const role = mainRole(ctx);
+    const role = mainRole(ctx, ENUM);
     const found = role ? successObject(ctx.subject.root, role.opKey) : undefined;
     if (role && found && !firstField(found.schema, found.schemas, (node) => node.kind === "string" && Boolean(node.enum?.length))) return { na: "the main call's response has no enum field" };
     return role ? true : { na: "the API has no get operation" };
   },
   async run(ctx) {
-    const role = mainRole(ctx)!;
+    const role = mainRole(ctx, ENUM)!;
     const binding = pyBinding(ctx, role.opKey);
     const found = successObject(ctx.subject.root, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no python binding for ${role.opKey}`);
@@ -104,7 +115,8 @@ export const t4 = defineCriterion({
 export const t5 = defineCriterion({
   id: "py-sdk/T5",
   area: "py-sdk",
-  version: 1,
+  // v2: picks a get whose response has a date or date-time field (roleWhere) instead of not-applicable on the get role.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -113,13 +125,13 @@ export const t5 = defineCriterion({
   exemplarRefs: [ref.azurePython("sdk/keyvault/azure-keyvault-secrets/azure/keyvault/secrets/_models.py", 110, "def created_on(self) -> Optional[datetime]")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    const role = mainRole(ctx);
+    const role = mainRole(ctx, DATE);
     const found = role ? successObject(ctx.subject.root, role.opKey) : undefined;
     if (role && found && !firstField(found.schema, found.schemas, (node) => node.kind === "string" && (node.format === "date-time" || node.format === "date"))) return { na: "the main call's response has no date-time or date field" };
     return role ? true : { na: "the API has no get operation" };
   },
   async run(ctx) {
-    const role = mainRole(ctx)!;
+    const role = mainRole(ctx, DATE)!;
     const binding = pyBinding(ctx, role.opKey);
     const found = successObject(ctx.subject.root, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no python binding for ${role.opKey}`);

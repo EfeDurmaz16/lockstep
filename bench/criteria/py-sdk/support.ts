@@ -650,7 +650,7 @@ def _members(probe, client):
                     methods.append(member)
             if methods:
                 out["resources"][attr] = methods
-        out["client"].append({"name": attr, "kind": kind, "type": type(value).__name__})
+        out["client"].append({"name": attr, "kind": kind, "type": type(value).__name__, "module": getattr(type(value), "__module__", "") or ""})
     return out
 
 

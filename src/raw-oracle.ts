@@ -21,6 +21,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { applyOverlay, applyOverlayOperationIds, type SpecOverlay } from "./overlay.js";
+import { compileRoutes, matchAll, matchRoute } from "./match/route.js";
 import { bundleExternalRefs } from "./parse.js";
 
 type Json = Record<string, unknown>;
@@ -144,10 +145,6 @@ function serverPrefixes(...holders: unknown[]): string[] {
   return out.filter((prefix) => prefix && prefix !== "/");
 }
 
-function trimSlash(path: string): string {
-  return path.length > 1 ? path.replace(/\/+$/, "") || "/" : path;
-}
-
 /**
  * Percent-decode each segment, keeping an encoded slash encoded so a
  * parameter value never splits into two segments. A client may encode literal
@@ -167,23 +164,16 @@ export function decodeSegments(path: string): string {
     .join("/");
 }
 
-function templateSource(template: string): string {
-  return trimSlash(template)
-    .split(/(\{[^}]+\})/)
-    .map((piece) => (piece.startsWith("{") && piece.endsWith("}") ? "[^/]+" : decodeSegments(piece).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("");
-}
-
-function templateRegex(template: string): RegExp {
-  // GitLab writes `/Packages\\(\\)`: a regex-escaped path. The route it means is
-  // `/Packages()`. A client that sends the path as written reaches the wire as
-  // `/Packages/(/)`, because HTTP clients turn `\` into `/`. Both are requests
-  // the document accounts for; which one the live API serves is not something
-  // the document can tell the oracle.
-  if (!template.includes("\\")) return new RegExp(`^${templateSource(template)}$`);
-  const meant = templateSource(template.replace(/\\([()])/g, "$1"));
-  const written = templateSource(template.replace(/\\/g, "/"));
-  return new RegExp(`^(?:${meant}|${written})$`);
+/**
+ * The route templates one path key stands for. GitLab writes `/Packages\\(\\)`: a regex-escaped
+ * path. The route it means is `/Packages()`. A client that sends the path as written reaches the
+ * wire as `/Packages/(/)`, because HTTP clients turn `\` into `/`. Both are requests the document
+ * accounts for; which one the live API serves is not something the document can tell the oracle.
+ * Literal text is compared percent-decoded, as decodeSegments does for the wire path.
+ */
+function templateVariants(template: string): string[] {
+  const variants = template.includes("\\") ? [template.replace(/\\([()])/g, "$1"), template.replace(/\\/g, "/")] : [template];
+  return [...new Set(variants.map((variant) => decodeSegments(variant)))];
 }
 
 function mediaType(header: string | string[] | undefined): string {
@@ -294,8 +284,6 @@ interface BodyRule {
 }
 
 interface CompiledOperation extends RawOperation {
-  regex: RegExp;
-  literals: number;
   prefixes: string[];
   /** Alternatives; any one fully present satisfies. Empty: public. */
   security: SchemeRule[][];
@@ -479,8 +467,6 @@ function compileOperation(doc: Json, template: string, pathItem: Json, method: s
     method: upper,
     path: template,
     ...(operationId ? { operationId } : {}),
-    regex: templateRegex(template),
-    literals: template.split("/").filter((segment) => segment && !segment.includes("{")).length,
     prefixes: serverPrefixes(op, pathItem, doc),
     // An empty requirement object means "no credential is one valid choice".
     security: security.some((alternative) => alternative.length === 0) ? [] : security,
@@ -592,30 +578,17 @@ export function compileRawOracle(document: unknown): RawOracle {
   }
   const allPrefixes = [...new Set(["", ...compiled.flatMap((op) => op.prefixes)])];
 
-  const candidatesFor = (path: string): string[] => {
-    const out = new Set<string>();
-    for (const clean of new Set([trimSlash(path), trimSlash(decodeSegments(path))])) {
-      for (const prefix of allPrefixes) {
-        if (!prefix) out.add(clean);
-        else if (clean === prefix) out.add("/");
-        else if (clean.startsWith(`${prefix}/`)) out.add(clean.slice(prefix.length));
-      }
-    }
-    return [...out];
-  };
-
+  // The kernel matcher (src/match/route.ts) routes every observed request. Every server prefix any
+  // operation declares may sit in front of a template; a stripped prefix counts as literal.
+  const table = compileRoutes(
+    compiled.flatMap((op) => templateVariants(op.path).map((path) => ({ method: op.method, path, value: op }))),
+    { basePaths: allPrefixes.filter(Boolean) },
+  );
   const route = (method: string, path: string): { op?: CompiledOperation; pathKnown: boolean } => {
-    let best: CompiledOperation | undefined;
-    let pathKnown = false;
-    for (const candidate of candidatesFor(path)) {
-      for (const op of compiled) {
-        if (!op.regex.test(candidate)) continue;
-        pathKnown = true;
-        if (op.method !== method) continue;
-        if (!best || op.literals > best.literals) best = op;
-      }
-    }
-    return { op: best, pathKnown };
+    // Among the operations of this method whose template matches, the most specific (a literal
+    // segment beats a hole, left to right). Only the exact method: HEAD does not borrow a GET.
+    const op = matchAll(table, method, path).find((hit) => hit.value.method === method)?.value;
+    return { op, pathKnown: op !== undefined || matchRoute(table, method, path).kind !== "none" };
   };
 
   return {

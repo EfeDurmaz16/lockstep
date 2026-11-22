@@ -4,7 +4,7 @@
  */
 export { bodyJson, bodyText, header, headers, type Exchange, type WireRequest, type WireResponse } from "./exchange.js";
 export { validateScript, type BodySpec, type Fault, type Respond, type Script, type Step, type StepMatch } from "./script.js";
-export { startRecordingServer, type RecordingServer } from "./server.js";
+export { RESPONDER_STEP, startRecordingServer, type RecordingServer, type RecordingServerOptions, type Responder } from "./server.js";
 export {
   PROTOCOL_VERSION,
   WirekitError,

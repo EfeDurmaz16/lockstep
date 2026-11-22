@@ -108,7 +108,7 @@ That is the development install. You do not need `node dist/src/cli.js`.
 | `pnpm test:release` | byte-reproducible release archive proofs | Node 26.7.0, npm 11.19.0, Python `build` 1.3.0 |
 | `pnpm test:all` | all three; CI runs this | the release toolchain |
 
-`test/suites.ts` names the slow and release files. `pnpm test:release` refuses to start on another toolchain and lists what to install.
+`test/suites.ts` names the slow and release files. `pnpm test:release` refuses to start on another toolchain and lists what to install. When `python3` on PATH has no `build` 1.3.0 and `uv` is installed, `pnpm test:release`, `pnpm test:all` and `pnpm quality:check` make one venv with exactly that version under `node_modules/.cache/lockstep-toolchain` and put it first on PATH, as CI does with `.quality-venv` (`scripts/release-python.mjs`). `LOCKSTEP_RELEASE_PYTHON=off` turns that off.
 
 Releases are meant to go out from `.github/workflows/release.yml`, a manual workflow whose publish job is off by default and runs only on `main`. A plain `npm publish` from a checkout is stopped by a `prepublishOnly` guard, but `npm publish --ignore-scripts` and a tarball publish (`npm publish ./lockstep-0.2.0.tgz`) run no lifecycle scripts and bypass it. The real protection is on npm: 2FA for maintainers and trusted publishing for the workflow. Before enabling trusted publishing, restrict the repository's `npm` environment to the `main` branch and add a required reviewer.
 

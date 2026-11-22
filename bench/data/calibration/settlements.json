@@ -39,8 +39,8 @@
       "subject": "Resend",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T2 judges the enum fields of the get role's response only; Resend's has none, while the regrade found a closed enum elsewhere (owner PR 6: let T2 pick a role with an enum)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a string enum field (bench/core/roles.ts roleWhere) instead of stopping at the get role; on Resend it now fails for the regrade's reason (status is a closed union, and a validating client throws on a new value)"
     },
     {
       "row": "ts-sdk/Te1",
@@ -103,8 +103,8 @@
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "the criterion returns not-applicable when the list and get roles are on different resources; policy rule 6 allows not-applicable only when no operation exists, so it should pick a matching pair (owner PR 6)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a pageable list with a get of its own items instead of not-applicable when the roles sit on different resources; on Resend it now fails (a paged automation is typed apart from what get() returns)"
     },
     {
       "row": "py-sdk/R2",
@@ -151,24 +151,24 @@
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T4 judges the get role's response only; where it has no enum the row is not-applicable although other responses carry enums (owner PR 6: pick a role with an enum)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has an enum field; on Resend it now fails (with validate=True a new value of status raises ValidationError)"
     },
     {
       "row": "py-sdk/T5",
       "subject": "Rs",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a date or date-time field; on Resend it now fails (last_received has format date-time but comes back as str)"
     },
     {
       "row": "py-sdk/T5",
       "subject": "New",
       "regrade": "fail",
       "bench": "not-applicable",
-      "ruling": "open",
-      "why": "T5 judges the get role's response only; where it has no date field the row is not-applicable although other responses carry dates (owner PR 6: pick a role with a date field)"
+      "ruling": "criterion-fixed",
+      "why": "v2 (F2) picks a get whose response has a date or date-time field; on Resend it now fails, so the worst of Harbor, Resend and OpenAI is fail"
     },
     {
       "row": "py-sdk/C6",
@@ -249,6 +249,70 @@
       "bench": "partial",
       "ruling": "criterion-stricter",
       "why": "the criterion folds the rubric's example lint (no { ... }, \"string\" or name_1 placeholders) into DOC4; the regrade graded that lint under a separate content-quality note and DOC4 coverage PASS"
+    },
+    {
+      "row": "cli/INP-4",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "pass",
+      "ruling": "open",
+      "why": "the regrade's PARTIAL is GitHub's issues create, where --title is a oneOf of string and integer and the flag demands JSON (grade-cli.md:83); INP-4 sends the create role's body fields, and no role field on the three kits is a oneOf of scalars, so the criterion does not reach that gap (owner PR 7: add a oneOf scalar field when the API has one)"
+    },
+    {
+      "row": "cli/INP-5",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the regrade's PASS cites Harbor only (grade-cli.md:84); the criterion applies the row to all three kits, and on GitHub, whose spec declares no security scheme, the CLI has no env var and no auth login, so a key can only be given on the command line"
+    },
+    {
+      "row": "cli/PAG-1",
+      "subject": "New",
+      "regrade": "fail",
+      "bench": "partial",
+      "ruling": "open",
+      "why": "the regrade's FAIL is GitHub's 203 page-numbered lists, where --limit exits 2 with a false message (grade-cli.md:118, confirmed by its skeptic pass); PAG-1 judges the list role, which on the GitHub kit is not a page-numbered list, so it sees only Harbor's gap (no next token) (owner PR 7: judge one list per pagination style the API uses)"
+    },
+    {
+      "row": "cli/AUT-1",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "both see the same GitHub behavior (the spec declares no security scheme, so there is no auth login and no credential is sent, grade-cli.md:134); the regrade weighed it as PARTIAL next to Harbor and Adyen, the criterion fails a kit with no working auth login"
+    },
+    {
+      "row": "cli/AUT-2",
+      "subject": "New",
+      "regrade": "partial",
+      "bench": "fail",
+      "ruling": "criterion-stricter",
+      "why": "the regrade graded the stored key file on Harbor only (grade-cli.md:135); the criterion also runs GitHub, which has no auth login to store a key with, and fails it"
+    },
+    {
+      "row": "cli/AGT-1",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's own skeptic pass corrects AGT-1 to PARTIAL (grade-cli.md:378: the reason is missing_argument, not action_required with the next commands), which is the bench's verdict and note"
+    },
+    {
+      "row": "cli/AGT-3",
+      "subject": "New",
+      "regrade": "pass",
+      "bench": "partial",
+      "ruling": "regrade-wrong",
+      "why": "the regrade's own skeptic pass corrects AGT-3 to PARTIAL (grade-cli.md:380: --jq is an unknown flag and lists send no default limit), which is the bench's verdict and note"
+    },
+    {
+      "row": "docs/DOC1",
+      "subject": "GitHub new",
+      "regrade": "fail",
+      "bench": "partial",
+      "ruling": "open",
+      "why": "the regrade fails GitHub's quickstart because the API declares no authentication and a token passed to the client is sent as null (grade-docs.md:101); DOC1 judges the install line and strict-compiles the first block, so it does not see that the quickstart cannot authenticate (owner PR 9)"
     }
   ],
   "exemplars": [
@@ -445,8 +509,8 @@
       "row": "py-sdk/N5",
       "exemplar": "openai-python",
       "status": "fail",
-      "ruling": "open",
-      "why": "the criterion counts every client attribute that is not one of the bound operations' resources as a non-resource member; with 5 bound operations it counts admin, audio and the other resources. A criterion limit for partial bindings (owner PR 6)"
+      "ruling": "exemplar-fails",
+      "why": "v2 (F2) counts every namespace in openai.resources as a resource (admin and audio no longer count); what remains are 30 real client members (admin_api_key, api_key, auth_headers, base_url, close, copy, default_headers, ...), so the rule's target of 8 public members beside the resources is above what the gold SDK does"
     },
     {
       "row": "py-sdk/P2",
@@ -1124,15 +1188,15 @@
       "row": "ts-sdk/A1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "stripe-node reads no credential env var (the key is passed to the constructor), so the rule's env fallback is absent in the gold SDK (F2, after the package-root fix: no credential env name anywhere in the kit or its manifest)"
     },
     {
       "row": "ts-sdk/A2",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "stripe-node takes the key as a string only; no credential option accepts a function (F2, after the package-root fix: no credential option takes a function (tried apiKey, token, auth))"
     },
     {
       "row": "ts-sdk/A3",
@@ -1152,8 +1216,8 @@
       "row": "ts-sdk/Ag1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "the published package ships no AGENTS.md (F2, after the package-root fix: no AGENTS.md for coding agents)"
     },
     {
       "row": "ts-sdk/C1",
@@ -1167,21 +1231,21 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "stripe-node has rawRequest() for undeclared paths; the criterion looks for a method by its own names and did not find it (F2, after the package-root fix: no public method sends a request to a path the spec does not declare)"
     },
     {
       "row": "ts-sdk/C3",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: package.json has no \"exports\" map with \"types\" first for every condition; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/D1",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: the README misses 4 of 13 user topics: auth, request ids, logging, raw responses; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/D2",
@@ -1194,15 +1258,15 @@
       "row": "ts-sdk/D3",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "exemplar-fails",
+      "why": "the published package ships no reference file that lists the client's methods (no api.md); the reference lives on stripe.com (F2, after the package-root fix: no reference lists the client's methods)"
     },
     {
       "row": "ts-sdk/E1",
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "every scripted status surfaced as StripeAuthenticationError: the probe adapter constructs the client with bench's canary key and its own options, which stripe-node does not route to the recording server the way host.json does (F2, after the package-root fix: status classes: 400: only the base StripeAuthenticationError; 401: only the base StripeAuthenticationError; 403: only the base StripeAuthent)"
     },
     {
       "row": "ts-sdk/E2",
@@ -1216,7 +1280,7 @@
       "exemplar": "stripe-node",
       "status": "partial",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "the criterion reads the user agent only; stripe-node sends its platform details in X-Stripe-Client-User-Agent, which the criterion does not read (F2, after the package-root fix: the user agent names stripe 23.1.0; no platform headers (language, OS, arch, runtime))"
     },
     {
       "row": "ts-sdk/O5",
@@ -1286,7 +1350,7 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "the strict consumer harness imports the client as a value under verbatimModuleSyntax (TS1484); the harness, not the declarations, fails (F2, after the package-root fix: 1 errors in the shipped declarations under the strictest settings: consumer.mts TS1484: 'Stripe' is a type and must be imported using a type)"
     },
     {
       "row": "ts-sdk/T6",
@@ -1300,28 +1364,28 @@
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "bench counts only test cases shipped in the package and does not run an SDK's own repo suite; the npm tarball ships none (F2, after the package-root fix: 0 test cases ship with the SDK for 4 operations)"
     },
     {
       "row": "ts-sdk/Te2",
       "exemplar": "stripe-node",
       "status": "fail",
       "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "why": "bench counts only mechanics tests shipped in the package; the npm tarball ships none (F2, after the package-root fix: no mechanics tests (retries, timeouts, pagination, streams, errors) and no ecosystem fixtures ship with the SDK)"
     },
     {
       "row": "ts-sdk/V1",
       "exemplar": "stripe-node",
-      "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "the README states no supported TypeScript range (openai-node does), so the policy is only partly written (F2, after the package-root fix: no supported TypeScript range)"
     },
     {
       "row": "ts-sdk/V2",
       "exemplar": "stripe-node",
       "status": "fail",
-      "ruling": "instrument-gap",
-      "why": "the drivers do not fit stripe-node's package layout: its entry is cjs/stripe.cjs.node.js, the nearest package.json above it is the cjs/ type marker (no version, exports or README), and the class is the CommonJS default export, so the probe adapters that construct by name get 'Client is not a constructor'; the row is not judged"
+      "ruling": "open",
+      "why": "after the package-root fix (F2) the row runs and fails: the package exports VERSION null, not 23.1.0; not checked by hand against stripe-node yet (owner PR 6)"
     },
     {
       "row": "ts-sdk/W1",
