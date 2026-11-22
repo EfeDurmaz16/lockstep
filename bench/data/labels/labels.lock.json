@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "d39f34319738fbedd95c57ac948a7728e524b5082d6b23d886780eb161b3df5d",
+  "corpusHash": "984bba57ad9570b060d918da42d2bb65c4755ef113890ae4e65dc2f6bed051b4",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -247,7 +247,7 @@
     "wire/reader/handwritten/well-known/salesforce-mobilesdk-android.json": "3ae1c569d54e8426e90ce9d37d6e472ea249049cdd78ecdcfd8a76f16f988715",
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
     "wire/reader/handwritten/well-known/selection.json": "fdb3c8c8b73584bda478885829f2728c2c206544bb860a11b08db51200ee0b62",
-    "wire/reader/missing.json": "49a4db097ec465a684992fac19a33053ebd9eb7e79e91786d057d015fa9fc4d7",
+    "wire/reader/missing.json": "312d67afdf94aee4a5634562b1ea5446eb696d2a3026fe5a6dade990d6ef8544",
     "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
   }
 }
