@@ -272,6 +272,8 @@ describe("org registry: deps.dev first, the native registry second", () => {
     expect(githubRepoOf("git@github.com:getbrevo/brevo-java.git")).toEqual({ owner: "getbrevo", name: "brevo-java" });
     expect(githubRepoOf("https://www.github.com/acme/sdk/tree/main/packages/x")).toEqual({ owner: "acme", name: "sdk" });
     expect(githubRepoOf("acme/sdk")).toEqual({ owner: "acme", name: "sdk" });
+    // npm repository fields written with the scope (kinde-oss react-native-sdk-0-5x).
+    expect(githubRepoOf("git+https://github.com/@kinde-oss/react-native-sdk-0-5x.git")).toEqual({ owner: "kinde-oss", name: "react-native-sdk-0-5x" });
     expect(githubRepoOf("https://gitlab.com/acme/sdk")).toBeUndefined();
   });
 });

@@ -184,7 +184,7 @@ export function githubRepoOf(url: string | undefined): { owner: string; name: st
   const trimmed = url.trim();
   const shorthand = /^(?:github:)?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?$/.exec(trimmed);
   if (shorthand && !trimmed.includes("://") && !trimmed.includes("@")) return { owner: shorthand[1]!.toLowerCase(), name: shorthand[2]!.toLowerCase() };
-  const match = /^(?:git\+)?(?:https?:\/\/|git:\/\/|ssh:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com[:/]([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?].*)?$/i.exec(trimmed);
+  const match = /^(?:git\+)?(?:https?:\/\/|git:\/\/|ssh:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com[:/]@?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?].*)?$/i.exec(trimmed);
   if (!match) return undefined;
   return { owner: match[1]!.toLowerCase(), name: match[2]!.toLowerCase() };
 }

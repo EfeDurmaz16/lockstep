@@ -593,9 +593,10 @@ function elsewhereLine(surface: OrgSurface): string {
  * project's (stagger and ssf on RubyGems and sprocket on PyPI are), so a fact that pairs the repository with the
  * package is held back. A Go module path names its repository and needs no such pointer.
  */
-function pairingDoubt(surface: OrgSurface): string | undefined {
+function pairingDoubt(surface: OrgSurface, logins: readonly string[]): string | undefined {
   const registry = surface.registry;
   if (!surface.package || surface.package.system === "go" || !registry) return undefined;
+  if (ownNamespace(surface.package, [surface.repo.owner, ...logins])) return undefined;
   const name = [surface.package.name, registry.defaultVersion].filter(Boolean).join(" ");
   const url = registry.sourceRepo?.url;
   if (!url) return `${name} names no source repository on the registry, so it is not known to be the package of ${surface.repo.owner}/${surface.repo.name}`;
@@ -603,9 +604,24 @@ function pairingDoubt(surface: OrgSurface): string | undefined {
   return undefined;
 }
 
+/**
+ * A package name inside a namespace the registry gives only to its owner: an npm scope (@descope/angular-sdk) or a
+ * Maven group (com.coinbase.android), named for the company's login. Such a package is the company's even when
+ * its metadata names no repository. PyPI and RubyGems names have no owner namespace, so they get no such pass.
+ */
+function ownNamespace(ref: PackageRef, logins: readonly string[]): boolean {
+  const tokens = new Set(logins.map((login) => login.toLowerCase()).flatMap((login) => [login, login.replace(/-/g, "")]));
+  if (ref.system === "npm") {
+    const scope = /^@([^/]+)\//.exec(ref.name)?.[1]?.toLowerCase();
+    return scope !== undefined && (tokens.has(scope) || tokens.has(scope.replace(/-/g, "")));
+  }
+  if (ref.system === "maven") return ref.name.split(":")[0]!.toLowerCase().split(".").some((segment) => tokens.has(segment));
+  return false;
+}
+
 /** The fact rules about a surface's own package hold a fact back for either reason: published elsewhere, or not paired. */
-function packageDoubt(surface: OrgSurface): string | undefined {
-  return publishedElsewhere(surface) ? elsewhereLine(surface) : pairingDoubt(surface);
+function packageDoubt(surface: OrgSurface, logins: readonly string[]): string | undefined {
+  return publishedElsewhere(surface) ? elsewhereLine(surface) : pairingDoubt(surface, logins);
 }
 
 /**
@@ -618,6 +634,9 @@ function newerThanDefault(surface: OrgSurface): { version: string; publishedAt: 
   const latest = registry?.latestAny;
   if (!registry?.defaultVersion || !registry.defaultPublishedAt || !latest?.publishedAt || latest.version === registry.defaultVersion) return undefined;
   if (isGoPseudoVersion(latest.version) || (compareVersionsByParts(latest.version, registry.defaultVersion) ?? 0) <= 0) return undefined;
+  // A prerelease after a released default (0.7.0rc0 after 0.6.0) is not the next release; after a prerelease
+  // default (dev.13 after dev.3) it is.
+  if (isPrereleaseVersion(latest.version) && !isPrereleaseVersion(registry.defaultVersion)) return undefined;
   return latest.publishedAt > registry.defaultPublishedAt ? { version: latest.version, publishedAt: latest.publishedAt } : undefined;
 }
 
@@ -647,7 +666,7 @@ function releaseLag(inventory: OrgInventory): Derived {
     const byAge = ageDays >= 365 && !surface.archived;
     const byCommits = code !== undefined && code >= 5 && oldestAge !== undefined && oldestAge >= 90;
     const newer = newerThanDefault(surface);
-    const doubt = packageDoubt(surface) ?? (newer ? `${newer.version} was published on ${newer.publishedAt.slice(0, 10)}, after the default version ${registry.defaultVersion}, so the default is not the last release` : undefined);
+    const doubt = packageDoubt(surface, inventory.logins) ?? (newer ? `${newer.version} was published on ${newer.publishedAt.slice(0, 10)}, after the default version ${registry.defaultVersion}, so the default is not the last release` : undefined);
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
     const registryLink = registryPageUrl(ref, registry.defaultVersion);
     const secondLink = release?.compareLink ?? treeLink(surface);
@@ -718,7 +737,7 @@ function registryVsRepoMismatch(inventory: OrgInventory): Derived {
     // tool. registry-ahead is shown, except for a 0.0.0 placeholder and for semantic-release, which never writes the
     // released number back to the repository: there the manifest is not meant to hold it.
     const latest = surface.registry?.latestAny;
-    const hiddenBecause = packageDoubt(surface)
+    const hiddenBecause = packageDoubt(surface, inventory.logins)
       ?? (direction === "repo-ahead" && latest && latest.version === declared
         ? `${declared} is published on the registry${latest.publishedAt ? ` (${latest.publishedAt.slice(0, 10)})` : ""}; only the version the registry marks default is older`
         : undefined)
@@ -806,7 +825,7 @@ function deprecatedStillInstallable(inventory: OrgInventory): Derived {
     const stateLink = evidence.file ? evidenceLink(surface.repo, evidence.file, evidence.line) : treeLink(surface);
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
     const registryLink = registryPageUrl(ref, registry.defaultVersion);
-    const doubt = packageDoubt(surface);
+    const doubt = packageDoubt(surface, inventory.logins);
     out.facts.push(
       fact({
         kind: "deprecated-or-archived-still-installable",

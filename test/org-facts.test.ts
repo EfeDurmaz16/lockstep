@@ -530,6 +530,27 @@ describe("rules fixed after the 200-fact hand check", () => {
     expect(byKind(deriveFacts(inventoryOf([canary])).facts, "release-lag")[0]!.shown).toBe(true);
   });
 
+  // True facts the first version of the pairing rule held back (replays of 2026-11-22): an npm scope or a Maven
+  // group named for the company is a namespace only its owner can publish under, so its package is the company's
+  // even when its metadata names no repository. A PyPI or RubyGems name has no such owner.
+  it("takes a package in the company's npm scope or Maven group as its own, and holds back a bare name", () => {
+    const of = (id: string, system: "npm" | "maven" | "pypi", name: string) =>
+      byKind(deriveFacts(inventoryOf([surface(id, { package: { system, name, version: "1.0.0", manifest: "package.json" }, registry: registry(system, name, "1.0.0", "2024-01-01T00:00:00Z", { sourceRepo: undefined }) })])).facts, "release-lag")[0]!;
+    expect(of("acme/angular-sdk", "npm", "@acme/angular-sdk").shown).toBe(true);
+    expect(of("acme/acme-android", "maven", "com.acme.android:acme-android-sdk").shown).toBe(true);
+    expect(of("acme/acme-python", "pypi", "acme-sdk").shown).toBe(false);
+    expect(of("acme/angular-sdk", "npm", "@someone/angular-sdk").shown).toBe(false);
+  });
+
+  // firebase-admin-python: 0.7.0rc0 came after the released default 0.6.0, and the hand check ruled the release lag
+  // of 0.6.0 true; a prerelease after a prerelease default (contentful dev.13 after dev.3) is the next release.
+  it("does not count a prerelease after a released default as a later release", () => {
+    const sdk = (latest: string) =>
+      surface("firebase/firebase-admin-python", { language: "python", package: { system: "pypi", name: "firebase-admin", version: "0.6.0", manifest: "setup.py" }, registry: registry("pypi", "firebase-admin", "0.6.0", "2024-01-01T00:00:00Z", { latestAny: { version: latest, publishedAt: "2026-11-12T00:00:00Z" } }) });
+    expect(byKind(deriveFacts(inventoryOf([sdk("0.7.0rc0")])).facts, "release-lag")[0]!.shown).toBe(true);
+    expect(byKind(deriveFacts(inventoryOf([sdk("0.7.0")])).facts, "release-lag")[0]!.shown).toBe(false);
+  });
+
   it("states a commit count from a walk that stopped as a lower bound, with no oldest date (ory/hydra, 539 commits after the tag)", () => {
     const sdk = surface("ory/hydra", {
       language: "go",
