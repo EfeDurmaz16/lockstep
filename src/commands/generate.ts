@@ -7,6 +7,8 @@ import { carriedChangelog } from "../github/bump.js";
 import { reportGoGate } from "../go/gate.js";
 import { LOCKFILE_NAME, parseLockfile } from "../lockfile.js";
 import { writeGenerated } from "../write.js";
+import { ledgerCounts, ledgerRowLine, strictFailures } from "../client/ledger.js";
+import { exitAfterOutput } from "./exit.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { generateOutOf, graphqlProjectName, mcpModeOf, mcpServerOf, parseApiSource, projectOf, reportKitCompile, sources, specFrom, warnIfStub } from "./shared.js";
@@ -51,8 +53,18 @@ export async function run({ argv }: CommandContext): Promise<void> {
     lockstepAction: readLockstepActionPin(out),
     changelog: carriedChangelog(out),
   });
+  // The capability ledger (design-pr3 4.15): what each target keeps, degrades or omits. --strict refuses a kit
+  // in which a target omits something the spec declares, and writes nothing.
+  const ledger = files.ledger ?? [];
+  const omitted = strictFailures(ledger);
+  if (argv.includes("--strict") && omitted.length) {
+    process.stderr.write(`generate --strict: ${omitted.length} ledger row${omitted.length === 1 ? "" : "s"} omitted; nothing written\n`);
+    for (const row of omitted) process.stderr.write(`  ${ledgerRowLine(row)}\n`);
+    return exitAfterOutput(1);
+  }
   writeGenerated(out, files.files);
   process.stdout.write(`wrote ${Object.keys(files.files).length} files to ${out}\n`);
+  for (const line of ledgerCounts(ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(ir)) process.stdout.write(`${line}\n`);
   for (const notice of files.notices ?? []) process.stderr.write(`${notice}\n`);
   reportKitCompile(out);
