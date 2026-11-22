@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import type { ToolResult } from "../../core/tools.js";
 import type { EvidenceRef } from "../../core/types.js";
-import { absent, canned, cannedTree, crashed, dataPathOf, exitLine, harborSpec, jsonOf, labelsOf, memoScope, runOnce, SYSTEM } from "../check-engine/support.js";
+import { findSurface, githubRestRemaining, isNameOnly, orgReportOf, readStoreIndex, replaySnapshots, surfaceCount, type OrgReplay, type OrgStoreEntry, type OrgStoreIndex } from "../../truth/tools/org.js";
+import { absent, canned, cannedTree, crashed, dataPathOf, exitLine, fixtureFile, harborSpec, jsonOf, labelsOf, memoScope, runOnce, SYSTEM } from "../check-engine/support.js";
 import { handSdks } from "../published-audit/support.js";
 
 const TOOL = SYSTEM;
@@ -78,7 +79,7 @@ const DRIFT = (finding: FleetFinding): boolean => !/not-judged|info|release|not-
 
 interface FleetsLock {
   schema?: string;
-  orgs: Array<{ org: string; stratum: "well-known" | "buyer"; heldOut?: boolean; sources: Array<{ label: string; repo: string; sha: string; kind?: string }>; docs?: string }>;
+  orgs: Array<{ org: string; stratum: "well-known" | "buyer"; heldOut?: boolean; sources: Array<{ label: string; repo: string; sha: string; kind?: string; dir?: string }>; docs?: string }>;
 }
 function fleetsLock(ctx: RunContext): FleetsLock | undefined {
   const own = labelsOf<FleetsLock>(ctx, "corpus-fleets");
@@ -88,17 +89,107 @@ function fleetsLock(ctx: RunContext): FleetsLock | undefined {
 }
 
 // ------------------------------------------------------------------------------------------------
+// The committed org snapshots (bench/data/corpus/org-store, written by `lockstep org --record`):
+// FR-01 and FR-08 replay them offline through the build under test. runOnce shares a replay between
+// the two rows. A fixture carries its own corpus/org-store and a canned `org` answer.
+// ------------------------------------------------------------------------------------------------
+
+interface OrgStore {
+  dir: string;
+  index?: OrgStoreIndex;
+  problem?: string;
+}
+function orgStore(ctx: RunContext): OrgStore {
+  const dir = dataPathOf(ctx, "corpus/org-store");
+  try {
+    const index = readStoreIndex(dir);
+    return index ? { dir, index } : { dir, problem: "no org snapshots are committed yet (corpus/org-store/index.json)" };
+  } catch (error) {
+    return { dir, problem: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function replayOrgs(ctx: RunContext, store: OrgStore, entries: readonly OrgStoreEntry[]): Promise<OrgReplay[]> {
+  return replaySnapshots((args) => runOnce(ctx, "org", args, { timeoutMs: 120_000 }), store.dir, entries);
+}
+
+/** The org of the one live run FR-01 makes from the name alone, and the REST calls it waits for. */
+const LIVE_ORG = "jotform";
+const LIVE_MIN_REST = 10;
+
+/** One live `lockstep org jotform` from the name alone; unknown when GitHub has fewer than 10 unauthenticated calls left. */
+async function liveFromName(ctx: RunContext): Promise<{ status: "pass" | "fail" | "unknown"; note: string; evidence: EvidenceRef }> {
+  const planted = fixtureFile(ctx, "rate_limit.json");
+  const budget = ctx.subject.kind === "fixture" ? (planted ? (JSON.parse(readFileSync(planted, "utf8")) as { remaining: number; resetAt?: string }) : undefined) : await githubRestRemaining();
+  if (!budget || budget.remaining < LIVE_MIN_REST) {
+    const note = `the live run on ${LIVE_ORG} did not run: ${budget ? `GitHub allows ${budget.remaining} more unauthenticated REST calls${budget.resetAt ? ` until ${budget.resetAt}` : ""}` : "GitHub did not answer GET /rate_limit"} (it needs ${LIVE_MIN_REST})`;
+    return { status: "unknown", note, evidence: { kind: "result", summary: note } };
+  }
+  const result = await runOnce(ctx, "org", [LIVE_ORG, "--json", "--cache-dir", join(ctx.scratch, "org-live-cache")], { timeoutMs: 300_000, fresh: true });
+  const doc = orgReportOf(result.stdout);
+  const surfaces = doc ? surfaceCount(doc) : 0;
+  const evidence = exitLine(`lockstep org ${LIVE_ORG} --json (live, no token, ${budget.remaining} REST calls left before)`, result);
+  if (result.exit === 0 && surfaces > 0) return { status: "pass", note: `a live run on ${LIVE_ORG} from the name alone gives ${surfaces} surfaces`, evidence };
+  return { status: "fail", note: `a live run on ${LIVE_ORG} from the name alone ended with exit ${result.exit} and ${surfaces} surfaces`, evidence };
+}
+
+/** The release state the replays of an org's snapshots (name-only first) give a fleets.lock source; got is undefined when no replay ran. */
+async function releaseStateOf(ctx: RunContext, lock: FleetsLock, store: OrgStore, row: { org: string; label: string }): Promise<{ got?: string; why: string }> {
+  const source = lock.orgs.find((org) => org.org === row.org)?.sources.find((candidate) => candidate.label === row.label);
+  if (!source) return { why: `${row.org} ${row.label} is not in fleets.lock` };
+  const entries = (store.index?.entries ?? []).filter((entry) => entry.org === row.org).sort((a, b) => Number(!isNameOnly(a)) - Number(!isNameOnly(b)));
+  if (!entries.length) return { why: `no snapshot of ${row.org}` };
+  const replays = await replayOrgs(ctx, store, entries);
+  if (!replays.some((replay) => replay.doc)) return { why: `no replay of ${row.org} gave a report (${replays[0]?.problem ?? "?"})` };
+  for (const replay of replays) {
+    const surface = replay.doc ? findSurface(replay.doc, source.repo, source.dir ?? "") : undefined;
+    if (surface) return { got: surface.release?.state ?? "none", why: surface.release?.why ?? `${surface.id} has no release state` };
+  }
+  return { got: "not listed", why: `${source.repo} is not a surface of any ${row.org} snapshot` };
+}
+
+/** A fixture's store: one name-only snapshot entry (the file is a placeholder; the canned `org` answer is what replays). */
+function orgStoreFixture(org: string): Record<string, string> {
+  const entry = { org, file: `${org}.json.gz`, input: org, args: [], stratum: "buyer", heldOut: false, recordedAt: "2026-11-22T00:00:00.000Z", exit: 0, complete: true, wallMs: 1000 };
+  return {
+    "corpus/org-store/index.json": JSON.stringify({ schema: "lockstep.org-store-index/v1", recordedWith: "fixture", recordedAt: entry.recordedAt, entries: [entry] }),
+    [`corpus/org-store/${org}.json.gz`]: "placeholder: the canned org answer replays this snapshot",
+  };
+}
+
+/** A canned lockstep.org-facts/v1 report with these surfaces. */
+function orgReportFixture(org: string, surfaces: Array<{ repo: string; release?: { state: string; why: string } }>): string {
+  return JSON.stringify({
+    schema: "lockstep.org-facts/v1",
+    inventory: {
+      org,
+      apis: [{ id: "", specs: [], surfaces: surfaces.map((surface) => ({ id: surface.repo, kind: "sdk", language: "other", repo: { owner: surface.repo.split("/")[0], name: surface.repo.split("/")[1] }, dir: "", provenance: "first-party", ...(surface.release ? { release: surface.release } : {}) })) }],
+      skipped: [],
+      limits: { complete: true },
+    },
+    surfaces: surfaces.map((surface) => surface.repo),
+    facts: [],
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
 // FR-01 and FR-11: one command with only an org name.
 // ------------------------------------------------------------------------------------------------
 
 export const fr01 = defineCriterion({
   id: "fleet-report/FR-01",
   area: "fleet-report",
-  version: 1,
+  // v2: every labeled org replays its committed name-only snapshot offline (corpus/org-store), because
+  // v1's 110 live runs cannot finish inside GitHub's 60 unauthenticated REST calls an hour; a partial
+  // report (exit 2) counts only when it says so and names why: a stop, or repositories a network error
+  // kept out (v1 took exit 0 or 1); plus one
+  // live run on Jotform from the name alone. An org with no snapshot is unknown, never a pass.
+  version: 2,
   owner: 2,
   mode: "machine",
   buyerFirst: true,
   tier: "merge",
+  timeoutMs: 600_000,
   subjectKinds: TOOL,
   exemplarRefs: [],
   applies: () => true,
@@ -109,18 +200,44 @@ export const fr01 = defineCriterion({
     if (absent(probe) || probe.exit !== 0 || /unknown command/i.test(`${probe.stdout}\n${probe.stderr}`)) return ctx.fail("there is no command that takes only an org name (lockstep org is unknown); a human picks every repo and the docs URL (capability absent)", evidence);
     const lock = fleetsLock(ctx);
     if (!lock) return ctx.unknown("lockstep org exists; the labeled orgs (bench/data/corpus/fleets.lock.json) are not committed yet", evidence);
+    const store = orgStore(ctx);
+    if (!store.index) return ctx.unknown(`lockstep org exists; ${store.problem}`, evidence);
+    const entries = lock.orgs.flatMap((row) => store.index!.entries.find((entry) => entry.org === row.org && isNameOnly(entry)) ?? []);
+    const missing = lock.orgs.filter((row) => !entries.some((entry) => entry.org === row.org)).map((row) => row.org);
     const failed: string[] = [];
-    for (const row of lock.orgs) {
-      const result = await runOnce(ctx, "org", [row.org, "--json"], { timeoutMs: 300_000 });
-      const doc = jsonOf(result) as { surfaces?: unknown[]; apis?: Array<{ surfaces?: unknown[] }> } | undefined;
-      const surfaces = (doc?.surfaces?.length ?? 0) + (doc?.apis ?? []).reduce((sum, api) => sum + (api.surfaces?.length ?? 0), 0);
-      if (![0, 1].includes(result.exit ?? -1) || surfaces === 0) failed.push(`${row.org} (exit ${result.exit}, ${surfaces} surfaces)`);
+    for (const replay of await replayOrgs(ctx, store, entries)) {
+      const exit = replay.result?.exit;
+      const limits = replay.doc?.inventory.limits;
+      // A partial report states why: a stop (budget, rate limit) or repositories a network error kept out (docs/org.md).
+      const partial = exit === 2 && limits?.complete === false && (Boolean(limits.stoppedBy) || (limits.networkErrors ?? 0) > 0);
+      const surfaces = replay.doc ? surfaceCount(replay.doc) : 0;
+      if (!replay.doc) failed.push(`${replay.entry.org} (${replay.problem})`);
+      else if (exit !== 0 && !partial) failed.push(`${replay.entry.org} (exit ${exit}${exit === 2 ? ", partial with no stated stop and no network error" : ""})`);
+      else if (surfaces === 0) failed.push(`${replay.entry.org} (exit ${exit}, 0 surfaces)`);
     }
-    evidence.push({ kind: "result", summary: `${lock.orgs.length - failed.length} of ${lock.orgs.length} labeled orgs give a report from the name alone` });
-    if (failed.length) return ctx.fail(`no report from the org name alone for ${failed.slice(0, 5).join(", ")}`, evidence);
-    return ctx.pass(`every one of ${lock.orgs.length} labeled orgs gives a report from its name alone`, evidence);
+    evidence.push({ kind: "result", summary: `${entries.length - failed.length} of ${lock.orgs.length} labeled orgs give a report from the name alone (offline replay of the committed snapshot); ${missing.length} have no name-only snapshot` });
+    if (failed.length) return ctx.fail(`no report from the org name alone for ${failed.slice(0, 5).join(", ")}${failed.length > 5 ? ` and ${failed.length - 5} more` : ""}`, evidence);
+    const live = await liveFromName(ctx);
+    evidence.push(live.evidence);
+    if (live.status === "fail") return ctx.fail(live.note, evidence);
+    if (missing.length) return ctx.unknown(`every replayed org gives a report from its name; ${missing.length} of ${lock.orgs.length} labeled orgs have no name-only snapshot (${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ", ..." : ""})`, evidence);
+    if (live.status === "unknown") return ctx.unknown(`every one of ${lock.orgs.length} labeled orgs gives a report from its name (replayed); ${live.note}`, evidence);
+    return ctx.pass(`every one of ${lock.orgs.length} labeled orgs gives a report from its name (replayed), and ${live.note}`, evidence);
   },
-  redFixtures: [{ id: "no-org-command", describe: "lockstep org is an unknown command", build: (fx) => cannedTree(fx, "tree", {}) }],
+  redFixtures: [
+    { id: "no-org-command", describe: "lockstep org is an unknown command", build: (fx) => cannedTree(fx, "tree", {}) },
+    {
+      id: "empty-report",
+      describe: "the replay of a labeled org's name-only snapshot exits 0 with no surface",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/corpus-fleets.json": JSON.stringify({ orgs: [{ org: "jotform", stratum: "buyer", sources: [{ label: "node", repo: "jotform/jotform-api-nodejs", sha: "0".repeat(40) }] }] }),
+          ...orgStoreFixture("jotform"),
+          "rate_limit.json": JSON.stringify({ remaining: 60 }),
+          "tool/org.json": canned(0, orgReportFixture("jotform", [])),
+        }),
+    },
+  ],
 });
 
 export const fr11 = defineCriterion({
@@ -497,7 +614,13 @@ export const fr09 = defineCriterion({
 export const fr08 = defineCriterion({
   id: "fleet-report/FR-08",
   area: "fleet-report",
-  version: 1,
+  // v2: reads the release state `lockstep org` gives on offline replays of the committed snapshots,
+  // not `lockstep fleet`: fleet (src/routes/fleet.ts) belongs to PR 10, so PR 2 could not turn v1
+  // green (design-pr2.md open question 1). Each labeled SDK is found through fleets.lock (org and
+  // label) by repository and folder, and its surface.release.state must equal the label. The
+  // no-manifest clause runs on the labeled manifest-less SDKs (notPublished): each must read
+  // not-published. Unknown while too few labeled SDKs could be replayed to decide.
+  version: 2,
   owner: 2,
   mode: "machine",
   buyerFirst: false,
@@ -506,25 +629,50 @@ export const fr08 = defineCriterion({
   exemplarRefs: [],
   applies: () => true,
   async run(ctx) {
-    const fleet = await localFleet(ctx, "three", ["ts", "py", "opaque"]);
-    const python = fleet.doc?.surfaces?.find((surface) => surface.id === "sdk:python");
-    const evidence: EvidenceRef[] = [exitLine("fleet node python opaque", fleet.result), { kind: "result", summary: `python (no manifest): package ${JSON.stringify(python?.package ?? null)}, release ${JSON.stringify(python?.release ?? null)}` }];
-    if (!python) return ctx.unknown("fleet did not list the python source", evidence);
-    const stated = `${JSON.stringify(python)}\n${JSON.stringify((fleet.doc?.findings ?? []).filter((finding) => (finding.surfaces ?? []).includes("sdk:python")))}`;
-    if (!/not[- ]published/i.test(stated)) return ctx.fail("a source with no package manifest is not reported as not-published", evidence);
-    const labels = labelsOf<{ sdks: Array<{ org: string; label: string; state: string }> }>(ctx, "wire/fleet/release-state");
-    if (!labels) return ctx.unknown("the manifest-less source reads not-published; the 11 labeled SDKs (wire/fleet/release-state) are not committed yet", evidence);
-    const runs = await labeledOrgs(ctx, (org) => labels.sdks.some((sdk) => sdk.org === org.org));
-    let right = 0;
-    for (const sdk of labels.sdks) {
-      const surface = runs?.find((run) => run.org.org === sdk.org)?.doc?.surfaces?.find((row) => row.label === sdk.label);
-      if (surface && JSON.stringify(surface.release ?? {}).includes(sdk.state)) right += 1;
-    }
-    evidence.push({ kind: "result", summary: `${right} of ${labels.sdks.length} labeled release states right` });
-    if (right >= 9) return ctx.pass(`release state right on ${right} of ${labels.sdks.length} labeled SDKs`, evidence);
-    return ctx.fail(`release state right on ${right} of ${labels.sdks.length} labeled SDKs (at least 9)`, evidence);
+    type Row = { org: string; label: string; state: string };
+    const labels = labelsOf<{ sdks: Row[]; notPublished?: Row[] }>(ctx, "wire/fleet/release-state");
+    if (!labels) return ctx.unknown("the 11 labeled SDKs (wire/fleet/release-state) are not committed yet");
+    const lock = fleetsLock(ctx);
+    if (!lock) return ctx.unknown("the pinned fleets (bench/data/corpus/fleets.lock.json) are not committed yet");
+    const store = orgStore(ctx);
+    if (!store.index) return ctx.unknown(store.problem!);
+    const judged = async (rows: readonly Row[]) => Promise.all(rows.map(async (row) => ({ row, ...(await releaseStateOf(ctx, lock, store, row)) })));
+    const sdks = await judged(labels.sdks);
+    const clause = await judged(labels.notPublished ?? []);
+    const right = sdks.filter((sdk) => sdk.got === sdk.row.state);
+    const notRun = sdks.filter((sdk) => sdk.got === undefined);
+    const off = sdks.filter((sdk) => sdk.got !== undefined && sdk.got !== sdk.row.state);
+    const clauseRan = clause.filter((row) => row.got !== undefined);
+    const clauseWrong = clauseRan.filter((row) => row.got !== "not-published");
+    const evidence: EvidenceRef[] = [
+      { kind: "result", summary: `${right.length} of ${labels.sdks.length} labeled release states right; ${notRun.length} not replayed${off.length ? `; off: ${off.slice(0, 4).map((sdk) => `${sdk.row.org} ${sdk.row.label} ${sdk.got} (label ${sdk.row.state})`).join(", ")}` : ""}` },
+      { kind: "result", summary: `no-manifest clause: ${clauseRan.length - clauseWrong.length} of ${clauseRan.length} replayed manifest-less SDKs read not-published (${clause.length} labeled)` },
+    ];
+    if (clauseWrong.length) return ctx.fail(`a source with no package manifest is not reported as not-published: ${clauseWrong.slice(0, 3).map((row) => `${row.row.org} ${row.row.label} reads ${row.got} (${row.why.slice(0, 80)})`).join("; ")}`, evidence);
+    if (right.length + notRun.length < 9) return ctx.fail(`release state right on ${right.length} of ${labels.sdks.length} labeled SDKs (at least 9)`, evidence);
+    if (right.length < 9) return ctx.unknown(`release state right on ${right.length} of ${labels.sdks.length} labeled SDKs; ${notRun.length} could not be replayed (${notRun.slice(0, 3).map((sdk) => sdk.why).join("; ")})`, evidence);
+    if (!clauseRan.length) return ctx.unknown(`release state right on ${right.length} of ${labels.sdks.length} labeled SDKs; no labeled manifest-less SDK could be replayed, so the not-published clause is not checked`, evidence);
+    return ctx.pass(`release state right on ${right.length} of ${labels.sdks.length} labeled SDKs, and ${clauseRan.length} manifest-less SDKs read not-published`, evidence);
   },
-  redFixtures: [{ id: "no-manifest-unknown", describe: "a source with no manifest gets release unknown, not not-published", build: (fx) => cannedTree(fx, "tree", { "tool/fleet.json": canned(1, JSON.stringify({ surfaces: [{ id: "sdk:python", label: "python", judged: true, package: null, release: { state: "unknown", note: "no manifest found" } }], findings: [] })) }) }],
+  redFixtures: [
+    {
+      id: "no-manifest-unknown",
+      describe: "a source with no manifest gets release unknown, not not-published",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/fleet/release-state.json": JSON.stringify({ sdks: [{ org: "jotform", label: "node", state: "released-no-code-since" }], notPublished: [{ org: "jotform", label: "java", state: "not-published" }] }),
+          "labels/corpus-fleets.json": JSON.stringify({ orgs: [{ org: "jotform", stratum: "buyer", sources: [{ label: "node", repo: "jotform/jotform-api-nodejs", sha: "0".repeat(40) }, { label: "java", repo: "jotform/jotform-api-java", sha: "0".repeat(40) }] }] }),
+          ...orgStoreFixture("jotform"),
+          "tool/org.json": canned(
+            0,
+            orgReportFixture("jotform", [
+              { repo: "jotform/jotform-api-nodejs", release: { state: "unknown", why: "no manifest found" } },
+              { repo: "jotform/jotform-api-java", release: { state: "unknown", why: "no manifest found" } },
+            ]),
+          ),
+        }),
+    },
+  ],
 });
 
 export const fr10 = defineCriterion({
