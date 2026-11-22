@@ -9,6 +9,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
+import { deref, specOperationFor, type SpecModel, type SpecOperation } from "../../core/spec.js";
 import { replaceInFiles, writeFile } from "../../core/mutation.js";
 import { listFiles } from "../../core/paths.js";
 import { runProcess } from "../../core/proc.js";
@@ -47,10 +48,110 @@ function callNeedles(row: { ts?: unknown; python?: unknown; go?: unknown }): str
   return out;
 }
 
+/** The end of a balanced (), {} or [] group that opens at text[open]; strings and comments are skipped. -1 when it never closes. */
+function closeOf(text: string, open: number): number {
+  const pairs: Record<string, string> = { "(": ")", "{": "}", "[": "]" };
+  const stack: string[] = [];
+  for (let at = open; at < text.length; at += 1) {
+    const char = text[at]!;
+    if (char === "/" && text[at + 1] === "/") {
+      const end = text.indexOf("\n", at);
+      at = end === -1 ? text.length : end;
+      continue;
+    }
+    if (char === "/" && text[at + 1] === "*") {
+      const end = text.indexOf("*/", at + 2);
+      at = end === -1 ? text.length : end + 1;
+      continue;
+    }
+    if (char === '"' || char === "'" || char === "`") {
+      for (at += 1; at < text.length && text[at] !== char; at += 1) if (text[at] === "\\") at += 1;
+      continue;
+    }
+    if (pairs[char]) stack.push(pairs[char]!);
+    else if (char === ")" || char === "}" || char === "]") {
+      if (stack.pop() !== char) return -1;
+      if (!stack.length) return at;
+    }
+  }
+  return -1;
+}
+
+/** The test cases of a test file: it()/test() calls in JS and TS, def test_* in Python, func Test* in Go, each as its text. */
+function testBodies(test: { file: string; text: string }): string[] {
+  const { text } = test;
+  const out: string[] = [];
+  if (test.file.endsWith(".py")) {
+    const lines = text.split("\n");
+    lines.forEach((line, index) => {
+      const head = /^(\s*)(?:async\s+)?def\s+test\w*\s*\(/.exec(line);
+      if (!head) return;
+      const body = [line];
+      for (const next of lines.slice(index + 1)) {
+        if (next.trim() && next.length - next.trimStart().length <= head[1]!.length) break;
+        body.push(next);
+      }
+      out.push(body.join("\n"));
+    });
+    return out;
+  }
+  const head = test.file.endsWith(".go") ? /\bfunc\s+Test\w*\s*\([^)]*\)\s*\{/g : /(?<![\w$.])(?:it|test)(?:\.(?:only|skip|concurrent|each\([^)]*\)))?\s*\(\s*['"`]/g;
+  for (const match of text.matchAll(head)) {
+    const open = test.file.endsWith(".go") ? match.index! + match[0].length - 1 : text.indexOf("(", match.index!);
+    const close = closeOf(text, open);
+    if (close > open) out.push(text.slice(match.index!, close + 1));
+  }
+  return out;
+}
+
+/** The schema of an operation's request body in any media type (SpecBody keeps the JSON one only; a multipart body counts too). */
+function bodySchemaOf(model: SpecModel, op: SpecOperation): unknown {
+  if (op.body?.schema !== undefined) return op.body.schema;
+  const paths = (model.root as { paths?: Record<string, Record<string, unknown>> }).paths;
+  const raw = deref(model.root, paths?.[op.path]?.[op.method.toLowerCase()]) as { requestBody?: unknown } | undefined;
+  const body = deref(model.root, raw?.requestBody) as { content?: Record<string, { schema?: unknown }> } | undefined;
+  return Object.values(body?.content ?? {}).find((media) => media?.schema !== undefined)?.schema;
+}
+
+/** The optional query parameters and body properties of an operation in the spec, by name (allOf parts merged). */
+function optionalNames(model: SpecModel | undefined, op: SpecOperation | undefined): string[] | undefined {
+  if (!model || !op) return undefined;
+  const names = op.params.filter((param) => param.in === "query" && !param.required).map((param) => param.name);
+  const properties = new Set<string>();
+  const required = new Set<string>();
+  const visit = (raw: unknown, depth: number): void => {
+    const node = deref(model.root, raw) as { properties?: Record<string, unknown>; required?: string[]; allOf?: unknown[] } | undefined;
+    if (!node || typeof node !== "object" || depth > 6) return;
+    for (const part of node.allOf ?? []) visit(part, depth + 1);
+    for (const name of Object.keys(node.properties ?? {})) properties.add(name);
+    for (const name of node.required ?? []) required.add(name);
+  };
+  visit(bodySchemaOf(model, op), 0);
+  names.push(...[...properties].filter((name) => !required.has(name)));
+  return names;
+}
+
+/** A test body names a parameter as an argument: name: (JS, Go struct) or name= (Python), in its spec, camel or Pascal spelling. */
+function namesParam(body: string, names: readonly string[]): boolean {
+  const forms = new Set(names.flatMap((name) => {
+    const camel = name.replace(/[_-]([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+    return [name, camel, camel.charAt(0).toUpperCase() + camel.slice(1)];
+  }));
+  const escaped = [...forms].map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return escaped.length > 0 && new RegExp(`(?<![\\w$])["']?(?:${escaped.join("|")})["']?\\s*[:=](?!=)`).test(body);
+}
+
+// v2: a test counts only where the call sits inside a test case (an it()/test() body, a def test_ or a
+// func Test), and the two param cases are found per operation by the arguments the case passes, not by
+// test titles: a case that calls the operation naming none of the spec's optional parameters is the
+// required-only case, one that names at least one is the all-params case (the spec, ctx.spec(), says
+// which are optional). v1 matched method names and Stainless's own titles anywhere in a test file. The
+// tests are run only where bench may run the subject's code (a kit it built; never a downloaded
+// exemplar): elsewhere a row whose other parts hold is unknown, not pass, since the run was not measured.
 export const x1 = defineCriterion({
   id: "docs/X1",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -65,15 +166,31 @@ export const x1 = defineCriterion({
   async run(ctx) {
     const rows = ctx.subject.manifest!.operations.filter((row) => callNeedles(row).length);
     const tests = testFiles(ctx.subject.root);
-    const covered = rows.filter((row) => callNeedles(row).some((needle) => tests.some((test) => test.text.includes(needle))));
-    const bothCases = tests.some((test) => /only required params|required params only/i.test(test.text)) && tests.some((test) => /required and optional params|all params|optional params/i.test(test.text));
+    const bodies = tests.flatMap(testBodies);
+    const model = ctx.spec();
+    const keys = new Set(rows.map((row) => row.key.split("#")[0]!));
+    const covered: typeof rows = [];
+    const withOptional: string[] = [];
+    const bothFound: string[] = [];
+    for (const row of rows) {
+      const calling = bodies.filter((body) => callNeedles(row).some((needle) => body.includes(needle)));
+      if (!calling.length) continue;
+      covered.push(row);
+      const optional = optionalNames(model, model ? specOperationFor(model, row.key, keys) : undefined);
+      if (!optional?.length) continue;
+      withOptional.push(row.key);
+      if (calling.some((body) => !namesParam(body, optional)) && calling.some((body) => namesParam(body, optional))) bothFound.push(row.key);
+    }
+    const bothCases = model ? (withOptional.length ? bothFound.length / withOptional.length >= 0.9 : covered.length > 0) : undefined;
     const mock = tests.some((test) => /127\.0\.0\.1|localhost|TEST_API_BASE_URL|mock|prism/i.test(test.text));
     const ci = ciFiles(ctx.subject.root);
     const ciRunsTests = ci.some((file) => /\b(npm|pnpm|yarn)\s+(run\s+)?test\b|scripts\/test\b|\bpytest\b|\bgo test\b|\bnox\b|\btox\b/.test(file.text));
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${tests.length} test files; ${covered.length} of ${rows.length} bound operations called by a test; both param cases ${bothCases}; mock server ${mock}; CI runs the tests ${ciRunsTests} (${ci.map((file) => file.file).join(", ") || "no CI config"})` }];
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${tests.length} test files, ${bodies.length} test cases; ${covered.length} of ${rows.length} bound operations called inside a test case; ${model ? `${bothFound.length} of ${withOptional.length} tested operations with optional parameters have a required-only and an all-params case` : "param cases not read (no spec pinned)"}; mock server ${mock}; CI runs the tests ${ciRunsTests} (${ci.map((file) => file.file).join(", ") || "no CI config"})` }];
     const share = rows.length ? covered.length / rows.length : 0;
     let ran: { exit: number | null } | undefined;
-    if (ctx.subject.kind === "kit" && share >= 0.5) {
+    // Bench runs the code of a subject it built (a kit of the build under test), never a downloaded exemplar's.
+    const runnable = ctx.subject.kind === "kit";
+    if (runnable && share >= 0.5) {
       const dir = docRoot(ctx.subject.root);
       const pkg = existsSync(join(dir, "package.json")) ? (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { scripts?: Record<string, string> }) : undefined;
       if (pkg?.scripts?.test) {
@@ -88,9 +205,11 @@ export const x1 = defineCriterion({
     if (!tests.length && !ci.length && !carriesRepo(ctx.subject)) return ctx.unknown(`no tests or CI ship in the package; ${REPO_SCOPE}`, evidence);
     if (share < 0.5) return ctx.fail(`${rows.length - covered.length} of ${rows.length} bound operations have no shipped test`, evidence);
     if (ran && ran.exit !== 0) return ctx.fail(`the shipped tests fail in a fresh copy (npm test exit ${ran.exit})`, evidence);
-    const gaps = [...(share < 0.9 ? [`${rows.length - covered.length} of ${rows.length} operations untested`] : []), ...(bothCases ? [] : ["no required-only and all-params cases"]), ...(mock ? [] : ["the tests name no mock server"]), ...(ciRunsTests ? [] : ["no CI config runs them"])];
+    const gaps = [...(share < 0.9 ? [`${rows.length - covered.length} of ${rows.length} operations untested`] : []), ...(bothCases === false ? [`${withOptional.length - bothFound.length} of ${withOptional.length} tested operations with optional parameters lack a required-only or an all-params case`] : []), ...(mock ? [] : ["the tests name no mock server"]), ...(ciRunsTests ? [] : ["no CI config runs them"])];
     if (gaps.length) return ctx.partial(gaps.join("; "), evidence);
-    return ctx.pass(`${covered.length} of ${rows.length} operations have shipped tests in both param cases against a mock server, run by CI`, evidence);
+    if (bothCases === undefined) return ctx.unknown(`${covered.length} of ${rows.length} operations are called inside shipped test cases against a mock server, run by CI; the param cases are not read (no spec is pinned for this subject)`, evidence);
+    if (!ran) return ctx.unknown(`${covered.length} of ${rows.length} operations have shipped test cases in both param cases against a mock server, run by CI; whether they pass is not measured (bench runs no code of a subject it did not build)`, evidence);
+    return ctx.pass(`${covered.length} of ${rows.length} operations have shipped tests in both param cases against a mock server, run by CI, and npm test passes in a fresh copy`, evidence);
   },
   redFixtures: [
     {
