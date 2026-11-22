@@ -122,7 +122,8 @@ function ownedGeneratorRoot(): string {
   const modules = join(generatorRoot, "node_modules");
   mkdirSync(join(modules, "@types"), { recursive: true });
   mkdirSync(join(modules, ".pnpm"), { recursive: true });
-  for (const name of ["typescript", "yaml"] as const) {
+  // web-tree-sitter: src/read imports its types and runtime (the grammar .wasm packages are only read when a source is read).
+  for (const name of ["typescript", "yaml", "web-tree-sitter"] as const) {
     cpSync(realpathSync(resolve("node_modules", name)), join(modules, name), { recursive: true });
   }
   cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules/undici-types")), join(modules, "undici-types"), { recursive: true });
