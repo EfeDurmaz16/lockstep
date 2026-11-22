@@ -3,8 +3,9 @@
 // hand-written Harbor SDKs (two readable, one unreadable) with known truth can fail a row: it shows
 // how fleet treats an unread source, thin docs, deprecations, manifests and evidence.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { fleetSourceArgs } from "../../core/sources.js";
 import type { ToolResult } from "../../core/tools.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { absent, canned, cannedTree, crashed, dataPathOf, exitLine, harborSpec, jsonOf, labelsOf, memoScope, runOnce, SYSTEM } from "../check-engine/support.js";
@@ -80,6 +81,33 @@ interface FleetsLock {
   schema?: string;
   orgs: Array<{ org: string; stratum: "well-known" | "buyer"; heldOut?: boolean; sources: Array<{ label: string; repo: string; sha: string; kind?: string }>; docs?: string }>;
 }
+/**
+ * fleet's source arguments for a pinned org. fleet clones github:org/repo#<ref> with --branch, which
+ * refuses a commit sha, so on a real build each source is the local path of its pinned commit, fetched
+ * once into the bench cache (core/sources.ts). A fixture replays canned output and keeps the github:
+ * form. A source that cannot be fetched leaves the org unread, with the reason.
+ */
+async function pinnedFleetArgs(ctx: RunContext, pinned: FleetsLock["orgs"][number]): Promise<{ args: string[] } | { unread: string }> {
+  if (ctx.subject.kind === "fixture") return { args: pinned.sources.map((source) => `${source.label}=github:${source.repo}#${source.sha}`) };
+  const { args, missing } = await fleetSourceArgs(ctx.cacheDir, pinned.sources);
+  if (missing.length) return { unread: `could not fetch ${missing.length} pinned source(s): ${missing.slice(0, 2).join("; ")}` };
+  return { args };
+}
+
+/** A run that never started: a pinned source could not be fetched. */
+function notRun(why: string): ToolResult {
+  return {
+    exit: null,
+    stdout: "",
+    stderr: `${why}\n`,
+    ms: 0,
+    timedOut: false,
+    json() {
+      throw new Error("no output");
+    },
+  };
+}
+
 function fleetsLock(ctx: RunContext): FleetsLock | undefined {
   const own = labelsOf<FleetsLock>(ctx, "corpus-fleets");
   if (own) return own;
@@ -123,10 +151,12 @@ export const fr01 = defineCriterion({
   redFixtures: [{ id: "no-org-command", describe: "lockstep org is an unknown command", build: (fx) => cannedTree(fx, "tree", {}) }],
 });
 
+// v2: the fleet fallback reads each pinned source from the local path of its pinned commit (fleet
+// refuses github:org/repo#<sha>, so v1 timed a refusal); an org whose source cannot be fetched is skipped.
 export const fr11 = defineCriterion({
   id: "fleet-report/FR-11",
   area: "fleet-report",
-  version: 1,
+  version: 2,
   owner: 2,
   mode: "machine",
   buyerFirst: false,
@@ -141,7 +171,12 @@ export const fr11 = defineCriterion({
     const slow: string[] = [];
     for (const row of lock.orgs.slice(0, 10)) {
       const org = await runOnce(ctx, "org", [row.org, "--json"], { timeoutMs: 120_000, measureRss: true, fresh: true });
-      const result = absent(org) ? await runOnce(ctx, "fleet", [...row.sources.map((source) => `${source.label}=github:${source.repo}#${source.sha}`), ...(row.docs ? ["--docs", row.docs] : []), "--json"], { timeoutMs: 120_000, measureRss: true, fresh: true }) : org;
+      const sources = absent(org) ? await pinnedFleetArgs(ctx, row) : undefined;
+      if (sources && "unread" in sources) {
+        evidence.push({ kind: "timing", summary: `${row.org}: not run, ${sources.unread}` });
+        continue;
+      }
+      const result = sources ? await runOnce(ctx, "fleet", [...sources.args, ...(row.docs ? ["--docs", row.docs] : []), "--json"], { timeoutMs: 120_000, measureRss: true, fresh: true }) : org;
       evidence.push({ kind: "timing", summary: `${row.org}: ${(result.ms / 1000).toFixed(1)} s, ${result.rssMb ?? "?"} MB, exit ${result.exit}` });
       if (crashed(result) || result.ms > 60_000 || (result.rssMb ?? 0) > 512) slow.push(row.org);
     }
@@ -179,7 +214,13 @@ async function labeledOrgs(ctx: RunContext, filter: (org: FleetLabels["orgs"][nu
   for (const org of labels.orgs.filter(filter)) {
     const pinned = lock.orgs.find((row) => row.org === org.org);
     if (!pinned) continue;
-    const result = await runOnce(ctx, "fleet", [...pinned.sources.map((source) => `${source.label}=github:${source.repo}#${source.sha}`), ...(pinned.docs ? ["--docs", pinned.docs] : []), "--json", "--out", join(ctx.scratch, `fleet-${org.org}`)], { timeoutMs: 600_000 });
+    const sources = await pinnedFleetArgs(ctx, pinned);
+    if ("unread" in sources) {
+      out.push({ org, result: notRun(sources.unread) });
+      continue;
+    }
+    // One --out per run (not per criterion), so the criteria of a run share one fleet run per org.
+    const result = await runOnce(ctx, "fleet", [...sources.args, ...(pinned.docs ? ["--docs", pinned.docs] : []), "--json", "--out", join(resolve(ctx.scratch, "..", ".."), "fleet-labeled", org.org)], { timeoutMs: 600_000 });
     out.push({ org, result, ...(jsonOf(result) ? { doc: jsonOf(result) as FleetDoc } : {}) });
   }
   return out;
