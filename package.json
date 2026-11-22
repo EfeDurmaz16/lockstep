@@ -74,6 +74,7 @@
     "bench:merge": "tsc -p tsconfig.bench.json && node dist/bench/cli.js merge",
     "bench:selftest": "tsc -p tsconfig.bench.json && node dist/bench/cli.js selftest",
     "bench:grade": "tsc -p tsconfig.bench.json && node dist/bench/cli.js grade",
+    "bench:gate": "tsc -p tsconfig.bench.json && node dist/bench/gates/cli.js gate",
     "test:bench": "tsc -p tsconfig.bench.json && vitest run --project bench",
     "test": "vitest run --project default",
     "test:slow": "vitest run --project slow",
