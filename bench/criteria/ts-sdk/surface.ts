@@ -9,7 +9,7 @@ import { defineCriterion } from "../../core/criterion.js";
 import { editJson, replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import { repoRoot } from "../../core/paths.js";
 import { runProcess, tail } from "../../core/proc.js";
-import { readIr } from "../../core/roles.js";
+import { readIr, roleWhere } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
 import { declarationFiles, importPath, tsPackage } from "./support.js";
@@ -212,6 +212,15 @@ function successObject(root: string, opKey: string): Extract<import("../../core/
   return node?.kind === "object" ? node : undefined;
 }
 
+/** The get role, or another get whose response has a string enum field (policy rule 6). */
+function enumGet(ctx: { subject: import("../../core/types.js").Subject; role(name: import("../../core/roles.js").RoleName): import("../../core/roles.js").RoleBinding | undefined }) {
+  return roleWhere(ctx, "get", (opKey, op) => {
+    if (op.method !== "get" || op.kind === "list") return false;
+    const schema = successObject(ctx.subject.root, opKey);
+    return Boolean(schema && Object.values(schema.properties).some((node) => node.kind === "string" && node.enum?.length));
+  });
+}
+
 const access = (path: readonly string[]): string => path.map((part) => `[${JSON.stringify(part)}]`).join("");
 
 function okJson(respond: { body?: unknown }): Record<string, unknown> {
@@ -222,7 +231,8 @@ function okJson(respond: { body?: unknown }): Record<string, unknown> {
 export const t2 = defineCriterion({
   id: "ts-sdk/T2",
   area: "ts-sdk",
-  version: 1,
+  // v2: picks a get whose response has an enum field (roleWhere) instead of not-applicable on the get role.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -231,13 +241,13 @@ export const t2 = defineCriterion({
   exemplarRefs: [ref.stripe("src/shared.ts", 184, "OtherString joined to open enums"), ref.sentry("develop-docs/sdk/getting-started/standards/api-architecture.mdx", 44, "accept new enum values without crashing")],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    const get = ctx.role("get");
+    const get = enumGet(ctx);
     const schema = get ? successObject(ctx.subject.root, get.opKey) : undefined;
     if (get && schema && !Object.values(schema.properties).some((node) => node.kind === "string" && node.enum?.length)) return { na: "the main call's response has no enum field" };
     return get ? true : { na: "the API has no get operation" };
   },
   async run(ctx) {
-    const get = ctx.role("get")!;
+    const get = enumGet(ctx)!;
     const schema = successObject(ctx.subject.root, get.opKey);
     const pkg = tsPackage(ctx.subject);
     const binding = ctx.subject.manifest?.operations.find((row) => row.key === get.opKey)?.ts;

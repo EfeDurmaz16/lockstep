@@ -8,6 +8,28 @@ import { listFiles, repoRoot } from "../../core/paths.js";
 import { runProcess, tail } from "../../core/proc.js";
 import type { Subject } from "../../core/types.js";
 
+/**
+ * The package root above an entry: the nearest dir whose package.json has a name. A package.json
+ * with no name is a module-type marker ({"type":"commonjs"} in stripe-node's cjs/), not the package.
+ */
+export function packageRootOf(entry: string, maxDepth = 8): string | undefined {
+  let dir = dirname(entry);
+  for (let depth = 0; depth < maxDepth; depth += 1) {
+    const path = join(dir, "package.json");
+    if (existsSync(path)) {
+      try {
+        if (typeof (JSON.parse(readFileSync(path, "utf8")) as { name?: unknown }).name === "string") return dir;
+      } catch {
+        return dir;
+      }
+    }
+    const up = dirname(dir);
+    if (up === dir) return undefined;
+    dir = up;
+  }
+  return undefined;
+}
+
 /** The TS package entry (absolute) and client export of a subject. */
 export function tsPackage(subject: Subject): { entry: string; clientExport: string; dir: string } | undefined {
   const hint = subject.hosts?.ts;

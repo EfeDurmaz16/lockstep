@@ -52,7 +52,7 @@ export interface RunResult {
   commit: string;
   dirty: boolean;
   tier: Tier;
-  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr; facts?: boolean; journeys?: boolean; perf?: boolean };
+  plan: { areas?: Area[]; ids?: CriterionId[]; owner?: OwnerPr; facts?: boolean; journeys?: boolean; perf?: boolean; /** Spec ids that replaced the tier's kit set (bench run --kit). */ subjects?: string[] };
   /** The PR this run judges (perf rule 2's due date); "unknown" fails rule 2 closed. */
   pr?: OwnerPr | "unknown";
   startedAt: string;
@@ -273,7 +273,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
   await pool(tasks, env.jobs, async ({ criterion, subject }) => {
     const verdict = subject.generateFailed && criterion.subjectKinds.includes("kit")
       ? { criterion: criterion.id, version: criterion.version, subject: subject.id, status: "fail" as const, note: `the build shipped no kit for this spec: ${subject.generateFailed}`, evidence: [{ kind: "exit" as const, summary: subject.generateFailed.slice(0, 400) }], ms: 0 }
-      : await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: config.criterionTimeoutMs, scratchRoot });
+      : await runCriterionOn(criterion, subject, { env, facts, factCache, timeoutMs: criterion.timeoutMs ?? config.criterionTimeoutMs, scratchRoot });
     verdicts.push(verdict);
     timings.push({ what: `${criterion.id} on ${subjectLabel(subject)}`, ms: verdict.ms });
     log(`${verdict.status.padEnd(14)} ${criterion.id} on ${subjectLabel(subject)} (${verdict.ms} ms): ${verdict.note}`);
@@ -335,7 +335,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
     commit: env.commit,
     dirty: env.dirty,
     tier: plan.tier,
-    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}), facts: plan.includeFacts, journeys: plan.includeJourneys, perf: plan.includePerf },
+    plan: { ...(plan.areas ? { areas: plan.areas } : {}), ...(plan.ids ? { ids: plan.ids } : {}), ...(plan.owner !== undefined ? { owner: plan.owner } : {}), ...(plan.subjects ? { subjects: plan.subjects.map((spec) => (spec.kind === "kit" ? spec.specId : spec.kind)) } : {}), facts: plan.includeFacts, journeys: plan.includeJourneys, perf: plan.includePerf },
     startedAt,
     wallMs,
     verdicts: verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion) || a.subject.localeCompare(b.subject)),

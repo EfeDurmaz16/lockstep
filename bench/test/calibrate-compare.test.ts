@@ -63,6 +63,16 @@ describe("calibration", () => {
     expect(result!.cells).toBe(9);
   });
 
+  // F1: a kit whose generate failed fails every criterion unrun; the regrade judged a kit an older
+  // build produced. Such a kit is left out, as if it had not run.
+  it("leaves a kit whose generate failed out of the comparison", () => {
+    const failed = (row: string): Verdict => ({ ...verdict(row, "s-r", "fail"), note: "the build shipped no kit for this spec: generate failed for resend (exit 1)" });
+    const [result] = compareRun({ subjects: run.subjects, verdicts: [verdict("A", "s-h", "pass"), verdict("B", "s-h", "not-applicable"), failed("A"), failed("E")] }, ["ts-sdk"], undefined, root);
+    // A on Resend is not compared (resend did not run as a kit); A on Harbor and B on Harbor are.
+    expect(result!.compared).toBe(2);
+    expect(result!.agree).toBe(2);
+  });
+
   it("uses the verifier's call for the worst-of value, and a settlement settles only its own cell", () => {
     const github = { id: "s-g", label: "kit github", kind: "kit" as const, real: true, specId: "github" };
     const strict = compareRun({ subjects: [...run.subjects, github], verdicts: [...run.verdicts.map((entry) => (entry.criterion === "ts-sdk/E" && entry.subject === "s-r" ? { ...entry, status: "fail" as const } : entry)), verdict("E", "s-g", "pass")] }, ["ts-sdk"], undefined, root)[0]!;

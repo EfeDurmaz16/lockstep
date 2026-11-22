@@ -8,6 +8,7 @@ import { writeGenerated } from "../write.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { generateOutOf, graphqlProjectName, mcpModeOf, mcpServerOf, parseApiSource, projectOf, sources, specFrom } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   const project = projectOf(argv);
@@ -34,7 +35,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const result = polishApi(ir, { lockfile, proposals, vendorPhrases });
   if (result.rejections.some((row) => row.rule === "signature")) {
     process.stderr.write(formatPolishReview(result));
-    process.exit(1);
+    return exitAfterOutput(1);
   }
   const files = generateSurfaces(ir, {
     sanitizeIds: !argv.includes("--no-sanitize"),

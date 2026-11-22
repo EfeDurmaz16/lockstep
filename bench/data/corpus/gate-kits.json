@@ -345,6 +345,23 @@
       "real": true,
       "set": "labels",
       "why": "change-impact real pair, base (the head is the gate's intercom)"
+    },
+    {
+      "id": "whop",
+      "url": "https://raw.githubusercontent.com/whopio/whop-mcp-server/f4e42f90cf149b2a319807e509c07c7610d9bdc4/packages/server/inputs/openapi.json",
+      "sha256": "b681d9c343657a936119cc99f12ed97a9a14ef620eb97e57704e77415ef4c2c1",
+      "format": "json",
+      "real": true,
+      "set": "labels",
+      "why": "the check-engine Whop spec: Whop's full OpenAPI 3.1 (389 operations): the file whopio/whop-mcp-server packages/server/inputs/openapi.json held at f4e42f90 (2026-08-18), byte-identical to the regrade's whop-full.json (git blob 91b65ed9). Whop publishes no OpenAPI of its own; experiments/whop/REPORT.md names this file."
+    },
+    {
+      "id": "s53-whop",
+      "url": "https://raw.githubusercontent.com/whopio/whop-mcp-server/f4e42f90cf149b2a319807e509c07c7610d9bdc4/packages/server/inputs/openapi.json",
+      "sha256": "b681d9c343657a936119cc99f12ed97a9a14ef620eb97e57704e77415ef4c2c1",
+      "format": "json",
+      "real": true,
+      "set": "specs53"
     }
   ],
   "notPinned": [
@@ -364,19 +381,9 @@
       "note": "a local copy with no public URL recorded"
     },
     {
-      "id": "s53-whop",
-      "pin": "none",
-      "note": "a local copy with no public URL recorded"
-    },
-    {
       "id": "s53-vercel",
       "pin": "none",
       "note": "https://openapi.vercel.sh/ now serves other bytes (526e591dec47)"
-    },
-    {
-      "id": "whop",
-      "pin": "none",
-      "note": "the check-engine Whop spec (whop-full.json, sha256 b681d9c34365) is a local copy with no public URL; check-engine/CE-01 names it"
     }
   ]
 }

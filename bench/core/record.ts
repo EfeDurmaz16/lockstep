@@ -8,6 +8,7 @@ import type { RunResult } from "./runner.js";
 export function recordRefusal(result: RunResult, env: { repoRoot: string; lockstepCli: string }, lockstepGiven: boolean): string | undefined {
   if (result.tier === "stage") return "--record writes run entries for the merge and nightly tiers only";
   if (result.plan.ids || result.plan.owner !== undefined || result.plan.areas) return "--record needs a full plan (no --id, --owner or --area)";
+  if (result.plan.subjects) return "--record needs the tier's own kit set (no --kit)";
   if (result.plan.facts === false || result.plan.journeys === false || result.plan.perf === false) return "--record needs facts, journeys and perf (no --no-facts, --no-journeys or --no-perf)";
   if (lockstepGiven || env.lockstepCli !== join(env.repoRoot, "dist", "src", "cli.js")) return "--record judges the repo's own build (dist/src/cli.js), not a --lockstep path";
   const tree = treeClean(env.repoRoot);

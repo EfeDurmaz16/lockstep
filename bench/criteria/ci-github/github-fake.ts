@@ -1,10 +1,10 @@
 // A GitHub REST API fake on a real socket, written for bench from GitHub's public REST docs (repos,
 // issues, issue comments, labels, pulls, git refs, commits, trees, blobs, compare, check runs). It is
 // bench's own, not the product's fake, so the build is never judged by its own test double. State is
-// in memory; every request is recorded.
+// in memory. It runs as the responder of the one wirekit recording server, so every request is
+// recorded as an Exchange like any other bench wire.
 import { createHash } from "node:crypto";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import { bodyText, header, startRecordingServer, type RecordingServer, type Respond, type WireRequest } from "../../../src/wirekit/index.js";
 
 export interface FakeRequest {
   method: string;
@@ -61,7 +61,7 @@ const treeSha = (entries: Map<string, { sha: string; mode: string }>): string =>
 export class GithubFake {
   readonly requests: FakeRequest[] = [];
   private readonly repos = new Map<string, Repo>();
-  private server?: Server;
+  private server?: RecordingServer;
   private nextId = 1000;
   url = "";
 
@@ -117,35 +117,30 @@ export class GithubFake {
   }
 
   async start(): Promise<string> {
-    this.server = createServer((incoming, outgoing) => {
-      const chunks: Buffer[] = [];
-      incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
-      incoming.on("end", () => {
-        const raw = Buffer.concat(chunks).toString("utf8");
-        let body: unknown;
-        try {
-          body = raw ? (JSON.parse(raw) as unknown) : undefined;
-        } catch {
-          body = raw;
-        }
-        const url = new URL(incoming.url ?? "/", "http://fake.invalid");
-        const authorization = typeof incoming.headers.authorization === "string" ? incoming.headers.authorization : undefined;
-        const request: FakeRequest = { method: incoming.method ?? "GET", path: url.pathname, query: Object.fromEntries(url.searchParams), ...(body === undefined ? {} : { body }), ...(authorization ? { authorization } : {}) };
-        this.requests.push(request);
-        const [status, payload, headers] = this.handle(request);
-        outgoing.writeHead(status, { "content-type": "application/json", ...(headers ?? {}) });
-        outgoing.end(payload === undefined ? "" : JSON.stringify(payload));
-      });
-    });
-    await new Promise<void>((resolveListen) => this.server!.listen(0, "127.0.0.1", () => resolveListen()));
-    this.url = `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+    this.server = await startRecordingServer({ maxBodyBytes: 64 * 1024 * 1024, responder: (wire) => this.answer(wire) });
+    this.url = this.server.url;
     return this.url;
   }
 
   async stop(): Promise<void> {
-    if (!this.server) return;
-    this.server.closeAllConnections?.();
-    await new Promise<void>((resolveClose) => this.server!.close(() => resolveClose()));
+    await this.server?.close();
+    this.server = undefined;
+  }
+
+  private answer(wire: WireRequest): Respond {
+    const raw = bodyText(wire);
+    let body: unknown;
+    try {
+      body = raw ? (JSON.parse(raw) as unknown) : undefined;
+    } catch {
+      body = raw;
+    }
+    const url = new URL(`${wire.path}${wire.query ? `?${wire.query}` : ""}`, "http://fake.invalid");
+    const authorization = header(wire, "authorization");
+    const request: FakeRequest = { method: wire.method, path: url.pathname, query: Object.fromEntries(url.searchParams), ...(body === undefined ? {} : { body }), ...(authorization ? { authorization } : {}) };
+    this.requests.push(request);
+    const [status, payload, headers] = this.handle(request);
+    return { status, headers: { "content-type": "application/json", ...(headers ?? {}) }, ...(payload === undefined ? {} : { body: { json: payload } }) };
   }
 
   private repo(name: string): Repo {

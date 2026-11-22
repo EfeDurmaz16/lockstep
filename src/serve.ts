@@ -10,6 +10,7 @@ import {
   type Schema,
 } from "./ir.js";
 import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, isAfterParam, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
+import { compileRoutes, matchAll, type RouteTable } from "./match/route.js";
 import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
@@ -111,13 +112,16 @@ function parseBody(req: IncomingMessage, raw: string): Record<string, unknown> {
   return JSON.parse(raw) as Record<string, unknown>;
 }
 
-function compilePath(path: string): { regex: RegExp; names: string[] } {
-  const names: string[] = [];
-  const source = path.replace(/\{([^}]+)\}/g, (_, name: string) => {
-    names.push(name);
-    return "([^/]+)";
-  });
-  return { regex: new RegExp(`^${source}/?$`), names };
+/** One route table per IR, built on first use: the kernel matcher (src/match/route.ts) routes every request. */
+const ROUTES = new WeakMap<ApiIR, RouteTable<{ resource: Resource; op: Operation }>>();
+
+function routesOf(ir: ApiIR): RouteTable<{ resource: Resource; op: Operation }> {
+  let table = ROUTES.get(ir);
+  if (!table) {
+    table = compileRoutes(ir.resources.flatMap((resource) => resource.operations.map((op) => ({ method: op.method.toUpperCase(), path: op.path, value: { resource, op } }))));
+    ROUTES.set(ir, table);
+  }
+  return table;
 }
 
 function bodyError(
@@ -890,20 +894,11 @@ function matchOp(
   headers?: Record<string, string | string[] | undefined>,
 ): { resource: Resource; op: Operation; args: Record<string, string> } | undefined {
   const verb = method.toLowerCase();
-  const candidates: { resource: Resource; op: Operation; args: Record<string, string> }[] = [];
-  for (const resource of ir.resources) {
-    for (const op of resource.operations) {
-      if (op.method !== verb) continue;
-      const compiled = compilePath(op.path);
-      const match = compiled.regex.exec(pathname);
-      if (!match) continue;
-      const args: Record<string, string> = {};
-      compiled.names.forEach((name, index) => {
-        args[name] = decodeURIComponent(match[index + 1] ?? "");
-      });
-      candidates.push({ resource, op, args });
-    }
-  }
+  // Every operation with this method whose template matches, most specific template first (a
+  // literal segment beats a hole). Only the exact method: HEAD does not borrow a GET route here.
+  const candidates = matchAll(routesOf(ir), method, pathname)
+    .filter((hit) => hit.value.op.method === verb)
+    .map((hit) => ({ resource: hit.value.resource, op: hit.value.op, args: hit.params }));
   if (candidates.length <= 1) return candidates[0];
   const sentQuery = (name: string): string | undefined => query?.get(name) ?? undefined;
   const sentHeader = (name: string): string | undefined => {

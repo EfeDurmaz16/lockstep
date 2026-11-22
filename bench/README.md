@@ -18,6 +18,8 @@ pnpm bench journey [--id J03]   # the stranger journeys J01 to J05 through the C
 pnpm bench replay           # the three campaign-1 contradictions at the commits that caused them
 pnpm bench perf [--tier merge|nightly]   # paired A/B against the stacked head and anchor fa44b9b
 pnpm bench calibrate [--write]           # agreement of the last merge run with the 15 regrade reports
+pnpm bench run --tier merge --area cli --kit harbor --kit adyen-checkout --kit github --json > run.json
+pnpm bench calibrate --run run.json      # calibration on the kits a regrade report graded (never recorded)
 pnpm bench exemplars [--id openai-node]  # the gold control: the same criteria on pinned published SDKs
 ```
 
@@ -25,8 +27,8 @@ Journeys (`journeys/defs.ts`) are what a stranger does, step by step through the
 the exit and output the user was told to expect: J01 first kit, J02 regenerate is a no-op, J03 the
 release loop (v1 kit, v2 spec, `bump --write`, `generate`, `verify`, release dry run), J04 a breaking
 change is named and versioned, J05 the printed fix works. The stage tier runs J01 and J05, merge all
-five. A step that needs a prerequisite outside Lockstep (Python `build` for the release proof) makes
-the journey unknown, never red.
+five. A step that needs a prerequisite outside Lockstep (Python `build` for the release proof) gets
+it from `core/toolchain.ts` when uv is installed; without uv the journey is unknown, never red.
 
 Facts (`facts/`) read one property from every surface and are false when two readings differ:
 `credential.env`, `base-url.env`, `user-agent`, `package.version`, `release.bump`, `operation.set`,
@@ -61,8 +63,10 @@ anything else (or partial to fail or unknown), a fact or journey went false, a p
 its anchor ratio rose above the recorded one, or a live truth score fell below the recorded interval,
 unless an `accept` entry names that key, the move, the reason and a person. A changed instrument,
 kit set or criterion version needs its ledger entry too. Merge runs print the ratchet even when not
-recording. Truth runs live at the merge tier where its input is on disk; the rest are recorded
-outputs of 9338690, which the ratchet does not hold (they cannot move).
+recording. Truth runs live where its input is on disk or pinned (`truth/tools/live.ts`): diff,
+bump, adapt, audit and the check mutants at merge; check on the false-red specs and fleet on the
+labeled orgs at nightly only. The rest are recorded outputs of 9338690, which the ratchet does not
+hold (they cannot move).
 
 The guard: a diff may change the product (`src`, `examples`, `scripts`, `action`) or the stick that
 measures it (all of `bench` except `lab`, `test`, the ledger and prose, plus `src/data/precision.json`),

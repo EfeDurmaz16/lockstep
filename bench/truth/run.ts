@@ -36,7 +36,8 @@ export function datasetsFor(ids: readonly string[] | "all"): Dataset[] {
   return DATASETS.filter((dataset) => ids.includes(dataset.id));
 }
 
-export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mode: "recorded" | "live"): Promise<TruthRun> {
+/** tier: the bench tier that asked (merge or nightly); a set live only at other tiers is scored recorded. */
+export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mode: "recorded" | "live", tier?: "merge" | "nightly"): Promise<TruthRun> {
   const dir = labelsDir(env.repoRoot);
   const check = verifyLock(dir);
   if (!check.ok) throw new LabelsLockError(check);
@@ -45,9 +46,13 @@ export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mo
   for (const dataset of chosen) {
     const sets = dataset.sets(dir);
     for (const set of sets) {
-      const outputs = mode === "live" && set.live ? await set.live(env) : set.recorded();
-      const score = scoreTool(set.file, outputs, mode === "live" && set.live ? "live" : "recorded");
+      const liveHere = mode === "live" && set.live !== undefined && (tier === undefined || !set.liveTiers || set.liveTiers.includes(tier));
+      const outputs = liveHere ? await set.live!(env) : set.recorded();
+      const score = scoreTool(set.file, outputs, liveHere ? "live" : "recorded");
       if (mode === "live" && !set.live) score.notes.unshift("no live input on disk: scored from the recorded outputs");
+      else if (mode === "live" && !liveHere) score.notes.unshift(`live only at ${set.liveTiers?.join(", ")}: scored from the recorded outputs at ${tier}`);
+      const fallback = [...outputs.values()].filter((output) => output.note?.startsWith("recorded at 9338690")).length;
+      if (liveHere && fallback) score.notes.push(`${fallback} case(s) have no live input and keep the output recorded at 9338690`);
       if (set.inPrecision === false) {
         score.inPrecision = false;
         score.notes.push("re-scores labels another set exports: left out of precision.json");

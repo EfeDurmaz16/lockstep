@@ -33,7 +33,7 @@ const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
   stage [run flags]                  run --tier stage
   merge [run flags]                  run --tier merge
   run --tier stage|merge|nightly     run criteria and facts, print the scorecard
-      [--owner N] [--area a]... [--id area/ROW]... [--lockstep dist/src/cli.js] [--pr N]
+      [--owner N] [--area a]... [--id area/ROW]... [--kit spec-id]... [--lockstep dist/src/cli.js] [--pr N]
       [--jobs n] [--no-facts] [--no-journeys] [--no-perf] [--rows] [--json] [--record]
                                      --pr defaults to the PR of the branch name (c2-NN-...); unknown
                                      fails perf rule 2 closed. --record needs a clean tree, the
@@ -80,7 +80,7 @@ function values(argv: readonly string[], flag: string): string[] {
 const value = (argv: readonly string[], flag: string): string | undefined => values(argv, flag).at(-1);
 const has = (argv: readonly string[], flag: string): boolean => argv.includes(flag);
 
-const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run", "--about", "--note"]);
+const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--kit", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run", "--about", "--note"]);
 function rejectUnknown(argv: readonly string[], allowed: readonly string[]): void {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -108,7 +108,7 @@ function areasOf(argv: readonly string[]): Area[] | undefined {
   return areas.length ? (areas as Area[]) : undefined;
 }
 
-const RUN_FLAGS = ["--tier", "--owner", "--area", "--id", "--lockstep", "--jobs", "--pr", "--no-facts", "--no-journeys", "--no-perf", "--rows", "--json", "--record"];
+const RUN_FLAGS = ["--tier", "--owner", "--area", "--id", "--kit", "--lockstep", "--jobs", "--pr", "--no-facts", "--no-journeys", "--no-perf", "--rows", "--json", "--record"];
 
 /** The PR a run judges: --pr, else the branch name, else "unknown" (perf rule 2 then fails closed). */
 function prOf(argv: readonly string[], root: string): OwnerPr | "unknown" {
@@ -123,9 +123,13 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   const ids = values(argv, "--id") as CriterionId[];
   const areas = areasOf(argv);
   const owner = ownerOf(value(argv, "--owner"));
+  // --kit replaces the tier's kit set of every surface area: for a calibration run on the kits a
+  // regrade report graded (Adyen, Sentry, GitHub). Such a run is never recorded.
+  const kits = values(argv, "--kit");
   const plan: RunPlan = {
     tier: tierOf(tier ?? value(argv, "--tier"), "stage"),
     ...(areas ? { areas } : {}),
+    ...(kits.length ? { subjects: kits.map((specId) => ({ kind: "kit" as const, specId })) } : {}),
     ...(ids.length ? { ids } : {}),
     ...(owner !== undefined ? { owner } : {}),
     includeFacts: !has(argv, "--no-facts"),
@@ -141,19 +145,21 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   const result = await runBench(plan, env, { log: (line) => process.stderr.write(`${line}\n`) });
   result.pr = pr;
   // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
-  // ledger entry when --record is given. Live mode: every data set whose input is on disk is re-run
-  // with the build under test (the change-impact diff sets); the rest are scored from the outputs
-  // recorded at 9338690 and say mode "recorded" (constants of the label files, which the ratchet skips).
+  // ledger entry when --record is given. Live mode: every data set whose input is on disk (or pinned
+  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit and the check
+  // mutants at merge; check on the false-red specs and fleet on the labeled orgs only at nightly
+  // (liveTiers). The rest are scored from the outputs recorded at 9338690 and say mode "recorded"
+  // (constants of the label files, which the ratchet skips).
   const extraStarted = performance.now();
-  if (plan.tier !== "stage") {
-    const truth = await runTruth("all", env, "live");
+  // Truth, journeys and perf run on full plans only: a --id, --owner, --area or --kit run is about criteria.
+  const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas && !result.plan.subjects;
+  if (plan.tier !== "stage" && full) {
+    const truth = await runTruth("all", env, "live", plan.tier);
     result.tools = truth.scores.map(toolScoreLike);
     const live = truth.scores.filter((score) => score.mode === "live").length;
     process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)} (${live} live, ${truth.scores.length - live} from recorded outputs)\n`);
   }
-  // Journeys (design 7.5: J01 and J05 at stage, J01 to J05 at merge) and perf (merge and nightly)
-  // run on full plans only: a --id, --owner or --area run is about criteria.
-  const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas;
+  // Journeys (design 7.5: J01 and J05 at stage, J01 to J05 at merge) and perf (merge and nightly).
   const tierConfig = loadTiers(env.repoRoot)[plan.tier];
   if (full && plan.includeJourneys) {
     const journeys = tierConfig.journeys.map((id) => journeyById(id)).filter((journey): journey is NonNullable<typeof journey> => Boolean(journey));

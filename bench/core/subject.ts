@@ -94,7 +94,10 @@ export async function resolveSubject(spec: SubjectSpec, env: BenchEnv): Promise<
       // A kit whose generate failed is still a subject to the runner: the build under test shipped
       // nothing for this spec, so every criterion of its area fails on it (unrun). Other callers see
       // the throw, as before.
-      const generateFailed = built.exit !== 0 ? `generate failed for ${spec.specId} (exit ${built.exit}): ${built.stderrTail.split("\n").slice(-3).join(" ")}` : undefined;
+      const tailLines = built.stderrTail.split("\n").filter((line) => line.trim());
+      // The line that says why (a FAILED or error line), not whatever warnings happened to come last.
+      const why = tailLines.filter((line) => /FAILED|\berror\b/i.test(line)).slice(0, 2);
+      const generateFailed = built.exit !== 0 ? `generate failed for ${spec.specId} (exit ${built.exit}): ${(why.length ? why : tailLines.slice(-3)).join(" ")}` : undefined;
       const subject = kitSubject(built.dir, {
         specId: spec.specId,
         specFile: built.specFile,

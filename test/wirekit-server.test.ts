@@ -2,7 +2,7 @@ import { request as httpRequest } from "node:http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bodyJson, bodyText, header, headers } from "../src/wirekit/exchange.js";
 import { validateScript } from "../src/wirekit/script.js";
-import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
+import { RESPONDER_STEP, startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 
 // Every case here goes over a real TCP socket to a real node:http server.
 
@@ -296,6 +296,46 @@ describe("recording server: windows", () => {
     expect(Date.now() - started).toBeLessThan(1000);
     expect((await hanging).status).toBeUndefined();
     server = await startRecordingServer();
+  });
+});
+
+describe("recording server: responder", () => {
+  it("answers unmatched requests from a stateful responder on the same socket and records them", async () => {
+    let created = 0;
+    const stateful = await startRecordingServer({
+      responder: async (request) => {
+        if (request.method === "POST" && request.path === "/items") {
+          created += 1;
+          return { status: 201, headers: { "x-count": String(created) }, body: { json: { id: created, sent: JSON.parse(Buffer.from(request.bodyBase64, "base64").toString("utf8")) } } };
+        }
+        if (request.path === "/boom") throw new Error("no such state");
+        if (request.path === "/bad") return { status: 99 };
+        return undefined;
+      },
+    });
+    try {
+      stateful.load({ steps: [{ match: { method: "GET", path: "/scripted" }, respond: [{ status: 200, body: { text: "step" } }] }] });
+      const first = await raw(stateful.url, { method: "POST", path: "/items", body: JSON.stringify({ name: "a" }), headers: { "content-type": "application/json" } });
+      const second = await raw(stateful.url, { method: "POST", path: "/items", body: JSON.stringify({ name: "b" }) });
+      expect(first.status).toBe(201);
+      expect(JSON.parse(first.body.toString())).toEqual({ id: 1, sent: { name: "a" } });
+      expect(second.headers["x-count"]).toBe("2");
+      // A script step still wins over the responder.
+      expect((await raw(stateful.url, { path: "/scripted" })).body.toString()).toBe("step");
+      // undefined falls through to the fallback; a throw or an invalid Respond answers 500 with the reason.
+      expect((await raw(stateful.url, { path: "/nothing" })).status).toBe(501);
+      const boom = await raw(stateful.url, { path: "/boom" });
+      expect(boom.status).toBe(500);
+      expect(boom.headers["x-wirekit-responder-error"]).toBe("1");
+      expect(boom.body.toString()).toContain("no such state");
+      expect((await raw(stateful.url, { path: "/bad" })).body.toString()).toContain("invalid Respond");
+      const exchanges = stateful.exchanges();
+      expect(exchanges.map((exchange) => exchange.stepIndex)).toEqual([RESPONDER_STEP, RESPONDER_STEP, 0, -1, RESPONDER_STEP, RESPONDER_STEP]);
+      expect(bodyJson(exchanges[1]!.request)).toEqual({ ok: true, value: { name: "b" } });
+      expect(stateful.unmatched().map((exchange) => exchange.request.path)).toEqual(["/nothing"]);
+    } finally {
+      await stateful.close();
+    }
   });
 });
 

@@ -4,6 +4,7 @@ import { diffIr, formatImpact, impactExitCode, observeDiff } from "../impact.js"
 import { arg, parseHeaders, positionals, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { loadOpenApi, projectOf, specRef } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   const project = projectOf(argv);
@@ -28,5 +29,5 @@ export async function run({ argv }: CommandContext): Promise<void> {
     : diffIr(before, after, scenarios, { waiveOmissions });
   if (argv.includes("--json")) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   else process.stdout.write(formatImpact(report));
-  process.exit(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
+  return exitAfterOutput(impactExitCode(report, { failOnPredicted: argv.includes("--fail-on-predicted") }));
 }

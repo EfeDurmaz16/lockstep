@@ -4,6 +4,7 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { pythonReleaseToolchain } from "../../core/toolchain.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { fakeTree } from "../architecture/support.js";
 import { exitLine, fakeBuild, proc } from "../security/support.js";
@@ -23,7 +24,9 @@ async function kitCopy(ctx: RunContext, specId: string): Promise<string> {
 export const cs04 = defineCriterion({
   id: "cold-start/CS-04",
   area: "cold-start",
-  version: 1,
+  // v2: when python3 on PATH lacks the prerequisites, bench provisions them (bench/core/toolchain.ts)
+  // instead of returning unknown; the row is defined "when the prerequisites are installed".
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -35,9 +38,16 @@ export const cs04 = defineCriterion({
     const evidence: EvidenceRef[] = [];
     const tools = await proc(ctx, "python-tools", "python3", ["-c", "import build, twine, venv"], { timeoutMs: 30_000 });
     evidence.push({ kind: "exit", summary: `python3 -c "import build, twine, venv": exit ${tools.exit}` });
-    if (tools.exit !== 0) return ctx.unknown("the publish prerequisites (python3 with build and twine) are not installed here, so the dry run cannot be judged", evidence);
+    let env: Record<string, string> = {};
+    if (tools.exit !== 0) {
+      // The row is about the dry run with the prerequisites installed: bench installs them for itself.
+      const chain = ctx.subject.kind === "fixture" ? { missing: "a fixture subject replays its tools" } : await pythonReleaseToolchain(ctx.cacheDir);
+      if ("missing" in chain) return ctx.unknown(`the publish prerequisites (python3 with build and twine) are not installed here and bench could not provision them (${chain.missing}), so the dry run cannot be judged`, evidence);
+      env = { PATH: chain.path() };
+      evidence.push({ kind: "exit", summary: `prerequisites provisioned by bench: ${chain.describe}` });
+    }
     const kit = await kitCopy(ctx, "resend");
-    const run = await ctx.tool.run("publish", [kit, ...PUBLISH_ARGS], { cwd: ctx.scratch, timeoutMs: Math.max(60_000, ctx.deadline - Date.now() - 5_000) });
+    const run = await ctx.tool.run("publish", [kit, ...PUBLISH_ARGS], { cwd: ctx.scratch, env, timeoutMs: Math.max(60_000, ctx.deadline - Date.now() - 5_000) });
     const text = `${run.stdout}\n${run.stderr}`;
     evidence.push({ kind: "exit", summary: exitLine(`lockstep publish <resend kit> ${PUBLISH_ARGS.join(" ")} (dry run)`, run, 3) });
     if (REFUSED.test(text) && /found nothing/.test(text)) return ctx.unknown("publish says a prerequisite is missing, so the dry run itself did not run", evidence);

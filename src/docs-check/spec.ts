@@ -1,5 +1,6 @@
 import { operationRouteRef, operationsOf, type ApiIR, type Operation, type Param, type Schema } from "../ir.js";
 import { parse as parseYaml } from "yaml";
+import { compileRoutes, matchRoute as kernelMatchRoute, type RouteTable } from "../match/route.js";
 import { resolveSchema } from "../schema.js";
 
 /** The spec seen from docs: routes to match, hosts that count as "this API". */
@@ -132,36 +133,6 @@ function normalizePath(path: string): string {
   return out.startsWith("/") ? out : `/${out}`;
 }
 
-function templateRegex(segment: string): RegExp {
-  const body = segment
-    .split(/(\{[^}]+\})/)
-    .map((part) => (part.startsWith("{") ? "[^/]+" : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
-    .join("");
-  return new RegExp(`^${body}$`);
-}
-
-/** 0 when the segments do not match; higher is a more literal match. */
-function segmentScore(spec: string, doc: string): number {
-  if (spec === doc) return 3;
-  const pureTemplate = /^\{[^}]+\}$/.test(spec);
-  if (pureTemplate) return 2;
-  if (spec.includes("{")) return isDocPlaceholder(doc) ? 0 : templateRegex(spec).test(doc) ? 2 : 0;
-  return 0;
-}
-
-function pathScore(specPath: string, docPath: string): number {
-  const a = segmentsOf(specPath);
-  const b = segmentsOf(docPath);
-  if (a.length !== b.length) return 0;
-  let score = 1;
-  for (let i = 0; i < a.length; i += 1) {
-    const s = segmentScore(a[i]!, decodeSegment(b[i]!));
-    if (!s) return 0;
-    score += s;
-  }
-  return score;
-}
-
 function decodeSegment(segment: string): string {
   try {
     return decodeURIComponent(segment);
@@ -175,7 +146,8 @@ export type RouteMatch =
   | { kind: "wrong-method"; template: string; allowed: string[]; path: string }
   | { kind: "none"; path: string; nearest?: { method: string; path: string } };
 
-function candidatesFor(index: SpecIndex, path: string): string[] {
+/** The docs path as written, and with the server base path stripped or put in front: for the nearest-route hint. */
+function basePathVariants(index: SpecIndex, path: string): string[] {
   const normal = normalizePath(path);
   const out = [normal];
   if (index.basePath && normal.startsWith(`${index.basePath}/`)) out.push(normal.slice(index.basePath.length));
@@ -183,15 +155,16 @@ function candidatesFor(index: SpecIndex, path: string): string[] {
   return out;
 }
 
-function pathValues(template: string, path: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const a = segmentsOf(template);
-  const b = segmentsOf(path);
-  a.forEach((segment, i) => {
-    const name = /^\{([^}]+)\}$/.exec(segment)?.[1];
-    if (name && b[i] !== undefined) out[name] = decodeSegment(b[i]!);
-  });
-  return out;
+const ROUTES = new WeakMap<SpecIndex, RouteTable<Operation>>();
+
+/** The spec's operations as a kernel route table; a docs example may carry the server base path or leave it out. */
+function routesOf(index: SpecIndex): RouteTable<Operation> {
+  let table = ROUTES.get(index);
+  if (!table) {
+    table = compileRoutes(index.ops.map((op) => ({ method: op.method.toUpperCase(), path: op.path, value: op })), { basePaths: index.basePath ? [index.basePath] : [], prependBase: true });
+    ROUTES.set(index, table);
+  }
+  return table;
 }
 
 export function levenshtein(a: string, b: string): number {
@@ -236,33 +209,18 @@ function templateShape(path: string): string {
   return segmentsOf(path).map((segment) => (segment.startsWith("{") || isDocPlaceholder(segment) ? "{}" : segment)).join("/");
 }
 
-export function matchRoute(index: SpecIndex, method: string, rawPath: string): RouteMatch {
+/**
+ * Which spec operation a docs example calls. The kernel matcher (src/match/route.ts) routes it: the
+ * most specific template first, a stripped server base counted literal, then the method on that
+ * template (HEAD falls back to GET). When nothing matches, the nearest operation is suggested.
+ */
+export function routeDocPath(index: SpecIndex, method: string, rawPath: string): RouteMatch {
   const verb = method.toLowerCase();
-  let best: { op: Operation; score: number; path: string } | undefined;
-  let bestTemplate: { template: string; score: number; path: string } | undefined;
-  for (const path of candidatesFor(index, rawPath)) {
-    for (const op of index.ops) {
-      const score = pathScore(op.path, path);
-      if (!score) continue;
-      if (!bestTemplate || score > bestTemplate.score) bestTemplate = { template: op.path, score, path };
-      if (op.method === verb && (!best || score > best.score)) best = { op, score, path };
-    }
-  }
-  if (best && (!bestTemplate || best.score >= bestTemplate.score)) {
-    return { kind: "match", op: best.op, path: best.path, pathValues: pathValues(best.op.path, best.path) };
-  }
-  if (bestTemplate) {
-    if (best && verb === "head" && best.op.method === "get") {
-      return { kind: "match", op: best.op, path: best.path, pathValues: pathValues(best.op.path, best.path) };
-    }
-    if (verb === "head") {
-      const get = index.ops.find((op) => op.method === "get" && op.path === bestTemplate!.template);
-      if (get) return { kind: "match", op: get, path: bestTemplate.path, pathValues: pathValues(get.path, bestTemplate.path) };
-    }
-    const allowed = index.ops.filter((op) => op.path === bestTemplate!.template).map((op) => op.method.toUpperCase());
-    return { kind: "wrong-method", template: bestTemplate.template, allowed, path: bestTemplate.path };
-  }
-  const docPath = candidatesFor(index, rawPath).at(-1) === normalizePath(rawPath) ? normalizePath(rawPath) : (candidatesFor(index, rawPath)[1] ?? normalizePath(rawPath));
+  const hit = kernelMatchRoute(routesOf(index), method, normalizePath(rawPath));
+  if (hit.kind === "match") return { kind: "match", op: hit.value, path: hit.path, pathValues: hit.params };
+  if (hit.kind === "wrong-method") return { kind: "wrong-method", template: hit.template, allowed: hit.allowed, path: hit.path };
+  const variants = basePathVariants(index, rawPath);
+  const docPath = variants.at(-1) === normalizePath(rawPath) ? normalizePath(rawPath) : (variants[1] ?? normalizePath(rawPath));
   const docSegments = segmentsOf(docPath);
   let nearest: { method: string; path: string } | undefined;
   let nearestScore = Number.POSITIVE_INFINITY;

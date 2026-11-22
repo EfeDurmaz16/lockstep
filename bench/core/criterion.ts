@@ -89,6 +89,11 @@ export interface Criterion {
   buyerFirst: boolean;
   /** The cheapest tier this criterion runs in. */
   tier: Tier;
+  /**
+   * Its own deadline, when the rule needs longer than the tier's criterionTimeoutMs (a full check of
+   * the 389-operation Whop spec takes about 6 minutes). Without it the tier's deadline applies.
+   */
+  timeoutMs?: number;
   /** Surface criteria: ["kit", "exemplar"]; system criteria: ["tool"]. */
   subjectKinds: readonly SubjectKind[];
   /** Required non-empty for surface areas; never a Lockstep string. */
