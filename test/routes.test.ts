@@ -338,3 +338,15 @@ describe("lockstep routes command", () => {
     expect(parsed.confidence.level).toBe("high");
   });
 });
+
+describe("routes view for the languages only the old extractors read", () => {
+  // The view zeroed coverage and dropped the wrappers for Java, PHP and Ruby although extractLegacy still computes
+  // them, so `routes` no longer printed "Transport wrappers recognized".
+  it("keeps the old extractors' public-method coverage and transport wrappers for Ruby", async () => {
+    const { readSdk } = await import("../src/read/index.js");
+    const { toRouteExtraction } = await import("../src/read/legacy/routes-view.js");
+    const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"))).model);
+    expect(view.coverage).toMatchObject({ publicMethods: 8, reached: 8, ratio: 1 });
+    expect(view.wrappers).toEqual(["Formo._executeGetRequest", "Formo._executePostRequest"]);
+  });
+});

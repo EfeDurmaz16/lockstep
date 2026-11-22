@@ -330,6 +330,10 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const model: SdkModel = {
     ...assembled,
     notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],
+    // The languages only the old extractors read keep their coverage and wrappers in the routes view.
+    ...(legacy && legacyLanguages.some((language) => !hasSyntaxFrontend(language))
+      ? { legacyView: { wrappers: [...legacy.wrappers], coverage: { publicMethods: legacy.coverage.publicMethods, reached: legacy.coverage.reached, unreached: [...legacy.coverage.unreached], silentFiles: [...legacy.coverage.silentFiles] } } }
+      : {}),
     stats: { ...assembled.stats, ms: Math.round(performance.now() - started) },
     ...(judgment.abstain ? { abstain: judgment.abstain } : {}),
   };

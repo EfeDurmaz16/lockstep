@@ -276,6 +276,13 @@ export interface SdkModel {
   producers: Array<"dialect" | "table" | "delegate" | "evaluator" | "legacy-extractor" | "manifest" | "observe">;
   stats: { files: number; bytes: number; ms: number };
   notes: string[];
+  /**
+   * What the old extractors still report for the languages they read and no client graph covers (Java, PHP,
+   * Ruby until landing B): the public-method coverage and the transport wrappers they recognized. Only the
+   * routes view reads it, so `lockstep routes` keeps printing them for those languages. Optional; absent when
+   * no such language was read.
+   */
+  legacyView?: { wrappers: string[]; coverage: { publicMethods: number; reached: number; unreached: Array<{ file: string; line: number; method: string }>; silentFiles: string[] } };
 }
 
 /** model.abstain === undefined */

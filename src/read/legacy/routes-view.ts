@@ -69,7 +69,8 @@ function callSiteOf(fact: RequestFact): CallSite {
  * unresolved-callee and budget to "dynamic-path"). confidence.level: "high" when judged and (graphShare >= 0.95
  * or a key with rows read at 0.95 or more), "medium" when judged otherwise, "low" when not judged; confidence.basis: the
  * judgment basis or the abstain detail; methodRatio is never set. coverage: publicMethods and reached from
- * model.methods when the graph exists, else zeros.
+ * model.methods when the graph exists, else the old extractors' coverage and wrappers (model.legacyView) for
+ * the languages only they read, else zeros.
  */
 export function toRouteExtraction(model: SdkModel): RouteExtraction {
   const callSites = judgedRequests(model)
@@ -85,8 +86,11 @@ export function toRouteExtraction(model: SdkModel): RouteExtraction {
   // A method reaches a site through the client graph's own links, or through a fact another producer read in it
   // (the old extractors name the method a fact sits in, not a fact id).
   const impls = new Set([...callSites.map((site) => site.method), ...unparsed.map((site) => site.method)]);
-  const reached = model.methods.filter((method) => method.requests.length > 0 || method.unread > 0 || impls.has(method.impl)).length;
-  const publicMethods = model.methods.length;
+  const graphReached = model.methods.filter((method) => method.requests.length > 0 || method.unread > 0 || impls.has(method.impl)).length;
+  // With no client graph (Java, PHP, Ruby) the old extractors' own coverage and wrappers stand, as before.
+  const legacy = model.methods.length === 0 ? model.legacyView : undefined;
+  const publicMethods = legacy ? legacy.coverage.publicMethods : model.methods.length;
+  const reached = legacy ? legacy.coverage.reached : graphReached;
   return {
     schema: "lockstep.routes/v1",
     source: model.source,
@@ -97,8 +101,8 @@ export function toRouteExtraction(model: SdkModel): RouteExtraction {
     callSites,
     operations: groupOperations(callSites),
     unparsed,
-    wrappers: [],
-    coverage: { publicMethods, reached, ratio: publicMethods === 0 ? 0 : Number((reached / publicMethods).toFixed(4)), unreached: [], silentFiles: [] },
+    wrappers: legacy ? [...legacy.wrappers] : [],
+    coverage: { publicMethods, reached, ratio: publicMethods === 0 ? 0 : Number((reached / publicMethods).toFixed(4)), unreached: legacy ? [...legacy.coverage.unreached] : [], silentFiles: legacy ? [...legacy.coverage.silentFiles] : [] },
     confidence: {
       ratio: model.graphShare,
       level,
