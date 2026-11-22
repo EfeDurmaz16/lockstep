@@ -40,6 +40,13 @@ export interface ReadOptions {
   reference?: ReferenceModel;
   /** Default 64 MiB; larger files are listed in `skipped`, never dropped in silence. */
   maxFileBytes?: number;
+  /**
+   * TEMPORARY measurement lever (stage g1-base; g3-cutover flips the default, the integrator removes it).
+   * "dual" (default): the old extractors read every language whose LANGUAGES row says legacy, next to the
+   * syntax frontends. "off": they no longer read a language that has a syntax frontend (ts, js, python, go);
+   * java, php and ruby still go through them.
+   */
+  legacy?: "dual" | "off";
 }
 
 export interface ReadResult {
@@ -67,6 +74,17 @@ function legacySaw(output: ProducerOutput, languages: readonly LanguageId[]): bo
     const language = languageOfFile(fact.site.file);
     return language !== undefined && languages.includes(language);
   });
+}
+
+/** True when a syntax frontend (the TypeScript compiler or tree-sitter) reads the language. */
+function hasSyntaxFrontend(language: LanguageId): boolean {
+  const { frontend } = languageInfo(language);
+  return frontend === "ts-compiler" || frontend === "tree-sitter";
+}
+
+/** True when the old extractors read the language in this run. */
+function legacyReads(language: LanguageId, mode: NonNullable<ReadOptions["legacy"]>): boolean {
+  return languageInfo(language).legacy && !(mode === "off" && hasSyntaxFrontend(language));
 }
 
 /** One program the syntax frontends read: TypeScript and JavaScript together (imports cross them), else one language. */
@@ -110,9 +128,9 @@ function parseErrorSites(facts: ProgramFacts, missing: boolean): UnreadSite[] {
  * The evaluator over one program (design 4.7, step 4): call graph, summaries, request facts at public
  * methods, the entry and the client graph. Public pass-through wrappers are generic-client evidence.
  */
-async function readProgram(root: string, program: Program, generator: GeneratorInfo | undefined): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; notes: string[] }> {
+async function readProgram(root: string, program: Program, generator: GeneratorInfo | undefined, dual: boolean): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; notes: string[] }> {
   const { facts, skipped, missing } = await lowerProgram(program);
-  const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); read by the old extractors only`] : [];
+  const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
   const graph = resolveCalls(facts, rows);
   const summaries = summarize(facts, graph, rows);
@@ -138,6 +156,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const { generator, answerKeys } = await inputsOf(absolute);
   const present = [...new Set(files.map((file) => file.language))].sort();
   const kind = options.kind ?? "sdk";
+  const legacyMode = options.legacy ?? "dual";
   const outputs: ProducerOutput[] = [];
   const notes: string[] = [];
   const passThrough: SourceRef[] = [];
@@ -160,7 +179,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   }
 
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
-  const legacyLanguages = present.filter((language) => languageInfo(language).legacy);
+  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
   let legacy: LegacyExtraction | undefined;
   let legacyOutput: ProducerOutput | undefined;
   if (legacyLanguages.length) {
@@ -171,9 +190,9 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
 
   // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
   for (const program of programsOf(files, present)) {
-    const dual = program.languages.every((language) => languageInfo(language).legacy);
+    const dual = program.languages.every((language) => legacyReads(language, legacyMode));
     try {
-      const read = await readProgram(absolute, program, generator);
+      const read = await readProgram(absolute, program, generator, dual);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.

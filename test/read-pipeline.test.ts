@@ -13,6 +13,7 @@ import { declaredSurface, entryOf } from "../src/read/graph/entry.js";
 import { readSdk } from "../src/read/index.js";
 import { judgedRequests } from "../src/read/model.js";
 import { sinkRowsOf } from "../src/read/sinks/index.js";
+import { readSnippet, readSnippetModel } from "./helpers/read.js";
 
 const scratch: string[] = [];
 afterAll(() => {
@@ -86,6 +87,40 @@ describe("sink rows of a generator's runtime", () => {
     });
     const { model } = await readSdk(dir);
     expect(judgedRequests(model).filter((fact) => fact.pathTemplate === "/anime")).toEqual([]);
+  });
+});
+
+describe("a generator detected by PR 2's fingerprint turns on its runtime sink rows", () => {
+  it("reads a Stainless self._get once .stats.yml names the generator, and not without it", async () => {
+    const client = "# Synthetic.\nclass Files:\n    def list(self):\n        return self._get('/files', cast_to=object)\n";
+    const stainless = await readSnippetModel("python", { ".stats.yml": "configured_endpoints: 1\n", "files.py": client });
+    expect(stainless.generator).toMatchObject({ name: "stainless" });
+    expect(judgedRequests(stainless).map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /files"]);
+    const hand = await readSnippetModel("python", { "files.py": client });
+    expect(hand.generator).toBeUndefined();
+    expect(judgedRequests(hand).filter((fact) => fact.pathTemplate === "/files")).toEqual([]);
+  });
+});
+
+describe("readSnippet reads with the old extractors off", () => {
+  it("reads a TypeScript fetch literal, a Python requests.get and a Go http.NewRequest", async () => {
+    const shapes = (facts: Awaited<ReturnType<typeof readSnippet>>): string[] => facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort();
+    expect(shapes(await readSnippet("ts", { "client.ts": '// Synthetic.\nexport async function listNotes() {\n  return fetch("https://api.example.test/v1/notes", { method: "POST" });\n}\n' }))).toEqual(["POST /v1/notes"]);
+    expect(shapes(await readSnippet("python", { "client.py": '# Synthetic.\nimport requests\n\ndef list_notes():\n    return requests.get("https://api.example.test/v1/notes")\n' }))).toEqual(["GET /v1/notes"]);
+    expect(
+      shapes(
+        await readSnippet("go", {
+          "go.mod": "module example.test/notes\n\ngo 1.22\n",
+          "client.go": '// Synthetic.\npackage notes\n\nimport "net/http"\n\nfunc DeleteNote() (*http.Request, error) {\n\treturn http.NewRequest("DELETE", "https://api.example.test/v1/notes/1", nil)\n}\n',
+        }),
+      ),
+    ).toEqual(["DELETE /v1/notes/1"]);
+  });
+
+  it("lists no old extractor among the producers with legacy off, and keeps it in dual mode", async () => {
+    const files = { "client.ts": '// Synthetic.\nexport async function listNotes() {\n  return fetch("https://api.example.test/v1/notes");\n}\n' };
+    expect((await readSnippetModel("ts", files)).producers).not.toContain("legacy-extractor");
+    expect((await readSnippetModel("ts", files, { legacy: "dual" })).producers).toContain("legacy-extractor");
   });
 });
 
