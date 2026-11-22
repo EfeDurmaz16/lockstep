@@ -65,6 +65,8 @@ export interface RegistryClient {
 export interface TransportResponse {
   url: string;
   status: number;
+  /** The Last-Modified header, when the transport can read headers. */
+  lastModified?: string;
   text(): Promise<string>;
   json(): Promise<unknown>;
 }
@@ -77,7 +79,8 @@ const ACCEPT = "application/json, application/xml;q=0.9, text/plain;q=0.8, */*;q
 export function policyTransport(http: PolicyFetch): RegistryTransport {
   return async (url) => {
     const result = await http(url, { headers: { accept: ACCEPT }, policy: { maxBodyBytes: MAX_REGISTRY_BODY } });
-    return { url: result.url, status: result.status, text: async () => result.text(), json: async () => result.json() };
+    const lastModified = result.headers["last-modified"];
+    return { url: result.url, status: result.status, ...(lastModified ? { lastModified } : {}), text: async () => result.text(), json: async () => result.json() };
   };
 }
 
@@ -191,6 +194,7 @@ interface Answer {
   url: string;
   body?: unknown;
   text?: string;
+  lastModified?: string;
   error?: string;
 }
 
@@ -276,8 +280,9 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
     try {
       const response = await transport(url);
       if (response.status < 200 || response.status > 299) return { status: response.status, url };
-      if (as === "text") return { status: response.status, url, text: await response.text() };
-      return { status: response.status, url, body: await response.json() };
+      const modified = response.lastModified ? { lastModified: response.lastModified } : {};
+      if (as === "text") return { status: response.status, url, text: await response.text(), ...modified };
+      return { status: response.status, url, body: await response.json(), ...modified };
     } catch (error) {
       return { status: 0, url, error: error instanceof Error ? error.message : String(error) };
     }
@@ -411,7 +416,10 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         const pom = await ask(`${mavenBase(endpoints, ref.name)}/${encodeURIComponent(latest)}/${encodeURIComponent(coordinates.artifact)}-${encodeURIComponent(latest)}.pom`, "text");
         answers.push(pom);
         const repository = pom.text ? pomScmUrl(pom.text) : undefined;
-        return { answers, notFound: false, view: { versions, count: versions.length, defaultVersion: latest, ...(stamp ? { defaultPublishedAt: stamp } : {}), deprecated: false, ...(repository ? { sourceRepo: { url: repository } } : {}) } };
+        // The POM's Last-Modified is the release's publish time; lastUpdated is only a fallback.
+        const published = isoInstant(pom.lastModified) ?? stamp;
+        if (published) for (const entry of versions) if (entry.version === latest) entry.publishedAt = published;
+        return { answers, notFound: false, view: { versions, count: versions.length, defaultVersion: latest, ...(published ? { defaultPublishedAt: published } : {}), deprecated: false, ...(repository ? { sourceRepo: { url: repository } } : {}) } };
       }
       case "rubygems": {
         const answer = await ask(url, "json");
@@ -539,6 +547,29 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         nativeGone = result.notFound;
         view = result.view;
         if (!result.answers.length && ref.system === "maven") errors.push(`${ref.name} is not a group:artifact name`);
+      } else if (!view.sourceRepo && ref.system !== "go") {
+        // deps.dev often names no source repository for a gem or a Python package that states one: the registry's own
+        // metadata (homepage, source_code_uri, project_urls, repository, the POM's scm) is asked for that alone.
+        const result = await fromNative(ref);
+        for (const answer of result.answers) sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
+        if (result.view?.sourceRepo) view.sourceRepo = result.view.sourceRepo;
+      }
+      // Maven Central's own publish time is the Last-Modified of the release's POM on repo1; deps.dev's date can be a
+      // day later.
+      const pomUrl = ref.system === "maven" && view?.defaultVersion && mavenBase(endpoints, ref.name) ? `${mavenBase(endpoints, ref.name)}/${encodeURIComponent(view.defaultVersion)}/${encodeURIComponent(mavenCoordinates(ref.name)!.artifact)}-${encodeURIComponent(view.defaultVersion)}.pom` : undefined;
+      if (view && pomUrl && !sources.some((source) => source.url === pomUrl)) {
+        const pom = await ask(pomUrl, "text");
+        sources.push({ name: "maven-repo1", url: pom.url, status: pom.status });
+        const published = isoInstant(pom.lastModified);
+        if (published) {
+          view.defaultPublishedAt = published;
+          const entry = view.versions.find((row) => row.version === view!.defaultVersion);
+          if (entry) entry.publishedAt = published;
+        }
+        if (!view.sourceRepo && pom.text) {
+          const scm = pomScmUrl(pom.text);
+          if (scm) view.sourceRepo = { url: scm };
+        }
       }
       const checkedAt = now().toISOString();
       let fact: RegistryFact;

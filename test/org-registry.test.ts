@@ -27,13 +27,46 @@ function paths(server: RecordingServer): string[] {
 }
 
 describe("org registry: deps.dev first, the native registry second", () => {
-  it("reads Brevo's Maven package as published with default 1.1.11 from deps.dev, without asking repo1", async () => {
+  // deps.dev's publish date of a Maven version can be a day after Maven Central's own (the registry hand check of
+  // 2026-11-22: cohere-java, descope, docusign, firebase-admin, paypal and vonage on Maven were each one day late).
+  // The release POM's Last-Modified on repo1 is Maven Central's publish time, so it is asked for the default version.
+  it("reads Brevo's Maven package from deps.dev, and its publish time from the POM on repo1 when that names one", async () => {
     await withRegistry(mergeScripts(orgScript("depsdev/maven-brevo.json"), orgScript("registry/repo1-brevo.json"), NOT_FOUND), async (client, server) => {
       const fact = await client.lookupPackage({ system: "maven", name: "com.brevo:brevo" });
+      // The recorded POM answer carries no Last-Modified: deps.dev's date stands.
       expect(fact).toMatchObject({ status: "published", defaultVersion: "1.1.11", defaultPublishedAt: "2026-10-29T10:03:01.000Z", versions: 13, deprecated: false });
       expect(fact.sourceRepo).toEqual({ url: "https://github.com/getbrevo/brevo-java", provenance: "UNVERIFIED_METADATA" });
-      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 200"]);
-      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11"]);
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 200", "maven-repo1 200"]);
+      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11", "/maven2/com/brevo/brevo/1.1.11/brevo-1.1.11.pom"]);
+    });
+    const dated: Script = { steps: [{ match: { path: "/maven2/com/brevo/brevo/1.1.11/brevo-1.1.11.pom" }, respond: [{ status: 200, headers: { "content-type": "text/xml", "last-modified": "Tue, 28 Oct 2026 21:40:12 GMT" }, body: { text: "<project></project>" } }] }] };
+    await withRegistry(mergeScripts(orgScript("depsdev/maven-brevo.json"), dated, NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage({ system: "maven", name: "com.brevo:brevo" });
+      expect(fact).toMatchObject({ defaultVersion: "1.1.11", defaultPublishedAt: "2026-10-28T21:40:12.000Z" });
+    });
+  });
+
+  // stagger and ssf on RubyGems and sprocket on PyPI share a manifest's name and are other projects (hand check,
+  // 2026-11-22). deps.dev names no source repository for many gems and Python packages that state one, so the
+  // registry's own metadata is asked for it, and the pairing rule in facts.ts reads a true answer.
+  it("asks the native registry for the source repository when deps.dev names none", async () => {
+    const depsDev: Script = {
+      steps: [
+        { match: { path: "/v3/systems/rubygems/packages/droplet_kit" }, respond: [{ status: 200, body: { json: { versions: [{ versionKey: { version: "3.22.0" }, publishedAt: "2025-01-01T00:00:00Z", isDefault: true }] } } }] },
+        { match: { path: "/v3/systems/rubygems/packages/droplet_kit/versions/3.22.0" }, respond: [{ status: 200, body: { json: { links: [] } } }] },
+      ],
+    };
+    const gems: Script = {
+      steps: [
+        { match: { path: "/api/v1/gems/droplet_kit.json" }, respond: [{ status: 200, body: { json: { version: "3.22.0", version_created_at: "2025-01-01T00:00:00Z", homepage_uri: "https://github.com/digitalocean/droplet_kit" } } }] },
+        { match: { path: "/api/v1/versions/droplet_kit.json" }, respond: [{ status: 200, body: { json: [{ number: "3.22.0", created_at: "2025-01-01T00:00:00Z" }] } }] },
+      ],
+    };
+    await withRegistry(mergeScripts(depsDev, gems, NOT_FOUND), async (client) => {
+      const fact = await client.lookupPackage({ system: "rubygems", name: "droplet_kit" });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "3.22.0" });
+      expect(githubRepoOf(fact.sourceRepo?.url)).toEqual({ owner: "digitalocean", name: "droplet_kit" });
+      expect(fact.sources.map((source) => `${source.name} ${source.status}`)).toEqual(["deps.dev 200", "rubygems 200", "rubygems 200"]);
     });
   });
 
@@ -44,14 +77,14 @@ describe("org registry: deps.dev first, the native registry second", () => {
       const ref = { system: "maven" as const, name: "com.brevo:brevo" };
       const [first, second] = await Promise.all([client.lookupPackage(ref), client.lookupPackage(ref)]);
       expect(second).toEqual(first);
-      // One package lookup reads the package and its default version, once.
-      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11"]);
+      // One package lookup reads the package, its default version and the version's POM, once.
+      expect(paths(server)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo", "/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11", "/maven2/com/brevo/brevo/1.1.11/brevo-1.1.11.pom"]);
       const [one, two] = await Promise.all([client.lookupVersion(ref, "1.1.11"), client.lookupVersion(ref, "1.1.11")]);
       expect(two).toEqual(one);
       const repo = { host: "github.com" as const, owner: "getbrevo", name: "brevo-java" };
       await Promise.all([client.packagesOfRepo(repo), client.packagesOfRepo(repo)]);
       // The two version lookups asked once, and the two repository lookups asked once.
-      expect(paths(server).slice(2)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11", `/v3/projects/${encodeURIComponent("github.com/getbrevo/brevo-java")}:packageversions`]);
+      expect(paths(server).slice(3)).toEqual(["/v3/systems/maven/packages/com.brevo%3Abrevo/versions/1.1.11", `/v3/projects/${encodeURIComponent("github.com/getbrevo/brevo-java")}:packageversions`]);
       expect(store.snapshot().entries.find((entry) => entry.key.kind === "pkg")?.value).toMatchObject({ checkedAt: first.checkedAt });
     });
   });
@@ -231,7 +264,8 @@ describe("org registry: deps.dev first, the native registry second", () => {
         rmSync(ctx.workspace.root, { recursive: true, force: true });
       }
     });
-    expect(meter.registryCalls).toBe(2);
+    // deps.dev's package and version answers, and the version's POM on repo1 for its publish time.
+    expect(meter.registryCalls).toBe(3);
     expect(registryPageUrl({ system: "npm", name: "@acme/sdk" }, "1.0.0")).toBe("https://www.npmjs.com/package/@acme/sdk/v/1.0.0");
     expect(registryPageUrl({ system: "nuget", name: "Stripe.net" })).toBe("https://www.nuget.org/packages/Stripe.net");
     expect(githubRepoOf("git+ssh://git@github.com/Acme/SDK.git#main")).toEqual({ owner: "acme", name: "sdk" });
