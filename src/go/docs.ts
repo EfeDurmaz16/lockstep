@@ -10,6 +10,7 @@
 
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationsOf } from "../ir.js";
+import { compileRoutes, matchAll, pathShape } from "../match/route.js";
 import type { GoKitPlan, GoOperationPlan } from "./emit.js";
 import type { GoModels } from "./model.js";
 import { goString, sanitizeDoc } from "./names.js";
@@ -152,13 +153,32 @@ function routePattern(path: string): string {
   return `^${path.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^/]+")}$`;
 }
 
+/**
+ * The stub answers with the first route whose pattern matches, so a route goes in front of every route that is
+ * more general than it: GET /api_keys/permissions before GET /api_keys/{id}, which would otherwise answer it
+ * with an API key. More general is the kernel's routing rule (a literal segment beats a hole, left to right);
+ * every other pair keeps its order.
+ */
+function stubRouteOrder<T extends { op: Operation }>(routes: readonly T[]): T[] {
+  const table = compileRoutes(routes.map((route, index) => ({ method: route.op.method, path: route.op.path, value: index })));
+  const order: number[] = [];
+  routes.forEach((route, index) => {
+    const hits = matchAll(table, route.op.method, route.op.path.replace(/\{[^}]*\}/g, "~")).map((hit) => hit.value);
+    const shape = pathShape(route.op.path);
+    const wider = new Set(hits.slice(hits.indexOf(index) + 1).filter((other) => pathShape(routes[other]!.op.path) !== shape));
+    const at = order.findIndex((other) => wider.has(other));
+    order.splice(at < 0 ? order.length : at, 0, index);
+  });
+  return order.map((index) => routes[index]!);
+}
+
 function exampleFile(api: ApiIR, plan: GoKitPlan, models: GoModels): string {
   const pkg = plan.pkg;
   const picks = pickExamples(api, plan, models);
   const pager = pickPager(api, plan);
-  // The pager route goes first: it answers its follow-up page with an empty
-  // page, and the first matching route wins.
-  const routes = [...(pager ? [pager] : []), ...picks];
+  // The pager route goes first among routes of one shape: it answers its follow-up page with an empty page,
+  // and the first matching route wins.
+  const routes = stubRouteOrder([...(pager ? [pager] : []), ...picks]);
   const routeRows = routes.map((pick) => {
     const op = pick.op;
     const row = [
