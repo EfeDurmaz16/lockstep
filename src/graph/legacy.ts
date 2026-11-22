@@ -12,32 +12,39 @@ import type {
   Schema,
   Webhook,
 } from "../ir.js";
+import { HTTP_METHODS } from "../ir.js";
 import type { ClientModel, ResourceNode } from "../client/model.js";
 import type { ExampleHints, PropertyHint } from "../example-synth.js";
 import type { OperationKey } from "../match/key.js";
 import { groupResources } from "../shape.js";
 import type { SourceDocument } from "../source/document.js";
+import { KEYWORDS } from "../source/keywords.js";
 import { isRecord, type JsonObject } from "../source/json.js";
+import { loadApi, type LoadOptions } from "../source/load.js";
 import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointers.js";
-import { isScalarValue, singularOf, successUse } from "./lower.js";
+import { scanUnmodeled } from "./legacy-loss.js";
+import { isScalarValue, lowerApi, singularOf, successUse, type LowerOptions } from "./lower.js";
 import { graphReader, objectOf, sentMedia } from "./resolve.js";
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
 import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
 import { continuationInputs, pageCursorPath, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
 import { followLocalRef } from "./semantics/refs.js";
-import type { Diagnostic } from "./diagnostics.js";
+import { DIAGNOSTIC_CODES, sortOmissions, type Diagnostic } from "./diagnostics.js";
 import type { ApiGraph, OperationNode, PaginationFact, ParamDecl, Scalar, ScalarUse, SchemeId, TagMapping, TypeDecl, TypeId, Use, ValuePath } from "./types.js";
 import type { RouteConstraints, SpecConstraints } from "./values.js";
 
 /*
  * The legacy view (design-pr3 3.6, 4.8): today's ApiIR built from the graph,
- * for the emitters and consumers that still read one. Resolved mode: each decl
- * becomes one legacy Schema node, memoized by TypeId and frozen; every use of
- * the decl points at that node (a nullable use of a non-nullable decl gets one
- * memoized nullable copy). A component object carries its name; a use of a
- * decl still being built is `{ kind: "ref", name }`, which is where v1 cut a
- * cycle too.
+ * for the emitters and consumers that still read one. Resolved mode builds the
+ * tree v1 built: every use gets its own frozen node, and within one root (a
+ * parameter, a body, a response, a table entry) a component already expanded
+ * once is `{ kind: "ref", name }` at every later use, siblings included, which
+ * is where v1 cut cycles and repeats too. Sharing one node per decl (the
+ * design's first reading) changed kits, because emitters key caches on node
+ * identity, and made the view's JSON exponential where a spec shares a schema
+ * at many levels (Stripe: 43 GB written out); see `LegacyNodes.schemaOf`.
+ * A component object carries its name; `api.schemas[name]` is its own root.
  *
  * By-reference mode (design-pr3 3.6): every use of a component is
  * `{ kind: "ref", name, nullable? }`, inline shapes are expanded at their use,
@@ -68,6 +75,12 @@ export interface LegacyOptions {
   mode?: LegacyMode;
   /** Resource grouping and operation names come from the model when it is given; otherwise from v1's grouping (src/shape.ts). */
   model?: ClientModel;
+  /**
+   * The document the graph was lowered from. When it is given, `omitted` keeps v1's encounter order and
+   * `degraded` holds the rows v1 printed for what the legacy shape cannot carry (the loss pass,
+   * src/graph/legacy-loss.ts) beside the lowerer's own rows. Without it both lists are the graph's diagnostics.
+   */
+  doc?: SourceDocument;
 }
 
 /** What a legacy view was built from. */
@@ -90,8 +103,15 @@ export function legacyOperationKey(op: Operation): OperationKey | undefined {
   return (op as unknown as Record<symbol, OperationKey | undefined>)[OPERATION];
 }
 
-/** Codes the v1 IR never carried in `degraded`; showing them would change inspect and README output. */
-const NOT_LEGACY_ROWS = new Set(["spec.metadata", "spec.annotation", "hint.stainless", "hint.unusable"]);
+/**
+ * Codes the v1 IR never carried in `degraded`; showing them would change inspect and README output: the
+ * owner hint rows and the info codes only the keyword registry writes (spec.metadata, spec.annotation, ...).
+ */
+const NOT_LEGACY_ROWS = new Set([
+  "hint.stainless",
+  "hint.unusable",
+  ...KEYWORDS.flatMap(({ rule }) => (rule.fate === "info" || rule.fate === "degraded") && !DIAGNOSTIC_CODES[rule.code] ? [rule.code] : []),
+]);
 
 /** v1's id for the inferred header key scheme. */
 const LEGACY_INFERRED_HEADER = "__lockstep_inferred_header";
@@ -102,7 +122,7 @@ function legacySchemeName(id: SchemeId): string {
 
 export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR {
   const mode = options.mode ?? "resolved";
-  const nodes = new LegacyNodes(graph, mode === "by-reference");
+  const nodes = new LegacyNodes(graph, mode === "by-reference", options.doc);
   const pages: PaginationIndex = graphReader((id) => graph.types.get(id), graph.responses.byId, "toLegacyIr");
   const schemas: Record<string, Schema> = {};
   for (const decl of graph.types.values()) {
@@ -127,8 +147,10 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     resources.set(name, resource);
   });
 
-  const omitted = graph.diagnostics.filter((row) => row.severity === "operation").map(omissionOf);
-  const degraded = graph.diagnostics.filter((row) => row.severity !== "operation" && !NOT_LEGACY_ROWS.has(row.code)).map(omissionOf);
+  const { omitted, degraded } = options.doc ? legacyRows(graph, options.doc) : {
+    omitted: graph.diagnostics.filter((row) => row.severity === "operation").map(omissionOf),
+    degraded: graph.diagnostics.filter((row) => row.severity !== "operation" && !NOT_LEGACY_ROWS.has(row.code)).map(omissionOf),
+  };
   const unaddressable = graph.diagnostics.filter((row) => row.code === "operation.unaddressable").length;
   const authSchemes = authSchemesOf(graph);
   const authRequirements = graph.auth.default.map(requirementOf);
@@ -167,6 +189,21 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
   return api;
 }
 
+export interface LegacyApiOptions extends LoadOptions, LowerOptions {
+  mode?: LegacyMode;
+}
+
+/**
+ * The legacy IR of an OpenAPI or Swagger 2 document as the product reads it: loadApi, lowerApi, then
+ * toLegacyIr with the loaded document, so the loss pass runs. The call that replaced the v1 parser
+ * (design-pr3 G4.4). GraphQL is refused with the message the v1 parser gave; it enters through parseGraphql.
+ */
+export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
+  const doc = loadApi(input, options);
+  if (doc.dialect === "graphql") throw new Error(`${input} is not an OpenAPI document: no openapi or swagger version and no paths.`);
+  return toLegacyIr(lowerApi(doc, options), { doc, ...(options.mode ? { mode: options.mode } : {}) });
+}
+
 /** A model resource chain as one legacy resource name: ["terminal", "readers"] is "terminal_readers". */
 function chainName(path: readonly string[]): string {
   return path.map((segment) => segment.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()).join("_");
@@ -200,6 +237,67 @@ function modelGrouping(
   });
   for (const name of [...fallback.order, ...names]) if (names.includes(name) && !order.includes(name)) order.push(name);
   return { names, order: order.filter((name) => names.includes(name)), methods };
+}
+
+/**
+ * The legacy view's `omitted` and `degraded` as v1 printed them, so `inspect`, `check` and the kit
+ * README say what they said until the capability ledger is printed (PR 9): the refused operations in
+ * v1's encounter order, and the reduced rows sorted as v1 sorted them, built from the rows v1's parse.ts
+ * wrote itself (the lowerer writes the same ones) and the loss pass's rows for everything the legacy
+ * shape cannot carry. A path item refused whole reports nothing beneath it, as in v1. Rows only the
+ * graph writes (schema.allOfConflict, lockstep.keywordNotConsumed, the registry's own codes) stay in
+ * `graph.diagnostics`, which `inspect --json` counts.
+ */
+function legacyRows(graph: ApiGraph, doc: SourceDocument): { omitted: Omission[]; degraded: Omission[] } {
+  const omitted = refusedInDocumentOrder(graph.diagnostics.filter((row) => row.severity === "operation").map(omissionOf), doc);
+  const droppedPaths = new Set(omitted.filter((row) => !row.method).map((row) => row.path));
+  const lowerer = graph.diagnostics.filter(lowererRow).map(omissionOf);
+  const lost = scanUnmodeled(doc.root).filter((row) => !droppedPaths.has(row.path));
+  return { omitted, degraded: sortOmissions([...lowerer, ...lost]) };
+}
+
+/** The reduced rows v1's parse.ts wrote beside its scan; the lowerer writes them with the same text. */
+const V1_PARSER_ROWS = new Set(["auth.unusable", "auth.scopes", "path.literalQuery", "operation.getBody"]);
+
+/**
+ * A graph row the legacy `degraded` list keeps beside the loss pass: one v1's parse.ts wrote itself.
+ * Rows of the v1 code table are the loss pass's to write (with v1's wording, path and count), except
+ * the formData-beside-body row, which v1's parse.ts wrote at the operation's parameter list and the
+ * lowerer writes there too.
+ */
+function lowererRow(row: Diagnostic): boolean {
+  if (row.severity === "operation") return false;
+  if (row.code === "parameter.in") return /\/parameters$/.test(row.pointer);
+  return V1_PARSER_ROWS.has(row.code);
+}
+
+/**
+ * Refused operations in the order v1 met them: path items in document order; under one path the
+ * path item's own row, then the methods it refused in the order the item writes them, then
+ * additionalOperations, then the operations refused while lowering, in HTTP_METHODS order; the
+ * unaddressable pairs, found after grouping, last. Rows with equal places keep the graph's order.
+ */
+function refusedInDocumentOrder(rows: readonly Omission[], doc: SourceDocument): Omission[] {
+  const paths = isRecord(doc.root.paths) ? doc.root.paths : {};
+  const pathRank = new Map(Object.keys(paths).map((path, index) => [path, index] as const));
+  const keysOf = (path: string, under?: string): string[] => {
+    let item = paths[path];
+    for (let depth = 0; depth < 16 && isRecord(item) && typeof item.$ref === "string" && item.$ref.startsWith("#"); depth += 1) item = doc.get(item.$ref as JsonPointer);
+    const node = under && isRecord(item) ? item[under] : item;
+    return isRecord(node) ? Object.keys(node) : [];
+  };
+  const place = (row: Omission): [number, number] => {
+    if (row.construct === "operation.unaddressable") return [Number.MAX_SAFE_INTEGER, 0];
+    const path = pathRank.get(row.path) ?? Number.MAX_SAFE_INTEGER - 1;
+    if (!row.method) return [path, -1];
+    if (row.construct === "operation.invalid" || row.construct === "method.headBody" || row.construct === "method.unsupported") return [path, keysOf(row.path).indexOf(row.method)];
+    if (row.construct === "method.additionalOperation") return [path, 1_000 + keysOf(row.path, "additionalOperations").indexOf(row.method)];
+    return [path, 2_000 + (HTTP_METHODS as readonly string[]).indexOf(row.method)];
+  };
+  return rows
+    .map((row, index) => ({ row, index, at: place(row) }))
+    .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1] || a.index - b.index)
+    .map((entry) => entry.row);
 }
 
 function omissionOf(row: Diagnostic): Omission {
@@ -265,7 +363,6 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     successStatus: success.status,
     successMediaType: node.success?.mediaType,
     ...(success.empty ? { successEmpty: true } : {}),
-    ...(pagination ? { pagination } : {}),
     destructive: node.route.method === "delete",
     idempotent: node.retry.idempotent,
     summary: node.doc?.summary,
@@ -280,6 +377,8 @@ function legacyOperation(graph: ApiGraph, nodes: LegacyNodes, pages: PaginationI
     authRequirements: node.auth.requirements.map(requirementOf),
     ...(node.auth.degraded ? { authDegraded: true as const } : {}),
     ...(node.variant && base ? { variant: { of: base.operationId?.value ?? base.key, name: node.variant.name } } : {}),
+    // Last, where v1 attached it (after grouping and variants), so an ir.json keeps v1's key order.
+    ...(pagination ? { pagination } : {}),
     ...(node.graphql ? { graphql: { ...node.graphql } } : {}),
   };
   Object.defineProperty(op, OPERATION, { value: node.key, enumerable: false });
@@ -455,14 +554,17 @@ type ObjectSchema = Extract<Schema, { kind: "object" }>;
 
 class LegacyNodes {
   private readonly memo = new Map<TypeId, Schema>();
-  private readonly nullableMemo = new Map<TypeId, Schema>();
-  private readonly building = new Set<TypeId>();
+  /** How many decl nodes are being built around the current use: 0 where an operation or a webhook uses a type. */
+  private depth = 0;
+  /** The components expanded so far in the current root (v1's `seen`). */
+  private seen = new Set<TypeId>();
+  private building = new Set<TypeId>();
   /** Discriminator tags each named object answers to, by property: v1 stamped them on every copy (stampNamedSchemas). */
   private readonly stamps = new Map<string, Map<string, string[]>>();
   /** By-reference mode: one frozen ref node per component and nullability. */
   private readonly refs = new Map<string, Schema>();
 
-  constructor(private readonly graph: ApiGraph, private readonly byReference = false) {
+  constructor(private readonly graph: ApiGraph, private readonly byReference = false, private readonly doc?: SourceDocument) {
     for (const decl of renderedUnions(graph)) {
       if (decl.shape.kind !== "union" || !decl.shape.discriminator) continue;
       const { property, mapping } = decl.shape.discriminator;
@@ -492,18 +594,42 @@ class LegacyNodes {
 
   schemaOf(use: Use | undefined): Schema {
     if (!use) return { kind: "any" };
-    if (!("id" in use)) return scalarNode(use.scalar, use.nullable, use);
+    if (!("id" in use)) return deepFreeze(scalarNode(use.scalar, use.nullable, use));
     const decl = this.graph.types.get(use.id);
     if (!decl) return { kind: "ref", name: use.id.startsWith("c:") ? use.id.slice(2) : use.id };
     if (this.byReference && decl.origin === "component" && decl.hint.authored !== undefined) return this.refTo(decl, use.nullable);
-    if (this.building.has(use.id)) return { kind: "ref", name: this.nameOf(use.id) ?? use.id };
-    const node = this.node(use.id);
+    // v1 built every use its own node and cut a component it had already expanded once in the same root (a
+    // parameter, a body, a response, a table entry), siblings included, to `{ kind: "ref", name }`. The view
+    // does the same: emitters key caches on node identity (the Go model names an inline shape once per node
+    // and reads a named node that is not the table's entry as a use of it), and a shape shared by many uses
+    // must not grow without bound when it is written out (ir.json, the lock's source hashes, the release
+    // hash): a document that doubles a shared schema at each of 22 levels stays linear, as it was in v1.
+    // Unlike v1, a cut use keeps its nullability (sibling-ref-now-ref): v1 dropped it.
+    if (this.depth === 0) this.seen = new Set();
+    const component = decl.origin === "component";
+    if (component && this.seen.has(use.id)) return { kind: "ref", name: this.nameOf(use.id) ?? use.id, ...(use.nullable ? { nullable: true } : {}) };
+    if (!component && this.building.has(use.id)) return { kind: "ref", name: this.nameOf(use.id) ?? use.id };
+    if (component) this.seen.add(use.id);
+    const node = this.fresh(decl);
     if (!use.nullable || node.kind === "any" || node.kind === "ref" || node.nullable) return node;
-    const cached = this.nullableMemo.get(use.id);
-    if (cached) return cached;
-    const copy = deepFreeze({ ...node, nullable: true } as Schema);
-    this.nullableMemo.set(use.id, copy);
-    return copy;
+    return deepFreeze({ ...node, nullable: true } as Schema);
+  }
+
+  /**
+   * A decl's node built for one use, as v1 built one per use. Components are cut by `seen`; `building`
+   * guards the inline shapes under the component being expanded (a document that refers to a shape inside
+   * itself), so it starts empty at each component.
+   */
+  private fresh(decl: TypeDecl): Schema {
+    const outer = this.building;
+    if (decl.origin === "component") this.building = new Set();
+    this.building.add(decl.id);
+    this.depth += 1;
+    const node = this.build(decl);
+    this.depth -= 1;
+    this.building.delete(decl.id);
+    this.building = outer;
+    return deepFreeze(node);
   }
 
   /** By-reference mode: a use of a component. The ref is nullable when the use or the component is. */
@@ -518,13 +644,17 @@ class LegacyNodes {
     return ref;
   }
 
+  /** A component's own node, `api.schemas[name]`: a root of its own, as v1 parsed each table entry. */
   node(id: TypeId): Schema {
     const cached = this.memo.get(id);
     if (cached) return cached;
     const decl = this.graph.types.get(id)!;
-    this.building.add(id);
+    const outer = { seen: this.seen, depth: this.depth };
+    this.seen = new Set();
+    this.depth = 1;
     const node = this.build(decl);
-    this.building.delete(id);
+    this.seen = outer.seen;
+    this.depth = outer.depth;
     deepFreeze(node);
     this.memo.set(id, node);
     return node;
@@ -543,24 +673,28 @@ class LegacyNodes {
           const prose = field.doc?.description;
           if (prose) descriptions[field.wire] = prose;
         }
+        // v1's keys, undefined ones included (`name`, `discriminator`): a reader may test for a key, and ir.json and
+        // lock hashes read key order. v1 named a merged allOf object after the merge, so there the name is the last key.
+        const merged = this.mergedAllOf(decl);
         const object: ObjectSchema = {
           kind: "object",
-          ...(name ? { name } : {}),
+          ...(merged ? {} : { name }),
           properties,
           ...(Object.keys(descriptions).length ? { descriptions } : {}),
           // v1 kept a required name with no property only where extra keys are allowed: on a closed object it cannot be met.
-          required: [
+          required: this.writtenOrder(decl, [
             ...shape.fields.filter((field) => field.required).map((field) => field.wire),
             ...(shape.extra !== "closed" ? shape.requiredUndeclared ?? [] : []),
-          ],
+          ]),
           additional: shape.extra !== "closed",
           nullable,
-          ...(shape.discriminator ? { discriminator: this.legacyDiscriminator(shape.discriminator) } : {}),
+          discriminator: shape.discriminator ? this.legacyDiscriminator(shape.discriminator) : undefined,
+          ...(merged && name ? { name } : {}),
         };
         return name ? this.stamped(object, name) : object;
       }
       case "map": {
-        const object: ObjectSchema = { kind: "object", ...(name ? { name } : {}), properties: {}, required: [], additional: true, nullable };
+        const object: ObjectSchema = { kind: "object", name, properties: {}, required: [], additional: true, nullable, discriminator: undefined };
         return name ? this.stamped(object, name) : object;
       }
       case "array":
@@ -573,14 +707,11 @@ class LegacyNodes {
         return { kind: "array", items: items.length === 1 ? items[0]! : { kind: "union", variants: items, nullable: false }, nullable };
       }
       case "enum":
-        if (shape.base === "string") {
-          const format = shape.format ? { format: shape.format } : {};
-          return shape.open ? { kind: "string", ...format, nullable } : { kind: "string", enum: shape.values.map(String), ...format, nullable };
-        }
-        return shape.base === "integer" ? { kind: "integer", nullable } : { kind: "number", ...(shape.format ? { format: shape.format } : {}), nullable };
+        if (shape.base === "string") return { kind: "string", enum: shape.open ? undefined : shape.values.map(String), format: shape.format, nullable };
+        return shape.base === "integer" ? { kind: "integer", nullable } : { kind: "number", format: shape.format, nullable };
       case "union": {
         const discriminator = shape.discriminator ? this.legacyDiscriminator(shape.discriminator) : undefined;
-        return { kind: "union", variants: shape.variants.map((variant) => this.schemaOf(variant)), nullable, ...(discriminator ? { discriminator } : {}) };
+        return { kind: "union", variants: shape.variants.map((variant) => this.schemaOf(variant)), nullable, discriminator };
       }
       case "scalar":
         return scalarNode(shape.scalar, nullable);
@@ -595,6 +726,33 @@ class LegacyNodes {
         return this.stamped({ ...node, name }, name);
       }
     }
+  }
+
+  /**
+   * Required names in the order the document writes them, as v1 kept them: the object's own `required`
+   * list, or for merged allOf members each member's list in member order. A name the document does not
+   * list that way (the graph merged it from elsewhere) follows in field order. Without the document the
+   * graph's field order stands: the graph holds required as a fact of each field, not as a list.
+   */
+  private writtenOrder(decl: TypeDecl, names: readonly string[]): string[] {
+    if (!this.doc || names.length < 2) return [...names];
+    const written: string[] = [];
+    const visit = (raw: unknown, depth: number): void => {
+      let node = raw;
+      for (let hop = 0; hop < 16 && isRecord(node) && typeof node.$ref === "string" && node.$ref.startsWith("#"); hop += 1) node = this.doc!.get(node.$ref as JsonPointer);
+      if (!isRecord(node) || depth > 16) return;
+      if (Array.isArray(node.allOf)) for (const member of node.allOf) visit(member, depth + 1);
+      if (Array.isArray(node.required)) for (const name of node.required) if (typeof name === "string") written.push(name);
+    };
+    visit(this.doc.get(decl.pointer), 0);
+    const wanted = new Set(names);
+    return [...new Set([...written.filter((name) => wanted.has(name)), ...names])];
+  }
+
+  /** The document writes this object as allOf members that v1 merged (more than one member). */
+  private mergedAllOf(decl: TypeDecl): boolean {
+    const raw = this.doc?.get(decl.pointer);
+    return isRecord(raw) && Array.isArray(raw.allOf) && raw.allOf.length > 1;
   }
 
   /** A discriminator with each target named as v1 named it. */
@@ -661,21 +819,21 @@ function renderedUnions(graph: ApiGraph): TypeDecl[] {
   return out.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 }
 
-/** A scalar as v1 typed it. An unresolved `$ref` stays `{ kind: "ref", name }`, as v1 printed it. */
+/** A scalar as v1 typed it, with v1's keys (a string's `enum` and `format`, a number's `format`, undefined ones included). An unresolved `$ref` stays `{ kind: "ref", name }`, as v1 printed it. */
 function scalarNode(scalar: Scalar, nullable: boolean, use?: ScalarUse): Schema {
   switch (scalar.kind) {
     case "string":
-      return { kind: "string", ...(scalar.format ? { format: scalar.format } : {}), nullable };
+      return { kind: "string", enum: undefined, format: scalar.format, nullable };
     case "binary":
-      return { kind: "string", format: "binary", nullable };
+      return { kind: "string", enum: undefined, format: "binary", nullable };
     case "integer":
       return { kind: "integer", nullable };
     case "number":
-      return { kind: "number", ...(scalar.format ? { format: scalar.format } : {}), nullable };
+      return { kind: "number", format: scalar.format, nullable };
     case "boolean":
       return { kind: "boolean", nullable };
     case "literal":
-      if (typeof scalar.value === "string") return { kind: "string", enum: [scalar.value], nullable };
+      if (typeof scalar.value === "string") return { kind: "string", enum: [scalar.value], format: undefined, nullable };
       if (typeof scalar.value === "boolean") return { kind: "boolean", nullable };
       return Number.isInteger(scalar.value) ? { kind: "integer", nullable } : { kind: "number", nullable };
     case "unknown":
@@ -877,7 +1035,7 @@ export function resolveForCompare(api: ApiIR): { api: ApiIR; named: Record<strin
   const expanding: string[] = [];
   let inlined = 0;
   let collapsed = 0;
-  const inline = (schema: Extract<Schema, { kind: "ref" }>): Schema | undefined => {
+  const inlineComponent = (schema: Extract<Schema, { kind: "ref" }>): Schema | undefined => {
     const target = api.schemas[schema.name];
     if (!target || target.kind === "object" || target.kind === "ref" || expanding.includes(schema.name)) return undefined;
     expanding.push(schema.name);
@@ -890,14 +1048,14 @@ export function resolveForCompare(api: ApiIR): { api: ApiIR; named: Record<strin
     }
   };
   const norm = (schema: Schema): Schema => {
-    if (schema.kind === "ref") return normalize(schema);
+    if (schema.kind === "ref") return normalForm(schema);
     const cached = memo.get(schema);
     if (cached) return cached;
-    const out = normalize(schema);
+    const out = normalForm(schema);
     memo.set(schema, out);
     return out;
   };
-  const normalize = (schema: Schema): Schema => {
+  const normalForm = (schema: Schema): Schema => {
     switch (schema.kind) {
       case "object": {
         const definition: Schema = clean({
@@ -939,7 +1097,7 @@ export function resolveForCompare(api: ApiIR): { api: ApiIR; named: Record<strin
         return clean({ kind: "union", variants, nullable: schema.nullable, discriminator: schema.discriminator });
       }
       case "ref":
-        return inline(schema) ?? clean({ kind: "ref", name: schema.name, nullable: schema.nullable || undefined });
+        return inlineComponent(schema) ?? clean({ kind: "ref", name: schema.name, nullable: schema.nullable || undefined });
       default:
         return clean({ ...schema });
     }
