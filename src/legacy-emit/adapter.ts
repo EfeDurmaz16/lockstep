@@ -35,8 +35,8 @@ import { indexGraph } from "../graph/index.js";
 import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
 import { IDEMPOTENCY_HEADER, type ApiIR, type Operation, type Resource } from "../ir.js";
-import { migrateLockV1 } from "../lock/v2.js";
-import { parseLockfileV1, type LockfileV1 } from "../lock/v1-types.js";
+import { lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
+import type { LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import { generationClientConfig, legacyResources, planClient, type ClientConfig, type GenerationSettings } from "../client/plan.js";
 import type { OperationKey } from "../match/key.js";
@@ -437,7 +437,8 @@ function legacyResourceNames(graph: ApiGraph): Map<OperationKey, string> {
 /** The generation settings that reach the planner (GenerateOptions' naming, lock, identity and MCP fields), and the id spelling. */
 export interface LegacyNamesOptions extends GenerationSettings {
   readonly sanitizeIds?: boolean;
-  readonly lockfile?: LockfileV1;
+  /** The kit's lock. A format 1 lock is migrated in memory against the view's own graph (nothing is written). */
+  readonly lockfile?: LockV2 | LockfileV1;
 }
 
 /** The model of one legacy view and every lookup table the legacy emitters read, keyed by the graph's OperationKey. */
@@ -464,7 +465,7 @@ function routeText(op: Pick<Operation, "method" | "path" | "id">): string {
 }
 
 /** Each legacy operation's graph key: the one toLegacyIr stamped on it, else the key graphFromLegacyIr gives it. */
-function legacyKeys(api: ApiIR): Map<Operation, OperationKey> {
+export function legacyKeys(api: ApiIR): Map<Operation, OperationKey> {
   const ops = api.resources.flatMap((resource) => resource.operations);
   const fallback = surfaceOperationKeys(ops.map((op) => ({ method: op.method.toUpperCase(), path: op.path, operationId: op.id })));
   return new Map(ops.map((op, at) => [op, legacyOperationKey(op) ?? (fallback[at] as OperationKey)] as const));
@@ -505,15 +506,15 @@ export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, s
  */
 export function legacyNames(api: ApiIR, options: LegacyNamesOptions = {}): LegacyNames {
   const graph = graphOfView(api);
-  const planned = generationClientConfig(options);
-  // A kit with a lock keeps its style (design-pr3 decision 4): nested when the lock pins a nested name, else flat,
-  // so a new operation in an existing flat kit is named flat like its siblings.
-  const lockStyle: ClientConfig["defaultNesting"] = options.lockfile && !options.naming?.names?.nesting
-    ? (Object.values(options.lockfile.units).some((unit) => (unit.resourcePath?.length ?? 0) > 1) ? "nested" : "flat")
-    : undefined;
-  const config: ClientConfig = lockStyle ? { ...planned, defaultNesting: lockStyle } : planned;
-  const lock = options.lockfile ? migrateLockV1(options.lockfile, graph, config).lock : undefined;
+  const config = lockedClientConfig(generationClientConfig(options), options.lockfile);
+  const lock = lockFor(options.lockfile, graph, config);
   return legacyNamesOf(api, graph, planClient(graph, config, lock), options.sanitizeIds !== false);
+}
+
+/** A format 2 lock as it is; a format 1 lock migrated in memory against `graph` (its notes are the caller's to print). */
+function lockFor(lock: LockV2 | LockfileV1 | undefined, graph: ApiGraph, config: ClientConfig): LockV2 | undefined {
+  if (!lock) return undefined;
+  return lock.format === 1 ? migrateLockV1(lock, graph, config).lock : lock;
 }
 
 /**
@@ -522,7 +523,8 @@ export function legacyNames(api: ApiIR, options: LegacyNamesOptions = {}): Legac
  */
 export function legacyNamesOfKit(api: ApiIR, files: Readonly<Record<string, string>>): LegacyNames {
   const lockText = files["lockstep.lock"];
-  return legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
+  const found = lockText ? lockOfText(lockText) : undefined;
+  return legacyNames(api, found ? { lockfile: found.lock ?? found.v1 } : {});
 }
 
 /** The graph key of a legacy operation of the view `names` was planned for. */

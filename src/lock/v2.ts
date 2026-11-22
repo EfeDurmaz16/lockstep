@@ -219,13 +219,44 @@ export function formatLock(lock: LockV2): string {
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }
 
+/** A lock file's text: format 2 as is, format 1 handed back for migrateLockV1. Throws on anything else. */
+export function lockOfText(text: string): { lock: LockV2; v1?: undefined } | { lock?: undefined; v1: LockfileV1 } {
+  const raw = JSON.parse(text) as unknown;
+  if (isRecord(raw) && raw.format === 1) return { v1: parseLockfileV1(raw) };
+  return { lock: parseLock(raw) };
+}
+
 /** The kit's lockstep.lock: format 2 as is, format 1 handed back for migrateLockV1, nothing when there is no file. */
 export function readLockFile(kitDir: string): { lock?: LockV2; v1?: LockfileV1 } {
   const path = join(kitDir, LOCKFILE_NAME);
   if (!existsSync(path)) return {};
-  const raw = JSON.parse(readFileSync(path, "utf8")) as unknown;
-  if (isRecord(raw) && raw.format === 1) return { v1: parseLockfileV1(raw) };
-  return { lock: parseLock(raw) };
+  return lockOfText(readFileSync(path, "utf8"));
+}
+
+/**
+ * The resource style a lock implies (design-pr3 decision 4: a kit with a lock keeps its style): nested when
+ * an operation unit pins a resource chain longer than one, else flat. A new operation in a flat kit is then
+ * named flat like its siblings. Undefined for a lock with no operation unit.
+ */
+export function lockStyleOf(lock: LockV2 | LockfileV1): "flat" | "nested" | undefined {
+  let operations = 0;
+  for (const unit of Object.values<LockUnitV2 | LockUnitV1>(lock.units)) {
+    if (unit.kind !== "operation") continue;
+    operations += 1;
+    const chain = lock.format === LOCK_FORMAT ? (unit as LockUnitV2).canonical?.resourcePath : (unit as LockUnitV1).resourcePath;
+    if ((chain?.length ?? 0) > 1) return "nested";
+  }
+  return operations ? "flat" : undefined;
+}
+
+/**
+ * A kit with a lock keeps its style (design-pr3 decision 4): nested when the lock pins a nested name, else
+ * flat, so a new operation in an existing flat kit is named flat like its siblings. A `names.nesting` the
+ * project sets explicitly wins.
+ */
+export function lockedClientConfig(config: ClientConfig, lock: LockV2 | LockfileV1 | undefined): ClientConfig {
+  const style = lock && !config.names?.nesting ? lockStyleOf(lock) : undefined;
+  return style ? { ...config, defaultNesting: style } : config;
 }
 
 /* ------------------------------------------------------------------------
