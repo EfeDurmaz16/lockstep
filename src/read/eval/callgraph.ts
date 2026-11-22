@@ -384,7 +384,9 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
       continue;
     }
     if (row.receiver === undefined || row.method === undefined) continue;
-    if (!regex(row.method).test(callee.name)) continue;
+    // A row's method names whole methods, in every language: unanchored, "_get" bound _get_page_items and
+    // "NewRequest" bound NewRequestWithContext.
+    if (!regex(`^(?:${row.method})$`).test(callee.name)) continue;
     candidates ??= receiverCandidates(callee.obj, fn, index);
     const re = regex(row.receiver);
     if (candidates.some((name) => re.test(name))) return row;

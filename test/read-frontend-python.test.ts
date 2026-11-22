@@ -11,7 +11,7 @@ import { readSdk } from "../src/read/index.js";
 import { judgedRequests } from "../src/read/model.js";
 import { sinkRowsOf } from "../src/read/sinks/index.js";
 import { PYTHON_SINKS } from "../src/read/sinks/python.js";
-import { readSnippet } from "./helpers/read.js";
+import { readSnippet, readSnippetModel } from "./helpers/read.js";
 
 // Lowering of Python to ProgramFacts with the pinned tree-sitter grammar, in process. Nothing here
 // runs python3: the stage report runs this file with every python binary removed from PATH.
@@ -330,9 +330,9 @@ describe("Python sink rows", () => {
   it("cover the libraries and runtimes of design 3.3, SDK runtimes first", () => {
     for (const library of ["requests", "httpx", "aiohttp", "urllib3", "urllib.request"]) expect(PYTHON_SINKS.some((row) => row.requiresImport === library), library).toBe(true);
     const byId = new Map(PYTHON_SINKS.map((row) => [row.id, row]));
-    expect(byId.get("py/requests.get")).toMatchObject({ receiver: "^requests$", method: "^(?:get)$", verb: { const: "GET" }, url: { arg: 0 }, query: { arg: "params" } });
+    expect(byId.get("py/requests.get")).toMatchObject({ receiver: "^requests$", method: "get", verb: { const: "GET" }, url: { arg: 0 }, query: { arg: "params" } });
     expect(byId.get("py/requests.request")).toMatchObject({ verb: { arg: 0, keyword: "method" }, url: { arg: 1, keyword: "url" } });
-    expect(byId.get("py/stainless.post")).toMatchObject({ receiver: "^self$", method: "^(?:_post)$", generator: "stainless", verb: { const: "POST" }, url: { arg: 0 } });
+    expect(byId.get("py/stainless.post")).toMatchObject({ receiver: "^self$", method: "_post", generator: "stainless", verb: { const: "POST" }, url: { arg: 0 } });
     expect(byId.get("py/stainless.get_api_list")).toMatchObject({ verb: { arg: "method", default: "GET" }, url: { arg: 0, keyword: "path" } });
     const firstLibrary = PYTHON_SINKS.findIndex((row) => row.generator === undefined);
     expect(PYTHON_SINKS.slice(firstLibrary).every((row) => row.generator === undefined)).toBe(true);
@@ -370,12 +370,27 @@ describe("Python sink rows through the evaluator", () => {
 });
 
 describe("Python sink rows: whole method names, httpx2 and the stripe runtime", () => {
-  it("match a method by its whole name, so self._get_page_items() is not self._get()", () => {
-    for (const row of PYTHON_SINKS) if (row.method !== undefined) expect(row.method, row.id).toMatch(/^\^.*\$$/);
-    const get = new RegExp(PYTHON_SINKS.find((row) => row.id === "py/stainless.get")!.method!);
-    expect(["_get", "_get_page_items", "__get_proxied__"].filter((name) => get.test(name))).toEqual(["_get"]);
-    const request = new RegExp(PYTHON_SINKS.find((row) => row.id === "py/requests.Session.request")!.method!);
-    expect(["request", "request_with_retries"].filter((name) => request.test(name))).toEqual(["request"]);
+  it("match a method by its whole name, so self._get_page_items() is not self._get() and request_with_retries is not request", async () => {
+    // Synthetic. The call graph anchors every row's method (read-callgraph.test.ts); this reads it end to end.
+    const facts = await readSnippetModel("python", {
+      "acme/client.py": [
+        "import requests",
+        "",
+        "class Client:",
+        "    def __init__(self):",
+        "        self.session = requests.Session()",
+        "",
+        "    def get_user(self, user_id):",
+        "        return self.session.request(\"GET\", \"https://api.acme.test/v1/users/\" + user_id)",
+        "",
+        "    def retry_user(self, user_id):",
+        "        return self.session.request_with_retries(\"GET\", \"https://api.acme.test/v1/retry/\" + user_id)",
+        "",
+      ].join("\n"),
+    });
+    const sends = facts.requests.filter((fact) => fact.via.some((step) => step.rule.startsWith("py/requests")));
+    expect(sends.map((fact) => fact.shape)).toEqual(["GET /v1/users/{}"]);
+    expect(facts.requests.some((fact) => fact.pathTemplate.startsWith("/v1/retry"))).toBe(false);
   });
 
   it("read httpx2 (the httpx API under its own module) and stripe's _APIRequestor only where the file imports them", () => {

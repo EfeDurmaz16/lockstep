@@ -273,7 +273,7 @@ describe("Go sink rows", () => {
 
   it("cover net/http, resty and the generated runtimes of design 3.3, SDK runtimes first", () => {
     const byId = new Map(GO_SINKS.map((row) => [row.id, row]));
-    expect(byId.get("go/net-http.NewRequest")).toMatchObject({ receiver: "^net/http$", method: "^NewRequest$", requiresImport: "net/http", verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
+    expect(byId.get("go/net-http.NewRequest")).toMatchObject({ receiver: "^net/http$", method: "NewRequest", requiresImport: "net/http", verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
     expect(byId.get("go/net-http.NewRequestWithContext")).toMatchObject({ verb: { arg: 1 }, url: { arg: 2 }, body: { arg: 3 } });
     for (const helper of ["Get", "Head", "Post", "PostForm"]) expect(byId.has(`go/net-http.${helper}`), helper).toBe(true);
     expect(byId.get("go/net-http.Client.Get")!.receiver).toBe("^(http\\.Client|DefaultClient|httpClient|HTTPClient|HttpClient|hc|http)$");
@@ -286,13 +286,12 @@ describe("Go sink rows", () => {
     expect(GO_SINKS.slice(firstLibrary).every((row) => row.generator === undefined)).toBe(true);
   });
 
-  it("name a method exactly: the NewRequest row does not bind NewRequestWithContext, nor Post bind PostForm", () => {
+  it("name a method by its plain name: the call graph matches it whole (read-callgraph.test.ts), so NewRequest does not bind NewRequestWithContext", () => {
     const byId = new Map(GO_SINKS.map((row) => [row.id, row]));
-    const method = (id: string): RegExp => new RegExp(byId.get(id)!.method!);
-    expect(method("go/net-http.NewRequest").test("NewRequestWithContext")).toBe(false);
-    expect(method("go/net-http.NewRequestWithContext").test("NewRequestWithContext")).toBe(true);
-    expect(method("go/net-http.Post").test("PostForm")).toBe(false);
-    expect(method("go/swagger-codegen.prepareRequest").test("prepareRequest")).toBe(true);
+    expect(byId.get("go/net-http.NewRequest")!.method).toBe("NewRequest");
+    expect(byId.get("go/net-http.NewRequestWithContext")!.method).toBe("NewRequestWithContext");
+    expect(byId.get("go/net-http.Post")!.method).toBe("Post");
+    expect(byId.get("go/swagger-codegen.prepareRequest")!.method).toBe("prepareRequest");
   });
 
   it("read hashicorp/go-retryablehttp's package functions, and a field named http of type *http.Client", async () => {

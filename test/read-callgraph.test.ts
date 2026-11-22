@@ -6,7 +6,10 @@ import { callResolver, resolveCalls, type CallGraph } from "../src/read/eval/cal
 import type { ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lowerTypeScript } from "../src/read/frontends/ts.js";
+import { GO_SINKS } from "../src/read/sinks/go.js";
+import { PYTHON_SINKS } from "../src/read/sinks/python.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
+import type { SinkRow } from "../src/read/sinks/types.js";
 import { classWith, fn, imp, on, param, program, ret, run, type CallExpr } from "./fixtures/read/eval/build.js";
 
 /** The rule and target the call on `line` of `caller` was bound by, or undefined. */
@@ -38,6 +41,44 @@ describe("resolveCalls rules", () => {
     // Without the import the axios row does not apply.
     const bare = program("ts", { fns: [fn(a.file, "viaAxios", { body: [run(a.call(a.path("axios.get"), [a.lit("/y")], 4))] })] });
     expect(bindingAt(resolved(bare), "src/a.ts#viaAxios", 4)).toBeUndefined();
+  });
+
+  it("sink-row: a row's method names whole methods in every language, anchored or not", () => {
+    const go = on("client.go");
+    const goFacts = program("go", {
+      fns: [
+        fn(go.file, "send", {
+          body: [run(go.call(go.path("http.NewRequestWithContext"), [go.v("ctx"), go.lit("GET"), go.lit("/a")], 2)), run(go.call(go.path("http.NewRequest"), [go.lit("GET"), go.lit("/b")], 3)), run(go.call(go.path("http.PostForm"), [go.lit("/c")], 4))],
+        }),
+      ],
+      imports: [imp(go.file, "http", "net/http")],
+    });
+    const goGraph = resolveCalls(goFacts, GO_SINKS);
+    expect(bindingAt(goGraph, "client.go#send", 2)).toEqual({ rule: "sink-row", target: "sink:go/net-http.NewRequestWithContext" });
+    expect(bindingAt(goGraph, "client.go#send", 3)).toEqual({ rule: "sink-row", target: "sink:go/net-http.NewRequest" });
+    expect(bindingAt(goGraph, "client.go#send", 4)).toEqual({ rule: "sink-row", target: "sink:go/net-http.PostForm" });
+    const py = on("client.py");
+    const pyFacts = program("python", {
+      classes: [
+        classWith(py.file, "Client", [
+          (owner) => fn(py.file, "list", { owner, body: [run(py.call(py.path("self._get"), [py.lit("/d")], 2)), run(py.call(py.path("self._get_page_items"), [], 3)), run(py.call(py.path("self.__get_proxied__"), [], 4))] }),
+        ]),
+      ],
+    });
+    const pyGraph = resolveCalls(pyFacts, PYTHON_SINKS);
+    expect(bindingAt(pyGraph, "client.py#Client.list", 2)).toEqual({ rule: "sink-row", target: "sink:py/stainless.get" });
+    expect(bindingAt(pyGraph, "client.py#Client.list", 3)?.target ?? "unbound").not.toMatch(/^sink:/);
+    expect(bindingAt(pyGraph, "client.py#Client.list", 4)?.target ?? "unbound").not.toMatch(/^sink:/);
+    // A row written without anchors still matches a whole name only.
+    const loose: SinkRow = { id: "t/client.get", language: "ts", receiver: "^client$", method: "get|post", verb: { const: "GET" }, url: { arg: 0 }, provenance: "manual" };
+    const a = on("src/a.ts");
+    const tsFacts = program("ts", {
+      fns: [fn(a.file, "load", { body: [run(a.call(a.path("client.get"), [a.lit("/e")], 2)), run(a.call(a.path("client.getAll"), [a.lit("/f")], 3)), run(a.call(a.path("client.repost"), [a.lit("/g")], 4))] })],
+    });
+    const tsGraph = resolveCalls(tsFacts, [loose]);
+    expect(bindingAt(tsGraph, "src/a.ts#load", 2)).toEqual({ rule: "sink-row", target: "sink:t/client.get" });
+    expect(bindingAt(tsGraph, "src/a.ts#load", 3)?.target ?? "unbound").not.toMatch(/^sink:/);
+    expect(bindingAt(tsGraph, "src/a.ts#load", 4)?.target ?? "unbound").not.toMatch(/^sink:/);
   });
 
   it("sink-row: a fetch the file imports from its own package is that function, not the global", () => {

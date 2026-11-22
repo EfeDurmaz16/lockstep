@@ -10,10 +10,9 @@ import type { SinkRow } from "./types.js";
 
 const rows: SinkRow[] = [];
 
-/** `method` is a method name here, not a pattern: the row matches that name exactly (NewRequest must not bind NewRequestWithContext). */
+/** A row's method matches a whole name (the call graph anchors it): NewRequest never binds NewRequestWithContext. */
 function row(entry: Omit<SinkRow, "language" | "provenance">): void {
-  const method = entry.method === undefined ? {} : { method: `^${entry.method}$` };
-  rows.push({ ...entry, ...method, language: "go", provenance: "manual" });
+  rows.push({ ...entry, language: "go", provenance: "manual" });
 }
 
 const NET_HTTP = "net/http";

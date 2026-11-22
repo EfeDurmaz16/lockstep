@@ -3,7 +3,7 @@
 // _build_request, Fern httpx_client.request, openapi-generator param_serialize, AutoRest HttpRequest) and
 // one hand-written runtime (stripe-python's _APIRequestor). Each row is a reviewed statement about one
 // known function; a name source here is the library's own API, never a guess from an identifier (design
-// 3.3). A method is matched as a whole name.
+// 3.3). A method is matched as a whole name (the call graph anchors it).
 //
 // Python passes most arguments either by position or by keyword. A row's `{ arg }` names the form
 // these libraries are called with most and carries the other one (and a default) on the same source.
@@ -29,17 +29,8 @@ function withAlternate(source: ValueSource, alternate: ArgAlternate, where: stri
   throw new Error(`python sink row ${where}: an alternate needs an argument source`);
 }
 
-/**
- * A method name as a whole-name pattern. The call graph tests `method` as a RegExp source, so an unanchored
- * "_get" also bound `self._get_page_items()` and `self.__get_proxied__()` (openai-python _base_client.py) and
- * "request" bound `request_with_retries`.
- */
-function wholeName(method: string): string {
-  return method.startsWith("^") && method.endsWith("$") ? method : `^(?:${method})$`;
-}
-
 function row(entry: Omit<SinkRow, "language" | "provenance">, alternate?: Partial<Record<Field, ArgAlternate>>): void {
-  const folded: Omit<SinkRow, "language" | "provenance"> = { ...entry, ...(entry.method !== undefined ? { method: wholeName(entry.method) } : {}) };
+  const folded: Omit<SinkRow, "language" | "provenance"> = { ...entry };
   for (const field of ["verb", "url", "query", "body"] as const) {
     const extra = alternate?.[field];
     const source = folded[field];

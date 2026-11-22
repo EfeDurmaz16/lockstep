@@ -27,7 +27,8 @@ export interface SinkRow {
    * Callee name, or receiver and method. `receiver` is a RegExp source tested against the receiver's last name or resolved class.
    * How src/read/eval/callgraph.ts reads them: `callee` is the exact name of a receiverless call (with `requiresImport`,
    * a name the file imports from that module, under any local name for a default or namespace import) or, when it holds
-   * a dot, the exact dotted callee text; `method` is a RegExp source tested against the called method's name; the
+   * a dot, the exact dotted callee text; `method` is a RegExp source that must match the called method's whole name
+   * (the call graph anchors it: "NewRequest" never binds NewRequestWithContext, "_get" never binds _get_page_items); the
    * receiver candidates are its last name, its declared or constructed class, and the module a receiver variable is
    * imported from. Rows of language "ts" also apply to "js".
    */
