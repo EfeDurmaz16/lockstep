@@ -25,7 +25,6 @@ import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
 import { legacyNames, type LegacyNames } from "../legacy-emit/adapter.js";
-import type { SurfacePlan } from "../legacy-emit/plan.js";
 import { parseLockfileV1 } from "../lock/v1-types.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
@@ -64,10 +63,9 @@ interface GoResultRow {
  * The Go plan for a generated kit, recomputed from the same inputs the emitter used: the kit's model, planned
  * from the view with the kit's own lockstep.lock pins (or `planned`, when the caller holds the kit's model).
  */
-export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames | SurfacePlan): GoKitPlan {
+export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames): GoKitPlan {
   const lockText = files["lockstep.lock"];
-  // A SurfacePlan (the old third argument) carries no Go names; the kit's model does.
-  const names = planned && "model" in planned ? planned : legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
+  const names = planned ?? legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
   const identity = names.model.identity;
   const plan = generateGoKit(api, {
     planned: names,
