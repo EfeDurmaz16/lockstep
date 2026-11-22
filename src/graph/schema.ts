@@ -597,7 +597,7 @@ class Table implements LoweringTypeTable {
       const constraints = this.takeConstraints(cursor, raw, "string");
       if (stringEnum && stringEnum.length) {
         if (typeof raw.const === "string") cursor.take("const");
-        return done({ shape: { kind: "enum", base: "string", values: stringEnum, open: false } });
+        return done({ shape: { kind: "enum", base: "string", values: stringEnum, open: false, ...(format ? { format } : {}) } });
       }
       if (typeof raw.const === "string" && !stringEnum) {
         cursor.take("const");
@@ -605,7 +605,7 @@ class Table implements LoweringTypeTable {
       }
       if (extensible.length) {
         cursor.take("x-extensible-enum");
-        return done({ shape: { kind: "enum", base: "string", values: extensible, open: true } });
+        return done({ shape: { kind: "enum", base: "string", values: extensible, open: true, ...(format ? { format } : {}) } });
       }
       if (format === "binary" || contentFormat?.binary) {
         return done({ scalar: { kind: "binary", ...(contentFormat?.media ? { media: contentFormat.media } : {}) } });
@@ -742,7 +742,17 @@ class Table implements LoweringTypeTable {
     if (extra.map) {
       return { kind: "map", values: extra.map.values, ...(extra.map.keys ? { keys: extra.map.keys } : {}) };
     }
-    return { kind: "object", fields, extra: extra.extra, ...(requiredOneOf ? { requiredOneOf } : {}) };
+    const undeclared = [...new Set(declared.filter((name) => !Object.hasOwn(props, name)))];
+    // A discriminator on an object with no oneOf or anyOf: a polymorphic base. Only an explicit mapping names its subtypes.
+    const discriminator = this.discriminatorOf(cursor, raw, []);
+    return {
+      kind: "object",
+      fields,
+      extra: extra.extra,
+      ...(requiredOneOf ? { requiredOneOf } : {}),
+      ...(undeclared.length ? { requiredUndeclared: undeclared } : {}),
+      ...(discriminator ? { discriminator } : {}),
+    };
   }
 
   /** additionalProperties and patternProperties: closed, open, typed extra keys, or a map when nothing else is declared. */
@@ -830,9 +840,8 @@ class Table implements LoweringTypeTable {
   }
 
   private numberOrEnum(cursor: NodeCursor, raw: JsonObject): Pick<Lowered, "scalar" | "shape"> {
-    const format = typeof raw.format === "string" ? raw.format : undefined;
-    const known = format === "float" || format === "double" || format === "decimal";
-    if (format === undefined || known) cursor.take("format");
+    const format = typeof raw.format === "string" && raw.format ? raw.format : undefined;
+    cursor.take("format");
     const constraints = this.takeConstraints(cursor, raw, "number") as NumberConstraints | undefined;
     const values = Array.isArray(raw.enum) ? raw.enum.filter((value): value is number => typeof value === "number") : [];
     if (raw.enum !== undefined) cursor.take("enum");
@@ -841,8 +850,8 @@ class Table implements LoweringTypeTable {
       cursor.take("const");
       this.sink.add({ code: "schema.constValue", pointer: pointerChild(cursor.pointer, "const"), detail: "const" });
     }
-    if (values.length) return { shape: { kind: "enum", base: "number", values, open: false } };
-    return { scalar: { kind: "number", ...(known ? { format: format as "float" | "double" | "decimal" } : {}), ...(constraints ? { constraints } : {}) } };
+    if (values.length) return { shape: { kind: "enum", base: "number", values, open: false, ...(format ? { format } : {}) } };
+    return { scalar: { kind: "number", ...(format ? { format } : {}), ...(constraints ? { constraints } : {}) } };
   }
 
   /**
@@ -1039,11 +1048,13 @@ class Table implements LoweringTypeTable {
     };
     for (const plan of plans) add(plan);
     const merged = [...fields.values()].map((field) => (required.has(field.wire) === field.required ? field : { ...field, required: required.has(field.wire) }));
+    const undeclared = [...required].filter((name) => !fields.has(name));
     return {
       kind: "object",
       fields: merged,
       extra: values ? { values } : open ? "open" : "closed",
       ...(groups.length ? { requiredOneOf: groups } : {}),
+      ...(undeclared.length ? { requiredUndeclared: undeclared } : {}),
     };
   }
 
@@ -1094,10 +1105,11 @@ class Table implements LoweringTypeTable {
     if (!decl) return { fields: [], required: [], open: true };
     if (decl.shape.kind === "map") return { fields: [], required: [], open: true, values: decl.shape.values };
     if (decl.shape.kind !== "object") return { fields: [], required: [], open: true };
-    const { fields, extra, requiredOneOf } = decl.shape;
+    const { fields, extra, requiredOneOf, requiredUndeclared } = decl.shape;
     return {
       fields,
-      required: fields.filter((field) => field.required).map((field) => field.wire),
+      // A closed member's required names are its own properties only (v1's rule for a closed object).
+      required: [...fields.filter((field) => field.required).map((field) => field.wire), ...(extra !== "closed" ? requiredUndeclared ?? [] : [])],
       open: extra !== "closed",
       ...(typeof extra === "object" ? { values: extra.values } : {}),
       ...(requiredOneOf ? { groups: requiredOneOf.map((group) => [...group]) } : {}),
@@ -1166,6 +1178,8 @@ function structuralShape(shape: Shape): unknown {
         fields: shape.fields.map((field) => ({ wire: field.wire, type: structuralUse(field.type), required: field.required, access: field.access, default: field.default, deprecated: Boolean(field.deprecated) })),
         extra: typeof shape.extra === "object" ? { values: structuralUse(shape.extra.values) } : shape.extra,
         requiredOneOf: shape.requiredOneOf,
+        requiredUndeclared: shape.requiredUndeclared,
+        discriminator: shape.discriminator,
       };
     case "map":
       return { kind: "map", values: structuralUse(shape.values), keys: shape.keys };

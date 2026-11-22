@@ -2,15 +2,12 @@
   "spec": "box",
   "counts": {
     "allof-merged-object": 38,
-    "diagnostic-added": 28,
+    "diagnostic-added": 26,
     "diagnostic-moved": 2,
     "diagnostic-now-carried": 78,
     "diagnostic-refused-operation": 1,
     "diagnostic-reworded": 14,
-    "number-format-dropped": 2,
-    "required-without-field": 6,
-    "sibling-ref-now-ref": 49,
-    "string-enum-format": 4
+    "sibling-ref-now-ref": 49
   },
   "normalized": {
     "inlinedV1": 17,

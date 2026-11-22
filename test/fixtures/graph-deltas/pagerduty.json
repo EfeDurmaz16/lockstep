@@ -2,15 +2,13 @@
   "spec": "pagerduty",
   "counts": {
     "allof-merged-object": 3,
-    "array-ref-followed": 606,
+    "array-ref-followed": 608,
     "deep-ref-renamed": 1,
-    "diagnostic-added": 90,
+    "diagnostic-added": 87,
     "diagnostic-moved": 4,
     "diagnostic-now-carried": 7,
     "diagnostic-reworded": 3,
     "diagnostic-unused-component": 2,
-    "object-discriminator-dropped": 3,
-    "required-without-field": 2,
     "response-ref-now-typed": 635
   },
   "normalized": {

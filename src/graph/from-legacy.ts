@@ -97,7 +97,6 @@ export interface LegacyMeta {
 
 const MEDIUM = "medium" as const;
 
-const NUMBER_FORMATS = new Set(["float", "double", "decimal"]);
 
 const MEDIA_BY_ENCODING = {
   json: "application/json",
@@ -165,7 +164,6 @@ class Converter {
   private readonly substituting = new Map<Schema, Set<string>>();
   /** How many times a pair in progress was assumed equal; a true result that leaned on one is not memoized inside another comparison. */
   private assumed = 0;
-  private readonly lost = new Set<string>();
 
   constructor(private readonly schemas: Record<string, Schema>) {}
 
@@ -282,14 +280,7 @@ class Converter {
     }
   }
 
-  private loss(code: string, message: string, pointer: JsonPointer, operation?: OperationKey): void {
-    const key = `${code} ${pointer}`;
-    if (this.lost.has(key)) return;
-    this.lost.add(key);
-    this.diagnostics.push({ code, severity: "info", message, pointer, ...(operation ? { operation } : {}) });
-  }
-
-  private scalarOf(node: Schema, origin: JsonPointer, operation?: OperationKey): Scalar | undefined {
+  private scalarOf(node: Schema): Scalar | undefined {
     switch (node.kind) {
       case "string":
         if (node.enum) return undefined;
@@ -298,10 +289,7 @@ class Converter {
       case "integer":
         return { kind: "integer", format: "unspecified" };
       case "number":
-        if (node.format && !NUMBER_FORMATS.has(node.format)) {
-          this.loss("legacy.numberFormat", `the graph keeps float, double and decimal number formats only; format ${node.format} is not carried`, origin, operation);
-        }
-        return node.format && NUMBER_FORMATS.has(node.format) ? { kind: "number", format: node.format as "float" | "double" | "decimal" } : { kind: "number" };
+        return node.format ? { kind: "number", format: node.format } : { kind: "number" };
       case "boolean":
         return { kind: "boolean" };
       case "any":
@@ -317,7 +305,7 @@ class Converter {
     if (node.kind === "object" && this.componentName(node) !== undefined && this.sameAsComponent(node)) {
       return { id: componentTypeId(node.name!), nullable: node.nullable, origin: site.origin };
     }
-    const scalar = this.scalarOf(node, site.origin, site.operation);
+    const scalar = this.scalarOf(node);
     if (scalar) return { scalar, nullable: node.kind !== "any" && node.nullable, origin: site.origin };
     const id = inlineTypeId(site);
     if (this.types.has(id)) throw new Error(`graphFromLegacyIr: two shapes share the inline id ${id}`);
@@ -342,13 +330,7 @@ class Converter {
       ({ ...site, steps: [...site.steps, step], words, origin });
     switch (node.kind) {
       case "object": {
-        if (node.discriminator) {
-          this.loss("legacy.objectDiscriminator", `the graph keeps a discriminator on unions only; the one on this object (${node.discriminator.property}) is not carried`, pointer, site.operation);
-        }
-        const missing = node.required.filter((name) => !Object.hasOwn(node.properties, name));
-        if (missing.length) {
-          this.loss("legacy.requiredWithoutProperty", `required names with no property are not carried (${missing.join(", ")})`, pointer, site.operation);
-        }
+        const undeclared = node.required.filter((name) => !Object.hasOwn(node.properties, name));
         const fields = Object.entries(node.properties).map(([wire, schema]): Field => {
           const at = pointerChild(pointer, "properties", wire);
           const description = node.descriptions?.[wire];
@@ -361,7 +343,16 @@ class Converter {
             pointer: at,
           };
         });
-        return { kind: "object", fields, extra: node.additional ? "open" : "closed" };
+        const disc = node.discriminator;
+        return {
+          kind: "object",
+          fields,
+          extra: node.additional ? "open" : "closed",
+          ...(undeclared.length ? { requiredUndeclared: undeclared } : {}),
+          ...(disc
+            ? { discriminator: { property: disc.property, mapping: Object.fromEntries(Object.entries(disc.mapping).map(([tag, name]) => [tag, componentTypeId(name)])) } }
+            : {}),
+        };
       }
       case "array":
         return { kind: "array", items: this.use(node.items, child("items", site.words, pointerChild(pointer, "items"))) };
@@ -379,15 +370,12 @@ class Converter {
         };
       }
       case "string":
-        if (!node.enum) return { kind: "scalar", scalar: this.scalarOf(node, pointer, site.operation) ?? { kind: "unknown" } };
-        if (node.format) {
-          this.loss("legacy.enumFormat", `an enum keeps its values only; format ${node.format} is not carried`, pointer, site.operation);
-        }
-        return { kind: "enum", base: "string", values: [...node.enum], open: false };
+        if (!node.enum) return { kind: "scalar", scalar: this.scalarOf(node) ?? { kind: "unknown" } };
+        return { kind: "enum", base: "string", values: [...node.enum], open: false, ...(node.format ? { format: node.format } : {}) };
       case "ref":
         return { kind: "alias", target: this.use(node, site) };
       default: {
-        const scalar = this.scalarOf(node, pointer, site.operation);
+        const scalar = this.scalarOf(node);
         return { kind: "scalar", scalar: scalar ?? { kind: "unknown" } };
       }
     }

@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Formats
+  version: "1"
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Pet"
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [kind, name, legacy_id]
+      discriminator:
+        propertyName: kind
+        mapping:
+          dog: "#/components/schemas/Dog"
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        weight:
+          type: number
+          format: int32
+        born:
+          type: string
+          format: date-time
+          enum: ["2020-01-01T00:00:00Z", "2021-01-01T00:00:00Z"]
+    Dog:
+      allOf:
+        - $ref: "#/components/schemas/Pet"
+        - type: object
+          properties:
+            bark:
+              type: string

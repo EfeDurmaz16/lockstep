@@ -87,6 +87,23 @@ describe("lowerApi on the mini specs", () => {
     expect(fieldOf(thing.shape, "id").required).toBe(true);
   });
 
+  it("carries a number's written format, a string enum's format, required names with no property and an object's discriminator", () => {
+    const graph = lower("formats.yaml");
+    const pet = decl(graph, "c:Pet").shape;
+    expect(resolvedShape(graph, fieldOf(pet, "weight").type)).toBeUndefined();
+    expect(fieldOf(pet, "weight").type).toMatchObject({ scalar: { kind: "number", format: "int32" } });
+    expect(resolvedShape(graph, fieldOf(pet, "born").type)).toMatchObject({ kind: "enum", base: "string", format: "date-time" });
+    expect(pet).toMatchObject({ kind: "object", requiredUndeclared: ["legacy_id"], discriminator: { property: "kind", mapping: { dog: "c:Dog" } } });
+    // The legacy view prints them as v1 did: the format on the number and the enum, the name in required, the discriminator on the object.
+    const legacy = toLegacyIr(graph).schemas.Pet!;
+    expect(legacy).toMatchObject({ kind: "object", discriminator: { property: "kind", mapping: { dog: "Dog" } } });
+    if (legacy.kind !== "object") throw new Error("Pet is not an object");
+    expect(legacy.required).toContain("legacy_id");
+    expect(legacy.properties.weight).toMatchObject({ kind: "number", format: "int32" });
+    expect(legacy.properties.born).toMatchObject({ kind: "string", format: "date-time" });
+    expect(graph.diagnostics.filter((row) => row.code === "lockstep.keywordNotConsumed")).toEqual([]);
+  });
+
   it("merges allOf members into one object, keeps the last of two conflicting types and says so", () => {
     const graph = lower("allof.yaml");
     const dog = decl(graph, "c:Dog");
