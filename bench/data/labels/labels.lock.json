@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "984bba57ad9570b060d918da42d2bb65c4755ef113890ae4e65dc2f6bed051b4",
+  "corpusHash": "7fb5093e94b151c561b96c2a942cbb2d0f49c2feca8eedf410034bedacc69838",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -231,13 +231,18 @@
     "wire/reader/cli-mcp.json": "31a6626eb223b04c22d9c055d01175d401dc62ad9c1b6c78430d2eeb729ce4d9",
     "wire/reader/handwritten/buyer/ably-pubsub-go.json": "ccb8132fc89539c4a3965c8098b37d907ef962994d555c9628ade2acd9a40d30",
     "wire/reader/handwritten/buyer/ably-pubsub-js.json": "7a946c71364ef6257c9a4ed5b9a9696674c8a71dff3685bb6259f11092a7768f",
+    "wire/reader/handwritten/buyer/ably-pubsub-python.json": "10214c536c75022edd569933b5994527eee708bb766e4887ec1bd72fc5b0acc9",
     "wire/reader/handwritten/buyer/flagsmith-go-client.json": "32e4191bc5fd20fbe64eaa0be8ca47b5ccd6e66bbad19d4920c2abfc832929f9",
     "wire/reader/handwritten/buyer/flagsmith-js-client.json": "834f93ac8da043271f5f3ccace4069e62fcb00ecaf7b1594a73dd1bbe34e4b30",
+    "wire/reader/handwritten/buyer/flagsmith-ruby-client.json": "4f06e0d582d7dc7a011137fcf036ddc90c7d57d0e1865a1108a12570967bf2f9",
+    "wire/reader/handwritten/buyer/greipio-go.json": "c9fc942c1c0d031d1f8e0b258e3c1fa3c585f9260d5f29d69055ce283e6f22cf",
     "wire/reader/handwritten/buyer/greipio-node.json": "2e08ca921b1118ca7e85f330b97a08f7f9e54bd896d8e1d53f592068a56987f1",
     "wire/reader/handwritten/buyer/greipio-python.json": "b88bd4fb82c9ace20d6a21c63488eb2f4b02e899017d19e50a889af075cfc6f3",
     "wire/reader/handwritten/buyer/livechat-lc-sdk-go.json": "720ba4cbc050f2fa2abddb8e8665d324ce7b40e48a0751c0625464176195d334",
+    "wire/reader/handwritten/buyer/livechat-lc-sdk-js.json": "a057d085a45556bc38dcf08eda4f1ff37c2a6c9dcc508abf085f4c29b8b52959",
     "wire/reader/handwritten/buyer/livechat-lc-sdk-python.json": "ce4a9f5c4771db7135cd924d2310b98f4712b738dc56c782dd1c70676132b24b",
-    "wire/reader/handwritten/buyer/selection.json": "05212e94e4e45749728186454cd7ba05ab84dc88b1f4f774a1a708d8ea1e116c",
+    "wire/reader/handwritten/buyer/selection.json": "5dda034179371c80dc04716000cf61ff95cd85cf5046d60664ed10cf559152f6",
+    "wire/reader/handwritten/buyer/smartsheet-javascript-sdk.json": "7c616f126f4fac8729d5d7c7fd6b43cd37f057e6539e4f1dece668200cf3d37e",
     "wire/reader/handwritten/buyer/zendesk-api-client-php.json": "224e7cd10576c23456af654787c39f93d29a16908c0ee803a4576b183e71517a",
     "wire/reader/handwritten/buyer/zendesk-api-client-rb.json": "dcabf01a394c1ddbe4b3eb638d3b82cc77e8128dbcef5f70c272389a645e5427",
     "wire/reader/handwritten/well-known/auth0-python.json": "46d138db9da092d3e7ef8eb2bf50c0db8e7aa4a914dcd62b3a7d458d289fca2c",
@@ -246,7 +251,7 @@
     "wire/reader/handwritten/well-known/huggingface-js.json": "bbe4d28ab63b33701f775f9ffdd1fa7a6aa6d1eb05c54ab4d1f0553dbf8b7f7e",
     "wire/reader/handwritten/well-known/salesforce-mobilesdk-android.json": "3ae1c569d54e8426e90ce9d37d6e472ea249049cdd78ecdcfd8a76f16f988715",
     "wire/reader/handwritten/well-known/salesforcepy.json": "a381af0f1fc00b36c8a863b5878e482cf6a25f12dc2e9d39b1ee0173511a46c4",
-    "wire/reader/handwritten/well-known/selection.json": "fdb3c8c8b73584bda478885829f2728c2c206544bb860a11b08db51200ee0b62",
+    "wire/reader/handwritten/well-known/selection.json": "5af45052548acc643dd1a915539a6c1ee5e7c9a43d10761701a560871d201067",
     "wire/reader/missing.json": "312d67afdf94aee4a5634562b1ea5446eb696d2a3026fe5a6dade990d6ef8544",
     "wire/reader/phantoms.json": "57235bca8742f1708541af0f3c443e04c394dc8e1b4236577baf297f8f2ab321"
   }

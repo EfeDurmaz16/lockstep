@@ -493,5 +493,11 @@
     "cases": 222,
     "sendsTrue": 66,
     "sendsFalse": 156
+  },
+  "continuation": {
+    "stage": "PR 4 stage g2-labels-handwritten",
+    "labeledAt": "2026-11-22",
+    "result": "No new well-known label. The 2026-11-18 draw picked all 10 hand-written sources of the 36 candidates, so the draw has no further position. 6 are labeled; braintree/braintree_node, braintree_php, braintree_python and braintree_ruby stay picked-not-labeled: no truth source readable without credentials names the gateway routes (finding of stage c0-labels-handwritten-a, not re-searched here). Their remedy is a one-time recorder run inside bench on localhost; this label-only stage may not run one.",
+    "floor": "PA-14's floor of 20 hand-written files is met from the buyer draw continuation (handwritten/buyer/selection.json continuation): 21 files in all."
   }
 }

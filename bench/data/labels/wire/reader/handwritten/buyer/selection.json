@@ -2311,5 +2311,616 @@
     "cases": 242,
     "sendsTrue": 163,
     "sendsFalse": 79
+  },
+  "continuation": {
+    "stage": "PR 4 stage g2-labels-handwritten",
+    "labeledBy": "PR 4 stage g2-labels-handwritten labeling agent (Claude Opus 5.5), reading the SDK source by hand",
+    "labeledAt": "2026-11-22",
+    "why": "PA-14 reports unknown below 20 hand-written SDK label files (MIN_HAND_SDKS, bench/criteria/published-audit/reader.ts); 16 existed (well-known 6, buyer 10). The well-known draw has no qualified candidate left (well-known/selection.json continuation), so the buyer draw continues.",
+    "drawCheck": "method.sdkDraw.shuffled recomputed on 2026-11-22 with stratifiedSample (dist/src/stats) over the eligible candidates, stratum as recorded, perStratum 1000, seed handwritten-buyer-2026-11-18: identical in all four strata. The case-draw method reproduces the operation lists of greipio-node, ably-pubsub-go, flagsmith-go-client and livechat-lc-sdk-go exactly, and seededShuffle(case ids, skeptic seed).slice(0, 10) reproduces the skeptic cases of all ten 2026-11-18 files.",
+    "orgCapLifted": "method.sdkDraw.orgCap (2) was added by the 2026-11-18 labeler; its brief did not ask for it, so the continuation lifts it. Without the cap the first-round walk (quota ts-js 3, python 2, go 3, other 2) takes greipio-go (go, shuffled position 3) and flagsmith-ruby-client (other, position 1), the two entries of skippedForOrgCap. livechat-lc-sdk-go (go, position 4) and zendesk-api-client-php (other, position 3), which the capped walk took in their place, stay labeled and count as the round-2 picks of their strata.",
+    "rule": "Continuation rule: the shuffled orders above are unchanged. Each further round raises every stratum's quota by one, walking the strata in method.sdkDraw.order (ts-js, python, go, other); a position that is already labeled counts for its round. No org cap. The eligibility rules of method.eligibility are unchanged. The candidates[].picked flags keep their 2026-11-18 values (wire truth is append-only); the picks below are the continuation's.",
+    "rounds": [
+      {
+        "round": 1,
+        "takes": {
+          "ts-js": [
+            "greipio-node",
+            "flagsmith-js-client",
+            "ably-pubsub-js"
+          ],
+          "python": [
+            "greipio-python",
+            "livechat-lc-sdk-python"
+          ],
+          "go": [
+            "ably-pubsub-go",
+            "flagsmith-go-client",
+            "greipio-go"
+          ],
+          "other": [
+            "flagsmith-ruby-client",
+            "zendesk-api-client-rb"
+          ]
+        },
+        "newlyLabeled": [
+          "greipio-go",
+          "flagsmith-ruby-client"
+        ]
+      },
+      {
+        "round": 2,
+        "takes": {
+          "ts-js": [
+            "livechat-lc-sdk-js"
+          ],
+          "python": [
+            "ably-pubsub-python"
+          ],
+          "go": [
+            "livechat-lc-sdk-go"
+          ],
+          "other": [
+            "zendesk-api-client-php"
+          ]
+        },
+        "newlyLabeled": [
+          "livechat-lc-sdk-js",
+          "ably-pubsub-python"
+        ]
+      },
+      {
+        "round": 3,
+        "takes": {
+          "ts-js": [
+            "smartsheet-javascript-sdk"
+          ]
+        },
+        "newlyLabeled": [
+          "smartsheet-javascript-sdk"
+        ],
+        "stoppedAt": "after the ts-js position: 21 files, one more than PA-14's floor. Not labeled from this round: smartsheet-python-sdk (python, position 4; truth smartsheet-2026-11-22 is ready), cloudinary-go (go, position 5; no vendor spec, see notDrawnTruth.cloudinary) and ably-pubsub-ruby (other, position 4; truth ably is ready)."
+      }
+    ],
+    "picks": [
+      {
+        "id": "greipio-go",
+        "org": "greipio",
+        "repo": "Greipio/go",
+        "sha": "b78edf85e765455b965c2ad6a4255664ea38bdc6",
+        "language": "go",
+        "stratum": "go",
+        "round": 1,
+        "position": 3,
+        "why": "first-round quota position once the org cap is lifted (was skippedForOrgCap)",
+        "file": "greipio-go.json",
+        "truth": "greip",
+        "seed": "handwritten-buyer-2026-11-18/greipio-go",
+        "population": 15,
+        "cases": 15,
+        "sendsTrue": 10,
+        "sendsFalse": 5,
+        "allTaken": true,
+        "strata": [
+          {
+            "key": "account",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "geo",
+            "population": 2,
+            "drawn": 2
+          },
+          {
+            "key": "ip",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "lookup",
+            "population": 6,
+            "drawn": 6
+          },
+          {
+            "key": "score",
+            "population": 5,
+            "drawn": 5
+          }
+        ],
+        "skeptic": {
+          "seed": "skeptic-2026-11-22:greipio-go",
+          "cases": 10,
+          "verdictAgrees": 10,
+          "verdictAndFileAgree": 10
+        }
+      },
+      {
+        "id": "flagsmith-ruby-client",
+        "org": "flagsmith",
+        "repo": "Flagsmith/flagsmith-ruby-client",
+        "sha": "9a53b084c6205c7d1d78a52b2157c9ecf2e3cc4c",
+        "language": "ruby",
+        "stratum": "other",
+        "round": 1,
+        "position": 1,
+        "why": "first-round quota position once the org cap is lifted (was skippedForOrgCap)",
+        "file": "flagsmith-ruby-client.json",
+        "truth": "flagsmith",
+        "seed": "handwritten-buyer-2026-11-18/flagsmith-ruby-client",
+        "population": 4,
+        "cases": 4,
+        "sendsTrue": 3,
+        "sendsFalse": 1,
+        "allTaken": true,
+        "strata": [
+          {
+            "key": "environment-document",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "flags",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "identities",
+            "population": 2,
+            "drawn": 2
+          }
+        ],
+        "skeptic": {
+          "seed": "skeptic-2026-11-22:flagsmith-ruby-client",
+          "cases": 4,
+          "verdictAgrees": 4,
+          "verdictAndFileAgree": 1
+        }
+      },
+      {
+        "id": "livechat-lc-sdk-js",
+        "org": "livechat",
+        "repo": "livechat/lc-sdk-js",
+        "sha": "0f55e1f0d639e5b3c0049d0fafbc5cb702a51291",
+        "language": "ts",
+        "stratum": "ts-js",
+        "round": 2,
+        "position": 4,
+        "why": "round 2, ts-js",
+        "file": "livechat-lc-sdk-js.json",
+        "truth": "livechat-3.7",
+        "seed": "handwritten-buyer-2026-11-18/livechat-lc-sdk-js",
+        "population": 147,
+        "cases": 40,
+        "sendsTrue": 36,
+        "sendsFalse": 4,
+        "allTaken": false,
+        "strata": [
+          {
+            "key": "agent",
+            "population": 36,
+            "drawn": 10
+          },
+          {
+            "key": "configuration",
+            "population": 76,
+            "drawn": 21
+          },
+          {
+            "key": "customer",
+            "population": 35,
+            "drawn": 9
+          }
+        ],
+        "skeptic": {
+          "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+          "cases": 10,
+          "verdictAgrees": 10,
+          "verdictAndFileAgree": 10
+        }
+      },
+      {
+        "id": "ably-pubsub-python",
+        "org": "ably",
+        "repo": "ably/ably-pubsub-python",
+        "sha": "d4e3e5dd6190b4d311ac22bcf7058d9e09e72a5c",
+        "language": "python",
+        "stratum": "python",
+        "round": 2,
+        "position": 3,
+        "why": "round 2, python",
+        "file": "ably-pubsub-python.json",
+        "truth": "ably",
+        "seed": "handwritten-buyer-2026-11-18/ably-pubsub-python",
+        "population": 22,
+        "cases": 22,
+        "sendsTrue": 18,
+        "sendsFalse": 4,
+        "allTaken": true,
+        "strata": [
+          {
+            "key": "channels",
+            "population": 6,
+            "drawn": 6
+          },
+          {
+            "key": "keys",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "push",
+            "population": 13,
+            "drawn": 13
+          },
+          {
+            "key": "stats",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "time",
+            "population": 1,
+            "drawn": 1
+          }
+        ],
+        "skeptic": {
+          "seed": "skeptic-2026-11-22:ably-pubsub-python",
+          "cases": 10,
+          "verdictAgrees": 10,
+          "verdictAndFileAgree": 10
+        }
+      },
+      {
+        "id": "smartsheet-javascript-sdk",
+        "org": "smartsheet",
+        "repo": "smartsheet/smartsheet-javascript-sdk",
+        "sha": "7c11ba78987eba76058f2f0886bf584b8b606397",
+        "language": "ts",
+        "stratum": "ts-js",
+        "round": 3,
+        "position": 5,
+        "why": "round 3, ts-js; the walk stopped after this position (21 files)",
+        "file": "smartsheet-javascript-sdk.json",
+        "truth": "smartsheet-2026-11-22",
+        "seed": "handwritten-buyer-2026-11-18/smartsheet-javascript-sdk",
+        "population": 189,
+        "cases": 40,
+        "sendsTrue": 35,
+        "sendsFalse": 5,
+        "allTaken": false,
+        "strata": [
+          {
+            "key": "contacts",
+            "population": 2,
+            "drawn": 1
+          },
+          {
+            "key": "events",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "favorites",
+            "population": 5,
+            "drawn": 1
+          },
+          {
+            "key": "filteredEvents",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "folders",
+            "population": 11,
+            "drawn": 2
+          },
+          {
+            "key": "governance",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "groups",
+            "population": 7,
+            "drawn": 1
+          },
+          {
+            "key": "home",
+            "population": 2,
+            "drawn": 1
+          },
+          {
+            "key": "imageurls",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "reports",
+            "population": 18,
+            "drawn": 3
+          },
+          {
+            "key": "search",
+            "population": 2,
+            "drawn": 1
+          },
+          {
+            "key": "serverinfo",
+            "population": 1,
+            "drawn": 1
+          },
+          {
+            "key": "shares",
+            "population": 5,
+            "drawn": 1
+          },
+          {
+            "key": "sheets",
+            "population": 86,
+            "drawn": 15
+          },
+          {
+            "key": "sights",
+            "population": 9,
+            "drawn": 1
+          },
+          {
+            "key": "token",
+            "population": 2,
+            "drawn": 1
+          },
+          {
+            "key": "users",
+            "population": 19,
+            "drawn": 4
+          },
+          {
+            "key": "webhooks",
+            "population": 6,
+            "drawn": 1
+          },
+          {
+            "key": "workspaces",
+            "population": 10,
+            "drawn": 2
+          }
+        ],
+        "skeptic": {
+          "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+          "cases": 10,
+          "verdictAgrees": 10,
+          "verdictAndFileAgree": 10
+        }
+      }
+    ],
+    "truth": {
+      "smartsheet-2026-11-22": {
+        "kind": "vendor-spec",
+        "files": [
+          {
+            "url": "https://developers.smartsheet.com/_bundle/api/smartsheet/openapi.yaml",
+            "sha256": "cd9182a748fc68fe5440e0742d9ff0cf259c736dc1b1eb042048169fb0cd9771",
+            "pin": "no repository; fetched 2026-11-22, Smartsheet OpenAPI Reference 2.0.0"
+          }
+        ],
+        "operations": 189,
+        "note": "The vendor bundle changed since notDrawnTruth.smartsheet (188 operations, another sha256, fetched 2026-11-18); the draw used this fetch. operationKey = spec path; the server is https://api.smartsheet.com/2.0."
+      },
+      "refetched": "greip, flagsmith, ably and the three livechat-3.7 files were fetched again on 2026-11-22: every file hashes to its recorded sha256 and every population equals the recorded one."
+    },
+    "populations": {
+      "smartsheet-2026-11-22": [
+        "GET /contacts",
+        "GET /contacts/{contactId}",
+        "GET /events",
+        "GET /favorites",
+        "POST /favorites",
+        "DELETE /favorites/{favoriteType}",
+        "GET /favorites/{favoriteType}/{favoriteId}",
+        "DELETE /favorites/{favoriteType}/{favoriteId}",
+        "POST /filteredEvents",
+        "PUT /folders/{folderId}",
+        "DELETE /folders/{folderId}",
+        "GET /folders/{folderId}/metadata",
+        "GET /folders/{folderId}/children",
+        "POST /folders/{folderId}/copy",
+        "POST /folders/{folderId}/folders",
+        "POST /folders/{folderId}/move",
+        "GET /folders/{folderId}/path",
+        "POST /folders/{folderId}/sheets",
+        "POST /folders/{folderId}/sheets/import",
+        "GET /folders/personal",
+        "GET /governance/data-classification/settings",
+        "GET /groups",
+        "POST /groups",
+        "GET /groups/{groupId}",
+        "PUT /groups/{groupId}",
+        "DELETE /groups/{groupId}",
+        "POST /groups/{groupId}/members",
+        "DELETE /groups/{groupId}/members/{userId}",
+        "GET /home/folders",
+        "POST /home/folders",
+        "POST /imageurls",
+        "GET /reports",
+        "POST /reports",
+        "GET /reports/{reportId}",
+        "DELETE /reports/{reportId}",
+        "GET /reports/{reportId}/columns",
+        "POST /reports/{reportId}/columns",
+        "GET /reports/{reportId}/columns/{columnVirtualId}",
+        "PUT /reports/{reportId}/columns/{columnVirtualId}",
+        "DELETE /reports/{reportId}/columns/{columnVirtualId}",
+        "GET /reports/{reportId}/definition",
+        "PUT /reports/{reportId}/definition",
+        "POST /reports/{reportId}/emails",
+        "GET /reports/{reportId}/path",
+        "GET /reports/{reportId}/publish",
+        "PUT /reports/{reportId}/publish",
+        "GET /reports/{reportId}/scope",
+        "POST /reports/{reportId}/scope",
+        "DELETE /reports/{reportId}/scope",
+        "GET /search",
+        "GET /search/sheets/{sheetId}",
+        "GET /serverinfo",
+        "GET /shares",
+        "POST /shares",
+        "GET /shares/{shareId}",
+        "PATCH /shares/{shareId}",
+        "DELETE /shares/{shareId}",
+        "GET /sheets",
+        "POST /sheets",
+        "POST /sheets/import",
+        "GET /sheets/{sheetId}",
+        "PUT /sheets/{sheetId}",
+        "DELETE /sheets/{sheetId}",
+        "GET /sheets/{sheetId}/attachments",
+        "POST /sheets/{sheetId}/attachments",
+        "GET /sheets/{sheetId}/attachments/{attachmentId}",
+        "DELETE /sheets/{sheetId}/attachments/{attachmentId}",
+        "GET /sheets/{sheetId}/attachments/{attachmentId}/versions",
+        "POST /sheets/{sheetId}/attachments/{attachmentId}/versions",
+        "DELETE /sheets/{sheetId}/attachments/{attachmentId}/versions",
+        "GET /sheets/{sheetId}/automationrules",
+        "GET /sheets/{sheetId}/automationrules/{automationRuleId}",
+        "PUT /sheets/{sheetId}/automationrules/{automationRuleId}",
+        "DELETE /sheets/{sheetId}/automationrules/{automationRuleId}",
+        "GET /sheets/{sheetId}/columns",
+        "POST /sheets/{sheetId}/columns",
+        "GET /sheets/{sheetId}/columns/{columnId}",
+        "PUT /sheets/{sheetId}/columns/{columnId}",
+        "DELETE /sheets/{sheetId}/columns/{columnId}",
+        "GET /sheets/{sheetId}/comments/{commentId}",
+        "PUT /sheets/{sheetId}/comments/{commentId}",
+        "DELETE /sheets/{sheetId}/comments/{commentId}",
+        "POST /sheets/{sheetId}/comments/{commentId}/attachments",
+        "POST /sheets/{sheetId}/copy",
+        "GET /sheets/{sheetId}/crosssheetreferences",
+        "POST /sheets/{sheetId}/crosssheetreferences",
+        "GET /sheets/{sheetId}/crosssheetreferences/{crossSheetReferenceId}",
+        "PUT /sheets/{sheetId}/dataclassification",
+        "GET /sheets/{sheetId}/discussions",
+        "POST /sheets/{sheetId}/discussions",
+        "GET /sheets/{sheetId}/discussions/{discussionId}",
+        "DELETE /sheets/{sheetId}/discussions/{discussionId}",
+        "GET /sheets/{sheetId}/discussions/{discussionId}/attachments",
+        "POST /sheets/{sheetId}/discussions/{discussionId}/comments",
+        "POST /sheets/{sheetId}/emails",
+        "POST /sheets/{sheetId}/move",
+        "GET /sheets/{sheetId}/path",
+        "GET /sheets/{sheetId}/proofs",
+        "GET /sheets/{sheetId}/proofs/{proofId}",
+        "PUT /sheets/{sheetId}/proofs/{proofId}",
+        "DELETE /sheets/{sheetId}/proofs/{proofId}",
+        "GET /sheets/{sheetId}/proofs/{proofId}/attachments",
+        "POST /sheets/{sheetId}/proofs/{proofId}/attachments",
+        "GET /sheets/{sheetId}/proofs/{proofId}/discussions",
+        "POST /sheets/{sheetId}/proofs/{proofId}/discussions",
+        "GET /sheets/{sheetId}/proofs/{proofId}/requestactions",
+        "POST /sheets/{sheetId}/proofs/{proofId}/requests",
+        "DELETE /sheets/{sheetId}/proofs/{proofId}/requests",
+        "GET /sheets/{sheetId}/proofs/{proofId}/versions",
+        "POST /sheets/{sheetId}/proofs/{proofId}/versions",
+        "DELETE /sheets/{sheetId}/proofs/{proofId}/versions",
+        "GET /sheets/{sheetId}/publish",
+        "PUT /sheets/{sheetId}/publish",
+        "POST /sheets/{sheetId}/rows",
+        "PUT /sheets/{sheetId}/rows",
+        "DELETE /sheets/{sheetId}/rows",
+        "POST /sheets/{sheetId}/rows/emails",
+        "POST /sheets/{sheetId}/rows/copy",
+        "POST /sheets/{sheetId}/rows/move",
+        "GET /sheets/{sheetId}/rows/{rowId}",
+        "GET /sheets/{sheetId}/rows/{rowId}/attachments",
+        "POST /sheets/{sheetId}/rows/{rowId}/attachments",
+        "POST /sheets/{sheetId}/rows/{rowId}/columns/{columnId}/cellimages",
+        "GET /sheets/{sheetId}/rows/{rowId}/columns/{columnId}/history",
+        "GET /sheets/{sheetId}/rows/{rowId}/discussions",
+        "POST /sheets/{sheetId}/rows/{rowId}/discussions",
+        "POST /sheets/{sheetId}/rows/{rowId}/proofs",
+        "GET /sheets/{sheetId}/sentupdaterequests",
+        "GET /sheets/{sheetId}/sentupdaterequests/{sentUpdateRequestId}",
+        "DELETE /sheets/{sheetId}/sentupdaterequests/{sentUpdateRequestId}",
+        "GET /sheets/{sheetId}/summary",
+        "GET /sheets/{sheetId}/summary/fields",
+        "POST /sheets/{sheetId}/summary/fields",
+        "PUT /sheets/{sheetId}/summary/fields",
+        "DELETE /sheets/{sheetId}/summary/fields",
+        "POST /sheets/{sheetId}/summary/fields/{fieldId}/images",
+        "GET /sheets/{sheetId}/updaterequests",
+        "POST /sheets/{sheetId}/updaterequests",
+        "GET /sheets/{sheetId}/updaterequests/{updateRequestId}",
+        "PUT /sheets/{sheetId}/updaterequests/{updateRequestId}",
+        "DELETE /sheets/{sheetId}/updaterequests/{updateRequestId}",
+        "POST /sheets/{sheetId}/sort",
+        "GET /sheets/{sheetId}/version",
+        "GET /sights",
+        "GET /sights/{sightId}",
+        "PUT /sights/{sightId}",
+        "DELETE /sights/{sightId}",
+        "POST /sights/{sightId}/copy",
+        "POST /sights/{sightId}/move",
+        "GET /sights/{sightId}/path",
+        "GET /sights/{sightId}/publish",
+        "PUT /sights/{sightId}/publish",
+        "POST /token",
+        "DELETE /token",
+        "GET /users",
+        "POST /users",
+        "GET /users/me",
+        "GET /users/sheets",
+        "GET /users/{userId}",
+        "PUT /users/{userId}",
+        "DELETE /users/{userId}",
+        "GET /users/{userId}/alternateemails",
+        "POST /users/{userId}/alternateemails",
+        "GET /users/{userId}/alternateemails/{alternateEmailId}",
+        "DELETE /users/{userId}/alternateemails/{alternateEmailId}",
+        "POST /users/{userId}/alternateemails/{alternateEmailId}/makeprimary",
+        "POST /users/{userId}/deactivate",
+        "POST /users/{userId}/plans/{planId}/downgrade",
+        "POST /users/{userId}/profileimage",
+        "POST /users/{userId}/reactivate",
+        "POST /users/{userId}/plans/{planId}/upgrade",
+        "DELETE /users/{userId}/plans/{planId}",
+        "GET /users/{userId}/plans",
+        "GET /webhooks",
+        "POST /webhooks",
+        "GET /webhooks/{webhookId}",
+        "PUT /webhooks/{webhookId}",
+        "DELETE /webhooks/{webhookId}",
+        "POST /webhooks/{webhookId}/resetSharedSecret",
+        "GET /workspaces",
+        "POST /workspaces",
+        "PUT /workspaces/{workspaceId}",
+        "DELETE /workspaces/{workspaceId}",
+        "GET /workspaces/{workspaceId}/metadata",
+        "GET /workspaces/{workspaceId}/children",
+        "POST /workspaces/{workspaceId}/copy",
+        "POST /workspaces/{workspaceId}/folders",
+        "POST /workspaces/{workspaceId}/sheets",
+        "POST /workspaces/{workspaceId}/sheets/import"
+      ]
+    },
+    "skeptic": {
+      "method": "seededShuffle(case ids, 'skeptic-2026-11-22:<sdk id>').slice(0, 10) (src/stats), all cases when an SDK has 10 or fewer",
+      "how": "one separate Claude Opus 5.5 process per SDK (claude -p, tools limited to Read, Grep and Glob, working folder the extracted SDK). Its prompt named the SDK folder, the API server, the operation keys and the method rules; it never saw the drafts, expect, ruling or note. Its answers are copied into each case's skeptic field; every difference is settled in that field's note.",
+      "result": "44 cases re-derived: the verdict (sends) agrees on 44; verdict and file agree on 41. The 3 file differences are Flagsmith Ruby: the skeptic named the path literal in lib/flagsmith/sdk/config.rb, the label the sending line in lib/flagsmith.rb (agrees false, label kept). 6 Smartsheet JS cases differ only in the line (the skeptic named the url builder line in the same file; agrees true)."
+    },
+    "totals": {
+      "sdks": 5,
+      "cases": 121,
+      "sendsTrue": 102,
+      "sendsFalse": 19
+    },
+    "totalsWithContinuation": {
+      "buyerSdks": 15,
+      "buyerCases": 363,
+      "buyerSendsTrue": 265,
+      "buyerSendsFalse": 98,
+      "handWrittenFiles": 21,
+      "handWrittenCases": 585
+    },
+    "readerUse": "None. No Lockstep reader, routes, fleet or adapt run touched these SDKs; nothing was installed, built or run from a fetched repository."
   }
 }
