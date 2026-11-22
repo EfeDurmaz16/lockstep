@@ -127,7 +127,7 @@ function hintFits(hinted: string, opKey: string, names: Map<string, string>): bo
 export const e2 = defineCriterion({
   id: "mcp/E2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -159,12 +159,15 @@ export const e2 = defineCriterion({
         if (!NEXT_STEP.test(text.replace(id, ""))) gaps.push("the 404 text gives no next step");
         if (hinted.length && fits.every((fit) => fit === false)) gaps.push(`the 404 hint names ${hinted.join(", ")}, which does not list this collection`);
       }
-      // 422 in the API's own shape and as problem+json names the field.
-      const field = Object.keys((role.args.body as Record<string, unknown> | undefined) ?? {})[0] ?? Object.keys(role.args.query)[0] ?? "email";
-      for (const [label, respond] of [
-        ["422 API body", errorRespond(role, 422, "is invalid", field)],
-        ["422 problem+json", problem(422, field)],
-      ] as const) {
+      // 422 in the API's own shape and as problem+json names the field. v2: the field is one a bound role
+      // really sends (its body or query); a role set with no field at all (a no-argument whoami) leaves the
+      // API-shape case out instead of inventing one, and problem+json carries its own field in the body.
+      const fieldOf = (bound: RoleBinding | undefined): string | undefined => (bound ? (Object.keys((bound.args.body as Record<string, unknown> | undefined) ?? {})[0] ?? Object.keys(bound.args.query)[0]) : undefined);
+      const own = fieldOf(role) ?? fieldOf(ctx.role("create")) ?? fieldOf(ctx.role("update")) ?? fieldOf(ctx.role("list"));
+      const field = own ?? "email";
+      if (!own) evidence.push({ kind: "result", summary: "no bound role sends a body or query field, so the 422 in the API's own shape was not tried" });
+      const shapes: Array<readonly [string, ReturnType<RoleBinding["error"]>]> = [...(own ? [["422 API body", errorRespond(role, 422, "is invalid", field)] as const] : []), ["422 problem+json", problem(422, field)] as const];
+      for (const [label, respond] of shapes) {
         const text = modelVisible(await call(respond));
         evidence.push({ kind: "text", summary: `${label}: ${text.replace(/\s+/g, " ").slice(0, 200)}` });
         if (!text.includes(field)) gaps.push(`${label} text does not name ${field}`);
@@ -174,11 +177,11 @@ export const e2 = defineCriterion({
         const text = modelVisible(await call(errorRespond(role, status, `bench error ${status}`)));
         if (!NEXT_STEP.test(text.replace(/bench error \d+/g, ""))) gaps.push(`${status} gives no next step`);
       }
-      evidence.push({ kind: "result", summary: `${gaps.length} gaps over 404, 422 (two shapes), 400, 401, 403, 409, 429, 500` });
+      evidence.push({ kind: "result", summary: `${gaps.length} gaps over 404, 422 (${shapes.length === 2 ? "two shapes" : "problem+json"}), 400, 401, 403, 409, 429, 500` });
       const core = gaps.filter((gap) => /does not name the id|does not name|no next step/.test(gap));
       if (core.length >= 4) return ctx.fail(core.join("; "), evidence);
       if (gaps.length) return ctx.partial(gaps.join("; "), evidence);
-      return ctx.pass("error text names the id or field and a next step that fits, for every status and both 422 shapes", evidence);
+      return ctx.pass(`error text names the id or field and a next step that fits, for every status and ${shapes.length === 2 ? "both 422 shapes" : "the problem+json 422"}`, evidence);
     });
   },
   redFixtures: [
@@ -241,7 +244,7 @@ async function callWith(session: McpSession, route: Route, role: RoleBinding, re
 export const e4 = defineCriterion({
   id: "mcp/E4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -253,18 +256,29 @@ export const e4 = defineCriterion({
     const role = (ctx.role("get") ?? ctx.role("list"))!;
     const envName = ctx.subject.manifest?.env.mcp?.credential;
     const evidence: EvidenceRef[] = [];
+    // v2: a server may refuse to start without a credential instead of failing each call. Its start
+    // message is then the no-credential message the operator reads, and it is judged the same way.
+    let refusedAtStart = false;
     const missing = await withMcp(ctx, { credential: null }, async (session) => {
       const route = await routeFor(ctx, session, role.opKey);
       return route ? callWith(session, route, role, role.ok()) : undefined;
+    }).catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/exited at start|initialize failed/.test(message)) throw error;
+      refusedAtStart = true;
+      return message.replace(/^.*?(exited at start|initialize failed):?\s*/, "");
     });
     const scope = await withMcp(ctx, {}, async (session) => {
       const route = await routeFor(ctx, session, role.opKey);
       return route ? callWith(session, route, role, errorRespond(role, 403, "insufficient scope", undefined, { "www-authenticate": 'Bearer error="insufficient_scope", scope="bench:write"' })) : undefined;
     });
     if (missing === undefined || scope === undefined) return ctx.unknown(`no tool runs ${role.opKey}`);
-    evidence.push({ kind: "text", summary: `no credential: ${missing.replace(/\s+/g, " ").slice(0, 200)}` });
+    evidence.push({ kind: "text", summary: `no credential${refusedAtStart ? " (the server refused to start)" : ""}: ${missing.replace(/\s+/g, " ").slice(0, 200)}` });
     evidence.push({ kind: "text", summary: `403 insufficient_scope: ${scope.replace(/\s+/g, " ").slice(0, 200)}` });
-    const namesEnv = envName ? missing.includes(envName) : /[A-Z][A-Z0-9]+_[A-Z0-9_]+/.test(missing);
+    // v2: the repair is the env name, or the login command of a server whose credential is a stored login
+    // (an env-only credential is one way to hold a credential, not the rule).
+    const login = /\b(run|use)\b[^.\n]{0,40}[`'"][a-z][a-z0-9 -]*\b(login|log in|sign in)[`'"]/i.test(missing);
+    const namesEnv = (envName ? missing.includes(envName) : /[A-Z][A-Z0-9]+_[A-Z0-9_]+/.test(missing)) || login;
     const namesScope = scope.includes("bench:write");
     const distinct = missing.slice(0, 200) !== scope.slice(0, 200);
     // Over HTTP, an upstream insufficient_scope should come back as a step-up challenge.
@@ -286,9 +300,9 @@ export const e4 = defineCriterion({
         await http.close();
       }
     }
-    if (!namesEnv && !namesScope) return ctx.fail("auth failures name neither the credential variable nor the missing scope", evidence);
+    if (!namesEnv && !namesScope) return ctx.fail("auth failures name neither the credential variable (or a login command) nor the missing scope", evidence);
     const gaps = [
-      ...(namesEnv ? [] : ["the no-credential message does not name the env var"]),
+      ...(namesEnv ? [] : ["the no-credential message names neither the env var nor a login command"]),
       ...(namesScope ? [] : ["the 403 message does not name the missing scope"]),
       ...(distinct ? [] : ["the two failures read the same"]),
       ...(challenge === "no" ? ["over HTTP an insufficient scope is not a WWW-Authenticate step-up challenge"] : []),
