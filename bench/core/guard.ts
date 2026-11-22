@@ -383,3 +383,38 @@ export function stickChangesSince(repoRoot: string, base: string, read: (path: s
   }
   return out;
 }
+
+export interface CriterionVersionChange {
+  row: string;
+  path: string;
+  fromVersion: number;
+  toVersion: number;
+}
+
+/**
+ * The criterion calls changed from base to the working tree (G3): each call whose text differs from
+ * base, with its base and working-tree version. New calls (no entry needed) and calls whose version did
+ * not go up (a G3 failure the caller reports) are returned too, with fromVersion 0 for a new one.
+ */
+export function criterionChangesSince(repoRoot: string, base: string, read: (path: string) => string | undefined, keep: (path: string) => boolean = () => true): CriterionVersionChange[] {
+  const listed = git(["diff", "--no-renames", "--name-status", base], repoRoot);
+  if (!listed.ok) throw new Error(`git diff ${base} failed: ${listed.stderr.trim()}`);
+  const untracked = git(["ls-files", "--others", "--exclude-standard", "bench/criteria"], repoRoot);
+  const paths = new Set<string>([
+    ...listed.stdout.split("\n").filter(Boolean).map((line) => line.split("\t")[1]!),
+    ...(untracked.ok ? untracked.stdout.split("\n").filter(Boolean) : []),
+  ]);
+  const out: CriterionVersionChange[] = [];
+  for (const path of [...paths].sort()) {
+    if (!isCriterionCode(path) || !keep(path)) continue;
+    const before = criterionBlocks(show(repoRoot, base, path));
+    const after = criterionBlocks(read(path));
+    for (const block of after.blocks) {
+      const old = before.blocks.find((candidate) => candidate.id === block.id);
+      if (old && old.text === block.text) continue;
+      out.push({ row: block.id, path, fromVersion: old ? old.version : 0, toVersion: block.version });
+    }
+  }
+  return out;
+}
+
