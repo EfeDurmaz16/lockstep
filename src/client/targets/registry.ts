@@ -41,6 +41,12 @@ export const LANGUAGES: readonly LanguageInfo[] = Object.freeze([
   { id: "csharp", label: "C#", aliases: ["c#", "cs", "dotnet", ".net"], extensions: [".cs"], ecosystem: "nuget", generated: false },
 ] satisfies LanguageInfo[]);
 
+/** A language by the long word reports, the GitHub integration and the SDK quality gate spell it in: "typescript" for ts. */
+export type LanguageWord<L extends LanguageId = LanguageId> = L extends "ts" ? "typescript" : L extends "js" ? "javascript" : L;
+
+/** The languages `generate` writes an SDK in, by their long word. */
+export type GeneratedLanguageWord = LanguageWord<"ts" | "python" | "go">;
+
 /** "typescript", "py", "golang", "TypeScript" and "C#" resolve here. Undefined for anything else. */
 export function languageOf(nameOrAlias: string): LanguageInfo | undefined {
   const wanted = nameOrAlias.trim().toLowerCase();
