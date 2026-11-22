@@ -9,8 +9,9 @@ import { defineCriterion } from "../../core/criterion.js";
 import { editJson, replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import { repoRoot } from "../../core/paths.js";
 import { runProcess, tail } from "../../core/proc.js";
-import { readIr, roleWhere } from "../../core/roles.js";
-import type { EvidenceRef } from "../../core/types.js";
+import { roleWhere, type RoleBinding, type RoleName } from "../../core/roles.js";
+import { deref, specOperationFor, type SpecModel, type SpecOperation } from "../../core/spec.js";
+import type { EvidenceRef, Subject } from "../../core/types.js";
 import { ref } from "./refs.js";
 import { clientImport, declarationFiles, importPath, tsPackage } from "./support.js";
 
@@ -155,20 +156,32 @@ export const t4 = defineCriterion({
   ],
 });
 
-/** How many operations, and how many things in all, the spec marks deprecated. */
-function deprecations(root: string): { operations: number; total: number } | undefined {
-  const ir = readIr(root) as unknown as { resources: Array<{ operations: Array<{ deprecated?: boolean }> }> } | undefined;
-  const spec = ["openapi.yaml", "openapi.yml", "openapi.json"].map((name) => join(root, name)).find((path) => existsSync(path));
-  if (!ir || !spec) return undefined;
-  const operations = ir.resources.flatMap((resource) => resource.operations).filter((op) => op.deprecated).length;
-  const total = (readFileSync(spec, "utf8").match(/["']?deprecated["']?\s*:\s*true/g) ?? []).length;
+/** How many operations, and how many things in all (operations, parameters, schemas, fields), the spec marks deprecated. */
+function deprecations(model: SpecModel | undefined): { operations: number; total: number } | undefined {
+  if (!model) return undefined;
+  const operations = model.operations.filter((op) => op.deprecated).length;
+  let total = 0;
+  const seen = new Set<unknown>();
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== "object" || seen.has(node)) return;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const item of node) walk(item);
+      return;
+    }
+    if ((node as Record<string, unknown>).deprecated === true) total += 1;
+    for (const value of Object.values(node as Record<string, unknown>)) walk(value);
+  };
+  walk(model.root);
   return { operations, total: Math.max(total, operations) };
 }
 
+// v2: the deprecations are counted in the spec bench reads (ctx.spec(), AUTHORING rule 10), not in the
+// subject's ir.json and an openapi file in its root, so an exemplar with a pinned spec is judged too.
 export const t6 = defineCriterion({
   id: "ts-sdk/T6",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -177,13 +190,13 @@ export const t6 = defineCriterion({
   exemplarRefs: [ref.sentry("develop-docs/sdk/getting-started/standards/api-architecture.mdx", 100, "deprecation lifecycle")],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    const counts = deprecations(ctx.subject.root);
+    const counts = deprecations(ctx.spec());
     if (counts && counts.total === 0) return { na: "the spec deprecates nothing" };
     return true;
   },
   async run(ctx) {
-    const counts = deprecations(ctx.subject.root);
-    if (!counts) return ctx.unknown("the subject carries no spec and model to count deprecations against");
+    const counts = deprecations(ctx.spec());
+    if (!counts) return ctx.unknown("no spec is pinned for this subject to count deprecations against");
     const tags = declarationFiles(ctx.subject).reduce((sum, file) => sum + (readFileSync(file, "utf8").match(/@deprecated\b/g) ?? []).length, 0);
     // .d.mts and .d.cts often repeat one declaration; count the richer of the ESM set and the whole set.
     const esm = declarationFiles(ctx.subject).filter((file) => file.endsWith(".d.mts")).reduce((sum, file) => sum + (readFileSync(file, "utf8").match(/@deprecated\b/g) ?? []).length, 0);
@@ -205,23 +218,58 @@ export const t6 = defineCriterion({
   ],
 });
 
-/** The kit model's object schema behind a role's operation. */
-function successObject(root: string, opKey: string): Extract<import("../../core/roles.js").Schema, { kind: "object" }> | undefined {
-  const ir = readIr(root);
-  if (!ir) return undefined;
-  const [method, path] = opKey.split("#")[0]!.split(" ");
-  const op = ir.resources.flatMap((resource) => resource.operations).find((candidate) => candidate.method.toUpperCase() === method && candidate.path === path);
-  let node = op?.success;
-  if (node?.kind === "ref") node = ir.schemas[node.name];
-  return node?.kind === "object" ? node : undefined;
+interface SpecField {
+  type?: string;
+  enum?: string[];
+  nullable: boolean;
+}
+type SpecObject = { properties: Record<string, SpecField>; required: string[] };
+
+/** The spec's object schema behind an operation's success response (allOf merged, refs followed); undefined when there is none. */
+function successObject(model: SpecModel | undefined, op: SpecOperation | undefined): SpecObject | undefined {
+  if (!model || !op?.success?.schema) return undefined;
+  const out: SpecObject = { properties: {}, required: [] };
+  const visit = (raw: unknown, depth: number): boolean => {
+    const node = deref(model.root, raw) as Record<string, unknown> | undefined;
+    if (!node || typeof node !== "object" || depth > 6) return false;
+    let found = false;
+    if (Array.isArray(node.allOf)) for (const part of node.allOf) found = visit(part, depth + 1) || found;
+    const props = node.properties && typeof node.properties === "object" ? (node.properties as Record<string, unknown>) : undefined;
+    if (props) {
+      found = true;
+      for (const [name, value] of Object.entries(props)) out.properties[name] = specField(model, value);
+      if (Array.isArray(node.required)) out.required.push(...node.required.map(String));
+    }
+    return found;
+  };
+  return visit(op.success.schema, 0) ? out : undefined;
 }
 
-/** The get role, or another get whose response has a string enum field (policy rule 6). */
-function enumGet(ctx: { subject: import("../../core/types.js").Subject; role(name: import("../../core/roles.js").RoleName): import("../../core/roles.js").RoleBinding | undefined }) {
+function specField(model: SpecModel, raw: unknown): SpecField {
+  const node = (deref(model.root, raw) ?? {}) as Record<string, unknown>;
+  const variants = [...((node.anyOf as unknown[]) ?? []), ...((node.oneOf as unknown[]) ?? [])].map((variant) => (deref(model.root, variant) ?? {}) as Record<string, unknown>);
+  const types = Array.isArray(node.type) ? node.type.map(String) : typeof node.type === "string" ? [node.type] : variants.flatMap((variant) => (typeof variant.type === "string" ? [variant.type] : []));
+  const nullable = node.nullable === true || types.includes("null") || variants.some((variant) => variant.type === "null");
+  const values = Array.isArray(node.enum) ? node.enum : variants.find((variant) => Array.isArray(variant.enum))?.enum;
+  const enumValues = Array.isArray(values) ? values.filter((value): value is string => typeof value === "string") : [];
+  const type = types.find((name) => name !== "null");
+  return { ...(type ? { type } : {}), ...(enumValues.length ? { enum: enumValues } : {}), nullable };
+}
+
+/** The spec operation behind a subject's operation key (the role's own reading when it carries one). */
+function specOpOf(ctx: { subject: Subject; spec(): SpecModel | undefined }, opKey: string, given?: SpecOperation): SpecOperation | undefined {
+  if (given) return given;
+  const model = ctx.spec();
+  return model ? specOperationFor(model, opKey, new Set((ctx.subject.manifest?.operations ?? []).map((row) => row.key.split("#")[0]!))) : undefined;
+}
+
+const hasEnum = (schema: SpecObject | undefined): boolean => Boolean(schema && Object.values(schema.properties).some((field) => (field.type === "string" || field.type === undefined) && field.enum?.length));
+
+/** The get role, or another get whose spec response has a string enum field (policy rule 6). */
+function enumGet(ctx: { subject: Subject; role(name: RoleName): RoleBinding | undefined; spec(): SpecModel | undefined }) {
   return roleWhere(ctx, "get", (opKey, op) => {
     if (op.method !== "get" || op.kind === "list") return false;
-    const schema = successObject(ctx.subject.root, opKey);
-    return Boolean(schema && Object.values(schema.properties).some((node) => node.kind === "string" && node.enum?.length));
+    return hasEnum(successObject(ctx.spec(), specOpOf(ctx, opKey)));
   });
 }
 
@@ -236,7 +284,9 @@ export const t2 = defineCriterion({
   id: "ts-sdk/T2",
   area: "ts-sdk",
   // v2: picks a get whose response has an enum field (roleWhere) instead of not-applicable on the get role.
-  version: 2,
+  // v3: the response model is the spec's (ctx.spec(), AUTHORING rule 10), not the subject's ir.json, so an
+  // exemplar with a pinned spec is judged instead of unknown.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -246,17 +296,18 @@ export const t2 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
     const get = enumGet(ctx);
-    const schema = get ? successObject(ctx.subject.root, get.opKey) : undefined;
-    if (get && schema && !Object.values(schema.properties).some((node) => node.kind === "string" && node.enum?.length)) return { na: "the main call's response has no enum field" };
+    const schema = get ? successObject(ctx.spec(), specOpOf(ctx, get.opKey, get.spec)) : undefined;
+    if (get && schema && !hasEnum(schema)) return { na: "the main call's response has no enum field" };
     return get ? true : { na: "the API has no get operation" };
   },
   async run(ctx) {
     const get = enumGet(ctx)!;
-    const schema = successObject(ctx.subject.root, get.opKey);
+    const schema = successObject(ctx.spec(), specOpOf(ctx, get.opKey, get.spec));
     const pkg = tsPackage(ctx.subject);
     const binding = ctx.subject.manifest?.operations.find((row) => row.key === get.opKey)?.ts;
-    if (!schema || !pkg || binding?.kind !== "ts") return ctx.unknown("no model of the main call's response, or no TypeScript binding for it");
-    const field = Object.entries(schema.properties).find(([, node]) => node.kind === "string" && node.enum?.length)![0];
+    if (!schema) return ctx.unknown(ctx.spec() ? `the spec gives ${get.opKey} no object response to read an enum field from` : "no spec is pinned for this subject to read the response's enum fields from");
+    if (!pkg || binding?.kind !== "ts") return ctx.unknown(`no TypeScript binding for ${get.opKey}`);
+    const field = Object.entries(schema.properties).find(([, node]) => (node.type === "string" || node.type === undefined) && node.enum?.length)![0];
     const evidence: EvidenceRef[] = [];
     // Types: a value the server adds later must be assignable to the field's type.
     const consumer = `import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};\ntype C = InstanceType<typeof Client>;\ntype R = Awaited<ReturnType<C${access(binding.path)}>>;\nexport const future: R[${JSON.stringify(field)}] = "bench_new_value";\n`;
@@ -296,10 +347,13 @@ export const t2 = defineCriterion({
   ],
 });
 
+// v2: the null-versus-undefined half reads the spec's response schema (ctx.spec()), not the subject's
+// ir.json. v1 skipped that half without a word wherever the subject had no ir.json (every exemplar) and
+// passed on the unknown-field half alone; now a subject with no spec is unknown on it.
 export const t3 = defineCriterion({
   id: "ts-sdk/T3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -328,10 +382,14 @@ export const t3 = defineCriterion({
     evidence.push({ kind: "result", summary: `an unknown response field: default client ${plain === undefined ? "threw" : plain ? "keeps it" : "drops it"}, validating client ${strict === undefined ? "threw or absent" : strict ? "keeps it" : "drops it"}` });
     if (!plain) return ctx.fail("an unknown response field is dropped (or the call throws) with the default client", evidence);
     // null and undefined stay apart: a nullable field takes null, a required non-nullable one does not take undefined.
-    const schema = successObject(ctx.subject.root, get.opKey);
-    const nullable = schema ? Object.entries(schema.properties).find(([, node]) => (node as { nullable?: boolean }).nullable) : undefined;
-    const required = schema ? schema.required.find((name) => !(schema.properties[name] as { nullable?: boolean } | undefined)?.nullable) : undefined;
-    if (schema && (nullable || required)) {
+    const schema = successObject(ctx.spec(), specOpOf(ctx, get.opKey, get.spec));
+    if (!schema) {
+      if (strict === false) return ctx.partial("unknown fields are kept by default but dropped by a validating client", evidence);
+      return ctx.unknown(`unknown fields are kept; whether null and undefined stay apart is not measured (${ctx.spec() ? `the spec gives ${get.opKey} no object response` : "no spec is pinned for this subject"})`, evidence);
+    }
+    const nullable = Object.entries(schema.properties).find(([name, node]) => node.nullable && schema.properties[name] !== undefined);
+    const required = schema.required.find((name) => schema.properties[name] && !schema.properties[name]!.nullable);
+    if (nullable || required) {
       const lines = [`import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`, "type C = InstanceType<typeof Client>;", `type R = Awaited<ReturnType<C${access(binding.path)}>>;`];
       if (nullable) lines.push(`export const takesNull: R[${JSON.stringify(nullable[0])}] = null;`);
       if (required) lines.push(`// @ts-expect-error a required field does not take undefined\nexport const noUndefined: R[${JSON.stringify(required)}] = undefined;`);

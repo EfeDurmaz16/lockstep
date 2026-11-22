@@ -4,13 +4,13 @@
 // A4 a path parameter cannot change the route, secrets stay out of errors and debug state, and no
 // credential crosses origins on a redirect. All by behavior through the TS host.
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startRecordingServer, type OpBinding } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, writeFile } from "../../core/mutation.js";
-import { readIr } from "../../core/roles.js";
+import { deref, specOperation, specWebhookEvents, type SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
@@ -21,10 +21,33 @@ function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
 }
 
-function declaredSchemes(root: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
-  const ir = readIr(root) as unknown as { authSchemes?: Record<string, { kind: string; in?: string; name?: string }> } | undefined;
-  if (!ir?.authSchemes) return undefined;
-  return Object.entries(ir.authSchemes).map(([name, scheme]) => ({ name, kind: scheme.kind, ...(scheme.in ? { in: scheme.in } : {}), ...(scheme.name ? { wire: scheme.name } : {}) }));
+type Json = Record<string, unknown>;
+const isJson = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The security schemes the spec declares (bench's own reading, AUTHORING rule 10), the ones the called
+ * operation requires first (its own security, else the document's), then the rest in declaration order.
+ * OpenAPI 3 components.securitySchemes or Swagger 2 securityDefinitions; undefined with no spec.
+ */
+function declaredSchemes(model: SpecModel | undefined, opKey?: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
+  if (!model) return undefined;
+  const root = isJson(model.root) ? model.root : {};
+  const components = isJson(root.components) ? root.components : {};
+  const defs = isJson(components.securitySchemes) ? components.securitySchemes : isJson(root.securityDefinitions) ? root.securityDefinitions : {};
+  const op = opKey ? specOperation(model, opKey.split("#")[0]!) : undefined;
+  const raw = op && isJson(root.paths) && isJson(root.paths[op.path]) ? (root.paths[op.path] as Json)[op.method.toLowerCase()] : undefined;
+  const requirement = (isJson(raw) && Array.isArray(raw.security) ? raw.security : Array.isArray(root.security) ? root.security : []) as unknown[];
+  const required = requirement.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : []));
+  const names = [...new Set([...required.filter((name) => name in defs), ...Object.keys(defs)])];
+  return names.map((name) => {
+    const scheme = (deref(model.root, defs[name]) ?? {}) as Json;
+    const type = String(scheme.type ?? "").toLowerCase();
+    const httpScheme = String(scheme.scheme ?? "").toLowerCase();
+    if (type === "basic" || (type === "http" && httpScheme === "basic")) return { name, kind: "basic", in: "header", wire: "Authorization" };
+    if (type === "apikey") return { name, kind: "apiKey", ...(typeof scheme.in === "string" ? { in: scheme.in } : {}), ...(typeof scheme.name === "string" ? { wire: scheme.name } : {}) };
+    // http bearer (or another http scheme), oauth2 and openIdConnect all send Authorization: Bearer.
+    return { name, kind: "bearer", in: "header", wire: "Authorization" };
+  });
 }
 
 /** Credential options and return shapes tried for a rotating credential, most common first. */
@@ -35,10 +58,13 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
   { option: "auth", shape: "credential" },
 ];
 
+// v2: the declared schemes are the spec's (ctx.spec(), AUTHORING rule 10), the ones the called operation
+// requires first. v1 read the subject's ir.json, so on an exemplar (no ir.json, a pinned spec) the
+// placement half was never read.
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -50,8 +76,9 @@ export const a2 = defineCriterion({
   ],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    if (!callRole(ctx)) return { na: "the API has no get or list operation to call" };
-    const schemes = declaredSchemes(ctx.subject.root);
+    const role = callRole(ctx);
+    if (!role) return { na: "the API has no get or list operation to call" };
+    const schemes = declaredSchemes(ctx.spec(), role.opKey);
     if (schemes && schemes.length === 0) return { na: "the API declares no security scheme" };
     return true;
   },
@@ -61,7 +88,7 @@ export const a2 = defineCriterion({
     const pkg = tsPackage(ctx.subject);
     if (!binding || !pkg) return ctx.unknown(`no TypeScript binding or package for ${role.opKey}`);
     const evidence: EvidenceRef[] = [];
-    const schemes = declaredSchemes(ctx.subject.root);
+    const schemes = declaredSchemes(ctx.spec(), role.opKey);
     const ok = { steps: [{ match: role.match, respond: [role.ok()] }] };
 
     // The default credential lands where the declared scheme says.
@@ -103,7 +130,7 @@ export const a2 = defineCriterion({
     if (!rotation.calls) return ctx.fail(`${rotation.form} is accepted but called only once, so the credential cannot refresh`, evidence);
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
-    if (placement === undefined) gaps.push("the scheme placement could not be read (no model of the API's schemes)");
+    if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (the call sent no request)" : "the scheme placement could not be read (no spec is pinned for this subject)");
     if ((schemes?.length ?? 0) > 1) gaps.push(`only the first of ${schemes!.length} declared schemes was exercised`);
     if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
@@ -120,13 +147,9 @@ export const a2 = defineCriterion({
   ],
 });
 
-/** The spec of the subject declares webhooks (OpenAPI 3.1 webhooks or x-webhooks). */
-function declaresWebhooks(root: string): boolean | undefined {
-  for (const name of ["openapi.yaml", "openapi.yml", "openapi.json"]) {
-    const path = join(root, name);
-    if (existsSync(path)) return /^(webhooks|x-webhooks):|"(webhooks|x-webhooks)"\s*:/m.test(readFileSync(path, "utf8"));
-  }
-  return undefined;
+/** Whether the spec declares webhooks (OpenAPI 3.1 webhooks or x-webhooks); undefined with no spec. */
+function declaresWebhooks(model: SpecModel | undefined): boolean | undefined {
+  return model ? specWebhookEvents(model).length > 0 : undefined;
 }
 
 /** Every module of the TS package that may hold a verifier: the entry and any subpath export named like webhooks. */
@@ -209,10 +232,12 @@ function deliveries(): Record<string, { body: string; headers: Record<string, st
   };
 }
 
+// v2: whether the API sends webhooks is the spec bench reads (ctx.spec()), not an openapi file in the
+// subject's root: an exemplar with a pinned spec was unknown although the spec answers it.
 export const a3 = defineCriterion({
   id: "ts-sdk/A3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -224,12 +249,12 @@ export const a3 = defineCriterion({
   ],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    const declared = declaresWebhooks(ctx.subject.root);
+    const declared = declaresWebhooks(ctx.spec());
     if (declared === false) return { na: "the API declares no webhooks" };
     return tsPackage(ctx.subject) ? true : { na: "the manifest names no TypeScript entry" };
   },
   async run(ctx) {
-    if (declaresWebhooks(ctx.subject.root) === undefined) return ctx.unknown("the subject carries no spec, so whether the API sends webhooks is not known");
+    if (declaresWebhooks(ctx.spec()) === undefined) return ctx.unknown("no spec is pinned for this subject, so whether the API sends webhooks is not known");
     const pkg = tsPackage(ctx.subject)!;
     const adapter = webhookAdapter(ctx.scratch, verifierModules(pkg.entry), deliveries());
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:webhooks": { kind: "adapter" } as OpBinding } });
