@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { closeSync, createReadStream, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { ArchiveRefused, untarGz, unzip, type ArchiveLimits } from "./archive.js";
 import { ENV_HARDENING, type EnvView } from "./env.js";
 import { NetRefused, type PolicyFetch } from "./net.js";
@@ -475,36 +475,45 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
         const baseSha = refs.get(`refs/tags/${base}^{}`) ?? refs.get(`refs/tags/${base}`) ?? refs.get(`refs/heads/${base}`);
         if (!baseSha) return undefined;
         if (baseSha === sha) return [];
-        const before = treeBytes(gitDir);
-        const fetched = await watchedGit(repo, gitDir, [
-          [...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", `--shallow-exclude=${base}`, "origin", sha],
-          [...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", "--deepen=1", "origin", sha],
-        ]);
-        if (fetched.exit !== 0) {
-          // The server cannot exclude every commit it was asked for: the head is reachable from the base (a tag
-          // made after the default branch head). That is checked, not assumed, before it is answered as none.
-          if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(baseSha))) {
-            used += Math.max(0, treeBytes(gitDir) - before);
-            return [];
+        // The walk runs in a throwaway clone, so the shared clone stays one commit deep. `--shallow-exclude` brings
+        // the commits after the base with their trees, but it cuts both parents of a merge whose first parent is in
+        // the base's history: a branch that started before the base and was merged after it lost commits, and its
+        // oldest commit showed as a root that changed every file. `--unshallow --filter=tree:0` then brings the whole
+        // commit graph (commits only, no trees), so the log below walks the real parents. A tree the first fetch did
+        // not bring (where such a branch starts) is fetched when the log needs it.
+        const walk = mkdtempSync(join(dirname(gitDir), ".since-"));
+        try {
+          const inWalk = ["--git-dir", walk];
+          const cloned = await watchedGit(repo, walk, [["clone", "--bare", "--quiet", "--filter=blob:none", "--depth", "1", "--no-tags", "--single-branch", "--", repo.url, walk]]);
+          if (cloned.exit !== 0) throw gitFailure(`git clone --filter=blob:none ${repo.canonical}`, cloned);
+          rmSync(join(walk, "hooks"), { recursive: true, force: true });
+          const fetched = await watchedGit(repo, walk, [[...inWalk, "fetch", "--quiet", "--no-tags", "--filter=blob:none", `--shallow-exclude=${base}`, "origin", sha]]);
+          if (fetched.exit !== 0) {
+            // The server cannot exclude every commit it was asked for: the head is reachable from the base (a tag
+            // made after the default branch head). That is checked, not assumed, before it is answered as none.
+            if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(baseSha))) return [];
+            throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
           }
-          throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
+          const graph = await watchedGit(repo, walk, [[...inWalk, "fetch", "--quiet", "--no-tags", "--filter=tree:0", "--unshallow", "origin", sha, baseSha]]);
+          if (graph.exit !== 0) throw gitFailure(`git fetch of the commit graph of ${repo.canonical}`, graph);
+          const log = await runGit([...inWalk, "log", "-z", "--format=%x1e%H%x1f%cI%x1f", "--name-only", "--no-renames", "-n", String(limit), sha, "--not", baseSha], {
+            loopback: repo.loopback,
+            timeoutMs: budget.cloneTimeoutMs,
+            outputCapBytes: 64 * MiB,
+          });
+          if (log.exit !== 0) throw gitFailure(`git log of ${repo.canonical}`, log);
+          const commits: Array<{ sha: string; date: string; files: string[] }> = [];
+          for (const record of log.stdout.split("\x1e")) {
+            if (!record) continue;
+            const [commit, date, rest = ""] = record.split("\x1f");
+            if (!commit || !date) continue;
+            const files = rest.replace(/^\0?\n?/, "").split("\0").filter(Boolean);
+            commits.push({ sha: commit, date, files });
+          }
+          return commits;
+        } finally {
+          rmSync(walk, { recursive: true, force: true });
         }
-        used += Math.max(0, treeBytes(gitDir) - before);
-        const log = await runGit([...inRepo, "log", "-z", "--format=%x1e%H%x1f%cI%x1f", "--name-only", "--no-renames", "-n", String(limit), sha, "--not", baseSha], {
-          loopback: repo.loopback,
-          timeoutMs: 60_000,
-          outputCapBytes: 64 * MiB,
-        });
-        if (log.exit !== 0) throw gitFailure(`git log of ${repo.canonical}`, log);
-        const commits: Array<{ sha: string; date: string; files: string[] }> = [];
-        for (const record of log.stdout.split("\x1e")) {
-          if (!record) continue;
-          const [commit, date, rest = ""] = record.split("\x1f");
-          if (!commit || !date) continue;
-          const files = rest.replace(/^\0?\n?/, "").split("\0").filter(Boolean);
-          commits.push({ sha: commit, date, files });
-        }
-        return commits;
       },
     };
   };

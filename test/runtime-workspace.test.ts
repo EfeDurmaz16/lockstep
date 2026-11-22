@@ -12,7 +12,7 @@ import { createPolicyFetch, NetRefused } from "../src/runtime/net.js";
 import { createSpawner } from "../src/runtime/spawn.js";
 import { createWorkspace, QuotaExceeded, type Workspace, type WorkspaceBudget } from "../src/runtime/workspace.js";
 import { deflatedZeros, tarGz, zipBytes } from "./helpers/runtime-archives.js";
-import { makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
+import { fixtureGitEnv, makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
 
 const run = promisify(execFile);
 const MiB = 1024 * 1024;
@@ -247,6 +247,56 @@ describe("runtime workspace partial clone", () => {
     expect(since?.[0]?.date).toBe("2026-01-01T00:00:00Z");
     expect(await clone.commitsSince("v1.1.0", 5)).toHaveLength(1);
     expect(await clone.commitsSince("no-such-tag")).toBeUndefined();
+    await ws.dispose();
+  });
+
+  // pusher/pusher-http-python: a branch that started at the tag was merged with --no-ff after it, so the merge
+  // has the tag as its first parent. `fetch --shallow-exclude=<tag>` cuts both parents of that merge, and the log
+  // lost the branch's first commit and listed its second as a root that changed every file (7 code commits, not 8).
+  it("lists every commit after a tag when a branch that started at the tag was merged after it", async () => {
+    const work = join(root, "merge-work");
+    mkdirSync(work, { recursive: true });
+    const env = { ...process.env, ...fixtureGitEnv(join(root, "merge-home")) };
+    const git = async (...args: string[]): Promise<string> => (await run("git", args, { cwd: work, env })).stdout.trim();
+    await git("init", "-q", "-b", "main");
+    writeFileSync(join(work, "a.py"), "1\n");
+    writeFileSync(join(work, "README.md"), "r\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "base");
+    await git("tag", "-a", "v1.0.0", "-m", "v1.0.0");
+    await git("checkout", "-q", "-b", "x");
+    writeFileSync(join(work, "a.py"), "1\n2\n");
+    await git("commit", "-q", "-am", "a1");
+    writeFileSync(join(work, "a.py"), "1\n2\n3\n");
+    await git("commit", "-q", "-am", "a2");
+    await git("checkout", "-q", "main");
+    await git("merge", "-q", "--no-ff", "-m", "M1", "x");
+    await git("checkout", "-q", "-b", "y", "v1.0.0");
+    writeFileSync(join(work, "b.py"), "z\n");
+    await git("add", "-A");
+    await git("commit", "-q", "-m", "b1");
+    await git("checkout", "-q", "main");
+    await git("merge", "-q", "--no-ff", "-m", "M2", "y");
+    const bySubject = new Map((await git("log", "--format=%s %H", "main")).split("\n").map((line) => line.split(" ") as [string, string]));
+    const dir = join(serverRoot, "acme", "merged.git");
+    await run("git", ["clone", "-q", "--bare", work, dir], { env });
+    await run("git", ["--git-dir", dir, "update-server-info"], { env });
+    const ws = workspace("merged");
+    const clone = await ws.partialClone(`${smart.url}/acme/merged.git`);
+    expect(clone.sha).toBe(bySubject.get("M2"));
+    const since = await clone.commitsSince("v1.0.0");
+    const rows = (since ?? []).map((commit) => [commit.sha, commit.files.join(",")]).sort();
+    expect(rows).toEqual(
+      [
+        [bySubject.get("M2")!, ""],
+        [bySubject.get("M1")!, ""],
+        [bySubject.get("b1")!, "b.py"],
+        [bySubject.get("a2")!, "a.py"],
+        [bySubject.get("a1")!, "a.py"],
+      ].sort(),
+    );
+    // The clone the readers share is left as it was: one commit deep.
+    expect(readFileSync(join(clone.gitDir, "shallow"), "utf8").trim()).toBe(bySubject.get("M2"));
     await ws.dispose();
   });
 
