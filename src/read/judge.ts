@@ -108,7 +108,8 @@ function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
  * nothing unread (a code-generation plugin, or path literals with no request, name the reason when no
  * other evidence does); 5 graph share at GRAPH_SHARE_MIN; 6 generic-client evidence (URL-taking public
  * methods at least as many as the read requests) or dynamic-dispatch evidence, and graphql evidence when no
- * request was read; 7 call-style-unread.
+ * request was read; 7 call-style-unread. Generic-client needs the URL-taking public methods to be at least as many
+ * as the per-endpoint sites, read or unread with a known route.
  */
 export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): Judgment {
   const signals = context.signals;
@@ -134,7 +135,10 @@ export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): 
   // The evaluator lists a GraphQL client's document sends as unread transport calls: with nothing read and
   // GraphQL evidence, those calls are the GraphQL surface, not a call style left unread.
   if (model.sites.graph === 0 && signals?.graphql.length) return abstain("graphql", `${share}; requests go to a GraphQL endpoint (${where(signals.graphql)}); there is no per-endpoint surface to read`, signals.graphql);
-  if (passThrough.length && passThrough.length >= model.sites.graph) return abstain("generic-client", `${share}; public methods take a URL from the caller and send it (${where(passThrough)})`, passThrough);
+  // Per-endpoint call sites the reader could not read still are a per-endpoint surface: a class whose methods each
+  // pass a route to an untyped this.inner.get(url) is a call style left unread, never a generic client.
+  const routed = model.unread.filter((site) => site.pathPrefix !== undefined).length;
+  if (passThrough.length && passThrough.length >= model.sites.graph + routed) return abstain("generic-client", `${share}; public methods take a URL from the caller and send it (${where(passThrough)})`, passThrough);
   if (signals?.dynamicDispatch.length) return abstain("dynamic-dispatch", `${share}; routes are built at run time (${where(signals.dynamicDispatch)})`, signals.dynamicDispatch);
   const callees = new Map<string, number>();
   for (const site of model.unread) callees.set(site.callee || site.reason, (callees.get(site.callee || site.reason) ?? 0) + 1);

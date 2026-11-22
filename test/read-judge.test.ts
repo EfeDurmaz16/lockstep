@@ -124,6 +124,14 @@ describe("judge: the two thresholds", () => {
     expect(judge(base({ graphShare: 0.5, sites: { graph: 1, package: 2, witnessedUnread: 0 }, unread: unread(1) }), { files, otherLanguages: {}, signals }).abstain?.code).toBe("generic-client");
   });
 
+  it("calls a source with per-endpoint unread sites call-style-unread, whatever its URL-taking wrappers", () => {
+    const signals = { graphql: [], dynamicDispatch: [], passThrough: [{ file: "client.ts", line: 3 }, { file: "client.ts", line: 7 }] };
+    const routed = unread(3).map((site, index) => ({ ...site, reason: "name-guess-only" as const, pathPrefix: `/forms/${index}` }));
+    expect(judge(base({ graphShare: 0, sites: { graph: 0, package: 3, witnessedUnread: 0 }, unread: routed }), { files, otherLanguages: {}, signals }).abstain?.code).toBe("call-style-unread");
+    // Without a known route the wrappers are the surface.
+    expect(judge(base({ graphShare: 0, sites: { graph: 0, package: 3, witnessedUnread: 0 }, unread: unread(3) }), { files, otherLanguages: {}, signals }).abstain?.code).toBe("generic-client");
+  });
+
   it("counts a pass-through method once when two producers name it", () => {
     const twice = { graphql: [], dynamicDispatch: [], passThrough: [{ file: "client.ts", line: 3 }, { file: "client.ts", line: 3 }] };
     const model = base({ graphShare: 0.5, sites: { graph: 2, package: 4, witnessedUnread: 0 }, unread: unread(2) });

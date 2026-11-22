@@ -68,7 +68,9 @@ describe("routes: TypeScript and JavaScript", () => {
     ]);
     // The paths are read; only the verbs are not.
     expect(model.unread.find((site) => site.impl === "Form.createWebhook")!.snippet).toContain("/form/{formId}/webhooks");
-    expect(model.abstain?.code).toBe("generic-client");
+    // Eight per-endpoint methods pass their own route: a call style left unread, not a generic client, although the
+    // five Client wrappers take a URL from their caller.
+    expect(model.abstain?.code).toBe("call-style-unread");
   });
 
   it("does not count a pass-through transport wrapper as a call site", () => {
