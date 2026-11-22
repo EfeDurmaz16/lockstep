@@ -6,13 +6,16 @@
 //   node bench/truth/import/reader-labels.mjs <research-dir>
 // <research-dir> is experiments/research/2026-11-17. Writes bench/data/labels/wire/reader/missing.json.
 // Imports nothing from src and runs no reader: the inputs are evidence files and committed labels.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const research = process.argv[2];
 if (!research) throw new Error("usage: reader-labels.mjs <research-dir>");
 const ROOT = process.cwd();
 const OUT = join(ROOT, "bench", "data", "labels", "wire", "reader");
+// One time only. missing.json is wire truth: later stages appended references and hand-checked cases this
+// import does not know, so a second run would drop them. The file is never re-imported.
+if (existsSync(join(OUT, "missing.json"))) throw new Error("bench/data/labels/wire/reader/missing.json exists: wire truth is frozen and holds cases this import does not make; it is never re-imported");
 const AUDIT = "regrade-evidence/published-sdk-audit";
 const AUDIT_REPORT = "regrade/published-sdk-audit.md";
 const FLEET_REPORT = "regrade/fleet-report.md";
