@@ -128,7 +128,8 @@ interface RepoAddress {
 
 const OWNER = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/;
 const REPO = /^[A-Za-z0-9._-]{1,100}$/;
-const REF = /^[A-Za-z0-9._/+-]{1,200}$/;
+/** Characters git check-ref-format never allows in a ref: control characters, space, ~ ^ : ? * [ and backslash. */
+const REF_FORBIDDEN = /[\x00-\x20\x7f~^:?*[\\]/;
 const SHA = /^[0-9a-f]{40}$/i;
 
 function repoAddress(raw: string, allowLoopback: boolean): RepoAddress {
@@ -158,10 +159,19 @@ function repoAddress(raw: string, allowLoopback: boolean): RepoAddress {
   return refuse();
 }
 
+/**
+ * A branch, tag or sha name by the rules of git check-ref-format, plus a leading "-" (it would read as an option)
+ * and a 200 character cap. Scoped release tags such as "@slack/webhook@8.0.2" pass; "@", "@{", "..", "//", a
+ * leading or trailing "/", a trailing ".", a component that starts with "." or ends with ".lock" do not.
+ */
 function refName(ref: string): string {
-  if (!REF.test(ref) || ref.startsWith("-") || ref.includes("..") || ref.endsWith("/") || ref.endsWith(".lock")) {
+  const refuse = (): never => {
     throw new Error(`refused: ${JSON.stringify(ref)} is not a branch, tag or sha name`);
-  }
+  };
+  if (ref.length === 0 || ref.length > 200 || ref === "@" || ref.startsWith("-")) refuse();
+  if (REF_FORBIDDEN.test(ref) || ref.includes("..") || ref.includes("@{") || ref.endsWith(".")) refuse();
+  const components = ref.split("/");
+  if (components.some((component) => component === "" || component.startsWith(".") || component.endsWith(".lock"))) refuse();
   return ref;
 }
 

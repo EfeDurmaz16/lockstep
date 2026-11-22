@@ -26,6 +26,7 @@ let smart: GitHttpServer;
 let lfs: RecordingServer;
 let files: RecordingServer;
 let sdk: BareRepo;
+let scoped: BareRepo;
 let view: EnvView;
 
 function workspace(name: string, budget?: Partial<WorkspaceBudget>): Workspace {
@@ -60,6 +61,12 @@ beforeAll(async () => {
     { files: { "src/b.ts": "b2\n" } },
     { files: { "src/a.ts": "a3\n", "docs/x.md": "x\n" }, tag: "v1.1.0" },
     { files: { "src/c.ts": "c4\n" }, remove: ["src/b.ts"] },
+  ]);
+  // A monorepo that tags releases <package>@<version>, as release-please and changesets do.
+  scoped = makeBareRepo(serverRoot, "acme/monorepo", [
+    { files: { "packages/sdk/package.json": '{ "name": "@acme/sdk", "version": "1.2.3" }\n' }, tag: "@acme/sdk@1.2.3" },
+    { files: { "packages/sdk/src/index.ts": "export {};\n" } },
+    { files: { "packages/sdk/README.md": "# sdk\n" } },
   ]);
   // A hook in the bare repository on the server side as well.
   writeFileSync(join(sdk.dir, "hooks", "post-checkout"), hook);
@@ -168,6 +175,34 @@ describe("runtime workspace clone", () => {
     await expect(strict.clone(`${smart.url}${sdk.path}`)).rejects.toBeInstanceOf(NetRefused);
     await expect(ws.clone(`${smart.url}${sdk.path}`, "--upload-pack=touch /tmp/x")).rejects.toThrow(/refused/);
     expect([...dumb.requests, ...smart.requests].some((request) => request.path.includes("upload-pack=touch"))).toBe(false);
+    await ws.dispose();
+  });
+});
+
+describe("runtime workspace ref names", () => {
+  // '@slack/webhook@8.0.2' was refused as "not a branch, tag or sha name", and that one repository stopped a whole org.
+  it("accepts a scoped <name>@<version> tag in resolveRef and commitsSince", async () => {
+    const ws = workspace("scoped");
+    const url = `${smart.url}${scoped.path}`;
+    expect(await ws.resolveRef(url, "@acme/sdk@1.2.3")).toEqual({ sha: scoped.shas[0], ref: "@acme/sdk@1.2.3" });
+    const clone = await ws.partialClone(url);
+    expect(await clone.tags()).toEqual([{ name: "@acme/sdk@1.2.3", sha: scoped.shas[0] }]);
+    const since = await clone.commitsSince("@acme/sdk@1.2.3");
+    expect(since?.map((commit) => [commit.sha, commit.files])).toEqual([
+      [scoped.shas[2], ["packages/sdk/README.md"]],
+      [scoped.shas[1], ["packages/sdk/src/index.ts"]],
+    ]);
+    await ws.dispose();
+  });
+
+  it("refuses what git check-ref-format refuses, and a leading dash, before git runs", async () => {
+    const ws = workspace("ref-rules");
+    const url = `${smart.url}${scoped.path}`;
+    const before = smart.requests.length;
+    const refused = ["@", "main@{1}", "a..b", "-x", "--upload-pack=touch", "a//b", "/a", "a/", "a.", "a.lock", "a/b.lock/c", "a/.b", ".a", "a b", "a~1", "a^", "a:b", "a?", "a*", "a[", "a\\b", "a\u0001b", "a\u007fb", "", "x".repeat(201)];
+    for (const ref of refused) await expect(ws.resolveRef(url, ref), JSON.stringify(ref)).rejects.toThrow(/^refused: /);
+    expect(smart.requests.length).toBe(before);
+    for (const ref of ["v1.0.0", "release/2.0", "@scope/pkg@1.0.0-beta.1", "sdk-v1+build.5", "pkg@v2"]) expect(await ws.resolveRef(url, ref), ref).toBeUndefined();
     await ws.dispose();
   });
 });
