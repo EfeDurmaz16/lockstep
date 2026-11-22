@@ -5,6 +5,7 @@ import { authRefusalFailure, formatTrust, runTrust, writeTrustFolder } from "../
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { graphqlProjectName, loadOpenApi, projectOf, refuseStub, reportJudgment, specFrom } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   const project = projectOf(argv);
@@ -35,7 +36,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const refused = argv.includes("--fail-on-auth") ? authRefusalFailure(report) : undefined;
   if (refused) {
     process.stderr.write(`${refused}\n`);
-    process.exit(EXIT.finding);
+    return exitAfterOutput(EXIT.finding);
   }
-  process.exit(reportJudgment(judgeTrust(report, { baseUrl, tokenSet: Boolean(token) })));
+  return exitAfterOutput(reportJudgment(judgeTrust(report, { baseUrl, tokenSet: Boolean(token) })));
 }

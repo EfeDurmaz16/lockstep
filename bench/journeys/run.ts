@@ -10,6 +10,7 @@ import { runFact } from "../core/fact.js";
 import { ensureSpec } from "../core/kits.js";
 import { treeHash } from "../core/paths.js";
 import { runProcess, tail } from "../core/proc.js";
+import { PYTHON_BUILD_VERSION, pythonReleaseToolchain } from "../core/toolchain.js";
 import { kitSubject } from "../core/subject.js";
 import type { BenchEnv } from "../core/types.js";
 import type { Journey, JourneyResult, JourneyStep, JourneyStepResult } from "./types.js";
@@ -43,9 +44,12 @@ export function printedFix(output: string): string[] | undefined {
   return inline.slice("lockstep ".length).trim().split(/\s+/).filter(Boolean);
 }
 
-async function pythonBuildAvailable(): Promise<boolean> {
-  const probe = await runProcess("python3", ["-c", "import build"], { timeoutMs: 20_000 });
-  return probe.exit === 0;
+/** PATH for a step that needs the pinned python build: unchanged when python3 has it, else bench's own venv. */
+async function pythonBuildPath(cacheDir: string): Promise<{ path?: string } | { missing: string }> {
+  const probe = await runProcess("python3", ["-c", `from importlib.metadata import version; assert version('build') == '${PYTHON_BUILD_VERSION}'`], { timeoutMs: 20_000 });
+  if (probe.exit === 0) return {};
+  const chain = await pythonReleaseToolchain(cacheDir);
+  return "missing" in chain ? chain : { path: chain.path() };
 }
 
 export async function runJourney(journey: Journey, env: BenchEnv, options: JourneyOptions = {}): Promise<JourneyResult> {
@@ -84,18 +88,23 @@ export async function runJourney(journey: Journey, env: BenchEnv, options: Journ
       log(`${journey.id} step ${number} ${ok ? "ok  " : "RED "} ${result.what}: ${note}`);
       return result;
     };
-    const runCli = async (args: string[], cwd: string) => {
-      const run = await runProcess(process.execPath, [cli, ...args], { cwd, env: { TMPDIR: tmp, NO_COLOR: "1" }, timeoutMs: options.stepTimeoutMs ?? 300_000 });
+    const runCli = async (args: string[], cwd: string, path?: string) => {
+      const run = await runProcess(process.execPath, [cli, ...args], { cwd, env: { TMPDIR: tmp, NO_COLOR: "1", ...(path ? { PATH: path } : {}) }, timeoutMs: options.stepTimeoutMs ?? 300_000 });
       return { ...run, output: `${run.stdout}${run.stderr}` };
     };
     if ("run" in step) {
-      if (step.needs === "python-build" && !(await pythonBuildAvailable())) {
-        record(false, "python3 cannot import build (the pinned release prerequisite build==1.3.0); this step was not judged");
-        return done("unknown", `step ${number} (${describe(step)}) needs python build on PATH`, number);
+      let path: string | undefined;
+      if (step.needs === "python-build") {
+        const python = await pythonBuildPath(env.cacheDir);
+        if ("missing" in python) {
+          record(false, `python3 has no build ${PYTHON_BUILD_VERSION} and ${python.missing}; this step was not judged`);
+          return done("unknown", `step ${number} (${describe(step)}) needs python build on PATH`, number);
+        }
+        path = python.path;
       }
       const cwd = step.cwd === "kit" ? kit : work;
       const args = step.run.map(fill);
-      const run = await runCli(args, cwd);
+      const run = await runCli(args, cwd, path);
       last = { args, cwd, output: run.output };
       const expectExit = step.expectExit ?? 0;
       const problems: string[] = [];

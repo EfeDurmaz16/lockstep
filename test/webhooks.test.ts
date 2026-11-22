@@ -293,7 +293,8 @@ async function pyListener(secret: string | undefined): Promise<Listener> {
   const env = { ...process.env };
   if (secret === undefined) delete env[SECRET_ENV];
   else env[SECRET_ENV] = secret;
-  const child = spawnPython([file, kit], { env });
+  // uv runs python as its own child: start a process group so close() stops both, not only uv.
+  const child = spawnPython([file, kit], { env, detached: true });
   let stderr = "";
   child.stderr?.on("data", (chunk) => {
     stderr += String(chunk);
@@ -317,7 +318,11 @@ async function pyListener(secret: string | undefined): Promise<Listener> {
   return {
     url: `http://127.0.0.1:${port}`,
     close: async () => {
-      child.kill("SIGKILL");
+      try {
+        if (child.pid !== undefined) process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
     },
   };
 }

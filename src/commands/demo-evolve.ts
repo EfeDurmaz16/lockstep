@@ -5,6 +5,7 @@ import { formatImpact, impactExitCode, observeDiff } from "../impact.js";
 import { packageRoot } from "../project.js";
 import { diffGenerated, formatRegen } from "../regen.js";
 import { loadOpenApi } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run(): Promise<void> {
   const fixtures = packageRoot();
@@ -22,5 +23,5 @@ export async function run(): Promise<void> {
   process.stdout.write("  Harbor published Python 0.1.0: 4 findings (see demo-harbor)\n");
   process.stdout.write("EVOLVE\n");
   process.stdout.write(formatImpact(report));
-  process.exit(impactExitCode(report));
+  return exitAfterOutput(impactExitCode(report));
 }

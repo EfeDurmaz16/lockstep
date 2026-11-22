@@ -9,6 +9,7 @@ import { fromAuditJson, fromCheckJson } from "../../src/findings/legacy/index.js
 import { cliToolRunner } from "../core/tools.js";
 import type { BenchEnv } from "../core/types.js";
 import { adaptFindings, ADAPT_MAPPING, ADAPT_MISSING, mappingKey, type AdaptReport } from "./tools/adapt.js";
+import { adaptLive, auditLive, bumpLive, checkSpecsLive, fleetLive, mutantsLive, type KitMutant, type PinnedOrg } from "./tools/live.js";
 import { fleetUnits } from "./tools/fleet.js";
 import { diffFindings, oasdiffFindings, type OasdiffRow } from "./tools/impact.js";
 import type { ExpectedFinding, JudgedFinding, LabelCase, LabelClass, LabelEnvelope, LabelFile, ScoredFinding, TruthOutput, TruthTool } from "./types.js";
@@ -19,6 +20,12 @@ export interface ScoredSet {
   inPrecision?: false;
   recorded(): Map<string, TruthOutput>;
   live?(env: BenchEnv): Promise<Map<string, TruthOutput>>;
+  /**
+   * Tiers whose bench run scores this set live (default: every tier that runs truth). A set whose
+   * live run is too slow for the merge budget (a full check of the 389-operation Whop spec takes
+   * about 6 minutes) is live at nightly and scored from its recorded outputs at merge.
+   */
+  liveTiers?: ReadonlyArray<"merge" | "nightly">;
 }
 export interface Dataset {
   id: string;
@@ -56,6 +63,13 @@ function recordedFrom(dir: string, rows: ReadonlyArray<{ id: string; file: strin
     }
     return out;
   };
+}
+
+/** Live outputs, and for a case the live run cannot reach (no input on disk), the recorded output with a note. */
+function withRecorded(live: Map<string, TruthOutput>, recorded: Map<string, TruthOutput>, why: string): Map<string, TruthOutput> {
+  const out = new Map(live);
+  for (const [id, output] of recorded) if (!out.has(id)) out.set(id, { ...output, note: `recorded at 9338690: ${why}` });
+  return out;
 }
 
 function verdicts(rows: ReadonlyArray<{ id: string; caught?: boolean }>): () => Map<string, TruthOutput> {
@@ -169,10 +183,17 @@ const compileBreaks: Dataset = {
         [],
       ),
     );
+    const singlesRoot = join(dir, "wire", "change-impact");
+    const singlesBody = envelopeOf<SinglesBody>(dir, "wire/change-impact/singles.json");
+    const pairs = raw.cases.flatMap((row) => {
+      const single = singlesBody.cases.find((entry) => entry.id === row.id);
+      return single ? [{ id: row.id, base: join(singlesRoot, singlesBody.base), head: join(singlesRoot, single.spec) }] : [];
+    });
     return [
       {
         file: labelFile(raw, "bump", cases),
         recorded: () => new Map(raw.cases.map((row) => [row.id, { caught: Object.fromEntries(LANGS.map((lang) => [`${row.id}/${lang}`, row.recordedBump[lang] === "major"])) }])),
+        live: (env) => bumpLive(env, pairs, LANGS),
       },
     ];
   },
@@ -201,7 +222,16 @@ const mutants: Dataset = {
     const raw = envelopeOf<MutantsBody>(dir, this.path);
     const all = [...raw.mutants, ...raw.irMutants];
     const cases = all.map((row) => labelCase(raw, row.id, { kind: "kit-mutation", ref: `${row.spec}: ${row.describe}` }, [reported(row.id, `${row.class} on ${row.operation}`)], []));
-    return [{ file: labelFile(raw, "check", cases), recorded: verdicts(all.map((row) => ({ id: row.id, caught: row.recorded.caught }))) }];
+    const recorded = verdicts(all.map((row) => ({ id: row.id, caught: row.recorded.caught })));
+    return [
+      {
+        file: labelFile(raw, "check", cases),
+        recorded,
+        // The kit mutants re-run live (CE-02's kill rule); the three model mutants edit the IR, which
+        // no live run can plant through generate, so they keep their recorded verdicts.
+        live: async (env) => withRecorded(await mutantsLive(env, raw.mutants as unknown as KitMutant[]), new Map([...recorded()].filter(([id]) => raw.irMutants.some((row) => row.id === id))), "a model mutant, not a kit edit"),
+      },
+    ];
   },
 };
 
@@ -227,7 +257,15 @@ const falseReds: Dataset = {
         rows.map((row) => ({ match: { operationKey: row.operation }, class: row.class, kind: row.cause === "check-built" ? "oracle-on-check-built-body" : row.cause, evidenceClass: "executed-wire" })),
       );
     });
-    return [{ file: labelFile(raw, "check", cases), recorded: recordedFrom(root, cases.map((row) => ({ id: row.id, file: join("recorded", `${row.id}.check.json`) })), (json) => fromCheckJson(json).map((finding) => ({ ...finding, tool: "check" as const }))) }];
+    const read = (json: unknown): ScoredFinding[] => fromCheckJson(json).map((finding) => ({ ...finding, tool: "check" as const }));
+    return [
+      {
+        file: labelFile(raw, "check", cases),
+        recorded: recordedFrom(root, cases.map((row) => ({ id: row.id, file: join("recorded", `${row.id}.check.json`) })), read),
+        live: (env) => checkSpecsLive(env, cases.map((row) => row.id), read),
+        liveTiers: ["nightly"],
+      },
+    ];
   },
 };
 
@@ -268,7 +306,14 @@ const adaptOps: Dataset = {
     });
     // Judged entries are tried in order: the labeled target first, then any other mapping of the
     // same operation (false).
-    return [{ file: labelFile(raw, "adapt", cases), recorded: recordedFrom(root, raw.sdks.map((sdk) => ({ id: sdk.id, file: join("recorded", `${sdk.id}.adapt.json`) })), (json) => adaptFindings(json as AdaptReport, "published")) }];
+    const read = (json: unknown): ScoredFinding[] => adaptFindings(json as AdaptReport, "published");
+    return [
+      {
+        file: labelFile(raw, "adapt", cases),
+        recorded: recordedFrom(root, raw.sdks.map((sdk) => ({ id: sdk.id, file: join("recorded", `${sdk.id}.adapt.json`) })), read),
+        live: (env) => adaptLive(env, raw.sdks, read),
+      },
+    ];
   },
 };
 
@@ -298,7 +343,17 @@ const auditFindings: Dataset = {
     const raw = envelopeOf<AuditBody>(dir, this.path);
     const root = join(dir, "wire", "published-audit");
     const runs = [...raw.runs, ...raw.reviewedRuns];
-    return [{ file: labelFile(raw, "audit", auditCases(raw, runs)), recorded: recordedFrom(root, runs.map((run) => ({ id: run.id, file: run.recorded })), (json) => fromAuditJson(json).map((finding) => ({ ...finding, tool: "audit" as const }))) }];
+    const read = (json: unknown): ScoredFinding[] => fromAuditJson(json).map((finding) => ({ ...finding, tool: "audit" as const }));
+    const recorded = recordedFrom(root, runs.map((run) => ({ id: run.id, file: run.recorded })), read);
+    return [
+      {
+        file: labelFile(raw, "audit", auditCases(raw, runs)),
+        recorded,
+        // The published Resend runs re-run live through PA-01's flow; the reviewed hand-written SDK
+        // has no package to install, so it keeps its recorded report.
+        live: async (env) => withRecorded(await auditLive(env, raw.runs.map((run) => ({ id: run.id, package: run.package, spec: "resend" })), read), recorded(), "a reviewed hand-written SDK with no published package"),
+      },
+    ];
   },
 };
 
@@ -327,7 +382,19 @@ const fleetFindings: Dataset = {
         { stratum: org.stratum, heldOut: org.heldOut },
       );
     });
-    return [{ file: labelFile(raw, "fleet", cases), recorded: recordedFrom(root, raw.orgs.map((org) => ({ id: org.org, file: org.recorded })), fleetUnits) }];
+    return [
+      {
+        file: labelFile(raw, "fleet", cases),
+        recorded: recordedFrom(root, raw.orgs.map((org) => ({ id: org.org, file: org.recorded })), fleetUnits),
+        // fleet clones every source of every labeled org: minutes per org, so live at nightly only.
+        live: async (env) => {
+          const lock = JSON.parse(readFileSync(join(env.repoRoot, "bench", "data", "corpus", "fleets.lock.json"), "utf8")) as { orgs: PinnedOrg[] };
+          const pinned = raw.orgs.flatMap((org) => lock.orgs.filter((row) => row.org === org.org));
+          return fleetLive(env, pinned, fleetUnits);
+        },
+        liveTiers: ["nightly"],
+      },
+    ];
   },
 };
 

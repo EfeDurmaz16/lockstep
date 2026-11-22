@@ -8,7 +8,7 @@ import {
   hostIsApi,
   isValuePlaceholder,
   jsonKind,
-  matchRoute,
+  routeDocPath,
   swallowedMessage,
   swallowedSegment,
   nearestName,
@@ -208,7 +208,7 @@ export function checkHttpCall(index: SpecIndex, call: HttpCall, code: string): H
     return { skipped: `calls ${call.host}, not the spec server`, issues: [] };
   }
   const issues: CallIssue[] = [];
-  const route = matchRoute(index, call.method, call.path);
+  const route = routeDocPath(index, call.method, call.path);
   const urlSpan = call.spans.url;
   if (route.kind === "none") {
     const edits: TextEdit[] = [];

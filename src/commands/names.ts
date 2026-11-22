@@ -5,6 +5,7 @@ import { buildNamesReport, formatNamesReport } from "../client/names/report.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { loadProjectApi, projectOf, userOut } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   const project = projectOf(argv);
@@ -17,5 +18,5 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const report = buildNamesReport(ir, { naming: project?.naming, lockfile });
   const format = argv.includes("--json") ? "json" : argv.includes("--md") ? "markdown" : "text";
   process.stdout.write(formatNamesReport(report, { format, why: argv.includes("--why") }));
-  if (argv.includes("--strict") && report.summary.fallbacks.length) process.exit(1);
+  if (argv.includes("--strict") && report.summary.fallbacks.length) return exitAfterOutput(1);
 }

@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { runHarborDemo } from "../harbor-demo.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   const demo = await runHarborDemo(resolve(arg("--out", argv) ?? "lockstep-audit"));
@@ -14,5 +15,5 @@ export async function run({ argv }: CommandContext): Promise<void> {
     process.stdout.write("published Python FAIL → PASS. suite is green.\n");
     return;
   }
-  process.exit(1);
+  return exitAfterOutput(1);
 }

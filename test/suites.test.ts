@@ -19,9 +19,11 @@ describe("test suites", () => {
     const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as { scripts: Record<string, string> };
     expect(pkg.scripts.test).toBe("vitest run --project default");
     expect(pkg.scripts["test:slow"]).toBe("vitest run --project slow");
-    expect(pkg.scripts["test:release"]).toBe("vitest run --project release");
+    // The release suite needs python3 with the pinned build module; scripts/release-python.mjs
+    // provisions it with uv when python3 on PATH has none, as CI's .quality-venv step does.
+    expect(pkg.scripts["test:release"]).toBe("node scripts/release-python.mjs vitest run --project release");
     // test:all builds dist/bench first: bench/test/lab/types-cli.test.ts spawns dist/bench/cli.js.
-    expect(pkg.scripts["test:all"]).toBe("tsc -p tsconfig.bench.json && vitest run");
+    expect(pkg.scripts["test:all"]).toBe("tsc -p tsconfig.bench.json && node scripts/release-python.mjs vitest run");
     expect(pkg.scripts["test:bench"]).toBe("tsc -p tsconfig.bench.json && vitest run --project bench");
   });
 });

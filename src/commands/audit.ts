@@ -7,6 +7,7 @@ import { isSpecUrl } from "../spec-source.js";
 import { arg, parseHeaders, positionals, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { projectOf, refuseStubSpec, reportJudgment } from "./shared.js";
+import { exitAfterOutput } from "./exit.js";
 
 export async function run({ argv }: CommandContext): Promise<void> {
   if (argv.includes("--demo")) {
@@ -16,7 +17,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
       `Harbor demo: before ${demo.before.findings.length} findings, after ${demo.after.findings.length} findings\n`,
     );
     process.stdout.write(`Wrote ${resolve(out, "harbor-demo.html")}\n`);
-    process.exit(demo.before.findings.length > 0 && demo.after.findings.length === 0 ? 0 : 1);
+    return exitAfterOutput(demo.before.findings.length > 0 && demo.after.findings.length === 0 ? 0 : 1);
   }
   const project = projectOf(argv);
   const configPath = arg("--config", argv) ?? positionals(argv)[0] ?? project?.path;
@@ -53,9 +54,9 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const nothing = argv.includes("--require-live") ? auditCheckedNothing(result, config) : undefined;
   if (nothing) {
     process.stderr.write(`${nothing}\n`);
-    process.exit(EXIT.finding);
+    return exitAfterOutput(EXIT.finding);
   }
-  process.exit(reportJudgment(judgeAudit({
+  return exitAfterOutput(reportJudgment(judgeAudit({
     result,
     clients: (config.clients?.length ?? 0) + (result.generated ? 2 : 0),
     harnessCouldNotDrive: harnessCouldNotDrive(result),
