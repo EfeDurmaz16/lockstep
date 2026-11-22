@@ -79,9 +79,12 @@ const COMMANDS: Record<string, string> = {
 Print every operation, the name each surface gives it, the rule that chose the
 name, and the alternatives that lost. Reads lockstep.lock from --out or
 generate.out, so pinned names show as pinned; --fresh ignores the lock and
-shows what a new kit would get. --why adds the decision trace. --strict exits
-1 when any emitted name is a fallback (a last rung of the collision ladder,
-an underscore escape or a bare HTTP verb). Overrides: x-lockstep-name in the spec, names: in
+shows what a new kit would get. --why adds the decision trace. --json prints
+api, version, style, summary (rule counts and fallback names) and operations,
+each with its canonical name and its spelling on all six targets (with --why,
+its rule and trace too). --strict exits 1 when any emitted name is a fallback
+(a last rung of the collision ladder, an underscore escape or a bare HTTP
+verb), with either output. Overrides: x-lockstep-name in the spec, names: in
 lockstep.yaml. See docs/naming.md.
 `,
   "docs-check": DOCS_CHECK_HELP,

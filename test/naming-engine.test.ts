@@ -1,5 +1,7 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { formatLock, parseLock, type LockUnitV2 } from "../src/lock/v2.js";
@@ -477,6 +479,27 @@ describe("lockstep names report", () => {
     // A second word from the route is not a fallback: PUT beside PATCH is replace, v2 beside v1 is listV2.
     expect(buildNamesReport(parseOpenApi("naming.json", spec({ "PATCH /widgets/{id}": {}, "PUT /widgets/{id}": {} }))).summary.fallbacks).toEqual([]);
     expect(buildNamesReport(parseOpenApi("naming.json", spec({ "GET /v1/widgets": {}, "GET /v2/widgets": {} }))).summary.fallbacks).toEqual([]);
+  });
+
+  it("names --json keeps the summary, and --strict refuses a fallback with --json too", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-names-json-"));
+    try {
+      const file = join(dir, "naming.json");
+      writeFileSync(file, spec({ "GET /widgets": {}, "GET /widgets/": {} }));
+      const run = (...args: string[]) => spawnSync(process.execPath, [resolve("dist/src/cli.js"), "names", file, ...args], { cwd: dir, encoding: "utf8" });
+      const strict = run("--json", "--strict");
+      expect(strict.status).toBe(1);
+      const out = JSON.parse(strict.stdout) as { style: { nesting: string }; summary: { fallbacks: string[]; byRule: Record<string, number> }; operations: Array<{ key: string; names: Record<string, unknown>; rule?: unknown }> };
+      expect(out.summary.fallbacks.length).toBeGreaterThan(0);
+      expect(Object.keys(out.summary.byRule).length).toBeGreaterThan(0);
+      expect(out.operations).toHaveLength(2);
+      expect(out.operations[0]!.rule).toBeUndefined();
+      const why = JSON.parse(run("--json", "--why").stdout) as { operations: Array<{ rule?: { method: string }; why?: string[] }> };
+      expect(why.operations.every((row) => row.rule !== undefined && Array.isArray(row.why))).toBe(true);
+      expect(run("--json").status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("reports the names the kit emits, read back from the surface plan", () => {
