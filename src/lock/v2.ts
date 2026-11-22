@@ -20,7 +20,7 @@ import type { ClientModel, ResourceNode } from "../client/model.js";
 import { words } from "../client/names/words.js";
 import { planClient, type ClientConfig } from "../client/plan.js";
 import { TARGETS, type TargetId } from "../client/targets/registry.js";
-import { namespaceUnitKey, operationRouteUnitKey, operationUnitKeys, typeUnitKeyFor, type UnitKey } from "../client/units.js";
+import { namespaceUnitKey, operationRouteUnitKey, operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor, type UnitKey } from "../client/units.js";
 import { CanonicalHasher, contractDigest } from "../graph/hash.js";
 import { indexGraph } from "../graph/index.js";
 import type { ApiGraph, GraphIndex, OperationNode, TypeId } from "../graph/types.js";
@@ -242,13 +242,6 @@ function polishCarried(before: LockUnitV2 | undefined, contract: Digest): Polish
   };
 }
 
-/** The unit an operation was pinned under, found the way planClient finds it: its unit key, then its route key. */
-function pinnedUnit(previous: LockV2 | undefined, key: UnitKey, operation: OperationKey): LockUnitV2 | undefined {
-  if (!previous) return undefined;
-  const unit = previous.units[key] ?? previous.units[operationRouteUnitKey(operation)];
-  return unit?.kind === "operation" ? unit : undefined;
-}
-
 function unitOfKind(previous: LockV2 | undefined, key: UnitKey, kind: LockUnitV2["kind"]): LockUnitV2 | undefined {
   const unit = previous?.units[key];
   return unit?.kind === kind ? unit : undefined;
@@ -293,7 +286,7 @@ export function lockFrom(model: ClientModel, index: GraphIndex, previous?: LockV
   const units: Record<UnitKey, LockUnitV2> = {};
   for (const contract of model.operations.values()) {
     const key = keys.get(contract.key)!;
-    const before = pinnedUnit(previous, key, contract.key);
+    const before = pinnedOperationUnit(previous, key, contract.key);
     const digest = contractDigest(index, { operation: contract.key });
     const pager: NonNullable<LockUnitV2["pager"]> = {};
     for (const target of TARGETS) {

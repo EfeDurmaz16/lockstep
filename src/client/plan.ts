@@ -66,7 +66,7 @@ import { camel } from "./names/words.js";
 import { resourceTree } from "./resources.js";
 import { safetyOf, type SafetyConfig } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
-import { operationRouteUnitKey, operationUnitKeys, typeUnitKeyFor } from "./units.js";
+import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -207,13 +207,6 @@ function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, in
 /* ------------------------------------------------------------------------
  * The lock.
  * --------------------------------------------------------------------- */
-
-/** The unit an operation was pinned under: its unit key, else its route key (a unit written before its id was unique). */
-function unitOf(lock: LockV2 | undefined, key: OperationKey, unitKey: string): LockUnitV2 | undefined {
-  if (!lock) return undefined;
-  const unit = lock.units[unitKey] ?? lock.units[operationRouteUnitKey(key)];
-  return unit?.kind === "operation" ? unit : undefined;
-}
 
 /** The engine's frozen key: method, wire path and operationId (solve.ts operationKey). */
 function engineKey(input: NameInput): string {
@@ -557,7 +550,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
   const frozen = new Map<string, FrozenName>();
   const units = new Map<OperationKey, LockUnitV2>();
   nodes.forEach((node, position) => {
-    const unit = unitOf(lock, node.key, unitKeys.get(node.key)!);
+    const unit = pinnedOperationUnit(lock, unitKeys.get(node.key)!, node.key);
     if (!unit) return;
     units.set(node.key, unit);
     if (unit.canonical) {

@@ -16,6 +16,7 @@
  */
 import type { ApiGraph, GraphIndex, OperationNode, TypeId } from "../graph/types.js";
 import type { OperationKey } from "../match/key.js";
+import type { LockUnitV2, LockV2 } from "../lock/v2.js";
 
 /** "op:id:<operationId>", "op:route:<OperationKey>", "type:<TypeId>" or "ns:<path>". */
 export type UnitKey = string;
@@ -65,4 +66,15 @@ export function typeUnitKeyFor(id: TypeId): UnitKey {
 
 export function namespaceUnitKey(path: readonly string[]): UnitKey {
   return `ns:${path.join(".")}`;
+}
+
+/**
+ * The unit an operation was pinned under: its unit key, else its route key (a
+ * unit written before its id was unique). planClient reads pins and lockFrom
+ * carries docs through this one lookup, so the two always find the same unit.
+ */
+export function pinnedOperationUnit(lock: LockV2 | undefined, unitKey: UnitKey, key: OperationKey): LockUnitV2 | undefined {
+  if (!lock) return undefined;
+  const unit = lock.units[unitKey] ?? lock.units[routeUnit(key)];
+  return unit?.kind === "operation" ? unit : undefined;
 }
