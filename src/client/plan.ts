@@ -20,9 +20,8 @@ import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
 import type { ProjectConfig } from "../project.js";
-import { groupResources } from "../shape.js";
 import { declEdges, indexGraph } from "../graph/index.js";
-import { arrayOf, bodyTypeOf, objectOf, sentMedia, successBodyOf, unknownUse } from "../graph/resolve.js";
+import { arrayOf, bodyTypeOf, declaredPathWires, objectOf, sentMedia, successBodyOf, unknownUse, v1ResourceGrouping } from "../graph/resolve.js";
 import { deepFreeze } from "../graph/schema.js";
 import { graphDigest } from "../graph/hash.js";
 import {
@@ -195,7 +194,7 @@ function spellRowOf(node: OperationNode, input: NameInput, pageable: boolean, in
     idAuthored: input.idAuthored,
     method: node.route.method,
     path: node.route.path,
-    pathParams: node.params.filter((param) => param.in === "path").map((param) => param.wire),
+    pathParams: declaredPathWires(node),
     ...(node.graphql ? { graphql: { field: node.graphql.field, resource: input.resource } } : {}),
     stream: node.stream !== undefined,
     pageable,
@@ -508,12 +507,7 @@ function lockPins(planned: readonly Planned[]): { names: Record<TargetId, Map<Op
  */
 export function legacyResources(graph: ApiGraph): string[] {
   const nodes = [...graph.operations.values()];
-  const grouping = groupResources(nodes.map((node) => ({
-    method: node.route.method,
-    path: node.route.path,
-    tags: node.grouping.tags,
-    ...(node.operationId?.authored ? { operationId: node.operationId.value } : {}),
-  })));
+  const grouping = v1ResourceGrouping(nodes);
   return nodes.map((node, position) => {
     const hints = node.grouping.hints;
     return (hints && !hints.vendor ? hints.group?.value[0] : undefined) ?? grouping.names[position]!;

@@ -1,3 +1,4 @@
+import { groupResources, type ResourceGrouping } from "../shape.js";
 import type { JsonPointer } from "../source/pointers.js";
 import {
   isTypeRef,
@@ -120,4 +121,23 @@ export function unknownUse(origin: JsonPointer): Use {
 /** The request body media a client sends: the body's chosen media type, if it has one. */
 export function sentMedia(body: OperationNode["body"]): MediaBody | undefined {
   return body?.chosen !== undefined ? body.media[body.chosen] : undefined;
+}
+
+/** The path parameters' wire names in the order the operation declares them (the SDK methods take them in this order). */
+export function declaredPathWires(node: Pick<OperationNode, "params">): string[] {
+  return node.params.filter((param) => param.in === "path").map((param) => param.wire);
+}
+
+/**
+ * v1's resource grouping of operations, in the order given: src/shape.ts
+ * groupResources over the method, the wire path, the tags and an authored
+ * operationId. The legacy view groups by it, and the planner walks in its order.
+ */
+export function v1ResourceGrouping(operations: readonly OperationNode[]): ResourceGrouping {
+  return groupResources(operations.map((node) => ({
+    method: node.route.method,
+    path: node.route.path,
+    tags: node.grouping.tags,
+    ...(node.operationId?.authored ? { operationId: node.operationId.value } : {}),
+  })));
 }

@@ -31,7 +31,7 @@
  */
 import { legacyOperationKey } from "../graph/legacy.js";
 import { indexGraph } from "../graph/index.js";
-import { sentMedia } from "../graph/resolve.js";
+import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
 import { IDEMPOTENCY_HEADER, type Operation } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
@@ -114,7 +114,7 @@ export function adapterRawPagers(model: ClientModel, target: MemberTarget): Read
 export function adapterRawPathParams(graph: ApiGraph, key: OperationKey, target: MemberTarget): readonly { wire: string; name: string }[] {
   const node = graph.operations.get(key);
   if (!node) throw new Error(`adapter: the graph has no operation ${key}`);
-  const wires = node.params.filter((param) => param.in === "path").map((param) => param.wire);
+  const wires = declaredPathWires(node);
   const names = rawPathParamNames(wires, target);
   return wires.map((wire, at) => ({ wire, name: names[at]! }));
 }
@@ -294,7 +294,7 @@ function bodyFacts(node: OperationNode, index: GraphIndex): { present: boolean; 
 /** pythonSemanticInputs, read off the contract: names from the model, path parameters in declared order. */
 function pythonInputs(contract: OperationContract, node: OperationNode, index: GraphIndex): PythonSemanticInputPlan {
   const byId = new Map(contract.fields.map((field) => [field.id, field] as const));
-  const path = node.params.filter((param) => param.in === "path").map((param) => pythonField(byId.get(`path:${param.wire}`)!));
+  const path = declaredPathWires(node).map((wire) => pythonField(byId.get(`path:${wire}`)!));
   const inLocation = (location: WireField["in"]): readonly PythonSemanticFieldPlan[] => Object.freeze(contract.fields
     .filter((field) => field.in === location && !(location === "header" && field.wire.toLowerCase() === IDEMPOTENCY_HEADER))
     .map(pythonField));

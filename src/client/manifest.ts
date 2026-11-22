@@ -18,7 +18,7 @@ import type { ClientModel, KitIdentity, OperationContract, ResponseShape, WireFi
 import { TARGETS, type TargetId } from "./targets/registry.js";
 import { indexGraph } from "../graph/index.js";
 import type { ApiGraph, GraphIndex, OperationNode, TypeId, Use } from "../graph/types.js";
-import { sentMedia } from "../graph/resolve.js";
+import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { OperationKey } from "../match/key.js";
 import { parseSurfaceManifest, SURFACE_NAMES, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
 import type { KwField, OpBinding } from "../wirekit/protocol.js";
@@ -43,11 +43,6 @@ const PY_IMPORT_ROOT = "src";
 const GO_DIR = "go";
 const GO_CONSTRUCTOR = "NewClient";
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "QUERY"]);
-
-/** The path parameters' wire names in the order the operation declares them: the SDK methods take them in this order. */
-function declaredPathWires(node: OperationNode): string[] {
-  return node.params.filter((param) => param.in === "path").map((param) => param.wire);
-}
 
 /** The Go scalar of a path argument: a scalar or enum keeps its kind, anything else is taken as a string segment. */
 function goScalarOf(use: Use, index: GraphIndex): GoBinding["pathArgs"][number]["scalar"] {

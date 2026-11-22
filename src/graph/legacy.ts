@@ -16,7 +16,6 @@ import { HTTP_METHODS } from "../ir.js";
 import type { ClientModel, ResourceNode } from "../client/model.js";
 import type { ExampleHints, PropertyHint } from "../example-synth.js";
 import type { OperationKey } from "../match/key.js";
-import { groupResources } from "../shape.js";
 import type { SourceDocument } from "../source/document.js";
 import { KEYWORDS } from "../source/keywords.js";
 import { isRecord, type JsonObject } from "../source/json.js";
@@ -24,7 +23,7 @@ import { loadApi, type LoadOptions } from "../source/load.js";
 import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointers.js";
 import { scanUnmodeled } from "./legacy-loss.js";
 import { isScalarValue, lowerApi, singularOf, successUse, type LowerOptions } from "./lower.js";
-import { graphReader, objectOf, sentMedia } from "./resolve.js";
+import { graphReader, objectOf, sentMedia, v1ResourceGrouping } from "./resolve.js";
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
 import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
@@ -130,12 +129,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
   }
 
   const list = [...graph.operations.values()];
-  const v1Grouping = groupResources(list.map((node) => ({
-    method: node.route.method,
-    path: node.route.path,
-    tags: node.grouping.tags,
-    ...(node.operationId?.authored ? { operationId: node.operationId.value } : {}),
-  })));
+  const v1Grouping = v1ResourceGrouping(list);
   const grouping: { names: readonly string[]; order: readonly string[]; methods?: readonly (string | undefined)[] } = options.model
     ? modelGrouping(options.model, list, v1Grouping)
     : v1Grouping;
