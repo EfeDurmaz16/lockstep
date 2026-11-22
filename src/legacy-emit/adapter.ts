@@ -29,17 +29,21 @@
  * the legacy SDK lists them, so kits stay byte-identical; the contract lists
  * them in URL order (design-pr3 4.10), which only the CLI reads positionally.
  */
-import { legacyOperationKey } from "../graph/legacy.js";
+import { graphOfView, legacyOperationKey } from "../graph/legacy.js";
+import { componentTypeId } from "../graph/schema.js";
 import { indexGraph } from "../graph/index.js";
 import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
-import { IDEMPOTENCY_HEADER, type Operation } from "../ir.js";
+import { IDEMPOTENCY_HEADER, type ApiIR, type Operation } from "../ir.js";
+import { migrateLockV1 } from "../lock/v2.js";
+import type { LockfileV1 } from "../lock/v1-types.js";
+import { surfaceOperationKeys } from "../surface/manifest.js";
+import { generationClientConfig, legacyResources, planClient, type GenerationSettings } from "../client/plan.js";
 import type { OperationKey } from "../match/key.js";
 import type { ClientModel, ExampleValues, OperationContract, PageStrategy, TargetSymbol, WireField } from "../client/model.js";
 import { childAccessor, namespaceOf, type MemberTarget } from "../client/names/collisions.js";
 import { rawMethodIds, rawPagerIds, rawPathParamNames, resourceClassNames, type RawPagers, type ResourceClassNames } from "../client/names/legacy.js";
 import { flatIdent } from "../client/names/solve.js";
-import { legacyResources } from "../client/plan.js";
 import { resourceNodes } from "../client/resources.js";
 import type { TargetId } from "../client/targets/registry.js";
 import type {
@@ -111,11 +115,11 @@ export function adapterRawPagers(model: ClientModel, target: MemberTarget): Read
  * uniqueParamNames on a raw method: the path parameter names in declared order. TypeScript's equal the contract's;
  * Python's raw methods keep the identifier of the wire name where the semantic method snake-cases it.
  */
-export function adapterRawPathParams(graph: ApiGraph, key: OperationKey, target: MemberTarget): readonly { wire: string; name: string }[] {
+export function adapterRawPathParams(graph: ApiGraph, key: OperationKey, target: MemberTarget, sanitize = true): readonly { wire: string; name: string }[] {
   const node = graph.operations.get(key);
   if (!node) throw new Error(`adapter: the graph has no operation ${key}`);
   const wires = declaredPathWires(node);
-  const names = rawPathParamNames(wires, target);
+  const names = rawPathParamNames(wires, target, sanitize);
   return wires.map((wire, at) => ({ wire, name: names[at]! }));
 }
 
@@ -291,10 +295,18 @@ function bodyFacts(node: OperationNode, index: GraphIndex): { present: boolean; 
   };
 }
 
-/** pythonSemanticInputs, read off the contract: names from the model, path parameters in declared order. */
-function pythonInputs(contract: OperationContract, node: OperationNode, index: GraphIndex): PythonSemanticInputPlan {
+/**
+ * pythonSemanticInputs, read off the contract: names from the model, path parameters in declared order.
+ * Unsanitized ids keep the path parameters' wire names, as the raw methods do.
+ */
+function pythonInputs(contract: OperationContract, node: OperationNode, index: GraphIndex, sanitize: boolean): PythonSemanticInputPlan {
   const byId = new Map(contract.fields.map((field) => [field.id, field] as const));
-  const path = declaredPathWires(node).map((wire) => pythonField(byId.get(`path:${wire}`)!));
+  const wires = declaredPathWires(node);
+  const rawPath = sanitize ? undefined : rawPathParamNames(wires, "python", false);
+  const path = wires.map((wire, at) => {
+    const field = pythonField(byId.get(`path:${wire}`)!);
+    return rawPath ? Object.freeze({ ...field, name: rawPath[at]! }) : field;
+  });
   const inLocation = (location: WireField["in"]): readonly PythonSemanticFieldPlan[] => Object.freeze(contract.fields
     .filter((field) => field.in === location && !(location === "header" && field.wire.toLowerCase() === IDEMPOTENCY_HEADER))
     .map(pythonField));
@@ -341,10 +353,10 @@ function classOf(classes: ReadonlyMap<string, ResourceClassNames>, name: string,
  * only the legacy Python SDK reads of a request body (whether it may be null,
  * whether extra keys are allowed) and the declared order of path parameters.
  */
-export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph): SurfacePlan {
+export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph, sanitize = true): SurfacePlan {
   const index = indexGraph(graph);
-  const tsIds = rawMethodIds(model, "ts");
-  const pyIds = rawMethodIds(model, "python");
+  const tsIds = rawMethodIds(model, "ts", sanitize);
+  const pyIds = rawMethodIds(model, "python", sanitize);
   const keys = [...model.operations.keys()];
   const tsResources = [...new Set(keys.map((key) => adapterMember(model, key, "ts").namespace))];
   const pyResources = [...new Set(keys.map((key) => adapterMember(model, key, "python").namespace))];
@@ -394,7 +406,7 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph): Surface
           method: py.method,
           resourceClass: classOf(pyClasses, py.namespace, "sync"),
           asyncResourceClass: classOf(pyClasses, py.namespace, "async"),
-          inputs: pythonInputs(contract, node, index),
+          inputs: pythonInputs(contract, node, index, sanitize),
         }),
       }),
       cli: Object.freeze({ resource: cli.path[0] ?? "", command: cli.name }),
@@ -416,4 +428,144 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph): Surface
 function legacyResourceNames(graph: ApiGraph): Map<OperationKey, string> {
   const names = legacyResources(graph);
   return new Map([...graph.operations.values()].map((node, position) => [node.key, names[position]!] as const));
+}
+
+/* ------------------------------------------------------------------------
+ * One generation's names: planned once, looked up by legacy operation.
+ * --------------------------------------------------------------------- */
+
+/** The generation settings that reach the planner (GenerateOptions' naming, lock, identity and MCP fields), and the id spelling. */
+export interface LegacyNamesOptions extends GenerationSettings {
+  readonly sanitizeIds?: boolean;
+  readonly lockfile?: LockfileV1;
+}
+
+/** The model of one legacy view and every lookup table the legacy emitters read, keyed by the graph's OperationKey. */
+export interface LegacyNames {
+  readonly model: ClientModel;
+  readonly graph: ApiGraph;
+  readonly sanitize: boolean;
+  readonly surface: SurfacePlan;
+  /** The raw client method per operation (methodIds). */
+  readonly raw: Readonly<Record<MemberTarget, ReadonlyMap<OperationKey, string>>>;
+  /** The raw pagers of every paged operation (pagerMethodId). */
+  readonly pagers: Readonly<Record<MemberTarget, ReadonlyMap<OperationKey, RawPagers>>>;
+  /** Component schema name to its type name (schemaAliases, pySchemaAliases). */
+  readonly types: Readonly<Record<MemberTarget, ReadonlyMap<string, string>>>;
+  readonly keys: ReadonlyMap<Operation, OperationKey>;
+  readonly routes: ReadonlyMap<string, OperationKey>;
+  readonly rows: ReadonlyMap<OperationKey, SurfaceOperationPlan>;
+}
+
+function routeText(op: Pick<Operation, "method" | "path" | "id">): string {
+  return `${op.method.toUpperCase()} ${op.path} ${op.id}`;
+}
+
+/** Each legacy operation's graph key: the one toLegacyIr stamped on it, else the key graphFromLegacyIr gives it. */
+function legacyKeys(api: ApiIR): Map<Operation, OperationKey> {
+  const ops = api.resources.flatMap((resource) => resource.operations);
+  const fallback = surfaceOperationKeys(ops.map((op) => ({ method: op.method.toUpperCase(), path: op.path, operationId: op.id })));
+  return new Map(ops.map((op, at) => [op, legacyOperationKey(op) ?? (fallback[at] as OperationKey)] as const));
+}
+
+/** The lookup tables of a model already planned for `api`. */
+export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, sanitize = true): LegacyNames {
+  const keys = legacyKeys(api);
+  const surface = adapterSurfacePlan(model, graph, sanitize);
+  const raw = { ts: rawMethodIds(model, "ts", sanitize), python: rawMethodIds(model, "python", sanitize) };
+  const typeNames = (target: MemberTarget): Map<string, string> => {
+    const out = new Map<string, string>();
+    for (const name of Object.keys(api.schemas)) {
+      const found = model.types.get(componentTypeId(name))?.names[target]?.name;
+      if (found) out.set(name, found);
+    }
+    return out;
+  };
+  return {
+    model,
+    graph,
+    sanitize,
+    surface,
+    raw,
+    pagers: { ts: rawPagerIds(model, "ts", raw.ts), python: rawPagerIds(model, "python", raw.python) },
+    types: { ts: typeNames("ts"), python: typeNames("python") },
+    keys,
+    routes: new Map([...keys].map(([op, key]) => [routeText(op), key] as const)),
+    rows: new Map([...model.operations.keys()].map((key, at) => [key, surface.operations[at]!] as const)),
+  };
+}
+
+/**
+ * Plan the kit a legacy view generates, once: the graph behind the view (graphFromLegacyIr for an IR built by
+ * hand), the config from the generation options, and a format 1 lock's pins migrated in memory (nothing is written).
+ */
+export function legacyNames(api: ApiIR, options: LegacyNamesOptions = {}): LegacyNames {
+  const graph = graphOfView(api);
+  const config = generationClientConfig(options);
+  const lock = options.lockfile ? migrateLockV1(options.lockfile, graph, config).lock : undefined;
+  return legacyNamesOf(api, graph, planClient(graph, config, lock), options.sanitizeIds !== false);
+}
+
+/** The graph key of a legacy operation of the view `names` was planned for. */
+export function legacyKeyOf(names: LegacyNames, op: Operation): OperationKey {
+  const key = names.keys.get(op) ?? legacyOperationKey(op) ?? names.routes.get(routeText(op));
+  if (!key) throw new Error(`adapter: ${op.method.toUpperCase()} ${op.path} is not an operation of the planned view`);
+  return key;
+}
+
+/** The TypeScript or Python namespace and method (resourceAliasMaps, surfaceNs). */
+export function legacyMember(names: LegacyNames, op: Operation, target: MemberTarget): AdapterMember {
+  return adapterMember(names.model, legacyKeyOf(names, op), target);
+}
+
+/** The raw client method (methodId). */
+export function legacyRawId(names: LegacyNames, op: Operation, target: MemberTarget): string {
+  const found = names.raw[target].get(legacyKeyOf(names, op));
+  if (found === undefined) throw new Error(`adapter: ${op.method.toUpperCase()} ${op.path} has no raw ${target} method`);
+  return found;
+}
+
+/** The raw pagers (pagerMethodId); absent for an operation the SDKs do not page. */
+export function legacyRawPager(names: LegacyNames, op: Operation, target: MemberTarget): RawPagers | undefined {
+  return names.pagers[target].get(legacyKeyOf(names, op));
+}
+
+/** isPageable. */
+export function legacyPageable(names: LegacyNames, op: Operation): boolean {
+  return adapterPageable(names.model, legacyKeyOf(names, op));
+}
+
+/** The operation's SurfacePlan row. */
+export function legacyRow(names: LegacyNames, op: Operation): SurfaceOperationPlan {
+  const row = names.rows.get(legacyKeyOf(names, op));
+  if (!row) throw new Error(`adapter: ${op.method.toUpperCase()} ${op.path} has no surface plan row`);
+  return row;
+}
+
+/** The raw methods' path parameter names in declared order (uniqueParamNames). */
+export function legacyPathParams(names: LegacyNames, op: Operation, target: MemberTarget): string[] {
+  return adapterRawPathParams(names.graph, legacyKeyOf(names, op), target, names.sanitize).map((param) => param.name);
+}
+
+/** The namespace pager (nsPagerName under the namespace's collision step). */
+export function legacyPager(names: LegacyNames, op: Operation, target: TargetId): string | undefined {
+  return adapterNamespacePager(names.model, legacyKeyOf(names, op), target);
+}
+
+/**
+ * The chain the client reaches a flat namespace through, as the SDK emitters write it: `[ns]` when nothing
+ * nests, else the client's attribute for the root namespace and one accessor per level below it.
+ */
+export function legacyChain(surface: SurfacePlan, ns: string, target: MemberTarget): string[] {
+  const rows = surface.namespaces;
+  if (!rows?.length) return [ns];
+  const side = (row: SurfaceNamespacePlan): { resource: string; accessor: string } => (target === "ts" ? row.ts : row.py);
+  const node = rows.find((row) => side(row).resource === ns);
+  if (!node) return [ns];
+  const byPath = new Map(rows.map((row) => [row.path.join("\0"), row] as const));
+  return node.path.map((_segment, at) => {
+    const row = byPath.get(node.path.slice(0, at + 1).join("\0"));
+    if (!row) return ns;
+    return at === 0 ? side(row).resource : side(row).accessor;
+  });
 }
