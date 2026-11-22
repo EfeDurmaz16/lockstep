@@ -7,13 +7,11 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
-import { graphqlGraphOf } from "../graph/from-legacy.js";
-import { legacyApi, toLegacyIr } from "../graph/legacy.js";
+import { legacyApi } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import type { Digest } from "../source/document.js";
-import { loadApi } from "../source/load.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR, WebhookSignature } from "../ir.js";
 import type { McpServerConfig } from "../mcp-server.js";
@@ -74,11 +72,13 @@ export function parseApiSource(
   // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
   const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
   try {
-    // GraphQL SDL enters the graph through parseGraphql and graphFromLegacyIr (design-pr3 G4.2), so every
-    // view the commands hold has a graph behind it.
-    return isGraphqlSource(path) || sniff.format === "graphql-sdl"
-      ? toLegacyIr(graphqlGraphOf(loadApi(path, { text }), options?.graphqlName ? { graphqlName: options.graphqlName } : {}))
-      : legacyApi(path, { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, mode: legacyViewMode(), ...remoteRefOptions() });
+    // One reader for both dialects, so every view the commands hold has a graph behind it. GraphQL SDL enters
+    // the graph through parseGraphql and graphFromLegacyIr (design-pr3 G4.2) and keeps its by-reference
+    // view; OpenAPI and Swagger 2 get the view the modes table picks.
+    const graphql = isGraphqlSource(path) || sniff.format === "graphql-sdl";
+    return legacyApi(path, graphql
+      ? { text, ...(options?.graphqlName ? { graphqlName: options.graphqlName } : {}) }
+      : { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, mode: legacyViewMode(), ...remoteRefOptions() });
   } catch (error) {
     // A fetched body of no known format: never echo it (it may be an internal page).
     if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);

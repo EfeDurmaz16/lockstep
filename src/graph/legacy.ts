@@ -239,8 +239,8 @@ export interface LegacyApiOptions extends LoadOptions, LowerOptions {
  */
 export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
   const doc = loadApi(input, options);
-  if (doc.dialect === "graphql") return toLegacyIr(graphOfDocument(doc, options), { ...(options.mode ? { mode: options.mode } : {}) });
-  return toLegacyIr(graphOfDocument(doc, options), { doc, ...(options.mode ? { mode: options.mode } : {}) });
+  // An SDL view keeps no document: the loss pass and the projections read raw OpenAPI nodes, and SDL has none.
+  return toLegacyIr(graphOfDocument(doc, options), { ...(doc.dialect === "graphql" ? {} : { doc }), ...(options.mode ? { mode: options.mode } : {}) });
 }
 
 /** A model resource chain as one legacy resource name: ["terminal", "readers"] is "terminal_readers". */

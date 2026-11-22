@@ -15,18 +15,15 @@ import { join, resolve } from "node:path";
 import { readLockstepActionPin } from "../ci-workflow.js";
 import { clientConfigOf, type ClientConfig } from "../client/plan.js";
 import { generatorIdentity, type GeneratorIdentity } from "../generator-identity.js";
-import { graphFromLegacyIr } from "../graph/from-legacy.js";
 import { CanonicalHasher } from "../graph/hash.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph } from "../graph/types.js";
-import { parseGraphql } from "../graphql.js";
 import { migrateLockV1, readLockFile, type LockV2 } from "../lock/v2.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import { resolveProject, type ProjectConfig } from "../project.js";
 import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
 import { contentDigest, parseSpecText, sniffDialect, type Digest } from "../source/document.js";
 import { asString, isRecord } from "../source/json.js";
-import { loadApi } from "../source/load.js";
 import { parseYaml } from "../source/yaml.js";
 import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
 import { readRelease, type ReleaseState } from "./release.js";
@@ -100,19 +97,16 @@ function specVersionOf(input: string, text: string): string {
 }
 
 /**
- * The graph of a spec text: openApi for OpenAPI and Swagger, parseGraphql through graphFromLegacyIr for SDL (cut C3).
+ * The graph of a spec text, through openApi for both dialects (SDL enters through graphqlGraphOf, cut C3).
  * The project's `hints: off` reaches the lowerer, so a unit's contract digest is taken on the graph generation reads.
  */
 function graphOfText(input: string, text: string, project: ProjectConfig | undefined, graphqlName: string | undefined): ApiGraph {
-  if (sniffDialect(input, text) === "graphql") {
-    const doc = loadApi(input, { text });
-    return graphFromLegacyIr(parseGraphql(input, text, graphqlName ? { name: graphqlName } : undefined), { dialect: "graphql", digest: doc.digest, inputBytes: doc.inputBytes, files: doc.files });
-  }
   return openApi(input, {
     text,
     ...(project?.overlay ? { overlay: project.overlay } : {}),
     ...(project?.webhookSignature ? { webhookSignature: project.webhookSignature } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
+    ...(graphqlName ? { graphqlName } : {}),
   }).graph;
 }
 
