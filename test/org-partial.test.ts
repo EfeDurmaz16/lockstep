@@ -172,6 +172,24 @@ describe("org repo view over a partial clone", () => {
     }
   });
 
+  // github.com answers HEAD with content-encoding: gzip and no body. Decoding that empty body threw, so the
+  // dead-package-pointer input never stored a status and every replay missed it.
+  it("keeps a HEAD status whose answer says gzip and has no body, and replays it offline", async () => {
+    const pages = await serve({ steps: [{ match: { method: "HEAD", path: "/acme/old-sdk" }, respond: [{ status: 404, headers: { "content-encoding": "gzip", "content-type": "text/html; charset=utf-8" } }] }] });
+    const ctx = loopbackContext({}, { now: () => NOW });
+    try {
+      const store = memoryFactStore(() => NOW);
+      expect(await publicPageStatus(`${pages.url}/acme/old-sdk`, ctx, store)).toBe(404);
+      expect(store.snapshot().entries.map((entry) => entry.key)).toEqual([{ kind: "http", url: `HEAD ${pages.url}/acme/old-sdk` }]);
+      const replay = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+      expect(await publicPageStatus(`${pages.url}/acme/old-sdk`, ctx, replay)).toBe(404);
+      expect(pages.exchanges()).toHaveLength(1);
+    } finally {
+      await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
   it("reads a plain folder as a checkout view, and never leaves it", async () => {
     const view = localRepoView(join(root, "srv"));
     expect(view.mode).toBe("checkout");
