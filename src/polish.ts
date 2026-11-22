@@ -10,9 +10,8 @@ import { operationUnitKeys } from "./client/units.js";
 import { indexGraph } from "./graph/index.js";
 import { graphOfView } from "./graph/legacy.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
-import type { GenerationInputs } from "./kit/inputs.js";
+import { viewInputs, type GenerationInputs } from "./kit/inputs.js";
 import { legacyKeys } from "./legacy-emit/adapter.js";
-import { generationInputsOf } from "./legacy-emit/plan.js";
 
 export const POLISH_VERSION = "1";
 export const POLISH_MODEL_ID = "lockstep-operator";
@@ -313,15 +312,15 @@ function kitWith(api: ApiIR, inputs: GenerationInputs, lock: LockV2): Record<str
 
 /**
  * Accepts the proposals that pass the checks onto the lock generation writes. `inputs` are the generation's
- * (resolveInputs for the polish command); without them the legacy defaults of generateSurfaces, with `lockfile`
- * as the kit's lock.
+ * (resolveInputs for the polish command); without them the inputs of an in-memory regeneration (viewInputs,
+ * the product defaults), with `lockfile` as the kit's lock.
  */
 export function applyPolish(
   api: ApiIR,
   proposals: unknown[],
   options?: { lockfile?: LockV2 | LockfileV1; vendorPhrases?: string[]; inputs?: GenerationInputs },
 ): PolishResult {
-  const inputs = options?.inputs ?? generationInputsOf(api, options?.lockfile ? { lockfile: options.lockfile } : {});
+  const inputs = options?.inputs ?? viewInputs({}, { lock: options?.lockfile, graph: () => graphOfView(api) });
   const keys = unitKeysOf(api);
   const rejections: PolishRejection[] = [];
   const accepted: Array<PolishProposal & { unit: string }> = [];

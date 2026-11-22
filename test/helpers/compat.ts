@@ -9,20 +9,64 @@ import type { ApiIR, WebhookSignature } from "../../src/ir.js";
 import type { SpecOverlay } from "../../src/overlay.js";
 import { sniffDialect } from "../../src/source/document.js";
 import { legacyNames } from "../../src/legacy-emit/adapter.js";
-import { generationInputsOf, type GenerateOptions, type GenerateResult, type SurfacePlan } from "../../src/legacy-emit/plan.js";
+import { declaredRegistries, kitSourceName, type GenerateOptions, type GenerateResult, type SurfacePlan } from "../../src/legacy-emit/plan.js";
+import { versionOf } from "../../src/client/identity.js";
+import { generationClientConfig } from "../../src/client/plan.js";
+import { generatorIdentity } from "../../src/generator-identity.js";
+import { readHeldLock, type GenerationInputs } from "../../src/kit/inputs.js";
+import { resolveStyle } from "../../src/kit/options.js";
+import { parseChangelog, RELEASE_SCHEMA } from "../../src/kit/release.js";
+import { DEFAULT_PYTHON_FLOOR } from "../../src/python-floor.js";
+import { contentDigest } from "../../src/source/document.js";
 import type { NamingOverlay } from "../../src/client/names/overlay.js";
 import { generateKit, kitFiles } from "../../src/kit/generate.js";
 
 export type { GenerateOptions, GenerateResult } from "../../src/legacy-emit/plan.js";
 
 /**
+ * The compat inputs: GenerateOptions as generation inputs with no file read, under the planner defaults every
+ * kit shipped before the client model (flat names unless `naming.names` sets a nesting, owner hints off).
+ * Test only, and an explicit opt-in: no product path generates with these. `lockstep generate` resolves its
+ * inputs with resolveInputs (src/kit/inputs.ts), whose defaults are nested names and owner hints read;
+ * test/kit-nested.test.ts and test/kit-generate.test.ts cover that path. The lock rules are readHeldLock's.
+ */
+export function compatInputsOf(api: ApiIR, options: GenerateOptions = {}, graph = graphOfView(api)): GenerationInputs {
+  const { client, lock } = readHeldLock(generationClientConfig(options), options.lockfile, () => graph);
+  const text = options.specText ?? "";
+  const history = options.changelogHistory ?? options.changelog;
+  const parsed = history?.trim() ? parseChangelog(history) : { entries: [] };
+  const errors = options.naming?.errors;
+  return {
+    spec: { input: kitSourceName(api), text, digest: contentDigest(text) },
+    ...(options.previous ? { previousSpec: { input: "previous", text: options.previous.specText ?? "", ...(options.previous.version ? { version: options.previous.version } : {}) } } : {}),
+    project: undefined,
+    client,
+    lock,
+    lockNotes: [],
+    release: { schema: RELEASE_SCHEMA, version: versionOf(api.version, options.publish?.version), ...parsed },
+    pins: options.lockstepAction ? { lockstepAction: options.lockstepAction } : {},
+    options: {
+      sanitizeIds: options.sanitizeIds !== false,
+      pythonFloor: options.pythonFloor ?? DEFAULT_PYTHON_FLOOR,
+      pythonLie: Boolean(options.pythonLie),
+      style: resolveStyle(options.style),
+      ...(options.mcpServer ? { mcpServer: options.mcpServer } : {}),
+      registries: declaredRegistries(options),
+      strict: false,
+      writeProjectFile: true,
+      ...(errors && Object.keys(errors).length ? { errorNames: { ...errors } } : {}),
+    },
+    generator: generatorIdentity(options.lockstepAction),
+  };
+}
+
+/**
  * v1's generateSurfaces over generateKit (design-pr3 3.16, M2.5): the graph behind the view (a hand-built IR is
- * up-converted), the options as generation inputs with the compat defaults (flat names unless `naming.names`
- * sets a nesting, owner hints off), and the kit back in memory. Nothing is read or written.
+ * up-converted), the compat inputs (compatInputsOf), and the kit back in memory. Nothing is read or written.
  */
 export function generateSurfaces(api: ApiIR, options: GenerateOptions = {}): GenerateResult {
   const graph = graphOfView(api);
-  const kit = generateKit(graph, generationInputsOf(api, options, graph), {
+  const kit = generateKit(graph, compatInputsOf(api, options, graph), {
     view: api,
     ...(options.previous ? { previous: options.previous.api } : {}),
   });

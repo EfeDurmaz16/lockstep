@@ -1,24 +1,18 @@
 import { type ApiIR, type Operation, type OperationKind, type Resource } from "../ir.js";
 import type { ExampleHints } from "../example-synth.js";
-import { generatorIdentity } from "../generator-identity.js";
 import { graphOfView } from "../graph/legacy.js";
 import { kitIdentity, versionOf } from "../client/identity.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import type { PublishConfig } from "../project.js";
-import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
 import type { NamingOverlay } from "../client/names/overlay.js";
-import { lockedClientConfig, migrateLockV1, type LockV2 } from "../lock/v2.js";
+import type { LockV2 } from "../lock/v2.js";
 import type { LockfileV1 } from "../lock/v1-types.js";
-import { contentDigest } from "../source/document.js";
-import { resolveStyle, type McpMode, type GenerateStyle } from "../kit/options.js";
-import type { GenerationInputs } from "../kit/inputs.js";
-import { parseChangelog, RELEASE_SCHEMA } from "../kit/release.js";
+import type { McpMode, GenerateStyle } from "../kit/options.js";
 import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations } from "./shared.js";
 
 // Re-exported for the importers of their old home: the emitters import them from shared.ts, so plan.ts is no cycle's middle.
 export { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations };
 import type { PlannerSettings } from "../client/plan.js";
-import { generationClientConfig } from "../client/plan.js";
 import type { LedgerRow } from "../client/ledger.js";
 import { legacyNames, legacyNamesOfKit } from "./adapter.js";
 
@@ -165,42 +159,6 @@ export function kitVersion(api: ApiIR, override?: string): string {
   return versionOf(api.version, override);
 }
 
-
-/**
- * GenerateOptions as generation inputs, with no file read: what the legacy entry point's callers handed it, with
- * the compat defaults (flat names, owner hints off). For test/helpers/compat.ts generateSurfaces and polish's
- * prose diff only; every product caller resolves its inputs with resolveInputs (src/kit/inputs.ts).
- */
-export function generationInputsOf(api: ApiIR, options: GenerateOptions = {}, graph = graphOfView(api)): GenerationInputs {
-  const client = lockedClientConfig(generationClientConfig(options), options.lockfile);
-  const lock = options.lockfile?.format === 1 ? migrateLockV1(options.lockfile, graph, client).lock : options.lockfile;
-  const text = options.specText ?? "";
-  const history = options.changelogHistory ?? options.changelog;
-  const parsed = history?.trim() ? parseChangelog(history) : { entries: [] };
-  const errors = options.naming?.errors;
-  return {
-    spec: { input: kitSourceName(api), text, digest: contentDigest(text) },
-    ...(options.previous ? { previousSpec: { input: "previous", text: options.previous.specText ?? "", ...(options.previous.version ? { version: options.previous.version } : {}) } } : {}),
-    project: undefined,
-    client,
-    lock,
-    lockNotes: [],
-    release: { schema: RELEASE_SCHEMA, version: versionOf(api.version, options.publish?.version), ...parsed },
-    pins: options.lockstepAction ? { lockstepAction: options.lockstepAction } : {},
-    options: {
-      sanitizeIds: options.sanitizeIds !== false,
-      pythonFloor: options.pythonFloor ?? DEFAULT_PYTHON_FLOOR,
-      pythonLie: Boolean(options.pythonLie),
-      style: resolveStyle(options.style),
-      ...(options.mcpServer ? { mcpServer: options.mcpServer } : {}),
-      registries: declaredRegistries(options),
-      strict: false,
-      writeProjectFile: true,
-      ...(errors && Object.keys(errors).length ? { errorNames: { ...errors } } : {}),
-    },
-    generator: generatorIdentity(options.lockstepAction),
-  };
-}
 
 /**
  * The length of `JSON.stringify(value, null, 2)` without building the string, or a number above `limit`
