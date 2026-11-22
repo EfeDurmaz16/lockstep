@@ -77,7 +77,8 @@ function synthScalar(scalar: Scalar, name: string): JsonValue {
       let value = bounds?.minimum ?? (bounds?.exclusiveMinimum !== undefined ? bounds.exclusiveMinimum + 1 : 1);
       if (bounds?.maximum !== undefined && value > bounds.maximum) value = bounds.maximum;
       if (bounds?.exclusiveMaximum !== undefined && value >= bounds.exclusiveMaximum) value = bounds.exclusiveMaximum - 1;
-      if (scalar.kind === "integer") value = Math.ceil(value);
+      // A number written with an integer format (int32, int64) takes a whole value, as v1's synthesis did.
+      if (scalar.kind === "integer" || scalar.format === "int32" || scalar.format === "int64") value = Math.ceil(value);
       if (bounds?.multipleOf !== undefined && bounds.multipleOf > 0) value = Math.ceil(value / bounds.multipleOf) * bounds.multipleOf;
       return value;
     }

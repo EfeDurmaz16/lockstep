@@ -25,6 +25,9 @@ function str(extra: Partial<{ format: string; pattern: string; examples: unknown
 function int(minimum?: number): Use {
   return { scalar: { kind: "integer", format: "int32", ...(minimum !== undefined ? { constraints: { minimum } } : {}) }, nullable: false, origin: P };
 }
+function num(minimum: number, format?: string): Use {
+  return { scalar: { kind: "number", ...(format ? { format } : {}), constraints: { minimum } }, nullable: false, origin: P };
+}
 function field(wire: string, type: Use, required: boolean, extra: Partial<Field> = {}): Field {
   return { wire, type, required, access: "readWrite", pointer: P, ...extra };
 }
@@ -48,6 +51,7 @@ function graph(): ApiGraph {
       { method: "get", path: "/widgets/{widget_id}", operationId: "getWidget" },
       { method: "get", path: "/things/{id}", operationId: "getThing" },
       { method: "get", path: "/items", operationId: "listItems" },
+      { method: "get", path: "/scores", operationId: "listScores" },
     ],
   });
   const types = new Map<TypeId, TypeDecl>([
@@ -87,6 +91,10 @@ function graph(): ApiGraph {
         param("header", "Authorization", str(), true),
       ],
     }),
+    "GET /scores": (node) => ({
+      ...node,
+      params: [param("query", "rank", num(0.5, "int32"), true), param("query", "ratio", num(0.5), true)],
+    }),
   };
   const operations = new Map([...base.operations].map(([key, node]) => [key, edits[key]?.(node) ?? node] as const));
   return { ...base, types, operations, responses: { byId: new Map([[success.id, success]]) } };
@@ -125,6 +133,10 @@ describe("exampleValues", () => {
     expect(items.query).toEqual({ limit: 5, trace: EXAMPLE_UUID });
     expect(items.headers).toEqual({ "X-Api-Version": "2024-01" });
     expect(items.source).toBe("synth");
+  });
+
+  it("gives a number written with an integer format a whole value, and a plain number its bound", () => {
+    expect(values("GET /scores").query).toEqual({ rank: 1, ratio: 0.5 });
   });
 
   it("is deterministic and frozen", () => {
