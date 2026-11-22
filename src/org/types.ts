@@ -53,8 +53,41 @@ export interface ReleaseState {
   tag?: string;
   codeCommitsSince?: number;
   docOnlyCommitsSince?: number;
+  /** Date of the oldest code commit after the tag (release-lag shows it when it is 90 days old or more). Added by O3. */
+  oldestCodeCommitAt?: string;
   compareLink?: string;
   why: string;
+}
+
+/**
+ * What a package version names as its source repository, and what a reader who is not signed in gets there
+ * (dead-package-pointer). Filled by the inventory for the default version and the newest prerelease, only when
+ * the pointer names a GitHub repository other than the surface's own. Added by O3.
+ */
+export interface PackagePointer {
+  package: PackageRef;
+  version: string;
+  publishedAt?: string;
+  /** The repository URL as the registry states it. */
+  url: string;
+  /** "owner/name" read from url. */
+  repo: string;
+  /** HEAD <githubWeb>/<owner>/<name> with no credential. 0 when no answer. */
+  pageStatus: number;
+  /** git ls-remote found the repository. */
+  resolves: boolean;
+  registryLink: string;
+}
+
+/** A dependency of a cli or mcp surface, kept for surface-pins-old-sdk. Added by O3. */
+export interface SurfaceDependency {
+  system: PackageSystem;
+  name: string;
+  range: string;
+  /** The manifest path the range was read from. */
+  manifest: string;
+  /** Publish date of the range's lowest version, when the registry states it. */
+  pinnedPublishedAt?: string;
 }
 
 export interface OrgSurface {
@@ -79,6 +112,16 @@ export interface OrgSurface {
   manifests: Manifest[];
   registry?: RegistryFact;
   release?: ReleaseState;
+  /** Answer-key files that could not be read (never facts; written as "not compared"). Added by O3. */
+  manifestFailures?: Array<{ kind: string; path: string; error: string }>;
+  /** Package pointers to another GitHub repository (dead-package-pointer). Added by O3. */
+  pointers?: PackagePointer[];
+  /** Dependencies of a cli or mcp surface on another surface's package (surface-pins-old-sdk). Added by O3. */
+  dependencies?: SurfaceDependency[];
+  /** A release tool that owns the manifest version (release-please, semantic-release), with the file that says so. Added by O3. */
+  releaseManagedBy?: { tool: string; file: string };
+  /** https://api.<domain> origins the README names, for the probe's base URL. Added by O3. */
+  readmeApiOrigins?: string[];
 }
 
 export interface SpecRef {
@@ -89,6 +132,10 @@ export interface SpecRef {
   version?: string;
   operations?: number;
   sha256?: string;
+  /** servers[0].url (OpenAPI 3) or scheme, host and basePath (Swagger 2). Added by O3. */
+  baseUrl?: string;
+  /** GET paths with at most one path hole, at most 100, for the probe. Added by O3. */
+  getPaths?: string[];
 }
 
 export interface ApiFamily {
@@ -167,6 +214,8 @@ export interface OrgInventory {
   org: string;
   logins: string[];
   input: OrgInput;
+  /** How each login was found (the report header shows it). Added by O3. */
+  via?: Array<{ login: string; how: string; url?: string }>;
   scannedAt: string;
   apis: ApiFamily[];
   /** Repos looked at and left out, with the reason. A repo that was not looked at because of the budget is here too. */
@@ -189,12 +238,17 @@ export interface ProbeRoute {
   path: string;
   calledBy: string[];
   source: "spec" | "manifest" | "docs" | "sdk-read";
+  /** Where the route is written down (an answer-key line, a spec, a docs page), for the fact's second link. Added by O3. */
+  listedAt?: string;
 }
 
 export interface ProbeObservation {
   operationKey: string;
   url: string;
   status: number;
+  /** Copied from the route. Added by O3. */
+  calledBy?: string[];
+  listedAt?: string;
   outcome: "public" | "auth-required" | "not-found" | "deprecated" | "error" | "other";
   signal?: "deprecation-header" | "sunset-header" | "link-rel" | "body-text";
   text?: string;

@@ -56,7 +56,8 @@
     "docs/security.md",
     "docs/limitations.md",
     "docs/change-impact.md",
-    "docs/github.md"
+    "docs/github.md",
+    "docs/org.md"
   ],
   "scripts": {
     "lockstep": "node dist/src/cli.js",
@@ -64,6 +65,8 @@
     "prepublishOnly": "node scripts/release-guard.mjs",
     "product:sync": "pnpm build && node scripts/product-sync.mjs",
     "release:dry-run": "pnpm build && node scripts/release.mjs",
+    "release:pack": "node release/pack.mjs",
+    "release:image": "node release/image.mjs",
     "build": "tsc -p tsconfig.build.json",
     "build:bench": "tsc -p tsconfig.bench.json",
     "bench": "node dist/bench/cli.js",
