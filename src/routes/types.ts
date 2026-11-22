@@ -9,9 +9,6 @@ import type { HttpVerb } from "../match/route.js";
 
 export { HTTP_VERBS, type HttpVerb } from "../match/route.js";
 
-/** Kept as a name for routes/fleet.ts, which imports it. The type is src/lang.ts's LanguageId. */
-export type RouteLanguage = LanguageId;
-
 /** How a parameter name list was read. Ordered from strongest to weakest. */
 export type ParamEvidence =
   /** Keys of an object, dict or map literal passed at the call. */

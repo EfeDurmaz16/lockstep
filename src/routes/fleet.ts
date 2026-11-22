@@ -6,7 +6,8 @@
 import type { DocsExtraction } from "./docs.js";
 import { paramKey, pathShape } from "../match/route.js";
 import type { ReleaseInfo } from "./registry.js";
-import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction, RouteLanguage } from "./types.js";
+import type { LanguageId } from "../lang.js";
+import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction } from "./types.js";
 
 export interface Evidence {
   surface: string;
@@ -32,7 +33,7 @@ export interface Surface {
   kind: "sdk" | "docs" | "spec";
   label: string;
   source: string;
-  languages: RouteLanguage[];
+  languages: LanguageId[];
   operations: number;
   /** Prefix shared by this surface's routes that was removed before comparing, for example /v1. */
   basePath?: string;
@@ -135,7 +136,7 @@ export interface SurfaceInput {
   kind: "sdk" | "docs" | "spec";
   label: string;
   source: string;
-  languages?: RouteLanguage[];
+  languages?: LanguageId[];
   routes: SurfaceRoute[];
   package?: PackageIdentity;
   release?: ReleaseInfo;
