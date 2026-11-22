@@ -9,7 +9,7 @@ import { replaceInFile } from "../../core/mutation.js";
 import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, hasCli, jsonError, runCli, stripAnsi, ttyRunner } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, hasCli, jsonArgs, jsonError, rejectsOption, runCli, runWithOptional, shellStatus, stripAnsi, ttyRunner, type CliRun } from "./support.js";
 
 const REQUEST_ID = "req_bench_err2";
 
@@ -113,7 +113,10 @@ export const err1 = defineCriterion({
   area: "cli",
   // v2 (F1): an API error that exits 0 fails the row whatever else holds. v1 counted it as one wrong
   // code of five, so a CLI reporting a 500 as success stayed partial.
-  version: 2,
+  // v3: the matrix runs without --json (a success must not hinge on the JSON flag's spelling), the 500
+  // case drops --max-retries when the CLI has no such flag, and a death by signal n counts as the
+  // 128 + n a shell reports for it (the rule is what a script sees in $?).
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -128,33 +131,34 @@ export const err1 = defineCriterion({
     const get = ctx.role("get")!;
     const binding = cliBindingFor(ctx.subject, get.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${get.opKey}`);
-    const argv = [...argvFor(binding, get.args), "--json"];
+    const argv = argvFor(binding, get.args);
     const at = (respond: Respond[]) => ({ script: { steps: [{ match: get.match, respond }] } });
     const evidence: EvidenceRef[] = [];
     const wrong: string[] = [];
     const table = await runCli(ctx, ["help", "exit-codes"]);
     const documented = table.exit === 0 && /\b0\b/.test(table.stdout) && /\b1\b/.test(table.stdout) && /\b2\b/.test(table.stdout);
     evidence.push({ kind: "exit", summary: `help exit-codes: exit ${table.exit}, lists 0, 1 and 2 ${documented}` });
-    const matrix: Array<[string, string[], Parameters<typeof runCli>[2], (exit: number | null) => boolean, string]> = [
-      ["success", argv, at([get.ok()]), (exit) => exit === 0, "0"],
-      ["unknown flag", [...argv, "--bench-bogus"], at([get.ok()]), (exit) => exit === 2, "2"],
-      ["missing id", [...binding.argv, "--json"], at([get.ok()]), (exit) => exit === 2, "2"],
-      ["404", argv, at([get.error(404)]), (exit) => exit === 1, "1"],
-      ["500", [...argv, "--max-retries", "0"], at([get.error(500)]), (exit) => exit === 1, "1"],
+    const matrix: Array<[string, string[], Parameters<typeof runCli>[2], (exit: number | null) => boolean, string, string[]]> = [
+      ["success", argv, at([get.ok()]), (exit) => exit === 0, "0", []],
+      ["unknown flag", [...argv, "--bench-bogus"], at([get.ok()]), (exit) => exit === 2, "2", []],
+      ["missing id", [...binding.argv], at([get.ok()]), (exit) => exit === 2, "2", []],
+      ["404", argv, at([get.error(404)]), (exit) => exit === 1, "1", []],
+      ["500", argv, at([get.error(500)]), (exit) => exit === 1, "1", ["--max-retries", "0"]],
     ];
     const create = ctx.role("create");
     const createBinding = create ? cliBindingFor(ctx.subject, create.opKey) : undefined;
-    if (createBinding?.bodyFlag) matrix.push(["bad JSON body", [...createBinding.argv, ...createBinding.positionals.map(() => "id_1"), createBinding.bodyFlag, "{not json", "--json"], {}, (exit) => exit === 2, "2"]);
-    for (const [name, args, options, ok, want] of matrix) {
-      const run = await runCli(ctx, args, options);
+    if (createBinding?.bodyFlag) matrix.push(["bad JSON body", [...createBinding.argv, ...createBinding.positionals.map(() => "id_1"), createBinding.bodyFlag, "{not json"], {}, (exit) => exit === 2, "2", []]);
+    for (const [name, args, options, ok, want, optional] of matrix) {
+      const run = await runWithOptional(ctx, args, optional, options);
       evidence.push({ kind: "exit", summary: `${name}: exit ${run.exit} (want ${want})` });
       if (!ok(run.exit)) wrong.push(`${name} exits ${run.exit}, not ${want}`);
     }
     const hang = { steps: [{ match: get.match, fault: { kind: "hang" as const, ms: 5_000 }, faultOn: [0, 1, 2], respond: [get.ok()] }] };
     for (const [signal, want] of [["SIGINT", 130], ["SIGTERM", 143]] as const) {
       const run = await runCli(ctx, argv, { script: hang, signal: { name: signal, afterMs: 600 }, timeoutMs: 15_000 });
-      evidence.push({ kind: "exit", summary: `${signal}: exit ${run.exit ?? run.signal} (want ${want})` });
-      if (run.exit !== want) wrong.push(`${signal} exits ${run.exit ?? run.signal}, not ${want}`);
+      const status = shellStatus(run);
+      evidence.push({ kind: "exit", summary: `${signal}: ${run.exit !== null ? `exit ${run.exit}` : `killed by ${run.signal}`}, shell status ${status} (want ${want})` });
+      if (status !== want) wrong.push(`${signal} gives status ${status ?? run.signal}, not ${want}`);
     }
     if (!documented) wrong.push("no help exit-codes table");
     const usageWrong = wrong.filter((line) => / not 2$/.test(line)).length;
@@ -184,10 +188,12 @@ export const err1 = defineCriterion({
   ],
 });
 
+// v2: the failures run in the command's own JSON form (jsonArgs: --json, or --json <fields>), and
+// --max-retries 0 is dropped when the CLI has no such flag, so each case measures its failure.
 export const err3 = defineCriterion({
   id: "cli/ERR-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -202,7 +208,9 @@ export const err3 = defineCriterion({
     const get = ctx.role("get")!;
     const binding = cliBindingFor(ctx.subject, get.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${get.opKey}`);
-    const argv = [...argvFor(binding, get.args), "--json", "--max-retries", "0"];
+    const base = argvFor(binding, get.args);
+    const json = await jsonArgs(ctx, base, { steps: [{ match: get.match, respond: [get.ok()] }] });
+    const argv = [...base, ...json.args];
     const cases: Array<[string, Respond[] | undefined, Parameters<typeof runCli>[2]]> = [
       ["404", [get.error(404, { requestId: "req_bench_err3" })], {}],
       ["429", [get.error(429, { requestId: "req_bench_err3", retryAfterS: 9 })], {}],
@@ -213,7 +221,7 @@ export const err3 = defineCriterion({
     const problems: string[] = [];
     let anyJson = false;
     for (const [name, respond, options] of cases) {
-      const run = await runCli(ctx, argv, { ...(respond ? { script: { steps: [{ match: get.match, respond }] } } : {}), ...options });
+      const run = await runWithOptional(ctx, argv, ["--max-retries", "0"], { ...(respond ? { script: { steps: [{ match: get.match, respond }] } } : {}), ...options });
       const lines = run.stderr.trim().split("\n").filter(Boolean);
       const doc = jsonError(run.stderr);
       evidence.push({ kind: "text", summary: `${name}: stdout ${run.stdout.length} bytes, stderr ${JSON.stringify(run.stderr.slice(0, 160))}` });
@@ -248,10 +256,25 @@ export const err3 = defineCriterion({
   ],
 });
 
+/** What a debug log lacks of the rule's parts: request line, each attempt's status, timing, request id. */
+function debugGaps(text: string, method: string, statuses: number[], requestId: string): string[] {
+  const problems: string[] = [];
+  if (!new RegExp(`\\b${method}\\b`).test(text) || !/https?:\/\/|\s\/\S+/.test(text)) problems.push("no request line (method and URL)");
+  if (!statuses.length || !statuses.every((status) => new RegExp(`\\b${status}\\b`).test(text))) problems.push("not every attempt's status is shown");
+  if (!/\b\d+(\.\d+)?\s?(ms|µs|us|ns|s)\b/.test(text)) problems.push("no timing");
+  if (!text.includes(requestId)) problems.push("no request id");
+  return problems;
+}
+
+// v2: the rule accepts --debug and <PRODUCT>_DEBUG (=1 or =api); each is judged on its own output, so a
+// CLI with only the env var (gh: GH_DEBUG=api) is partial, not "missing parts" read off an unknown-flag
+// error. A missing --debug is read from the CLI's refusal, not exit 2. "Every attempt" means every
+// request the run made (a CLI that does not retry shows one); timing in any unit counts (gh prints
+// "took 854.7µs" for a fast local answer). No --json on the runs.
 export const err4 = defineCriterion({
   id: "cli/ERR-4",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -267,27 +290,48 @@ export const err4 = defineCriterion({
     const binding = cliBindingFor(ctx.subject, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
     const secret = "bench-canary-SECRET-err4";
+    const requestId = "req_bench_err4";
     const ok = role.ok();
-    const script = { steps: [{ match: role.match, respond: [role.error(503), { ...ok, headers: { ...(ok.headers ?? {}), "x-request-id": "req_bench_err4" } }] }] };
+    const script = () => ({ steps: [{ match: role.match, respond: [role.error(503, { requestId }), { ...ok, headers: { ...(ok.headers ?? {}), "x-request-id": requestId } }] }] });
+    const method = role.match.method ?? "GET";
+    const argv = argvFor(binding, role.args);
     const evidence: EvidenceRef[] = [];
-    const debug = await runCli(ctx, [...argvFor(binding, role.args), "--json", "--debug"], { script, credential: secret });
-    const text = debug.stderr;
-    evidence.push({ kind: "text", summary: `--debug on 503 then success: exit ${debug.exit}, stderr ${JSON.stringify(text.slice(0, 240))}` });
-    if (debug.exit === 2) return ctx.fail("the CLI has no --debug flag", evidence);
-    const path = role.match.method ?? "GET";
-    const problems: string[] = [];
-    if (!new RegExp(`\\b${path}\\b`).test(text) || !text.includes("http")) problems.push("no request line (method and URL)");
-    if (!/\b503\b/.test(text) || !/\b20\d\b/.test(text)) problems.push("not every attempt's status is shown");
-    if (!/\d+\s?ms\b/.test(text)) problems.push("no timing");
-    if (!text.includes("req_bench_err4")) problems.push("no request id");
-    if (text.includes(secret)) return ctx.fail("--debug prints the credential", evidence);
-    if (problems.length >= 3) return ctx.fail(`--debug output is missing parts: ${problems.join("; ")}`, evidence);
+    const statusesOf = (run: CliRun) => run.wire.map((exchange) => exchange.response?.status).filter((status): status is number => typeof status === "number");
+
+    const flagRun = await runCli(ctx, [...argv, "--debug"], { script: script(), credential: secret });
+    const hasFlag = !rejectsOption(flagRun, "--debug");
+    const flagGaps = hasFlag ? debugGaps(flagRun.stderr, method, statusesOf(flagRun), requestId) : [];
+    evidence.push({ kind: "text", summary: hasFlag ? `--debug on 503 then success: exit ${flagRun.exit}, ${flagRun.wire.length} requests, stderr ${JSON.stringify(flagRun.stderr.slice(0, 200))}` : "--debug: refused as an unknown flag" });
+
     const envHelp = await runCli(ctx, ["help", "environment"]);
     const debugName = envHelp.exit === 0 ? /\b[A-Z][A-Z0-9_]*_DEBUG\b/.exec(envHelp.stdout)?.[0] : undefined;
-    const debugEnv = debugName ? (await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, env: { [debugName]: "1" } })).stderr : "";
+    let envRun: CliRun | undefined;
+    let envGaps: string[] = [];
+    let envValue = "";
+    if (debugName) {
+      for (const value of ["1", "api"]) {
+        const run = await runCli(ctx, argv, { script: script(), credential: secret, env: { [debugName]: value } });
+        const gaps = debugGaps(run.stderr, method, statusesOf(run), requestId);
+        if (!envRun || gaps.length < envGaps.length) {
+          envRun = run;
+          envGaps = gaps;
+          envValue = value;
+        }
+        if (!gaps.length) break;
+      }
+      evidence.push({ kind: "text", summary: `${debugName}=${envValue} on 503 then success: ${envRun!.wire.length} requests, stderr ${JSON.stringify(envRun!.stderr.slice(0, 200))}` });
+    }
+    if ([flagRun, envRun].some((run) => run && `${run.stdout}${run.stderr}`.includes(secret))) return ctx.fail("debug output prints the credential", evidence);
+    const flagWorks = hasFlag && flagGaps.length < 3;
+    const envWorks = Boolean(envRun) && envGaps.length < 3 && envRun!.stderr.trim().length > 0;
+    if (!flagWorks && !envWorks) return ctx.fail(`neither --debug nor a documented <PRODUCT>_DEBUG logs the request: ${(hasFlag ? flagGaps : envGaps).join("; ") || (debugName ? `${debugName} prints nothing` : "no --debug flag and no _DEBUG variable")}`, evidence);
+    const problems: string[] = [];
+    if (!hasFlag) problems.push("there is no --debug flag");
+    else problems.push(...flagGaps.map((gap) => `--debug: ${gap}`));
     if (!debugName) problems.push("no <PRODUCT>_DEBUG env var is documented");
-    else if (!debugEnv.trim()) problems.push(`${debugName}=1 turns nothing on`);
-    if (problems.length) return ctx.partial(`--debug logs and redacts, but ${problems.join("; ")}`, evidence);
+    else if (!envWorks) problems.push(`${debugName} does not log the request`);
+    else problems.push(...envGaps.map((gap) => `${debugName}=${envValue}: ${gap}`));
+    if (problems.length) return ctx.partial(`debug output logs and redacts, but ${problems.join("; ")}`, evidence);
     return ctx.pass("--debug and <PRODUCT>_DEBUG print the request line, each attempt's status, timing and the request id, with the credential redacted", evidence);
   },
   redFixtures: [

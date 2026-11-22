@@ -1,0 +1,76 @@
+# Red-fixture spec for mcp/L1: an export that the API accepts with 202 and finishes later (the job
+# is read back by id), plus a list and a get so the kit has its read roles.
+openapi: 3.0.3
+info:
+  title: Exportly
+  version: "2026-11"
+servers:
+  - url: https://api.exportly.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Export:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [pending, running, succeeded, failed] }
+        url: { type: string, nullable: true }
+    ExportRequest:
+      type: object
+      required: [format]
+      properties:
+        format: { type: string, enum: [csv, json] }
+    ExportList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Export" }
+        next_cursor: { type: string, nullable: true }
+paths:
+  /exports:
+    get:
+      operationId: listExports
+      summary: List exports
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportList" }
+    post:
+      operationId: createExport
+      summary: Start an export
+      description: Starts an export job. The job runs for minutes; read it back by id until its status is succeeded.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportRequest" }
+      responses:
+        "202":
+          description: accepted; the job runs in the background
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }
+  /exports/{id}:
+    get:
+      operationId: getExport
+      summary: Get an export job
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Export" }

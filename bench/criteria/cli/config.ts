@@ -12,7 +12,7 @@ import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, netHook, productWord, runCli } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, netHook, productNames, rejectsOption, runCli } from "./support.js";
 
 const readRole = (ctx: ApplyContext) => ctx.role("get") ?? ctx.role("list");
 
@@ -24,8 +24,17 @@ function needsRead(ctx: ApplyContext): true | { na: string } {
 function read(ctx: RunContext, extra: string[] = [], options: Parameters<typeof runCli>[2] = {}) {
   const role = readRole(ctx)!;
   const binding = cliBindingFor(ctx.subject, role.opKey)!;
-  return runCli(ctx, [...argvFor(binding, role.args), "--json", ...extra], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, ...options });
+  return runCli(ctx, [...argvFor(binding, role.args), ...extra], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, ...options });
 }
+
+/** The CLI's own settings variables named in `help environment` (a token, URL, host, profile, config dir, debug). */
+function settingsVars(text: string): string[] {
+  const own = /_(TOKEN|ACCESS_TOKEN|API_KEY|KEY|SECRET|BASE_URL|API_URL|URL|HOST|PROFILE|CONFIG_DIR|CONFIG|DEBUG|LOG|ENV|ENVIRONMENT)$/;
+  return [...new Set([...text.matchAll(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g)].map((match) => match[0]).filter((name) => own.test(name) && !/^(XDG|HTTPS?|NO|ALL|NODE)_/.test(name)))];
+}
+
+/** The bench reaches this CLI through a proxy variable, not a base URL variable of its own. */
+const viaProxy = (name: string | undefined) => Boolean(name && /^(https?|all)_proxy$/i.test(name));
 
 function files(dir: string, root = dir, out: string[] = []): string[] {
   let names: string[] = [];
@@ -42,10 +51,14 @@ function files(dir: string, root = dir, out: string[] = []): string[] {
   return out;
 }
 
+// v2: the precedence chain is driven through the CLI's own base URL variable (the manifest's); a CLI
+// bench reaches only through a proxy variable (gh: HTTP_PROXY, since gh takes a host, not a URL) has
+// none to drive, and the row is unknown. A refused --timeout is skipped (this row is not about that
+// flag). Files under HOME count as the CLI's own when named after the product or its initials.
 export const cfg1 = defineCriterion({
   id: "cli/CFG-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -56,6 +69,8 @@ export const cfg1 = defineCriterion({
   async run(ctx) {
     if (!cliBindingFor(ctx.subject, readRole(ctx)!.opKey)) return ctx.unknown("the read role has no CLI binding");
     const target = cliTarget(ctx)!;
+    const own = ctx.subject.manifest?.env.cli?.baseUrl;
+    if (!own || own !== target.baseUrlEnv || viaProxy(target.baseUrlEnv)) return ctx.unknown(`the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through ${target.baseUrlEnv ?? "nothing"}), so the precedence chain cannot be driven`);
     const server = await ctx.server();
     const evidence: EvidenceRef[] = [];
     const problems: string[] = [];
@@ -63,7 +78,7 @@ export const cfg1 = defineCriterion({
     evidence.push({ kind: "exit", summary: `${target.baseUrlEnv}=notaurl: exit ${invalid.exit}, ${invalid.wire.length} requests` });
     if (invalid.exit !== 2 || invalid.wire.length) return ctx.fail(`an invalid ${target.baseUrlEnv} is not refused as a usage error (exit ${invalid.exit}, ${invalid.wire.length} requests)`, evidence);
     const badTimeout = await read(ctx, ["--timeout", "abc"]);
-    if (badTimeout.exit !== 2) problems.push(`--timeout abc exits ${badTimeout.exit}, not 2`);
+    if (!rejectsOption(badTimeout, "--timeout") && badTimeout.exit !== 2) problems.push(`--timeout abc exits ${badTimeout.exit}, not 2`);
     const home = freshHome(ctx);
     await runCli(ctx, ["auth", "login", "--with-token", "--base-url", "http://127.0.0.1:9"], { home, stdin: "bench-key-cfg1\n", credential: null, baseUrl: null });
     const profileOnly = await read(ctx, ["--debug"], { home, baseUrl: null });
@@ -76,7 +91,8 @@ export const cfg1 = defineCriterion({
     if (target.baseUrlEnv && !envWins.stderr.includes(target.baseUrlEnv) && !/source/i.test(envWins.stderr)) problems.push("--debug does not name the winning source");
     const project = await runCli(ctx, ["help", "environment"]);
     if (!/project|\.rc\b|config file in the (current|working) dir/i.test(project.stdout)) problems.push("no project-file layer");
-    const written = files(home).filter((file) => !(productWord(ctx.subject) && file.toLowerCase().includes(productWord(ctx.subject)!)));
+    const products = productNames(ctx.subject);
+    const written = files(home).filter((file) => !products.some((name) => file.toLowerCase().replace(/[^a-z0-9/]/g, "").split("/").some((part) => part.includes(name))));
     evidence.push({ kind: "file", summary: `files under HOME outside the product's own dir: ${written.join(", ") || "none"}` });
     if (written.length) problems.push(`it wrote files it does not own: ${written.slice(0, 3).join(", ")}`);
     if (problems.length >= 3) return ctx.fail(problems.join("; "), evidence);
@@ -95,10 +111,15 @@ export const cfg1 = defineCriterion({
   ],
 });
 
+// v2: the listed names are the CLI's own settings variables (credential, the manifest's base URL
+// variable, host, profile, config dir, debug), prefixed with the product's name or initials; v1 also
+// asked for the variable bench routes through (gh: HTTP_PROXY) and counted other tools' variables
+// (EDITOR, PAGER) as unprefixed. A CLI bench already reaches through HTTP_PROXY has shown it honors
+// the proxy on every run, so the second-server proxy test runs only for the others.
 export const cfg2 = defineCriterion({
   id: "cli/CFG-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -114,22 +135,30 @@ export const cfg2 = defineCriterion({
     evidence.push({ kind: "exit", summary: `help environment: exit ${help.exit}` });
     if (help.exit !== 0) return ctx.fail("there is no help environment page", evidence);
     const problems: string[] = [];
-    for (const name of [target.credentialEnv, target.baseUrlEnv].filter((value): value is string => Boolean(value))) if (!help.stdout.includes(name)) problems.push(`${name} is not listed`);
-    const prefix = productWord(ctx.subject)?.toUpperCase();
-    const listed = [...help.stdout.matchAll(/^\s*([A-Z][A-Z0-9_]+)\s/gm)].map((match) => match[1]!);
-    const foreign = listed.filter((name) => prefix && !name.startsWith(prefix) && !["NO_COLOR", "CI", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "DO_NOT_TRACK", "TERM", "XDG_CONFIG_HOME"].includes(name));
-    if (foreign.length) problems.push(`env vars not prefixed with ${prefix}_: ${foreign.join(", ")}`);
-    // HTTPS_PROXY: a second recording server plays the proxy; the API host does not resolve.
-    const proxy = await startRecordingServer();
-    try {
-      proxy.load({ steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } });
-      const before = proxy.exchanges().length;
-      await read(ctx, ["--max-retries", "0", "--timeout", "3"], { baseUrl: "http://bench-proxied.invalid", env: { HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url, https_proxy: proxy.url, http_proxy: proxy.url } });
-      const proxied = proxy.exchanges().length - before;
-      evidence.push({ kind: "wire", summary: `HTTP_PROXY and HTTPS_PROXY set: ${proxied} requests reached the proxy` });
-      if (proxied === 0) problems.push("HTTPS_PROXY and HTTP_PROXY are ignored");
-    } finally {
-      await proxy.close();
+    const ownBase = ctx.subject.manifest?.env.cli?.baseUrl;
+    for (const name of [target.credentialEnv, ownBase].filter((value): value is string => Boolean(value))) if (!help.stdout.includes(name)) problems.push(`${name} is not listed`);
+    const products = productNames(ctx.subject);
+    const listed = settingsVars(help.stdout);
+    const foreign = listed.filter((name) => products.length && !products.some((product) => name.toLowerCase().replace(/_/g, "").startsWith(product)));
+    evidence.push({ kind: "text", summary: `settings variables listed: ${listed.join(", ") || "none"}` });
+    if (foreign.length) problems.push(`env vars not prefixed with ${products.map((product) => `${product.toUpperCase()}_`).join(" or ")}: ${foreign.join(", ")}`);
+    if (viaProxy(target.baseUrlEnv)) {
+      const call = await read(ctx);
+      evidence.push({ kind: "wire", summary: `every request reached the recording server through ${target.baseUrlEnv}: ${call.wire.length} requests on a read` });
+      if (!call.wire.length) problems.push(`${target.baseUrlEnv} is ignored`);
+    } else {
+      // HTTPS_PROXY: a second recording server plays the proxy; the API host does not resolve.
+      const proxy = await startRecordingServer();
+      try {
+        proxy.load({ steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } });
+        const before = proxy.exchanges().length;
+        await read(ctx, ["--max-retries", "0", "--timeout", "3"], { baseUrl: "http://bench-proxied.invalid", env: { HTTPS_PROXY: proxy.url, HTTP_PROXY: proxy.url, https_proxy: proxy.url, http_proxy: proxy.url } });
+        const proxied = proxy.exchanges().length - before;
+        evidence.push({ kind: "wire", summary: `HTTP_PROXY and HTTPS_PROXY set: ${proxied} requests reached the proxy` });
+        if (proxied === 0) problems.push("HTTPS_PROXY and HTTP_PROXY are ignored");
+      } finally {
+        await proxy.close();
+      }
     }
     if (!/NO_COLOR/.test(help.stdout)) problems.push("NO_COLOR is not listed");
     if (problems.length >= 3) return ctx.fail(problems.join("; "), evidence);
@@ -193,10 +222,12 @@ export const tel1 = defineCriterion({
   ],
 });
 
+// v2: the User-Agent names the CLI when it carries the binary's name or the product's name or initials
+// ("GitHub CLI 2.105.0" names gh); reads run without --json.
 export const tel2 = defineCriterion({
   id: "cli/TEL-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -214,7 +245,7 @@ export const tel2 = defineCriterion({
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `User-Agent: ${ua ?? "none"}; with CLAUDECODE=1: ${agentUa ?? "none"}` }];
     if (!ua) return ctx.fail("no User-Agent is sent", evidence);
     const problems: string[] = [];
-    if (!ua.toLowerCase().includes(target.bin.toLowerCase())) problems.push("it does not name the CLI");
+    if (![target.bin, ...productNames(ctx.subject)].some((name) => ua.toLowerCase().replace(/[^a-z0-9]/g, "").includes(name.toLowerCase().replace(/[^a-z0-9]/g, "")))) problems.push("it does not name the CLI");
     if (!/\d+\.\d+\.\d+/.test(ua)) problems.push("no version");
     if (!/node\/|go\d|python\/|runtime/i.test(ua)) problems.push("no runtime");
     if (!agentUa || !/claude/i.test(agentUa)) problems.push("a detected coding agent is not named");

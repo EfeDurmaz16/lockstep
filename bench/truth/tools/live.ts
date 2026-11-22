@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { startRecordingServer } from "../../../src/wirekit/index.js";
 import { ensureSpec, SpecNotPinned } from "../../core/kits.js";
 import { globMatch } from "../../core/mutation.js";
+import { fleetSourceArgs } from "../../core/sources.js";
 import { listFiles } from "../../core/paths.js";
 import { cliToolRunner, type ToolResult } from "../../core/tools.js";
 import type { BenchEnv } from "../../core/types.js";
@@ -270,21 +271,84 @@ export interface PinnedOrg {
   sources: Array<{ label: string; repo: string; sha: string }>;
 }
 
-/** fleet clones each source at its pinned commit itself (github:<repo>#<sha>); the same arguments FR-02 uses. */
-export async function fleetLive(env: BenchEnv, orgs: readonly PinnedOrg[], read: (json: unknown) => TruthOutput["findings"]): Promise<Map<string, TruthOutput>> {
-  const out = new Map<string, TruthOutput>();
+/** One fleet run per org per process: findings, release state and known drift read the same run. */
+const fleetRuns = new Map<string, Promise<{ doc?: unknown; note?: string }>>();
+
+/**
+ * fleet on one pinned org, every source the local path of its pinned commit (fetched once into the
+ * bench cache: fleet refuses github:<repo>#<sha>); the same arguments FR-02 uses. An org with a source
+ * that cannot be fetched is not run and keeps no output (its labels count as missed, never as found).
+ */
+function fleetRun(env: BenchEnv, org: PinnedOrg, dir: string): Promise<{ doc?: unknown; note?: string }> {
+  const key = `${env.cacheDir}\0${env.lockstepCli}\0${org.org}`;
+  const hit = fleetRuns.get(key);
+  if (hit) return hit;
+  const started = (async () => {
+    const cwd = mkdtempSync(join(dir, `${org.org.replace(/[^a-z0-9-]/gi, "_")}-`));
+    const sources = await fleetSourceArgs(env.cacheDir, org.sources);
+    if (sources.missing.length) return { note: `not run: could not fetch ${sources.missing.join("; ")}` };
+    const args = [...sources.args, ...(org.docs ? ["--docs", org.docs] : []), "--json", "--out", join(cwd, "out")];
+    const result = await run(env, cwd, "fleet", args, { timeoutMs: 900_000 });
+    const doc = jsonOf(result);
+    return doc ? { doc } : { note: `fleet exit ${result.exit}, no JSON` };
+  })();
+  fleetRuns.set(key, started);
+  return started;
+}
+
+async function fleetDocs(env: BenchEnv, orgs: readonly PinnedOrg[]): Promise<Map<string, { doc?: unknown; note?: string }>> {
+  const out = new Map<string, { doc?: unknown; note?: string }>();
   const dir = workDir(env, "fleet");
   try {
-    await pool(orgs, 2, async (org) => {
-      const cwd = join(dir, org.org.replace(/[^a-z0-9-]/gi, "_"));
-      mkdirSync(cwd, { recursive: true });
-      const args = [...org.sources.map((source) => `${source.label}=github:${source.repo}#${source.sha}`), ...(org.docs ? ["--docs", org.docs] : []), "--json", "--out", join(cwd, "out")];
-      const result = await run(env, cwd, "fleet", args, { timeoutMs: 900_000 });
-      const doc = jsonOf(result);
-      out.set(org.org, doc ? { findings: read(doc) } : { note: `fleet exit ${result.exit}, no JSON` });
+    await pool(orgs, 4, async (org) => {
+      out.set(org.org, await fleetRun(env, org, dir));
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+  return out;
+}
+
+/** The labeled org findings (wire/fleet/findings): fleet's findings on each org. */
+export async function fleetLive(env: BenchEnv, orgs: readonly PinnedOrg[], read: (json: unknown) => TruthOutput["findings"]): Promise<Map<string, TruthOutput>> {
+  const out = new Map<string, TruthOutput>();
+  for (const [org, run] of await fleetDocs(env, orgs)) out.set(org, run.doc ? { findings: read(run.doc) } : { note: run.note ?? "no output" });
+  return out;
+}
+
+/**
+ * Known drift (wire/fleet/known-drift), with the kill rule of fleet-report/FR-12: an item is reported
+ * when fleet's JSON for its org names the item's operation. Items with no operation, or on an org the
+ * lock does not pin, are not reached and keep no output.
+ */
+export async function knownDriftLive(env: BenchEnv, orgs: readonly PinnedOrg[], items: ReadonlyArray<{ id: string; org: string; operation?: string }>): Promise<Map<string, TruthOutput>> {
+  const docs = await fleetDocs(env, orgs.filter((org) => items.some((item) => item.org === org.org && item.operation)));
+  const out = new Map<string, TruthOutput>();
+  for (const item of items) {
+    const run = docs.get(item.org);
+    if (!run || !item.operation) continue;
+    out.set(item.id, run.doc ? { caught: { [`${item.id}/reported`]: JSON.stringify(run.doc).includes(item.operation) } } : { note: run.note ?? "no output" });
+  }
+  return out;
+}
+
+/**
+ * Release state (wire/fleet/release-state): fleet is right about an SDK when it reports
+ * unreleased-changes on that SDK exactly when the label says its code changed since the last release.
+ */
+export async function releaseStateLive(env: BenchEnv, orgs: readonly PinnedOrg[], sdks: ReadonlyArray<{ id: string; org: string; label: string; state: string }>): Promise<Map<string, TruthOutput>> {
+  const docs = await fleetDocs(env, orgs.filter((org) => sdks.some((sdk) => sdk.org === org.org)));
+  const out = new Map<string, TruthOutput>();
+  for (const sdk of sdks) {
+    const run = docs.get(sdk.org);
+    if (!run) continue;
+    if (!run.doc) {
+      out.set(sdk.id, { note: run.note ?? "no output" });
+      continue;
+    }
+    const findings = ((run.doc as { findings?: Array<{ kind?: string; surfaces?: string[] }> }).findings ?? []).filter((finding) => /unreleased/.test(finding.kind ?? ""));
+    const reported = findings.some((finding) => (finding.surfaces ?? []).includes(`sdk:${sdk.label}`));
+    out.set(sdk.id, { caught: { [`${sdk.id}/reported`]: reported === (sdk.state === "unreleased-code-changes") } });
   }
   return out;
 }

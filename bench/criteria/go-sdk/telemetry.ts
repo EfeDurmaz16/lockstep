@@ -10,17 +10,23 @@ import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { errorRole, probeOnce } from "./errors.js";
 import { ref } from "./refs.js";
-import { GENERATOR_NAMES, goBindingFor, goMissing, goModule, goReady, productWord } from "./support.js";
+import { goCall, goRun } from "./gocall.js";
+import { GENERATOR_NAMES, goBindingFor, goModule, goReady, goVersion, productWord, sdkVersionConst, withoutRuntime } from "./support.js";
 
 function applies(ctx: ApplyContext): true | { na: string } {
   if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
   return errorRole(ctx) ? true : { na: "the API has no get or list operation to call" };
 }
 
+// v2 also: the Go runtime counts in a structured platform header as well as in the User-Agent.
+// v3: the SDK version is the value of the package's own version constant (sdkVersionConst), found in
+// the User-Agent once the runtime token is taken out. v2 asked for any x.y.z, which the Go runtime's
+// own version (go1.26.4) satisfies, so a User-Agent with no SDK version passed. The SDK's name and its
+// version are the core of the rule (a missing one fails); the Go runtime alone missing is partial.
 export const tl1 = defineCriterion({
   id: "go-sdk/TL1",
   area: "go-sdk",
-  version: 1,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -29,26 +35,43 @@ export const tl1 = defineCriterion({
   exemplarRefs: [ref.openai("internal/requestconfig/requestconfig.go", 38, '"User-Agent": fmt.Sprintf("OpenAI/Go %s", internal.PackageVersion)'), ref.github("github/github.go", 49, 'defaultUserAgent = "go-github" + "/" + Version')],
   applies: (ctx) => applies(ctx),
   async run(ctx) {
-    const missing = goMissing();
-    if (missing) return ctx.unknown(missing);
+    // A consumer program built against the package sends one call; the User-Agent is read off the wire.
+    const ready = await goReady(ctx);
+    if ("unknown" in ready) return ctx.unknown(ready.unknown);
     const role = errorRole(ctx)!;
-    if (!goBindingFor(ctx.subject, role.opKey)) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
-    const worker = await ctx.worker("go");
-    const result = await worker.call(role.opKey, role.args, "call", { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, options: { maxRetries: 0 } });
-    const ua = result.wire[0] ? requestHeader(result.wire[0], "user-agent") : undefined;
+    const binding = goBindingFor(ctx.subject, role.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
+    const server = await ctx.server();
+    const before = server.exchanges().length;
+    const result = await probeOnce(ctx, ready, role, binding, [role.ok()]);
+    if ("error" in result) return ctx.unknown(result.error);
+    if (result.setup) return ctx.unknown(`the probe could not build the client: ${result.setup}`);
+    const sent = server.exchanges().slice(before)[0];
+    if (!sent) return ctx.unknown("the call reached no server");
+    const ua = requestHeader(sent, "user-agent");
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `User-Agent: ${ua ?? "none"}` }];
     if (!ua) return ctx.fail("no User-Agent header is sent", evidence);
     const lower = ua.toLowerCase().replace(/[^a-z0-9]/g, "");
     const generator = GENERATOR_NAMES.find((name) => lower.includes(name.replace(/[^a-z0-9]/g, "")));
     if (generator) return ctx.fail(`the User-Agent ${ua} names the generator (${generator})`, evidence);
     const product = productWord(ctx.subject);
+    const constant = sdkVersionConst(ready.scan);
+    const own = constant ? { name: constant.name, value: JSON.parse(constant.value) as string } : undefined;
+    const stripped = withoutRuntime(ua);
+    evidence.push({ kind: "text", summary: `the SDK version constant: ${own ? `${own.name} = ${own.value}` : "none"}` });
+    const core: string[] = [];
+    if (product && !lower.includes(product)) core.push(`it does not name ${product}`);
+    if (own ? !stripped.includes(own.value) && !stripped.includes(own.value.replace(/^v/, "")) : !/\d+\.\d+\.\d+/.test(stripped)) core.push(own ? `it does not carry the SDK version ${own.value} (${own.name})` : "it carries no SDK version (and the package has no version constant)");
     const problems: string[] = [];
-    if (product && !lower.includes(product)) problems.push(`it does not name ${product}`);
-    if (!/\d+\.\d+\.\d+/.test(ua)) problems.push("it carries no SDK version");
-    if (!/\bgo\d+\.\d+/i.test(ua) && !/\bGo\b/.test(ua)) problems.push("it does not name the Go runtime");
-    if (problems.length === 3) return ctx.fail(`the User-Agent ${ua}: ${problems.join("; ")}`, evidence);
+    // The runtime may ride in a structured platform header instead (stripe-go's X-Stripe-Client-User-Agent
+    // carries lang_version): the rubric's test reads the captured headers for runtime.Version().
+    const runtime = goVersion();
+    const platform = runtime ? sent.request.headers.find(([name, value]) => name !== "user-agent" && value.includes(runtime)) : undefined;
+    if (platform) evidence.push({ kind: "wire", summary: `the Go runtime ${runtime} rides in ${platform[0]}` });
+    if (!/\bgo\d+\.\d+/i.test(ua) && !/\bGo\b/.test(ua) && !platform) problems.push("it does not name the Go runtime (nor does any platform header)");
+    if (core.length) return ctx.fail(`the User-Agent ${ua}: ${[...core, ...problems].join("; ")}`, evidence);
     if (problems.length) return ctx.partial(`the User-Agent ${ua}: ${problems.join("; ")}`, evidence);
-    return ctx.pass(`User-Agent ${ua} names the SDK, its version and the Go runtime`, evidence);
+    return ctx.pass(`User-Agent ${ua} names the SDK and its version ${own?.value ?? ""}, and the Go runtime is named${platform ? ` in ${platform[0]}` : " in it"}`.replace("  ", " "), evidence);
   },
   redFixtures: [
     {
@@ -59,21 +82,34 @@ export const tl1 = defineCriterion({
         return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = .*$/m, 'var userAgent = "lockstep-generated/0.1" + runtime.Version()[:0]', "a generator user agent"));
       },
     },
+    {
+      id: "no-sdk-version",
+      describe: "the User-Agent names the SDK and the Go runtime but not the SDK version",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = "Harbor\/Go [^"]*"/, 'var userAgent = "Harbor/Go"', "drop the SDK version from the User-Agent"));
+      },
+    },
   ],
 });
 
+// v2: the success half reads the response through the bench Go driver (a per-call response option, or
+// the response a result carries).
+// v3: on errors the request ID counts only as the value of a field of the error, as in v1 ("exposed on
+// errors"). v2 also took any field whose text contained it, which a dump of the response header map the
+// error keeps satisfies, so an error that never reads the id passed; v1's red fixture is back.
 export const tl2 = defineCriterion({
   id: "go-sdk/TL2",
   area: "go-sdk",
-  version: 1,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
   subjectKinds: ["kit", "exemplar"],
-  exemplarRefs: [ref.stripe("error.go", 434, "RequestID string"), ref.aws("aws/middleware/request_id.go", 17, "GetRequestIDMetadata")],
+  exemplarRefs: [ref.stripe("error.go", 434, "RequestID string"), ref.github("github/github.go", 42, 'HeaderRequestID = "X-Github-Request-Id"'), ref.aws("aws/middleware/request_id.go", 17, "GetRequestIDMetadata")],
   applies: (ctx) => applies(ctx),
-  async run(ctx) {
+  run: goRun(async (ctx) => {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
     const role = errorRole(ctx)!;
@@ -81,27 +117,29 @@ export const tl2 = defineCriterion({
     if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
     const failed = await probeOnce(ctx, ready, role, binding, [role.error(404, { requestId: "req_bench_tl2_err" })]);
     if ("error" in failed) return ctx.unknown(failed.error);
-    const onError = failed.err ? Object.values(failed.err.fields).includes("req_bench_tl2_err") : false;
-    const worker = await ctx.worker("go");
+    if (failed.setup) return ctx.unknown(`the probe could not call ${binding.service}.${binding.method}: ${failed.setup}`);
+    const errorFields = Object.entries(failed.err?.fields ?? {});
+    const errorField = errorFields.find(([, value]) => value === "req_bench_tl2_err")?.[0];
+    const inHeaders = errorFields.find(([, value]) => value.includes("req_bench_tl2_err"))?.[0];
     const ok = role.ok();
     let onSuccess = false;
     let rawNote = "";
     try {
-      const raw = await worker.call(role.opKey, role.args, "raw", { script: { steps: [{ match: role.match, respond: [{ ...ok, headers: { ...(ok.headers ?? {}), "x-request-id": "req_bench_tl2_ok" } }] }] } });
-      const value = raw.outcome.kind === "value" ? (raw.outcome.value as { headers?: Array<[string, string]> }) : undefined;
+      const raw = await goCall(ctx, ready, role.opKey, role.args, "raw", { script: { steps: [{ match: role.match, respond: [{ ...ok, headers: { ...(ok.headers ?? {}), "x-request-id": "req_bench_tl2_ok" } }] }] }, client: { maxRetries: 0 } });
+      const value = raw.outcome.kind === "value" ? (raw.outcome.value as { headers?: Array<[string, string]>; via?: string }) : undefined;
       onSuccess = Boolean(value?.headers?.some(([, header]) => header === "req_bench_tl2_ok"));
-      rawNote = raw.outcome.kind === "error" ? raw.outcome.error.message.slice(0, 80) : `${value?.headers?.length ?? 0} headers`;
+      rawNote = raw.outcome.kind === "error" ? raw.outcome.error.message.slice(0, 80) : `${value?.headers?.length ?? 0} headers through ${value?.via ?? "?"}`;
     } catch (error) {
-      rawNote = error instanceof Error ? error.message.slice(0, 80) : String(error);
+      rawNote = error instanceof Error ? error.message.slice(0, 120) : String(error);
     }
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `request id on the 404 error: ${onError}` },
-      { kind: "result", summary: `request id reachable on a success through the raw response: ${onSuccess} (${rawNote})` },
+      { kind: "result", summary: `request id on the 404 error: ${errorField ? `in ${errorField}` : inHeaders ? `no field holds it; only inside ${inHeaders}` : "not reachable"}` },
+      { kind: "result", summary: `request id reachable on a success: ${onSuccess} (${rawNote})` },
     ];
-    if (!onError) return ctx.fail("the request ID header is not on the error", evidence);
-    if (!onSuccess) return ctx.partial("the request ID is on errors, but not reachable on a success", evidence);
-    return ctx.pass("the request ID is a field on errors and reachable on successes through the raw response", evidence);
-  },
+    if (!errorField) return ctx.fail(inHeaders ? `no field of the error exposes the request ID; it is only inside the response headers it carries (${inHeaders})` : "the request ID header is not on the error", evidence);
+    if (!onSuccess) return ctx.partial(`the request ID is on errors (${errorField}), but not reachable on a success`, evidence);
+    return ctx.pass(`the request ID is reachable on errors (${errorField}) and on successes (${rawNote})`, evidence);
+  }),
   redFixtures: [
     {
       id: "request-id-dropped",
@@ -119,7 +157,7 @@ const LOG_SECRET = "bench-canary-SECRET-tl3";
 export const tl3 = defineCriterion({
   id: "go-sdk/TL3",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -135,16 +173,19 @@ export const tl3 = defineCriterion({
     if (!binding) return ctx.unknown(`the manifest has no Go binding for ${role.opKey}`);
     const result = await probeOnce(ctx, ready, role, binding, [role.error(503, { requestId: "req_bench_tl3" }), role.ok()], { logger: true, apiKey: LOG_SECRET, maxRetries: 1 });
     if ("error" in result) return ctx.unknown(result.error);
-    if (result.setup) return ctx.fail(`there is no opt-in logger: ${result.setup}`);
+    if (result.setup) return /logger/.test(result.setup) ? ctx.fail(`there is no opt-in logger: ${result.setup}`) : ctx.unknown(`the probe could not build the client: ${result.setup}`);
     const log = result.log ?? "";
     const evidence: EvidenceRef[] = [{ kind: "text", summary: `log: ${log.split("\n").filter(Boolean).slice(0, 2).join(" | ").slice(0, 300)}` }];
     if (!log.trim()) return ctx.fail("the logger option logs nothing for a call with a retry", evidence);
     if (log.includes(LOG_SECRET)) return ctx.fail("the log carries the credential", evidence);
+    // What the log says, not how it spells it: slog key=value, JSON or printf lines all count.
+    const method = (role.match.method ?? "").toUpperCase();
+    const path = (role.opKey.split(" ")[1] ?? "").split("{")[0]!.replace(/\/$/, "");
     const problems: string[] = [];
-    if (!/method=|"method"/.test(log)) problems.push("no method");
-    if (!/route=|"route"|path=/.test(log)) problems.push("no route");
-    if (!/status=|"status"/.test(log)) problems.push("no status");
-    if (!/attempt=|"attempt"/.test(log)) problems.push("no attempt number");
+    if (method && !new RegExp(`\\b${method}\\b`).test(log)) problems.push("no method");
+    if (path && !log.includes(path)) problems.push("no route");
+    if (!/\b503\b/.test(log)) problems.push("no status");
+    if (!/attempt|retr/i.test(log)) problems.push("no attempt number");
     if (problems.length) return ctx.partial(`the logger logs, but with ${problems.join(", ")}`, evidence);
     return ctx.pass("an opt-in slog logger records method, route, status and attempt, and never the credential", evidence);
   },

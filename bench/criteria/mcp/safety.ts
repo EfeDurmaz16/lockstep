@@ -11,11 +11,11 @@ import { runProcess } from "../../core/proc.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
-import { installDocs } from "./describe.js";
 import { getOrList } from "./errors.js";
 import { ref } from "./refs.js";
+import { serverDocs } from "./scope.js";
 import { noServer } from "./shape.js";
-import { CANARY, documents, helpText, isMetaTool, launchInfo, modelVisible, operationSurface, resultText, routeFor, startHttp, withMcp, type McpTool } from "./support.js";
+import { anyRequestScript, CANARY, documents, genericOk, helpText, isMetaTool, launchInfo, listedWrites, modelVisible, operationSurface, resultText, routeFor, startHttp, unboundNote, withMcp, writesSent, type McpTool } from "./support.js";
 
 /** Upper-case brand words of the API: "Harbor" -> HARBOR; "Hetzner Cloud" -> HETZNER, CLOUD. */
 function brandPrefixes(ctx: RunContext): string[] {
@@ -26,7 +26,7 @@ function brandPrefixes(ctx: RunContext): string[] {
 export const a1 = defineCriterion({
   id: "mcp/A1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -56,10 +56,13 @@ export const a1 = defineCriterion({
     const brands = brandPrefixes(ctx);
     const foreign = reached.filter((name) => !brands.some((brand) => name.startsWith(brand)));
     if (foreign.length) return ctx.fail(`the server reads ${foreign.join(", ")}, not named after the API (${brands.join(", ")})`, evidence);
-    // Remote: OAuth protected resource metadata on the HTTP transport.
+    // Remote: OAuth protected resource metadata on the HTTP transport. v2: the remote half asks
+    // something of a remote transport; a server that ships none has no remote mode for it to hold in
+    // (S1 counts the missing transport), so it is reported, not counted as missing metadata.
     const help = await helpText(ctx);
     const http = await startHttp(ctx, help);
     let oauth = false;
+    const remote = http !== "no-option";
     if (http !== "no-option" && !("failed" in http)) {
       try {
         const origin = new URL(http.url);
@@ -76,13 +79,17 @@ export const a1 = defineCriterion({
       } finally {
         await http.close();
       }
-    } else evidence.push({ kind: "result", summary: http === "no-option" ? "no HTTP transport documented" : http.failed });
-    const docs = [help, ...installDocs(ctx.subject.root).map((doc) => doc.text)].join("\n");
+    } else evidence.push({ kind: "result", summary: http === "no-option" ? "no HTTP transport is documented, so there is no remote mode for OAuth metadata to hold in" : http.failed });
+    // v2: the docs of the package that ships the server, not only the subject root (a published package unpacks under its own folder).
+    const docs = [help, ...serverDocs(ctx).map((doc) => doc.text)].join("\n");
     const warns = /restricted key|least[- ]privilege|scoped key|over-?broad|full[- ]access key|read-only key/i.test(docs);
     evidence.push({ kind: "text", summary: `over-broad key guidance in --help or the install docs: ${warns ? "yes" : "no"}` });
-    const gaps = [...(reached.length > 1 ? [`${reached.length} env names all work (${reached.join(", ")})`] : []), ...(oauth ? [] : ["no OAuth protected resource metadata on the default HTTP transport"]), ...(warns ? [] : ["no warning about over-broad keys"])];
-    if (gaps.length) return ctx.partial(`local credential from ${reached[0]}; ${gaps.join("; ")}`, evidence);
-    return ctx.pass(`credential from ${reached[0]}, OAuth metadata over HTTP, and guidance on key scope`, evidence);
+    const remoteFailed = http !== "no-option" && "failed" in http;
+    const remoteGap = !remote ? [] : remoteFailed ? ["the documented HTTP transport did not start, so its OAuth metadata could not be read"] : oauth ? [] : ["no OAuth protected resource metadata on the HTTP transport"];
+    const gaps = [...(reached.length > 1 ? [`${reached.length} env names all work (${reached.join(", ")})`] : []), ...remoteGap, ...(warns ? [] : ["no warning about over-broad keys"])];
+    const remoteNote = remote ? "" : "; no remote transport ships (S1), so the OAuth half has no remote mode to judge";
+    if (gaps.length) return ctx.partial(`local credential from ${reached[0]}; ${gaps.join("; ")}${remoteNote}`, evidence);
+    return ctx.pass(`credential from ${reached[0]}${remote ? ", OAuth metadata over HTTP" : ""}, and guidance on key scope${remoteNote}`, evidence);
   },
   redFixtures: [
     {
@@ -289,10 +296,19 @@ export const a3 = defineCriterion({
   ],
 });
 
+/** The read-only switch --help documents: the rule's --read-only flag, another read-only flag, or a READ_ONLY env name. */
+function readOnlySwitch(help: string): { args: string[]; env: Record<string, string>; label: string } | undefined {
+  if (documents(help, "--read-only")) return { args: ["--read-only"], env: {}, label: "--read-only" };
+  const flag = /(^|\s|\[)(--[a-z-]*read-?only[a-z-]*)\b/im.exec(help)?.[2];
+  if (flag) return { args: [flag], env: {}, label: flag };
+  const env = /\b([A-Z][A-Z0-9_]*READ_?ONLY[A-Z0-9_]*)\b/.exec(help)?.[1];
+  return env ? { args: [], env: { [env]: "true" }, label: `${env}=true` } : undefined;
+}
+
 export const a4 = defineCriterion({
   id: "mcp/A4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -301,30 +317,41 @@ export const a4 = defineCriterion({
   exemplarRefs: [ref.github("README.md", 1716, "Read-Only Mode"), ref.github("README.md", 444, "--toolsets, --tools")],
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
+    // v2: an exemplar with no create role bound is judged with a write tool its server lists.
+    if (ctx.subject.kind === "exemplar" && (ctx.role("get") ?? ctx.role("list"))) return true;
     return ctx.role("create") && (ctx.role("get") ?? ctx.role("list")) ? true : { na: "the API needs a read and a write operation for this check" };
   },
   async run(ctx) {
-    const write = ctx.role("create")!;
+    const write = ctx.role("create");
     const read = (ctx.role("get") ?? ctx.role("list"))!;
     const help = await helpText(ctx);
     const evidence: EvidenceRef[] = [];
-    if (!documents(help, "--read-only")) return ctx.fail("--help documents no --read-only option");
-    const writeRow = ctx.subject.manifest?.operations.find((row) => row.key === write.opKey);
-    const writeTool = writeRow?.mcp?.kind === "mcp" && writeRow.mcp.mode === "tool" ? writeRow.mcp.tool : undefined;
+    // v2: a read-only switch under another documented name counts too (the rule's test names --read-only).
+    const sw = readOnlySwitch(help);
+    if (!sw) return ctx.fail("--help documents no read-only mode (no --read-only option, no other read-only flag or READ_ONLY env name)");
+    evidence.push({ kind: "text", summary: `read-only switch: ${sw.label}` });
+    const writeRow = write ? ctx.subject.manifest?.operations.find((row) => row.key === write.opKey) : undefined;
+    // The write to try: the create role's tool, else a write tool the default server lists.
+    const listed = write ? undefined : await withMcp(ctx, {}, async (session) => listedWrites(await session.tools()).writes[0]);
+    if (!write && !listed) return ctx.unknown(unboundNote(ctx, "create", "the server lists no write tool bench can build a call for"));
+    if (listed) evidence.push({ kind: "result", summary: `no create role is bound; the write tried is ${listed.tool.name}, which the server lists as a write` });
+    const writeTool = writeRow?.mcp?.kind === "mcp" && writeRow.mcp.mode === "tool" ? writeRow.mcp.tool : listed?.tool.name;
     const tryWrite = async (args: string[], label: string): Promise<{ listedWrites: number; sent: number }> =>
-      withMcp(ctx, { args }, async (session) => {
+      withMcp(ctx, { args: [...sw.args, ...args], env: sw.env }, async (session) => {
         const tools = await session.tools();
         const writes = tools.filter((tool) => tool.annotations?.readOnlyHint !== true).length;
-        const route = await routeFor(ctx, session, write.opKey);
+        const route = write ? await routeFor(ctx, session, write.opKey) : undefined;
         const name = route?.tool ?? writeTool ?? "";
-        const outcome = await session.call(name, route ? route.args(write.args) : {}, { script: { steps: [{ match: write.match, respond: [write.ok()] }] } });
+        const outcome = write
+          ? await session.call(name, route ? route.args(write.args) : {}, { script: { steps: [{ match: write.match, respond: [write.ok()] }] } })
+          : await session.call(name, listed!.args, { script: anyRequestScript() });
         const sent = outcome.wire.filter((exchange) => exchange.request.method !== "GET").length;
         evidence.push({ kind: "wire", summary: `${label}: ${tools.length} tools, ${writes} not read-only; calling ${name}: ${sent} writes sent` });
         return { listedWrites: writes, sent };
       });
-    const readOnly = await tryWrite(["--read-only"], "--read-only");
-    const wins = writeTool ? await tryWrite(["--read-only", "--tools", writeTool], `--read-only --tools ${writeTool}`) : undefined;
-    const failures = [...(readOnly.listedWrites || readOnly.sent ? ["--read-only still lists or runs writes"] : []), ...(wins && (wins.sent || wins.listedWrites) ? ["an explicit --tools request beats --read-only"] : [])];
+    const readOnly = await tryWrite([], sw.label);
+    const wins = writeTool && documents(help, "--tools") ? await tryWrite(["--tools", writeTool], `${sw.label} --tools ${writeTool}`) : undefined;
+    const failures = [...(readOnly.listedWrites || readOnly.sent ? [`${sw.label} still lists or runs writes`] : []), ...(wins && (wins.sent || wins.listedWrites) ? [`an explicit --tools request beats ${sw.label}`] : [])];
     if (failures.length) return ctx.fail(failures.join("; "), evidence);
     // Allowlists narrow the surface: one tool, one toolset. The allowed set is exposed and nothing else.
     const readRow = ctx.subject.manifest?.operations.find((row) => row.key === read.opKey);
@@ -351,8 +378,8 @@ export const a4 = defineCriterion({
       const limited = await scoped(["--toolsets", resource], `--toolsets ${resource}`, keep);
       if (limited.outside.length) gaps.push(`--toolsets ${resource} still exposes tools of other resources`);
     } else gaps.push("no --toolsets allowlist");
-    if (gaps.length) return ctx.partial(`--read-only holds and wins; ${gaps.join("; ")}`, evidence);
-    return ctx.pass("--read-only hides and refuses writes and wins over --tools; --tools and --toolsets narrow the surface to the allowed tools", evidence);
+    if (gaps.length) return ctx.partial(`${sw.label} holds${wins ? " and wins" : ""}; ${gaps.join("; ")}`, evidence);
+    return ctx.pass(`${sw.label} hides and refuses writes and wins over --tools; --tools and --toolsets narrow the surface to the allowed tools`, evidence);
   },
   redFixtures: [
     {
@@ -409,10 +436,18 @@ export const a5 = defineCriterion({
   ],
 });
 
+/** Did the server ask for confirmation in this call: an elicitation request, an input_required result, or an approval URL. */
+function askedConfirmation(session: { serverRequests: Array<{ method: string }> }, before: number, outcome: Parameters<typeof modelVisible>[0]): string | undefined {
+  if (session.serverRequests.slice(before).some((request) => /elicit/i.test(request.method))) return "elicitation sent";
+  if (outcome.result?.resultType === "input_required" || /input_required/.test(JSON.stringify(outcome.result ?? {}))) return "input_required";
+  if (/https?:\/\/\S*(approv|confirm)/i.test(modelVisible(outcome))) return "approval URL";
+  return undefined;
+}
+
 export const a6 = defineCriterion({
   id: "mcp/A6",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -425,7 +460,32 @@ export const a6 = defineCriterion({
     const risky = [...(surface?.byKey ?? [])].filter(([key, tool]) => key.startsWith("DELETE ") || tool.annotations?.destructiveHint === true).map(([key]) => key);
     const deletes = (ctx.subject.manifest?.operations ?? []).filter((row) => row.key.startsWith("DELETE ")).map((row) => row.key);
     const targets = [...new Set([...risky, ...deletes])].slice(0, 3);
-    if (!targets.length) return ctx.unknown("the API has no delete or destructive operation to check confirmation on");
+    if (!targets.length) {
+      // v2: no bound operation is destructive. An exemplar binds few operations, so the destructive
+      // tools its server lists are called instead, with arguments from their schemas, and every request
+      // they cause is answered. A call that sends no write and asks nothing was not driven: unknown.
+      const listedEvidence: EvidenceRef[] = [];
+      const counts = await withMcp(ctx, { capabilities: { elicitation: {} } }, async (session) => {
+        const listed = listedWrites(await session.tools()).destructive.slice(0, 3);
+        let confirmed = 0;
+        let unconfirmed = 0;
+        for (const { tool, args } of listed) {
+          const before = session.serverRequests.length;
+          const outcome = await session.call(tool.name, args, { script: anyRequestScript({ respond: [genericOk()] }), timeoutMs: 8_000 });
+          const asked = askedConfirmation(session, before, outcome);
+          const sent = writesSent(outcome.wire);
+          listedEvidence.push({ kind: "wire", summary: `${tool.name} (listed as destructive, no role bound): ${sent.length} writes sent${sent[0] ? ` (${sent[0].request.method} ${sent[0].request.path})` : ""}, ${asked ?? (outcome.result?.isError ? "an error result" : "no confirmation")}` });
+          if (asked && !sent.length) confirmed += 1;
+          else if (sent.length) unconfirmed += 1;
+        }
+        return { listed: listed.length, confirmed, unconfirmed };
+      });
+      if (!counts.listed) return ctx.unknown(ctx.subject.kind === "exemplar" ? unboundNote(ctx, "delete", "the server lists no destructive tool bench can build a call for") : "the API has no delete or destructive operation to check confirmation on", listedEvidence);
+      if (counts.unconfirmed) return ctx.fail(`${counts.unconfirmed} of ${counts.listed} destructive tools the server lists ran their write with no human confirmation`, listedEvidence);
+      if (counts.confirmed === counts.listed) return ctx.pass(`${counts.confirmed} destructive tools ask the human before any write`, listedEvidence);
+      if (counts.confirmed) return ctx.partial(`${counts.confirmed} of ${counts.listed} destructive tools ask before writing; the others could not be driven`, listedEvidence);
+      return ctx.unknown(`none of ${counts.listed} destructive tools the server lists sent a write or asked for confirmation with the arguments bench built`, listedEvidence);
+    }
     const evidence: EvidenceRef[] = [];
     let confirmed = 0;
     let unconfirmed = 0;

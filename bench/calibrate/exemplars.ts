@@ -47,7 +47,8 @@ export interface ExemplarRun {
   area: SurfaceArea;
   loaded: boolean;
   note: string;
-  verdicts: Array<Verdict & { settled?: string }>;
+  /** settled: the written ruling; open: a ruling not written yet; stale: a ruling written against another note. Only settled counts as settled. */
+  verdicts: Array<Verdict & { settled?: string; open?: string; stale?: string }>;
   score?: AreaScore;
   ms: number;
 }
@@ -132,21 +133,26 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
       log(`exemplar ${id}: no bindings.json`);
       continue;
     }
-    const criteria = every.filter((criterion) => criterion.area === area && criterion.subjectKinds.includes("exemplar") && tierRank(criterion.tier) <= tierRank(tier));
-    const scratchRoot = join(env.cacheDir, "runs", `exemplar-${id}-${Date.now()}`);
-    mkdirSync(scratchRoot, { recursive: true });
-    const verdicts: ExemplarRun["verdicts"] = [];
-    await pool(criteria, options.jobs ?? env.jobs, async (criterion) => {
-      const verdict = await runCriterionOn(criterion, subject, { env, timeoutMs: 180_000, scratchRoot, exemplarId: id });
-      const settled = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, id, verdict.status);
-      verdicts.push(settled ? { ...verdict, settled: `${settled.ruling}: ${settled.why}` } : verdict);
-      log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
-    });
-    verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
-    rmSync(scratchRoot, { recursive: true, force: true });
-    const withCriterion = new Set(every.map((criterion) => criterion.id));
-    const score = scoreArea(loadRubric(area, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
-    runs.push({ exemplar: id, area, loaded: true, note: `${criteria.length} criteria of ${area} run`, verdicts, score, ms: Math.round(performance.now() - started) });
+    // One run per area the subject is a gold exemplar for (its own area first, then alsoAreas).
+    for (const runArea of [area, ...(entry.alsoAreas ?? [])]) {
+      const areaStarted = runArea === area ? started : performance.now();
+      const criteria = every.filter((criterion) => criterion.area === runArea && criterion.subjectKinds.includes("exemplar") && tierRank(criterion.tier) <= tierRank(tier));
+      const scratchRoot = join(env.cacheDir, "runs", `exemplar-${id}-${runArea}-${Date.now()}`);
+      mkdirSync(scratchRoot, { recursive: true });
+      const verdicts: ExemplarRun["verdicts"] = [];
+      await pool(criteria, options.jobs ?? env.jobs, async (criterion) => {
+        const verdict = await runCriterionOn(criterion, subject, { env, timeoutMs: 180_000, scratchRoot, exemplarId: id });
+        const match = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, id, verdict.status, verdict.note);
+        const ruling = match ? `${match.entry.ruling}: ${match.entry.why}` : undefined;
+        verdicts.push(!match ? verdict : match.state === "settled" ? { ...verdict, settled: ruling } : match.state === "open" ? { ...verdict, open: ruling } : { ...verdict, stale: `${ruling} (written against: ${match.entry.note ?? "no stored note"})` });
+        log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
+      });
+      verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
+      rmSync(scratchRoot, { recursive: true, force: true });
+      const withCriterion = new Set(every.map((criterion) => criterion.id));
+      const score = scoreArea(loadRubric(runArea, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
+      runs.push({ exemplar: id, area: runArea, loaded: true, note: `${criteria.length} criteria of ${runArea} run`, verdicts, score, ms: Math.round(performance.now() - areaStarted) });
+    }
   }
   mkdirSync(env.cacheDir, { recursive: true });
   writeFileSync(join(env.cacheDir, "last-exemplars.json"), `${JSON.stringify(runs, null, 2)}\n`);
@@ -161,10 +167,15 @@ export function formatExemplars(runs: readonly ExemplarRun[]): string {
       continue;
     }
     const count = (status: string) => run.verdicts.filter((verdict) => verdict.status === status).length;
-    const unsettled = run.verdicts.filter((verdict) => (verdict.status === "fail" || verdict.status === "partial") && !verdict.settled);
-    lines.push(`${run.exemplar} (${run.area}): ${count("pass")} pass, ${count("partial")} partial, ${count("fail")} fail, ${count("unknown")} unknown, ${count("not-applicable")} n/a of ${run.verdicts.length} run; score ${run.score ? (run.score.score * 100).toFixed(0) : "?"}% (grade ${run.score?.grade ?? "?"}); ${unsettled.length} failing rows unsettled`);
+    const failing = run.verdicts.filter((verdict) => verdict.status === "fail" || verdict.status === "partial");
+    const unsettled = failing.filter((verdict) => !verdict.settled);
+    const open = failing.filter((verdict) => verdict.open).length;
+    const stale = run.verdicts.filter((verdict) => verdict.stale).length;
+    const unknownUnsettled = run.verdicts.filter((verdict) => verdict.status === "unknown" && !verdict.settled).length;
+    lines.push(`${run.exemplar} (${run.area}): ${count("pass")} pass, ${count("partial")} partial, ${count("fail")} fail, ${count("unknown")} unknown, ${count("not-applicable")} n/a of ${run.verdicts.length} run; score ${run.score ? (run.score.score * 100).toFixed(0) : "?"}% (grade ${run.score?.grade ?? "?"}); ${unsettled.length} failing rows unsettled (${open} open, ${failing.filter((verdict) => verdict.stale).length} stale, ${unsettled.length - open - failing.filter((verdict) => verdict.stale).length} with no ruling); ${unknownUnsettled} unknown rows unsettled; ${stale} stale rulings in all`);
     for (const verdict of run.verdicts.filter((entry) => entry.status !== "pass" && entry.status !== "not-applicable")) {
-      lines.push(`  ${verdict.status.padEnd(8)} ${verdict.criterion.padEnd(16)} ${verdict.note.slice(0, 150)}${verdict.settled ? `  [${verdict.settled.slice(0, 60)}]` : ""}`);
+      const tag = verdict.settled ? `  [${verdict.settled.slice(0, 60)}]` : verdict.open ? "  [OPEN]" : verdict.stale ? "  [STALE ruling]" : "  [NO ruling]";
+      lines.push(`  ${verdict.status.padEnd(8)} ${verdict.criterion.padEnd(16)} ${verdict.note.slice(0, 150)}${tag}`);
     }
   }
   return `${lines.join("\n")}\n`;

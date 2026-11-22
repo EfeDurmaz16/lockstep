@@ -9,7 +9,8 @@ import type { EvidenceRef } from "../../core/types.js";
 import { kitSpec } from "./regen.js";
 import { ref } from "./refs.js";
 import { noServer } from "./shape.js";
-import { argsWithExtra, isMetaTool, modelVisible, operationSurface, resultJson, resultText, routeFor, schemaProblems, valueKeys, withMcp, type JsonSchema, type McpTool } from "./support.js";
+import type { Script } from "../../../src/wirekit/index.js";
+import { anyRequestScript, argsWithExtra, helpText, isMetaTool, listedWrites, searchOption, modelVisible, operationSurface, resultJson, resultText, routeFor, schemaProblems, unboundNote, valueKeys, withMcp, type JsonSchema, type McpTool } from "./support.js";
 
 const CONSTRAINTS = ["enum", "format", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "pattern", "default", "minItems", "maxItems"] as const;
 
@@ -65,7 +66,7 @@ function refsResolve(schema: JsonSchema | undefined, root: JsonSchema | undefine
 export const t1 = defineCriterion({
   id: "mcp/T1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -97,12 +98,20 @@ export const t1 = defineCriterion({
         if (!property || property[constraint.keyword] === undefined) dropped.push(`${tool.name} ${constraint.where}.${constraint.keyword}`);
       }
     }
+    // v2: the schema checks that need no operation (closed, refs resolve, an object) hold for every tool
+    // of the list, not only the bound ones (an exemplar binds a few of its many tools).
+    const bound = new Set([...surface.byKey.values()].map((tool) => tool.name));
+    const others = surface.tools.filter((tool) => !bound.has(tool.name) && !isMetaTool(tool));
+    for (const tool of others) {
+      if (tool.inputSchema?.additionalProperties !== false) open.push(tool.name);
+      badRefs.push(...refsResolve(tool.inputSchema, tool.inputSchema).map((target) => `${tool.name}: ${target}`));
+    }
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `${surface.byKey.size} tools: the spec declares ${declared} parameter and body constraints, ${dropped.length} are missing from the tool schemas` },
+      { kind: "result", summary: `${surface.byKey.size} operation tools and ${others.length} other listed tools: the spec declares ${declared} parameter and body constraints, ${dropped.length} are missing from the tool schemas` },
       ...(dropped.length ? [{ kind: "text" as const, summary: `missing: ${dropped.slice(0, 8).join(", ")}` }] : []),
       { kind: "result", summary: `${open.length} schemas without additionalProperties false, ${noRequired.length} without their path parameters as required, ${badRefs.length} unresolvable $ref` },
     ];
-    const untyped = [...surface.byKey.values()].filter((tool) => tool.inputSchema?.type !== "object" || !tool.inputSchema.properties).map((tool) => tool.name);
+    const untyped = [...surface.byKey.values(), ...others].filter((tool) => tool.inputSchema?.type !== "object" || !tool.inputSchema.properties).map((tool) => tool.name);
     if (noRequired.length || badRefs.length || untyped.length) {
       return ctx.fail([noRequired.length ? `${noRequired.length} tools do not require their path parameters (${noRequired.slice(0, 3).join(", ")})` : "", badRefs.length ? `${badRefs.length} $ref do not resolve` : "", untyped.length ? `${untyped.length} tools have no object input schema` : ""].filter(Boolean).join("; "), evidence);
     }
@@ -219,10 +228,12 @@ export const t2 = defineCriterion({
   ],
 });
 
+const isStringSchema = (schema: JsonSchema | undefined): boolean => schema?.type === "string" || (Array.isArray(schema?.type) && schema.type.includes("string")) || Boolean(schema?.anyOf?.some((option) => option.type === "string"));
+
 export const t3 = defineCriterion({
   id: "mcp/T3",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -231,30 +242,57 @@ export const t3 = defineCriterion({
   exemplarRefs: [ref.spec("seps/1303-input-validation-errors-as-tool-execution-errors.mdx", undefined, "validation errors are tool errors"), ref.github("docs/typed-tool-schemas.md", undefined, "inventory validates before the handler")],
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
-    return ctx.role("create") ? true : { na: "the API has no create operation with a body" };
+    // v2: an exemplar binds few roles; the row asks only what the server does with bad arguments, so a
+    // write tool the server lists is used when no create role is bound.
+    return ctx.role("create") || ctx.subject.kind === "exemplar" ? true : { na: "the API has no create operation with a body" };
   },
   async run(ctx) {
-    const role = ctx.role("create")!;
+    const role = ctx.role("create");
     const evidence: EvidenceRef[] = [];
     return withMcp(ctx, {}, async (session) => {
-      const route = await routeFor(ctx, session, role.opKey);
-      if (!route) return ctx.unknown(`no tool runs ${role.opKey}`);
-      const surface = route.operationTool ?? (await operationSurface(ctx))?.byKey.get(role.opKey);
-      const bodySchema = surface?.inputSchema?.properties?.body;
-      const body = (role.args.body ?? {}) as Record<string, unknown>;
-      const required = bodySchema?.required ?? [];
-      const stringField = Object.keys(bodySchema?.properties ?? {}).find((name) => bodySchema?.properties?.[name]?.type === "string" || (Array.isArray(bodySchema?.properties?.[name]?.type) && (bodySchema!.properties![name]!.type as string[]).includes("string")));
       const cases: Array<{ name: string; args: Record<string, unknown>; field: string }> = [];
-      if (stringField) cases.push({ name: "wrong type", args: route.args({ ...role.args, body: { ...body, [stringField]: 5 } }), field: stringField });
-      if (required.length) {
-        const missing = { ...body };
+      let tool: string;
+      let script: Script;
+      if (role) {
+        const route = await routeFor(ctx, session, role.opKey);
+        if (!route) return ctx.unknown(`no tool runs ${role.opKey}`);
+        tool = route.tool;
+        script = { steps: [{ match: role.match, respond: [role.ok()] }] };
+        const surface = route.operationTool ?? (await operationSurface(ctx))?.byKey.get(role.opKey);
+        const bodySchema = surface?.inputSchema?.properties?.body;
+        const body = (role.args.body ?? {}) as Record<string, unknown>;
+        const required = bodySchema?.required ?? [];
+        const stringField = Object.keys(bodySchema?.properties ?? {}).find((name) => isStringSchema(bodySchema?.properties?.[name]));
+        if (stringField) cases.push({ name: "wrong type", args: route.args({ ...role.args, body: { ...body, [stringField]: 5 } }), field: stringField });
+        if (required.length) {
+          const missing = { ...body };
+          delete missing[required[0]!];
+          cases.push({ name: "missing required", args: route.args({ ...role.args, body: missing }), field: required[0]! });
+        }
+        // v2: an extra property breaks the schema only where the schema says so (additionalProperties false).
+        if (surface?.inputSchema?.additionalProperties === false) cases.push({ name: "extra property", args: argsWithExtra(route, role.args, { bench_extra_9k: 1 }), field: "bench_extra_9k" });
+        else evidence.push({ kind: "result", summary: `${surface?.name ?? route.tool}'s schema allows extra properties, so the extra-property case is not a violation` });
+      } else {
+        // An exemplar with no create role: a write tool the server lists, arguments from its schema.
+        const tools = await session.tools();
+        const target = listedWrites(tools).writes.find((entry) => (entry.tool.inputSchema?.required ?? []).some((name) => isStringSchema(entry.tool.inputSchema?.properties?.[name])));
+        if (!target) return ctx.unknown(unboundNote(ctx, "create", `the server lists no write tool with a required string argument bench can build a call for`));
+        tool = target.tool.name;
+        script = anyRequestScript();
+        const schema = target.tool.inputSchema!;
+        const required = schema.required ?? [];
+        const stringField = required.find((name) => isStringSchema(schema.properties?.[name]))!;
+        cases.push({ name: "wrong type", args: { ...target.args, [stringField]: 5 }, field: stringField });
+        const missing = { ...target.args };
         delete missing[required[0]!];
-        cases.push({ name: "missing required", args: route.args({ ...role.args, body: missing }), field: required[0]! });
+        cases.push({ name: "missing required", args: missing, field: required[0]! });
+        if (schema.additionalProperties === false) cases.push({ name: "extra property", args: { ...target.args, bench_extra_9k: 1 }, field: "bench_extra_9k" });
+        else evidence.push({ kind: "result", summary: `${tool}'s schema allows extra properties, so the extra-property case is not a violation` });
+        evidence.push({ kind: "result", summary: `no create role is bound; judged on ${tool}, which the server lists as a write, with arguments from its inputSchema` });
       }
-      cases.push({ name: "extra property", args: argsWithExtra(route, role.args, { bench_extra_9k: 1 }), field: "bench_extra_9k" });
       const failures: string[] = [];
       for (const testCase of cases) {
-        const outcome = await session.call(route.tool, testCase.args, { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
+        const outcome = await session.call(tool, testCase.args, { script });
         const text = modelVisible(outcome);
         const refused = Boolean(outcome.result?.isError) || Boolean(outcome.error);
         const named = text.includes(testCase.field);
@@ -264,6 +302,7 @@ export const t3 = defineCriterion({
         else if (outcome.error) failures.push(`${testCase.name} is a JSON-RPC error, not an isError result`);
         else if (!named) failures.push(`${testCase.name} does not name ${testCase.field}`);
       }
+      if (!cases.length) return ctx.unknown(`${tool} has no typed required argument to break`, evidence);
       if (failures.some((failure) => failure.endsWith("reached the API") || failure.endsWith("was not refused"))) return ctx.fail(failures.join("; "), evidence);
       if (failures.length) return ctx.partial(failures.join("; "), evidence);
       return ctx.pass(`${cases.length} bad argument sets are refused as isError results naming the field, with no request sent`, evidence);
@@ -284,7 +323,7 @@ export const t3 = defineCriterion({
 export const t4 = defineCriterion({
   id: "mcp/T4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -294,11 +333,19 @@ export const t4 = defineCriterion({
   applies: noServer,
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
-    return withMcp(ctx, {}, async (session) => {
+    // v2: when the default surface is granular, the code or search surface the server documents is the one judged.
+    const surfaceTools = (tools: McpTool[]) => ({
+      code: tools.find((tool) => tool.inputSchema?.properties && "code" in tool.inputSchema.properties),
+      describe: tools.find((tool) => tool.inputSchema?.properties && "operation" in tool.inputSchema.properties && !isMetaTool(tool) && tool.annotations?.readOnlyHint === true),
+    });
+    const first = surfaceTools(await withMcp(ctx, {}, (session) => session.tools()));
+    const option = first.code || first.describe ? [] : searchOption(await helpText(ctx));
+    if (!option) return ctx.unknown("the server has no code or search surface, by default or behind a documented option; T4 covers code mode only", evidence);
+    if (option.length) evidence.push({ kind: "result", summary: `judged under ${option.join(" ")}` });
+    return withMcp(ctx, { args: option }, async (session) => {
       const tools = await session.tools();
-      const code = tools.find((tool) => tool.inputSchema?.properties && "code" in tool.inputSchema.properties);
-      const describe = tools.find((tool) => tool.inputSchema?.properties && "operation" in tool.inputSchema.properties && !isMetaTool(tool) && tool.annotations?.readOnlyHint === true);
-      if (!code && !describe) return ctx.unknown("the default surface has no code tool and no operation catalog tool; T4 covers code mode only", evidence);
+      const { code, describe } = surfaceTools(tools);
+      if (!code && !describe) return ctx.fail(`${option.join(" ")} lists no code tool and no operation catalog tool`, evidence);
       const write = ctx.subject.manifest?.operations.find((row) => !row.safe && row.key === (ctx.role("create")?.opKey ?? ""));
       const list = ctx.role("list");
       const gaps: string[] = [];

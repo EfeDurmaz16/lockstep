@@ -6,11 +6,12 @@ import { join } from "node:path";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion } from "../../core/criterion.js";
 import { editJson, replaceInFile, writeFile } from "../../core/mutation.js";
-import { readIr } from "../../core/roles.js";
+import { specModelOf } from "../../core/roles.js";
+import type { SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { NO_ARGS, pyPackage, pyWorker, readText, runProbe } from "./support.js";
+import { NO_ARGS, pyPackage, pyWorker, readText, runProbe, schemaTypes, specDeref } from "./support.js";
 
 export const VERBS = new Set(
   (
@@ -105,22 +106,40 @@ export const n2 = defineCriterion({
   ],
 });
 
-/** Component schemas some operation returns (directly, as a list item, or as a page row), from the kit's model. */
-function returnedSchemas(root: string): string[] | undefined {
-  const ir = readIr(root);
-  if (!ir) return undefined;
+/**
+ * Component schemas some operation returns (directly, as a list item, or as a page row), read from the
+ * spec (v2: bench's own reading of the spec file, never the kit's ir.json). The top schema of a
+ * response is opened one level, so the named objects it holds count too; a named object deeper
+ * down counts but is not opened. Undefined when no spec is pinned.
+ */
+function returnedSchemas(model: SpecModel | undefined): string[] | undefined {
+  if (!model || !model.root || typeof model.root !== "object") return undefined;
+  const root = model.root as Record<string, unknown>;
+  const prefixes = ["#/components/schemas/", "#/definitions/"];
   const out = new Set<string>();
-  const visit = (schema: unknown, depth: number): void => {
-    if (!schema || typeof schema !== "object" || depth > 3) return;
-    const node = schema as { kind?: string; name?: string; items?: unknown; properties?: Record<string, unknown> };
-    // The model inlines a named schema as an object that keeps its name, or points at it with a ref.
-    if ((node.kind === "ref" || node.kind === "object") && node.name && ir.schemas[node.name]) out.add(node.name);
-    if (node.kind === "ref" && node.name) visit(ir.schemas[node.name], depth + 1);
-    else if (node.kind === "array") visit(node.items, depth + 1);
-    else if (node.kind === "object" && (depth === 0 || !node.name)) for (const value of Object.values(node.properties ?? {})) visit(value, depth + 1);
+  const isJson = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  const isObjectSchema = (node: Record<string, unknown>): boolean => schemaTypes(node).includes("object") || isJson(node.properties) || Array.isArray(node.allOf);
+  // Property schemas as written (refs kept, so a named property counts as named), through allOf members.
+  const rawProperties = (node: unknown, hops = 0): unknown[] => {
+    if (!isJson(node) || hops > 8) return [];
+    const own = isJson(node.properties) ? Object.values(node.properties) : [];
+    return [...own, ...(Array.isArray(node.allOf) ? node.allOf.flatMap((member) => rawProperties(specDeref(root, member), hops + 1)) : [])];
   };
-  for (const op of ir.resources.flatMap((resource) => resource.operations)) visit(op.success, 0);
-  return [...out].filter((name) => /^[A-Za-z][A-Za-z0-9]*$/.test(name) && ir.schemas[name]?.kind === "object").sort();
+  const visit = (schema: unknown, depth: number): void => {
+    if (!isJson(schema) || depth > 3) return;
+    const ref = typeof schema.$ref === "string" ? schema.$ref : undefined;
+    const prefix = ref ? prefixes.find((candidate) => ref.startsWith(candidate)) : undefined;
+    const target = ref ? specDeref(root, schema) : schema;
+    if (!isJson(target)) return;
+    if (prefix && isObjectSchema(target)) {
+      out.add(ref!.slice(prefix.length));
+      if (depth > 0) return;
+    }
+    if (schemaTypes(target).includes("array") || isJson(target.items)) visit(target.items, depth + 1);
+    else if (isObjectSchema(target)) for (const value of rawProperties(target)) visit(value, depth + 1);
+  };
+  for (const op of model.operations) visit(op.success?.schema, 0);
+  return [...out].filter((name) => /^[A-Za-z][A-Za-z0-9]*$/.test(name)).sort();
 }
 
 interface ClassInfo {
@@ -134,7 +153,8 @@ interface ClassInfo {
 export const n3 = defineCriterion({
   id: "py-sdk/N3",
   area: "py-sdk",
-  version: 1,
+  // v2: the returned schemas are read from the spec, not the kit's ir.json, so a pinned spec serves an exemplar too.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -147,26 +167,30 @@ export const n3 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
     if (!pyPackage(ctx.subject)) return { na: "the manifest names no Python package" };
-    const schemas = returnedSchemas(ctx.subject.root);
+    const schemas = returnedSchemas(ctx.spec());
     if (schemas && schemas.length === 0) return { na: "no operation returns a named object schema" };
     return true;
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    const schemas = returnedSchemas(ctx.subject.root);
-    if (!schemas) return ctx.unknown("the subject has no model of the API's schemas to name the classes against");
-    const worker = await pyWorker(ctx, { probes: { "probe:introspect": { kind: "introspect", module: pkg.module, schemas } } }, { env: NO_EGRESS, manifestBindings: false });
+    const schemas = returnedSchemas(ctx.spec());
+    if (!schemas) return ctx.unknown("no pinned spec to name the schema classes against");
+    // v2: a class anywhere in the package (its types subpackage imported) counts when its name is the
+    // schema's name the PEP 8 way (case and separators aside: AdminApiKey is AdminAPIKey), not only an
+    // exact name exported at the top or from <pkg>.types (Lockstep's own layout).
+    const worker = await pyWorker(ctx, { probes: { "probe:introspect": { kind: "introspect", module: pkg.module, schemas, deep: true } } }, { env: NO_EGRESS, manifestBindings: false });
     const { report, failure } = await runProbe(worker, "probe:introspect", NO_ARGS);
     if (!report?.ok) return ctx.unknown(`the package could not be introspected: ${failure ?? report?.str}`);
-    const found = report.schemas as Record<string, { where: string; kind: string } | null>;
+    const found = report.schemas as Record<string, { where: string; kind: string; how?: string } | null>;
     const named = schemas.filter((name) => found[name]);
+    const byNameOnly = named.filter((name) => found[name]?.how !== "exact");
     const classes = (report.classes as ClassInfo[]).filter((entry) => entry.kind === "pydantic" && entry.fields.length >= 2);
     const byShape = new Map<string, ClassInfo[]>();
     for (const entry of classes) byShape.set(entry.fields.join(","), [...(byShape.get(entry.fields.join(",")) ?? []), entry]);
     const duplicates = [...byShape.values()].filter((group) => group.length > 1);
     const redundant = duplicates.reduce((sum, group) => sum + group.length - 1, 0);
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `${named.length} of ${schemas.length} returned schemas have a class of the same name (${schemas.filter((name) => !found[name]).slice(0, 6).join(", ") || "none missing"} missing)` },
+      { kind: "result", summary: `${named.length} of ${schemas.length} returned schemas have a class of the same name${byNameOnly.length ? ` (${byNameOnly.length} by PEP 8 casing or outside the top and types modules, such as ${byNameOnly.slice(0, 2).map((name) => `${name} as ${found[name]!.how!.replace(/^name /, "")}`).join(", ")})` : ""}; ${schemas.filter((name) => !found[name]).slice(0, 6).join(", ") || "none"} missing` },
       { kind: "result", summary: `${classes.length} model classes, ${redundant} redundant: ${duplicates.slice(0, 3).map((group) => group.map((entry) => entry.name).join(" = ")).join("; ") || "none"}` },
     ];
     if (named.length * 10 < schemas.length * 9) return ctx.fail(`${schemas.length - named.length} of ${schemas.length} returned schemas have no class named after them (${schemas.filter((name) => !found[name]).slice(0, 4).join(", ")})${redundant ? `, and ${redundant} model classes repeat another's fields` : ""}`, evidence);
@@ -179,7 +203,7 @@ export const n3 = defineCriterion({
       describe: "the classes named after schemas are removed and a model with another's fields is added",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        const names = returnedSchemas(base.root) ?? [];
+        const names = returnedSchemas(specModelOf(base)) ?? [];
         const init = readText(join(base.root, "src/harbor/__init__.py")) ?? "";
         const patch = [
           "",
