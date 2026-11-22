@@ -273,8 +273,10 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   }
 
   // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
+  // A language whose old reader did not run (python3 missing or stopped) is read as with the frontend alone.
+  const notRead = new Set(legacy?.notRead ?? []);
   for (const program of programsOf(files, present)) {
-    const dual = program.languages.every((language) => legacyReads(language, legacyMode));
+    const dual = program.languages.every((language) => legacyReads(language, legacyMode) && !notRead.has(language));
     try {
       const read = await readProgram(absolute, program, generator, dual, kind);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
@@ -295,7 +297,8 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       notes.push(`${program.languages.join(", ")}: the evaluator failed (${error instanceof Error ? error.message : String(error)}); read by the old extractors only`);
     }
   }
-  if (legacyOutput) outputs.push(legacyOutput);
+  // The old extractors are a producer only when they ran for at least one language.
+  if (legacyOutput && legacyLanguages.some((language) => !notRead.has(language))) outputs.push(legacyOutput);
   if (repeated.size) {
     for (const output of outputs) {
       output.requests = output.requests.filter((fact) => !repeated.has(fact.via[0]?.at.file ?? fact.site.file));

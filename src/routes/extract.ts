@@ -6,7 +6,7 @@ import { isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
 import { extractLexicalFile } from "./extract-lexical.js";
-import { extractPythonFiles } from "./extract-python.js";
+import { extractPythonFiles, PYTHON_READER_TIMEOUT_MS } from "./extract-python.js";
 import { computeCoverage, legacyConfidence } from "./coverage.js";
 import { finalizeCandidates, groupOperations } from "./finalize.js";
 import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, UnparsedSite } from "./types.js";
@@ -31,6 +31,11 @@ export interface ScanOptions {
 export interface LegacyExtraction extends RouteExtraction {
   /** Every pass-through wrapper with its forwarding call (finalize.ts). */
   passThrough: Array<{ file: string; line: number; method: string }>;
+  /**
+   * Languages asked for whose old reader did not run (python3 missing, or killed at its timeout). They add no
+   * unread site here: the reader then reads them with their frontend alone, which says what it could not read.
+   */
+  notRead: LanguageId[];
 }
 
 /**
@@ -227,16 +232,21 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
     for (const item of items) into.push(item);
   };
 
+  const notRead: LanguageId[] = [];
   const python = files.filter((file) => file.language === "python");
   if (python.length) {
     const result = extractPythonFiles(python);
-    if (result) {
+    if (result && !result.stopped) {
       push(candidates, result.candidates);
       push(errors, result.errors);
       push(methods, result.methods ?? []);
     } else {
-      notes.push("python3 was not found, so Python files were not read. Install Python 3.9 or newer and run again.");
-      for (const file of python) errors.push({ file: file.rel, line: 1, callee: "", method: "", reason: "parse-error", snippet: "python3 not available", language: "python" });
+      notRead.push("python");
+      notes.push(
+        result
+          ? `The old python3 reader stopped after ${PYTHON_READER_TIMEOUT_MS / 1000} s and read no Python file; the Python frontend reads them alone.`
+          : "python3 was not found, so the old Python reader did not run; the Python frontend reads the files alone. adapt maps a Python SDK through the old reader: install Python 3.9 or newer for it.",
+      );
     }
   }
 
@@ -281,5 +291,6 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
     confidence: legacyConfidence(callSites.length, allUnparsed.length),
     notes,
     passThrough,
+    notRead,
   };
 }

@@ -406,8 +406,13 @@ export interface PythonReaderStatus {
  */
 export const PYTHON_READER_TIMEOUT_MS = 45_000;
 
+/** A run of the python3 reader. `stopped` is set when it was killed at the timeout and read nothing. */
+export interface PythonExtraction extends FileExtraction {
+  stopped?: true;
+}
+
 /** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
-export function extractPythonFiles(files: { path: string; rel: string }[]): FileExtraction | undefined {
+export function extractPythonFiles(files: { path: string; rel: string }[]): PythonExtraction | undefined {
   if (files.length === 0) return { candidates: [], errors: [] };
   const run = spawnSync("python3", ["-I", "-c", READER], {
     input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
@@ -417,8 +422,8 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): File
     killSignal: "SIGKILL",
   });
   if (run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
-    // Killed at the timeout: the files were not read, and python3 is there; say so per file.
-    return { candidates: [], errors: files.map((file) => ({ file: file.rel, line: 1, callee: "", method: "", reason: "parse-error", snippet: `python3 reader stopped after ${PYTHON_READER_TIMEOUT_MS / 1000} s`, language: "python" })) };
+    // Killed at the timeout: python3 is there, but it read none of the files.
+    return { candidates: [], errors: [], stopped: true };
   }
   if (run.error || run.status !== 0) return undefined;
   const parsed = JSON.parse(run.stdout) as FileExtraction;

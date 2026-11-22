@@ -106,6 +106,52 @@ describe("readSdk runs the evaluator next to the old extractors", () => {
     expect(unread.unread.map((site) => `${site.callee} ${site.reason}`)).toEqual(["fetch verb-unknown"]);
     expect(unread.abstain?.code).toBe("call-style-unread");
   });
+
+  it("reads Python with the frontend alone when python3 is missing, and counts no file as unread for it", async () => {
+    // OLD: every Python file was a parse-error unread site "python3 not available", and the evaluator's own unread
+    // sites were not counted, so a Python SDK read in full by the frontend was not judged on a machine without python3.
+    const dir = tree({
+      "client.py": [
+        "# Synthetic.",
+        "import requests",
+        "from .paths import build",
+        "",
+        'BASE = "https://api.example.test/v1"',
+        "",
+        "class Notes:",
+        "    def list(self):",
+        '        return requests.get(BASE + "/notes")',
+        "",
+        "    def get(self, note_id):",
+        '        return requests.get(f"{BASE}/notes/{note_id}")',
+        "",
+        "    def create(self, text):",
+        '        return requests.post(BASE + "/notes", json={"text": text})',
+        "",
+        "    def delete(self, note_id):",
+        '        return requests.delete(f"{BASE}/notes/{note_id}")',
+        "",
+        "    def search(self, query):",
+        "        return requests.get(build(query))",
+      ].join("\n"),
+      "models.py": "# Synthetic.\nclass Note:\n    pass\n",
+    });
+    const noPython = tree({});
+    const path = process.env.PATH;
+    process.env.PATH = noPython;
+    let model;
+    try {
+      model = (await readSdk(dir)).model;
+    } finally {
+      process.env.PATH = path;
+    }
+    expect(model.producers).toEqual(["evaluator"]);
+    expect(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["DELETE /v1/notes/{note_id}", "GET /v1/notes", "GET /v1/notes/{note_id}", "POST /v1/notes"]);
+    // The one call the frontend cannot read counts (it would not, while the old reader read the language).
+    expect(model.unread.map((site) => `${site.site.file}:${site.site.line} ${site.reason}`)).toEqual(["client.py:21 dynamic-path"]);
+    expect(model.abstain).toBeUndefined();
+    expect(model.notes.join(" ")).toMatch(/python3 was not found, so the old Python reader did not run; the Python frontend reads the files alone/);
+  });
 });
 
 describe("sink rows of a generator's runtime", () => {
