@@ -74,4 +74,13 @@ describe("judge: the two thresholds", () => {
     expect(judge(model, { files, otherLanguages: {}, signals }).abstain?.code).toBe("call-style-unread");
     expect(judge(base({ graphShare: 0.5, sites: { graph: 1, package: 2, witnessedUnread: 0 }, unread: unread(1) }), { files, otherLanguages: {}, signals }).abstain?.code).toBe("generic-client");
   });
+
+  it("counts a pass-through method once when two producers name it", () => {
+    const twice = { graphql: [], dynamicDispatch: [], passThrough: [{ file: "client.ts", line: 3 }, { file: "client.ts", line: 3 }] };
+    const model = base({ graphShare: 0.5, sites: { graph: 2, package: 4, witnessedUnread: 0 }, unread: unread(2) });
+    expect(judge(model, { files, otherLanguages: {}, signals: twice }).abstain?.code).toBe("call-style-unread");
+    const nothingRead = judge(base({ graphShare: 0, sites: { graph: 0, package: 0, witnessedUnread: 0 } }), { files, otherLanguages: {}, signals: twice }).abstain;
+    expect(nothingRead).toMatchObject({ code: "generic-client", evidence: [{ file: "client.ts", line: 3 }] });
+    expect(nothingRead?.detail).toContain("(client.ts:3);");
+  });
 });

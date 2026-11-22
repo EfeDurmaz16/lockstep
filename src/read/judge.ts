@@ -85,8 +85,14 @@ function nothingReadable(context: JudgeContext): Judgment {
   return abstain("no-source-in-repo", "no source file in a language Lockstep reads");
 }
 
+/** The pass-through sites, each once: two producers (the old extractors and the evaluator) may name the same method. */
 function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
-  return signals?.passThrough ?? [];
+  const seen = new Map<string, SourceRef>();
+  for (const site of signals?.passThrough ?? []) {
+    const key = `${site.file}:${site.line}`;
+    if (!seen.has(key)) seen.set(key, site);
+  }
+  return [...seen.values()];
 }
 
 /**
