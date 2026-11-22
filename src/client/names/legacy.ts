@@ -41,14 +41,16 @@ function namespaceIn(model: ClientModel, key: OperationKey, target: MemberTarget
 /**
  * methodIds: the operationId as an identifier, unique against the client's own
  * members and every namespace accessor, in model order (`_2` on a repeat).
+ * `sanitize: false` keeps the authored id as written (generate's sanitizeIds
+ * option, which the demo and a few tests turn off).
  */
-export function rawMethodIds(model: ClientModel, target: MemberTarget): Map<OperationKey, string> {
+export function rawMethodIds(model: ClientModel, target: MemberTarget, sanitize = true): Map<OperationKey, string> {
   const used = new Set<string>(target === "ts" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS);
   for (const key of model.operations.keys()) used.add(namespaceIn(model, key, target));
   const out = new Map<OperationKey, string>();
   for (const [key, contract] of model.operations) {
     const id = contract.operationId ?? key;
-    out.set(key, takeCounted(target === "ts" ? jsIdent(id) : pyIdent(id), used));
+    out.set(key, takeCounted(!sanitize ? id : target === "ts" ? jsIdent(id) : pyIdent(id), used));
   }
   return out;
 }
@@ -125,7 +127,7 @@ export function resourceClassNames(model: ClientModel, target: MemberTarget, nam
  * `orgId` in Python here, the semantic method says `org_id`), unique against
  * the method's control names. The semantic names are the contract's.
  */
-export function rawPathParamNames(wires: readonly string[], target: MemberTarget): string[] {
+export function rawPathParamNames(wires: readonly string[], target: MemberTarget, sanitize = true): string[] {
   const used = new Set<string>(target === "ts" ? TS_OPERATION_CONTROL_NAMES : PY_OPERATION_CONTROL_NAMES);
-  return wires.map((wire) => takeCounted(target === "ts" ? jsIdent(wire) : pyIdent(wire), used));
+  return wires.map((wire) => takeCounted(!sanitize ? wire : target === "ts" ? jsIdent(wire) : pyIdent(wire), used));
 }

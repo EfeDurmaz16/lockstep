@@ -548,12 +548,17 @@ function mcpLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly
   return new Map(context.rows.map((row) => [row.key, out.get(row.key)!] as const));
 }
 
+/** A classic tool's name before the collision step: `<namespace>_<verb>`, unsafe characters as `_`, cut to 64. */
+export function classicToolBase(namespace: string, verb: string): string {
+  return `${namespace}_${verb}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, TOOL_MAX);
+}
+
 /** classicToolName per operation, in graph order: `<namespace>_<verb>`, cut to 64, `_2` on a repeat. */
 export function classicToolNames(plan: CanonicalPlan, rows: readonly SpellRow[], ts: ReadonlyMap<OperationKey, TargetSymbol>): Map<OperationKey, string> {
   const taken = new Set<string>();
   const out = new Map<OperationKey, string>();
   for (const row of rows) {
-    const base = `${tsNamespaceOf(plan, row)}_${tsSymbolOf(ts, row.key).name}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, TOOL_MAX);
+    const base = classicToolBase(tsNamespaceOf(plan, row), tsSymbolOf(ts, row.key).name);
     let name = base;
     for (let i = 2; taken.has(name); i += 1) name = `${base.slice(0, 61)}_${i}`;
     taken.add(name);

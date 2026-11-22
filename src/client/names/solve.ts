@@ -204,7 +204,7 @@ export interface CanonicalPlan {
   readonly names: ReadonlyMap<OperationKey, CanonicalName>;
   /** Every namespace, parents before children, keyed by flat identifier. */
   readonly nodes: ReadonlyMap<string, NameNode>;
-  readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly authority: "path" | "operationId" | "owner-hint" };
+  readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly authority: "path" | "operationId" | "owner-hint"; readonly ids: "scoped" | "plain" };
   readonly problems: readonly NameProblem[];
 }
 
@@ -1494,7 +1494,7 @@ function planFromRows(inputs: readonly NameInput[], options: PlanOptions): Canon
   return Object.freeze({
     names,
     nodes: nameNodes([...names.values()].map((name) => name.resourcePath)),
-    style: Object.freeze({ nesting: solved.nesting, maxDepth: solved.maxDepth, authority }),
+    style: Object.freeze({ nesting: solved.nesting, maxDepth: solved.maxDepth, authority, ids: solved.style.separator ? "scoped" : "plain" }),
     problems: Object.freeze(problems.map((problem) => Object.freeze(problem))),
   });
 }

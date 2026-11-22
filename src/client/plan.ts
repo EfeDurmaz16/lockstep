@@ -19,7 +19,8 @@
 import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
-import type { ProjectConfig } from "../project.js";
+import type { ProjectConfig, PublishConfig } from "../project.js";
+import type { NamingOverlay } from "./names/overlay.js";
 import { declEdges, indexGraph } from "../graph/index.js";
 import { arrayOf, bodyTypeOf, declaredPathWires, objectOf, sentMedia, successBodyOf, unknownUse, v1ResourceGrouping } from "../graph/resolve.js";
 import { deepFreeze } from "../graph/schema.js";
@@ -135,6 +136,43 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
+  };
+}
+
+/** Planner settings a generation may set beyond the compat defaults; the product path sets nesting and owner hints (M1.7). */
+export type PlannerSettings = Partial<Pick<ClientConfig, "defaultNesting" | "readOwnerHints" | "auth" | "idempotency" | "safety" | "pagination">>;
+
+/** What a generation hands the planner: generate's naming overlay, identity and MCP options, and planner settings. */
+export interface GenerationSettings {
+  readonly naming?: NamingOverlay;
+  readonly tokenEnv?: string;
+  readonly publish?: PublishConfig;
+  readonly mcpMode?: McpMode;
+  readonly mcpServer?: { readonly serverName?: string };
+  readonly client?: PlannerSettings;
+}
+
+/**
+ * The planner's config for one generation. The defaults are the compat ones (flat names, owner hints off), which
+ * give the names every kit shipped before the client model; `client` overrides them.
+ */
+export function generationClientConfig(settings: GenerationSettings = {}): ClientConfig {
+  const naming = settings.naming;
+  const legacy = naming?.resources || naming?.methods
+    ? { ...(naming.resources ? { resources: naming.resources } : {}), ...(naming.methods ? { methods: naming.methods } : {}) }
+    : undefined;
+  return {
+    identity: {
+      ...(settings.tokenEnv ? { tokenEnv: settings.tokenEnv } : {}),
+      ...(settings.publish ? { publish: settings.publish } : {}),
+    },
+    ...(naming?.names ? { names: naming.names } : {}),
+    ...(legacy ? { naming: legacy } : {}),
+    mcpMode: settings.mcpMode ?? "code",
+    defaultNesting: "flat",
+    readOwnerHints: false,
+    ...(settings.mcpServer?.serverName ? { mcpServerName: settings.mcpServer.serverName } : {}),
+    ...settings.client,
   };
 }
 
@@ -532,6 +570,11 @@ function legacyWalkOrder(graph: ApiGraph): number[] {
 }
 
 export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2): ClientModel {
+  return planClientNames(graph, config, lock).model;
+}
+
+/** planClient, with the canonical name plan it was spelled from (the rules, reasons and alternatives `lockstep names` prints). */
+export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: LockV2): { model: ClientModel; canonical: CanonicalPlan } {
   const index = indexGraph(graph);
   const identity = kitIdentity(graph, config.identity);
   const graphInputs = nameInputs(graph);
@@ -736,7 +779,7 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     });
   }
 
-  return deepFreeze<ClientModel>({
+  const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
     graph: graphDigest(graph),
     identity,
@@ -747,4 +790,5 @@ export function planClient(graph: ApiGraph, config: ClientConfig, lock?: LockV2)
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
   });
+  return { model, canonical };
 }
