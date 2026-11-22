@@ -8,7 +8,7 @@
 // path (the run context checks that on every call), each falsy query value as "0" or "false", a body
 // that is the caller's JSON with a declared content type, and the call must return the scripted 2xx
 // response as a value whose scalar fields match it.
-import { bodyJson, WirekitError, type CallArgs, type WorkerTarget } from "../../src/wirekit/index.js";
+import { bodyJson, bodyText, WirekitError, type CallArgs, type WorkerTarget } from "../../src/wirekit/index.js";
 import { defineCriterion, type Criterion, type ExemplarRef, type RedFixture, type RunContext } from "../core/criterion.js";
 import type { RoleBinding, RoleName } from "../core/roles.js";
 import { deref, type SpecModel, type SpecOperation } from "../core/spec.js";
@@ -128,11 +128,21 @@ async function checkTarget(ctx: RunContext, target: WorkerTarget, model: SpecMod
       else if (sent !== String(value)) out.problems.push(`${target} ${role.opKey}: query ${name}=${String(value)} was sent as ${name}=${sent}`);
     }
     if (args.body !== undefined && expected.body) {
-      const sent = bodyJson(first.request);
-      if (!sent.ok) out.problems.push(`${target} ${role.opKey}: the body is not JSON (${first.request.bodyBytes} bytes)`);
-      else {
-        const difference = bodyDifference(args.body, sent.value);
-        if (difference) out.problems.push(`${target} ${role.opKey}: body ${difference}`);
+      // The body is read in the media type the spec declares: a form-only operation (Stripe's
+      // application/x-www-form-urlencoded) is compared field by field in bracket notation.
+      const types = expected.body.contentTypes;
+      const formOnly = types.includes("application/x-www-form-urlencoded") && !types.some((type) => /json/.test(type));
+      if (formOnly) {
+        const sent = new URLSearchParams(bodyText(first.request));
+        const difference = formDifference(args.body, sent);
+        if (difference) out.problems.push(`${target} ${role.opKey}: form body ${difference}`);
+      } else {
+        const sent = bodyJson(first.request);
+        if (!sent.ok) out.problems.push(`${target} ${role.opKey}: the body is not JSON (${first.request.bodyBytes} bytes)`);
+        else {
+          const difference = bodyDifference(args.body, sent.value);
+          if (difference) out.problems.push(`${target} ${role.opKey}: body ${difference}`);
+        }
       }
     }
     if (result.outcome.kind === "error") out.problems.push(`${target} ${role.opKey}: a scripted ${scripted.status} came back as ${result.outcome.error.className}: ${result.outcome.error.message.slice(0, 100)}`);
@@ -143,6 +153,27 @@ async function checkTarget(ctx: RunContext, target: WorkerTarget, model: SpecMod
     evidence.push({ kind: "wire", summary: `${target} ${role.opKey}: ${first.request.method} ${first.request.path}${first.request.query ? `?${first.request.query}` : ""}`.slice(0, 200) });
   }
   return out;
+}
+
+/** Flatten a body the way form encoding writes it: a[b]=v, a[0]=v. */
+function formFields(value: unknown, prefix = "", out = new Map<string, string>()): Map<string, string> {
+  if (value === null || value === undefined) return out;
+  if (typeof value !== "object") {
+    out.set(prefix, String(value));
+    return out;
+  }
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) formFields(item, prefix ? `${prefix}[${key}]` : key, out);
+  return out;
+}
+
+/** The first field of the given body the form did not send, or sent with another value. */
+function formDifference(body: unknown, sent: URLSearchParams): string | undefined {
+  for (const [key, value] of formFields(body)) {
+    const got = sent.get(key);
+    if (got === null) return `${key} was given and not sent`;
+    if (got !== value) return `${key} was sent as ${got}, not ${value}`;
+  }
+  return undefined;
 }
 
 export function wireCorrectness(options: {
@@ -156,7 +187,9 @@ export function wireCorrectness(options: {
   return defineCriterion({
     id: `${options.area}/W1`,
     area: options.area,
-    version: 1,
+    // v2: a body the spec declares only as application/x-www-form-urlencoded is read as a form, field
+    // by field in bracket notation; v1 asked every body to be JSON (the gold control on stripe-node).
+    version: 2,
     owner: options.owner,
     mode: "machine",
     buyerFirst: false,
