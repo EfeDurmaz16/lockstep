@@ -29,7 +29,7 @@ const isJson = (value: unknown): value is Json => Boolean(value) && typeof value
  * operation requires first (its own security, else the document's), then the rest in declaration order.
  * OpenAPI 3 components.securitySchemes or Swagger 2 securityDefinitions; undefined with no spec.
  */
-function declaredSchemes(model: SpecModel | undefined, opKey?: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
+function declaredSchemes(model: SpecModel | undefined, opKey?: string): Array<{ name: string; kind: string; in?: string; wire?: string; required?: boolean }> | undefined {
   if (!model) return undefined;
   const root = isJson(model.root) ? model.root : {};
   const components = isJson(root.components) ? root.components : {};
@@ -39,15 +39,19 @@ function declaredSchemes(model: SpecModel | undefined, opKey?: string): Array<{ 
   const requirement = (isJson(raw) && Array.isArray(raw.security) ? raw.security : Array.isArray(root.security) ? root.security : []) as unknown[];
   const required = requirement.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : []));
   const names = [...new Set([...required.filter((name) => name in defs), ...Object.keys(defs)])];
-  return names.map((name) => {
-    const scheme = (deref(model.root, defs[name]) ?? {}) as Json;
+  return names.map((name) => ({ ...schemeOf(model, defs[name], name), ...(required.includes(name) ? { required: true } : {}) }));
+}
+
+function schemeOf(model: SpecModel, raw: unknown, name: string): { name: string; kind: string; in?: string; wire?: string } {
+  {
+    const scheme = (deref(model.root, raw) ?? {}) as Json;
     const type = String(scheme.type ?? "").toLowerCase();
     const httpScheme = String(scheme.scheme ?? "").toLowerCase();
     if (type === "basic" || (type === "http" && httpScheme === "basic")) return { name, kind: "basic", in: "header", wire: "Authorization" };
     if (type === "apikey") return { name, kind: "apiKey", ...(typeof scheme.in === "string" ? { in: scheme.in } : {}), ...(typeof scheme.name === "string" ? { wire: scheme.name } : {}) };
     // http bearer (or another http scheme), oauth2 and openIdConnect all send Authorization: Bearer.
     return { name, kind: "bearer", in: "header", wire: "Authorization" };
-  });
+  }
 }
 
 /** Credential options and return shapes tried for a rotating credential, most common first. */
@@ -60,7 +64,9 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
 
 // v2: the declared schemes are the spec's (ctx.spec(), AUTHORING rule 10), the ones the called operation
 // requires first. v1 read the subject's ir.json, so on an exemplar (no ir.json, a pinned spec) the
-// placement half was never read.
+// placement half was never read. The default credential is placed right when it lands where any scheme
+// the operation's security requirement names puts it (OpenAPI lists alternatives: Stripe accepts basic
+// or bearer), not only the first declared one.
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
@@ -91,22 +97,26 @@ export const a2 = defineCriterion({
     const schemes = declaredSchemes(ctx.spec(), role.opKey);
     const ok = { steps: [{ match: role.match, respond: [role.ok()] }] };
 
-    // The default credential lands where the declared scheme says.
+    // The default credential lands where a scheme the operation's requirement names says.
     let placement: boolean | undefined;
-    const scheme = schemes?.[0];
+    const candidates = schemes?.some((entry) => entry.required) ? schemes.filter((entry) => entry.required) : schemes?.slice(0, 1) ?? [];
+    const scheme = candidates[0];
     if (scheme) {
       const worker = await ctx.worker("ts");
       const sent = await worker.call(role.opKey, role.args, "call", { script: ok });
       const request = sent.wire[0]?.request;
       const value = (name: string) => request?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
-      if (request) {
-        if (scheme.kind === "bearer") placement = /^Bearer bench-canary/.test(value("authorization"));
-        else if (scheme.kind === "basic") placement = /^Basic /.test(value("authorization"));
-        else if (scheme.in === "query" && scheme.wire) placement = new URLSearchParams(request.query).get(scheme.wire)?.startsWith("bench-canary") ?? false;
-        else if (scheme.in === "cookie" && scheme.wire) placement = value("cookie").includes(`${scheme.wire}=bench-canary`);
-        else if (scheme.wire) placement = value(scheme.wire).startsWith("bench-canary");
-      }
-      evidence.push({ kind: "wire", summary: `scheme ${scheme.name} (${scheme.kind}${scheme.in ? ` in ${scheme.in}` : ""}): ${placement ? "the credential is where the spec puts it" : "the credential is not where the spec puts it"}` });
+      const placed = (entry: NonNullable<typeof scheme>): boolean => {
+        if (!request) return false;
+        if (entry.kind === "bearer") return /^Bearer bench-canary/.test(value("authorization"));
+        if (entry.kind === "basic") return /^Basic /.test(value("authorization"));
+        if (entry.in === "query" && entry.wire) return new URLSearchParams(request.query).get(entry.wire)?.startsWith("bench-canary") ?? false;
+        if (entry.in === "cookie" && entry.wire) return value("cookie").includes(`${entry.wire}=bench-canary`);
+        return entry.wire ? value(entry.wire).startsWith("bench-canary") : false;
+      };
+      const hit = request ? candidates.find(placed) : undefined;
+      if (request) placement = Boolean(hit);
+      evidence.push({ kind: "wire", summary: `the operation accepts ${candidates.map((entry) => `${entry.name} (${entry.kind}${entry.in ? ` in ${entry.in}` : ""})`).join(" or ")}: ${hit ? `the credential is where ${hit.name} puts it` : "the credential is where none of them puts it"}` });
     }
 
     // A function credential is called again for every call and every attempt.
@@ -131,7 +141,7 @@ export const a2 = defineCriterion({
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
     if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (the call sent no request)" : "the scheme placement could not be read (no spec is pinned for this subject)");
-    if ((schemes?.length ?? 0) > 1) gaps.push(`only the first of ${schemes!.length} declared schemes was exercised`);
+    if ((schemes?.length ?? 0) > candidates.length) gaps.push(`only the ${candidates.length} scheme${candidates.length === 1 ? "" : "s"} the called operation accepts of ${schemes!.length} declared ones ${candidates.length === 1 ? "was" : "were"} exercised`);
     if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
   },
@@ -183,18 +193,28 @@ function verifiers(mod, client) {
   if (hook) for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(hook) ?? {})) if (name !== "constructor" && typeof hook[name] === "function" && NAME.test(name)) out.push(["client.webhooks." + name, hook[name], hook]);
   return out;
 }
-async function attempt(fn, self, delivery) {
-  const shapes = [
-    () => fn.call(self, delivery.body, delivery.headers, delivery.secret),
-    () => fn.call(self, { payload: delivery.body, body: delivery.body, headers: delivery.headers, secret: delivery.secret }),
-    () => fn.call(self, delivery.body, delivery.secret, delivery.headers),
-  ];
-  const errors = [];
-  for (const shape of shapes) {
-    try { const value = await shape(); return { ok: true, value: value === undefined ? null : typeof value }; }
-    catch (error) { errors.push({ name: error && error.constructor ? error.constructor.name : typeof error, message: String(error && error.message).slice(0, 160) }); }
+const SHAPES = [
+  (fn, self, delivery) => fn.call(self, delivery.body, delivery.headers, delivery.secret),
+  (fn, self, delivery) => fn.call(self, { payload: delivery.body, body: delivery.body, headers: delivery.headers, secret: delivery.secret }),
+  (fn, self, delivery) => fn.call(self, delivery.body, delivery.secret, delivery.headers),
+];
+// One call shape: whether the delivery was accepted, and the error class it was rejected with.
+async function tryShape(fn, self, delivery, index) {
+  try { const value = await SHAPES[index](fn, self, delivery); return { ok: true, shape: index, value: value === undefined ? null : typeof value }; }
+  catch (error) { return { ok: false, shape: index, errors: [{ name: error && error.constructor ? error.constructor.name : typeof error, message: String(error && error.message).slice(0, 160) }] }; }
+}
+// The valid delivery picks the call shape (the first that accepts it); every other delivery is tried in that
+// shape, so a rejection's class is the verifier's own answer and not a wrong-arguments error.
+async function deliveriesThrough(fn, self) {
+  const results = {};
+  let shape = -1;
+  for (let index = 0; index < SHAPES.length && shape < 0; index += 1) {
+    const valid = await tryShape(fn, self, DELIVERIES.valid, index);
+    if (valid.ok) { shape = index; results.valid = valid; }
   }
-  return { ok: false, errors };
+  if (shape < 0) { results.valid = await tryShape(fn, self, DELIVERIES.valid, 0); shape = 0; }
+  for (const [label, delivery] of Object.entries(DELIVERIES)) if (label !== "valid") results[label] = await tryShape(fn, self, delivery, shape);
+  return results;
 }
 export async function invoke(ctx) {
   const found = [];
@@ -204,11 +224,7 @@ export async function invoke(ctx) {
     for (const entry of verifiers(mod, ctx.client)) found.push(entry);
   }
   const report = { verifiers: found.map(([name]) => name), results: {} };
-  for (const [name, fn, self] of found) {
-    const results = {};
-    for (const [label, delivery] of Object.entries(DELIVERIES)) results[label] = await attempt(fn, self, delivery);
-    report.results[name] = results;
-  }
+  for (const [name, fn, self] of found) report.results[name] = await deliveriesThrough(fn, self);
   return report;
 }
 `,
@@ -233,7 +249,9 @@ function deliveries(): Record<string, { body: string; headers: Record<string, st
 }
 
 // v2: whether the API sends webhooks is the spec bench reads (ctx.spec()), not an openapi file in the
-// subject's root: an exemplar with a pinned spec was unknown although the spec answers it.
+// subject's root: an exemplar with a pinned spec was unknown although the spec answers it. The tampered,
+// stale and unsigned deliveries go through the call shape that accepted the valid one, so a rejection's
+// error class is the verifier's own (v1 kept the last shape's error, a wrong-arguments error).
 export const a3 = defineCriterion({
   id: "ts-sdk/A3",
   area: "ts-sdk",

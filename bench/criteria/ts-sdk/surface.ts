@@ -234,6 +234,14 @@ function successObject(model: SpecModel | undefined, op: SpecOperation | undefin
     if (!node || typeof node !== "object" || depth > 6) return false;
     let found = false;
     if (Array.isArray(node.allOf)) for (const part of node.allOf) found = visit(part, depth + 1) || found;
+    // A union answer (Stripe: anyOf customer, deleted_customer) is read through its first object variant.
+    for (const key of ["anyOf", "oneOf"] as const) {
+      if (found || node.properties || !Array.isArray(node[key])) continue;
+      for (const variant of node[key] as unknown[]) if (visit(variant, depth + 1)) {
+        found = true;
+        break;
+      }
+    }
     const props = node.properties && typeof node.properties === "object" ? (node.properties as Record<string, unknown>) : undefined;
     if (props) {
       found = true;
@@ -285,7 +293,8 @@ export const t2 = defineCriterion({
   area: "ts-sdk",
   // v2: picks a get whose response has an enum field (roleWhere) instead of not-applicable on the get role.
   // v3: the response model is the spec's (ctx.spec(), AUTHORING rule 10), not the subject's ir.json, so an
-  // exemplar with a pinned spec is judged instead of unknown.
+  // exemplar with a pinned spec is judged instead of unknown. A tsc error above the assignment line (the
+  // consumer file cannot name the response type) is unknown, not a closed union.
   version: 3,
   owner: 6,
   mode: "machine",
@@ -314,6 +323,10 @@ export const t2 = defineCriterion({
     const { tscCheck } = await import("./support.js");
     const typed = await tscCheck(ctx.scratch, consumer);
     if (!typed.ran) return ctx.unknown(typed.output);
+    // Only an error on the assignment line (4) is about the enum; one above it means the consumer file
+    // could not even name the response type, which says nothing about the row.
+    const setup = typed.errors.find((error) => error.line < 4);
+    if (setup) return ctx.unknown(`the consumer file could not name the response type of ${binding.path.join(".")}: ${setup.message.slice(0, 140)}`, evidence);
     const typesOpen = typed.errors.length === 0;
     evidence.push({ kind: "typecheck", summary: `tsc: "bench_new_value" assigned to ${field}: ${typesOpen ? "compiles" : typed.errors[0]!.message.slice(0, 140)}` });
     // Runtime: the default client and a validating client both take the new value.
@@ -349,7 +362,8 @@ export const t2 = defineCriterion({
 
 // v2: the null-versus-undefined half reads the spec's response schema (ctx.spec()), not the subject's
 // ir.json. v1 skipped that half without a word wherever the subject had no ir.json (every exemplar) and
-// passed on the unknown-field half alone; now a subject with no spec is unknown on it.
+// passed on the unknown-field half alone; now a subject with no spec is unknown on it, and so is one whose
+// response type the consumer file cannot name (an error above the checked lines is not about the row).
 export const t3 = defineCriterion({
   id: "ts-sdk/T3",
   area: "ts-sdk",
@@ -396,8 +410,10 @@ export const t3 = defineCriterion({
       const { tscCheck } = await import("./support.js");
       const typed = await tscCheck(ctx.scratch, `${lines.join("\n")}\n`);
       if (!typed.ran) return ctx.unknown(typed.output, evidence);
+      const setup = typed.errors.find((error) => error.line < 4);
+      if (setup) return ctx.unknown(`unknown fields are kept; the consumer file could not name the response type, so null versus undefined is not measured: ${setup.message.slice(0, 140)}`, evidence);
       evidence.push({ kind: "typecheck", summary: `tsc null vs undefined (${nullable ? `nullable ${nullable[0]}` : "no nullable field"}, ${required ? `required ${required}` : "no required field"}): ${typed.errors.length ? typed.errors[0]!.message.slice(0, 140) : "as the spec says"}` });
-      if (typed.errors.length) return ctx.partial("unknown fields are kept, but null and undefined are not kept apart in the types", evidence);
+      if (typed.errors.length) return ctx.partial(`unknown fields are kept, but the types do not keep null and undefined as the spec does (${typed.errors.some((error) => error.line === 4 && nullable) ? `${nullable![0]} is nullable in the spec and its type refuses null` : `${required} is required and its type takes undefined`})`, evidence);
     }
     if (strict === false) return ctx.partial("unknown fields are kept by default but dropped by a validating client", evidence);
     return ctx.pass("unknown response fields are kept, and null and undefined stay apart in the types (discriminated unions are not exercised)", evidence);
