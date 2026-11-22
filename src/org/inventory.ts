@@ -56,7 +56,8 @@ const RELEASE_TOOLS: ReadonlyArray<{ tool: string; re: RegExp }> = [
   { tool: "semantic-release", re: /(^|\/)(\.releaserc(\.(json|ya?ml|js|cjs|mjs))?|release\.config\.(js|cjs|mjs))$/ },
 ];
 /** Files whose change is not a code change for the release state (design-pr2.md 5.6). */
-const NOT_CODE = /\.md$|^docs\/|^\.github\/|^LICENSE|^CHANGELOG|^examples?\//i;
+/** A commit that changes only these files changes no code: docs, images, the license, the changelog, CI, examples. */
+const NOT_CODE = /\.(md|png|jpe?g|gif|svg|ico|webp)$|^docs\/|^\.github\/|^LICENSE|^CHANGELOG|^examples?\//i;
 const API_ORIGIN = /https:\/\/api\.[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?=[/"'`)\s>]|$)/gi;
 const README = /^readme(\.(md|markdown|rst|txt))?$/i;
 const MAX_SPEC_GETS = 100;
@@ -139,36 +140,50 @@ async function specRefOf(view: RepoView, cls: Classification): Promise<SpecRef> 
   };
 }
 
-/** The git tag a published version was cut from: v1.2.3, 1.2.3, name@1.2.3, name/v1.2.3, dir/v1.2.3. */
-function tagFor(version: string, ref: PackageRef, dir: string, tags: ReadonlyArray<{ name: string }>): string | undefined {
+/**
+ * The git tag a published version was cut from. A tag that names the package or its folder (name@1.2.3,
+ * name/v1.2.3, short-v1.2.3, dir/v1.2.3) wins over one that names only the version (v1.2.3, 1.2.3, rel-1.2.3,
+ * release-1.2.3). In a repository that publishes more than one package a version-only tag may be another
+ * package's release (Vonage's v1.2.0 is the 2019 release of the root package, not vonage-sms 1.2.0), so it is
+ * returned as skipped, not as the tag.
+ */
+export function tagFor(version: string, ref: PackageRef, dir: string, tags: ReadonlyArray<{ name: string }>, packagesInRepo: number): { tag?: string; skipped?: string } {
   const bare = version.replace(/^v/, "");
-  const short = ref.name.split("/").pop() ?? ref.name;
-  const names = [`v${bare}`, bare, `${ref.name}@${bare}`, `${ref.name}@v${bare}`, `${ref.name}/v${bare}`, `${short}-v${bare}`, `${short}@${bare}`, ...(dir ? [`${dir}/v${bare}`, `${dir}/${bare}`] : [])];
+  const short = ref.name.split(/[/:]/).pop() ?? ref.name;
+  const named = [`${ref.name}@${bare}`, `${ref.name}@v${bare}`, `${ref.name}/v${bare}`, `${short}@${bare}`, `${short}@v${bare}`, `${short}-v${bare}`, `${short}/v${bare}`, ...(dir ? [`${dir}/v${bare}`, `${dir}/${bare}`, `${dir}@${bare}`] : [])];
+  const plain = [`v${bare}`, bare, `rel-${bare}`, `release-${bare}`, `release/${bare}`];
   const known = new Set(tags.map((tag) => tag.name));
-  return names.find((name) => known.has(name));
+  const tag = named.find((name) => known.has(name));
+  if (tag) return { tag };
+  const versionOnly = plain.find((name) => known.has(name));
+  if (!versionOnly) return {};
+  return packagesInRepo > 1 ? { skipped: versionOnly } : { tag: versionOnly };
 }
 
-async function releaseState(surface: OrgSurface, registry: RegistryFact | undefined, ctx: RuntimeContext, store: FactStore, meter: RunMeter): Promise<ReleaseState> {
+async function releaseState(surface: OrgSurface, registry: RegistryFact | undefined, ctx: RuntimeContext, store: FactStore, meter: RunMeter, packagesInRepo: number): Promise<ReleaseState> {
   if (!surface.package || !registry || registry.status !== "published" || !registry.defaultVersion) {
     return { state: "unknown", why: registry?.status === "unknown" ? `the registry gave no answer for ${surface.package?.system}:${surface.package?.name}` : "no published version to compare" };
   }
   const base: ReleaseState = { state: "unknown", version: registry.defaultVersion, ...(registry.defaultPublishedAt ? { publishedAt: registry.defaultPublishedAt } : {}), why: "" };
   const tags = await repoTags(surface.repo, ctx, store, meter);
-  const tag = tagFor(registry.defaultVersion, surface.package, surface.dir, tags);
+  const { tag, skipped } = tagFor(registry.defaultVersion, surface.package, surface.dir, tags, packagesInRepo);
+  if (skipped) return { ...base, tagSkipped: skipped, why: `tag ${skipped} names only the version, and ${surface.repo.owner}/${surface.repo.name} publishes ${packagesInRepo} packages` };
   if (!tag) return { ...base, why: `no tag for ${registry.defaultVersion} among ${tags.length} tags` };
-  const commits = await repoCommitsSince(surface.repo, tag, ctx, store, meter);
-  if (!commits) return { ...base, tag, why: `tag ${tag} could not be compared with ${surface.repo.sha.slice(0, 12)}` };
+  const since = await repoCommitsSince(surface.repo, tag, ctx, store, meter);
+  if (!since) return { ...base, tag, why: `tag ${tag} could not be compared with ${surface.repo.sha.slice(0, 12)}` };
   const prefix = surface.dir ? `${surface.dir}/` : "";
-  const inScope = commits.map((commit) => ({ ...commit, files: commit.files.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length)) })).filter((commit) => commit.files.length);
+  const inScope = since.commits.map((commit) => ({ ...commit, files: commit.files.filter((file) => file.startsWith(prefix)).map((file) => file.slice(prefix.length)) })).filter((commit) => commit.files.length);
   const code = inScope.filter((commit) => commit.files.some((file) => !NOT_CODE.test(file)));
-  const oldest = code.map((commit) => commit.date).filter(Boolean).sort()[0];
+  // Dates are compared as times: a commit's ISO date carries its own offset.
+  const oldest = code.map((commit) => commit.date).filter((date) => Number.isFinite(Date.parse(date))).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
   return {
     ...base,
     state: code.length ? "unreleased-code-changes" : "released-no-code-since",
     tag,
     codeCommitsSince: code.length,
     docOnlyCommitsSince: inScope.length - code.length,
-    ...(oldest ? { oldestCodeCommitAt: oldest } : {}),
+    ...(oldest ? { oldestCodeCommitAt: new Date(oldest).toISOString() } : {}),
+    ...(since.truncated ? { commitsListed: since.commits.length } : {}),
     compareLink: `https://github.com/${surface.repo.owner}/${surface.repo.name}/compare/${encodeURIComponent(tag)}...${surface.repo.sha}`,
     why: code.length ? `${code.length} code commits after ${tag}` : `no code commit after ${tag}`,
   };
@@ -275,7 +290,7 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
       repo: ref,
       dir: shape.dir,
       ...(primary
-        ? { package: { system: primary.ref.system, name: primary.ref.name, ...(fact?.defaultVersion ? { version: fact.defaultVersion } : {}), manifest: primary.path, ...(primary.version ? { declaredVersion: primary.version } : {}) } }
+        ? { package: { system: primary.ref.system, name: primary.ref.name, ...(fact?.defaultVersion ? { version: fact.defaultVersion } : {}), manifest: primary.path, ...(primary.version ? { declaredVersion: primary.version, ...(primary.versionFile ? { versionFile: primary.versionFile } : {}) } : {}) } }
         : {}),
       otherPackages: shape.dir ? [] : [...pick.others],
       generator: partGen,
@@ -294,14 +309,19 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     const origins = await readmeOrigins(view, shape.dir);
     if (origins.length) surface.readmeApiOrigins = origins;
     if (surface.package && fact) {
-      surface.release = await releaseState(surface, fact, ctx, store, meter);
+      surface.release = await releaseState(surface, fact, ctx, store, meter, new Set(pick.primary.map((entry) => `${entry.ref.system}:${entry.ref.name}`)).size);
       const pointers = await packagePointers(surface, fact, registry, ctx, store, meter);
       if (pointers.length) surface.pointers = pointers;
     } else {
       const missing = pick.notFound.find((hit) => parentDir(hit.path) === shape.dir);
       const unresolved = pick.unresolved.find((hit) => parentDir(hit.path) === shape.dir);
-      if (missing) surface.release = { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` };
+      // A package published from a folder below this one (a part, or a Gradle subproject) says this folder's code
+      // is published; "not published" would then not be true of the surface.
+      const below = publishedBelow(hits, pick.facts, shape.dir);
+      if (missing && below) surface.release = { state: "unknown", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry, and ${below.system}:${below.name} (${below.path}) below it is published` };
+      else if (missing) surface.release = { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` };
       else if (unresolved) surface.release = { state: "unknown", why: unresolved.unresolved ?? `${unresolved.path} names no package` };
+      else if (below) surface.release = { state: "unknown", why: `no package manifest in ${surfaceId} names a published package, and ${below.system}:${below.name} (${below.path}) in a folder of it is published` };
       else if (!hits.some((hit) => own(hit.path))) surface.release = await noManifestRelease(surfaceId, ref, entries.filter((entry) => entry.type === "blob" && own(entry.path)), registry);
       else surface.release = { state: "unknown", why: "no package manifest names a published package here" };
     }
@@ -309,6 +329,16 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     surfaces.push(surface);
   }
   return { surfaces, hits: byId };
+}
+
+/** A published package whose manifest sits in `dir` or below it, other than at `dir` itself. */
+function publishedBelow(hits: readonly ManifestHit[], facts: readonly RegistryFact[], dir: string): { system: string; name: string; path: string } | undefined {
+  for (const hit of hits) {
+    if (!hit.name || parentDir(hit.path) === dir || (dir && !hit.path.startsWith(`${dir}/`))) continue;
+    const fact = facts.find((row) => row.ref.system === hit.system && row.ref.name.toLowerCase() === hit.name!.toLowerCase());
+    if (fact?.status === "published") return { system: hit.system, name: hit.name, path: hit.path };
+  }
+  return undefined;
 }
 
 /**

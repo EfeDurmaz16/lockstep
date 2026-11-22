@@ -74,7 +74,8 @@ describe("org repo view over a partial clone", () => {
     expect(meter.clones).toBe(1);
     expect(await repoTags(ref!, ctx, store, meter)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
     const since = await repoCommitsSince(ref!, "v1.0.0", ctx, store, meter);
-    expect(since?.map((commit) => [commit.sha, commit.files])).toEqual([
+    expect(since?.truncated).toBe(false);
+    expect(since?.commits.map((commit) => [commit.sha, commit.files])).toEqual([
       [repo.shas[2], ["README.md"]],
       [repo.shas[1], ["src/client.ts"]],
     ]);
@@ -93,7 +94,7 @@ describe("org repo view over a partial clone", () => {
       expect(await replay.read("no-such-file")).toBeUndefined();
       expect(await detectGenerator(replay)).toEqual(fingerprint);
       expect(await repoTags(again!, dead, offline)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
-      expect((await repoCommitsSince(again!, "v1.0.0", dead, offline))?.length).toBe(2);
+      expect((await repoCommitsSince(again!, "v1.0.0", dead, offline))?.commits.length).toBe(2);
       expect(await repoCommitsSince(again!, "no-such-tag", dead, offline)).toBeUndefined();
       await expect(replay.read("src/never-read.ts")).rejects.toBeInstanceOf(OfflineMiss);
     } finally {

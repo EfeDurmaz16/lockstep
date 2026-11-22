@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runOrg } from "../src/commands/org.js";
-import { buildInventory } from "../src/org/inventory.js";
+import { buildInventory, tagFor } from "../src/org/inventory.js";
 import { memoryFactStore } from "../src/org/store.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import type { RecordingServer, Script } from "../src/wirekit/index.js";
@@ -244,4 +244,26 @@ describe("org inventory: a surface with no package manifest", () => {
     expect(surfaces.get("acme/acme-swift")?.release).toEqual({ state: "not-published", why: "no package manifest in acme/acme-swift, and deps.dev ties no package to github.com/acme/acme-swift" });
     expect(surfaces.get("acme/acme-kotlin")?.release).toEqual({ state: "unknown", why: "no package manifest in acme/acme-kotlin, and deps.dev gave no answer about the packages of github.com/acme/acme-kotlin" });
   }, 60_000);
+});
+
+// From the 200-fact hand check (2026-11-22): salesforcecli/mcp tags each package (mcp-provider-dx-core@0.10.0) and
+// also holds a bare 0.10.0 of another release; Vonage/vonage-python-sdk's v1.2.0 is the 2019 release of the root
+// package, not vonage-sms 1.2.0; cronofy-csharp tags rel-1.12.8.
+describe("the tag a published version was cut from", () => {
+  const tags = (...names: string[]) => names.map((name) => ({ name }));
+  it("takes a tag that names the package over one that names only the version", () => {
+    expect(tagFor("0.10.0", { system: "npm", name: "@salesforce/mcp-provider-dx-core" }, "packages/mcp-provider-dx-core", tags("0.10.0", "mcp-provider-dx-core@0.10.0"), 4)).toEqual({ tag: "mcp-provider-dx-core@0.10.0" });
+    expect(tagFor("1.2.3", { system: "npm", name: "@acme/sdk" }, "packages/sdk", tags("v1.2.3", "@acme/sdk@1.2.3"), 2)).toEqual({ tag: "@acme/sdk@1.2.3" });
+  });
+
+  it("skips a version-only tag in a repository of several packages, and takes it in a repository of one", () => {
+    expect(tagFor("1.2.0", { system: "pypi", name: "vonage-sms" }, "sms", tags("v1.0.0", "v1.2.0", "v4.8.0"), 12)).toEqual({ skipped: "v1.2.0" });
+    expect(tagFor("1.2.0", { system: "pypi", name: "acme" }, "", tags("v1.2.0"), 1)).toEqual({ tag: "v1.2.0" });
+  });
+
+  it("knows rel- and release- tags", () => {
+    expect(tagFor("1.12.8", { system: "nuget", name: "Cronofy" }, "", tags("rel-1.12.7", "rel-1.12.8"), 1)).toEqual({ tag: "rel-1.12.8" });
+    expect(tagFor("2.0.0", { system: "maven", name: "com.acme:acme" }, "", tags("release-2.0.0"), 1)).toEqual({ tag: "release-2.0.0" });
+    expect(tagFor("2.0.0", { system: "maven", name: "com.acme:acme" }, "", tags("v1.0.0"), 1)).toEqual({});
+  });
 });

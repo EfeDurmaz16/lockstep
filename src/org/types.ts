@@ -55,6 +55,16 @@ export interface ReleaseState {
   docOnlyCommitsSince?: number;
   /** Date of the oldest code commit after the tag (release-lag shows it when it is 90 days old or more). Added by O3. */
   oldestCodeCommitAt?: string;
+  /**
+   * Set when the history after the tag is longer than one walk lists (COMMITS_SINCE_LIMIT): the counts are of the
+   * newest this many commits, so they are lower bounds, and oldestCodeCommitAt is the oldest of those listed.
+   */
+  commitsListed?: number;
+  /**
+   * A tag named only by the version ("v1.2.0", "1.2.0") in a repository that publishes more than one package: it is not
+   * taken as this package's release, because it may be another package's. No commits are counted then.
+   */
+  tagSkipped?: string;
   compareLink?: string;
   why: string;
 }
@@ -100,7 +110,8 @@ export interface OrgSurface {
   /** "" for the repo root. */
   dir: string;
   /** Primary published package, when one was found and its registry points back at this repo. */
-  package?: PackageRef & { version?: string; manifest: string; declaredVersion?: string };
+  /** `versionFile` is the file declaredVersion was read from, when it is not `manifest`. */
+  package?: PackageRef & { version?: string; manifest: string; declaredVersion?: string; versionFile?: string };
   otherPackages: PackageRef[];
   generator: GeneratorFingerprint;
   provenance: Provenance;

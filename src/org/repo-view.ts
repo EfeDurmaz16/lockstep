@@ -346,15 +346,24 @@ export async function repoTags(repo: RepoRef, ctx: RuntimeContext, store: FactSt
   return tags;
 }
 
+/** The most commits one walk lists, newest first. A longer history is listed up to here and marked truncated. */
+export const COMMITS_SINCE_LIMIT = 200;
+
+export interface CommitsSince {
+  commits: Array<{ sha: string; date: string; files: string[] }>;
+  /** The walk stopped at COMMITS_SINCE_LIMIT: there are more commits after base than are listed. */
+  truncated: boolean;
+}
+
 /** Commits after `base` (a tag or branch) up to repo.sha with the paths each changed; undefined when base is not a ref. */
-export async function repoCommitsSince(repo: RepoRef, base: string, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<Array<{ sha: string; date: string; files: string[] }> | undefined> {
-  const key: StoreKey = { kind: "commits", repo: repoSlug(repo), base, head: repo.sha };
-  const known = store.get<{ commits: Array<{ sha: string; date: string; files: string[] }> } | { missing: true }>(key);
-  if (known) return "commits" in known.value ? known.value.commits : undefined;
-  if (meter) meter.gitFetches += 2;
-  const commits = await (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).commitsSince(base);
-  store.put(key, commits ? { commits } : { missing: true });
-  return commits;
+export async function repoCommitsSince(repo: RepoRef, base: string, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<CommitsSince | undefined> {
+  const key: StoreKey = { kind: "commits", repo: repoSlug(repo), base, head: repo.sha, graph: true };
+  const known = store.get<{ commits: CommitsSince["commits"]; limit?: number } | { missing: true }>(key);
+  if (known) return "commits" in known.value ? { commits: known.value.commits, truncated: known.value.commits.length >= (known.value.limit ?? COMMITS_SINCE_LIMIT) } : undefined;
+  if (meter) meter.gitFetches += 3;
+  const commits = await (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).commitsSince(base, COMMITS_SINCE_LIMIT);
+  store.put(key, commits ? { commits, limit: COMMITS_SINCE_LIMIT } : { missing: true });
+  return commits ? { commits, truncated: commits.length >= COMMITS_SINCE_LIMIT } : undefined;
 }
 
 /**

@@ -35,8 +35,12 @@ export type StoreKey =
   | { kind: "http"; url: string }
   /** time to live 24 hours; the remote's tags, peeled */
   | { kind: "tags"; repo: string }
-  /** immutable: the commits after base up to head, with the paths each changed */
-  | { kind: "commits"; repo: string; base: string; head: string };
+  /**
+   * immutable: the commits after base up to head, with the paths each changed. `graph` names the walk over the
+   * whole commit graph; an entry from the earlier shallow walk (no `graph`), which lost commits of merged
+   * branches, is not read.
+   */
+  | { kind: "commits"; repo: string; base: string; head: string; graph: true };
 
 export interface StoredFact<T> {
   value: T;
