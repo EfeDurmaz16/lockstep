@@ -361,6 +361,17 @@ function specIrOperation(model: SpecModel, op: SpecOperation, kind: string): IrO
   };
 }
 
+/**
+ * A list binding for one spec operation built from the spec alone and paged the way `pagination` says:
+ * arguments, match, ok() and pagesScript(), as a kit role has them. For a row that must drive lists the
+ * role did not pick (docs/P2). `key` is the subject's own key for the operation (its binding's key).
+ */
+export function specListBinding(model: SpecModel, op: SpecOperation, pagination: PaginationInfo | undefined, key: string = op.key): RoleBinding {
+  const binding = kitBinding("list", key, { ...specIrOperation(model, op, "list"), ...(pagination ? { pagination } : {}) }, {});
+  binding.spec = op;
+  return binding;
+}
+
 const lastIsParam = (path: string): boolean => /\{[^}]+\}$/.test(path);
 const pathParamCount = (path: string): number => (path.match(/\{[^}]+\}/g) ?? []).length;
 

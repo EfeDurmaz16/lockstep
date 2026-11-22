@@ -7,8 +7,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { OpBinding, Respond, Script, WorkerClient, WorkerTarget } from "../../../src/wirekit/index.js";
 import { defineCriterion, type ApplyContext, type RunContext } from "../../core/criterion.js";
-import { editJson, replaceInFile, replaceInFiles } from "../../core/mutation.js";
-import { idempotentCreate } from "../../core/roles.js";
+import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
+import { idempotentCreate, setPath, specListBinding, type PaginationInfo } from "../../core/roles.js";
 import { deref, specOperationFor, type SpecModel, type SpecOperation } from "../../core/spec.js";
 import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
@@ -429,15 +429,192 @@ function pagerStyleOf(model: SpecModel, op: SpecOperation): PagerStyle | "none" 
   return "unclear";
 }
 
-// v2: the spec is read by bench (bench/core/spec.ts), not from the subject's ir.json (AUTHORING rule 10:
-// a generator that misreads pagination was graded against its own misreading). An operation counts
-// as a list when the spec's GET answers rows; a pager the spec gives no paging parameter or Link header
-// for is invented (fail); a list the spec pages in a clear style that the subject does not page is a
-// missed pager (partial). Only the styles this spec uses are measured: the note names them.
+const LIMIT_PARAM = /^(limit|per_?page|page_?size|max_?results|count|size|top)$/i;
+const P2_PAGES = 3;
+const P2_PER_PAGE = 2;
+/** At most this many list operations are driven per subject (sorted by key); the note says how many. */
+const P2_MAX_LISTS = 40;
+
+/** Where a list answer carries its rows: "$" when the answer is the array, else "$.<array property>". */
+function itemsPathOf(root: unknown, schema: unknown, depth = 0): string | undefined {
+  const node = deref(root, schema) as Record<string, unknown> | undefined;
+  if (!node || typeof node !== "object" || depth > 4) return undefined;
+  if (node.type === "array" || node.items) return "$";
+  for (const part of [...((node.allOf as unknown[]) ?? []), ...((node.oneOf as unknown[]) ?? []), ...((node.anyOf as unknown[]) ?? [])]) {
+    const inner = itemsPathOf(root, part, depth + 1);
+    if (inner && inner !== "$") return inner;
+  }
+  for (const [name, value] of Object.entries((node.properties as Record<string, unknown>) ?? {})) {
+    const prop = deref(root, value) as Record<string, unknown> | undefined;
+    if (prop && (prop.type === "array" || prop.items)) return `$.${name}`;
+  }
+  return undefined;
+}
+
+/** The path of a non-boolean property of a list answer (top level, or one object down) whose name passes test. */
+function fieldPathOf(root: unknown, schema: unknown, test: RegExp, prefix = "$", depth = 0): string | undefined {
+  const node = deref(root, schema) as Record<string, unknown> | undefined;
+  if (!node || typeof node !== "object" || depth > 1) return undefined;
+  for (const part of (node.allOf as unknown[]) ?? []) {
+    const inner = fieldPathOf(root, part, test, prefix, depth);
+    if (inner) return inner;
+  }
+  const props = Object.entries((node.properties as Record<string, unknown>) ?? {});
+  for (const [name, value] of props) {
+    const prop = deref(root, value) as Record<string, unknown> | undefined;
+    if (test.test(name) && prop?.type !== "boolean" && prop?.type !== "array") return `${prefix}.${name}`;
+  }
+  for (const [name, value] of props) {
+    const inner = fieldPathOf(root, value, test, `${prefix}.${name}`, depth + 1);
+    if (inner) return inner;
+  }
+  return undefined;
+}
+
+/** How bench scripts pages for one spec list in the style pagerStyleOf read; undefined when the style gives nothing to page by. */
+function specPager(model: SpecModel, op: SpecOperation, style: PagerStyle): { pagination: PaginationInfo; link: boolean } | undefined {
+  const query = op.params.filter((param) => param.in === "query").map((param) => param.name);
+  const itemsPath = itemsPathOf(model.root, op.success?.schema);
+  if (!itemsPath) return undefined;
+  const limitParam = query.find((name) => LIMIT_PARAM.test(name));
+  const base = { location: "query" as const, itemsPath, ...(limitParam ? { limitParam } : {}) };
+  const find = (test: RegExp) => query.find((name) => test.test(name));
+  switch (style) {
+    case "cursor": {
+      const param = find(CURSOR_PARAM);
+      const cursorPath = fieldPathOf(model.root, op.success!.schema, /^(next(_?cursor)?|end_?cursor|cursor|next_?page)$/i);
+      return param ? { pagination: { style: "cursor", param, ...base, ...(cursorPath ? { cursorPath } : {}) }, link: false } : undefined;
+    }
+    case "token": {
+      const param = find(TOKEN_PARAM);
+      const cursorPath = fieldPathOf(model.root, op.success!.schema, /next_?page_?token|continuation(_?token)?|next_?token/i);
+      return param && cursorPath ? { pagination: { style: "cursor", param, ...base, cursorPath }, link: false } : undefined;
+    }
+    case "offset": {
+      const param = find(OFFSET_PARAM);
+      return param ? { pagination: { style: "offset", param, ...base }, link: false } : undefined;
+    }
+    case "page":
+    case "link": {
+      const param = find(PAGE_PARAM);
+      return param ? { pagination: { style: "page", param, ...base }, link: style === "link" } : undefined;
+    }
+  }
+}
+
+/** Every next-page sign a list answer can carry, set: has-more flags true, next cursor and token fields filled. */
+function bottomless(body: unknown): unknown {
+  const visit = (node: unknown, depth: number): void => {
+    if (!node || typeof node !== "object" || Array.isArray(node) || depth > 2) return;
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      if (/^(has_?more|has_?next(_?page)?)$/i.test(key)) (node as Record<string, unknown>)[key] = true;
+      else if (NEXT_FIELD.test(key) && (typeof value === "string" || value === null || value === undefined)) (node as Record<string, unknown>)[key] = "c1";
+      else visit(value, depth + 1);
+    }
+  };
+  visit(body, 0);
+  return body;
+}
+
+interface P2Result {
+  target: WorkerTarget;
+  measured: number;
+  invented: string[];
+  missed: string[];
+  paged: Map<string, number>;
+  undriven: string[];
+  evidence: EvidenceRef[];
+}
+
+/** Drive each spec list the target binds (up to P2_MAX_LISTS, by key) through that SDK's own iterator. */
+async function driveLists(ctx: RunContext, model: SpecModel, worker: WorkerClient, target: WorkerTarget, lists: ReadonlyArray<{ key: string; op: SpecOperation; style: PagerStyle | "none" | "unclear" }>): Promise<P2Result> {
+  const server = await ctx.server();
+  const bound = [...lists].sort((a, b) => a.key.localeCompare(b.key)).filter((list) => bindingOf(ctx, list.key, target));
+  const driven = bound.slice(0, P2_MAX_LISTS);
+  const result: P2Result = { target, measured: 0, invented: [], missed: [], paged: new Map(), undriven: [], evidence: [] };
+  const guessed: string[] = [];
+  let declined = 0;
+  for (const list of driven) {
+    const clear = list.style !== "none" && list.style !== "unclear";
+    const pager = clear ? specPager(model, list.op, list.style as PagerStyle) : undefined;
+    const binding = specListBinding(model, list.op, pager?.pagination, list.key);
+    const sample = binding.item?.();
+    if (clear && (!pager || (pager.pagination.style === "cursor" && !pager.pagination.cursorPath && !(sample && typeof sample === "object" && "id" in sample)))) {
+      result.undriven.push(`${list.key} (${list.style}: bench cannot script its pages)`);
+      continue;
+    }
+    const args = { ...binding.args, query: { ...binding.args.query, ...(pager?.pagination.limitParam ? { [pager.pagination.limitParam]: P2_PER_PAGE } : {}) } };
+    let steps: Script["steps"];
+    if (pager) {
+      steps = binding.pagesScript!(P2_PAGES, P2_PER_PAGE);
+      if (pager.link) {
+        // The Link header names the next page by absolute URL: read the path the SDK sends first.
+        const probe = await worker.call(list.key, args, "call", { script: { steps: [{ match: binding.match, respond: [binding.ok()] }] } });
+        const path = probe.wire[0]?.request.path;
+        if (!path) {
+          result.undriven.push(`${list.key} (link: the first call sent no request)`);
+          continue;
+        }
+        steps = steps.map((step) => {
+          const index = step.id === "page-0" ? 0 : Number(/^page-(\d+)$/.exec(step.id ?? "")?.[1] ?? -1);
+          if (index < 0 || index >= P2_PAGES - 1) return step;
+          return { ...step, respond: step.respond.map((respond) => ({ ...respond, headers: { ...(respond.headers ?? {}), link: `<${server.url}${path}?${pager.pagination.param}=${index + 2}>; rel="next"` } })) };
+        });
+      }
+    } else {
+      const ok = binding.ok();
+      const json = ok.body && "json" in ok.body ? structuredClone(ok.body.json) : undefined;
+      const itemsPath = itemsPathOf(model.root, list.op.success!.schema);
+      const withRows = itemsPath ? setPath(json, itemsPath, [structuredClone(sample ?? {}), structuredClone(sample ?? {})]) : json;
+      steps = [{ match: binding.match, respond: [{ ...ok, headers: { ...(ok.headers ?? {}), link: `<${server.url}/bench-next?page=2>; rel="next"` }, body: { json: bottomless(withRows) } }] }];
+    }
+    let requests: number;
+    try {
+      const outcome = await worker.call(list.key, args, "iterate", { script: { steps }, limit: 20 });
+      requests = outcome.wire.length;
+      if (requests === 0) {
+        result.undriven.push(`${list.key} (the call sent no request${outcome.outcome.kind === "error" ? `: ${outcome.outcome.error.className}` : ""})`);
+        continue;
+      }
+    } catch (error) {
+      // A host that refuses to iterate a binding with no iterator (the Go host: "names no pager") says the
+      // SDK gives this list no pager: one fetch, as a plain call.
+      const message = error instanceof Error ? error.message : String(error);
+      if (!/no pager|not return an iterator|NotIterable|nothing iterable/i.test(message)) {
+        result.undriven.push(`${list.key} (${message.slice(0, 100)})`);
+        continue;
+      }
+      requests = 1;
+    }
+    result.measured += 1;
+    if (clear) {
+      if (requests > 1) result.paged.set(list.style, (result.paged.get(list.style) ?? 0) + 1);
+      else result.missed.push(`${list.key} (${list.style})`);
+    } else if (requests > 1) {
+      if (list.style === "none") result.invented.push(list.key);
+      else guessed.push(list.key);
+    } else declined += 1;
+  }
+  const seen = [...result.paged].map(([style, count]) => `${style} ${count}`).join(", ");
+  result.evidence.push({ kind: "wire", summary: `${SURFACE_LABEL[target]} iterator over ${result.measured} of ${lists.length} spec lists (${bound.length} bound, at most ${P2_MAX_LISTS} driven): paged ${[...result.paged.values()].reduce((a, b) => a + b, 0)} (${seen || "none"}), ${result.missed.length} clear pagers missed, ${result.invented.length} pagers invented, ${declined} lists without a clear pager left unpaged, ${guessed.length} unclear lists paged` });
+  if (result.undriven.length) result.evidence.push({ kind: "result", summary: `${SURFACE_LABEL[target]} not driven: ${result.undriven.slice(0, 4).join("; ")}` });
+  return result;
+}
+
+// v2: the spec is read by bench (bench/core/spec.ts), not from the subject's ir.json (AUTHORING rule 10).
+// v3: whether the subject pages a list is measured on the SDK, not read from the manifest's pageable flag
+// (on an exemplar that flag is bench's own bindings.json, and a kit's flag says nothing about its code).
+// Every spec list the subject binds (up to P2_MAX_LISTS) is driven through each shipped SDK's own iterator
+// (iterate mode): a list the spec pages in a clear style gets three full pages scripted in that style
+// (buildPages, as the roles do, a Link header for the link style), and a list the spec gives no paging
+// parameter gets one answer with every next-page sign set. More than one request is a pager. A pager the
+// spec gives no paging parameter or Link header for is invented (fail); a list the spec pages in a clear
+// style that the SDK fetches once is a missed pager (partial). An SDK whose host does not start leaves the
+// row unknown, never pass; no list driven is unknown.
 export const p2 = defineCriterion({
   id: "docs/P2",
   area: "docs",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -452,46 +629,51 @@ export const p2 = defineCriterion({
     if (!model) return ctx.unknown("no spec is pinned for this subject, so bench cannot read which list operations the API pages and in which style");
     const rows = ctx.subject.manifest?.operations ?? [];
     const keys = new Set(rows.map((row) => row.key.split("#")[0]!));
-    const invented: string[] = [];
-    const missed: string[] = [];
-    const styles = new Map<string, number>();
-    let lists = 0;
-    let declined = 0;
+    const lists: Array<{ key: string; op: SpecOperation; style: PagerStyle | "none" | "unclear" }> = [];
     for (const row of rows) {
       const op = specOperationFor(model, row.key, keys);
-      if (!op || op.method !== "GET" || !op.success?.schema || !carriesRows(model.root, op.success.schema)) {
-        if (row.pageable && op) invented.push(`${row.key} (the spec's answer carries no rows)`);
+      if (!op || op.method !== "GET" || !op.success?.schema || !carriesRows(model.root, op.success.schema)) continue;
+      lists.push({ key: row.key, op, style: pagerStyleOf(model, op) });
+    }
+    if (!lists.length) return ctx.unknown("the spec has no list operation (a GET answering rows) that the subject binds");
+    // Every shipped SDK has its own pager code: each is driven, and the row is the worst over them.
+    const results: P2Result[] = [];
+    const hostErrors: string[] = [];
+    for (const target of shippedTargets(ctx)) {
+      if (!lists.some((list) => bindingOf(ctx, list.key, target))) continue;
+      const loaded = await loadWorker(ctx, target);
+      if ("error" in loaded) {
+        hostErrors.push(`${SURFACE_LABEL[target]}: ${loaded.error.slice(0, 120)}`);
         continue;
       }
-      lists += 1;
-      const style = pagerStyleOf(model, op);
-      if (row.pageable) {
-        if (style === "none") invented.push(row.key);
-        else styles.set(style, (styles.get(style) ?? 0) + 1);
-      } else if (style !== "none" && style !== "unclear") missed.push(`${row.key} (${style})`);
-      else if (style === "unclear") declined += 1;
+      results.push(await driveLists(ctx, model, loaded, target, lists));
     }
-    const seen = [...styles].map(([style, count]) => `${style} ${count}`).join(", ");
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `${lists} list operations in the spec: paged by the subject ${[...styles.values()].reduce((a, b) => a + b, 0)} (${seen || "none"}), ${declined} with unclear paging left unpaged, ${missed.length} clear pagers missed, ${invented.length} pagers the spec gives no paging parameter for` }];
-    if (!lists) return ctx.unknown("the spec has no list operation (a GET answering rows) to read a pager from", evidence);
-    if (invented.length) return ctx.fail(`pager detection pages ${invented.length} operations the spec gives no paging parameter or Link header (${invented.slice(0, 3).join(", ")})`, evidence);
-    if (missed.length) return ctx.partial(`${missed.length} lists the spec pages in a clear style get no pager (${missed.slice(0, 3).join(", ")})`, evidence);
-    return ctx.pass(`every list the spec clearly pages has a pager and no pager is invented; styles in this spec: ${seen || "none"}; ${declined} lists with unclear paging say no pager`, evidence);
+    const evidence: EvidenceRef[] = results.flatMap((result) => result.evidence);
+    if (hostErrors.length) evidence.push({ kind: "result", summary: `hosts that did not start: ${hostErrors.join("; ")}` });
+    const measured = results.filter((result) => result.measured > 0);
+    if (!measured.length) return ctx.unknown(`no list could be driven through an SDK (${[...hostErrors, ...results.flatMap((result) => result.undriven)].slice(0, 2).join("; ") || "no SDK binds a list operation"})`, evidence);
+    const invented = measured.filter((result) => result.invented.length);
+    if (invented.length) return ctx.fail(invented.map((result) => `the ${SURFACE_LABEL[result.target]} SDK pages ${result.invented.length} lists the spec gives no paging parameter or Link header (${result.invented.slice(0, 3).join(", ")})`).join("; "), evidence);
+    const missed = measured.filter((result) => result.missed.length);
+    if (missed.length) return ctx.partial(missed.map((result) => `${result.missed.length} lists the spec pages in a clear style are fetched once by the ${SURFACE_LABEL[result.target]} iterator (${result.missed.slice(0, 3).join(", ")})`).join("; "), evidence);
+    if (hostErrors.length || measured.length < results.length) return ctx.unknown(`the driven SDKs page what the spec pages and nothing else, but ${[...hostErrors.map((error) => error.split(":")[0]), ...results.filter((result) => !result.measured).map((result) => SURFACE_LABEL[result.target])].join(", ")} could not be driven`, evidence);
+    const styles = [...new Set(measured.flatMap((result) => [...result.paged.keys()]))].join(", ");
+    return ctx.pass(`driven through the ${measured.map((result) => SURFACE_LABEL[result.target]).join(", ")} SDK${measured.length > 1 ? "s" : ""}, every list the spec clearly pages has a pager (${styles || "none"}) and none the spec gives no paging parameter does (${measured.map((result) => `${SURFACE_LABEL[result.target]} ${result.measured} of ${lists.length}`).join(", ")} spec lists driven)`, evidence);
   },
   redFixtures: [
     {
       id: "invented-pager",
-      describe: "a list the spec never declares paginated is marked pageable in the manifest",
+      describe: "the TypeScript SDK pages a list the spec gives no paging parameter (customers.list fetches again)",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          editJson("surface-manifest.v2.json", (value) => {
-            const manifest = value as { operations: Array<{ key: string; kind: string; pageable: boolean }> };
-            const target = manifest.operations.find((row) => row.kind === "list" && !row.pageable);
-            if (target) target.pageable = true;
-            return manifest;
-          }, "invent a pager for a non-paginated list"),
+          replaceInFile(
+            "dist/sdk/resources/customers.mjs",
+            /list\(opts\) \{\n(\s*)return (this\._client\.execute\(\{ method: "GET", path: "\/v1\/customers"[^\n]*\));\n/,
+            'list(opts) {\n$1const call = () => $2;\n$1const first = call();\n$1first[Symbol.asyncIterator] = async function* () { for (let page = 0; page < 3; page += 1) yield* ((await (page ? call() : first))?.data ?? []); };\n$1return first;\n',
+            "customers.list() pages by fetching again",
+          ),
         );
       },
     },
