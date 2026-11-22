@@ -184,6 +184,28 @@ describe("org inventory: a recorded run replays the way it ended", () => {
     expect((JSON.parse(replayed) as { inventory: { limits: { stoppedBy?: string } } }).inventory.limits.stoppedBy).toBe("budget");
   }, 60_000);
 
+  // CI that replays a snapshot may hold a GitHub token the recording did not: the replay still ends where the recording did.
+  it("replays a budget-stopped run the same way when the replaying process holds a GitHub token", async () => {
+    api.load(github(GOOD));
+    const file = join(mkdtempSync(join(root, "snap-")), "token.json.gz");
+    const recorded = await org(["acme", "--json", "--record", file], { budget: { maxRawFetches: 2 } });
+    expect(recorded.code).toBe(2);
+    const before = requestsSoFar();
+    const replays: Array<{ code: number; out: string; err: string }> = [];
+    for (let round = 0; round < 2; round += 1) {
+      const ctx = context();
+      ctx.creds.add("GITHUB_TOKEN", "ghp_replay_token_0000000000000000000000", { from: "env", origins: ["https://api.github.com"] });
+      let out = "";
+      let err = "";
+      const code = await runOrg(["acme", "--json", "--store", file], ctx, { out: (text) => (out += text), err: (text) => (err += text) }, { budget: { maxRawFetches: 2 } });
+      replays.push({ code, out, err });
+    }
+    expect(replays[0]!.err).not.toContain("not in the snapshot");
+    expect(replays.map((replay) => replay.code)).toEqual([2, 2]);
+    expect(replays[1]!.out).toBe(replays[0]!.out);
+    expect(requestsSoFar()).toBe(before);
+  }, 60_000);
+
   it("replays a run GitHub's rate limit stopped", async () => {
     const limited = github(GOOD);
     limited.steps[1] = { match: { method: "GET", path: "/orgs/acme/repos" }, respond: [{ status: 403, headers: { "content-type": "application/json", "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1795000000" }, body: { json: { message: "API rate limit exceeded" } } }] };

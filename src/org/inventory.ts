@@ -367,7 +367,8 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   const logins = resolution.logins;
   const orgTokens = orgTokensOf(logins, input.kind === "domain" ? [input.domain.split(".")[0]!] : input.kind === "org" ? [input.login] : []);
   // A replay ends where the recorded run ended: the recorded discovery, the same candidates left unread, no clock.
-  const runKey: StoreKey = { kind: "run", run: canonicalJson({ input, also: options.also ?? [], depth: options.depth, authenticated, budget }) };
+  // The key names the org only, not the token or the budget: a replay reproduces the recorded run whoever replays it.
+  const runKey: StoreKey = { kind: "run", run: canonicalJson({ input, also: options.also ?? [], depth: options.depth }) };
   const recorded = store.offline ? recordedRun(store, runKey) : undefined;
   const notRead = recorded ? new Map(recorded.notRead.map((row) => [row.skipped.repo, row])) : undefined;
   const discovery = recorded?.discovery ?? (await discoverRepos(logins, github, budget, { now: ctx.now() }));
