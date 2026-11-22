@@ -1,9 +1,11 @@
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { programIndex } from "../src/read/eval/program.js";
 import { readSdk } from "../src/read/index.js";
 import { judgedRequests, type SdkModel } from "../src/read/model.js";
 import { fn, program } from "./fixtures/read/eval/build.js";
+import { withFixtureCopy } from "./helpers/read.js";
 
 // The client graph on Python: from the client class the package exports, through constructed fields,
 // typed field declarations and string-keyed service tables read by __getattr__, to the request facts.
@@ -45,5 +47,18 @@ describe("client graph: stripe-python StripeClient (17.0.0 excerpt)", () => {
     expect(index.moduleFiles("stripe/_treasury_service.py", "stripe.test_helpers.treasury._inbound_transfer_service")).toEqual(["stripe/test_helpers/treasury/_inbound_transfer_service.py"]);
     expect(index.moduleFiles("stripe/_treasury_service.py", "acme.http.client")).toEqual(["src/acme/http/client.py"]);
     expect(index.moduleFiles("stripe/_treasury_service.py", "requests")).toEqual([]);
+  });
+
+  it("does not count a __getattr__ whose service table was read as dynamic dispatch: the abstain names the calls left unread", async () => {
+    // The fixture plus a synthetic event class that sends through an untyped client four times (stripe's event notifications).
+    const model = await withFixtureCopy(join(FIXTURES, "stripe-client"), async (copy) => {
+      const methods = ["a", "b", "c", "d"].map((name) => `    def fetch_${name}(self):\n        return self._client.raw_request("get", "/v2/core/events/${name}")\n`);
+      mkdirSync(join(copy, "stripe", "events"));
+      writeFileSync(join(copy, "stripe", "events", "_event_notification.py"), ["class EventNotification:", "    def __init__(self, client):", "        self._client = client", "", ...methods].join("\n"));
+      return (await readSdk(copy, { legacy: "off" })).model;
+    });
+    expect(model.graphShare).toBeLessThan(0.8);
+    expect(model.abstain?.code).toBe("call-style-unread");
+    expect(model.abstain?.detail).toMatch(/self\._client\.raw_request \(4\)$/);
   });
 });

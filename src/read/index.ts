@@ -125,10 +125,32 @@ function parseErrorSites(facts: ProgramFacts, missing: boolean): UnreadSite[] {
 }
 
 /**
+ * The __getattr__ functions whose string-keyed service table the frontend read (stripe-python's class
+ * _subservices tables and its package __getattr__): their routes are read, so they are no dynamic-dispatch evidence.
+ */
+function readDispatch(facts: ProgramFacts): SourceRef[] {
+  const byId = new Map(facts.fns.map((fn) => [fn.id, fn]));
+  const out: SourceRef[] = [];
+  for (const cls of facts.classes) {
+    const loader = cls.lazyTable ? byId.get(cls.lazyTable.loader) : undefined;
+    if (loader) out.push(loader.at);
+  }
+  if (Object.keys(facts.entry.lazy).length) {
+    for (const fn of facts.fns) if (fn.name === "__getattr__" && fn.owner === undefined && /(^|\/)__init__\.py$/.test(fn.file)) out.push(fn.at);
+  }
+  return out;
+}
+
+/**
  * The evaluator over one program (design 4.7, step 4): call graph, summaries, request facts at public
  * methods, the entry and the client graph. Public pass-through wrappers are generic-client evidence.
  */
-async function readProgram(root: string, program: Program, generator: GeneratorInfo | undefined, dual: boolean): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; notes: string[] }> {
+async function readProgram(
+  root: string,
+  program: Program,
+  generator: GeneratorInfo | undefined,
+  dual: boolean,
+): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; notes: string[] }> {
   const { facts, skipped, missing } = await lowerProgram(program);
   const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
@@ -141,6 +163,7 @@ async function readProgram(root: string, program: Program, generator: GeneratorI
     output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
     skipped,
     passThrough: sent.passThrough,
+    dispatchRead: readDispatch(facts),
     notes,
   };
 }
@@ -160,6 +183,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const outputs: ProducerOutput[] = [];
   const notes: string[] = [];
   const passThrough: SourceRef[] = [];
+  const dispatchRead = new Set<string>();
 
   // Producers, in the order design section 4.7 fixes. Strength, not order, decides a merge.
   // 1. Dialect packs for the fingerprinted generator.
@@ -202,6 +226,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       // A file the frontend could not read is skipped only when no old extractor reads it either.
       if (!dual) skipped.push(...read.skipped);
       passThrough.push(...read.passThrough);
+      for (const at of read.dispatchRead) dispatchRead.add(`${at.file}:${at.line}`);
       notes.push(...read.notes);
     } catch (error) {
       // While the old extractors still read the language this is a lost producer, not a lost read.
@@ -223,7 +248,8 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs: packs.map((pack) => pack.id) } } : {}),
   };
   const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0 });
-  const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch: signals.dynamicDispatch, passThrough } });
+  const dynamicDispatch = signals.dynamicDispatch.filter((at) => !dispatchRead.has(`${at.file}:${at.line}`));
+  const judgment = judge(assembled, { files, otherLanguages, artifacts, signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
   const model: SdkModel = {
     ...assembled,
     notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],
