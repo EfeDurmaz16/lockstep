@@ -49,13 +49,6 @@ export function irSha256Of(api: ApiIR): string {
   return graphDigest(graph).slice("sha256:".length);
 }
 
-/**
- * The old name, kept only while two importers outside this stage's files still use it
- * (src/sdk-quality-gate.ts and test/pkg-metadata.test.ts): it is irSha256Of, the graph digest, no longer
- * the canonical JSON hash. Delete it with their call-site edit.
- */
-export const canonicalIrSha256 = irSha256Of;
-
 function wheelDistribution(value: string): string {
   return value.replace(/[-_.]+/g, "_");
 }
