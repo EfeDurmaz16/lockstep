@@ -101,7 +101,8 @@ Flags:
 ${flags.join("\n")}
 
 Exit 0 when the report is complete, 2 when it is partial (rate limit, budget,
-offline miss) or the input or a flag is wrong. Never 1. See docs/org.md.
+a repository a network error kept out), on an offline miss, or when the input
+or a flag is wrong. Never 1. See docs/org.md.
 `;
 }
 

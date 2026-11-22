@@ -92,12 +92,20 @@ Every answer goes into a fact store under the cache (`--cache-dir`, default `$XD
 
 An offline run that needs an answer the store does not hold exits 2 and names it.
 
+## A repository that cannot be read
+
+One repository that cannot be read stops nothing. It is listed under the repositories left out, with the reason "unreadable" and its error, and the other repositories are still read.
+
+- A refusal by Lockstep's own rules (a file or clone over its cap, an address, redirect or ref name the network rules refuse) is the same on every run. The report says so and is still complete.
+- Any other error (a timeout, a reset connection, a 5xx answer, a git transfer that broke off) may not happen on a second run. The report is then partial: `limits.networkErrors` counts those repositories, the header says how many could not be read, and the command exits 2.
+- A rate limit or a spent budget still stops the run: the repositories not yet read are listed for the budget.
+
 ## Exit codes
 
 | Code | Meaning |
 | --- | --- |
 | 0 | The report is complete |
-| 2 | The report is partial (rate limit, budget, network), the input names nothing, a flag is wrong, or an offline run missed. A partial report is still written |
+| 2 | The report is partial (rate limit, budget, a repository a network error kept out), the input names nothing, a flag is wrong, or an offline run missed. A partial report is still written |
 
 There is no exit 1: a facts report has no pass or fail.
 

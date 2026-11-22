@@ -134,7 +134,7 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
     io.err(`${error.message}\n${USAGE}\n`);
     return 2;
   }
-  const [{ parseOrgInput }, { buildInventory }, { deriveFacts }, { buildFactsReport, toJson }, { renderFactsHtml }, { renderFactsText }, store, probe, { githubCredentialName }] = await Promise.all([
+  const [{ parseOrgInput }, { buildInventory }, { deriveFacts }, { buildFactsReport, toJson }, { renderFactsHtml }, { renderFactsText }, store, probe, { githubCredentialName }, { networkLine }] = await Promise.all([
     import("../org/input.js"),
     import("../org/inventory.js"),
     import("../org/facts.js"),
@@ -144,6 +144,7 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
     import("../org/store.js"),
     import("../org/probe.js"),
     import("../org/github.js"),
+    import("../org/report/wording.js"),
   ]);
 
   let input: ReturnType<typeof parseOrgInput>;
@@ -268,7 +269,9 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
   }
   io.out(flags.json ? json : renderFactsText(report));
   if (!inventory.limits.complete) {
-    io.err(`lockstep org: the report is partial: the run stopped (${inventory.limits.stoppedBy ?? "incomplete"})${inventory.limits.restResetAt ? `; GitHub's limit resets at ${inventory.limits.restResetAt}` : ""}.\n`);
+    const { stoppedBy, networkErrors, restResetAt } = inventory.limits;
+    const why = stoppedBy || !networkErrors ? `the run stopped (${stoppedBy ?? "incomplete"})` : `${networkLine(networkErrors)}, and a second run may read ${networkErrors === 1 ? "it" : "them"}`;
+    io.err(`lockstep org: the report is partial: ${why}${restResetAt ? `; GitHub's limit resets at ${restResetAt}` : ""}.\n`);
     return 2;
   }
   return 0;

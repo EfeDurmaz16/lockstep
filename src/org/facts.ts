@@ -14,7 +14,7 @@ import type { Manifest } from "../read/manifests/types.js";
 import { DEFAULT_ENDPOINTS } from "../runtime/index.js";
 import { nativeRegistryUrl, registryPageUrl } from "./registry.js";
 import { repoLink } from "./repo-view.js";
-import { detailSentence } from "./report/wording.js";
+import { detailSentence, networkLine } from "./report/wording.js";
 import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, ProbeResult } from "./types.js";
 import { apiVersionForm, compareApiVersions, compareReleaseVersions, daysBetween, isPlaceholderVersion, majorOf, rangeFloor } from "./versions.js";
 
@@ -729,7 +729,8 @@ function runRows(inventory: OrgInventory): NotCompared[] {
   }
   if (!inventory.limits.complete) {
     const left = inventory.skipped.filter((row) => row.reason === "budget").length;
-    rows.push({ family: "", surfaces: [], what: "manifest-endpoint-gap", reason: "budget", detail: `the run stopped (${inventory.limits.stoppedBy ?? "incomplete"})${left ? `; ${left} repositories were not read` : ""}` });
+    const why = inventory.limits.stoppedBy || !inventory.limits.networkErrors ? `the run stopped (${inventory.limits.stoppedBy ?? "incomplete"})` : networkLine(inventory.limits.networkErrors);
+    rows.push({ family: "", surfaces: [], what: "manifest-endpoint-gap", reason: "budget", detail: `${why}${left ? `; ${left} repositories were not read` : ""}` });
   }
   return rows;
 }

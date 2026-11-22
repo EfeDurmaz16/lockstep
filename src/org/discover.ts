@@ -166,7 +166,7 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
 }
 
 /** RunLimits at the end of a run. `complete` is false whenever anything stopped the run early. */
-export function runLimits(input: { github: GitHubReader; meter: RunMeter; offline: boolean; wallMs: number; stoppedBy?: RunLimits["stoppedBy"] }): RunLimits {
+export function runLimits(input: { github: GitHubReader; meter: RunMeter; offline: boolean; wallMs: number; stoppedBy?: RunLimits["stoppedBy"]; networkErrors?: number }): RunLimits {
   const rest = input.github.limits();
   return {
     restCalls: rest.calls,
@@ -178,7 +178,8 @@ export function runLimits(input: { github: GitHubReader; meter: RunMeter; offlin
     clones: input.meter.clones,
     wallMs: input.wallMs,
     offline: input.offline,
-    complete: input.stoppedBy === undefined,
+    complete: input.stoppedBy === undefined && !input.networkErrors,
     ...(input.stoppedBy ? { stoppedBy: input.stoppedBy } : {}),
+    ...(input.networkErrors ? { networkErrors: input.networkErrors } : {}),
   };
 }

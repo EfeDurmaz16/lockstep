@@ -108,7 +108,7 @@ export function reportView(report: OrgFactsReport): ReportView {
       { label: LABELS.version, value: report.tool.version },
     ],
     logins: (inventory.via?.length ? inventory.via : inventory.logins.map((login): { login: string; how: string; url?: string } => ({ login, how: "" }))).map((row) => viewCell(loginLine(row), row.url ?? `https://github.com/${row.login}`)),
-    status: [completeLine(inventory.limits.complete, inventory.limits.stoppedBy), probeLine(report.probe)],
+    status: [completeLine(inventory.limits.complete, inventory.limits.stoppedBy, inventory.limits.networkErrors), probeLine(report.probe)],
     families: families.filter((family) => family.rows.length || family.specs.length),
     ...(families.some((family) => family.rows.length) ? {} : { emptyFound: LABELS.noSurfaces }),
     skippedTitle: skippedSummary(inventory.skipped.length),

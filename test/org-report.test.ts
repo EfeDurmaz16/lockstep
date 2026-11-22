@@ -301,6 +301,7 @@ describe("org report", () => {
       ...Object.values(LABELS).flat(),
       completeLine(true, undefined),
       completeLine(false, "rate-limit"),
+      completeLine(false, undefined, 2),
       probeLine(undefined),
       probeLine({ sent: 25, baseUrl: "https://api.acme.test", stoppedBy: "budget" }),
       hiddenFactsLine(2),

@@ -6,11 +6,16 @@
  * Candidates are read six at a time. A rate limit, a spent budget or the wall clock stops the run: what was read is
  * kept, the rest is listed as skipped for the budget, and RunLimits says the run is not complete. An offline miss is
  * not a partial run and is thrown to the command.
+ *
+ * One repository that cannot be read stops nothing: it is listed as unreadable with its error and the others are
+ * still read. A refusal by Lockstep's own rules (a cap, an address or ref rule) is the same on every run, so the run
+ * stays complete. Any other error (a timeout, a reset connection, a 5xx, a failed git transfer) may not happen on a
+ * second run, so the run is marked incomplete (RunLimits.networkErrors) and the command exits 2.
  */
 import { detectGenerator } from "../read/dialects/fingerprint.js";
 import { readManifests, type Manifest } from "../read/manifests/index.js";
 import { readSpecShape, EMBEDDED_SPEC_MAX_BYTES } from "../read/manifests/embedded-spec.js";
-import type { RuntimeContext } from "../runtime/index.js";
+import { NetRefused, type RuntimeContext } from "../runtime/index.js";
 import { classifyRepo, type Classification } from "./classify.js";
 import { discoverRepos, discoveryBudget, runLimits, type Candidate, type DiscoveryBudget } from "./discover.js";
 import { groupFamilies, orgTokensOf } from "./family.js";
@@ -18,7 +23,7 @@ import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js"
 import { resolveLogins } from "./input.js";
 import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
 import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
-import { cloneUrl, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
+import { cloneUrl, FileTooLarge, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore } from "./store.js";
 import { rangeFloor } from "./versions.js";
 import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
@@ -295,6 +300,16 @@ async function attachDependencies(surfaces: OrgSurface[], hits: Map<string, Mani
   }
 }
 
+/**
+ * True when an error is a refusal by Lockstep's own rules, which a second run meets again: every runtime refusal
+ * (its message starts with "refused: ") except a timeout, and a file over a read cap.
+ */
+function refusedByRule(error: unknown): boolean {
+  if (error instanceof FileTooLarge) return true;
+  if (error instanceof NetRefused) return error.code !== "timeout";
+  return error instanceof Error && error.message.startsWith("refused: ");
+}
+
 function stopOf(error: unknown): StopState | undefined {
   if (error instanceof RateLimited) return { stoppedBy: "rate-limit", detail: `${error.message}${error.resetAt ? ` (resets ${error.resetAt})` : ""}` };
   if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
@@ -321,6 +336,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   const hits = new Map<string, ManifestHit[]>();
   const queue = [...discovery.candidates];
   const deps = { ctx, store, github, registry, meter };
+  let networkErrors = 0;
   const worker = async (): Promise<void> => {
     for (let candidate = queue.shift(); candidate; candidate = queue.shift()) {
       const id = `${candidate.listing.owner}/${candidate.listing.name}`;
@@ -348,9 +364,13 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
           skipped.push({ repo: id, reason: "budget", detail: `not read: ${stopped.detail}` });
           continue;
         }
-        // One repository the readers could not read: listed with the error; the run is not complete.
-        if (!stop.stoppedBy) stop.stoppedBy = "network";
-        skipped.push({ repo: id, reason: "unreadable", detail: error instanceof Error ? error.message : String(error) });
+        // One repository the readers could not read: listed with its error, and the other repositories are still read.
+        const message = error instanceof Error ? error.message : String(error);
+        if (refusedByRule(error)) skipped.push({ repo: id, reason: "unreadable", detail: message });
+        else {
+          networkErrors += 1;
+          skipped.push({ repo: id, reason: "unreadable", detail: `${message} (a network error; a second run may read it)` });
+        }
       }
     }
   };
@@ -358,7 +378,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   await attachDependencies(surfaces, hits, registry);
   const apis = groupFamilies(surfaces, specs, orgTokens, { name: logins[0] ?? "" });
   if (resolution.docsUrl) for (const family of apis) if (!family.docsUrl) family.docsUrl = resolution.docsUrl;
-  const limits = runLimits({ github, meter, offline: store.offline, wallMs: store.offline ? 0 : Date.now() - started, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}) });
+  const limits = runLimits({ github, meter, offline: store.offline, wallMs: store.offline ? 0 : Date.now() - started, ...(stop.stoppedBy ? { stoppedBy: stop.stoppedBy } : {}), ...(networkErrors ? { networkErrors } : {}) });
   return {
     schema: "lockstep.inventory/v1",
     org: logins[0] ?? "",

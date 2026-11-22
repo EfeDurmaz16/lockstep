@@ -167,6 +167,8 @@ export interface RunLimits {
   offline: boolean;
   complete: boolean;
   stoppedBy?: "rate-limit" | "budget" | "network";
+  /** Repositories a network error kept out of this report while the run went on; a second run may read them. */
+  networkErrors?: number;
 }
 
 /** The value as a plain object, or an empty one: for reading JSON answers field by field. */

@@ -201,8 +201,15 @@ export function notComparedSentence(row: NotCompared): string {
 }
 
 /** Header lines. */
-export function completeLine(complete: boolean, stoppedBy: string | undefined): string {
-  return complete ? "The run read every repository it chose." : `The run stopped early (${stoppedBy ?? "incomplete"}); this report is partial.`;
+export function completeLine(complete: boolean, stoppedBy: string | undefined, networkErrors?: number): string {
+  if (complete) return "The run read every repository it chose.";
+  if (stoppedBy || !networkErrors) return `The run stopped early (${stoppedBy ?? "incomplete"}); this report is partial.`;
+  return `${networkLine(networkErrors)}; this report is partial.`;
+}
+
+/** "2 repositories could not be read because of a network error": the run went on, and a second run may read them. */
+export function networkLine(networkErrors: number): string {
+  return `${counted(networkErrors, "repository", "repositories")} could not be read because of a network error`;
 }
 
 export function probeLine(probe: { sent: number; baseUrl: string; stoppedBy?: string } | undefined): string {
