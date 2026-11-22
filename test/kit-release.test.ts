@@ -178,6 +178,8 @@ describe("readRelease", () => {
     expect(readRelease(dir, project("2.0.0"), "1.0.0").state.version).toBe("2.0.0");
     expect(readRelease(dir, project(), "1.0.0").state.version).toBe("1.0.0");
     expect(readRelease(dir, undefined, "2026-08").state.version).toBe("0.1.0");
+    // The kit identity's rule: a publish.version npm and Python cannot both carry is refused, as generate refuses it.
+    expect(() => readRelease(dir, project("2026-08"), "1.0.0")).toThrow("publish version 2026-08 is not portable across npm and Python");
     const legacy = readRelease(dir, undefined, "1.0.0");
     expect(legacy.from).toBe("legacy");
     expect(legacy.state.entries.map((entry) => entry.version)).toEqual(["0.2.0", "0.1.0"]);

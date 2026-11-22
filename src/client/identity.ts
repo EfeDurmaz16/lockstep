@@ -114,8 +114,11 @@ function goModuleOf(pkg: string, repository: string | undefined, version: string
   return `example.com/${pkg}${suffix}`;
 }
 
-/** The published version: an override when it is portable across npm and Python, else the spec's own version when it is, else 0.1.0. */
-function versionOf(specVersion: string, override: string | undefined): string {
+/**
+ * The published version: an override when it is portable across npm and Python (one that is not throws), else the
+ * spec's own version when it is, else 0.1.0. The kit identity and src/kit/release.ts readRelease both use it.
+ */
+export function versionOf(specVersion: string, override: string | undefined): string {
   if (override) {
     if (!isPortablePackageVersion(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
     return override;

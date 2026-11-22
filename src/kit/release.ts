@@ -17,7 +17,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ProjectConfig } from "../project.js";
-import { isPortablePackageVersion } from "../release-artifacts.js";
+import { versionOf } from "../client/identity.js";
 import type { Digest } from "../source/document.js";
 import { isRecord } from "../source/json.js";
 
@@ -182,15 +182,15 @@ export function formatRelease(state: ReleaseState): string {
 /**
  * release.json when present. Otherwise the legacy sources, read once and only
  * here: the version is `publish.version`, else the spec's `info.version` when
- * npm and Python can both carry it, else 0.1.0 (the kit identity's rule); the
+ * npm and Python can both carry it, else 0.1.0 (the kit identity's versionOf,
+ * which also refuses a `publish.version` that is not portable); the
  * entries are an existing CHANGELOG.md's sections. A CHANGELOG.md of only
  * whitespace counts as none, as generate has always read it.
  */
 export function readRelease(kitDir: string, project: ProjectConfig | undefined, specVersion: string): { state: ReleaseState; from: "release.json" | "legacy" } {
   const file = join(kitDir, RELEASE_FILE);
   if (existsSync(file)) return { state: parseRelease(readFileSync(file, "utf8")), from: "release.json" };
-  const override = project?.publish?.version;
-  const version = override || (isPortablePackageVersion(specVersion) ? specVersion : "0.1.0");
+  const version = versionOf(specVersion, project?.publish?.version);
   const changelog = join(kitDir, CHANGELOG_FILE);
   const text = existsSync(changelog) ? readFileSync(changelog, "utf8") : "";
   const parsed = text.trim() ? parseChangelog(text) : { entries: [] };
