@@ -2,14 +2,17 @@ import { HTTP_METHODS } from "../ir.js";
 import type { Dialect } from "./document.js";
 import { isRecord } from "./json.js";
 
-/** Path item fields OpenAPI lets name an operation that Lockstep refuses: recorded on ir.omitted, never dropped in silence. */
-export const REFUSED_PATH_ITEM_METHODS: readonly string[] = ["options", "head", "trace"];
-
 /**
- * Every path item field that names an operation: HTTP_METHODS (src/ir.ts, the one method list, the methods
- * Lockstep generates) and the refused ones. The graph's readers take this list instead of keeping a copy.
+ * Every path item field that names an operation, in the order OpenAPI lists them. It is a fact of the
+ * specification, not a second method list: HTTP_METHODS (src/ir.ts) stays the one list of methods Lockstep
+ * generates, and the rest are refused (REFUSED_PATH_ITEM_METHODS, recorded on ir.omitted). The order is the
+ * one v1's loss scan walked an item in, so its rows keep their order. The graph's readers take this list
+ * instead of keeping a copy; test/source-keywords.test.ts holds it to HTTP_METHODS.
  */
-export const PATH_ITEM_METHODS: readonly string[] = [...HTTP_METHODS, ...REFUSED_PATH_ITEM_METHODS];
+export const PATH_ITEM_METHODS: readonly string[] = ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"];
+
+/** Path item fields OpenAPI lets name an operation that Lockstep refuses: recorded on ir.omitted, never dropped in silence. */
+export const REFUSED_PATH_ITEM_METHODS: readonly string[] = PATH_ITEM_METHODS.filter((method) => !(HTTP_METHODS as readonly string[]).includes(method));
 
 /**
  * The keyword registry: every OpenAPI and JSON Schema keyword the compiler

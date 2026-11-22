@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DIAGNOSTIC_CODES, ANNOTATION_KEYS, KNOWN_KEYS, DIAGNOSTIC_CODE_TABLE as UNMODELED } from "../src/graph/diagnostics.js";
 import type { Dialect } from "../src/source/document.js";
-import { KEYWORDS, keywordRule, type KeywordContext } from "../src/source/keywords.js";
+import { HTTP_METHODS } from "../src/ir.js";
+import { KEYWORDS, keywordRule, PATH_ITEM_METHODS, REFUSED_PATH_ITEM_METHODS, type KeywordContext } from "../src/source/keywords.js";
 
 const SWAGGER2: readonly Dialect[] = ["swagger2"];
 const OAS3: readonly Dialect[] = ["openapi3.0", "openapi3.1", "openapi3.2"];
@@ -123,6 +124,14 @@ function missing(needs: readonly Need[]): string[] {
     keywords.split(/\s+/).flatMap((keyword) =>
       dialects.filter((dialect) => !keywordRule(context, keyword, dialect)).map((dialect) => `${context} ${keyword} ${dialect}`)));
 }
+
+describe("path item methods", () => {
+  it("are HTTP_METHODS and the refused options, head and trace, nothing else", () => {
+    expect([...PATH_ITEM_METHODS].sort()).toEqual([...HTTP_METHODS, ...REFUSED_PATH_ITEM_METHODS].sort());
+    expect([...REFUSED_PATH_ITEM_METHODS].sort()).toEqual(["head", "options", "trace"]);
+    expect(new Set(PATH_ITEM_METHODS).size).toBe(PATH_ITEM_METHODS.length);
+  });
+});
 
 describe("keyword registry", () => {
   it("has a rule for every keyword the v1 parser reads", () => {
