@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import type { McpMode } from "../kit/options.js";
 import { generateKit, kitFiles, writeKit, type LoadedViews } from "../kit/generate.js";
 import { inputsOf, projectLoadOptions, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
-import { graphOfView, legacyApi } from "../graph/legacy.js";
+import { graphOfView, legacyApi, type LegacyMode } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
@@ -64,10 +64,22 @@ export function remoteRefOptions(): { remoteDocs: Record<string, unknown>; remot
   return fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined;
 }
 
+/**
+ * How a command loads its spec. `mode` overrides the legacy view the modes table picks: a command that only
+ * counts and lists (inspect, analyze to graph.ndjson) takes the by-reference view, which builds no copy per use.
+ */
+export interface SourceLoadOptions {
+  overlay?: SpecOverlay;
+  webhookSignature?: WebhookSignature;
+  graphqlName?: string;
+  readOwnerHints?: boolean;
+  mode?: LegacyMode;
+}
+
 export function parseApiSource(
   path: string,
   text: string,
-  options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string; readOwnerHints?: boolean },
+  options?: SourceLoadOptions,
 ): ApiIR {
   // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
   const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
@@ -83,7 +95,7 @@ export function parseApiSource(
         overlay: options?.overlay,
         webhookSignature: options?.webhookSignature,
         ...(options?.readOwnerHints !== undefined ? { readOwnerHints: options.readOwnerHints } : {}),
-        mode: legacyViewMode(),
+        mode: options?.mode ?? legacyViewMode(),
         ...remoteRefOptions(),
       });
   } catch (error) {
@@ -115,7 +127,7 @@ export async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
   }
 }
 
-export function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
+export function loadOpenApi(path: string, options?: SourceLoadOptions): ApiIR {
   return parseApiSource(path, sources.read(path), options);
 }
 
@@ -130,12 +142,13 @@ export function writeGraphFile(path: string, graph: ApiGraph): Digest {
   }
 }
 
-export function loadProjectApi(argv: string[]): ApiIR {
+/** The project's spec as its load options read it (overlay, webhook signature, `hints:`), in the view `mode` names. */
+export function loadProjectApi(argv: string[], options: Pick<SourceLoadOptions, "mode"> = {}): ApiIR {
   const project = projectOf(argv);
   return loadOpenApi(specFrom(argv, project), {
-    overlay: project?.overlay,
-    webhookSignature: project?.webhookSignature,
+    ...projectLoadOptions(project),
     graphqlName: graphqlProjectName(argv, project),
+    ...options,
   });
 }
 

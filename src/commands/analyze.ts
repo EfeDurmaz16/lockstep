@@ -13,11 +13,14 @@ import { graphqlProjectName, loadOpenApi, printStats, projectOf, specFrom, write
 export async function run({ argv }: CommandContext): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
+  const out = arg("--out", argv);
+  // A legacy ir.json is the resolved view bench and older readers read; graph.ndjson and the stats line read
+  // the same from the by-reference view, which builds no copy of a component per use.
   const ir = loadOpenApi(file, {
     overlay: project?.overlay,
     graphqlName: graphqlProjectName(argv, project),
+    ...(out?.endsWith(".json") ? {} : { mode: "by-reference" as const }),
   });
-  const out = arg("--out", argv);
   if (out && out.endsWith(".json")) {
     writeJson(resolve(out), ir);
     process.stderr.write(`analyze: ${out} is a legacy ir.json; give --out a path that does not end in .json for ${GRAPH_FILE}\n`);

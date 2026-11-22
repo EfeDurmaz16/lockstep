@@ -61,8 +61,10 @@ export function inspectModel(graph: ApiGraph): InspectModel {
 }
 
 export async function run({ argv }: CommandContext): Promise<void> {
-  // The spec is read once: the legacy view prints the text, and the graph it holds is the model block.
-  const api = loadProjectApi(argv);
+  // The spec is read once: the legacy view prints the text, and the graph it holds is the model block. inspect
+  // counts and lists, which read the same in both views (byte for byte on every fixture, example and smoke
+  // spec), so it takes the by-reference view and builds no copy of a component per use.
+  const api = loadProjectApi(argv, { mode: "by-reference" });
   const graph = (): ApiGraph => graphOfView(api);
   // Hidden: the model block alone (design-pr3 G2.2).
   if (argv.includes("--graph")) {
