@@ -1240,3 +1240,52 @@ for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the J
 What would flip it: a buyer whose existing hand-written CLI already ships different env names
 can override them once an overlay field exists; the derivation stays the default.
 
+
+## The graph is the model, one planner names every surface, and the lock is format 2 (2026-11-22)
+
+`ApiIR` stops being the source of truth. Lockstep now loads a spec once into a graph
+(`ApiGraph`, `src/graph`): every `$ref` stays a reference, every fact keeps a JSON pointer, and
+paging, auth, errors, streams and retry are typed data with a source. One planner,
+`planClient` in `src/client`, reads the graph, `lockstep.yaml` and the lock, and decides every
+name, env name, package name and call shape. The client model it returns is the old surface
+plan grown up, not a second IR. `src/ir.ts` stays only as the legacy view the old emitters read;
+PR 6 and PR 7 replace them, PR 10 deletes it. Campaign 2 PR 3, founder defaults, as follows.
+
+1. Lock format 2 pins each operation, type and resource on all six targets (TypeScript,
+   Python, Go, CLI, MCP, docs). The first `generate` after an upgrade migrates a format 1 lock,
+   keeps every shipped name and polished doc, and prints what it did before it writes.
+2. Names and paging that other generators wrote into the spec (`x-fern-*`, `x-speakeasy-*`,
+   `x-stainless-*`, `x-codeSamples`) are read by default. They are the owner's own words in the
+   owner's own document. `hints: off` turns them off. Priority: lock, `names:`, `naming:`,
+   `x-lockstep-name`, owner hint, inference.
+3. A kit reads exactly one credential name, `<PREFIX>_API_KEY` or `api.tokenEnv`, and one base
+   URL name, `<PREFIX>_BASE_URL`, on every surface. No second name is accepted, because two names
+   that both reach the wire are what the `credential.env` check exists to catch. When the spec
+   declares no scheme, a client sends `Authorization: Bearer` only when the credential is set;
+   `auth.fallback: none` turns that off. This narrows "The generated CLI owns its names, its env
+   vars, and its output contract (2026-11-17)": the CLI's env names now come from the kit's
+   identity, like every other surface's.
+4. A new kit is nested (`client.inboxes.threads.list`). The flat spelling stays as a deprecated
+   alias for one major. A kit with a lock keeps the style its lock was written in, so an upgrade
+   of Lockstep renames nobody.
+5. MCP output schemas write each component once under `$defs`. Input schemas stay expanded,
+   because the generated server's validator does not follow `$ref` yet. `generate` on Stripe
+   still runs out of memory on the MCP server file, so AR-01 stays red until PR 7.
+6. Duplicate function names (AR-11) are held to a ratchet: no more than on main (206), and none
+   defined twice inside the files this PR created. The row's owner is to move to PR 7, in a
+   bench change not made yet.
+7. `irSha256` is now the graph digest, marked `irFormat: 2`. The release check accepts that
+   change once under the same version and says why, instead of forcing every kit to bump.
+8. Generated clients never make up an idempotency key by default. `idempotency.mint:
+   when-declared` is there for an owner who wants it.
+9. The default word list that classes an operation as `money` is accepted; `safety:` in
+   `lockstep.yaml` overrides it per operation.
+10. Kit bytes change once in this PR, and `test/fixtures/quality/golden.json` is re-captured
+    once. `quality-pass` grades the kit `generate` writes, with one exception: resources stay
+    flat there, because its public-surface check reads flat coordinates only.
+
+`release.json` is a format and a reader here; nothing writes it until PR 8. `generateKit` is
+pure, and `resolveInputs` is the one place that builds generation options.
+
+What would flip it: a customer whose shipped SDK depends on a second env name or on flat names
+gets an override (`api.tokenEnv`, `names.nesting: flat`), not a second default.
