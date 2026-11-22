@@ -14,6 +14,7 @@ import type { ClientModel } from "../src/client/model.js";
 import { loadApi } from "../src/source/load.js";
 import { TRANSPORT_HEADER_NAMES } from "../src/source/keywords.js";
 import { LEGACY_MODES } from "../src/legacy-emit/modes.js";
+import { prettyJsonLength } from "../src/legacy-emit/plan.js";
 import { comparable, deepDiff, fixtureSpecs, pathText } from "./support/graph-diff.js";
 import { specConstraintsV1 } from "./support/parse-v1/index.js";
 import { exampleHintsFromDoc } from "./support/parse-v1/example-hints.js";
@@ -215,5 +216,20 @@ describe("toLegacyIr with a model", () => {
     expect(api.resources[0]!.operations.map((op) => op.name)).toEqual(["billing_accounts.verb0", "billing_accounts.verb1"]);
     expect(api.resources[1]!.operations).toHaveLength(keys.length - 2);
     expect(legacyOrigin(api)?.model).toBe(model);
+  });
+});
+
+describe("the legacy view's ir.json length is counted without building the string", () => {
+  it("equals JSON.stringify(view, null, 2).length on every fixture view, and stops past the limit", () => {
+    for (const sample of [{}, [], [1, undefined, () => 1], { a: undefined, b: [{}], c: "x\n\"y", d: -0, e: Number.NaN, f: true, g: null }, "\u00e9\u2028"]) {
+      expect(prettyJsonLength(sample, Number.MAX_SAFE_INTEGER)).toBe(JSON.stringify(sample, null, 2).length);
+    }
+    for (const { id, file } of specs) {
+      const { doc, graph } = graphOf(file);
+      const view = toLegacyIr(graph, { doc });
+      const length = JSON.stringify(view, null, 2).length;
+      expect(prettyJsonLength(view, Number.MAX_SAFE_INTEGER), id).toBe(length);
+      if (length > 1_000) expect(prettyJsonLength(view, 1_000), id).toBeGreaterThan(1_000);
+    }
   });
 });

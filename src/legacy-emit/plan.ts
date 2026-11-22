@@ -1064,9 +1064,12 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     files["lockstep.yaml"] = generateKitProject(api, pythonFloor, mode, declaredPublish(options));
   }
   try {
-    const irJson = JSON.stringify(api, null, 2);
-    if (irJson.length < 1_500_000) files["ir.json"] = irJson;
-    else files["ir.skipped.txt"] = `ir.json omitted (${irJson.length} bytes)\n`;
+    // The length is counted before any string is built: the legacy view of a Stripe-sized spec is more
+    // than 1 GB of JSON, and building it ran generate out of memory (design-pr3 G4.7, AR-01).
+    const length = prettyJsonLength(api, MAX_STRING_LENGTH);
+    if (length > MAX_STRING_LENGTH) throw new RangeError("Invalid string length");
+    if (length < 1_500_000) files["ir.json"] = JSON.stringify(api, null, 2);
+    else files["ir.skipped.txt"] = `ir.json omitted (${length} bytes)\n`;
   } catch (error) {
     files["ir.skipped.txt"] = `ir.json omitted: ${error instanceof Error ? error.message : String(error)}\n`;
   }
@@ -1078,6 +1081,60 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
   files["release-manifest.json"] = renderReleaseManifest(api, files, resolvedNames, version);
   files["artifact-manifest.json"] = renderArtifactManifest(api, files, generatorIdentity(parseLockstepActionPin(files["ci/lockstep.yml"] ?? "")));
   return { files, ...(mcpPlan.notices.length ? { notices: mcpPlan.notices } : {}) };
+}
+
+/** V8's longest string (String::kMaxLength on 64-bit): JSON.stringify throws "Invalid string length" past it. */
+const MAX_STRING_LENGTH = 2 ** 29 - 24;
+
+/**
+ * The length of `JSON.stringify(value, null, 2)` without building the string, or a number above `limit`
+ * as soon as the count passes it. Follows JSON.stringify: undefined, functions and symbols are left out of
+ * objects and are `null` in arrays; a non-finite number is `null`.
+ */
+export function prettyJsonLength(value: unknown, limit: number): number {
+  const textLengths = new Map<string, number>();
+  const textLength = (text: string): number => {
+    let known = textLengths.get(text);
+    if (known === undefined) {
+      known = JSON.stringify(text).length;
+      if (text.length < 256) textLengths.set(text, known);
+    }
+    return known;
+  };
+  const skipped = (item: unknown): boolean => item === undefined || typeof item === "function" || typeof item === "symbol";
+  let total = 0;
+  const visit = (item: unknown, depth: number): void => {
+    if (total > limit) return;
+    if (item === null) total += 4;
+    else if (typeof item === "string") total += textLength(item);
+    else if (typeof item === "number") total += Number.isFinite(item) ? JSON.stringify(item).length : 4;
+    else if (typeof item === "boolean") total += item ? 4 : 5;
+    else if (Array.isArray(item)) {
+      if (!item.length) {
+        total += 2;
+        return;
+      }
+      // "[", then per item a newline and indent, commas between, then a newline, the indent and "]".
+      total += 3 + 2 * depth + item.length * (1 + 2 * (depth + 1)) + (item.length - 1);
+      for (const entry of item) {
+        if (skipped(entry)) total += 4;
+        else visit(entry, depth + 1);
+      }
+    } else if (typeof item === "object") {
+      const entries = Object.entries(item as Record<string, unknown>).filter(([, entry]) => !skipped(entry));
+      if (!entries.length) {
+        total += 2;
+        return;
+      }
+      total += 3 + 2 * depth + entries.length * (1 + 2 * (depth + 1) + 2) + (entries.length - 1);
+      for (const [key, entry] of entries) {
+        total += textLength(key);
+        visit(entry, depth + 1);
+      }
+    }
+  };
+  visit(value, 0);
+  return total;
 }
 
 export function operationByKind(resource: Resource, kind: Operation["kind"]): Operation | undefined {
