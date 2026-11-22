@@ -9,23 +9,21 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import {
   ARTIFACT_CHECK_IDS,
   parseReleaseManifest,
   runArtifactProof,
   type ArtifactProofReport,
 } from "./artifact-proof.js";
-import {
-  generateSurfaces,
-  type GenerateOptions,
-  type GenerateResult,
-} from "./generate.js";
+import type { GenerateResult } from "./legacy-emit/plan.js";
+import { generateKit, kitFiles } from "./kit/generate.js";
+import { inputsOf, type GenerationInputs } from "./kit/inputs.js";
 import type { ApiIR } from "./ir.js";
 import { lockOfText, type LockV2 } from "./lock/v2.js";
 import type { LockfileV1 } from "./lock/v1-types.js";
 import { GRAPH_FILE } from "./graph/serialize.js";
-import { legacyApi } from "./graph/legacy.js";
+import { graphOfView, legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
@@ -150,7 +148,13 @@ export type SdkArtifactProofRunner = (
   entry: Readonly<SdkQualityRegistryEntry>,
 ) => ArtifactProofReport;
 
-export type SdkKitGenerator = (api: ApiIR, options: GenerateOptions) => GenerateResult;
+export type SdkKitGenerator = (api: ApiIR, inputs: GenerationInputs) => GenerateResult;
+
+/** The kit `lockstep generate` writes for these inputs, in memory: generateKit over the view the gate loaded. */
+export function generateQualityKit(api: ApiIR, inputs: GenerationInputs): GenerateResult {
+  const kit = generateKit(graphOfView(api), inputs, { view: api });
+  return { files: kitFiles(kit), ledger: kit.ledger };
+}
 
 export interface SdkQualityGateOptions {
   registryPath?: string;
@@ -557,17 +561,18 @@ function boundProof(report: ArtifactProofReport, artifactManifestSha256: string)
   };
 }
 
-function generationOptions(project: ProjectConfig | undefined, specText: string, lockfile: LockV2 | LockfileV1 | undefined): GenerateOptions {
-  return {
-    publish: project?.publish,
-    sanitizeIds: true,
-    pythonFloor: project?.pythonFloor,
+/**
+ * The inputs `lockstep generate` resolves for a registry kit (src/kit/inputs.ts, the one options builder): its
+ * project file, its spec text and its source lock, with the product planner defaults.
+ */
+function generationInputs(project: ProjectConfig | undefined, input: string, specText: string, lockText: string | undefined): GenerationInputs {
+  return inputsOf(lockText !== undefined ? { lock: lockText } : {}, {
+    cwd: dirname(input),
+    project: project ?? null,
+    specOverride: input,
     specText,
-    naming: project?.naming,
-    style: project?.style,
-    lockfile,
-    mcpMode: project?.mcpMode ?? "code",
-  };
+    sanitizeIds: true,
+  });
 }
 
 function failedCheck(id: SdkQualityCheckId, error: unknown): SdkQualityCheck {
@@ -685,7 +690,7 @@ function evaluateKit(
       try {
         if (readdirSync(outputDir).length !== 0) throw new Error("generation directory was not empty");
         const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
-        const files = options.generator(freshApi, generationOptions(project, specText, sourceLock)).files;
+        const files = options.generator(freshApi, generationInputs(project, repoPath(repoRoot, entry.input), specText, entry.lock === null ? undefined : sourceLockText)).files;
         writeGenerated(outputDir, files);
         if (!(GRAPH_FILE in files)) throw new Error(`generated IR was skipped or omitted (no ${GRAPH_FILE})`);
         record(passedCheck(id, `${Object.keys(files).length} files written to a distinct empty directory`));
@@ -928,7 +933,7 @@ function runSdkQualityGateInternal(repoRoot: string, options: SdkQualityGateTest
   const goldenById = new Map(golden?.kits.map((kit) => [kit.id, kit]) ?? []);
   const kits = (registry?.kits ?? []).map((entry) => evaluateKit(root, entry, goldenById.get(entry.id), {
     mode,
-    generator: options.generator ?? generateSurfaces,
+    generator: options.generator ?? generateQualityKit,
     keepTemp: options.keepTemp ?? false,
     surfaceValidator: options.surfaceValidator,
     artifactProofRunner: options.artifactProofRunner,
@@ -952,7 +957,7 @@ function runSdkQualityGateInternal(repoRoot: string, options: SdkQualityGateTest
 export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptions = {}): SdkQualityReport {
   return runSdkQualityGateInternal(repoRoot, {
     ...options,
-    generator: generateSurfaces,
+    generator: generateQualityKit,
     artifactProofRunner: (outputDir) => runArtifactProof(outputDir, { initialRelease: true }),
   });
 }
@@ -974,7 +979,7 @@ function captureSdkQualityGoldenInternal(
   const kits = registry.kits.map((entry) => {
     const evaluated = evaluateKit(root, entry, undefined, {
       mode: "promotion",
-      generator: generateSurfaces,
+      generator: generateQualityKit,
       keepTemp: false,
       surfaceValidator,
       artifactProofRunner,
