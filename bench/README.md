@@ -30,7 +30,9 @@ Blind (`blind/`): a judged row has no machine check, so a panel compares the Loc
 exemplar's own API with that exemplar. `blind build` writes one bundle per row (sides a and b by a
 coin toss, producer names scrubbed) and a key outside the bundles dir; `blind ingest` maps the
 panel's answers back through the key, refuses an answer for another bundle (sha256), and writes
-`data/judged/<area>/<ROW>.json` for the subject side. Bench never calls a model.
+`data/judged/<area>/<ROW>.json` for the subject side. Bench never calls a model. `blind build` also
+writes `<out>/manifest.json` (rows asked, bundles, skipped rows): a row whose side cannot be built is
+skipped with its reason and the build still exits 0. `manifest.json` and `key.json` are not for the panel.
 
 Journeys (`journeys/defs.ts`) are what a stranger does, step by step through the CLI, each step with
 the exit and output the user was told to expect: J01 first kit, J02 regenerate is a no-op, J03 the
@@ -95,9 +97,11 @@ kit set or criterion version needs its ledger entry too. Merge runs print the ra
 recording. Truth runs live where its input is on disk or pinned (`truth/tools/live.ts`): diff,
 bump, adapt, audit, the check mutants, check on the false-red specs (the Whop spec only at nightly),
 fleet on the pinned orgs (findings, known drift, release state; each source the local path of its
-pinned commit, fetched once into `<cache>/sources` by `core/sources.ts`) and the drift-matrix plants
-that DM-01 and DM-02 re-measure in the same run, at merge. The rest are recorded outputs of 9338690,
-which the ratchet does not hold (they cannot move).
+pinned commit, fetched once into `<cache>/sources` by `core/sources.ts`), the drift-matrix plants
+that DM-01, DM-02 and DM-04 to DM-09 re-measure in the same run (`truth/tools/plants.ts` reads their
+verdicts; a plant no criterion re-plants keeps the regrade's verdict and the score note says so) and the
+reviewed hand-SDK audit, at merge. Recorded only: the oasdiff reference scores and the
+published-against-generated plants, outputs of 9338690 which the ratchet does not hold (they cannot move).
 
 The guard: a diff may change the product (`src`, `examples`, `scripts`, `action`) or the stick that
 measures it (all of `bench` except `lab`, `test`, the ledger and prose, plus `src/data/precision.json`),
