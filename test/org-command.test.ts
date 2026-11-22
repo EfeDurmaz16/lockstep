@@ -11,7 +11,7 @@ import type { OrgFactsReport } from "../src/org/report/facts.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import { type RecordingServer, type Script } from "../src/wirekit/index.js";
 import { registryEndpoints, serve } from "./fixtures/org/scripts.js";
-import { makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
+import { fixtureFiles, makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
 
 const NOW = new Date("2026-11-18T12:00:00Z");
 const GIT_ENV = { PATH: process.env.PATH };
@@ -26,8 +26,8 @@ let node: BareRepo;
 const stainless = "// File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.\n";
 const apiMd = (routes: string[]): string => `# Items\n\nMethods:\n\n${routes.map((route) => `- <code title="${route}">client.items.<a href="./src/x.ts">call</a>(...) -> X</code>`).join("\n")}\n`;
 
-function listing(name: string, description: string, language: string): Record<string, unknown> {
-  return { name, owner: { login: "acme" }, description, language, topics: ["sdk"], archived: false, fork: false, disabled: false, size: 12, pushed_at: "2026-10-01T00:00:00Z", default_branch: "main", homepage: "", stargazers_count: 3 };
+function listing(name: string, description: string, language: string, owner = "acme"): Record<string, unknown> {
+  return { name, owner: { login: owner }, description, language, topics: ["sdk"], archived: false, fork: false, disabled: false, size: 12, pushed_at: "2026-10-01T00:00:00Z", default_branch: "main", homepage: "", stargazers_count: 3 };
 }
 
 function context(now: () => Date = () => NOW): RuntimeContext {
@@ -82,9 +82,13 @@ beforeAll(async () => {
       tag: "v1.0.0",
     },
   ]);
+  // A monorepo with two generators: Stainless in packages/node, OpenAPI Generator in packages/web.
+  makeBareRepo(srv, "initech/initech-sdks", [{ files: fixtureFiles("test/fixtures/org/monorepo-generators") }]);
   git = await startGitHttpServer(srv, { smart: true });
   const github: Script = {
     steps: [
+      { match: { method: "GET", path: "/users/initech" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "48" }, body: { json: { login: "initech", type: "Organization", blog: "" } } }] },
+      { match: { method: "GET", path: "/orgs/initech/repos" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "47" }, body: { json: [listing("initech-sdks", "Official Initech SDKs", "TypeScript", "initech")] } }] },
       { match: { method: "GET", path: "/users/acme" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "50" }, body: { json: { login: "acme", type: "Organization", blog: "" } } }] },
       {
         match: { method: "GET", path: "/orgs/acme/repos" },
@@ -192,6 +196,28 @@ describe("lockstep org", () => {
     // in the JSON, held back. Against a real API (https only) the same fact is shown (test/org-report.test.ts).
     expect(live).toMatchObject({ shown: false, hiddenBecause: "fewer than two evidence links could be built", detail: { operationKey: "GET /v1/items", signal: "deprecation-header", replacement: "https://api.acme.test/v2/items" } });
     expect(live!.finding.evidence.map((row) => row.file)).toEqual([`${target.url}/v1/items`, `https://github.com/acme/acme-node/blob/${node.shas[1]}/api.md#L5`]);
+  }, 60_000);
+
+  it("gives each part of a monorepo the generator of its own folder, and compares only parts built the same way", async () => {
+    const run = await org(["initech", "--json"]);
+    expect(run.code).toBe(0);
+    const report = JSON.parse(run.out) as OrgFactsReport;
+    const surfaces = report.inventory.apis.flatMap((family) => family.surfaces.map((surface) => [surface.id, surface.generator.generator, surface.generator.confidence, surface.generator.version, surface.generator.markers.map((hit) => hit.path)]));
+    expect(surfaces).toEqual([
+      ["initech/initech-sdks", "stainless", "certain", undefined, ["packages/node/.stats.yml"]],
+      ["initech/initech-sdks#packages/node", "stainless", "certain", undefined, ["packages/node/.stats.yml"]],
+      ["initech/initech-sdks#packages/web", "openapi-generator", "certain", "7.10.0", ["packages/web/.openapi-generator/VERSION"]],
+    ]);
+    // The provenance follows the part's own generator: OpenAPI Generator is not a vendor generator.
+    const provenance = report.inventory.apis.flatMap((family) => family.surfaces.map((surface) => [surface.id, surface.provenance, surface.because.filter((row) => row.rule.startsWith("provenance:")).map((row) => row.rule)]));
+    expect(provenance).toEqual([
+      ["initech/initech-sdks", "vendor-generated", ["provenance:vendor-generated"]],
+      ["initech/initech-sdks#packages/node", "vendor-generated", ["provenance:vendor-generated"]],
+      ["initech/initech-sdks#packages/web", "first-party", ["provenance:first-party"]],
+    ]);
+    // A Stainless api.md and an OpenAPI Generator README table are not two lists of the same thing.
+    expect(report.facts.filter((fact) => fact.kind === "manifest-endpoint-gap")).toEqual([]);
+    expect(report.notCompared).toContainEqual(expect.objectContaining({ what: "manifest-endpoint-gap", reason: "different-generators", surfaces: ["initech/initech-sdks#packages/node", "initech/initech-sdks#packages/web"] }));
   }, 60_000);
 
   it("refuses bad input and unknown flags with exit 2, never 1", async () => {

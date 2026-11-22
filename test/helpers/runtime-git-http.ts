@@ -5,11 +5,12 @@
  * clone needs. Every request is recorded, so a test can count fetches. Also builds the bare repos.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { listTree } from "./runtime-archives.js";
 
 export interface GitHttpRequest {
   method: string;
@@ -65,6 +66,15 @@ export interface BareRepo {
   shas: string[];
   /** Path under the server root, "/<owner>/<repo>.git". */
   path: string;
+}
+
+/**
+ * A fixture folder as the files of one commit: every file under `dir`, keyed by its path relative to `dir`
+ * with `prefix` in front ("packages/node/" puts the folder in a monorepo).
+ */
+export function fixtureFiles(dir: string, prefix = ""): Record<string, string> {
+  const files = listTree(dir).filter((path) => !path.endsWith("/"));
+  return Object.fromEntries(files.map((path) => [`${prefix}${path}`, readFileSync(join(dir, path), "utf8")]));
 }
 
 /**

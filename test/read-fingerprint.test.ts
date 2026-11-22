@@ -61,7 +61,8 @@ describe("generator fingerprint", () => {
   it("reports a second generator in another directory under also", async () => {
     const found = await detectGenerator(tree("two-generators"));
     expect(found).toMatchObject({ generator: "speakeasy", confidence: "certain", version: "1.600.0" });
-    expect(found.also).toEqual([{ generator: "openapi-generator", dir: "internal/openapi", markers: [{ marker: ".openapi-generator/VERSION", path: "internal/openapi/.openapi-generator/VERSION" }] }]);
+    // The second generator keeps the confidence and the version its own markers give.
+    expect(found.also).toEqual([{ generator: "openapi-generator", dir: "internal/openapi", confidence: "certain", version: "7.4.0", markers: [{ marker: ".openapi-generator/VERSION", path: "internal/openapi/.openapi-generator/VERSION" }] }]);
   });
 
   it("says unknown, not none, when the tree it was given is truncated and holds no marker", async () => {

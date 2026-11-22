@@ -49,8 +49,11 @@ export interface GeneratorFingerprint {
   confidence: "certain" | "likely" | "none";
   version?: string;
   markers: MarkerHit[];
-  /** More than one generator in one repo (Pinecone, Square legacy): every one found, by directory. */
-  also: Array<{ generator: GeneratorId; dir: string; markers: MarkerHit[] }>;
+  /**
+   * More than one generator in one repo (Pinecone, Square legacy): every one found, by directory, with the
+   * confidence and version its own markers give, so a part of a monorepo can carry its own generator.
+   */
+  also: Array<{ generator: GeneratorId; dir: string; confidence: "certain" | "likely"; version?: string; markers: MarkerHit[] }>;
 }
 
 /**
@@ -274,7 +277,7 @@ export async function detectGenerator(view: RepoView): Promise<GeneratorFingerpr
     const key = `${group.generator}\0${group.dir}`;
     if (group.generator === primary.generator || seen.has(key)) continue;
     seen.add(key);
-    also.push({ generator: group.generator, dir: group.dir, markers: group.hits });
+    also.push({ generator: group.generator, dir: group.dir, confidence: group.certain ? "certain" : "likely", ...(group.version ? { version: group.version } : {}), markers: group.hits });
   }
   return { generator: primary.generator, confidence, ...(primary.version ? { version: primary.version } : {}), markers: primary.hits, also };
 }

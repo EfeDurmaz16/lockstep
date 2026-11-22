@@ -287,12 +287,22 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   } else if (!login.includes(listing.owner.toLowerCase())) {
     provenance = "community";
     because.push({ rule: "provenance:community", text: `${listing.owner} is not one of ${logins.join(", ")}` });
-  } else if (VENDOR_GENERATORS.has(generator.generator) && generator.confidence !== "none") {
-    provenance = "vendor-generated";
-    because.push({ rule: "provenance:vendor-generated", file: generator.markers[0]?.path ?? "", text: generator.generator });
   } else {
-    provenance = "first-party";
-    because.push({ rule: "provenance:first-party", text: generator.generator === "none" ? "under the company's login, no vendor generator marker" : `under the company's login, built with ${generator.generator}` });
+    const built = generatorProvenance(generator);
+    provenance = built.provenance;
+    because.push(built.because);
   }
   return { kind, language, provenance, because, parts };
+}
+
+/**
+ * The last two provenance rules, which depend only on the generator: a vendor generator's marker makes a surface
+ * under the company's login vendor-generated, anything else first-party. A part of a monorepo with its own
+ * generator takes this again for that generator (inventory.ts), when its repository came out of these two rules.
+ */
+export function generatorProvenance(generator: GeneratorFingerprint): { provenance: "vendor-generated" | "first-party"; because: ClassEvidence } {
+  if (VENDOR_GENERATORS.has(generator.generator) && generator.confidence !== "none") {
+    return { provenance: "vendor-generated", because: { rule: "provenance:vendor-generated", file: generator.markers[0]?.path ?? "", text: generator.generator } };
+  }
+  return { provenance: "first-party", because: { rule: "provenance:first-party", text: generator.generator === "none" ? "under the company's login, no vendor generator marker" : `under the company's login, built with ${generator.generator}` } };
 }

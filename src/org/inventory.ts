@@ -13,11 +13,11 @@
  * second run, so the run is marked incomplete (RunLimits.networkErrors) and the command exits 2.
  */
 import { canonicalJson } from "../corpus-registry.js";
-import { detectGenerator } from "../read/dialects/fingerprint.js";
+import { detectGenerator, type GeneratorFingerprint } from "../read/dialects/fingerprint.js";
 import { readManifests, type Manifest } from "../read/manifests/index.js";
 import { readSpecShape, EMBEDDED_SPEC_MAX_BYTES } from "../read/manifests/embedded-spec.js";
 import { NetRefused, type RuntimeContext } from "../runtime/index.js";
-import { classifyRepo, type Classification } from "./classify.js";
+import { classifyRepo, generatorProvenance, type Classification } from "./classify.js";
 import { discoverRepos, discoveryBudget, runLimits, type Candidate, type Discovery, type DiscoveryBudget } from "./discover.js";
 import { groupFamilies, orgTokensOf } from "./family.js";
 import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
@@ -27,7 +27,7 @@ import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUr
 import { FileTooLarge, publicPageStatus, readCapped, remoteRepoView, repoCommitsSince, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
 import { rangeFloor } from "./versions.js";
-import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
+import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
 
 export interface OrgRunOptions {
   /** Extra logins. */
@@ -206,6 +206,32 @@ function packageFor(pick: PackagePick, dir: string, claimed: Set<string>): (Pack
   return found ? { ...found, claimedKey: keyOf(found) } : undefined;
 }
 
+/**
+ * The generator of a part of a monorepo (a package in its own folder): the fingerprint's `also` entry for that folder,
+ * when the repository's main generator has no marker inside it; else the main generator. The first `also` entry inside
+ * the folder wins, in detectGenerator's own order. Only what was already read decides it: no file is read here.
+ */
+function partGenerator(repo: GeneratorFingerprint, dir: string): GeneratorFingerprint {
+  if (!dir) return repo;
+  const inside = (path: string): boolean => path === dir || path.startsWith(`${dir}/`);
+  if (repo.markers.some((hit) => inside(hit.path))) return repo;
+  const own = repo.also.find((entry) => inside(entry.dir));
+  if (!own) return repo;
+  return { generator: own.generator, confidence: own.confidence, ...(own.version ? { version: own.version } : {}), markers: own.markers, also: [] };
+}
+
+/**
+ * The provenance of one surface: the repository's, except that a part with a generator of its own takes the
+ * generator rule again (classify.ts generatorProvenance) when the repository's provenance came from that rule.
+ * Archived, deprecated and community repositories keep theirs for every part.
+ */
+function partProvenance(cls: Classification, repo: GeneratorFingerprint, part: GeneratorFingerprint): { provenance: Provenance; because: ClassEvidence[] } {
+  const repoRows = cls.because.filter((row) => row.rule.startsWith("provenance:"));
+  if (part === repo || (cls.provenance !== "vendor-generated" && cls.provenance !== "first-party")) return { provenance: cls.provenance, because: repoRows };
+  const built = generatorProvenance(part);
+  return { provenance: built.provenance, because: [built.because] };
+}
+
 /** One candidate repository, read through its RepoView. */
 async function readCandidate(candidate: Candidate, logins: readonly string[], orgTokens: readonly string[], deps: { ctx: RuntimeContext; store: FactStore; github: GitHubReader; registry: RegistryClient; meter: RunMeter }): Promise<Read> {
   const { ctx, store, github, registry, meter } = deps;
@@ -237,6 +263,8 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     const primary = packageFor(pick, shape.dir, claimed);
     if (primary) claimed.add(primary.claimedKey);
     const fact = primary ? pick.facts.find((row) => row.ref.system === primary.ref.system && row.ref.name === primary.ref.name) : undefined;
+    const partGen = partGenerator(generator, shape.dir);
+    const made = partProvenance(cls, generator, partGen);
     const surface: OrgSurface = {
       id: surfaceId,
       kind: shape.kind,
@@ -247,9 +275,9 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
         ? { package: { system: primary.ref.system, name: primary.ref.name, ...(fact?.defaultVersion ? { version: fact.defaultVersion } : {}), manifest: primary.path, ...(primary.version ? { declaredVersion: primary.version } : {}) } }
         : {}),
       otherPackages: shape.dir ? [] : [...pick.others],
-      generator,
-      provenance: cls.provenance,
-      because: shape.dir ? [...shape.because, ...cls.because.filter((row) => row.rule.startsWith("provenance:"))] : shape.because,
+      generator: partGen,
+      provenance: made.provenance,
+      because: shape.dir ? [...shape.because, ...made.because] : shape.because,
       archived: listing.archived,
       pushedAt: listing.pushedAt,
       description: listing.description,
