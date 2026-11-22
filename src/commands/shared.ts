@@ -5,8 +5,10 @@
 // command, so module state is the run's state.
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { generateSurfaces, type McpMode } from "../generate.js";
-import { legacyApi } from "../graph/legacy.js";
+import type { McpMode } from "../kit/options.js";
+import { generateKit, kitFiles, writeKit, type LoadedViews } from "../kit/generate.js";
+import { inputsOf, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
+import { graphOfView, legacyApi } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
@@ -22,7 +24,6 @@ import { ALLOW_PRIVATE_SPEC_URL_FLAG, isSpecUrl, SpecSources, specUrlArgs, usesP
 import { ALLOW_STUB_FLAG, assertNotStub, detectStub, stubWarning } from "../stub.js";
 import { formatCannotJudge, type Judgment } from "../exit-policy.js";
 import { strictTypeErrors } from "../typecheck.js";
-import { writeGenerated } from "../write.js";
 import { arg, positionals, usage } from "./flags.js";
 
 export function projectOf(argv: string[]): ProjectConfig | undefined {
@@ -336,9 +337,12 @@ export async function runSpec(target: string): Promise<void> {
   if (isSpecUrl(target)) await sources.prefetch([target]);
   const text = sources.read(source);
   const ir = parseApiSource(source, text);
-  const files = generateSurfaces(ir, { sanitizeIds: true, specText: text });
   const out = resolve("lockstep-out");
-  writeGenerated(out, files.files);
+  // No project file is read: `lockstep <spec>` names everything it generates from.
+  const inputs = resolveInputs(out, { cwd: process.cwd(), invoked: invocationCwd(), project: null, specOverride: source, specText: text });
+  const kit = generateKit(graphOfView(ir), inputs, { view: ir });
+  const files = kitFiles(kit);
+  writeKit(kit, out);
   process.stdout.write(`Lockstep\n`);
   process.stdout.write(`API analyzed\n`);
   process.stdout.write(`${ir.source.operationCount} operations\n`);
@@ -352,5 +356,37 @@ export async function runSpec(target: string): Promise<void> {
   process.stdout.write(`  MCP\n`);
   process.stdout.write(`  docs\n`);
   process.stdout.write(`  skills\n`);
-  process.stdout.write(`\nwrote ${Object.keys(files.files).length} files to ${out}\n`);
+  process.stdout.write(`\nwrote ${Object.keys(files).length} files to ${out}\n`);
+}
+
+/** A command's generation: the inputs resolveInputs builds for the kit at `out`, and the views of the spec and of `--previous`. */
+export interface CommandGeneration {
+  readonly inputs: GenerationInputs;
+  readonly view: ApiIR;
+  readonly loaded: LoadedViews;
+}
+
+/**
+ * The generation of a command that builds a kit (generate, polish, upgrade, surface-manifest): the project the CLI
+ * resolved, the spec it named, the flags that change bytes, and the kit at `out` (its lock, release state, action
+ * pin and project file), all through resolveInputs. The spec is read once, by the caller.
+ */
+export function commandGeneration(argv: string[], project: ProjectConfig | undefined, out: string | undefined, file: string, specText: string, extra: Partial<Invocation> = {}): CommandGeneration {
+  const parseOptions = { overlay: project?.overlay, webhookSignature: project?.webhookSignature, graphqlName: graphqlProjectName(argv, project) };
+  const view = parseApiSource(file, specText, parseOptions);
+  const invocation: Invocation = {
+    cwd: process.cwd(),
+    invoked: invocationCwd(),
+    project: project ?? null,
+    // A spec named on the command line names itself; without one the project's spec is the input.
+    ...(positionals(argv)[0] ? { specOverride: file } : {}),
+    specText,
+    mcpMode: mcpModeOf(argv, project),
+    sanitizeIds: !argv.includes("--no-sanitize"),
+    ...extra,
+  };
+  // No kit folder (`out` undefined): the inputs of a kit with no lock, release state or project file of its own.
+  const inputs = out === undefined ? inputsOf({}, invocation) : resolveInputs(out, invocation);
+  const previous = inputs.previousSpec ? parseApiSource(inputs.previousSpec.input, inputs.previousSpec.text, parseOptions) : undefined;
+  return { inputs, view, loaded: { view, ...(previous ? { previous } : {}) } };
 }

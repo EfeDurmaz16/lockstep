@@ -6,10 +6,11 @@
  */
 import type { ApiIR } from "../../ir.js";
 import { graphOfView } from "../../graph/legacy.js";
-import { migrateLockV1 } from "../../lock/v2.js";
+import { lockedClientConfig, migrateLockV1, type LockV2 } from "../../lock/v2.js";
 import type { LockfileV1 } from "../../lock/v1-types.js";
-import { generationClientConfig, planClientNames, type GenerationSettings } from "../plan.js";
+import { generationClientConfig, planClientNames, type ClientConfig, type GenerationSettings } from "../plan.js";
 import type { NameAlternative, NameRule } from "./solve.js";
+import { TARGETS, type TargetId } from "../targets/registry.js";
 
 export interface NamesReportRow {
   operationId: string;
@@ -24,6 +25,8 @@ export interface NamesReportRow {
   emitted: { ts: string; python: string; cli: string; mcp: string; go: string };
   /** Kept for readers of the report format: every surface now emits the model's names, so this equals `emitted`. */
   proposed: { cli: string; mcp: string; go: string };
+  /** The model's spelling on each of the six targets: the identifier and the path a caller writes. */
+  names: Partial<Record<TargetId, { name: string; path: string[] }>>;
 }
 
 export interface NamesReport {
@@ -60,10 +63,11 @@ export function isFallbackName(member: string, lang: "ts" | "python"): boolean {
  * generation's settings and the kit's lock pins (a format 1 lock is migrated in memory), and the canonical
  * plan its names were spelled from. Every column is a name the model gives that target.
  */
-export function buildNamesReport(api: ApiIR, options: GenerationSettings & { lockfile?: LockfileV1 } = {}): NamesReport {
+export function buildNamesReport(api: ApiIR, options: GenerationSettings & { lockfile?: LockV2 | LockfileV1; config?: ClientConfig } = {}): NamesReport {
   const graph = graphOfView(api);
-  const config = generationClientConfig(options);
-  const lock = options.lockfile ? migrateLockV1(options.lockfile, graph, config).lock : undefined;
+  // `config`: the generation's own planner config (resolveInputs), else the compat defaults of the settings.
+  const config = options.config ?? lockedClientConfig(generationClientConfig(options), options.lockfile);
+  const lock = options.lockfile?.format === 1 ? migrateLockV1(options.lockfile, graph, config).lock : options.lockfile;
   const { model, canonical } = planClientNames(graph, config, lock);
   const byRule: Record<string, number> = {};
   const adjusted: Record<string, number> = {};
@@ -98,6 +102,10 @@ export function buildNamesReport(api: ApiIR, options: GenerationSettings & { loc
       alternatives: planned.alternatives,
       emitted: { ts, python, cli, mcp, go },
       proposed: { cli, mcp, go },
+      names: Object.fromEntries(TARGETS.flatMap((target) => {
+        const symbol = contract.names[target];
+        return symbol ? [[target, { name: symbol.name, path: [...symbol.path] }]] : [];
+      })),
     };
   });
   return {
@@ -149,18 +157,17 @@ export function formatNamesReport(report: NamesReport, options: { format?: "text
     ];
     return `${lines.join("\n")}\n`;
   }
-  const nameWidth = Math.min(44, Math.max(4, ...report.rows.map((row) => row.emitted.ts.length)));
+  // The canonical name, then every target's spelling as a caller writes it (a CLI command is words, the rest a dotted path).
+  const nameWidth = Math.min(44, Math.max(4, ...report.rows.map((row) => row.name.length)));
   const routeWidth = Math.min(56, Math.max(9, ...report.rows.map((row) => `${row.httpMethod} ${row.path}`.length)));
   const lines = ["NAMES", "", ...head, "", `${"NAME".padEnd(nameWidth)}  ${"OPERATION".padEnd(routeWidth)}  RULE`];
   for (const row of report.rows) {
-    lines.push(`${row.emitted.ts.padEnd(nameWidth)}  ${`${row.httpMethod} ${row.path}`.padEnd(routeWidth)}  ${ruleLabel(row)}`);
-    const others = [
-      row.emitted.python !== row.emitted.ts ? `python ${row.emitted.python}` : "",
-      `cli ${row.emitted.cli}`,
-      `mcp ${row.emitted.mcp}`,
-      `go ${row.emitted.go}`,
-    ].filter(Boolean);
-    lines.push(`    ${others.join("  ")}`);
+    lines.push(`${row.name.padEnd(nameWidth)}  ${`${row.httpMethod} ${row.path}`.padEnd(routeWidth)}  ${ruleLabel(row)}`);
+    const spelled = TARGETS.flatMap((target) => {
+      const symbol = row.names[target];
+      return symbol ? [`${target} ${symbol.path.join(target === "cli" ? " " : ".")}`] : [];
+    });
+    lines.push(`    ${spelled.join("  ")}`);
     if (options.why) for (const line of row.why) lines.push(`    why  ${line}`);
     for (const alt of row.alternatives) lines.push(`    alt  ${alt.name}  (${alt.rule}: ${alt.reason})`);
   }
