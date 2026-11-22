@@ -1,13 +1,9 @@
 import { formatInspect } from "../adapter.js";
-import { graphFromLegacyIr } from "../graph/from-legacy.js";
 import { graphDigest } from "../graph/hash.js";
-import { lowerApi } from "../graph/lower.js";
 import { graphLines } from "../graph/serialize.js";
 import { GRAPH_FORMAT, type ApiGraph } from "../graph/types.js";
-import type { ApiIR } from "../ir.js";
-import { loadApi } from "../source/load.js";
 import type { CommandContext } from "./registry.js";
-import { loadProjectApi, projectOf, remoteRefOptions, sources, specFrom, warnIfStub } from "./shared.js";
+import { graphOfView, loadProjectApi, projectOf, specFrom, warnIfStub } from "./shared.js";
 
 /** The `model` block of `inspect --json` (design-pr3 3.15): what the graph holds and what it costs. The bench reads the size gate here. */
 export interface InspectModel {
@@ -51,28 +47,18 @@ export function inspectModel(graph: ApiGraph): InspectModel {
   };
 }
 
-/**
- * The graph of the project's spec, read the way the rest of inspect reads it (project overlay, webhook
- * signature, prefetched remote documents). GraphQL enters the graph through graphFromLegacyIr (cut C3).
- */
-function projectGraph(argv: string[], api: () => ApiIR): ApiGraph {
-  const project = projectOf(argv);
-  const path = specFrom(argv, project);
-  const doc = loadApi(path, { text: sources.read(path), ...(project?.overlay ? { overlay: project.overlay } : {}), ...remoteRefOptions() });
-  if (doc.dialect === "graphql") return graphFromLegacyIr(api(), { dialect: "graphql", digest: doc.digest, inputBytes: doc.inputBytes, files: doc.files });
-  return lowerApi(doc, project?.webhookSignature ? { webhookSignature: project.webhookSignature } : {});
-}
-
 export async function run({ argv }: CommandContext): Promise<void> {
+  // The spec is read once: the legacy view prints the text, and the graph it holds is the model block.
+  const api = loadProjectApi(argv);
+  const graph = (): ApiGraph => graphOfView(specFrom(argv, projectOf(argv)), api);
   // Hidden: the model block alone (design-pr3 G2.2).
   if (argv.includes("--graph")) {
-    process.stdout.write(`${JSON.stringify(inspectModel(projectGraph(argv, () => loadProjectApi(argv))), null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(inspectModel(graph()), null, 2)}\n`);
     warnIfStub(argv);
     return;
   }
-  const api = loadProjectApi(argv);
   if (argv.includes("--json")) {
-    const model = inspectModel(projectGraph(argv, () => api));
+    const model = inspectModel(graph());
     const summary = {
       name: api.name,
       version: api.version,

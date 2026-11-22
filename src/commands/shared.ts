@@ -3,15 +3,20 @@
 // Two values live for one CLI run, as they did in cli.ts: `sources` (spec text by path, and the
 // URLs dispatch prefetched) and the remote $ref documents `--fetch-refs` read. One process runs one
 // command, so module state is the run's state.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
+import { graphFromLegacyIr } from "../graph/from-legacy.js";
+import { legacyApi, legacyOrigin } from "../graph/legacy.js";
+import { writeGraph } from "../graph/serialize.js";
+import type { ApiGraph } from "../graph/types.js";
+import type { Digest } from "../source/document.js";
+import { loadApi } from "../source/load.js";
 import { isGraphqlSource, parseGraphql } from "../graphql.js";
 import type { ApiIR, WebhookSignature } from "../ir.js";
 import type { McpServerConfig } from "../mcp-server.js";
 import type { SpecOverlay } from "../overlay.js";
-import { parseOpenApi } from "../parse.js";
 import { invocationCwd, parseMcpMode, resolveInvocationOut, resolveProject, resolveUserPath, type ProjectConfig } from "../project.js";
 import { fetchRemoteRefs } from "../remote-refs.js";
 import { assertReadableSpec } from "../spec-format.js";
@@ -55,7 +60,7 @@ export function graphqlProjectName(argv: string[], project?: ProjectConfig): str
 /** Remote `$ref` documents read once by `--fetch-refs`, before any command parses. Unset means parsing stays offline. */
 let fetchedRemote: { docs: Record<string, unknown>; redirects: Record<string, string> } | undefined;
 
-/** The remote documents `--fetch-refs` read, in the shape parseOpenApi and loadRawSpec take. */
+/** The remote documents `--fetch-refs` read, in the shape loadApi and loadRawSpec take. */
 export function remoteRefOptions(): { remoteDocs: Record<string, unknown>; remoteRedirects: Record<string, string> } | undefined {
   return fetchedRemote ? { remoteDocs: fetchedRemote.docs, remoteRedirects: fetchedRemote.redirects } : undefined;
 }
@@ -70,7 +75,7 @@ export function parseApiSource(
   try {
     return isGraphqlSource(path) || sniff.format === "graphql-sdl"
       ? parseGraphql(path, text, options?.graphqlName ? { name: options.graphqlName } : undefined)
-      : parseOpenApi(path, text, options?.overlay, options?.webhookSignature, remoteRefOptions());
+      : legacyApi(path, { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, ...remoteRefOptions() });
   } catch (error) {
     // A fetched body of no known format: never echo it (it may be an internal page).
     if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);
@@ -102,6 +107,29 @@ export async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
 
 export function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
   return parseApiSource(path, sources.read(path), options);
+}
+
+/**
+ * The graph behind a legacy view the commands loaded. An OpenAPI or Swagger spec was lowered once
+ * (project overlay, webhook signature, prefetched remote documents) and the view holds that graph.
+ * GraphQL enters the graph through graphFromLegacyIr (cut C3).
+ */
+export function graphOfView(path: string, api: ApiIR): ApiGraph {
+  const lowered = legacyOrigin(api)?.graph;
+  if (lowered) return lowered;
+  const doc = loadApi(path, { text: sources.read(path) });
+  return graphFromLegacyIr(api, { dialect: doc.dialect, digest: doc.digest, inputBytes: doc.inputBytes, files: doc.files });
+}
+
+/** graph.ndjson at `path`, one line at a time: the largest string written is one record. */
+export function writeGraphFile(path: string, graph: ApiGraph): Digest {
+  mkdirSync(dirname(path), { recursive: true });
+  const fd = openSync(path, "w");
+  try {
+    return writeGraph(graph, { write: (line) => void writeSync(fd, line) });
+  } finally {
+    closeSync(fd);
+  }
 }
 
 export function loadProjectApi(argv: string[]): ApiIR {
@@ -255,7 +283,12 @@ export function stats(file: string, overlay?: SpecOverlay): void {
     ? JSON.parse(text) as ApiIR
     : isGraphqlSource(file)
       ? parseGraphql(file, text)
-      : parseOpenApi(file, text, overlay);
+      : legacyApi(file, { text, overlay });
+  printStats(ir);
+}
+
+/** The `stats` summary of an IR already in hand. */
+export function printStats(ir: ApiIR): void {
   process.stdout.write(
     JSON.stringify(
       {
