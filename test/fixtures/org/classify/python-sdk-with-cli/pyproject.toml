@@ -1,0 +1,6 @@
+[project]
+name = "acme"
+version = "2.0.0"
+
+[project.scripts]
+acme = "acme.cli:main"

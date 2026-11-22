@@ -1,0 +1,4 @@
+lockVersion: 2.0.0
+management:
+  docChecksum: 1234abcd
+  speakeasyVersion: 1.600.0

@@ -19,6 +19,7 @@ import { fetchRelease, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { lastCommitDate } from "./extract.js";
 import type { FetchLike } from "./registry.js";
+import type { RuntimeContext } from "../runtime/context.js";
 import { resolveSource, SourceError } from "./source.js";
 import type { RouteExtraction } from "./types.js";
 
@@ -51,6 +52,8 @@ export interface ReadSourceOptions {
   languages?: LanguageId[];
   label?: string;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
   kind?: SdkModel["kind"];
   deadlineMs?: number;
   /** Counts witnessed-but-unread sites against these operations (design 4.1); reading never depends on it otherwise. */
@@ -69,7 +72,7 @@ export interface SourceRead {
  * the files still exist (for evidence excerpts); its result is returned as `inspected`.
  */
 export async function readSource<T = undefined>(source: string, options: ReadSourceOptions = {}, inspect?: (root: string, result: SourceRead) => T | Promise<T>): Promise<SourceRead & { inspected?: T }> {
-  const resolved = await resolveSource(source, options.fetch ? { fetch: options.fetch } : {});
+  const resolved = await resolveSource(source, { ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.runtime ? { runtime: options.runtime } : {}) });
   try {
     const read = await readSdkIsolated(resolved.root, {
       ...(options.label ? { label: options.label } : {}),
@@ -104,7 +107,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
 }
 
 /** Resolve one source, scan it, and clean up anything that was fetched. */
-export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike } = {}): Promise<RouteExtraction> {
+export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike; runtime?: RuntimeContext } = {}): Promise<RouteExtraction> {
   return (await readSource(source, options)).extraction;
 }
 
@@ -155,13 +158,15 @@ export interface RoutesArgs {
   out?: string;
   language?: string;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
 }
 
 export async function runRoutes(args: RoutesArgs): Promise<CommandResult> {
   let extraction: RouteExtraction;
   try {
     const languages = parseLanguages(args.language);
-    extraction = await routesFromSource(args.source, { ...(languages ? { languages } : {}), ...(args.fetch ? { fetch: args.fetch } : {}) });
+    extraction = await routesFromSource(args.source, { ...(languages ? { languages } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}) });
   } catch (error) {
     if (error instanceof SourceError) return { exitCode: 2, stdout: "", stderr: `lockstep routes: ${error.message}\n` };
     throw error;
@@ -201,6 +206,8 @@ export interface FleetArgs {
   /** False skips the registry lookups (offline runs). */
   registry: boolean;
   fetch?: FetchLike;
+  /** Fetched sources go through its workspace (quota, caps, cache). */
+  runtime?: RuntimeContext;
   now?: Date;
   /**
    * Judge each source by the reader's own judgment, report an absence only with a proof, and drop
@@ -271,7 +278,7 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
-      const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(reference ? { reference } : {}) });
+      const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}), ...(reference ? { reference } : {}) });
       const extraction = read.extraction;
       let release: ReleaseInfo | undefined;
       if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);

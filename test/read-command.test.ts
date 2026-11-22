@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { findCommand } from "../src/commands/registry.js";
 import { parseReadArgs, run, runRead, type ReadArgs } from "../src/commands/read.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
 
 const DIR = resolve("test/fixtures/read/claims/fleet");
 const scratch: string[] = [];
@@ -106,7 +107,7 @@ describe("the read command module", () => {
     const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     const errors = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
-      const code = await run({ command: "read", argv: [join(DIR, "notes-js"), "--spec", join(DIR, "notes.yaml"), "--claims", "--json"], stdout: process.stdout, stderr: process.stderr });
+      const code = await run({ command: "read", argv: [join(DIR, "notes-js"), "--spec", join(DIR, "notes.yaml"), "--claims", "--json"], stdout: process.stdout, stderr: process.stderr, runtime: createRuntimeContext() });
       expect(code).toBe(1);
       expect(JSON.parse(String(write.mock.calls.at(-1)![0])).schema).toBe("lockstep.read/v1");
     } finally {

@@ -46,6 +46,22 @@ pnpm lockstep help --all
 
 JSON: `diff --json`.
 
+## Environment, tokens and network
+
+These flags work on every command. They are read once, at the start, before the command runs.
+
+| Flag | What it does |
+| --- | --- |
+| `--env-file <path>` | Read `KEY=value` lines from this file. `.env` and `.env.local` are never read on their own. A line without `=` is an error, and a name that can make a child process load code (`NODE_OPTIONS`, `PYTHONPATH`, `LD_PRELOAD`, `GIT_SSH_COMMAND` and the rest of the never list) is refused even from the file |
+| `--pass-env <NAME>` | Let one more variable through the allowlist. Repeat it for more. A name on the never list is refused |
+| `--explain-env` | Print the names that are allowed and the names that were dropped, never a value, and exit 0 |
+| `--token-env <NAME>` | Send the token held in this variable. `--token <value>` exits 2: a value on the command line is visible to every process on the machine |
+| `--token-stdin` | Read the token from stdin |
+| `--allow-private-hosts` | Fetch URLs on private addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Link-local and metadata addresses are never fetched. Loopback needs no flag |
+| `--cache-dir <path>` | Where `routes` and `fleet` keep clones and archives. Default `$XDG_CACHE_HOME/lockstep`, else `~/.cache/lockstep` |
+
+Lockstep and every process it starts see only allowlisted variables: `PATH`, `HOME`, locale, temp, proxy and CA settings, the Go, uv and Python paths, the GitHub Actions names, every `LOCKSTEP_*` name, and the token variable `lockstep.yaml` names in `api.tokenEnv`. `--explain-env` lists what was dropped. A token written into `lockstep.yaml`, an audit config or a scenario file exits 2 with the file and line; name an environment variable instead. A token sent over plain http to a host that is not loopback exits 2 before any request. See [security.md](security.md).
+
 ## Exit codes
 
 One table for every command. A CI step or a bot can tell "drift found" (1) from "fix the setup" (2).

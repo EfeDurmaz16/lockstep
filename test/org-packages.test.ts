@@ -1,0 +1,129 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { manifestsIn, pickPrimaryPackages, readTomlTables } from "../src/org/packages.js";
+import { createRegistryClient, type RegistryClient } from "../src/org/registry.js";
+import { localRepoView } from "../src/org/repo-view.js";
+import { memoryFactStore } from "../src/org/store.js";
+import type { RepoRef } from "../src/org/types.js";
+import type { RuntimeContext } from "../src/runtime/index.js";
+import type { RecordingServer, Step } from "../src/wirekit/index.js";
+import { loopbackContext, ORG_FIXTURES, orgScript, registryEndpoints, serve } from "./fixtures/org/scripts.js";
+
+const NOW = new Date("2026-11-18T12:00:00Z");
+const repo = (name: string): RepoRef => ({ host: "github.com", owner: "acme", name, sha: "0123456789abcdef0123456789abcdef01234567", defaultBranch: "main" });
+const view = (name: string) => localRepoView(join(ORG_FIXTURES, "packages", name), repo(name === "monorepo" ? "acme-js" : `acme-${name}`));
+
+/** deps.dev answers in the recorded shape (test/fixtures/org/depsdev/maven-brevo.json) for packages that exist only in this fixture. */
+function depsDevPackage(system: string, name: string, version: string, publishedAt: string, sourceRepo: string): Step[] {
+  const path = `/v3/systems/${system}/packages/${encodeURIComponent(name)}`;
+  return [
+    { match: { path: `${path}/versions/${encodeURIComponent(version)}` }, respond: [{ status: 200, body: { json: { versionKey: { system: system.toUpperCase(), name, version }, publishedAt, isDefault: true, links: [{ label: "SOURCE_REPO", url: sourceRepo }], relatedProjects: [] } } }] },
+    { match: { path }, respond: [{ status: 200, body: { json: { packageKey: { system: system.toUpperCase(), name }, versions: [{ versionKey: { system: system.toUpperCase(), name, version }, publishedAt, isDefault: true, isDeprecated: false, deprecatedReason: "" }] } } }] },
+  ];
+}
+
+let server: RecordingServer;
+let ctx: RuntimeContext;
+let registry: RegistryClient;
+
+beforeAll(async () => {
+  server = await serve({ steps: [] });
+  ctx = loopbackContext(registryEndpoints(server.url), { now: () => NOW });
+  registry = createRegistryClient(ctx, memoryFactStore(() => NOW));
+});
+
+/** Loads the registry answers one test needs; everything else answers 404 as deps.dev and npm do. */
+function answer(...steps: Step[]): void {
+  server.reset();
+  server.load({ steps, fallback: orgScript("depsdev/not-found.json").fallback! });
+}
+
+afterAll(async () => {
+  await server.close();
+  rmSync(ctx.workspace.root, { recursive: true, force: true });
+});
+
+describe("org packages", () => {
+  it("picks the published packages whose registry points back at the repository in a workspace monorepo", async () => {
+    const hits = await manifestsIn(view("monorepo"));
+    expect(hits.map((hit) => hit.path)).toEqual(["package.json", "packages/cli/package.json", "packages/internal/package.json", "packages/legacy/package.json", "packages/sdk/package.json"]);
+    answer(
+      ...depsDevPackage("npm", "@acme/sdk", "2.1.0", "2026-10-01T00:00:00Z", "https://github.com/acme/acme-js"),
+      ...depsDevPackage("npm", "@acme/cli", "2.1.0", "2026-10-02T00:00:00Z", "https://github.com/acme/acme-js/tree/main/packages/cli"),
+      ...depsDevPackage("npm", "acme-legacy", "0.9.0", "2021-01-01T00:00:00Z", "https://github.com/acme/acme-legacy-js"),
+      // Would be published, so a request for it would show; the example folder is never read.
+      ...depsDevPackage("npm", "acme-demo", "1.0.0", "2026-01-01T00:00:00Z", "https://github.com/acme/acme-js"),
+    );
+    const pick = await pickPrimaryPackages(hits, repo("acme-js"), registry, ["acme"]);
+    expect(pick.primary.map((entry) => [entry.ref.name, entry.backPointer, entry.path])).toEqual([
+      ["@acme/cli", "match", "packages/cli/package.json"],
+      ["@acme/sdk", "match", "packages/sdk/package.json"],
+    ]);
+    expect(pick.others).toEqual([{ system: "npm", name: "acme-legacy" }]);
+    expect(pick.notFound).toEqual([]);
+    const asked = server.exchanges().map((exchange) => decodeURIComponent(exchange.request.path));
+    for (const never of ["acme-monorepo", "@acme/internal", "acme-demo", "acme-docs-site"]) expect(asked.some((path) => path.includes(never))).toBe(false);
+  });
+
+  it("keeps a single published root package with no back pointer, and calls a fully read name nobody lists not found", async () => {
+    answer(...depsDevPackage("npm", "acme-legacy", "0.9.0", "2021-01-01T00:00:00Z", "https://github.com/acme/acme-legacy-js"));
+    const hits = [{ path: "package.json", system: "npm" as const, name: "acme-legacy", version: "0.9.0", dependencies: [] }, { path: "pkg/package.json", system: "npm" as const, name: "acme-unpublished", dependencies: [] }];
+    const pick = await pickPrimaryPackages(hits, repo("other"), registry, ["acme"]);
+    expect(pick.primary.map((entry) => [entry.ref.name, entry.backPointer])).toEqual([["acme-legacy", "other-repo"]]);
+    expect(pick.notFound.map((entry) => entry.ref.name)).toEqual(["acme-unpublished"]);
+  });
+
+  it("leaves Gradle and .NET forms that only a build could compute unresolved, never not published", async () => {
+    answer(...depsDevPackage("maven", "com.acme:acme-java", "3.0.0", "2026-09-01T00:00:00Z", "https://github.com/acme/acme-jvm-dotnet"));
+    const hits = await manifestsIn(view("jvm-dotnet"));
+    const byPath = Object.fromEntries(hits.map((hit) => [hit.path, hit]));
+    expect(byPath["build.gradle"]).toMatchObject({ system: "maven", name: "com.acme:acme-java", version: "3.0.0" });
+    expect(byPath["build.gradle"]!.unresolved).toBeUndefined();
+    expect(byPath["build.gradle"]!.dependencies).toEqual([{ system: "maven", name: "com.squareup.okhttp3:okhttp", range: "4.12.0" }]);
+    expect(byPath["lib-dynamic/build.gradle"]!.name).toBeUndefined();
+    expect(byPath["lib-dynamic/build.gradle"]!.unresolved).toMatch(/not a literal/);
+    expect(byPath["src/Acme.Sdk/Acme.Sdk.csproj"]).toMatchObject({ system: "nuget", version: "5.0.0" });
+    expect(byPath["src/Acme.Sdk/Acme.Sdk.csproj"]!.name).toBeUndefined();
+    expect(byPath["src/Acme.Sdk/Acme.Sdk.csproj"]!.unresolved).toMatch(/MSBuild expression/);
+    expect(byPath["src/Acme.Core/Acme.Core.csproj"]).toMatchObject({ system: "nuget", name: "Acme.Core", unresolved: expect.stringMatching(/sets no PackageId/) });
+    expect(byPath["src/Acme.Tests/Acme.Tests.csproj"]).toBeUndefined();
+    const pick = await pickPrimaryPackages(hits, repo("jvm-dotnet"), registry, ["acme"]);
+    expect(pick.primary.map((entry) => entry.ref.name)).toEqual(["com.acme:acme-java"]);
+    // Acme.Core: deps.dev and NuGet both answer 404, but the name was a default, so it is unresolved, not "not published".
+    expect(pick.notFound).toEqual([]);
+    expect(pick.unresolved.map((hit) => hit.path).sort()).toEqual(["lib-dynamic/build.gradle", "src/Acme.Core/Acme.Core.csproj", "src/Acme.Sdk/Acme.Sdk.csproj"]);
+  });
+
+  it("reads pyproject, setup.cfg, go.mod with a major suffix, a pom with a parent, composer.json and a gemspec statically", async () => {
+    const hits = await manifestsIn(view("polyglot"));
+    const byPath = Object.fromEntries(hits.map((hit) => [hit.path, hit]));
+    expect(byPath["pyproject.toml"]).toEqual({
+      path: "pyproject.toml",
+      system: "pypi",
+      name: "acme-sdk",
+      version: "1.4.0",
+      bin: ["acme"],
+      dependencies: [
+        { system: "pypi", name: "httpx", range: ">=0.23.0, <1" },
+        { system: "pypi", name: "pydantic", range: ">=2" },
+      ],
+    });
+    expect(byPath["setup.py"]).toBeUndefined();
+    expect(byPath["go/go.mod"]).toMatchObject({ system: "go", name: "github.com/acme/acme-go/v2" });
+    expect(byPath["go/go.mod"]!.dependencies.map((dependency) => dependency.name)).toEqual(["github.com/google/uuid", "golang.org/x/net"]);
+    expect(byPath["java/pom.xml"]).toMatchObject({ system: "maven", name: "com.acme:acme-java", version: "4.2.0", dependencies: [{ system: "maven", name: "com.google.code.gson:gson", range: "2.11.0" }] });
+    expect(byPath["php/composer.json"]).toMatchObject({ system: "packagist", name: "acme/acme-php", dependencies: [{ system: "packagist", name: "guzzlehttp/guzzle", range: "^7.0" }] });
+    expect(byPath["ruby/acme.gemspec"]).toMatchObject({ system: "rubygems", name: "acme", bin: ["acme"], dependencies: [{ system: "rubygems", name: "faraday", range: ">= 1.0" }] });
+    expect(byPath["ruby/acme.gemspec"]!.version).toBeUndefined();
+    expect(byPath["python-cfg/setup.cfg"]).toMatchObject({ system: "pypi", name: "acme-legacy", bin: ["acme-legacy"], dependencies: [{ system: "pypi", name: "requests", range: ">=2.0" }] });
+    expect(byPath["python-cfg/setup.cfg"]!.version).toBeUndefined();
+  });
+
+  it("reads TOML tables, multi-line arrays and quoted keys", () => {
+    const tables = readTomlTables('[tool.poetry]\nname = "acme"\n[tool.poetry.dependencies]\npython = "^3.9"\n"acme-core" = { version = "^1" }\n[project]\ndependencies = [\n  "a>=1", # comment ]\n  "b",\n]\n');
+    expect(tables.get("tool.poetry")).toEqual({ name: "acme" });
+    expect(Object.keys(tables.get("tool.poetry.dependencies")!)).toEqual(["python", "acme-core"]);
+    expect(tables.get("project")!.dependencies).toEqual(["a>=1", "b"]);
+  });
+});

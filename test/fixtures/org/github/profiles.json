@@ -1,0 +1,164 @@
+{
+ "name": "GET /users/<login>, recorded 2026-11-18",
+ "steps": [
+  {
+   "id": "user-brevo",
+   "match": {
+    "method": "GET",
+    "path": "/users/brevo"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "59",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"bf4d2ada90f32b8029d7a7a55c6da98b12e1d7e3fae66dc15aa25d579529c02c\""
+     },
+     "body": {
+      "json": {
+       "login": "brevo",
+       "type": "User",
+       "name": "Frank Chang",
+       "blog": "",
+       "public_repos": 3,
+       "company": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "user-getbrevo",
+   "match": {
+    "method": "GET",
+    "path": "/users/getbrevo"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "58",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"4348ceb7ac4ff3c54f14c30b0f5f8229c22c36516fdcc95b791f7d6cc4b64806\""
+     },
+     "body": {
+      "json": {
+       "login": "getbrevo",
+       "type": "Organization",
+       "name": "Brevo",
+       "blog": "https://www.brevo.com",
+       "public_repos": 12,
+       "company": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "user-fly",
+   "match": {
+    "method": "GET",
+    "path": "/users/fly"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "57",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"f9885d219a7a95c33ce13d686fbead43cc1276b7a8ab7ea80d7d5c3ced278406\""
+     },
+     "body": {
+      "json": {
+       "login": "fly",
+       "type": "User",
+       "name": null,
+       "blog": "",
+       "public_repos": 6,
+       "company": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "user-superfly",
+   "match": {
+    "method": "GET",
+    "path": "/users/superfly"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "50",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"166952bfed90e5e9c8045fa21e76eebd5a2ec74803ed6d0df73d43b0123ca289\""
+     },
+     "body": {
+      "json": {
+       "login": "superfly",
+       "type": "Organization",
+       "name": "fly.io",
+       "blog": "https://fly.io",
+       "public_repos": 305,
+       "company": null
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "user-jotform",
+   "match": {
+    "method": "GET",
+    "path": "/users/jotform"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "55",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"dea764faf313dfeb60880a1a037d93a785275bcf71dd318a73551ddd108a5d41\""
+     },
+     "body": {
+      "json": {
+       "login": "jotform",
+       "type": "Organization",
+       "name": "jotform",
+       "blog": "https://www.jotform.com",
+       "public_repos": 32,
+       "company": null
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "fallback": {
+  "status": 404,
+  "headers": {
+   "x-ratelimit-limit": "60",
+   "x-ratelimit-remaining": "50"
+  },
+  "body": {
+   "json": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest",
+    "status": "404"
+   }
+  }
+ }
+}

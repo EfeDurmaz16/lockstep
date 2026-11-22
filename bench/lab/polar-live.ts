@@ -1,4 +1,4 @@
-import { polarToken } from "../../src/env.js";
+import { polarToken } from "./polar-token.js";
 import { redactValue, secretsFrom } from "../../src/redact.js";
 import { withFetchTrace, type WireTrace } from "../../src/wire.js";
 

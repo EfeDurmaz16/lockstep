@@ -1,0 +1,454 @@
+{
+  "schema": "lockstep.ambient-allowlist/v1",
+  "note": "Legacy ambient-authority sites by file and kind. The list only shrinks: lower or remove a row when a site goes. New code takes a RuntimeContext (src/runtime).",
+  "rows": [
+    {
+      "file": "src/adapt.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "adapt install calls stay sync spawnSync with a scrubbed env (design M8; PR 4 owns adapt)"
+    },
+    {
+      "file": "src/adapt.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "adapt install calls stay sync spawnSync with a scrubbed env (design M8; PR 4 owns adapt)"
+    },
+    {
+      "file": "src/adapt/read-py.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "One Reader (PLAN 14: PR 4)"
+    },
+    {
+      "file": "src/artifact-proof.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/artifact-proof.ts",
+      "kind": "process.env",
+      "max": 2,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/audit.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/check.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/check.ts",
+      "kind": "process.env",
+      "max": 9,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/commands/audit.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "the command module of a PR 5 engine"
+    },
+    {
+      "file": "src/commands/check.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "the command module of a PR 5 engine"
+    },
+    {
+      "file": "src/commands/demo-lies.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "the command module of a PR 5 engine"
+    },
+    {
+      "file": "src/commands/trust.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "the command module of a PR 5 engine"
+    },
+    {
+      "file": "src/corpus-check.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-check.ts",
+      "kind": "process.env",
+      "max": 2,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-evidence.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-evidence.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/commands.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/commands.ts",
+      "kind": "process.env",
+      "max": 2,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/pin.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/pin.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/run.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/corpus-gate/run.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 10,
+      "why": "no PLAN area names it; the campaign-close default (PR 10)"
+    },
+    {
+      "file": "src/docs-check/command.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 9,
+      "why": "docs truth (PLAN 14: PR 9)"
+    },
+    {
+      "file": "src/docs-check/command.ts",
+      "kind": "process.env",
+      "max": 2,
+      "ownerPr": 9,
+      "why": "docs truth (PLAN 14: PR 9)"
+    },
+    {
+      "file": "src/docs-run.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 9,
+      "why": "docs truth (PLAN 14: PR 9)"
+    },
+    {
+      "file": "src/docs-run.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 9,
+      "why": "docs truth (PLAN 14: PR 9)"
+    },
+    {
+      "file": "src/env.ts",
+      "kind": "process.env",
+      "max": 11,
+      "ownerPr": 1,
+      "why": "bench/cli.ts (a stick file) imports loadEnv; delete with that import after PR 2"
+    },
+    {
+      "file": "src/github/commands.ts",
+      "kind": "process.env",
+      "max": 2,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/github/context.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/github/git.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/go/gate.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 6,
+      "why": "native runtimes and SDK gates (PR 6)"
+    },
+    {
+      "file": "src/go/gate.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 6,
+      "why": "native runtimes and SDK gates (PR 6)"
+    },
+    {
+      "file": "src/go/harness.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/harness.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/harness.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/mcp-client.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 7,
+      "why": "agent surfaces (PLAN 14: PR 7)"
+    },
+    {
+      "file": "src/mcp-client.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 7,
+      "why": "agent surfaces (PLAN 14: PR 7)"
+    },
+    {
+      "file": "src/mcp-client.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 7,
+      "why": "agent surfaces (PLAN 14: PR 7)"
+    },
+    {
+      "file": "src/packages.ts",
+      "kind": "fetch",
+      "max": 2,
+      "ownerPr": 5,
+      "why": "published-SDK lag and the page walker of trust and check (PR 5)"
+    },
+    {
+      "file": "src/paginate.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "published-SDK lag and the page walker of trust and check (PR 5)"
+    },
+    {
+      "file": "src/project.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 3,
+      "why": "compiler and project file (PLAN 14: PR 3)"
+    },
+    {
+      "file": "src/publish.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/publish.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/python-floor.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 6,
+      "why": "native runtimes and SDK gates (PR 6)"
+    },
+    {
+      "file": "src/python-floor.ts",
+      "kind": "process.env",
+      "max": 3,
+      "ownerPr": 6,
+      "why": "native runtimes and SDK gates (PR 6)"
+    },
+    {
+      "file": "src/recover/command.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "recover reads SDKs, HAR and docs (One Reader, PR 4)"
+    },
+    {
+      "file": "src/recover/command.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "recover reads SDKs, HAR and docs (One Reader, PR 4)"
+    },
+    {
+      "file": "src/recover/proxy.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "recover reads SDKs, HAR and docs (One Reader, PR 4)"
+    },
+    {
+      "file": "src/recover/proxy.ts",
+      "kind": "http",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "recover reads SDKs, HAR and docs (One Reader, PR 4)"
+    },
+    {
+      "file": "src/release-dry-run.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/release-dry-run.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/routes/docs.ts",
+      "kind": "fetch",
+      "max": 1,
+      "ownerPr": 9,
+      "why": "docs truth (PLAN 14: PR 9)"
+    },
+    {
+      "file": "src/routes/extract-python.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "One Reader (PLAN 14: PR 4)"
+    },
+    {
+      "file": "src/routes/extract.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 4,
+      "why": "One Reader (PLAN 14: PR 4)"
+    },
+    {
+      "file": "src/sdk-quality-surface.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 6,
+      "why": "native runtimes and SDK gates (PR 6)"
+    },
+    {
+      "file": "src/serve.ts",
+      "kind": "http",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/serve.ts",
+      "kind": "process.env",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "check engine (PLAN 14: PR 5)"
+    },
+    {
+      "file": "src/toolchain.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 8,
+      "why": "change, release and delivery (PLAN 14: PR 8)"
+    },
+    {
+      "file": "src/wirekit/env.ts",
+      "kind": "process.env",
+      "max": 4,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    },
+    {
+      "file": "src/wirekit/hosts/cli.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    },
+    {
+      "file": "src/wirekit/hosts/go.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    },
+    {
+      "file": "src/wirekit/hosts/node-host.ts",
+      "kind": "process.env",
+      "max": 6,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    },
+    {
+      "file": "src/wirekit/server.ts",
+      "kind": "http",
+      "max": 1,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    },
+    {
+      "file": "src/wirekit/worker.ts",
+      "kind": "child_process",
+      "max": 1,
+      "ownerPr": 1,
+      "why": "wirekit hosts and server, the kernel HTTP oracle (PR 1)"
+    }
+  ]
+}

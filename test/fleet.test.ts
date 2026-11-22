@@ -169,7 +169,8 @@ describe("fleet: releases", () => {
       "https://pypi.org/pypi/acme/json": { info: { version: "1.2" }, urls: [{ upload_time_iso_8601: "2022-08-05T12:55:32.704353Z" }] },
       "https://repo.packagist.org/p2/acme/sdk.json": { packages: { "acme/sdk": [{ version: "8.5.0", time: "2026-11-13T03:12:32+00:00" }] } },
       "https://rubygems.org/api/v1/gems/acme.json": { version: "21.0.0", version_created_at: "2026-11-11T19:57:06.584Z" },
-      "https://search.maven.org/solrsearch/select?q=g:com.acme+AND+a:acme-java&rows=1&wt=json": { response: { docs: [{ latestVersion: "29.3.0", timestamp: 1700000000000 }] } },
+      // Maven reads repo1 maven-metadata.xml now (search.maven.org answered 0 for packages repo1 lists); lastUpdated is the date.
+      "https://repo1.maven.org/maven2/com/acme/acme-java/maven-metadata.xml": "<metadata><versioning><release>29.3.0</release><versions><version>29.3.0</version></versions><lastUpdated>20231114221320</lastUpdated></versioning></metadata>",
       "https://proxy.golang.org/github.com/!acme/sdk-go/@latest": { Version: "v2.0.0", Time: "2022-02-16T08:47:19Z" },
     });
     const read = async (registry: Parameters<typeof fetchRelease>[0]["registry"], name: string): Promise<string> => {

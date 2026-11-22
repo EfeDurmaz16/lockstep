@@ -1,0 +1,47 @@
+{
+ "name": "proxy.golang.org github.com/cloudflare/cloudflare-go/v2, recorded 2026-11-18, the version list trimmed",
+ "steps": [
+  {
+   "id": "latest",
+   "match": {
+    "method": "GET",
+    "path": "/github.com/cloudflare/cloudflare-go/v2/@latest"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "Version": "v2.4.0",
+       "Time": "2024-07-16T23:54:47Z",
+       "Origin": {
+        "VCS": "git",
+        "URL": "https://github.com/cloudflare/cloudflare-go",
+        "Hash": "32b522b9efb68946930ba646cd74ee96e98b4e65",
+        "Ref": "refs/tags/v2.4.0"
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "list",
+   "match": {
+    "method": "GET",
+    "path": "/github.com/cloudflare/cloudflare-go/v2/@v/list"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/plain; charset=utf-8"
+     },
+     "body": {
+      "text": "v2.0.0\nv2.1.0\nv2.2.0\nv2.3.0\nv2.4.0\n"
+     }
+    }
+   ]
+  }
+ ]
+}

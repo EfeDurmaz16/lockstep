@@ -1,0 +1,365 @@
+{
+ "name": "deps.dev projects github.com/jotform/jotform-api-nodejs:packageversions, recorded 2026-11-18",
+ "steps": [
+  {
+   "id": "project",
+   "match": {
+    "method": "GET",
+    "path": "/v3/projects/github.com%2Fjotform%2Fjotform-api-nodejs:packageversions"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "versions": [
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.2"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.3"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.4"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.5"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.6"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.7"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.8"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.9"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.0"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.1"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.2"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.3"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.4"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.5"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "1.0.0"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "1.0.1"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.0"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.1"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.2"
+         },
+         "relationType": "SOURCE_REPO",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.2"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.3"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.4"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.5"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.6"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.7"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.8"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.0.9"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.0"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.1"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.2"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.3"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.4"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "0.1.5"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "1.0.0"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform",
+          "version": "1.0.1"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.0"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.1"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        },
+        {
+         "versionKey": {
+          "system": "NPM",
+          "name": "jotform-api-nodejs",
+          "version": "0.0.2"
+         },
+         "relationType": "ISSUE_TRACKER",
+         "relationProvenance": "UNVERIFIED_METADATA"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

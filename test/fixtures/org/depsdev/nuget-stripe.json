@@ -1,0 +1,147 @@
+{
+ "name": "deps.dev nuget Stripe.net (the answer names it stripe.net), recorded 2026-11-18, versions trimmed from 960 to 7",
+ "steps": [
+  {
+   "id": "version",
+   "match": {
+    "method": "GET",
+    "pathPattern": "^/v3/systems/nuget/packages/(S|s)tripe\\.net/versions/53\\.1\\.0$"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "versionKey": {
+        "system": "NUGET",
+        "name": "stripe.net",
+        "version": "53.1.0"
+       },
+       "publishedAt": "2026-10-29T20:03:05Z",
+       "isDefault": true,
+       "isDeprecated": false,
+       "deprecatedReason": "",
+       "links": [
+        {
+         "label": "SOURCE_REPO",
+         "url": "https://github.com/stripe/stripe-dotnet"
+        },
+        {
+         "label": "HOMEPAGE",
+         "url": "https://github.com/stripe/stripe-dotnet"
+        }
+       ],
+       "relatedProjects": [
+        {
+         "projectKey": {
+          "id": "github.com/stripe/stripe-dotnet"
+         },
+         "relationProvenance": "UNVERIFIED_METADATA",
+         "relationType": "SOURCE_REPO"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "package",
+   "match": {
+    "method": "GET",
+    "pathPattern": "^/v3/systems/nuget/packages/(S|s)tripe\\.net$"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "packageKey": {
+        "system": "NUGET",
+        "name": "stripe.net"
+       },
+       "versions": [
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "53.1.0"
+         },
+         "publishedAt": "2026-10-29T20:03:05Z",
+         "isDefault": true,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "8.3.0"
+         },
+         "publishedAt": "2017-05-02T02:31:17Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "8.4.0"
+         },
+         "publishedAt": "2017-05-05T22:48:32Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "9.0.0"
+         },
+         "publishedAt": "2017-05-13T20:17:39Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "9.1.0"
+         },
+         "publishedAt": "2017-06-01T19:00:47Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "0.5.2"
+         },
+         "publishedAt": "2015-11-28T20:19:50Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "NUGET",
+          "name": "stripe.net",
+          "version": "1.0.0"
+         },
+         "isDefault": false,
+         "isDeprecated": true,
+         "deprecatedReason": "Unlisted"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

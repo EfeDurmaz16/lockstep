@@ -48,6 +48,15 @@ Also
 Exit codes
   0 ok, 1 finding, 2 cannot judge (usage, unreadable input, stub, nothing to compare)
 
+Environment and network (any command)
+  --env-file <path>       read KEY=value lines from this file; .env is never read on its own
+  --pass-env <NAME>       let one more variable through the allowlist (repeatable)
+  --explain-env           print the allowed and dropped variable names, never values
+  --token-env <NAME>      send the token held in this variable (--token <value> is refused)
+  --token-stdin           read the token from stdin
+  --allow-private-hosts   fetch URLs on private addresses (link-local and metadata never)
+  --cache-dir <path>      where clones and archives are kept (default ~/.cache/lockstep)
+
 Help
   lockstep help [command]
   lockstep help --all
@@ -166,7 +175,7 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
-lockstep check [spec] --against <url> [--limit N] [--token T] [--header 'K: V']
+lockstep check [spec] --against <url> [--limit N] [--token-env NAME|--token-stdin] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
@@ -231,14 +240,14 @@ Host a reference API from the model. The banner prints the token and how
 to send it (header, query, or cookie, per the spec's auth).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json] [--fail-on-predicted]
+  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token-env NAME|--token-stdin] [--json] [--fail-on-predicted]
 
 Predicted impact by default. Exit 0 unless --fail-on-predicted.
 --observe probes the after-spec reference server. Exit 1 if a probe fails.
 --observe --base-url GETs live hosts. It does not POST.
 Live observe exits 1 only when a predicted removal is gone on the wire.
 Spec-ahead (still present) is not a live break.
-It does not send LOCKSTEP_TOKEN unless --token is set.
+It does not send LOCKSTEP_TOKEN unless --token-env or --token-stdin names a token.
 Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omitted.
 `,
   regenerate: `lockstep regenerate [old-openapi] [new-openapi]

@@ -1,0 +1,73 @@
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { factStoreFromSnapshot, memoryFactStore, OfflineMiss, openFactStore, storeKeyTtl, type StoreKey } from "../src/org/store.js";
+
+const dir = mkdtempSync(join(tmpdir(), "lockstep-org-store-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const SHA = "2d5f235414a16815a08e5c640abd1fc752dc4747";
+
+describe("org fact store", () => {
+  it("puts and gets values, and keeps them on disk for the next store", () => {
+    let now = new Date("2026-11-18T10:00:00Z");
+    const store = openFactStore({ dir, now: () => now });
+    const file: StoreKey = { kind: "file", repo: "jotform/jotform-api-nodejs", sha: SHA, path: "package.json" };
+    expect(store.get(file)).toBeUndefined();
+    store.put(file, { text: "{}" });
+    expect(store.get(file)).toEqual({ value: { text: "{}" }, storedAt: "2026-11-18T10:00:00.000Z", fresh: true });
+    now = new Date("2030-01-01T00:00:00Z");
+    const again = openFactStore({ dir, now: () => now });
+    // A key with a sha never expires.
+    expect(again.get(file)).toMatchObject({ value: { text: "{}" }, fresh: true });
+    expect(readdirSync(join(dir, "v1", "file")).length).toBe(1);
+  });
+
+  it("expires package answers after 6 hours and listings, tags and pages after 24, never sha or version keys", () => {
+    expect(storeKeyTtl({ kind: "pkg", system: "npm", name: "jotform" })).toBe(6 * 3_600_000);
+    for (const key of [{ kind: "listing", login: "jotform" }, { kind: "http", url: "https://api.github.com/users/jotform" }, { kind: "tags", repo: "a/b" }] as StoreKey[]) expect(storeKeyTtl(key)).toBe(24 * 3_600_000);
+    for (const key of [{ kind: "tree", repo: "a/b", sha: SHA }, { kind: "pkg-version", system: "npm", name: "x", version: "1.0.0" }, { kind: "commits", repo: "a/b", base: "v1", head: SHA }, { kind: "repo-facts", repo: "a/b", sha: SHA }] as StoreKey[]) {
+      expect(storeKeyTtl(key)).toBeUndefined();
+    }
+    let now = new Date("2026-11-18T10:00:00Z");
+    const store = memoryFactStore(() => now);
+    store.put({ kind: "pkg", system: "npm", name: "jotform" }, { status: "published" });
+    now = new Date("2026-11-18T15:59:00Z");
+    expect(store.get({ kind: "pkg", system: "npm", name: "jotform" })?.fresh).toBe(true);
+    now = new Date("2026-11-18T16:01:00Z");
+    expect(store.get({ kind: "pkg", system: "npm", name: "jotform" })?.fresh).toBe(false);
+  });
+
+  it("keeps the ETag a listing was stored with", () => {
+    const store = memoryFactStore(() => new Date("2026-11-18T10:00:00Z"));
+    store.put({ kind: "listing", login: "jotform" }, { repos: [] }, 'W/"7fd720d5"');
+    expect(store.get({ kind: "listing", login: "jotform" })).toMatchObject({ etag: 'W/"7fd720d5"', fresh: true });
+  });
+
+  it("round-trips a snapshot into an offline store that throws OfflineMiss on a miss", () => {
+    const now = () => new Date("2026-11-18T10:00:00Z");
+    const store = memoryFactStore(now);
+    store.put({ kind: "tree", repo: "a/b", sha: SHA }, { entries: [{ path: "README.md", type: "blob" }], truncated: false });
+    store.put({ kind: "pkg", system: "maven", name: "com.brevo:brevo" }, { status: "published", defaultVersion: "1.1.11" });
+    const snapshot = JSON.parse(JSON.stringify(store.snapshot())) as unknown;
+    const offline = factStoreFromSnapshot(snapshot, () => new Date("2027-01-01T00:00:00Z"));
+    expect(offline.offline).toBe(true);
+    expect(offline.get({ kind: "tree", repo: "a/b", sha: SHA })?.value).toEqual({ entries: [{ path: "README.md", type: "blob" }], truncated: false });
+    // A stale entry is still served offline, marked not fresh.
+    expect(offline.get({ kind: "pkg", system: "maven", name: "com.brevo:brevo" })).toMatchObject({ fresh: false, value: { defaultVersion: "1.1.11" } });
+    expect(() => offline.get({ kind: "file", repo: "a/b", sha: SHA, path: "x" })).toThrow(OfflineMiss);
+    expect(() => offline.get({ kind: "file", repo: "a/b", sha: SHA, path: "x" })).toThrow(/not in the snapshot: file a\/b@2d5f235414a1 x/);
+    // Puts are ignored offline, and the snapshot of the offline run holds what it read.
+    offline.put({ kind: "tags", repo: "a/b" }, []);
+    expect(() => offline.get({ kind: "tags", repo: "a/b" })).toThrow(OfflineMiss);
+    expect(offline.snapshot().entries.map((entry) => entry.key.kind)).toEqual(["pkg", "tree"]);
+    expect(() => factStoreFromSnapshot({ schema: "other" }, now)).toThrow(/not a lockstep.fact-store\/v1 snapshot/);
+  });
+
+  it("reads only what is on disk when opened offline", () => {
+    const offline = openFactStore({ dir, offline: true, now: () => new Date() });
+    expect(offline.get({ kind: "file", repo: "jotform/jotform-api-nodejs", sha: SHA, path: "package.json" })?.value).toEqual({ text: "{}" });
+    expect(() => offline.get({ kind: "listing", login: "nobody" })).toThrow(OfflineMiss);
+  });
+});
