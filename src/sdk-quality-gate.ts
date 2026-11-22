@@ -26,7 +26,7 @@ import type { ApiIR } from "./ir.js";
 import { parseLockfile, type Lockfile } from "./lockfile.js";
 import { legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
-import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
 import { writeGenerated } from "./write.js";
 
@@ -740,7 +740,7 @@ function evaluateKit(
       const text = firstFiles["artifact-manifest.json"];
       if (text === undefined) throw new Error("artifact-manifest.json is missing");
       const artifact = parseArtifactManifest(JSON.parse(text));
-      if (artifact.irSha256 !== canonicalIrSha256(api)) throw new Error("artifact manifest IR hash differs from parsed IR");
+      if (artifact.irSha256 !== irSha256Of(api)) throw new Error("artifact manifest IR hash differs from parsed IR");
       const expectedTree = firstTree.filter((file) => file.path !== "artifact-manifest.json");
       const diff = treeDifference(artifact.files, expectedTree);
       if (diff.added.length || diff.deleted.length || diff.mutated.length) throw new Error(`artifact manifest differs from tree: ${differenceEvidence(diff)}`);
