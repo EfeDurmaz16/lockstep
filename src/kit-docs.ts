@@ -16,7 +16,7 @@ import { itemSchema, notFoundStatus, referenceExample, seedRecord, bodySurvivesE
 import { kitValidationTables } from "./kit-validate.js";
 import { omissionLine } from "./adapter.js";
 import { fidelityReadme } from "./fidelity.js";
-import { canonicalIrSha256 } from "./release-artifacts.js";
+import { IR_FORMAT, irSha256Of } from "./release-artifacts.js";
 import { docsAuthScheme, kitBrand, type KitBrand } from "./kit-brand.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
@@ -981,7 +981,7 @@ export function renderReadme(rawInput: KitDocsInput): string {
 export function renderMaintaining(input: KitDocsInput): string {
   const sourceName = SOURCE_NAME(input.api);
   const graphqlSource = sourceName === "schema.graphql";
-  const attestation = JSON.stringify({ format: 1, initialRelease: true, version: input.version, irSha256: canonicalIrSha256(input.api) }, null, 2);
+  const attestation = JSON.stringify({ format: 1, initialRelease: true, version: input.version, irSha256: irSha256Of(input.api), irFormat: IR_FORMAT }, null, 2);
   return `${[
     `# Maintaining the ${input.api.name} SDKs`,
     "",

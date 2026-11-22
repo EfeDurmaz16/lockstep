@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ARTIFACT_CHECK_IDS, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, provePyrightConsumer, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
-import { generateSurfaces } from "./helpers/compat.js";
+import { ARTIFACT_CHECK_IDS, IR_FORMAT_CHANGELOG_LINE, MINIMUM_PYRIGHT_COMPLETENESS, formatArtifactProof, parseReleaseManifest, proveArtifactManifest, provePyright, provePyrightConsumer, proveReleaseIrVersion, resolveArtifactTool, runArtifactProof, type ArtifactProofReport } from "../src/artifact-proof.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { legacyApi } from "../src/graph/legacy.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
 import { API, materializationRunner } from "./helpers/artifact-proof-fixture.js";
@@ -84,6 +85,48 @@ describe("artifact proof contract", () => {
     expect(proveReleaseIrVersion({ ...current, version: "2.0.0", irSha256: "b".repeat(64) }, current, false)).toContain("permits IR change");
     expect(() => proveReleaseIrVersion(current, undefined, false)).toThrow(/previous manifest/);
     expect(proveReleaseIrVersion(current, undefined, true)).toContain("initial release");
+  });
+
+  it("lets the IR hash format migration through once under the same version, with a notice and its changelog line", () => {
+    const formatOne = parseReleaseManifest(MANIFEST);
+    expect(formatOne.irFormat).toBeUndefined();
+    const formatTwo = parseReleaseManifest({ ...MANIFEST, irSha256: "b".repeat(64), irFormat: 2, generatedSha256: "d".repeat(64) });
+    expect(formatTwo.irFormat).toBe(2);
+    const notice = proveReleaseIrVersion(formatTwo, formatOne, false);
+    expect(notice).toContain("IR hash format migration");
+    expect(notice).toContain(IR_FORMAT_CHANGELOG_LINE);
+    // Once: between two format 2 manifests, and backwards, the same-version rule holds.
+    expect(() => proveReleaseIrVersion({ ...formatTwo, irSha256: "e".repeat(64) }, formatTwo, false)).toThrow(/changed IR cannot reuse/);
+    expect(() => proveReleaseIrVersion(formatOne, formatTwo, false)).toThrow(/changed IR cannot reuse/);
+    expect(() => parseReleaseManifest({ ...MANIFEST, irFormat: 3 })).toThrow(/irFormat must be 2 or absent/);
+  });
+
+  it("proves a kit from its stored spec copy: ir.json is a generated file, not the authority", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-spec-"));
+    const text = readFileSync(join("examples", "harbor", "openapi.yaml"), "utf8");
+    const files = generateSurfaces(parseOpenApi("openapi.yaml", text), { specText: text }).files;
+    writeGenerated(dir, files);
+    const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
+    expect(release.irFormat).toBe(2);
+    expect(proveArtifactManifest(dir, release)).toContain("generated file hashes agree");
+    // A doctored ir.json with its row rehashed is caught by the regeneration from the spec copy.
+    tamperAndRehash(dir, "ir.json", `${files["ir.json"]!.replace("Harbor", "Harbour")}`);
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/content authority differs from regenerated IR at ir.json/);
+    // An edited spec copy no longer hashes to the manifest.
+    writeGenerated(dir, files);
+    tamperAndRehash(dir, "openapi.yaml", text.replace("title: Harbor", "title: Harbour"));
+    expect(() => proveArtifactManifest(dir, release)).toThrow(/committed IR hash disagrees with release manifest/);
+  });
+
+  it("proves a GraphQL kit read through the graph from its schema.graphql and the kit's project name", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-artifact-graphql-graph-"));
+    const sdl = "type Query {\n  widget(id: ID!): Widget\n}\n\ntype Widget {\n  id: ID!\n  name: String\n}\n";
+    const api = legacyApi(join(dir, "widgets.graphql"), { text: sdl });
+    const files = generateSurfaces(api, { specText: sdl }).files;
+    expect(files["schema.graphql"]).toBe(sdl);
+    writeGenerated(dir, files);
+    const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
+    expect(proveArtifactManifest(dir, release)).toContain("generated file hashes agree");
   });
 
   it("materializes two releases from one kit directory without changing prior archives", () => {
