@@ -162,16 +162,17 @@ function strValue(v: StrVal): Value {
 
 /** Cross product of two strings, cut at MAX_ALTS (open true when cut). */
 /**
- * True when `left` ends in an absolute URL literal with no closing slash and `right` starts with a path word:
- * "https://api.together.xyz/v1" + "models" would send /v1models, so the code joins them with a slash the reader
- * did not see (the URL it really uses is normalized with a trailing slash somewhere the reader cannot follow).
+ * True when `left` ends in an absolute URL literal whose path ends in a version segment with no closing slash
+ * and `right` starts with a path word: "https://api.together.xyz/v1" + "models" would send /v1models, so the
+ * code joins them with a slash the reader did not see (the base it really uses is normalized with a trailing
+ * slash somewhere the reader cannot follow). Only a version segment: "https://x.test/api/v" + "2" and a host
+ * still being built ("https://api." + "descope.com") are left as they are.
  */
 function needsSlash(left: readonly Part[], right: readonly Part[]): boolean {
   const last = left[left.length - 1];
   const first = right[0];
   if (!last || !first || !("lit" in last) || !("lit" in first)) return false;
-  const scheme = last.lit.indexOf("://");
-  return scheme > 0 && !/[/?#]$/.test(last.lit) && !/[?#]/.test(last.lit.slice(scheme + 3)) && /^[A-Za-z0-9_~-]/.test(first.lit);
+  return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+(\/[^?#]*)?\/v\d+(?:alpha\d*|beta\d*)?$/i.test(last.lit) && /^[A-Za-z_]/.test(first.lit);
 }
 
 /** Two parts lists joined, with the slash needsSlash says the code relies on. */
