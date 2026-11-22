@@ -14,6 +14,7 @@ import { extractDocs, type DocumentedEndpoint } from "../routes/docs.js";
 import { extractRoutes } from "../routes/extract.js";
 import type { FetchLike } from "../routes/registry.js";
 import { NetRefused, type PolicyFetch, type RuntimeContext } from "../runtime/index.js";
+import { isHttpsLink } from "./facts.js";
 import { cloneUrl, repoLink } from "./repo-view.js";
 import { recordOf, type OrgInventory, type OrgSurface, type ProbeBudget, type ProbeObservation, type ProbeResult, type ProbeRoute } from "./types.js";
 
@@ -215,7 +216,8 @@ class RouteSet {
     const known = this.rows.get(shape);
     if (known) {
       if (surface && !known.calledBy.includes(surface)) known.calledBy.push(surface);
-      if (!known.listedAt && listedAt) known.listedAt = listedAt;
+      // The first place that lists the route wins, except that a link a reader can open (https) beats one that is not.
+      if (listedAt && (!known.listedAt || (!isHttpsLink(known.listedAt) && isHttpsLink(listedAt)))) known.listedAt = listedAt;
       return;
     }
     this.rows.set(shape, { operationKey: `GET ${clean.path}`, path: clean.path, calledBy: surface ? [surface] : [], source, ...(listedAt ? { listedAt } : {}) });
@@ -284,8 +286,14 @@ export function fetchLikeOver(http: PolicyFetch, maxBodyBytes = 8 * 1024 * 1024)
   };
 }
 
+/**
+ * Where a docs page lists a route: the page URL, with the element id above the route when the page has one (a
+ * heading text is not a fragment a browser can follow, so it is left out). A file of a local folder is a path and a
+ * line: the fact it backs stays in the JSON, held back, because it is not a link a reader can open.
+ */
 function docsLink(endpoint: DocumentedEndpoint): string {
-  return /^https:\/\//.test(endpoint.file) ? `${endpoint.file.split("#")[0]}${endpoint.anchor ? `#${endpoint.anchor.replace(/^#/, "")}` : ""}` : `${endpoint.file}#L${endpoint.line}`;
+  if (!/^https?:\/\//i.test(endpoint.file)) return `${endpoint.file}#L${endpoint.line}`;
+  return `${endpoint.file.split("#")[0]}${endpoint.anchor?.startsWith("#") ? endpoint.anchor : ""}`;
 }
 
 /** GET routes a docs URL or folder documents (extractDocs, called as a library). A URL is read through ctx.http. */

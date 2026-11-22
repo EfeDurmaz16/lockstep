@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { classifyProbeAnswer, DEFAULT_PROBE_BUDGET, inferBaseUrl, probeCandidates, probeRoutes, probeUserAgent, replacementIn } from "../src/org/probe.js";
+import { classifyProbeAnswer, DEFAULT_PROBE_BUDGET, docsProbeRoutes, inferBaseUrl, probeCandidates, probeRoutes, probeUserAgent, replacementIn, sdkReadProbeRoutes } from "../src/org/probe.js";
 import type { OrgInventory, OrgSurface, ProbeRoute } from "../src/org/types.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import { header, startRecordingServer, type RecordingServer, type Script } from "../src/wirekit/index.js";
+import { fixtureFiles, makeBareRepo, startGitHttpServer, type BareRepo, type GitHttpServer } from "./helpers/runtime-git-http.js";
 
 const JOTFORM_BODY = { responseCode: 400, message: "This endpoint is deprecated. Please refer to the Label feature endpoints", content: "", duration: "12.03ms" };
 
@@ -192,5 +193,94 @@ describe("org probe candidates and base URL", () => {
     expect(inferBaseUrl(one)).toBeUndefined();
     const two = inventoryOf([surface("acme/a", { readmeApiOrigins: ["https://api.acme.test"] }), surface("acme/b", { readmeApiOrigins: ["https://api.acme.test"] })]);
     expect(inferBaseUrl(two)).toMatchObject({ url: "https://api.acme.test" });
+  });
+});
+
+const DOCS_PAGE = `<!doctype html><html><body>
+<h1>Acme API</h1>
+<h2 id="list-forms">List forms</h2>
+<pre><code>GET /user/forms</code></pre>
+<h2 id="get-form">Get a form</h2>
+<pre><code>GET /form/{id}</code></pre>
+<h2 id="create-form">Create a form</h2>
+<pre><code>POST /user/forms</code></pre>
+<h2>Folders</h2>
+<pre><code>curl -X GET "https://api.example.test/user/folders"</code></pre>
+</body></html>`;
+
+describe("org probe routes from docs and from SDK source", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "lockstep-org-probe-routes-"));
+  let docs: RecordingServer;
+  let git: GitHttpServer;
+  let node: BareRepo;
+  let mono: BareRepo;
+  let routesCtx: RuntimeContext;
+
+  beforeAll(async () => {
+    docs = await startRecordingServer();
+    docs.load({ steps: [{ match: { method: "GET", path: "/docs/api" }, respond: [{ status: 200, headers: { "content-type": "text/html; charset=utf-8" }, body: { text: DOCS_PAGE } }] }], fallback: { status: 404, body: { text: "not found" } } });
+    const srv = join(scratch, "srv");
+    const sdk = fixtureFiles("test/fixtures/fleet/node");
+    node = makeBareRepo(srv, "acme/acme-node", [{ files: sdk }]);
+    mono = makeBareRepo(srv, "acme/acme-sdks", [{ files: { "README.md": "# Acme SDKs\n", ...fixtureFiles("test/fixtures/fleet/node", "packages/node/") } }]);
+    git = await startGitHttpServer(srv, { smart: true });
+    routesCtx = createRuntimeContext({ processEnv: { PATH: process.env.PATH }, cacheDir: join(scratch, "cache"), allowLoopbackRepos: true, endpoints: { githubWeb: git.url } });
+  }, 60_000);
+
+  afterAll(async () => {
+    await docs?.close();
+    await git?.close();
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it("reads the GET routes of a docs page on a real socket, each with the page and the id above it", async () => {
+    const url = `${docs.url}/docs/api`;
+    const { routes } = await docsProbeRoutes(url, ctx);
+    expect(routes).toEqual([
+      { operationKey: "GET /user/forms", path: "/user/forms", calledBy: [], source: "docs", listedAt: `${url}#list-forms` },
+      { operationKey: "GET /form/{id}", path: "/form/{id}", calledBy: [], source: "docs", listedAt: `${url}#get-form` },
+      { operationKey: "GET /user/folders", path: "/user/folders", calledBy: [], source: "docs", listedAt: url },
+    ]);
+    const exchanges = docs.exchanges();
+    expect(exchanges.map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["GET /docs/api"]);
+    expect(header(exchanges[0]!.request, "authorization")).toBeUndefined();
+  });
+
+  it("reads the GET routes of SDK source on a clone (--depth artifacts), each linked to the line that calls it", async () => {
+    const at = (repo: BareRepo, name: string, dir = ""): OrgSurface => surface(`acme/${name}${dir ? `#${dir}` : ""}`, { repo: { host: "github.com", owner: "acme", name, sha: repo.shas[0]!, defaultBranch: "main" }, dir });
+    const inventory = inventoryOf([at(node, "acme-node"), at(mono, "acme-sdks", "packages/node")]);
+    const routes = await sdkReadProbeRoutes(inventory, routesCtx);
+    const blob = (name: string, file: string, line: number) => `https://github.com/acme/${name}/blob/${name === "acme-node" ? node.shas[0] : mono.shas[0]}/${file}#L${line}`;
+    expect(routes.filter((row) => row.calledBy[0] === "acme/acme-node")).toEqual([
+      { operationKey: "GET /form/{formId}", path: "/form/{formId}", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/form.ts", 9) },
+      { operationKey: "GET /form/{formId}/questions", path: "/form/{formId}/questions", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/form.ts", 14) },
+      { operationKey: "GET /user", path: "/user", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/user.ts", 8) },
+      { operationKey: "GET /user/forms", path: "/user/forms", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/user.ts", 12) },
+      { operationKey: "GET /v1/user/logout", path: "/v1/user/logout", calledBy: ["acme/acme-node"], source: "sdk-read", listedAt: blob("acme-node", "lib/user.ts", 24) },
+    ]);
+    // A part of a monorepo is read in its own folder, and its links carry the folder.
+    expect(routes.filter((row) => row.calledBy[0] === "acme/acme-sdks#packages/node").map((row) => row.listedAt)).toContain(blob("acme-sdks", "packages/node/lib/user.ts", 8));
+    expect(routes.every((row) => row.operationKey.startsWith("GET "))).toBe(true);
+    // The routes feed the probe in order: no hole first, then one hole.
+    expect(probeCandidates(inventory, { sdkRead: routes }).map((row) => row.operationKey)).toEqual(["GET /user", "GET /user/forms", "GET /v1/user/logout", "GET /form/{formId}", "GET /form/{formId}/questions"]);
+  }, 60_000);
+
+  it("clones nothing for a family that has a spec or an answer key, or for an archived SDK", async () => {
+    const before = git.uploadPacks();
+    const listed = surface("acme/acme-node", { repo: { host: "github.com", owner: "acme", name: "acme-node", sha: node.shas[0]!, defaultBranch: "main" }, manifests: [{ kind: "apimd", file: "api.md", link: "https://github.com/acme/acme-node/blob/sha/api.md", operations: [{ verb: "GET", path: "/user" }], at: {} }] });
+    expect(await sdkReadProbeRoutes(inventoryOf([listed]), routesCtx)).toEqual([]);
+    const archived = surface("acme/acme-node", { archived: true, repo: { host: "github.com", owner: "acme", name: "acme-node", sha: node.shas[0]!, defaultBranch: "main" } });
+    expect(await sdkReadProbeRoutes(inventoryOf([archived]), routesCtx)).toEqual([]);
+    const specced = inventoryOf([surface("acme/acme-node", { repo: { host: "github.com", owner: "acme", name: "acme-node", sha: node.shas[0]!, defaultBranch: "main" } })], [{ path: "openapi.yaml" }]);
+    expect(await sdkReadProbeRoutes(specced, routesCtx)).toEqual([]);
+    expect(git.uploadPacks()).toBe(before);
+  });
+
+  it("prefers a listing a reader can open: an answer-key line beats a local docs file for the same route", () => {
+    const inventory = inventoryOf([surface("acme/acme-node", { manifests: [{ kind: "apimd", file: "api.md", link: "https://github.com/acme/acme-node/blob/sha/api.md", operations: [{ verb: "GET", path: "/user/forms", line: 3 }], at: {} }] })]);
+    const local = route("/user/forms", { listedAt: "docs/api.md#L4" });
+    expect(probeCandidates(inventory, { docs: [local] })[0]).toMatchObject({ source: "manifest", listedAt: "https://github.com/acme/acme-node/blob/sha/api.md#L3" });
+    const docsFirst = probeCandidates(inventoryOf([]), { docs: [local, route("/user/forms", { listedAt: "https://docs.example.test/api#forms" })] });
+    expect(docsFirst[0]).toMatchObject({ listedAt: "https://docs.example.test/api#forms" });
   });
 });
