@@ -1,7 +1,9 @@
 // The dialect engine: run one pack's rules over a source's files. A rule picks the blocks of a file
 // (functions, classes, top-level statements, or the whole file), keeps those where every `require`
 // pattern and no `exclude` pattern matches, and reads a verb and a path from each with regular
-// expressions. Both read: a request fact with provenance "dialect". Only one: an unread site. A file
+// expressions, or from the helper function the block calls to build its request. Both read: a request
+// fact with provenance "dialect", sited at the call that sends it when the rule names that call. Only
+// one: an unread site. A file
 // above the in-memory limit is read line by line through BlockStream, so a 22 MB generated module is
 // read, never skipped.
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
@@ -272,6 +274,26 @@ function staticPrefix(path: string): string | undefined {
   return prefix && prefix !== "/" ? prefix : undefined;
 }
 
+/** Lines of the matches of `send` in the unit, in order. */
+function sendLines(pattern: string, unit: Scope): number[] {
+  const re = regex(pattern, "gm");
+  const lineAt = lineCounter(unit);
+  const lines: number[] = [];
+  for (let match = re.exec(unit.text); match; match = re.exec(unit.text)) {
+    if (match[0].length === 0) re.lastIndex += 1;
+    lines.push(lineAt(match.index));
+  }
+  return lines;
+}
+
+/** The function the unit calls to build its request (rule.helper): same owner first, else the first of that name in the view. */
+function helperOf(rule: DialectRule, unit: Block, view: View): Block | undefined {
+  const name = regex(rule.helper!, "m").exec(unit.text)?.[1];
+  if (!name) return undefined;
+  const named = view.blocks.filter((block) => block.kind === "function" && block.name === name && block !== unit);
+  return named.find((block) => block.owner === unit.owner) ?? named[0];
+}
+
 function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink): void {
   const needsClass = [rule.verb, rule.path, rule.operationId, rule.impl].some((capture) => capture !== undefined && !("const" in capture) && capture.scope === "class");
   const fileScope: Scope = { text: view.text, startLine: view.first };
@@ -279,16 +301,21 @@ function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink):
     unitsOf(rule, view).filter((unit) => rule.require.every((pattern) => regex(pattern, "m").test(unit.text)) && !(rule.exclude ?? []).some((pattern) => regex(pattern, "m").test(unit.text))),
   );
   for (const unit of selected) {
+    const helper = rule.helper ? helperOf(rule, unit, view) : undefined;
+    if (rule.helper && !helper) continue;
     const owner = needsClass && unit.owner ? view.blocks.find((block) => block.kind === "class" && block.name === unit.owner!.split(/::|\./).pop() && block.startLine <= unit.startLine && block.endLine >= unit.endLine) : undefined;
-    const scopes = { unit: { text: unit.text, startLine: unit.startLine }, file: fileScope, class: owner ? { text: owner.text, startLine: owner.startLine } : fileScope };
+    const reads = helper ?? unit;
+    const scopes = { unit: { text: reads.text, startLine: reads.startLine }, file: fileScope, class: owner ? { text: owner.text, startLine: owner.startLine } : fileScope };
+    const sends = rule.send ? sendLines(rule.send, { text: unit.text, startLine: unit.startLine }) : [];
     const all = rule.multi === true;
     const verbs: Hit[] = "const" in rule.verb ? [{ value: rule.verb.const, index: -1, line: unit.startLine }] : captureAll(rule.verb, scopes, all);
     const paths = captureAll(rule.path, scopes, all, rule.stripPrefix);
     const operationIds = rule.operationId ? captureAll(rule.operationId, scopes, all) : [];
-    const impls = rule.impl ? captureAll(rule.impl, scopes, false) : [];
-    const impl = impls[0]?.value || (unit.owner ? `${unit.owner}.${unit.name}` : unit.name) || file.rel;
+    const impls = rule.impl ? captureAll(rule.impl, scopes, all) : [];
     const count = all ? Math.max(paths.length, "const" in rule.verb ? paths.length : verbs.length) : Math.min(1, Math.max(paths.length, verbs.length));
     for (let k = 0; k < count; k += 1) {
+      const named = impls[all ? k : 0]?.value;
+      const impl = (named ? (unit.owner ? `${unit.owner}.${named}` : named) : unit.owner ? `${unit.owner}.${unit.name}` : unit.name) || file.rel;
       const verbHit = "const" in rule.verb ? verbs[0] : verbs[k];
       const pathHit = paths[k];
       const verb: HttpVerb | undefined = asVerb(verbHit?.value);
@@ -297,8 +324,11 @@ function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink):
       const lineOf = (hit: Hit | undefined): number => (hit && hit.index >= 0 ? hit.line : unit.startLine);
       const scopeOf = (capture: Capture | { const: HttpVerb }): Scope => ("const" in capture ? scopes.unit : scopes[capture.scope ?? "unit"]);
       if (verb && cleaned) {
-        const line = pathHit && pathHit.index >= 0 && (rule.path.scope ?? "unit") === "unit" ? pathHit.line : lineOf(verbHit);
+        const written = pathHit && pathHit.index >= 0 && (rule.path.scope ?? "unit") === "unit" ? pathHit.line : lineOf(verbHit);
+        const sent = sends[all ? k : 0];
+        const line = sent ?? (helper ? unit.startLine : written);
         const site: SourceRef = { file: file.rel, line };
+        const helperStep = helper ? [{ at: { file: file.rel, line: written }, symbol: helper.owner ? `${helper.owner}.${helper.name}` : helper.name, rule: rule.id }] : [];
         const shape = routeShape(verb, cleaned.path);
         const operationId = operationIds[all ? k : 0]?.value;
         const fact: RequestFact = {
@@ -314,7 +344,7 @@ function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink):
           paramsOpen: true,
           impl,
           site,
-          via: [{ at: site, symbol: impl, rule: rule.id }],
+          via: [{ at: site, symbol: impl, rule: rule.id }, ...helperStep],
           provenance: { verb: "dialect", path: "dialect", ...(operationId ? { operationId: "dialect" } : {}) },
           alternatives: 1,
           language: file.language,

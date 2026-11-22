@@ -61,7 +61,7 @@ describe("answerKeyRecall", () => {
   });
 
   it("matches a key written with a base path the SDK leaves to its base URL", () => {
-    const key: AnswerKey = { kind: "endpoint-table", source: "api.md", operations: [{ verb: "GET", path: "/v1/files" }] };
+    const key: AnswerKey = { kind: "method-reference", source: "api.md", operations: [{ verb: "GET", path: "/v1/files" }] };
     expect(answerKeyRecall([fact("GET", "/files")], key).matched).toBe(0);
     expect(answerKeyRecall([fact("GET", "/files")], key, ["/v1"]).matched).toBe(1);
   });

@@ -57,7 +57,7 @@ describe("answerKeysOf adapter", () => {
       }),
     );
     expect(key).toEqual({
-      kind: "endpoint-table",
+      kind: "method-reference",
       source: "apimd.txt",
       operations: [
         { verb: "GET", path: "/files", operationId: "listFiles" },
@@ -69,6 +69,7 @@ describe("answerKeysOf adapter", () => {
   it("maps each manifest kind to an answer-key kind", () => {
     const row = { operations: [{ verb: "GET", path: "/x" }] };
     expect(answerKeyFromManifest(manifest("embedded-spec", row))?.kind).toBe("embedded-spec");
+    expect(answerKeyFromManifest(manifest("apimd", row))?.kind).toBe("method-reference");
     expect(answerKeyFromManifest(manifest("readme-table", row))?.kind).toBe("endpoint-table");
     expect(answerKeyFromManifest(manifest("fern-reference", row))?.kind).toBe("method-reference");
     expect(answerKeyFromManifest(manifest("stats", row))?.kind).toBe("stats-file");
@@ -95,7 +96,7 @@ describe("the adapters on a local folder, through PR 2's detector and manifest r
     expect(await answerKeysOf(join(FIX, "stainless"), generator)).toEqual([
       { kind: "stats-file", source: ".stats.yml", operations: [], count: 3 },
       {
-        kind: "endpoint-table",
+        kind: "method-reference",
         source: "api.md",
         operations: [
           { verb: "GET", path: "/files", operationId: "files.list" },

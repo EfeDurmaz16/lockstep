@@ -1,5 +1,7 @@
-// Stone (Dropbox): every route is an RPC-style POST to /2/<namespace>/<route>, the /2 being the base
-// URL. JavaScript: routes.x = function (arg) { return this.request('files/list_folder', ...) }. Go:
+// Stone (Dropbox): every route is an RPC-style POST to /2/<namespace>/<route>. The transports write the
+// /2 in front of every route (dropbox-sdk-js src/utils.js:10, dropbox-sdk-python dropbox_client.py:141
+// and 816, dropbox-sdk-go-unofficial v6/dropbox/sdk.go:39 and 390), so the rules add it to the path.
+// JavaScript: routes.x = function (arg) { return this.request('files/list_folder', ...) }. Go:
 // dropbox.Request{ Namespace: "files", Route: "list_folder", ... }. Python: one module per namespace
 // holding x = bb.Route("list_folder", 1, ...); a route of version 2 or more is sent as name_v2, and
 // the namespace is the module name, so the Python rules are one per namespace module.
@@ -12,7 +14,7 @@ export const stoneJs: DialectRule = {
   unit: "function",
   require: ["\\bthis\\.request\\(\\s*['\"]"],
   verb: { const: "POST" },
-  path: { re: "\\bthis\\.request\\(\\s*('[^']*'|\"[^\"]*\")", transform: "strip-quotes" },
+  path: { re: "\\bthis\\.request\\(\\s*('[^']*'|\"[^\"]*\")", transform: "strip-quotes", replace: [["^/?", "2/"]] },
 };
 
 export const stoneGo: DialectRule = {
@@ -22,7 +24,7 @@ export const stoneGo: DialectRule = {
   unit: "function",
   require: ["\\bdropbox\\.Request\\{"],
   verb: { const: "POST" },
-  path: { re: "\\bNamespace:\\s*\"(\\w+)\",\\s*\\n\\s*Route:\\s*\"([^\"]+)\"", transform: "join-args" },
+  path: { re: "\\bNamespace:\\s*\"(\\w+)\",\\s*\\n\\s*Route:\\s*\"([^\"]+)\"", transform: "join-args", replace: [["^/?", "2/"]] },
 };
 
 /** Dropbox's Stone namespaces that hold routes (dropbox-sdk-python at f2fa594). */
@@ -43,7 +45,7 @@ export const stonePython: DialectRule[] = STONE_NAMESPACES.map((namespace) => ({
     replace: [
       ["/1$", ""],
       ["/(\\d+)$", "_v$1"],
-      ["^", `${namespace}/`],
+      ["^", `2/${namespace}/`],
     ],
   },
 }));

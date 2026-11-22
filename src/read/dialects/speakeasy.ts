@@ -9,6 +9,8 @@ export const speakeasyTs: DialectRule = {
   files: ["**/funcs/*.ts"],
   unit: "function",
   require: ["pathToFunc\\(", "_createRequest\\("],
+  // The site is the _createRequest call, the line the evaluator names when it cannot follow the request object.
+  send: "\\b_createRequest\\(",
   verb: { re: "\\bmethod:\\s*\"([A-Z]+)\"" },
   path: { re: "pathToFunc\\(\\s*(\"[^\"]*\"|'[^']*')", transform: "strip-quotes" },
   operationId: { re: "\\boperationID:\\s*\"([^\"]+)\"" },

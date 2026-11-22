@@ -229,6 +229,57 @@ describe("runPack", () => {
     expect(routes(runPack(pack(rule), [ts]))).toEqual(["POST /funding-sources/{id}/micro-deposits"]);
   });
 
+  it("sites a fact at the call that sends it when the rule names that call, else at its path", () => {
+    const ts = file("src/funcs/get.ts", "ts", ["async function $do() {", '  const path = pathToFunc("/accounts/{id}")();', "  const headers = {};", '  return client._createRequest({ method: "GET", path });', "}"].join("\n"));
+    const rule: DialectRule = { id: "t", languages: ["ts"], files: ["**/funcs/*.ts"], unit: "function", require: ["pathToFunc"], verb: { re: 'method: "(\\w+)"' }, path: { re: 'pathToFunc\\(("[^"]*")\\)', transform: "strip-quotes" } };
+    expect(runPack(pack(rule), [ts]).requests.map((fact) => fact.site.line)).toEqual([2]);
+    expect(runPack(pack({ ...rule, send: "\\._createRequest\\(" }), [ts]).requests.map((fact) => fact.site.line)).toEqual([4]);
+    // A send pattern the unit does not hold leaves the path's line.
+    expect(runPack(pack({ ...rule, send: "\\.execute\\(" }), [ts]).requests.map((fact) => fact.site.line)).toEqual([2]);
+  });
+
+  it("reads verb and path from the helper the unit calls; the fact is the unit's, with the helper in via", () => {
+    const python = file("ory_client/api/identity_api.py", "python", [
+      "class IdentityApi:",
+      "    def get_identity(self, id):",
+      "        _param = self._get_identity_serialize(id=id)",
+      "        response_data = self.api_client.call_api(*_param)",
+      "        return response_data",
+      "",
+      "    def get_identity_with_http_info(self, id):",
+      "        _param = self._get_identity_serialize(id=id)",
+      "        return self.api_client.call_api(*_param)",
+      "",
+      "    def list_identities(self):",
+      "        _param = self._list_identities_serialize()",
+      "        return self.api_client.call_api(*_param)",
+      "",
+      "    def _get_identity_serialize(self, id):",
+      "        return self.api_client.param_serialize(",
+      "            method='GET',",
+      "            resource_path='/admin/identities/{id}',",
+      "        )",
+    ].join("\n"));
+    const rule: DialectRule = {
+      id: "t-helper",
+      languages: ["python"],
+      files: ["**/*.py"],
+      unit: "function",
+      require: ["self\\.api_client\\.call_api\\("],
+      helper: "self\\.(_\\w+_serialize)\\(",
+      send: "self\\.api_client\\.call_api\\(",
+      verb: { re: "method='(\\w+)'" },
+      path: { re: "resource_path='([^']*)'" },
+    };
+    const out = runPack(pack(rule), [python]);
+    // list_identities calls a helper the file does not hold: nothing is read for it.
+    expect(out.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl} @${fact.site.line} via ${fact.via.map((step) => `${step.symbol}@${step.at.line}`).join(" > ")}`)).toEqual([
+      "GET /admin/identities/{id} IdentityApi.get_identity @4 via IdentityApi.get_identity@4 > IdentityApi._get_identity_serialize@18",
+      "GET /admin/identities/{id} IdentityApi.get_identity_with_http_info @9 via IdentityApi.get_identity_with_http_info@9 > IdentityApi._get_identity_serialize@18",
+    ]);
+    expect(out.unread).toEqual([]);
+  });
+
   it("reads a file above the in-memory limit through the streaming pass", () => {
     const lines: string[] = ["class DropletsOperations:"];
     let n = 0;

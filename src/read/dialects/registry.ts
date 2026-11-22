@@ -7,6 +7,7 @@ import { castiron } from "./castiron.js";
 import { fern } from "./fern.js";
 import { goSwagger } from "./go-swagger.js";
 import { heyApi } from "./hey-api.js";
+import { kiota } from "./kiota.js";
 import { oapiCodegen } from "./oapi-codegen.js";
 import { ogen } from "./ogen.js";
 import { openapiGenerator } from "./openapi-generator.js";
@@ -16,8 +17,8 @@ import { stone } from "./stone.js";
 import { swaggerCodegen } from "./swagger-codegen.js";
 import type { DialectPack } from "./types.js";
 
-/** Packs whose pinned fixtures reached their bar (stage report s2-dialects). kiota and apimatic are not shipped. */
-export const PACKS: readonly DialectPack[] = [speakeasy, fern, stainless, castiron, openapiGenerator, swaggerCodegen, heyApi, ogen, goSwagger, oapiCodegen, autorest, stone];
+/** Packs whose pinned fixtures reached their bar (stage reports s2-dialects and g2-packs). apimatic is not shipped. */
+export const PACKS: readonly DialectPack[] = [speakeasy, fern, stainless, castiron, openapiGenerator, swaggerCodegen, kiota, heyApi, ogen, goSwagger, oapiCodegen, autorest, stone];
 
 /** The packs of the fingerprinted generator that have a rule for one of the languages. */
 export function packsFor(generator: GeneratorInfo | undefined, languages: readonly LanguageId[]): DialectPack[] {

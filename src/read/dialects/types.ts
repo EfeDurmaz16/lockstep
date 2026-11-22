@@ -42,12 +42,30 @@ export interface DialectRule {
   verb: Capture | { const: HttpVerb };
   path: Capture;
   operationId?: Capture;
-  /** Default: the block's own name, with its owner ("Files.list"). */
+  /**
+   * The method a request belongs to, with the unit's owner in front ("AddressesApi.create" from
+   * `self.create_endpoint = _Endpoint(`). Default: the block's own name, with its owner ("Files.list").
+   */
   impl?: Capture;
-  /** Several requests per unit: verb and path captures are paired by order of appearance. */
+  /** Several requests per unit: verb, path, operationId and impl captures are paired by order of appearance. */
   multi?: boolean;
   /** Text removed from the front of the captured path ("a.client.cfg.BasePath + "). */
   stripPrefix?: string;
+  /**
+   * RegExp source (flags "m") of the call that sends the request. The fact's site is the line of its first
+   * match in the unit (with `multi`, the match of the same order), so the site is where the request is sent,
+   * not where its path is written, and it is the line another producer names when it could not read that
+   * call. Default: the line of the path.
+   */
+  send?: string;
+  /**
+   * RegExp source (flags "m") whose first group names the function that builds the request, called from the
+   * unit: `self._x_serialize(` in a method that then sends what the helper returns. Captures with scope
+   * "unit" run in that function (the one with the same owner, else the first of that name in the file); the
+   * fact stays the unit's (its impl and `send` site), and its via chain gains the helper. A unit whose helper
+   * is not in the file reads nothing.
+   */
+  helper?: string;
 }
 
 export interface PackFixture {

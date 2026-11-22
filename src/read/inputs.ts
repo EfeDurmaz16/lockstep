@@ -41,10 +41,13 @@ export interface AnswerKey {
 
 const KNOWN: ReadonlySet<string> = new Set<GeneratorId>(["speakeasy", "fern", "stainless", "castiron", "openapi-generator", "swagger-codegen", "kiota", "autorest", "apimatic", "go-swagger", "oapi-codegen", "ogen", "hey-api", "stone"]);
 
-/** PR 2's manifest kinds as answer-key kinds. */
+/**
+ * PR 2's manifest kinds as answer-key kinds. Stainless's api.md lists each method with its verb and path
+ * (`<code title="get /files">client.files.list()</code>`): a method reference, as Fern's reference.md is.
+ */
 const KEY_KIND: Readonly<Record<ManifestKind, AnswerKeyResult["kind"]>> = {
   stats: "stats-file",
-  apimd: "endpoint-table",
+  apimd: "method-reference",
   "gen-lock": "stats-file",
   "embedded-spec": "embedded-spec",
   "readme-table": "endpoint-table",

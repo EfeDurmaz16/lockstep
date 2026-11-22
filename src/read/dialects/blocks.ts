@@ -344,6 +344,8 @@ function headersOf(code: string, language: LanguageId): Header[] {
     });
     add(/^[ \t]*(?:(?:public|private|protected|static|async|override|readonly|abstract|declare|get|set|accessor)[ \t]+)*\*?[ \t]*(#?[A-Za-z_$][\w$]*)[ \t]*(?:<[^>{};]*>)?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
     add(/^[ \t]*(?:export[ \t]+)?(?:(?:const|let|var)[ \t]+|(?:(?:public|private|protected|static|readonly)[ \t]+)*)([A-Za-z_$][\w$]*)[ \t]*(?::[^=;\n]+)?=[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }));
+    // An arrow function as an object literal property: `deleteToken: async (id: string) => {` (typescript-axios).
+    add(/^[ \t]*([A-Za-z_$][\w$]*)[ \t]*:[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }), true);
     add(/\b(?:class|interface|enum|namespace)\s+([A-Za-z_$][\w$]*)/g, (m) => ({ at: m.index, kind: "class", name: m[1]!, open: m.index + m[0].length }));
   } else if (language === "go") {
     add(/^func[ \t]*(?:\([ \t]*(?:[A-Za-z_]\w*[ \t]+)?\*?[ \t]*([\w.]+)(?:\[[^\]\n]*\])?[ \t]*\)[ \t]*)?([A-Za-z_]\w*)[ \t]*(?:\[[^\]\n]*\])?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[2]!, ...(m[1] ? { owner: m[1] } : {}), open: openOf(m) }));

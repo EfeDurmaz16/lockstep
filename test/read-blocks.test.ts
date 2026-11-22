@@ -73,6 +73,22 @@ describe("splitBlocks: TypeScript and JavaScript", () => {
     expect(fns(text, "ts")).toEqual(["getApiKeys 1-3", "routes.filesListFolder 4-6", "Controller.find 8-12", "short 14-14"]);
   });
 
+  it("reads an arrow function that is an object literal property, and not a property that is a call or a value", () => {
+    const text = [
+      "export const TokensApiAxiosParamCreator = function (configuration?: Configuration) {",
+      "    return {",
+      "        deleteToken: async (id: string, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {",
+      "            const localVarRequestOptions = { method: 'DELETE', ...options };",
+      "            return { url: '/x', options: localVarRequestOptions };",
+      "        },",
+      "        timeout: (options.timeout ?? 60) * 1000,",
+      "        retries: 2,",
+      "    }",
+      "};",
+    ].join("\n");
+    expect(fns(text, "ts")).toEqual(["TokensApiAxiosParamCreator 1-10", "deleteToken 3-6"]);
+  });
+
   it("does not take an overload signature, a call or a control statement for a method", () => {
     const text = [
       "class C {",
