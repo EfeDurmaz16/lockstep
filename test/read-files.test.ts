@@ -39,6 +39,45 @@ describe("listSourceFiles", () => {
     expect(listed.artifacts.declarations).toBe(1);
   });
 
+  it("reads a skipped folder after all when the package's own code imports a module inside it", () => {
+    // Synthetic shapes of generated clients whose API has a resource named "tests" or "samples". OLD: both
+    // folders were skipped by name, so their requests were never read and their operations looked absent.
+    const root = tree({
+      "src/acme/__init__.py": "from .client import Acme\n",
+      "src/acme/client.py": "from .voices.client import VoicesClient\nfrom .agents import (\n    tests,\n)\n",
+      "src/acme/agents/__init__.py": "",
+      "src/acme/agents/tests/__init__.py": "",
+      "src/acme/agents/tests/client.py": "class TestsClient:\n    pass\n",
+      "src/acme/voices/client.py": "from acme.voices.samples.client import SamplesClient\n",
+      "src/acme/voices/samples/client.py": "class SamplesClient:\n    pass\n",
+      "src/acme/voices/samples/examples/run.py": "print(1)\n",
+      "tests/test_client.py": "from acme.client import Acme\n",
+      "tests/conformance/run.py": "x = 1\n",
+      "ts/src/index.ts": 'export * as tests from "./resources/tests";\n',
+      "ts/src/resources/tests/index.ts": 'export { TestsClient } from "./client/Client";\n',
+      "ts/src/resources/tests/client/Client.ts": "export class TestsClient {}\n",
+      "ts/test/unit.ts": 'import "../src/index";\n',
+      "go.mod": "module example.test/acme\n\ngo 1.22\n",
+      "goclient/client.go": 'package goclient\n\nimport "example.test/acme/goclient/samples"\n\nvar _ = samples.X\n',
+      "goclient/samples/samples.go": "package samples\n\nvar X = 1\n",
+      "goclient/examples/main.go": 'package main\n\nimport "github.com/other/lib/examples"\n',
+    });
+    expect(listSourceFiles(root).files.map((file) => file.rel)).toEqual([
+      "goclient/client.go",
+      "goclient/samples/samples.go",
+      "src/acme/__init__.py",
+      "src/acme/agents/__init__.py",
+      "src/acme/agents/tests/__init__.py",
+      "src/acme/agents/tests/client.py",
+      "src/acme/client.py",
+      "src/acme/voices/client.py",
+      "src/acme/voices/samples/client.py",
+      "ts/src/index.ts",
+      "ts/src/resources/tests/client/Client.ts",
+      "ts/src/resources/tests/index.ts",
+    ]);
+  });
+
   it("lists a file over the size limit, a binary file and nothing else in skipped", () => {
     const root = tree({ "big.py": "x = 1\n".repeat(200), "blob.go": Buffer.from([0x70, 0x00, 0x01]), "ok.rb": "x = 1\n" });
     const listed = listSourceFiles(root, { maxFileBytes: 1000 });

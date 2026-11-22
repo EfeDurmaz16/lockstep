@@ -3,7 +3,7 @@
 // ships its JavaScript in several builds, and a size policy that lists every file it does not read
 // in `skipped`. Nothing is dropped in silence.
 import { closeSync, openSync, readdirSync, readSync, statSync, type Dirent } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, join, posix, resolve } from "node:path";
 import { languageOfFile, otherLanguageOfFile, type LanguageId } from "../lang.js";
 import type { SkippedFile, SourceRef } from "./model.js";
 
@@ -49,9 +49,77 @@ const SKIP_DIRS = new Set([
   "site-packages", "target", ".gradle", "e2e", "benchmarks", "scripts", "__mocks__", "mocks",
 ]);
 
-/** True for a folder name the walk never enters (tests, examples, vendored code, tool caches). */
+/** True for a folder name the walk does not enter (tests, examples, vendored code, tool caches). */
 export function isSkippedDir(name: string): boolean {
   return SKIP_DIRS.has(name.toLowerCase());
+}
+
+/**
+ * Skipped names that an API may also give a resource ("tests", "samples", "docs"): a generated client keeps
+ * such a resource in a folder of that name (src/elevenlabs/conversational_ai/tests/client.py). The walk
+ * enters one of these folders after all when the package's own code imports a module inside it. Vendored
+ * code, tool caches, build folders and a top-level folder (the repository's own tests/ or docs/) are never
+ * reopened.
+ */
+const REOPENABLE_DIRS = new Set(["test", "tests", "spec", "specs", "example", "examples", "sample", "samples", "doc", "docs", "fixtures", "benchmarks", "scripts", "mocks", "coverage"]);
+
+/** Languages whose imports name a folder, so a skipped folder the package imports can be found. */
+const IMPORT_LANGUAGES = new Set<LanguageId>(["ts", "js", "python", "go"]);
+
+/** A file read for its imports only when it is this small; a larger one is read by the reader alone. */
+const IMPORT_SCAN_BYTES = 4 * 1024 * 1024;
+
+/** The module path of the root go.mod, for Go imports of the module's own packages. */
+function goModulePath(root: string): string | undefined {
+  const text = readCapped(join(root, "go.mod"), 64 * 1024);
+  return text ? /^\s*module\s+(\S+)/m.exec(text)?.[1] : undefined;
+}
+
+/**
+ * Folder paths (relative to the root, "/" separated) a file's imports point into. TypeScript and JavaScript
+ * relative specifiers, Python relative and absolute imports, Go imports of the root module. A Python or Go
+ * absolute import gives the dotted path itself ("pkg/sub/tests/client"); the caller matches it as a suffix.
+ */
+function importTargets(file: SourceFile, text: string, modulePath: string | undefined): { relative: string[]; absolute: string[] } {
+  const dir = posix.dirname(file.rel);
+  const relative: string[] = [];
+  const absolute: string[] = [];
+  if (file.language === "ts" || file.language === "js") {
+    for (const match of text.matchAll(/(?:\bfrom\s*|\brequire\s*\(\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}\/[^"']*)["']/g)) relative.push(posix.join(dir, match[1]!));
+  } else if (file.language === "python") {
+    // `from .x import a, b as c` or `from . import (\n a,\n)`: the module, and each name as a submodule.
+    for (const match of text.matchAll(/^[ \t]*from[ \t]+(\.+)([\w.]*)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)/gm)) {
+      let base = dir;
+      for (let up = 1; up < match[1]!.length; up += 1) base = posix.dirname(base);
+      const module = match[2] ? posix.join(base, ...match[2].split(".")) : base;
+      relative.push(module);
+      const names = match[3]!.replace(/[()\\]/g, " ").replace(/#[^\n]*/g, " ").split(",");
+      for (const name of names.map((part) => part.trim().split(/\s+/)[0]!).filter((part) => /^\w+$/.test(part))) relative.push(posix.join(module, name));
+    }
+    for (const match of text.matchAll(/^[ \t]*(?:from[ \t]+([A-Za-z_][\w.]*)[ \t]+import|import[ \t]+([A-Za-z_][\w.]*))/gm)) absolute.push((match[1] ?? match[2]!).split(".").join("/"));
+  } else if (file.language === "go" && modulePath) {
+    for (const match of text.matchAll(/"([^"\s]+)"/g)) {
+      const spec = match[1]!;
+      if (spec.startsWith(`${modulePath}/`)) relative.push(spec.slice(modulePath.length + 1));
+    }
+  }
+  return { relative, absolute };
+}
+
+/** True when an import target lands in the folder `dir` (relative path) or below it. */
+function landsIn(dir: string, targets: { relative: readonly string[]; absolute: readonly string[] }): boolean {
+  const inside = (path: string): boolean => path === dir || path.startsWith(`${dir}/`);
+  if (targets.relative.some(inside)) return true;
+  // A dotted absolute import names the folder by its package path (two segments at least, so the standard
+  // library's `test` package is not a folder here); the folder is matched as that path's suffix.
+  return targets.absolute.some((path) => {
+    const parts = path.split("/");
+    for (let end = 2; end <= parts.length; end += 1) {
+      const prefix = parts.slice(0, end).join("/");
+      if (dir === prefix || dir.endsWith(`/${prefix}`)) return true;
+    }
+    return false;
+  });
 }
 
 const BUILD_DIRS = new Set(["dist", "build", "out", "lib-cjs", "esm", "cjs", "umd"]);
@@ -157,7 +225,8 @@ function sourceFileOf(path: string, rel: string, language: LanguageId, bytes: nu
 /**
  * Iterative (explicit stack), no symlinks, the skip rules routes/extract.ts has always used (test files,
  * vendored JSON libraries, sample apps, examples, node_modules, build dirs keep one copy per module stem).
- * Never spreads an array into call arguments.
+ * A skipped folder whose name an API may give a resource (REOPENABLE_DIRS) is read after all when a file
+ * already listed imports a module inside it. Never spreads an array into call arguments.
  */
 export function listSourceFiles(root: string, options: { languages?: LanguageId[]; maxFileBytes?: number } = {}): ListedSources {
   const absolute = resolve(root);
@@ -175,55 +244,92 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
     return { files: file && (!wanted || wanted.has(file.language)) ? [file] : [], skipped, otherLanguages, artifacts };
   }
 
-  const stack: Array<{ dir: string; rel: string; built: boolean }> = [{ dir: absolute, rel: "", built: false }];
-  while (stack.length > 0) {
-    const { dir, rel: dirRel, built } = stack.pop()!;
-    let entries: Dirent[];
-    try {
-      entries = readdirSync(dir, { withFileTypes: true });
-    } catch {
-      skipped.push({ file: dirRel || ".", bytes: 0, reason: "unreadable" });
-      continue;
+  type Folder = { dir: string; rel: string; built: boolean };
+  const stack: Folder[] = [{ dir: absolute, rel: "", built: false }];
+  /** Skipped folders the package's imports may still open (REOPENABLE_DIRS). */
+  const closed: Folder[] = [];
+  // Each round walks the stack, then reopens the closed folders that the files found in that round import.
+  // A reopened folder is walked with the same rules, so a folder inside it is opened only by its own import.
+  let scanned = 0;
+  let modulePath: string | null | undefined;
+  for (;;) {
+    walk();
+    if (closed.length === 0 || scanned === files.length) break;
+    const fresh = files.slice(scanned).filter((file) => IMPORT_LANGUAGES.has(file.language) && file.bytes <= IMPORT_SCAN_BYTES);
+    scanned = files.length;
+    if (fresh.some((file) => file.language === "go") && modulePath === undefined) modulePath = goModulePath(absolute) ?? null;
+    const names = new Set(closed.map((folder) => basename(folder.dir).toLowerCase()));
+    const targets = fresh.flatMap((file) => {
+      const text = readCapped(file.path, IMPORT_SCAN_BYTES);
+      // Cheap first: a file that never spells a closed folder's name cannot import it.
+      if (!text || ![...names].some((name) => text.toLowerCase().includes(name))) return [];
+      return [importTargets(file, text, modulePath ?? undefined)];
+    });
+    if (targets.length === 0) continue;
+    for (let index = closed.length - 1; index >= 0; index -= 1) {
+      const folder = closed[index]!;
+      if (!targets.some((target) => landsIn(folder.rel, target))) continue;
+      closed.splice(index, 1);
+      stack.push(folder);
     }
-    entries.sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
-      if (!dirRel && entry.name === ".gitmodules" && entry.isFile()) artifacts.gitmodules = true;
-      if (entry.name.startsWith(".")) continue;
-      if (entry.isSymbolicLink()) continue;
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        // A Java or Go source tree may legitimately contain a package named "example"; only the
-        // conventional top-level noise is skipped by name everywhere.
-        if (isSkippedDir(entry.name)) continue;
-        stack.push({ dir: full, rel, built: built || BUILD_DIRS.has(entry.name) });
-        continue;
-      }
-      if (!entry.isFile()) continue;
-      if (!dirRel && /^(build\.gradle(\.kts)?|pom\.xml)$/.test(entry.name) && !artifacts.codegenPlugin) {
-        const plugin = codegenPluginLine(full);
-        if (plugin !== undefined) artifacts.codegenPlugin = { file: rel, line: plugin };
-      }
-      if (COMPILED.test(entry.name)) artifacts.compiled += 1;
-      else if (/\.min\.js$/i.test(entry.name)) artifacts.minified += 1;
-      else if (/\.d\.[cm]?ts$/.test(entry.name)) artifacts.declarations += 1;
-      if (isTestFile(entry.name)) continue;
-      if (VENDORED_LIBRARIES.test(rel)) continue;
-      const language = languageOfFile(entry.name);
-      if (!language) {
-        const other = otherLanguageOfFile(entry.name);
-        if (other) otherLanguages[other] = (otherLanguages[other] ?? 0) + 1;
-        continue;
-      }
-      let bytes: number;
+    if (stack.length === 0) break;
+  }
+
+  function walk(): void {
+    while (stack.length > 0) {
+      const { dir, rel: dirRel, built } = stack.pop()!;
+      let entries: Dirent[];
       try {
-        bytes = statSync(full).size;
+        entries = readdirSync(dir, { withFileTypes: true });
       } catch {
-        skipped.push({ file: rel, bytes: 0, reason: "unreadable" });
+        skipped.push({ file: dirRel || ".", bytes: 0, reason: "unreadable" });
         continue;
       }
-      const file = sourceFileOf(full, rel, language, bytes, built, skipped, maxFileBytes);
-      if (file) files.push(file);
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
+        if (!dirRel && entry.name === ".gitmodules" && entry.isFile()) artifacts.gitmodules = true;
+        if (entry.name.startsWith(".")) continue;
+        if (entry.isSymbolicLink()) continue;
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          // A Java or Go source tree may legitimately contain a package named "example"; only the
+          // conventional top-level noise is skipped by name everywhere, unless the package imports it.
+          const folder = { dir: full, rel, built: built || BUILD_DIRS.has(entry.name) };
+          if (isSkippedDir(entry.name)) {
+            // A top-level tests/, docs/ or examples/ folder is the repository's own; never reopened.
+            if (dirRel && REOPENABLE_DIRS.has(entry.name.toLowerCase())) closed.push(folder);
+            continue;
+          }
+          stack.push(folder);
+          continue;
+        }
+        if (!entry.isFile()) continue;
+        if (!dirRel && /^(build\.gradle(\.kts)?|pom\.xml)$/.test(entry.name) && !artifacts.codegenPlugin) {
+          const plugin = codegenPluginLine(full);
+          if (plugin !== undefined) artifacts.codegenPlugin = { file: rel, line: plugin };
+        }
+        if (COMPILED.test(entry.name)) artifacts.compiled += 1;
+        else if (/\.min\.js$/i.test(entry.name)) artifacts.minified += 1;
+        else if (/\.d\.[cm]?ts$/.test(entry.name)) artifacts.declarations += 1;
+        if (isTestFile(entry.name)) continue;
+        if (VENDORED_LIBRARIES.test(rel)) continue;
+        const language = languageOfFile(entry.name);
+        if (!language) {
+          const other = otherLanguageOfFile(entry.name);
+          if (other) otherLanguages[other] = (otherLanguages[other] ?? 0) + 1;
+          continue;
+        }
+        let bytes: number;
+        try {
+          bytes = statSync(full).size;
+        } catch {
+          skipped.push({ file: rel, bytes: 0, reason: "unreadable" });
+          continue;
+        }
+        const file = sourceFileOf(full, rel, language, bytes, built, skipped, maxFileBytes);
+        if (file) files.push(file);
+      }
     }
   }
   const selected = selectFiles(files).filter((file) => !wanted || wanted.has(file.language));
