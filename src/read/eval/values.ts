@@ -911,11 +911,44 @@ function replaceStr(receiver: StrVal, search: string, replacement: StrVal): StrV
 }
 
 /** The source and flags of a regular expression value (`/\/$/` lowers to new RegExp("\\/$", "")). */
+/**
+ * A pattern from the source being read that the evaluator may run on that source's literals: no backreference,
+ * and no group repeated by *, + or {n,} that itself holds a repeat or an alternation ((a+)+$, (a|aa)*), the
+ * shapes whose backtracking has no bound. One such line used to hold the reader until its deadline.
+ */
+export function safePattern(source: string): boolean {
+  if (/\\[1-9]|\\k</.test(source)) return false;
+  const groups: boolean[] = [];
+  for (let at = 0; at < source.length; at += 1) {
+    const char = source[at]!;
+    if (char === "\\") {
+      at += 1;
+      continue;
+    }
+    if (char === "[") {
+      for (at += 1; at < source.length && source[at] !== "]"; at += 1) if (source[at] === "\\") at += 1;
+      continue;
+    }
+    if (char === "(") {
+      groups.push(false);
+      continue;
+    }
+    if (char === ")") {
+      const inner = groups.pop() ?? false;
+      if (inner && /[*+{]/.test(source[at + 1] ?? "")) return false;
+      if (inner && groups.length) groups[groups.length - 1] = true;
+      continue;
+    }
+    if ((char === "*" || char === "+" || char === "{" || char === "|") && groups.length) groups[groups.length - 1] = true;
+  }
+  return true;
+}
+
 function regexOf(value: Value): RegExp | undefined {
   if (value.t !== "obj" || singleLiteral(own(value.entries, "$type") ?? absent()) !== "RegExp") return undefined;
   const source = singleLiteral(own(value.entries, "$0") ?? absent());
   const flags = singleLiteral(own(value.entries, "$1") ?? strValue(litStr(""))) ?? "";
-  if (source === undefined || source.length > 200) return undefined;
+  if (source === undefined || source.length > 200 || !safePattern(source)) return undefined;
   try {
     return new RegExp(source, flags.replace(/[^gimsuy]/g, ""));
   } catch {

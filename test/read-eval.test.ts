@@ -6,6 +6,7 @@ import { readSdk } from "../src/read/index.js";
 import { hasNameGuess, judgedRequests, requestId, type RequestFact, type SdkModel } from "../src/read/model.js";
 import { TS_SINKS } from "../src/read/sinks/ts.js";
 import { arr, classWith, concat, cond, fmt, fn, imp, lambda, loopJoin, named, nul, obj, on, param, program, readFacts, ret } from "./fixtures/read/eval/build.js";
+import { safePattern } from "../src/read/eval/values.js";
 import { readSnippet, readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 import {
   GO_TEST_SINKS,
@@ -499,5 +500,23 @@ describe("stripe-node's published build: compiled JavaScript with no types", () 
       "resources/Customers.js": 'const { StripeResource } = require("../StripeResource");\nclass Customers extends StripeResource {\n  retrieve(id) { return this._call("GET", `/v1/customers/${id}`); }\n  create(params) { return this._call("POST", "/v1/customers", params); }\n}\nmodule.exports = { Customers };\n',
     });
     expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`).sort()).toEqual(["GET /v1/customers/{id} Customers.retrieve", "POST /v1/customers Customers.create"]);
+  });
+});
+
+describe("regular expressions taken from the source", () => {
+  it("runs only patterns whose backtracking is bounded", () => {
+    for (const unsafe of ["(a+)+$", "(a*)*b", "(a|aa)+", "^(\\w+\\s?)*$", "(x+x+)+y", "(.)\\1"]) expect(safePattern(unsafe)).toBe(false);
+    for (const safe of ["^/+", "/+$", "\\{[^}]+\\}", "(v1|v2)/", "^(https?:)?//[^/]+", "[a-z]+(?:_[a-z]+)?"]) expect(safePattern(safe)).toBe(true);
+  });
+
+  it("leaves a catastrophic pattern unfolded and still folds a plain one, well inside the deadline", async () => {
+    const started = Date.now();
+    const model = await readSnippetModel("js", {
+      "package.json": JSON.stringify({ name: "acme", main: "index.js" }),
+      "index.js": `const axios = require("axios");\nclass Client {\n  list() { return axios.get("https://api.example.test/v1/${"a".repeat(60)}!".replace(/(a+)+$/, "")); }\n  trimmed() { return axios.get("//v1/things".replace(/^\\/+/, "/")); }\n}\nmodule.exports = { Client };\n`,
+    });
+    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /v1/things"]);
+    expect(model.unread.map((site) => `${site.reason} ${site.impl}`)).toEqual(["dynamic-path Client.list"]);
   });
 });
