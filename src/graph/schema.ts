@@ -900,7 +900,7 @@ class Table implements LoweringTypeTable {
       const plan = this.mergePlan(member, site);
       // A discriminated base contributes its own fields, not its union of subtypes (v1's allOfPartSchema).
       if ((plan.kind === "fields" && this.isBase(plan.raw)) || (plan.kind === "component" && this.baseOf(plan.id))) {
-        return { nullable, ...annotations, shape: this.mergedShape([plan]) };
+        return { nullable, ...annotations, shape: this.holderDiscriminator(cursor, raw, [plan], this.mergedShape([plan])) };
       }
       // allOf with one member is that member: a ref stays a ref, an inline shape is lowered at this site.
       const inner = this.lowerAt(member, site);
@@ -930,7 +930,7 @@ class Table implements LoweringTypeTable {
       if (inner.ref) return { nullable: false, ref: { ...inner.ref, nullable: nullable || inner.ref.nullable } };
       return { ...inner, doc: inner.doc ?? annotations.doc, nullable: nullable || inner.nullable };
     }
-    if (plans.every((plan) => this.mergeable(plan))) return { nullable, ...annotations, shape: this.mergedShape(plans) };
+    if (plans.every((plan) => this.mergeable(plan))) return { nullable, ...annotations, shape: this.holderDiscriminator(cursor, raw, plans, this.mergedShape(plans)) };
     // A member that is not an object (a scalar, a union, a component still being lowered): read as a union of
     // the members, as v1 did. The graph's union has no allOf mode, so the decl says anyOf and a diagnostic says why.
     if (siblings) {
@@ -940,6 +940,17 @@ class Table implements LoweringTypeTable {
     const variants = members.map((_item, index) => this.childUse(cursor, "allOf", index, childSite(site, `allOf.${index}`)));
     const discriminator = this.discriminatorOf(cursor, raw, variants);
     return { nullable, ...annotations, shape: { kind: "union", variants, mode: "anyOf", ...(discriminator ? { discriminator } : {}) } };
+  }
+
+  /**
+   * A discriminator written beside allOf members that merge into one object belongs to the merged object (v1 put it there).
+   * With no mapping, each member that is a component answers to its name, as v1 mapped the parts.
+   */
+  private holderDiscriminator(cursor: NodeCursor, raw: JsonObject, plans: readonly MergePlan[], shape: Shape): Shape {
+    if (shape.kind !== "object") return shape;
+    const members = plans.flatMap((plan): Use[] => (plan.kind === "component" ? [{ id: plan.id, nullable: false, origin: plan.cursor.pointer }] : []));
+    const discriminator = this.discriminatorOf(cursor, raw, members);
+    return discriminator ? { ...shape, discriminator } : shape;
   }
 
   /** A union with its own properties: a discriminated base whose arms extend it. */
