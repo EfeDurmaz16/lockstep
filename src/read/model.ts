@@ -165,6 +165,49 @@ export interface AnswerKeyResult {
   recall: number;
 }
 
+/**
+ * One body key: `wire` on the wire, `from` the key the method reads off its argument. `inner` holds the keys of
+ * a nested object the method renames too; `opaque` names what the value went through when the reader could not
+ * follow it (resend's renameFields), so the key is sent as given and not promised.
+ */
+export interface BodyFieldBinding {
+  wire: string;
+  from: string;
+  inner?: BodyFieldBinding[];
+  opaque?: string;
+}
+
+/** What one method sends as the request body, in terms of its own parameters. */
+export type BodyBinding =
+  /** The parameter (or a key of it) goes on the wire as it is. */
+  | { kind: "param"; ref: ParamRef }
+  /** An object built from keys of one parameter; `ref.keyPath` is the object the keys are read off. */
+  | { kind: "fields"; ref: ParamRef; fields: BodyFieldBinding[]; rest: boolean }
+  /** Each wire key is a whole parameter of its own: {"title": title, "body": body}. */
+  | { kind: "params"; fields: Array<{ wire: string; param: ParamRef }> }
+  /** Built from the parameter by code the reader could not follow: keys are sent as given. */
+  | { kind: "opaque"; ref: ParamRef };
+
+/** How one method's own parameters fill one request it reaches. */
+export interface MethodRoute {
+  /** RequestFact.id of the fact the model kept for this request. */
+  request: string;
+  /** The kept fact's site and shape, so a consumer finds it again when a stronger producer's fact replaced it. */
+  site: SourceRef;
+  shape: string;
+  /**
+   * This send's own template. Two alternatives of one send can share a shape and so one request
+   * (`/contacts/${o.email ? o.email : o.id}`): each keeps its hole names and its binding.
+   */
+  path: string;
+  /** One entry per path hole, in path order: the method parameter (and key in it) the hole is read from. */
+  holes: Array<ParamRef | undefined>;
+  body?: BodyBinding;
+  query?: ParamRef;
+  /** Public methods between this one and the function the fact is emitted at, by name: emails.send reaches it through create. */
+  via: string[];
+}
+
 export interface MethodNode {
   /** "v1.customers.create" */
   callPath: string;
@@ -176,6 +219,15 @@ export interface MethodNode {
   /** RequestFact.id */
   requests: string[];
   unread: number;
+  /** The file the method is defined in (client graph methods; adapt names the module from it). */
+  file?: string;
+  /** How the method's own parameters fill each request it reaches (client graph methods; read by adapt). */
+  routes?: MethodRoute[];
+  /**
+   * The unread sites of the method's summary and of its own sends, less a send whose verb is the caller's
+   * (call(verb, id)): its callers read that request, so the method only forwards it.
+   */
+  unreadSites?: UnreadSite[];
 }
 
 export interface EntryPlan {
@@ -184,6 +236,8 @@ export interface EntryPlan {
   /** Constructor arguments read from the declaration (.d.ts for TypeScript). Same shape adapt uses today. */
   ctor?: import("../adapt/types.js").CtorArg[];
   keywords?: { token?: string; baseUrl?: string };
+  /** The file the entry class is defined in, as the client graph walked it: adapt imports the class from there when the package declares no entry file. */
+  file?: string;
 }
 
 export interface SdkModel {

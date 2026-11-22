@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: Contacts
+  version: "1"
+servers:
+  - url: https://api.example.test
+paths:
+  /contacts:
+    post:
+      operationId: createContact
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { email: { type: string } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+  /contacts/{id}:
+    get:
+      operationId: getContact
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }
+    patch:
+      operationId: updateContact
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { first_name: { type: string }, last_name: { type: string } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object } } } }

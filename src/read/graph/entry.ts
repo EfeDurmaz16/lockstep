@@ -742,26 +742,54 @@ function packageOptionKeys(facts: ProgramFacts): Set<string> {
   const optionsLike = (expr: Expr): boolean =>
     (expr.k === "var" && /^_?(options|opts|clientOptions|config)$/.test(expr.name)) ||
     (expr.k === "field" && /^_?(options|opts|clientOptions|config)$/.test(expr.name) && expr.obj.k === "var" && expr.obj.name === "this");
-  for (const fn of facts.fns) for (const expr of exprsOf(fnExprs(fn))) if (expr.k === "field" && optionsLike(expr.obj)) keys.add(expr.name);
+  for (const fn of facts.fns) {
+    for (const expr of exprsOf(fnExprs(fn))) {
+      if (expr.k === "field" && optionsLike(expr.obj)) keys.add(expr.name);
+      // options[TOKEN_PARAM] with `const TOKEN_PARAM = "token"` in the same module (Fern's normalizeClientOptionsWithAuth).
+      const computed = expr.k === "unknown" ? /^_?(?:options|opts|clientOptions|config)\[([A-Za-z_$][\w$]*)\]$/.exec(expr.text.trim()) : null;
+      const constant = computed ? facts.constants[`${fn.file}#${computed[1]}`] : undefined;
+      if (constant?.k === "lit") keys.add(constant.v);
+    }
+  }
   return keys;
 }
 
-function factCtor(facts: ProgramFacts, cls: ClassIR): CtorArg[] | undefined {
+/** The constructor of a class or of the nearest base that has one: constructor, Python __init__, a same-named function. */
+function constructorOf(facts: ProgramFacts, cls: ClassIR): FnIR | undefined {
   const fns = new Map(facts.fns.map((fn) => [fn.id, fn]));
   const byName = new Map(facts.classes.map((item) => [item.name, item]));
   let current: ClassIR | undefined = cls;
   const seen = new Set<string>();
   while (current && !seen.has(current.id)) {
     seen.add(current.id);
-    const ctor = current.methods.map((id) => fns.get(id)).find((fn) => fn?.name === "constructor" || (fn?.name === current!.name && fn.owner === undefined));
-    if (ctor && ctor.params.length > 0) {
-      const packageKeys = packageOptionKeys(facts);
-      return ctor.params.map((param) => ctorArgOf(param.name.startsWith("$") ? "options" : param.name, factKeys(ctor, param.index, param.name), packageKeys));
-    }
-    const base: string | undefined = current.bases[0];
+    const owner: ClassIR = current;
+    const ctor = owner.methods.map((id) => fns.get(id)).find((fn) => fn?.name === "constructor" || fn?.name === "__init__" || (fn?.name === owner.name && fn.owner === undefined));
+    if (ctor && ctor.params.length > 0) return ctor;
+    const base: string | undefined = owner.bases[0];
     current = base ? byName.get(base.split(".").pop()!) : undefined;
   }
   return undefined;
+}
+
+function factCtor(facts: ProgramFacts, cls: ClassIR): CtorArg[] | undefined {
+  const ctor = constructorOf(facts, cls);
+  if (!ctor) return undefined;
+  const packageKeys = packageOptionKeys(facts);
+  return ctor.params.map((param) => ctorArgOf(param.name.startsWith("$") ? "options" : param.name, factKeys(ctor, param.index, param.name), packageKeys));
+}
+
+/** Python passes the token and the base URL by keyword: the __init__ parameter names that take them. */
+function pythonKeywords(facts: ProgramFacts, cls: ClassIR, ctor: readonly CtorArg[]): Keywords | undefined {
+  const init = constructorOf(facts, cls);
+  if (!init) return undefined;
+  let token: string | undefined;
+  let baseUrl: string | undefined;
+  init.params.forEach((param, index) => {
+    const arg = ctor[index];
+    if (arg?.kind === "token" && token === undefined) token = param.name;
+    if (arg?.kind === "baseUrl" && baseUrl === undefined) baseUrl = param.name;
+  });
+  return token || baseUrl ? { ...(token ? { token } : {}), ...(baseUrl ? { baseUrl } : {}) } : undefined;
 }
 
 /** Classes another class constructs in a field or a getter are resources, not the client. */
@@ -777,8 +805,13 @@ function constructedClasses(facts: ProgramFacts): Set<string> {
 function classPlan(facts: ProgramFacts, cls: ClassIR, exportName: string, declared: DeclaredSurface | undefined): EntryPlan {
   const fromDeclared = declared?.ctor && (declared.root === exportName || declared.root === cls.name || (declared.root === "default" && exportName === "default"));
   const ctor = fromDeclared ? declared!.ctor! : factCtor(facts, cls);
-  const keywords = fromDeclared ? declared!.keywords : ctor ? keywordsOf(ctor) : undefined;
+  const keywords = fromDeclared ? declared!.keywords : ctor ? (keywordsOf(ctor) ?? (facts.language === "python" ? pythonKeywords(facts, cls, ctor) : undefined)) : undefined;
   return { kind: "class", exportName, ...(ctor ? { ctor } : {}), ...(keywords ? { keywords } : {}) };
+}
+
+/** An exception or error class is never the client a consumer constructs (jikanpy exports APIException). */
+function isErrorClass(cls: ClassIR): boolean {
+  return /(Error|Exception|Warning)$/.test(cls.name) || cls.bases.some((base) => /(^|\.)(Exception|BaseException|Error|[A-Za-z]*Error|[A-Za-z]*Exception)$/.test(base));
 }
 
 /**
@@ -817,7 +850,7 @@ export function entryOf(facts: ProgramFacts, declared: DeclaredSurface | undefin
   const exportedIds = new Set(Object.values(facts.entry.names));
   const constructed = constructedClasses(facts);
   const fromEntry = facts.classes.filter((cls) => exportedIds.has(cls.id));
-  const pool = (fromEntry.length > 0 ? fromEntry : facts.classes.filter((cls) => cls.exported)).filter((cls) => !constructed.has(cls.name));
+  const pool = (fromEntry.length > 0 ? fromEntry : facts.classes.filter((cls) => cls.exported)).filter((cls) => !constructed.has(cls.name) && !isErrorClass(cls));
   const reach = (cls: ClassIR): number => cls.fields.filter((field) => field.value?.k === "new").length + cls.getters.length;
   const ranked = [...pool].sort(
     (a, b) =>
