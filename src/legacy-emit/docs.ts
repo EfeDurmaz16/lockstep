@@ -5,8 +5,8 @@ import { packageNames } from "../package-artifacts.js";
 import { buildCliModel, cliEnvNames, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";
 import { kitBrand } from "../kit-brand.js";
-import { exampleHintsFromText } from "../example-hints.js";
 import type { ExampleHints } from "../example-synth.js";
+import { viewExampleHints } from "../graph/legacy.js";
 import { buildDocCall } from "../doc-calls.js";
 import { mergeChangelog, renderChangelogEntry, renderInitialChangelogEntry, renderMigrationGuide, type ChangeSide } from "../kit-changelog.js";
 import { diffIr } from "../impact.js";
@@ -644,7 +644,7 @@ export function kitDocFiles(
     options?: GenerateOptions;
   },
 ): Record<string, string> {
-  const hints = ctx.options?.exampleHints ?? exampleHintsFromText(ctx.options?.specText);
+  const hints = ctx.options?.exampleHints ?? viewExampleHints(api, ctx.options?.specText);
   const notes = releaseNotesFor(api, ctx.version, ctx.surfacePlan, ctx.options, hints);
   // The docs type CLI calls the way the kit CLI (#93) parses them: its command table
   // says which path ids are positional and what each parameter's flag is.
@@ -725,7 +725,7 @@ function releaseNotesFor(
   }
   const previousVersion = previous.version ?? /^## \[([^\]]+)\]/m.exec(history ?? "")?.[1] ?? kitVersion(previous.api);
   const input = {
-    before: changeSide(previous.api, previousVersion, buildSurfacePlan(previous.api, true), exampleHintsFromText(previous.specText)),
+    before: changeSide(previous.api, previousVersion, buildSurfacePlan(previous.api, true), viewExampleHints(previous.api, previous.specText)),
     after: changeSide(api, version, plan, hints),
     report: diffIr(previous.api, api),
   };

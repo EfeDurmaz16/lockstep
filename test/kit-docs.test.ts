@@ -9,7 +9,7 @@ import {
   findPlaceholders,
   validateExample,
 } from "../src/example-synth.js";
-import { exampleHintsFromText } from "../src/example-hints.js";
+import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
 import { diffIr } from "../src/impact.js";
@@ -47,7 +47,7 @@ describe("generated docs examples", () => {
   it("validates every documented request against the spec, on every fixture", () => {
     let checked = 0;
     for (const { name, api, text } of fixtures) {
-      const hints = exampleHintsFromText(text);
+      const hints = viewExampleHints(api, text);
       const plan = buildSurfacePlan(api, true);
       for (const resource of api.resources) {
         for (const op of resource.operations) {

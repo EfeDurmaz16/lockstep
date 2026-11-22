@@ -10,7 +10,7 @@ import { jsIdent } from "./ident.js";
 import { docsAuthScheme } from "./kit-brand.js";
 import { seedId } from "./serve.js";
 import { declaredArg, resolveSchema, scalarKind } from "./schema.js";
-import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./spec-constraints.js";
+import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./graph/values.js";
 import {
   containsFile,
   ExampleFile,

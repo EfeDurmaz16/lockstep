@@ -12,8 +12,8 @@ import { cliNames } from "../cli-kit/model.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "../mcp-server.js";
 import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
 import { kitBrand } from "../kit-brand.js";
-import { exampleHintsFromText } from "../example-hints.js";
 import type { ExampleHints } from "../example-synth.js";
+import { viewExampleHints } from "../graph/legacy.js";
 import type { PublishConfig } from "../project.js";
 import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
 import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "../client/names/overlay.js";
@@ -976,8 +976,8 @@ export function generateSurfaces(api: ApiIR, options?: GenerateOptions): Generat
     recordAliases(lock, api, (resource, op, lang) => (lang === "js" ? jsAliases : pyAliases).get(opKey(resource, op)));
   }
   const surfacePlan = buildSurfacePlan(api, sanitize, naming);
-  // Read the spec text once: the TSDoc examples and the docs share these hints.
-  const hints = options?.exampleHints ?? exampleHintsFromText(options?.specText);
+  // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
+  const hints = options?.exampleHints ?? viewExampleHints(api, options?.specText);
   let sdkMarked = generateTsSdkMarked(api, sanitize, naming, options?.style, lock, tsSdkBrand(api, options?.publish), hints);
   const pyNames = packageNames(api, options?.publish);
   const pyOut = generatePySdk(api, options?.pythonLie, sanitize, pythonFloor, naming, options?.style, lock, {

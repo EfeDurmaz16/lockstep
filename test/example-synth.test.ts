@@ -11,7 +11,7 @@ import {
   synthesize,
   synthesizeBody,
 } from "../src/example-synth.js";
-import { exampleHintsFromText } from "../src/example-hints.js";
+import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { envPrefixFor, productNameFor } from "../src/kit-brand.js";
 
@@ -90,7 +90,7 @@ components:
 `;
     const api = parseOpenApi("hinted", text);
     const op = api.resources[0]!.operations[0]!;
-    const body = synthesizeBody(op, { schemas: api.schemas, hints: exampleHintsFromText(text) });
+    const body = synthesizeBody(op, { schemas: api.schemas, hints: viewExampleHints(api, text) });
     // `stability: "high"` contradicts its own number schema, so the synthesizer ignores it.
     expect(body).toEqual({ name: "Rachel", model_id: "eleven_multilingual_v2", stability: 0.5, labels: ["calm"] });
   });

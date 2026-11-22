@@ -91,6 +91,12 @@ export interface LegacyOrigin {
   readonly graph: ApiGraph;
   readonly model?: ClientModel;
   readonly mode: LegacyMode;
+  /**
+   * The document the graph was lowered from, when the view was built with it. The constraint and example
+   * projections (legacyConstraints, legacyExampleHints) read raw schema nodes at the graph's pointers, so a
+   * view that was loaded holds what they need; one built from a graph alone (readGraph, a legacy IR) has none.
+   */
+  readonly doc?: SourceDocument;
 }
 
 const ORIGIN = Symbol.for("lockstep.legacy.origin");
@@ -187,7 +193,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
       operationCount: graph.operations.size + unaddressable,
     },
   };
-  const origin: LegacyOrigin = { graph, ...(options.model ? { model: options.model } : {}), mode };
+  const origin: LegacyOrigin = { graph, ...(options.model ? { model: options.model } : {}), mode, ...(options.doc ? { doc: options.doc } : {}) };
   Object.defineProperty(api, ORIGIN, { value: origin, enumerable: false });
   return api;
 }
@@ -218,7 +224,8 @@ export interface LegacyApiOptions extends LoadOptions, LowerOptions {
 /**
  * The legacy IR of a spec as the product reads it: loadApi, the graph (lowerApi for OpenAPI and
  * Swagger 2, graphFromLegacyIr(parseGraphql) for GraphQL), then toLegacyIr with the loaded document, so
- * the loss pass runs. The call that replaced the v1 parser (design-pr3 G4.4) and parseGraphql as an entry point (G4.2).
+ * the loss pass runs and the view's origin holds what the constraint and example projections read. The
+ * call that replaced the v1 parser (design-pr3 G4.4) and parseGraphql as an entry point (G4.2).
  */
 export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
   const doc = loadApi(input, options);
@@ -1046,6 +1053,27 @@ export function legacyExampleHints(graph: ApiGraph, doc: SourceDocument): Exampl
   }
   const constraints = legacyConstraints(graph, doc);
   return { bodies, properties, objects, ...(constraints ? { constraints } : {}) };
+}
+
+/**
+ * The example hints a legacy emitter reads for a view (design-pr3 G4.6, replacing the side reader
+ * exampleHintsFromText): legacyExampleHints of the view's origin. Hints are read only when the kit stores
+ * the spec (`specText` given), as before. A view with no loaded document behind it (a hand-built IR, one
+ * read from ir.json) has its spec text loaded and lowered once here; GraphQL SDL and text that does not
+ * load give none.
+ */
+export function viewExampleHints(api: ApiIR, specText: string | undefined): ExampleHints | undefined {
+  if (specText === undefined) return undefined;
+  const origin = legacyOrigin(api);
+  if (origin?.doc) return legacyExampleHints(origin.graph, origin.doc);
+  if (origin?.graph.source.dialect === "graphql" || api.source?.openapi === "graphql") return undefined;
+  try {
+    // Not a path: the text is the input, and no sibling file is bundled (the side reader bundled none).
+    const doc = loadApi("<kit spec text>", { text: specText });
+    return doc.dialect === "graphql" ? undefined : legacyExampleHints(graphOfDocument(doc), doc);
+  } catch {
+    return undefined;
+  }
 }
 
 /* ------------------------------------------------------------------------

@@ -91,6 +91,8 @@ describe("GraphQL through the graph", () => {
     const viaLegacy = legacyApi(LINEAR, { text });
     expect(JSON.stringify(viaLegacy)).toBe(JSON.stringify(ir));
     expect(legacyOrigin(viaLegacy)?.graph.source.dialect).toBe("graphql");
+    // No document: the side projections read raw OpenAPI nodes, and SDL has none.
+    expect(legacyOrigin(viaLegacy)?.doc).toBeUndefined();
 
     const { graph, index } = openApi(LINEAR, { text });
     expect(graph.source.dialect).toBe("graphql");

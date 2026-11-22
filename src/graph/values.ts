@@ -7,8 +7,9 @@
  * until its pattern matches, a short array grows. A value the repair cannot fix
  * keeps its violation, and the caller reports it instead of hiding it.
  *
- * Moved unchanged from `src/spec-constraints.ts`, which keeps the reader that
- * builds a `SpecConstraints` from a document and re-exports these.
+ * Moved unchanged from `src/spec-constraints.ts` (deleted in design-pr3 G4.6).
+ * A `SpecConstraints` is built from the graph by `legacyConstraints`
+ * (src/graph/legacy.ts), at the graph's pointers into the loaded document.
  */
 import { isRecord } from "../source/json.js";
 
