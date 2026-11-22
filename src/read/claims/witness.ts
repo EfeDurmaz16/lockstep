@@ -36,9 +36,15 @@ export interface WitnessData {
 export interface SourceSignals {
   /** A literal endpoint ending in /graphql, a gql`` tag or a "query {" document. */
   graphql: SourceRef[];
-  /** method_missing, respond_to_missing?, __getattr__, __call, new Proxy(. */
+  /**
+   * method_missing, respond_to_missing?, __getattr__, __call, new Proxy(, and an import of openapi-client-axios,
+   * which builds one method per operationId of a spec at run time (`api[operationId](...)`, notion-mcp-server).
+   */
   dynamicDispatch: SourceRef[];
 }
+
+/** Libraries that build their request methods from a spec at run time: an import of one is dynamic dispatch. */
+const DISPATCH_LIBRARIES: ReadonlySet<string> = new Set(["openapi-client-axios"]);
 
 const MAX_LITERAL = 300;
 const MAX_SIGNALS = 20;
@@ -158,6 +164,7 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
       if (/^\s*(query|mutation|subscription)\b[^{]*\{/.test(literal.text)) addSignal(signals.graphql, at);
       const statics = tokenish(literal.text) ? shapeOf(literal.text).statics : [];
       if (statics.length && statics[statics.length - 1] === "graphql") addSignal(signals.graphql, at);
+      if (literal.import && DISPATCH_LIBRARIES.has(literal.text)) addSignal(signals.dynamicDispatch, at);
       add(at, literal.text, !inRun.has(index) && !literal.import);
     });
     for (const run of runs) {
