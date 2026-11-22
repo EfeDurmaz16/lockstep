@@ -1449,9 +1449,13 @@ function planFromRows(inputs: readonly NameInput[], options: PlanOptions): Canon
   const problems = [...solved.problems];
   // Nested by default: keep the flat spelling of each inferred name as a deprecated alias (design-pr3 decision 4).
   const flatByKey = new Map<OperationKey, { resource: string; method: string }>();
+  // A nested name a lock pinned keeps its flat alias: the alias is solved with the lock's nested pins left out
+  // (a flat pin stays pinned), so a second generate writes the alias the first one wrote.
+  const nestedPins = new Set([...(options.frozen ?? new Map<string, FrozenName>())].flatMap(([key, frozen]) => ((frozen.resourcePath?.length ?? 1) > 1 ? [key] : [])));
   if (solved.nesting === "nested" && options.config?.nesting === undefined) {
     try {
-      const flat = solve(ops, { ...options, config: { ...options.config, nesting: "flat" } }, "flat", true);
+      const flatFrozen = new Map([...(options.frozen ?? new Map<string, FrozenName>())].filter(([key]) => !nestedPins.has(key)));
+      const flat = solve(ops, { ...options, frozen: flatFrozen, config: { ...options.config, nesting: "flat" } }, "flat", true);
       for (const draft of flat.drafts) flatByKey.set(draft.op.graphKey!, { resource: flatIdent(draftResourceIdents(draft)), method: draftMethodIdent(draft) });
     } catch (error) {
       problems.push({ code: "flat.unplanned", message: `no flat aliases: ${error instanceof Error ? error.message : String(error)}` });
@@ -1466,7 +1470,7 @@ function planFromRows(inputs: readonly NameInput[], options: PlanOptions): Canon
     const resourcePath = draftResourceIdents(draft);
     const method = draftMethodIdent(draft);
     const full = dotted(resourcePath, method);
-    const flat = draft.pinned || draft.hinted ? undefined : flatByKey.get(key);
+    const flat = draft.hinted || (draft.pinned && !nestedPins.has(draft.key)) ? undefined : flatByKey.get(key);
     if (draft.op.graphqlField === undefined) {
       counted += 1;
       if (draft.hinted) hinted += 1;

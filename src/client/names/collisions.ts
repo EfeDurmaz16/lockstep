@@ -380,9 +380,13 @@ function memberLadder(plan: CanonicalPlan, target: MemberTarget, pins: ReadonlyM
   const out = new Map<OperationKey, TargetSymbol>();
   for (const { row, name, ns } of entries) {
     const picked = chosen.get(row.key)!;
-    // A chain of more than one segment is reached through one accessor per segment.
-    const chain = name.resourcePath.length > 1 && !row.graphql ? name.resourcePath.map((segment) => childAccessor(segment, target)) : [ns];
-    const aliases = name.flat && !picked.pinned
+    // A chain of more than one segment is reached through the client's field for the root namespace (its flat
+    // namespace ident, as the SDK emitters declare it), then one accessor per segment below it.
+    const chain = name.resourcePath.length > 1 && !row.graphql
+      ? name.resourcePath.map((segment, at) => (at === 0 ? namespaceOf(segment, target) : childAccessor(segment, target)))
+      : [ns];
+    // The flat spelling of a nested name stays as a deprecated alias (decision 4), a lock-pinned nested name's too.
+    const aliases = name.flat
       ? [[namespaceOf(name.flat.resource, target), memberAlias(name.flat.method, target)]]
       : undefined;
     out.set(row.key, symbol(picked.name, [...chain, picked.name], picked.rule, picked.pinned || PINNED_RULES.has(picked.rule), aliases, ns));
@@ -507,7 +511,9 @@ function cliLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly
     const group = cliGroupOf(tsNamespaceOf(plan, row));
     if (usedCommands.has(`${group} ${pin}`)) continue;
     usedCommands.add(`${group} ${pin}`);
-    out.set(row.key, symbol(pin, [group, pin], "lockfile", true));
+    // A pinned nested command keeps the flat alias the TypeScript name keeps.
+    const aliases = tsSymbolOf(ts, row.key).aliases?.map((alias) => alias.map((part) => cliKebab(part)));
+    out.set(row.key, symbol(pin, [group, pin], "lockfile", true, aliases));
   }
   for (const row of context.rows) {
     if (out.has(row.key)) continue;
