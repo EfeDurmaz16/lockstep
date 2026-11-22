@@ -88,10 +88,10 @@ describe("classic MCP mode", () => {
   it("agrees with the SDK on live HTTP (claim 3)", async () => {
     const dir = writeClassicKit();
     const server = await startReferenceServer(ir);
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    const previousToken = process.env.LOCKSTEP_TOKEN;
-    process.env.LOCKSTEP_BASE_URL = server.url;
-    process.env.LOCKSTEP_TOKEN = server.token;
+    const previousUrl = process.env.HARBOR_BASE_URL;
+    const previousToken = process.env.HARBOR_API_KEY;
+    process.env.HARBOR_BASE_URL = server.url;
+    process.env.HARBOR_API_KEY = server.token;
     try {
       const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
       const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
@@ -118,10 +118,10 @@ describe("classic MCP mode", () => {
       await expect(mcpMod.callTool("not_a_tool", {})).rejects.toThrow(/unknown tool/);
       await expect(mcpMod.callTool("customers_get", {})).rejects.toThrow(/id is required/);
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
-      if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-      else process.env.LOCKSTEP_TOKEN = previousToken;
+      if (previousUrl === undefined) delete process.env.HARBOR_BASE_URL;
+      else process.env.HARBOR_BASE_URL = previousUrl;
+      if (previousToken === undefined) delete process.env.HARBOR_API_KEY;
+      else process.env.HARBOR_API_KEY = previousToken;
       await server.close();
     }
   }, 30_000);

@@ -117,8 +117,8 @@ describe("HTTP QUERY", () => {
     const server = await startReferenceServer(ir);
     const body = { filter: "blue" };
     const steps: Step[] = [{ name: "search widgets", operationId: "searchWidgets", args: {}, body }];
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = server.url;
+    const previousUrl = process.env.WIDGET_SEARCH_BASE_URL;
+    process.env.WIDGET_SEARCH_BASE_URL = server.url;
     try {
       const http = await runHttp(ir, steps, server.url);
       expect(http[0]?.error).toBeUndefined();
@@ -158,8 +158,8 @@ describe("HTTP QUERY", () => {
       );
       expect(executed).toEqual(http[0]?.value);
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
+      if (previousUrl === undefined) delete process.env.WIDGET_SEARCH_BASE_URL;
+      else process.env.WIDGET_SEARCH_BASE_URL = previousUrl;
       await server.close();
     }
   });

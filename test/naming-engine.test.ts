@@ -418,9 +418,14 @@ describe("naming engine: lockfile stability", () => {
     expect(second["sdk.ts"]).toBe(first["sdk.ts"]);
     expect(second["sdk.py"]).toBe(first["sdk.py"]);
     expect(second["lockstep.lock"]).toBe(formatLockfile(lock));
-    // Flipping the policy does not move a shipped name either: the lock wins until lockstep upgrade.
+    // Flipping the policy does not move a shipped name either: the lock wins until lockstep upgrade. With the
+    // policy gone the kit is nested by the default (design-pr3 decision 4), which also keeps the flat spelling of
+    // each nested name as a deprecated alias: every shipped name stays, and only those aliases are added.
     const flat = generateSurfaces(resend(), { lockfile: lock }).files;
-    expect(flat["sdk.ts"]).toBe(first["sdk.ts"]);
+    expect(flat["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
+    const added = flat["sdk.ts"]!.split("\n").filter((line) => !first["sdk.ts"]!.includes(line));
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.filter((line) => line.trim() && !/@deprecated Use `client\.|\(\.\.\.args: Parameters<|return this\.|^\s*\}$/.test(line))).toEqual([]);
   });
 });
 
