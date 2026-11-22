@@ -67,7 +67,7 @@ function callSiteOf(fact: RequestFact): CallSite {
 /**
  * callSites: judgedRequests(model) only. unparsed: model.unread (name-guess-only maps to "verb-unknown",
  * unresolved-callee and budget to "dynamic-path"). confidence.level: "high" when judged and (graphShare >= 0.95
- * or answerKeyRecall >= 0.95), "medium" when judged otherwise, "low" when not judged; confidence.basis: the
+ * or a key with rows read at 0.95 or more), "medium" when judged otherwise, "low" when not judged; confidence.basis: the
  * judgment basis or the abstain detail; methodRatio is never set. coverage: publicMethods and reached from
  * model.methods when the graph exists, else zeros.
  */
@@ -79,7 +79,7 @@ export function toRouteExtraction(model: SdkModel): RouteExtraction {
     .map((site) => ({ file: site.site.file, line: site.site.line, callee: site.callee, method: site.impl, reason: UNPARSED[site.reason], snippet: site.snippet, language: site.language }))
     .sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   const judged = model.abstain === undefined;
-  const level: Confidence = !judged ? "low" : model.graphShare >= 0.95 || (model.answerKeyRecall ?? 0) >= 0.95 ? "high" : "medium";
+  const level: Confidence = !judged ? "low" : model.graphShare >= 0.95 || (model.answerKey?.countOnly ? 0 : (model.answerKeyRecall ?? 0)) >= 0.95 ? "high" : "medium";
   const total = callSites.length + unparsed.length;
   const readRatio = total === 0 ? 0 : Number((callSites.length / total).toFixed(4));
   // A method reaches a site through the client graph's own links, or through a fact another producer read in it

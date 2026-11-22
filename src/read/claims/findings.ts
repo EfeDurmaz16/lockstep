@@ -9,7 +9,7 @@ import { operationKey } from "../../match/key.js";
 import { staticSegments } from "../../match/template.js";
 import { makeFinding } from "../../findings/fingerprint.js";
 import type { Blame, Confidence, Evidence, EvidenceClass, Finding } from "../../findings/types.js";
-import { ANSWER_KEY_HIGH } from "../judge.js";
+import { keyJudges } from "../judge.js";
 import { weakestProvenance, type Provenance, type RequestFact, type SdkModel, type SourceRef } from "../model.js";
 import { referenceOperations, type ReferenceModel, type RefOperation } from "../reference.js";
 import { plural } from "../text.js";
@@ -49,7 +49,7 @@ function classOf(provenance: Provenance): EvidenceClass {
 
 function confidenceOf(provenance: Provenance, model: SdkModel | undefined): Confidence {
   if (provenance === "observed") return "certain";
-  if (provenance === "dialect") return model?.answerKeyRecall !== undefined && model.answerKeyRecall >= ANSWER_KEY_HIGH ? "high" : "medium";
+  if (provenance === "dialect") return model && keyJudges(model) ? "high" : "medium";
   return "high";
 }
 

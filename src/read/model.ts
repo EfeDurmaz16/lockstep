@@ -163,6 +163,12 @@ export interface AnswerKeyResult {
   extra: number;
   /** matched / operations; 0 when operations is 0. */
   recall: number;
+  /**
+   * The key states a count and no rows (a stats file, a method list with no verbs and paths): it bounds how
+   * many distinct routes were read, never which, so it never judges a source and never stands in for the
+   * graph share in an absence proof. Optional; absent means the key has rows.
+   */
+  countOnly?: true;
 }
 
 /**

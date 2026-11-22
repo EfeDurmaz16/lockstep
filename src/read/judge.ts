@@ -41,13 +41,23 @@ function where(refs: readonly SourceRef[]): string {
     .join(", ");
 }
 
+/**
+ * The source's own answer key, read well enough to judge it alone and to stand in for the graph share in an
+ * absence proof: a key with rows, read at ANSWER_KEY_HIGH or more. A count-only key never qualifies.
+ */
+export function keyJudges(model: Pick<SdkModel, "answerKey" | "answerKeyRecall">): boolean {
+  return model.answerKey !== undefined && !model.answerKey.countOnly && model.answerKeyRecall !== undefined && model.answerKeyRecall >= ANSWER_KEY_HIGH;
+}
+
 /** The sentence a judged source carries: what was read, against what. */
 export function judgedBasis(model: Pick<SdkModel, "answerKey" | "answerKeyRecall" | "sites" | "graphShare">): string {
-  if (model.answerKey && model.answerKeyRecall !== undefined && model.answerKeyRecall >= ANSWER_KEY_HIGH) {
+  if (model.answerKey && keyJudges(model)) {
     return `answer key: ${model.answerKey.matched} of ${model.answerKey.operations} rows read (${model.answerKey.kind} ${model.answerKey.source})`;
   }
   const witnessed = model.sites.witnessedUnread ? `, ${plural(model.sites.witnessedUnread, "path literal")} with no request read` : "";
-  return `${model.sites.graph} of ${model.sites.package} sites read${witnessed}`;
+  // A count-only key is a ceiling, said as what it is: distinct routes read against the count it states.
+  const counted = model.answerKey?.countOnly ? `; ${plural(model.answerKey.matched + model.answerKey.extra, "distinct route")} read, the ${model.answerKey.kind} ${model.answerKey.source} states ${model.answerKey.operations}` : "";
+  return `${model.sites.graph} of ${model.sites.package} sites read${witnessed}${counted}`;
 }
 
 function abstain(code: AbstainReason["code"], detail: string, evidence: readonly SourceRef[] = []): Judgment {
@@ -94,7 +104,7 @@ function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
 
 /**
  * The judgment rule. Rule 1 (the worker failed or the deadline passed) is set by isolate.ts, never here.
- * 2 nothing in a language with a frontend; 3 an answer key read at ANSWER_KEY_HIGH; 4 nothing read and
+ * 2 nothing in a language with a frontend; 3 an answer key with rows read at ANSWER_KEY_HIGH; 4 nothing read and
  * nothing unread (a code-generation plugin, or path literals with no request, name the reason when no
  * other evidence does); 5 graph share at GRAPH_SHARE_MIN; 6 generic-client evidence (URL-taking public
  * methods at least as many as the read requests) or dynamic-dispatch evidence, and graphql evidence when no
@@ -104,7 +114,7 @@ export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): 
   const signals = context.signals;
   const readable = context.files.filter((file) => languageInfo(file.language).frontend !== "none");
   if (readable.length === 0) return nothingReadable(context);
-  if (model.answerKeyRecall !== undefined && model.answerKeyRecall >= ANSWER_KEY_HIGH) return { judged: true, basis: judgedBasis(model) };
+  if (keyJudges(model)) return { judged: true, basis: judgedBasis(model) };
   const passThrough = publicPassThrough(signals);
   if (model.sites.graph === 0 && model.unread.length === 0) {
     if (signals?.graphql.length) return abstain("graphql", `requests go to a GraphQL endpoint (${where(signals.graphql)}); there is no per-endpoint surface to read`, signals.graphql);

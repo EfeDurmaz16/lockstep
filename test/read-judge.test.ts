@@ -109,6 +109,14 @@ describe("judge: the two thresholds", () => {
     expect(judge(base({ graphShare: 0.1, sites: { graph: 1, package: 10, witnessedUnread: 0 }, unread: unread(9), answerKey: { ...answerKey, matched: 262, recall: 0.8973 }, answerKeyRecall: 0.8973 }), { files, otherLanguages: {} }).abstain?.code).toBe("call-style-unread");
   });
 
+  it("never judges on a count-only key, and names it as a ceiling next to the graph share", () => {
+    const answerKey = { kind: "stats-file" as const, source: ".stats.yml", operations: 179, matched: 179, extra: 16, recall: 1, countOnly: true as const };
+    const low = judge(base({ graphShare: 0.678, sites: { graph: 4, package: 6, witnessedUnread: 0 }, unread: unread(2), answerKey, answerKeyRecall: 1 }), { files, otherLanguages: {} });
+    expect(low.abstain?.code).toBe("call-style-unread");
+    const read = judge(base({ graphShare: 0.9, sites: { graph: 9, package: 10, witnessedUnread: 0 }, unread: unread(1), answerKey, answerKeyRecall: 1 }), { files, otherLanguages: {} });
+    expect(read).toEqual({ judged: true, basis: "9 of 10 sites read; 195 distinct routes read, the stats-file .stats.yml states 179" });
+  });
+
   it("does not call a transport class with read endpoints a generic client", () => {
     const signals = { graphql: [], dynamicDispatch: [], passThrough: [{ file: "client.ts", line: 3 }] };
     const model = base({ graphShare: 0.5, sites: { graph: 5, package: 10, witnessedUnread: 0 }, unread: unread(5) });

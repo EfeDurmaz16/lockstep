@@ -1,5 +1,6 @@
 // How much of a generated SDK's own answer key (its embedded spec, endpoint table, method reference
-// or stats file) the read requests cover. A key read at 0.9 or more judges the source by itself.
+// or stats file) the read requests cover. A key with rows read at 0.9 or more judges the source by
+// itself; a key that states only a count never does (keyJudges).
 import { compileRoutes } from "../match/route.js";
 import { matchTemplate } from "../match/template.js";
 import type { AnswerKey } from "./inputs.js";
@@ -15,14 +16,16 @@ function withoutFragment(path: string): string {
  * row, and recall = matched / operations (0 when the key is empty). A name-guessed request never counts.
  * A key that states only a count (a stats file, a method list without verbs and paths) is compared by
  * number: matched is the count of distinct request routes up to the stated count, recall is that over
- * the count (capped at 1), and extra is the routes above the count.
+ * the count (capped at 1), and extra is the routes above the count. Any N distinct routes reach N, whatever
+ * they are, so such a result carries countOnly and judges nothing (together-py: 195 distinct routes, among
+ * them upload helpers, filled a count of 179 at graph share 0.68).
  */
 export function answerKeyRecall(requests: readonly RequestFact[], key: AnswerKey, basePaths: readonly string[] = []): AnswerKeyResult {
   const read = requests.filter((fact) => !hasNameGuess(fact));
   if (key.operations.length === 0 && key.count !== undefined && key.count > 0) {
     const routes = new Set(read.map((fact) => fact.shape)).size;
     const matched = Math.min(routes, key.count);
-    return { kind: key.kind, source: key.source, operations: key.count, matched, extra: Math.max(0, routes - key.count), recall: Number((matched / key.count).toFixed(4)) };
+    return { kind: key.kind, source: key.source, operations: key.count, matched, extra: Math.max(0, routes - key.count), recall: Number((matched / key.count).toFixed(4)), countOnly: true };
   }
   const table = compileRoutes(
     key.operations.map((operation, index) => ({ method: operation.verb, path: withoutFragment(operation.path), value: index })),

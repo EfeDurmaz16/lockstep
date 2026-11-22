@@ -165,10 +165,32 @@ describe("stripe-python: a package read at a small share", () => {
     // The model found a key but its rows were not given: nothing can be proven against it.
     expect(proveAbsence(keyed, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"] })).toMatchObject({ proven: false, failed: "manifest-lists-it" });
   });
+
+  it("never lets a count-only key (a stats file) stand for the graph share, and never reads it as omitting an operation", () => {
+    // together-py: 195 distinct routes filled a .stats.yml count of 179 at graph share 0.68, and every spec
+    // operation it lacked became a proven absence. A count says how many, never which.
+    const answerKey = { kind: "stats-file" as const, source: ".stats.yml", operations: 4, matched: 4, extra: 0, recall: 1, countOnly: true as const };
+    const stats: AnswerKey = { kind: "stats-file", source: ".stats.yml", operations: [], count: 4 };
+    const low = readOf(charges(), { model: { graphShare: 0.5, answerKeyRecall: 1, answerKey } });
+    expect(proveAbsence(low, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"], answerKeys: [stats] })).toMatchObject({ proven: false, failed: "graph-share" });
+    const read = readOf(charges(), { model: { graphShare: 0.9, answerKeyRecall: 1, answerKey } });
+    expect(proveAbsence(read, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"], answerKeys: [stats] })).toMatchObject({ proven: true, manifest: "none" });
+    expect(proveAbsence(read, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"] })).toMatchObject({ proven: true, manifest: "none" });
+  });
 });
 
 describe("absence proof: region and witness", () => {
   const reference = spec("charges.yaml");
+
+  it("keeps every region open while any file was skipped", () => {
+    const read = readOf(charges(), { model: { graphShare: 1, skipped: [{ file: "vendor/huge.py", bytes: 9_000_000, reason: "too-large" as const }] } });
+    expect(proveAbsence(read, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"], others: referenceOperations(reference) })).toMatchObject({ regionClosed: false, failed: "region-open" });
+  });
+
+  it("proves nothing on a source that is not judged, even with every other part of the proof in place", () => {
+    const read = readOf(charges(), { model: { graphShare: 1, abstain: { code: "timeout", detail: "the read did not finish within 60 s", evidence: [] } } });
+    expect(proveAbsence(read, { method: "GET", path: "/v1/payouts" }, { basePaths: ["/v1"], others: referenceOperations(reference) })).toMatchObject({ regionClosed: true, proven: false, failed: "not-judged" });
+  });
 
   it("keeps a region open while an unread site with no known path sits in a file that holds its facts", () => {
     const blind: UnreadSite = { site: { file: "charges.py", line: 900 }, callee: "_request", impl: "Charges.x", reason: "dynamic-path", snippet: "self._request(verb, url)", language: "python", region: "file:charges.py" };

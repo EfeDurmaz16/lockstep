@@ -69,9 +69,11 @@ describe("answerKeyRecall", () => {
   it("reads a stats-file key by count: distinct routes over the stated count, capped at 1", () => {
     const stats: AnswerKey = { kind: "stats-file", source: ".stats.yml", operations: [], count: 4 };
     const three = [fact("GET", "/a"), fact("GET", "/a", 7), fact("POST", "/a"), fact("GET", "/b/{id}")];
-    expect(answerKeyRecall(three, stats)).toEqual({ kind: "stats-file", source: ".stats.yml", operations: 4, matched: 3, extra: 0, recall: 0.75 });
+    expect(answerKeyRecall(three, stats)).toEqual({ kind: "stats-file", source: ".stats.yml", operations: 4, matched: 3, extra: 0, recall: 0.75, countOnly: true });
     const six = [...three, fact("GET", "/c"), fact("GET", "/d"), fact("GET", "/e", 1, "name-guess")];
-    expect(answerKeyRecall(six, stats)).toMatchObject({ operations: 4, matched: 4, extra: 1, recall: 1 });
+    expect(answerKeyRecall(six, stats)).toMatchObject({ operations: 4, matched: 4, extra: 1, recall: 1, countOnly: true });
+    // A key with rows is never count-only, even with no row matched.
+    expect(answerKeyRecall(three, { kind: "endpoint-table", source: "README.md", operations: [{ verb: "GET", path: "/z" }] }).countOnly).toBeUndefined();
   });
 
   it("gives recall 0 for an empty key", () => {

@@ -233,7 +233,8 @@ export function assemble(
   const graph = placed.filter((entry) => entry.counted && !hasNameGuess(entry.fact)).length;
   const packageSites = graph + unread.length + witnessedUnread;
   const keys = context.answerKeys.map((key) => answerKeyRecall(judged, key, bases));
-  const best = keys.reduce<(typeof keys)[number] | undefined>((top, key) => (!top || key.recall > top.recall ? key : top), undefined);
+  // A key with rows is preferred over a count-only one: only a key with rows can judge the source.
+  const best = keys.reduce<(typeof keys)[number] | undefined>((top, key) => (!top || (top.countOnly && !key.countOnly) || (Boolean(key.countOnly) === Boolean(top.countOnly) && key.recall > top.recall) ? key : top), undefined);
   const producers: SdkModel["producers"] = [];
   for (const output of outputs) if (!producers.includes(output.producer)) producers.push(output.producer);
   const methods: MethodNode[] = [];

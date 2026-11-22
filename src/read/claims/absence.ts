@@ -9,7 +9,7 @@ import { matchTemplate, type TemplateMatch } from "../../match/template.js";
 import { resourceOf } from "../assemble.js";
 import type { ReadResult } from "../index.js";
 import type { AnswerKey } from "../inputs.js";
-import { ANSWER_KEY_HIGH, GRAPH_SHARE_MIN } from "../judge.js";
+import { GRAPH_SHARE_MIN, keyJudges } from "../judge.js";
 import { hasNameGuess, type RequestFact } from "../model.js";
 import { witnessFor, type LiteralHit } from "./witness.js";
 
@@ -114,7 +114,8 @@ function isOtherOperation(fact: RequestFact, self: RouteTable<unknown>, options:
 }
 
 function manifestOf(operation: { method: HttpVerb; path: string }, keys: readonly AnswerKey[], basePaths: readonly string[]): AbsenceProof["manifest"] {
-  if (keys.length === 0) return "none";
+  // A key with no rows (a stats file's count) lists nothing, so it omits nothing either.
+  if (keys.length === 0 || keys.every((key) => key.operations.length === 0)) return "none";
   const listed = keys.some((key) => sends(matchTemplate(keyTable(key), operation.method, operation.path, { basePaths })[0]));
   return listed ? "lists-it" : "omits-it";
 }
@@ -147,9 +148,9 @@ export function proveAbsence(read: ReadResult, operation: { method: HttpVerb; pa
   // Manifest: the source's own answer key. A key the model found whose rows were not given cannot be checked.
   const keys = options.answerKeys ?? [];
   const manifest = manifestOf(operation, keys, options.basePaths);
-  const keyUnchecked = model.answerKey !== undefined && keys.length === 0;
+  const keyUnchecked = model.answerKey !== undefined && !model.answerKey.countOnly && keys.length === 0;
 
-  const keyRead = model.answerKeyRecall !== undefined && model.answerKeyRecall >= ANSWER_KEY_HIGH;
+  const keyRead = keyJudges(model);
   let failed: AbsenceProof["failed"];
   if (model.abstain) failed = "not-judged";
   else if (model.graphShare < GRAPH_SHARE_MIN && !keyRead) failed = "graph-share";
