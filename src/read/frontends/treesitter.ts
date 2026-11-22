@@ -25,6 +25,7 @@
 // - ImportIR.from is the module as the source writes it (".core", "stripe._v1_services", "net/http");
 //   the evaluator resolves a package file from it.
 import { readFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import type { Node, Parser } from "web-tree-sitter";
 import type { LanguageId } from "../../lang.js";
 import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
@@ -186,6 +187,7 @@ export async function lowerTree(
   const grammar = await loadGrammar(language, options.pins);
   if (!grammar.ok) return missing(facts, mine, grammar.detail, started, grammarSkipped(mine, grammar));
   const walker = new Walker(map, grammar.parser, facts, mine);
+  if (facts.rootPackage !== undefined) walker.shared.set("python.root", facts.rootPackage);
   for (const file of mine) walker.lowerFile(file);
   walker.finish();
   return { facts, skipped: [], ms: Date.now() - started };
@@ -201,8 +203,18 @@ function missing(facts: ProgramFacts, files: readonly SourceFile[], detail: stri
   return { facts, skipped, grammarMissing: detail, ms: Date.now() - started };
 }
 
+/** A Python folder that is itself a package (__init__.py at its root, an identifier for a name): that name. */
+function rootPackageOf(language: LanguageId, files: readonly SourceFile[]): string | undefined {
+  if (language !== "python") return undefined;
+  const init = files.find((file) => file.rel === "__init__.py");
+  const name = init ? basename(dirname(init.path)) : undefined;
+  return name !== undefined && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : undefined;
+}
+
 function emptyFacts(language: LanguageId, files: readonly SourceFile[]): ProgramFacts {
+  const rootPackage = rootPackageOf(language, files);
   return {
+    ...(rootPackage !== undefined ? { rootPackage } : {}),
     language,
     files: files.map((file) => file.rel),
     fns: [],
@@ -502,6 +514,7 @@ class Walker implements LowerCx {
       if (this.scope.branch !== undefined) entry.branch = this.scope.branch;
       if (this.scope.arm !== undefined) entry.arm = this.scope.arm;
       if (options.append) entry.append = true;
+      if (this.scope.guards && this.scope.guards.length > 0) entry.guard = [...this.scope.guards];
       fn.ir.assigns.push(entry);
       const cls = this.scope.cls;
       if (cls && name.startsWith("self.") && !name.slice(5).includes(".") && !options.append) {

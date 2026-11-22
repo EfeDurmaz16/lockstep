@@ -13,24 +13,26 @@
 // that function's call passed (reason name-guess-only when only the method's name speaks for the verb).
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import type { Arg, CallGuard, Expr, FnIR, ProgramFacts } from "../facts.js";
+import type { Arg, CallGuard, ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
 import { clip, SNIPPET_MAX } from "../text.js";
 import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
-import { callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
-import { dottedText, exprText, isSelfExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
+import { CTOR_NAMES, callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
+import { dottedText, exprText, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import {
   BUDGET,
   capValue,
   MAX_ALTS,
   MAX_DEPTH,
   absent,
+  applyFn,
   evaluate,
   isAbsent,
   isKnownAlt,
   joinValues,
   lambdaObject,
+  libraryClassOf,
   litStr,
   makeStr,
   navigate,
@@ -122,6 +124,22 @@ interface Target {
 
 const SELF_PARAMS = new Set(["self", "cls"]);
 
+/** The conditional arm an assignment runs in, as a key ("-" for none). */
+function armKey(assign: FnIR["assigns"][number]): string {
+  return assign.branch === undefined ? "-" : `${assign.branch}:${assign.arm ?? ""}`;
+}
+
+/** The names a method body uses for its own instance: this, self, $this, and a Go receiver's name. */
+function selfNamesOf(fn: FnIR): string[] {
+  return fn.selfName !== undefined ? ["this", "self", "$this", fn.selfName] : ["this", "self", "$this"];
+}
+
+/** `self.path` or `this.path` assigned in a method: the field name, else undefined. */
+function storedField(target: string, fn: FnIR): string | undefined {
+  const member = /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(target);
+  return member && selfNamesOf(fn).includes(member[1]!) ? member[2] : undefined;
+}
+
 interface BodyResult {
   sends: SummarySend[];
   returns?: Value;
@@ -133,6 +151,8 @@ interface BodyResult {
   budget: boolean;
   /** The body hands its caller's URL to a call the reader cannot bind (a public generic-client method). */
   passThrough?: boolean;
+  /** A constructor's body only: the fields it stores on its instance (`self.path = path`), in its bindings' terms. */
+  stored?: Record<string, Value>;
 }
 
 /** The name a function has in a fact's impl and an unread site: "Customers.create". */
@@ -424,7 +444,50 @@ class Engine {
   }
 
   env(fn: FnIR, bindings: ReadonlyMap<string, Value>, depth: number): EvalEnv {
-    return { fn, facts: this.facts, summaries: this.summaries, bindings, depth, instantiate: (call, env) => this.valueOfCall(call, env), apply: (value, args, env) => this.valueOfApply(value, args, env), generators: this.generators };
+    return {
+      fn,
+      facts: this.facts,
+      summaries: this.summaries,
+      bindings,
+      depth,
+      instantiate: (call, env) => this.valueOfCall(call, env),
+      apply: (value, args, env) => this.valueOfApply(value, args, env),
+      construct: (call, cls, env) => this.construct(call, cls, env),
+      generators: this.generators,
+    };
+  }
+
+  /**
+   * What the class's constructor (its own or the nearest base's) stores on the instance a `new` site builds:
+   * its body run with the site's arguments. Undefined when the package defines no constructor for the class
+   * or it stores nothing.
+   */
+  construct(call: Extract<CallExpr, { k: "new" }>, cls: ClassIR, env: EvalEnv): Record<string, Value> | undefined {
+    let ctor: FnIR | undefined;
+    for (const name of CTOR_NAMES) {
+      ctor = this.index.methodOf(cls, name);
+      if (ctor) break;
+    }
+    if (!ctor) return undefined;
+    const result = this.instantiateWith(ctor, this.bindArgs(ctor, call.args, env), env);
+    return result.stored && Object.keys(result.stored).length ? result.stored : undefined;
+  }
+
+  /**
+   * The instance a method call runs on, when it carries what its constructor stored: `Request(path=p).perform()`
+   * and, inside perform, `self.make_request()` (self is bound to it). Only a receiver whose class is the
+   * method's own class or a subclass of it; undefined for every other call.
+   */
+  private receiverState(callee: FnIR, call: CallExpr, env: EvalEnv): Value | undefined {
+    if (callee.owner === undefined || callee.isStatic || call.k !== "call" || call.callee.k !== "field") return undefined;
+    const receiver = call.callee.obj;
+    if (isSuperExpr(receiver) || (receiver.k !== "var" && receiver.k !== "param" && receiver.k !== "new")) return undefined;
+    const value = evaluate(receiver, env);
+    if (value.t !== "instance" || !value.fields) return undefined;
+    const owner = this.index.classOf(callee);
+    const cls = this.index.classById.get(value.cls);
+    if (!owner || !cls || (cls.id !== owner.id && !this.index.basesOf(cls).some((base) => base.id === owner.id))) return undefined;
+    return value;
   }
 
   /** The return value of a function value run with argument values (`promise.then(cb)`). */
@@ -601,6 +664,8 @@ class Engine {
   /** A target's sends and return value: its arguments (or argument values) bound, its closure under them. */
   instantiateTarget(target: Target, call: CallExpr, env: EvalEnv): BodyResult {
     const bindings = target.values ? this.bindValues(target.fn, target.values) : this.bindArgs(target.fn, target.args ?? call.args, env);
+    const self = this.receiverState(target.fn, call, env);
+    if (self) for (const name of selfNamesOf(target.fn)) if (!bindings.has(name)) bindings.set(name, self);
     return this.instantiateWith(target.fn, bindings, env, target.closure);
   }
 
@@ -650,10 +715,11 @@ class Engine {
       const verb = own(source.name, method) ?? own(source.name, method.toLowerCase());
       return verb === undefined ? { t: "unknown", why: `no verb for ${method}` } : { t: "str", v: litStr(verb, "constant") };
     }
-    if ("receiverCtor" in source) {
+    if ("receiverCtor" in source || "ctorVerb" in source) {
       const target = call.args[0] ? evaluate(call.args[0].value, env) : call.k === "call" && call.callee.k === "field" ? evaluate(call.callee.obj, env) : undefined;
-      if (target?.t === "obj") return own(target.entries, `$${source.receiverCtor}`) ?? (source.keyword === undefined ? undefined : own(target.entries, source.keyword)) ?? absent();
-      return { t: "unknown", why: "request built elsewhere" };
+      if (target?.t !== "obj") return { t: "unknown", why: "request built elsewhere" };
+      if ("receiverCtor" in source) return own(target.entries, `$${source.receiverCtor}`) ?? (source.keyword === undefined ? undefined : own(target.entries, source.keyword)) ?? absent();
+      return ctorVerbOf(source.ctorVerb, target, env);
     }
     if ("arg" in source) {
       // The same argument by position or by keyword, then the row's default.
@@ -738,6 +804,8 @@ class Engine {
     const state = new Map(start);
     /** The conditional each name is being assigned in, while its assignments run on: arms by key, the value before it. */
     const open = new Map<string, { key: string; prior: Value | undefined; arms: Map<string, Value> }>();
+    /** The arm each local was last assigned in ("-" outside any conditional). */
+    const builtIn = new Map<string, string>();
     const sends: SummarySend[] = [];
     const unread: UnreadSite[] = [];
     const pending: UnreadSite[] = [];
@@ -745,11 +813,15 @@ class Engine {
     let budget = false;
     const events = eventsOf(fn);
     const env = (): EvalEnv => this.env(fn, state, depth);
+    const ctor = fn.owner !== undefined && CTOR_NAMES.has(fn.name);
+    const selfVar = fn.selfName ?? (this.facts.language === "python" ? "self" : this.facts.language === "php" ? "$this" : "this");
 
     for (const event of events) {
       if (event.assign) {
         const assign = event.assign;
         const target = assign.target;
+        // `if method == "GET": req = Request(url)` with a caller's "POST" in scope: this arm never runs.
+        if (assign.guard && readGuards(assign.guard, env()) === "never") continue;
         const computed = /^([A-Za-z_$][\w$]*)\[\]$/.exec(target);
         if (computed) {
           // result[fields[key]] = config[key] on a local object: keys the reader cannot name. An object built only
@@ -766,8 +838,9 @@ class Engine {
           if (holder?.t === "str") continue;
           const key = member[2]!;
           let value = capValue(weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" }), this.facts, fn.file);
-          // `if (payload.react) body.html = render(...)`: inside a branch the key keeps the value it had, as one alternative.
-          if (assign.branch !== undefined && (holder?.t === "obj" || holder?.t === "param")) value = joinValues([navigate(holder, [key]), value]);
+          // `if (payload.react) body.html = render(...)`: inside a branch the key keeps the value it had, as one
+          // alternative. Not when this arm built the holder itself (`req = Request(url); req.get_method = f`).
+          if (assign.branch !== undefined && (holder?.t === "obj" || holder?.t === "param") && builtIn.get(member[1]!) !== armKey(assign)) value = joinValues([navigate(holder, [key]), value]);
           const entries = record<Value>();
           if (holder?.t === "obj") Object.assign(entries, holder.entries);
           entries[key] = value;
@@ -776,6 +849,7 @@ class Engine {
           state.set(member[1]!, { t: "obj", entries, open: holder?.t === "obj" ? holder.open : true, ...(base ? { base } : {}) });
           continue;
         }
+        builtIn.set(target, armKey(assign));
         if (assign.branch === undefined) {
           open.delete(target);
           const value = weaken(evaluate(assign.value, env()), "local", { at: assign.at, symbol: target, rule: "local" });
@@ -840,6 +914,8 @@ class Engine {
         }
         for (const send of result.sends) sends.push(withGuard({ ...weakenSend(send, "summary"), via: [{ at, symbol: implOf(run.target.fn), rule: run.target.rule }, ...send.via] }));
         for (const site of result.pending) pending.push(site);
+        // super().__init__(path): the base constructor's fields are this constructor's too, until it sets its own.
+        if (ctor && result.stored && CTOR_NAMES.has(run.target.fn.name)) for (const [key, value] of Object.entries(result.stored)) state.set(`${selfVar}.${key}`, value);
       }
       if (target) continue;
       const unbound = this.unboundSite(fn, expr, at, here);
@@ -863,7 +939,16 @@ class Engine {
         else unread.push({ ...site, impl: implOf(fn) });
       }
     }
-    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending: uniqueSites(pending), complete, budget, ...(passThrough ? { passThrough } : {}) };
+    let stored: Record<string, Value> | undefined;
+    if (ctor) {
+      for (const [target, value] of state) {
+        const field = storedField(target, fn);
+        if (field === undefined) continue;
+        stored ??= record<Value>();
+        stored[field] = capValue(value, this.facts, fn.file);
+      }
+    }
+    return { sends: mergeSends(sends), ...(returns ? { returns } : {}), unread, pending: uniqueSites(pending), complete, budget, ...(passThrough ? { passThrough } : {}), ...(stored ? { stored } : {}) };
   }
 
   /**
@@ -878,6 +963,8 @@ class Engine {
    */
   unboundSite(fn: FnIR, call: CallExpr, at: SourceRef, env: EvalEnv): { pending?: UnreadSite; own?: true } | undefined {
     if (call.k !== "call") return undefined;
+    // urllib.request.Request(url): a library object is built, nothing is sent (its sink is urlopen).
+    if (libraryClassOf(call, env) !== undefined) return undefined;
     const callee = call.callee;
     const verbNamed = (callee.k === "field" || callee.k === "var") && isBareVerb(callee.name) && !(callee.k === "field" && this.holdsData(callee.obj, fn));
     const undefinedMember = !verbNamed && this.callsUndefinedMember(callee, env);
@@ -1058,6 +1145,17 @@ class Engine {
   }
 }
 
+/** The verb of a library request object, by the rule its sink row states (ValueSource ctorVerb). */
+function ctorVerbOf(spec: Extract<ValueSource, { ctorVerb: unknown }>["ctorVerb"], target: Extract<Value, { t: "obj" }>, env: EvalEnv): Value {
+  const given = own(target.entries, `$${spec.arg}`) ?? own(target.entries, spec.keyword);
+  if (given !== undefined && !isAbsent(given)) return given;
+  const override = spec.override === undefined ? undefined : own(target.entries, spec.override);
+  if (override?.t === "fn") return applyFn(override, [], env) ?? { t: "unknown", why: `${spec.override} the reader cannot run` };
+  if (override !== undefined && !isAbsent(override)) return { t: "unknown", why: `${spec.override} the reader cannot run` };
+  const data = spec.data ? (own(target.entries, `$${spec.data.arg}`) ?? own(target.entries, spec.data.keyword)) : undefined;
+  return { t: "str", v: litStr(data !== undefined && !isAbsent(data) ? spec.withData : spec.withoutData, "constant") };
+}
+
 function exprTextOfCallee(call: CallExpr): string {
   return call.k === "new" ? `new ${call.type}` : exprText(call.callee, 80);
 }
@@ -1070,11 +1168,22 @@ function notPassed(value: Value): boolean {
 /** The positional (number) or keyword (string) argument of a call, evaluated. */
 function argOf(call: CallExpr, which: number | string, env: EvalEnv): Value {
   if (typeof which === "string") {
-    const arg = call.args.find((item) => item.name === which);
-    return arg ? evaluate(arg.value, env) : absent();
+    const arg = call.args.find((item) => item.name === which && !item.spread);
+    if (arg) return evaluate(arg.value, env);
+    // Python f(**params) with params a dict the reader holds: the keyword is its entry.
+    for (const item of call.args) {
+      if (!item.spread || item.name !== "**") continue;
+      const held = evaluate(item.value, env);
+      const entry = held.t === "obj" ? own(held.entries, which) : undefined;
+      if (entry !== undefined) return entry;
+      if (held.t !== "obj" || held.open) return { t: "unknown", why: "spread argument" };
+    }
+    return absent();
   }
   let position = 0;
   for (const arg of call.args) {
+    // A keyword spread (**params) fills no position.
+    if (arg.spread && arg.name === "**") continue;
     if (arg.spread) return { t: "unknown", why: "spread argument" };
     if (arg.name !== undefined) continue;
     if (position === which) return evaluate(arg.value, env);

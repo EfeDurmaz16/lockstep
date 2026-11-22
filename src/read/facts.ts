@@ -86,8 +86,10 @@ export interface FnIR {
    *   (the TypeScript frontend, which also writes `T = T` in an arm that leaves T alone).
    * Each arm starts from the value the name had before the conditional. When only one arm assigns a name,
    * that earlier value stays an alternative (an `if` with no `else`, a loop body that may not run).
+   * `guard` (optional): the conditions the assignment runs under, as on a call (CallGuard), so an arm a
+   * caller's literal rules out (`if method == "GET": req = Request(url)`) assigns nothing.
    */
-  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean; arm?: number; seq?: number }>;
+  assigns: Array<{ target: string; value: Expr; at: SourceRef; branch?: number; append?: boolean; arm?: number; seq?: number; guard?: CallGuard[] }>;
   /**
    * The name the body uses for its own instance when it is not this, self or $this (a Go method receiver
    * such as `c` in `func (c *Client) Get()`). Optional; this, self and $this are the instance in any method.
@@ -163,6 +165,12 @@ export interface ProgramFacts {
   constants: Record<string, Expr>;
   entry: EntryExports;
   errors: Array<{ file: string; line: number; reason: string }>;
+  /**
+   * The import name of the read folder itself when it is a Python package (an __init__.py at its root, as
+   * `adapt` reads an installed package folder): `from mailish import request` inside it names request.py.
+   * Optional; absent for every other folder and language.
+   */
+  rootPackage?: string;
 }
 
 export interface Frontend {

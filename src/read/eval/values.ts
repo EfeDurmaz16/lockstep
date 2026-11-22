@@ -39,8 +39,12 @@ export type Value =
   | { t: "obj"; entries: Record<string, Value>; open: boolean; base?: ParamRef }
   | { t: "arr"; items: Value[]; open: boolean }
   | { t: "param"; ref: ParamRef }
-  /** ClassIR.id: an instance, or the class itself when a static member is read through it. */
-  | { t: "instance"; cls: string }
+  /**
+   * ClassIR.id: an instance, or the class itself when a static member is read through it. `fields`: what
+   * the constructor stored on it at the `new` site that built it (`Request(path=p, verb="get")` runs
+   * `self.path = path`), in the terms of that site; a field it does not list is read from the class.
+   */
+  | { t: "instance"; cls: string; fields?: Record<string, Value> }
   /**
    * A function value. `closure` holds the values its body reads from the function it was written in (the
    * names it uses that were bound where the lambda was evaluated), so a callback run later still sees them.
@@ -70,6 +74,11 @@ export interface EvalEnv {
   apply?: (fn: FnValue, args: readonly Value[], env: EvalEnv) => Value | undefined;
   /** Generators whose runtime rows apply to this program (from the sink rows in use); gates RUNTIME_HELPERS. */
   generators?: ReadonlySet<string>;
+  /**
+   * What a package class's constructor stores on its instance for this `new` site (summaries.ts passes it):
+   * the fields its body assigns, in the call's terms. Undefined without an engine or when it stores nothing.
+   */
+  construct?: (call: Extract<CallExpr, { k: "new" }>, cls: ClassIR, env: EvalEnv) => Record<string, Value> | undefined;
 }
 
 /** Why a value is unknown because a cap was reached. */
@@ -261,6 +270,12 @@ export function weaken(value: Value, from: Provenance, step?: ViaStep): Value {
     }
     case "arr":
       return { t: "arr", items: value.items.map((item) => weaken(item, from, step)), open: value.open };
+    case "instance": {
+      if (!value.fields) return value;
+      const fields = record<Value>();
+      for (const [key, entry] of Object.entries(value.fields)) fields[key] = weaken(entry, from, step);
+      return { t: "instance", cls: value.cls, fields };
+    }
     default:
       return value;
   }
@@ -333,9 +348,22 @@ export function joinValues(values: readonly Value[]): Value {
   // options ?? {}: the parameter is the value; an empty literal object adds nothing.
   if (params.length === 1 && rest.every((value) => value.t === "obj" && Object.keys(value.entries).length === 0)) return params[0]!;
   const first = present[0]!;
-  if (first.t === "instance" && present.every((value) => value.t === "instance" && value.cls === first.cls)) return first;
+  if (first.t === "instance" && present.every((value) => value.t === "instance" && value.cls === first.cls)) return joinInstances(present as Array<Extract<Value, { t: "instance" }>>);
   if (first.t === "fn" && present.every((value) => value.t === "fn" && value.fn === first.fn)) return first;
   return unknown("branches of different kinds");
+}
+
+/**
+ * Instances of one class: their stored fields joined key by key when every one lists the same keys, else the
+ * bare instance (a field one branch stored and another did not is read from the class).
+ */
+function joinInstances(values: ReadonlyArray<Extract<Value, { t: "instance" }>>): Value {
+  const first = values[0]!;
+  const keys = first.fields ? Object.keys(first.fields).sort().join("\u0001") : undefined;
+  if (keys === undefined || !values.every((value) => value.fields && Object.keys(value.fields).sort().join("\u0001") === keys)) return { t: "instance", cls: first.cls };
+  const fields = record<Value>();
+  for (const key of Object.keys(first.fields!)) fields[key] = joinValues(values.map((value) => value.fields![key]!));
+  return { t: "instance", cls: first.cls, fields };
 }
 
 /** The value under a key path: an object entry, or a parameter with the key added to its path. */
@@ -344,8 +372,11 @@ export function navigate(value: Value, keyPath: readonly string[] | undefined): 
   for (const key of keyPath ?? []) {
     if (at.t === "obj") at = own(at.entries, key) ?? (at.base ? { t: "param", ref: { ...at.base, keyPath: [...(at.base.keyPath ?? []), key] } } : at.open ? unknown(`open object without ${key}`) : absent());
     else if (at.t === "param") at = { t: "param", ref: { ...at.ref, keyPath: [...(at.ref.keyPath ?? []), key] } };
+    else if (at.t === "instance" && at.fields && own(at.fields, key) !== undefined) at = own(at.fields, key)!;
     // "[]": each element of a list (a for-of variable); a known list's element is any of its items.
     else if (at.t === "arr" && key === "[]") at = at.items.length ? joinValues(at.items) : unknown("element of an empty list");
+    // "0", "1": a position of a list or tuple (Python unpacking `url, headers = f()`).
+    else if (at.t === "arr" && /^\d+$/.test(key)) at = Number(key) < at.items.length ? at.items[Number(key)]! : at.open ? unknown(`position ${key}`) : absent();
     else if (isAbsent(at)) return at;
     else if (URL_PARTS.has(key) && (at.t === "str" || at.t === "unknown")) at = strValue(makeStr([[{ hole: key }]], false, "literal"));
     else return unknown(`no key ${key}`);
@@ -397,6 +428,12 @@ export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefi
     }
     case "arr":
       return { t: "arr", items: value.items.map((item) => substitute(item, bind)), open: value.open };
+    case "instance": {
+      if (!value.fields) return value;
+      const fields = record<Value>();
+      for (const [key, entry] of Object.entries(value.fields)) fields[key] = substitute(entry, bind);
+      return { t: "instance", cls: value.cls, fields };
+    }
     default:
       return value;
   }
@@ -407,6 +444,12 @@ export function substitute(value: Value, bind: (ref: ParamRef) => Value | undefi
  * its `$type` names one (the evaluator binds calls on it by type, never by its field values), else unknown.
  */
 export function capValue(value: Value, facts: ProgramFacts, fromFile: string): Value {
+  if (value.t === "instance") {
+    if (!value.fields) return value;
+    const fields = record<Value>();
+    for (const [key, entry] of Object.entries(value.fields)) fields[key] = capValue(entry, facts, fromFile);
+    return { t: "instance", cls: value.cls, fields };
+  }
   if (value.t !== "obj" && value.t !== "arr") return value;
   let nodes = 0;
   const stack: Value[] = [value];
@@ -430,7 +473,7 @@ const VALUE_KEYS = new WeakMap<Value, string>();
 
 export function valueKey(value: Value | undefined): string {
   if (value === undefined) return "-";
-  if (value.t === "param" || value.t === "instance" || value.t === "unknown") return keyOfValue(value);
+  if (value.t === "param" || (value.t === "instance" && !value.fields) || value.t === "unknown") return keyOfValue(value);
   const known = VALUE_KEYS.get(value);
   if (known !== undefined) return known;
   const key = keyOfValue(value);
@@ -452,7 +495,12 @@ function keyOfValue(value: Value): string {
     case "param":
       return `p${value.ref.index}.${value.ref.name}.${(value.ref.keyPath ?? []).join(".")}`;
     case "instance":
-      return `i${value.cls}`;
+      return value.fields
+        ? `i${value.cls}{${Object.keys(value.fields)
+            .sort()
+            .map((key) => `${key}=${valueKey(own(value.fields!, key))}`)
+            .join(",")}}`
+        : `i${value.cls}`;
     case "fn":
       return value.closure?.size ? `f${value.fn}(${[...value.closure].map(([name, bound]) => `${name}=${valueKey(bound)}`).join(",")})` : `f${value.fn}`;
     case "unknown":
@@ -719,7 +767,8 @@ type Builtin =
   | "concat"
   | "join-go"
   | "join-php"
-  | "replace-go";
+  | "replace-go"
+  | "env";
 
 /** Module functions, matched on the last two (or one) segments of the dotted callee. */
 const MODULE_BUILTINS = new Map<string, Builtin>([
@@ -732,6 +781,11 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["url.JoinPath", "path-join"],
   // Python: typing.cast(T, x) is x (resend-python request dispatch).
   ["typing.cast", "second"],
+  // An environment lookup with a default (os.environ.get("RESEND_API_URL", "https://api.resend.com")): the
+  // default, which is what the SDK sends to unless the user overrides it; without one, a hole named after it.
+  ["environ.get", "env"],
+  ["os.getenv", "env"],
+  ["os.Getenv", "env"],
   ["strings.ToUpper", "upper"],
   ["strings.ToLower", "lower"],
   ["strings.TrimSpace", "trim"],
@@ -1004,6 +1058,11 @@ function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env
       return first;
     case "second":
       return args[1] ?? absent();
+    case "env": {
+      const fallback = args[1];
+      if (fallback && !isAbsent(fallback)) return fallback;
+      return strValue(makeStr([[{ hole: singleLiteral(first) ?? "env" }]], false, "literal"));
+    }
     case "upper":
       return strValue(mapLits(toStr(first), (text) => text.toUpperCase()));
     case "lower":
@@ -1157,6 +1216,21 @@ function runtimeHelper(call: CallExpr, env: EvalEnv): Value | undefined {
   return undefined;
 }
 
+/**
+ * Python's d.get("key") and d.get("key", default) on a dict the reader holds (a parameter or an object): the
+ * entry, the same value d["key"] reads; with a default, the default is an alternative (the key may be absent).
+ */
+function dictGet(call: CallExpr, callee: Extract<Expr, { k: "field" }>, env: EvalEnv): Value | undefined {
+  if (env.facts.language !== "python" || callee.name !== "get") return undefined;
+  const [key, fallback] = call.args;
+  if (!key || key.spread || key.name !== undefined || key.value.k !== "lit" || call.args.length > 2) return undefined;
+  const receiver = evaluate(callee.obj, env);
+  if (receiver.t !== "obj" && receiver.t !== "param") return undefined;
+  const found = navigate(receiver, [key.value.v]);
+  const otherwise = fallback && !fallback.spread ? evaluate(fallback.value, env) : undefined;
+  return otherwise && !isAbsent(otherwise) ? joinValues([found, otherwise]) : found;
+}
+
 function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   if (call.k !== "call") return undefined;
   const callee = call.callee;
@@ -1176,6 +1250,8 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   if (functionMethod) return functionMethod;
   const mapped = arrayMap(call, callee, env);
   if (mapped) return mapped;
+  const lookedUp = dictGet(call, callee, env);
+  if (lookedUp) return lookedUp;
   const valueMethod = VALUE_METHOD_BUILTINS.get(callee.name);
   if (valueMethod && headIsValue(callee.obj, env)) {
     const base = evaluate(callee.obj, env);
@@ -1247,6 +1323,8 @@ function hasBudget(value: Value): boolean {
       return Object.values(value.entries).some(hasBudget);
     case "arr":
       return value.items.some(hasBudget);
+    case "instance":
+      return value.fields ? Object.values(value.fields).some(hasBudget) : false;
     default:
       return false;
   }
@@ -1255,7 +1333,7 @@ function hasBudget(value: Value): boolean {
 /** An environment for a class-level or module-level expression of a file. */
 function staticEnv(env: EvalEnv, file: string, owner?: string): EvalEnv {
   const index = programIndex(env.facts);
-  return { fn: index.stubFn(file, owner), facts: env.facts, summaries: env.summaries, bindings: new Map(), depth: env.depth + 1, ...(env.instantiate ? { instantiate: env.instantiate } : {}) };
+  return { fn: index.stubFn(file, owner), facts: env.facts, summaries: env.summaries, bindings: new Map(), depth: env.depth + 1, ...(env.instantiate ? { instantiate: env.instantiate } : {}), ...(env.construct ? { construct: env.construct } : {}) };
 }
 
 /**
@@ -1285,7 +1363,7 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
     return memo(env.facts, `f:${field.cls.id}#${name}`, () => {
       if (field.field.value) {
         const fieldEnv = staticEnv(env, field.cls.file, field.cls.name);
-        const value = evaluate(field.field.value, fieldEnv);
+        const value = withCtorDefault(field.cls, field.field.value, evaluate(field.field.value, fieldEnv), fieldEnv);
         // this.client = options.fetch ?? ((input, init) => fetch(input, init)): the package's own function.
         if (value.t === "unknown" && field.field.value.k === "cond") {
           const fns = field.field.value.branches.map((branch) => evaluate(branch, fieldEnv)).filter((item): item is FnValue => item.t === "fn");
@@ -1308,6 +1386,24 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
   const method = index.methodOf(cls, name);
   if (method) return { t: "fn", fn: method.id };
   return strValue(makeStr([[{ hole: name }]], false, "literal"));
+}
+
+/**
+ * A field set from a constructor parameter that has a default (`def __init__(self, baseUrl=DEFAULT_BASE_URL):
+ * self.__baseUrl = baseUrl`): read where no `new` site binds it, the default is what an instance built without
+ * that argument holds, so it joins the value as an alternative (settle keeps it as the known one, as for
+ * `options.baseURL ?? "https://api.example.com"`).
+ */
+function withCtorDefault(cls: ClassIR, value: Expr, read: Value, env: EvalEnv): Value {
+  if (value.k !== "param" && value.k !== "var") return read;
+  const index = programIndex(env.facts);
+  const ctor = ["__init__", "constructor", "initialize", "__construct"].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
+  const param = ctor?.params.find((item) => item.name === value.name);
+  if (!param?.default) return read;
+  // A Python default is evaluated in the class body, where a bare name is a class attribute (DEFAULT_BASE_URL).
+  const attribute = param.default.k === "var" ? index.constantOf(cls, param.default.name) : undefined;
+  const fallback = attribute ? evaluate(attribute.expr, staticEnv(env, attribute.cls.file, attribute.cls.name)) : evaluate(param.default, staticEnv(env, ctor!.file, cls.name));
+  return joinValues([read, fallback]);
 }
 
 /** A static entity a name or a dotted name refers to, without evaluating any value. */
@@ -1400,9 +1496,13 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
     case "obj":
     case "param":
       return navigate(obj, [expr.name]);
+    case "arr":
+      return /^\d+$/.test(expr.name) ? navigate(obj, [expr.name]) : unknown(`member ${expr.name} of a list`);
     case "instance": {
       // X.prototype.m is the method m of X (compiled code calls OpenAI.prototype.buildRequest.call(this, ...)).
       if (expr.name === "prototype") return obj;
+      const stored = obj.fields ? own(obj.fields, expr.name) : undefined;
+      if (stored !== undefined) return stored;
       const cls = index.classById.get(obj.cls);
       return cls ? memberOf(cls, expr.name, env, expr.at) : unknown("class");
     }
@@ -1463,6 +1563,45 @@ function urlValue(expr: Extract<Expr, { k: "new" }>, env: EvalEnv): Value | unde
   return base && !isAbsent(base) ? applyBuiltin("url-join", [base, path], expr, env) : strValue(toStr(path));
 }
 
+/**
+ * The class a library defines that a call constructs, in a language whose constructor call has no `new`
+ * (Python `urllib.request.Request(url, data=d)` gives "urllib.request.Request"). Undefined for any other call.
+ */
+/**
+ * A call of a class a library defines, in a language whose constructor call has no `new` (Python
+ * `urllib.request.Request(url, data=d)`): the library object, its arguments by position ($0, $1) and keyword,
+ * as for `new Request(...)`, for a sink row's receiverCtor. Only a callee imported from a module outside
+ * the package whose last name is a class name (capitalized); never a package class (the frontend writes those
+ * as `new`) and never a function such as json.dumps.
+ */
+export function libraryClassOf(call: CallExpr, env: EvalEnv): string | undefined {
+  if (call.k !== "call" || env.facts.language !== "python") return undefined;
+  const text = dottedText(call.callee);
+  if (text === undefined) return undefined;
+  const [head, ...rest] = text.split(".");
+  const last = rest.length ? rest[rest.length - 1]! : head!;
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(last) || env.bindings.has(head!)) return undefined;
+  const index = programIndex(env.facts);
+  const imp = index.importOf(env.fn.file, head!);
+  if (!imp || index.isPackageImport(imp)) return undefined;
+  return imp.imported === "*" || imp.imported === "default" ? [imp.from, ...rest].join(".") : [imp.from, imp.imported, ...rest].join(".");
+}
+
+function libraryConstructed(call: CallExpr, env: EvalEnv): Value | undefined {
+  const type = libraryClassOf(call, env);
+  if (type === undefined) return undefined;
+  const entries = record<Value>();
+  entries.$type = strValue(litStr(type));
+  let position = 0;
+  for (const arg of call.args) {
+    if (arg.spread) return { t: "obj", entries, open: true };
+    const value = capValue(evaluate(arg.value, env), env.facts, env.fn.file);
+    if (arg.name !== undefined) entries[arg.name] = value;
+    else entries[`$${position++}`] = value;
+  }
+  return { t: "obj", entries, open: true };
+}
+
 function evalCall(expr: CallExpr, env: EvalEnv): Value {
   const helper = runtimeHelper(expr, env);
   if (helper) return helper;
@@ -1471,6 +1610,10 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
   if (expr.k === "new") {
     const url = urlValue(expr, env);
     if (url) return url;
+    // A package class whose constructor stores its arguments (self.path = path): the instance with them.
+    const ctorCls = expr.args.length > 0 && env.construct ? programIndex(env.facts).classByName(expr.type, env.fn.file) : undefined;
+    const fields = ctorCls ? env.construct!(expr, ctorCls, env) : undefined;
+    if (ctorCls && fields) return { t: "instance", cls: ctorCls.id, fields };
     // A record literal with named fields (Go &Request{Method: "GET", Path: p}): the fields are the value.
     if (expr.args.some((arg) => arg.name !== undefined && !arg.spread)) {
       const fields = record<Value>();
@@ -1490,6 +1633,8 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
   }
   const folded = builtin(expr, env);
   if (folded) return folded;
+  const libraryObject = libraryConstructed(expr, env);
+  if (libraryObject) return libraryObject;
   // An options helper this package does not define, handed a lambda that returns an object literal
   // (openai resolveResourceRequestOptions(options, (o) => ({ method: 'post' }))): the call's value is that
   // object merged with the object arguments, open because the helper may add more.

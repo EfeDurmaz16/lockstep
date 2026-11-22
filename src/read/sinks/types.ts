@@ -17,7 +17,14 @@ export type ValueSource =
   | { name: Record<string, string> }
   | { const: string }
   /** new Request(verb, url) then client.send(request); `keyword` when the constructor argument may arrive by name */
-  | { receiverCtor: number; keyword?: string };
+  | { receiverCtor: number; keyword?: string }
+  /**
+   * The verb of a request object a library builds, when the constructor need not name it (Python's
+   * urllib.request.Request): the `method` argument (position `arg` or `keyword`) when given; else the value
+   * the function the code assigned to `override` returns (`req.get_method = lambda: "DELETE"`); else
+   * `withData` when the `data` argument is given and not None, `withoutData` when it is not.
+   */
+  | { ctorVerb: { arg: number; keyword: string; override?: string; data?: { arg: number; keyword: string }; withData: string; withoutData: string } };
 
 export interface SinkRow {
   /** "ts/axios.request", "go/net-http.NewRequest", "ts/stainless.client" */

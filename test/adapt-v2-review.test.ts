@@ -134,7 +134,9 @@ describe("an SDK the reader cannot see into is never reported as missing", () =>
   // "cannot judge", exit 2, where it was exit 1. The verdict is the reader's judgment of the package.
   it("says it could not read the SDK and exits 2 instead of listing operations as missing", async () => {
     const result = await runAdapt({ ir, positionals: ["jikanpy"], fromDir: join(FIX, "jikanpy", "jikanpy"), projectRoot: tempDir("lockstep-adapt-jikan-") });
-    expect(result.runs[0]!.coverage.readable).toMatchObject({ routed: 0, verdict: "unreadable" });
+    // The reader now reads 22 of the fixture's 34 request sites (the session.get chain through utils' URL
+    // builders); that is still under the 0.8 bar, so the SDK stays unreadable and nothing is called missing.
+    expect(result.runs[0]!.coverage.readable).toMatchObject({ routed: 22, verdict: "unreadable" });
     expect(result.runs[0]!.coverage.missing).toEqual([]);
     expect(result.stdout).not.toMatch(/missing from the SDK/);
     expect(result.stdout).toMatch(/0 of 1 operations mapped by route/);

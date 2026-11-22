@@ -108,6 +108,11 @@ const MAX_CLASS_HOPS = 6;
  */
 function receiverClass(expr: Expr, fn: FnIR, index: ProgramIndex, depth = 0): { cls: ClassIR; rule: ClassRule } | undefined {
   if (depth > MAX_CLASS_HOPS) return undefined;
+  // new Request(path).perform(), and Python's Request(path=p).perform(): the class the expression builds.
+  if (expr.k === "new") {
+    const built = index.classByName(expr.type, fn.file);
+    return built ? { cls: built, rule: "local-ctor" } : undefined;
+  }
   if (expr.k === "param" || expr.k === "var") {
     if (isSelfExpr(expr, fn) || isSuperExpr(expr) || isClassSelfExpr(expr, fn)) return undefined;
     const param = fn.params.find((item) => item.name === expr.name);
@@ -207,7 +212,8 @@ function tablesOf(index: ProgramIndex): ClassTables {
   return tables;
 }
 
-const CTOR_NAMES = new Set(["constructor", "__init__", "initialize", "__construct"]);
+/** Names a class's constructor has, in every language the reader reads. */
+export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct"]);
 
 /** The class's own constructor, if it declares one. */
 function ownCtor(cls: ClassIR, index: ProgramIndex): FnIR | undefined {

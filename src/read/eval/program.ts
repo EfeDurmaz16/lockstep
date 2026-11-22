@@ -260,8 +260,22 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
       return [...found];
     }
     // A bare specifier names the package's own files only when its last two segments match a folder or
-    // a module path (a Go import path, a Python dotted module). One segment ("axios") is a library.
+    // a module path (a Go import path, a Python dotted module). One segment ("axios") is a library, except
+    // in Python, where `import resend` inside resend-python names the package's own top-level package (its
+    // __init__ at the root or under src/), never a module of that name deeper in the tree. In JavaScript one
+    // segment is an npm package and in Go it is the standard library.
     const segments = (specifier.includes("/") ? stemOf(specifier).split("/") : specifier.split(".")).filter(Boolean);
+    if (segments.length === 1 && facts.language === "python") {
+      const roots = segments[0] === facts.rootPackage ? ["__init__"] : [`${segments[0]}/__init__`, `src/${segments[0]}/__init__`];
+      for (const stem of roots) for (const file of stems.get(stem) ?? []) found.add(file);
+      return [...found];
+    }
+    // mailish.request inside the folder that is the mailish package: request.py at the root.
+    if (facts.language === "python" && facts.rootPackage !== undefined && segments[0] === facts.rootPackage && !specifier.includes("/")) {
+      const inner = segments.slice(1).join("/");
+      for (const stem of [inner, `${inner}/__init__`]) for (const file of stems.get(stem) ?? []) found.add(file);
+      if (found.size) return [...found];
+    }
     if (segments.length < 2) return [];
     const matching = (path: string): void => {
       for (const index of [stemSuffixes, dirSuffixes]) for (const file of index.get(path) ?? []) found.add(file);

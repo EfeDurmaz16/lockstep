@@ -39,9 +39,15 @@ function modulesOf(cx: { files: readonly string[]; shared: Map<string, unknown> 
   if (found) return found;
   const byDotted = new Map<string, string>();
   const bySuffix = new Map<string, string>();
+  // A folder that is itself a package (facts.ts rootPackage): its modules also go by their full names.
+  const root = cx.shared.get("python.root") as string | undefined;
   for (const rel of cx.files) {
     const dotted = dottedOf(rel);
     if (!byDotted.has(dotted) || rel.endsWith("__init__.py")) byDotted.set(dotted, rel);
+    if (root !== undefined) {
+      const full = dotted ? `${root}.${dotted}` : root;
+      if (!byDotted.has(full) || rel.endsWith("__init__.py")) byDotted.set(full, rel);
+    }
   }
   for (const [dotted, rel] of byDotted) {
     const parts = dotted.split(".");
@@ -181,7 +187,7 @@ function argsOf(plan: readonly ArgPlan[], values: readonly Expr[]): Arg[] {
   });
 }
 
-/** Request[Resp], Dict[str, Any], Optional["X"]: an index made of type names, not a value. */
+/** Request[Resp], Request[_Private], Dict[str, Any], Optional["X"]: an index made of type names, not a value. */
 function isTypeIndex(subscript: Node, cx: LowerCx): boolean {
   const value = subscript.childForFieldName("value");
   if (!value || isConstantName(cx.text(value).split(".").pop() ?? "")) return false;
@@ -191,7 +197,7 @@ function isTypeIndex(subscript: Node, cx: LowerCx): boolean {
     if (part.type === "string") return true;
     const last = cx.text(part).split(/[.[]/).filter(Boolean);
     const head = part.type === "subscript" ? last[0] : last[last.length - 1];
-    return (part.type === "identifier" || part.type === "attribute" || part.type === "subscript" || part.type === "none") && /^[A-Z]|^None$|^(str|int|float|bool|bytes|dict|list|object|Any)$/.test(head ?? "");
+    return (part.type === "identifier" || part.type === "attribute" || part.type === "subscript" || part.type === "none") && /^_*[A-Z]|^None$|^(str|int|float|bool|bytes|dict|list|object|Any)$/.test(head ?? "");
   });
 }
 
@@ -382,7 +388,20 @@ const TUPLE_TARGETS = new Set(["pattern_list", "tuple_pattern", "list_pattern", 
 
 function assignTo(target: Node, value: Expr, node: Node, cx: LowerCx, append = false): void {
   if (TUPLE_TARGETS.has(target.type)) {
-    for (const part of target.namedChildren) if (part) assignTo(part, cx.unknown(part, "unpacked"), node, cx);
+    // `url, headers, data = self._prepare(options)`: the value goes to a hidden local once, and each name reads
+    // its position of it ($unpack_<offset>.0, .1, ...). A starred part (`first, *rest = xs`) and every part after
+    // it are unknown, and so are the parts of an unpacked value the reader does not hold.
+    const parts = target.namedChildren.filter((part): part is Node => part !== null);
+    const known = value.k !== "unknown" && !append;
+    const hidden = `$unpack_${target.startIndex}`;
+    if (known) cx.assign(hidden, value, node);
+    let starred = false;
+    parts.forEach((part, position) => {
+      if (part.type === "list_splat_pattern") starred = true;
+      const at = cx.at(part);
+      const item: Expr = known && !starred ? { k: "field", obj: { k: "var", name: hidden, at }, name: String(position), at } : cx.unknown(part, "unpacked");
+      assignTo(part.type === "list_splat_pattern" ? (part.namedChildren[0] ?? part) : part, item, node, cx);
+    });
     return;
   }
   const written = targetOf(target, cx);

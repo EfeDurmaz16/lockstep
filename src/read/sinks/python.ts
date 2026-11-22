@@ -95,15 +95,15 @@ library({
   verbs: [],
 });
 
-// urllib.request.urlopen(Request(url, data, headers, origin_req_host, unverifiable, method)): the verb
-// and url are the request object's constructor arguments. A bare url string gives no verb (it is GET
-// without data and POST with it), so that call stays unread rather than guessed.
-row({ id: "py/urllib.request.urlopen", receiver: "^(urllib\\.)?request$", method: "urlopen", requiresImport: "urllib.request", verb: { receiverCtor: 5 }, url: { receiverCtor: 0 } }, {
-  verb: { keyword: "method" },
+// urllib.request.urlopen(Request(url, data, headers, origin_req_host, unverifiable, method)): the url is
+// the request object's first constructor argument and the verb is Request.get_method's: method= when given,
+// else a get_method the code assigned (`req.get_method = lambda: "DELETE"`), else POST when data is given
+// and not None and GET when it is not. A bare url string gives no request object, so that call stays unread.
+const URLLIB_VERB = { ctorVerb: { arg: 5, keyword: "method", override: "get_method", data: { arg: 1, keyword: "data" }, withData: "POST", withoutData: "GET" } } as const;
+row({ id: "py/urllib.request.urlopen", receiver: "^(urllib\\.)?request$", method: "urlopen", requiresImport: "urllib.request", verb: URLLIB_VERB, url: { receiverCtor: 0 } }, {
   url: { keyword: "url" },
 });
-row({ id: "py/urllib.request.urlopen-imported", callee: "urlopen", requiresImport: "urllib.request", verb: { receiverCtor: 5 }, url: { receiverCtor: 0 } }, {
-  verb: { keyword: "method" },
+row({ id: "py/urllib.request.urlopen-imported", callee: "urlopen", requiresImport: "urllib.request", verb: URLLIB_VERB, url: { receiverCtor: 0 } }, {
   url: { keyword: "url" },
 });
 
