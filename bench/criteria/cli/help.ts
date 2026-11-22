@@ -10,7 +10,7 @@ import { replaceInFile } from "../../core/mutation.js";
 import { synth } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { bodyFields, cliBindingFor, cliTarget, commandTree, freshHome, hasCli, kebab, opFacts, rejectsOption, runCli, stripAnsi, type CliRun } from "./support.js";
+import { BASH_COMPLETION_ENTRY, bodyFields, cliBindingFor, cliTarget, commandTree, freshHome, hasCli, kebab, opFacts, rejectsOption, runCli, stripAnsi, type CliRun } from "./support.js";
 
 /** Split a shell line on spaces, honoring single and double quotes. */
 export function shellWords(line: string): string[] {
@@ -307,10 +307,15 @@ export const hlp3 = defineCriterion({
 // v2: enum values come from the spec (bench's reading); a completion script that needs a shell
 // library this machine lacks (cobra's bash script calls bash-completion's _get_comp_words_by_ref) is
 // unknown, not "completes nothing".
+// v3: the script runs with bash-completion's entry points present. v2 left the row unknown on a
+// machine without the bash-completion package (macOS), though the package is the script's documented
+// prerequisite and not the CLI's fault. Where the shell has no _get_comp_words_by_ref,
+// __ltrim_colon_completions or _filedir, bench defines them with the package's meaning
+// (support.ts BASH_COMPLETION_ENTRY) before sourcing the script. Another missing command is still unknown.
 export const hlp5 = defineCriterion({
   id: "cli/HLP-5",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -346,9 +351,11 @@ export const hlp5 = defineCriterion({
     if (!fn) return ctx.unknown("the bash script registers no completion function", evidence);
     const scriptFile = join(ctx.scratch, "completion.bash");
     writeFileSync(scriptFile, bashScript);
+    const entryFile = join(ctx.scratch, "bash-completion-entry.bash");
+    writeFileSync(entryFile, BASH_COMPLETION_ENTRY);
     const missingLibrary: string[] = [];
     const complete = (words: string[]): string[] => {
-      const line = `source ${JSON.stringify(scriptFile)}; COMP_WORDS=(${[target.bin, ...words].map((word) => `'${word}'`).join(" ")}); COMP_CWORD=${words.length}; COMP_LINE='${[target.bin, ...words].join(" ")}'; COMP_POINT=\${#COMP_LINE}; ${fn} ${target.bin} '${words[words.length - 1] ?? ""}'; printf '%s\\n' "\${COMPREPLY[@]}"`;
+      const line = `source ${JSON.stringify(entryFile)}; source ${JSON.stringify(scriptFile)}; COMP_WORDS=(${[target.bin, ...words].map((word) => `'${word}'`).join(" ")}); COMP_CWORD=${words.length}; COMP_LINE='${[target.bin, ...words].join(" ")}'; COMP_POINT=\${#COMP_LINE}; ${fn} ${target.bin} '${words[words.length - 1] ?? ""}'; printf '%s\\n' "\${COMPREPLY[@]}"`;
       const result = spawnSync("bash", ["--norc", "--noprofile", "-c", line], { encoding: "utf8", env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: ctx.scratch }, timeout: 20_000 });
       const missing = /(\S+): command not found/.exec(result.stderr ?? "")?.[1];
       if (missing && !missingLibrary.includes(missing)) missingLibrary.push(missing);

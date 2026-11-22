@@ -2,7 +2,8 @@
 // names the winner, an explicit invalid value fails instead of falling back, and the CLI writes no
 // file it does not own. CFG-2: product-prefixed env vars listed in `help environment`, and HTTPS_PROXY
 // honored (a second recording server plays the proxy). TEL-1: the CLI opens no connection but to the
-// API (a Node connect hook logs every socket). TEL-2: the User-Agent names the CLI, its version, the
+// API, or only telemetry it discloses and lets the user turn off (a Node connect hook logs every
+// socket; a native CLI is watched through a logging proxy). TEL-2: the User-Agent names the CLI, its version, the
 // runtime and a detected coding agent.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -12,7 +13,7 @@ import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, netHook, productNames, rejectsOption, runCli } from "./support.js";
+import { argvFor, cliBindingFor, cliTarget, egressEnv, freshHome, hasCli, netHook, productNames, rejectsOption, runCli, runCliMany, startEgressLog } from "./support.js";
 
 const readRole = (ctx: ApplyContext) => ctx.role("get") ?? ctx.role("list");
 
@@ -177,38 +178,144 @@ export const cfg2 = defineCriterion({
   ],
 });
 
+/** How many default invocations TEL-1 makes: a CLI that sends telemetry on 1 invocation in 100 is seen with probability 99.9%. */
+const TEL_SAMPLE_RUNS = 700;
+/**
+ * The most time one batch of those invocations may take. A CLI that starts slowly (a large Node
+ * bundle) gets fewer runs in the same time; the evidence says how many ran and what that can see.
+ */
+const TEL_SAMPLE_BUDGET_MS = 10_000;
+/** The chance that `runs` invocations show a telemetry sample taken on 1 invocation in 100. */
+const seenAtOnePercent = (runs: number) => `${(100 * (1 - 0.99 ** runs)).toFixed(1)}%`;
+
+// v2: runs on native CLIs too, and reads the whole rule. v1 could only see inside a Node CLI (a
+// connect hook) and called any second host a failure. Now a native CLI is watched from outside: its
+// proxy variables point at a proxy that connects nothing and writes down every host it is asked for
+// (support.ts startEgressLog, a second recording server), which needs the CLI to honor those
+// variables (seen when the bench already reaches it through one) and the recording server to record
+// CONNECT (the log checks itself; if it cannot, the row is unknown). The API's hosts are the recording server, the host of the
+// manifest's base URL and the hosts the read role's request was sent to. Telemetry is often sampled,
+// so the read runs up to TEL_SAMPLE_RUNS times (within TEL_SAMPLE_BUDGET_MS a batch), not once, on
+// every subject. A second host is then judged by
+// the rule: DO_NOT_TRACK=1 and <PRODUCT>_TELEMETRY=0 must each stop it (if not, the row fails), and
+// the first run must say so (if not, partial). What the telemetry carries is inside TLS and not read.
 export const tel1 = defineCriterion({
   id: "cli/TEL-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
+  timeoutMs: 300_000,
   subjectKinds: ["kit", "exemplar"],
-  exemplarRefs: [ref.wrangler("packages/wrangler/src/metrics/metrics-config.ts", 61, "WRANGLER_SEND_METRICS wins over all"), ref.flyctl("internal/update/update.go", 35, "no update checks in CI or non-TTY")],
+  exemplarRefs: [ref.wrangler("packages/wrangler/src/metrics/metrics-config.ts", 61, "WRANGLER_SEND_METRICS wins over all"), ref.flyctl("internal/update/update.go", 35, "no update checks in CI or non-TTY"), ref.gh("pkg/cmd/root/help_topic.go", 125, "GH_TELEMETRY and DO_NOT_TRACK")],
   applies: needsRead,
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    if (target.command !== process.execPath) return ctx.unknown("the connect hook only covers Node CLIs");
-    if (!cliBindingFor(ctx.subject, readRole(ctx)!.opKey)) return ctx.unknown("the read role has no CLI binding");
+    const role = readRole(ctx)!;
+    const binding = cliBindingFor(ctx.subject, role.opKey);
+    if (!binding) return ctx.unknown("the read role has no CLI binding");
     const server = await ctx.server();
-    const hook = netHook(ctx.scratch);
-    const env = { NODE_OPTIONS: `--require ${hook.path}` };
-    const runs = [["--help"], ["--version"], ["help", "--all", "--json"], ["completion", "bash"], ["auth", "status"]];
-    for (const argv of runs) await runCli(ctx, argv, { env });
-    await read(ctx, [], { env });
-    let hosts: Array<{ host: string; port: number }> = [];
+    const node = target.command === process.execPath;
+    const readArgv = argvFor(binding, role.args);
+    const script = { steps: [{ match: role.match, respond: [role.ok()] }] };
+    const fixed = [["--help"], ["--version"], ["help", "--all", "--json"], ["completion", "bash"], ["auth", "status"]];
+    const evidence: EvidenceRef[] = [];
+    const egress = node ? undefined : await startEgressLog();
     try {
-      hosts = readFileSync(hook.log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { host: string; port: number });
-    } catch {
-      hosts = [];
+      // The API's own hosts.
+      const apiNames = new Set<string>(["127.0.0.1", "localhost", "::1"]);
+      try {
+        const declared = ctx.subject.manifest?.api.baseUrl;
+        if (declared) apiNames.add(new URL(declared).hostname.toLowerCase());
+      } catch {
+        /* no readable base URL */
+      }
+      const hostName = (entry: string) => entry.replace(/:\d+$/, "");
+      let phase = 0;
+      /** The hosts one batch of runs reached that are not the API: fixed commands once, the read `reads` times. */
+      const watch = async (extra: Record<string, string>, reads: number, stopEarly: boolean): Promise<{ foreign: string[]; connections: number; runs: number }> => {
+        phase += 1;
+        const foreign = new Set<string>();
+        let connections = 0;
+        if (node) {
+          const hook = netHook(ctx.scratch, `tel1-${phase}`);
+          const env = { ...extra, NODE_OPTIONS: `--require ${hook.path}` };
+          const read = () => {
+            let entries: Array<{ host: string; port: number }> = [];
+            try {
+              entries = readFileSync(hook.log, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { host: string; port: number });
+            } catch {
+              entries = [];
+            }
+            connections = entries.length;
+            for (const entry of entries) if (!(["127.0.0.1", "localhost", "::1"].includes(entry.host) && Number(entry.port) === server.port)) foreign.add(`${entry.host}:${entry.port}`);
+            return foreign.size > 0;
+          };
+          for (const argv of fixed) await runCli(ctx, argv, { env });
+          await runCli(ctx, readArgv, { env, script });
+          const until = performance.now() + TEL_SAMPLE_BUDGET_MS;
+          const many = await runCliMany(ctx, readArgv, reads, { env, script, stopWhen: () => performance.now() > until || (stopEarly && read()) });
+          read();
+          return { foreign: [...foreign], connections, runs: many.runs + 1 };
+        }
+        egress!.clear();
+        const env = { ...extra, ...egressEnv(target, egress!) };
+        const note = (proxied: readonly string[]) => {
+          connections += proxied.length;
+          for (const host of proxied) if (!apiNames.has(hostName(host))) foreign.add(host);
+        };
+        const outside = () => {
+          for (const entry of egress!.hosts()) if (!apiNames.has(hostName(entry))) foreign.add(entry);
+          return foreign.size > 0;
+        };
+        for (const argv of fixed) note((await runCli(ctx, argv, { env })).proxiedHosts);
+        note((await runCli(ctx, readArgv, { env, script })).proxiedHosts);
+        const until = performance.now() + TEL_SAMPLE_BUDGET_MS;
+        const many = await runCliMany(ctx, readArgv, reads, { env, script, stopWhen: () => performance.now() > until || (stopEarly && outside()) });
+        note(many.proxiedHosts);
+        // A sender the CLI leaves behind (a detached child) may still be on its way.
+        for (let waited = 0; waited < 3_000 && !(stopEarly && outside()); waited += 250) await new Promise((resolvePromise) => setTimeout(resolvePromise, 250));
+        outside();
+        connections += egress!.hosts().length;
+        return { foreign: [...foreign].sort(), connections, runs: many.runs + 1 };
+      };
+
+      if (egress && !egress.seesConnect) return ctx.unknown("the recording server does not record a CONNECT request, so the https hosts a native CLI asks a proxy for cannot be seen");
+      if (!node) {
+        // A native CLI is seen only through the proxy variables: it must be shown to honor them.
+        const probe = await runCli(ctx, readArgv, { script });
+        if (!probe.wire.length) return ctx.unknown("the read sends no request, so nothing can be said about where the CLI connects");
+        if (!probe.proxiedHosts.length) return ctx.unknown("a native CLI's connections are seen only through the proxy variables, and bench does not reach this one through a proxy variable, so it is not known to honor them");
+        // The hosts the read role's own request went to are the API (a stand-in host the bench gave the CLI).
+        for (const host of probe.proxiedHosts) apiNames.add(hostName(host));
+      }
+      const base = await watch({}, TEL_SAMPLE_RUNS, true);
+      evidence.push({ kind: "wire", summary: `default settings: ${fixed.length} informational commands and ${base.runs} reads (${node ? "a connect hook inside Node" : "proxy variables pointed at a logging proxy"}); ${base.connections} connections seen; to anything but the API: ${base.foreign.join(", ") || "none"}${base.foreign.length ? "" : `; ${base.runs} reads show a 1-in-100 telemetry sample with probability ${seenAtOnePercent(base.runs)} (at most ${TEL_SAMPLE_RUNS} reads in ${TEL_SAMPLE_BUDGET_MS / 1000} s)`}` });
+      if (base.connections === 0) return ctx.unknown("no connection was seen at all, not even the API call", evidence);
+      if (!base.foreign.length) return ctx.pass(`help, version, completion, auth status and ${base.runs} calls open no connection but the API's`, evidence);
+
+      // A second host: the rule allows telemetry or an update check that is disclosed and can be turned off.
+      const where = base.foreign.join(", ");
+      const optOuts: Array<{ name: string; env: Record<string, string> }> = [{ name: "DO_NOT_TRACK=1", env: { DO_NOT_TRACK: "1" } }];
+      const own = [...new Set([target.bin, ...productNames(ctx.subject)].map((name) => `${name.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_TELEMETRY`))];
+      optOuts.push({ name: `${own.join(" and ")}=0`, env: Object.fromEntries(own.map((name) => [name, "0"])) });
+      const ignored: string[] = [];
+      for (const optOut of optOuts) {
+        const again = await watch(optOut.env, TEL_SAMPLE_RUNS, true);
+        evidence.push({ kind: "wire", summary: `${optOut.name}: ${again.runs} reads; to anything but the API: ${again.foreign.join(", ") || `none (a 1-in-100 sample would show with probability ${seenAtOnePercent(again.runs)})`}` });
+        if (again.foreign.length) ignored.push(optOut.name);
+      }
+      if (ignored.length) return ctx.fail(`the CLI connects to ${where}, not only the API, and ${ignored.join(" and ")} ${ignored.length > 1 ? "do" : "does"} not stop it`, evidence);
+      const firstRun = await runCli(ctx, readArgv, { script, home: freshHome(ctx), ...(egress ? { env: egressEnv(target, egress) } : {}) });
+      const disclosed = /telemetry|usage (data|statistics|information)|analytics|anonymous(ly)? (usage|data|statistics)|crash reports?/i.test(`${firstRun.stdout}\n${firstRun.stderr}`);
+      evidence.push({ kind: "text", summary: `first run in a fresh HOME: ${disclosed ? "names the telemetry" : "prints nothing about telemetry"} (stderr ${JSON.stringify(firstRun.stderr.trim().slice(0, 120))})` });
+      if (!disclosed) return ctx.partial(`the CLI also connects to ${where} (telemetry or an update check); ${optOuts.map((optOut) => optOut.name).join(" and ")} each stop it, but nothing on the first run discloses it`, evidence);
+      return ctx.pass(`the CLI also connects to ${where}, discloses it on the first run, and ${optOuts.map((optOut) => optOut.name).join(" and ")} each stop it`, evidence);
+    } finally {
+      await egress?.close();
     }
-    const foreign = hosts.filter((entry) => !(["127.0.0.1", "localhost", "::1"].includes(entry.host) && Number(entry.port) === server.port));
-    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `${hosts.length} outbound connections over ${runs.length + 1} runs; to anything but the API: ${foreign.map((entry) => `${entry.host}:${entry.port}`).join(", ") || "none"}` }];
-    if (hosts.length === 0) return ctx.unknown("the connect hook saw no connection at all, not even the API call", evidence);
-    if (foreign.length) return ctx.fail(`the CLI connects to ${foreign.map((entry) => `${entry.host}:${entry.port}`).join(", ")}, not only the API`, evidence);
-    return ctx.pass("help, version, completion, auth status and a call open no connection but the API's", evidence);
   },
   redFixtures: [
     {

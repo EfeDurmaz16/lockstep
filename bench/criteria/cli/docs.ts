@@ -16,7 +16,7 @@ import { requestHeader } from "../../core/wire.js";
 import { opsScript } from "../go-sdk/support.js";
 import { shellWords } from "./help.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliReadme, cliRoots, cliSnapshots, cliTarget, freshHome, hasCli, rejectsOption, repoScopeGap, roleSteps, runCli, TEST_FILE, treeFiles } from "./support.js";
+import { argvFor, CI_FILE, cliBindingFor, cliReadme, cliRoots, cliSnapshots, cliTarget, egressEnv, freshHome, hasCli, rejectsOption, repoScopeGap, roleSteps, runCli, startEgressLog, TEST_FILE, treeFiles, usageRefusal } from "./support.js";
 
 function rows(subject: { manifest?: { operations: Array<{ key: string; cli?: { argv: string[] } }> } }) {
   return (subject.manifest?.operations ?? []).flatMap((row) => (row.cli ? [{ key: row.key, argv: row.cli.argv }] : []));
@@ -64,10 +64,14 @@ function runsCommand(text: string, argv: readonly string[]): boolean {
 // count; argv arrays may carry spaces; the modes and assertions the rule names (TTY, --json, an agent
 // env, a non-interactive run, stderr, exit codes) are each a part. On a published artifact that carries
 // no test and no CI file the row is unknown (repo scope), as in the mcp and py-sdk areas.
+// v3: test files under a test folder are read at any depth. v2 read only the files directly in tests/,
+// acceptance/ and the like, so a suite that groups its files one folder down (gh:
+// acceptance/testdata/<group>/*.txtar, the testscript files that run the commands) was never opened and
+// every command counted as untested.
 export const tst1 = defineCriterion({
   id: "cli/TST-1",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -186,10 +190,16 @@ function shellBlocks(text: string): string[] {
 // gh release archive's missing README "no CLI command to run". The recording server answers the
 // subject's roles too (an exemplar has no kit model to answer every operation from), and the install
 // step counts go install, a package manager or a release download as well as npm and brew.
+// v3: two readings fixed. A "$ " prompt is dropped after the line is trimmed (v2 dropped it before, so
+// a prompt line in an indented fence was never seen as a CLI line). And a line that fails only because
+// of where the bench runs the CLI is "not run here", not "does not run": on an exemplar every outside
+// host is closed and the API host is a stand-in, so a line that fails while asking for an outside host
+// (seen on a logging proxy) or with a message that names the stand-in host says nothing about the
+// README. Such lines count neither as run nor as failing; the note says how many.
 export const doc1 = defineCriterion({
   id: "cli/DOC-1",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -208,31 +218,54 @@ export const doc1 = defineCriterion({
       return ctx.fail("there is no README");
     }
     const readme = found.text;
-    const lines = shellBlocks(readme).map((line) => line.replace(/^\$\s+/, "").trim()).filter((line) => line.startsWith(`${target.bin} `));
+    const lines = shellBlocks(readme).map((line) => line.trim().replace(/^\$\s+/, "").trim()).filter((line) => line.startsWith(`${target.bin} `));
     const evidence: EvidenceRef[] = [{ kind: "file", summary: `${lines.length} CLI lines in ${found.file} shell blocks` }];
     if (lines.length === 0) return ctx.fail(`${found.file} has no CLI command to run`, evidence);
     const steps = [...opsScript(ctx.subject), ...roleSteps(ctx)];
     const failing: string[] = [];
+    const blocked: string[] = [];
     let read = false;
     let write = false;
-    for (const line of lines) {
-      const [command, pipe] = line.split(/\s+\|\s+/);
-      const words = shellWords(command!).slice(1);
-      const run = await runCli(ctx, words, { script: { steps, fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } }, home: freshHome(ctx) });
-      if (run.exit !== 0) failing.push(`${line} (exit ${run.exit})`);
-      const method = run.wire[0]?.request.method;
-      if (method === "GET") read = true;
-      if (method && method !== "GET") write = true;
-      void pipe;
+    // An exemplar runs with every outside host closed: a logging proxy shows which lines asked for one.
+    const egress = target.noEgress ? await startEgressLog() : undefined;
+    const standIns = Object.values(target.env).filter((value) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(value));
+    try {
+      for (const line of lines) {
+        const [command, pipe] = line.split(/\s+\|\s+/);
+        const words = shellWords(command!).slice(1);
+        egress?.clear();
+        // DO_NOT_TRACK keeps a telemetry sender from being read as the line's own request for an outside host.
+        const run = await runCli(ctx, words, { script: { steps, fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } }, home: freshHome(ctx), ...(egress ? { env: { ...egressEnv(target, egress), DO_NOT_TRACK: "1" } } : {}) });
+        if (run.exit !== 0) {
+          const outside = egress?.hosts() ?? [];
+          const standIn = standIns.find((value) => run.stderr.includes(value));
+          // A line the CLI refuses as a usage error is a stale doc wherever it runs.
+          if (usageRefusal(run)) failing.push(`${line} (exit ${run.exit})`);
+          else if (egress && !egress.seesConnect) blocked.push(`${line} (exit ${run.exit}; outside hosts are closed here and the bench cannot see whether the line asked for one)`);
+          else if (outside.length) blocked.push(`${line} (asks for ${outside[0]}, which the bench does not let it reach)`);
+          else if (standIn) blocked.push(`${line} (refuses the bench's stand-in host ${standIn})`);
+          else failing.push(`${line} (exit ${run.exit})`);
+        }
+        const method = run.wire[0]?.request.method;
+        if (method === "GET") read = true;
+        if (method && method !== "GET") write = true;
+        void pipe;
+      }
+    } finally {
+      await egress?.close();
     }
+    const ran = lines.length - blocked.length;
     const jq = lines.some((line) => /--json\b.*\|\s*jq\b/.test(line));
     const install = /npm (i|install)|npx |pnpm (add|dlx)|brew install|curl .*install|go install|(winget|scoop|choco|apt|apt-get|dnf|yum) install|releases\/(latest|download)/i.test(readme);
     const auth = /auth login|_API_KEY|_TOKEN/.test(readme);
-    evidence.push({ kind: "text", summary: `${lines.length - failing.length} of ${lines.length} lines run; read ${read}, write ${write}, --json | jq ${jq}, install ${install}, auth ${auth}` });
-    if (failing.length > lines.length / 2) return ctx.fail(`${failing.length} of ${lines.length} README CLI lines do not run: ${failing.slice(0, 2).join(", ")}`, evidence);
+    evidence.push({ kind: "text", summary: `${ran - failing.length} of ${ran} lines run; read ${read}, write ${write}, --json | jq ${jq}, install ${install}, auth ${auth}` });
+    if (blocked.length) evidence.push({ kind: "text", summary: `${blocked.length} lines not run here: ${blocked.slice(0, 3).join("; ")}` });
+    if (failing.length > ran / 2) return ctx.fail(`${failing.length} of ${ran} README CLI lines do not run: ${failing.slice(0, 2).join(", ")}`, evidence);
     const missing = [!read && "read", !write && "write", !jq && "--json | jq line", !install && "install step", !auth && "auth step"].filter(Boolean);
     const problems = [...(failing.length ? [`${failing.length} lines do not run`] : []), ...(missing.length ? [`the quickstart lacks: ${missing.join(", ")}`] : [])];
+    if (problems.length && blocked.length) problems.push(`${blocked.length} lines could not be run here`);
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
+    if (blocked.length) return ctx.unknown(`the README CLI quickstart covers install, auth, a read, a write and --json | jq, but ${blocked.length} of its ${lines.length} lines could not be run here`, evidence);
     return ctx.pass("the README CLI quickstart covers install, auth, a read, a write and --json | jq, and every line runs", evidence);
   },
   redFixtures: [
@@ -384,15 +417,64 @@ function nativeExecutable(path: string): string | undefined {
   return undefined;
 }
 
+/** What a CLI's source tree says about how it is released and tested, for a CLI that ships as a native binary. */
+function releaseFacts(ctx: RunContext, bin: string): { evidence: string; problems: string[] } {
+  const root = ctx.subject.root;
+  const tree = treeFiles(ctx);
+  const read = (file: string) => {
+    try {
+      return readFileSync(join(root, file), "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const ci = tree.filter((file) => CI_FILE.test(file));
+  // The release configuration: a goreleaser file, a workflow named for releasing, or one that runs a release tool.
+  const releaseFiles = ci.filter((file) => /goreleaser/i.test(file) || /release|deploy|publish/i.test(file.split("/").pop()!) || /upload-release-asset|gh release (create|upload)|action-gh-release|goreleaser(-action| release)|cargo dist/i.test(read(file)));
+  const release = releaseFiles.map(read).join("\n");
+  const workflows = ci.filter((file) => !/goreleaser/i.test(file)).map(read).join("\n");
+  const os = { macOS: /\b(darwin|macos)\b/i, Linux: /\blinux\b/i, Windows: /\bwindows\b/i };
+  const missingBuilds = Object.entries(os).filter(([, pattern]) => !pattern.test(release)).map(([name]) => name);
+  const signed = /\b(codesign|signtool|cosign|gpg|minisign|notarize|attest(ation)?s?|sign)\b/i.test(release);
+  // goreleaser writes a checksums file unless the config turns it off.
+  const checksums = /checksums?|sha256sum|shasum/i.test(release) || (releaseFiles.some((file) => /goreleaser/i.test(file)) && !/checksum:\s*\n\s*disable:\s*true/.test(release));
+  const quoted = bin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const installDocs = tree.filter((file) => /(^|\/)readme(\.(md|markdown|txt))?$/i.test(file) || /(^|\/)docs\/[^/]*install[^/]*\.md$/i.test(file)).filter((file) => file.split("/").length <= 3);
+  const brewDoc = installDocs.find((file) => new RegExp(`brew install (\\S+/)*${quoted}\\b`).test(read(file)));
+  const brew = /\bbrews:|homebrew_casks:|homebrew-tap|brew tap|bump-homebrew-formula/i.test(`${release}\n${workflows}`) || tree.some((file) => /(^|\/)Formula\/[^/]+\.rb$/.test(file)) || Boolean(brewDoc);
+  const matrix = workflows.split("\n").filter((line) => /runs-on|\bos:/.test(line)).join("\n");
+  const missingCi = [["Linux", /ubuntu|linux/i], ["macOS", /macos/i], ["Windows", /windows/i]].filter(([, pattern]) => !(pattern as RegExp).test(matrix)).map(([name]) => name as string);
+  const problems: string[] = [];
+  if (!releaseFiles.length) problems.push("no release configuration in the source tree");
+  else {
+    if (missingBuilds.length) problems.push(`the release builds no binary for ${missingBuilds.join(", ")}`);
+    if (!signed) problems.push("release artifacts are not signed");
+    if (!checksums) problems.push("the release writes no checksums");
+  }
+  if (!brew) problems.push("no Homebrew formula");
+  if (missingCi.length) problems.push(`CI does not run on ${missingCi.join(", ")}`);
+  return {
+    evidence: `release config ${releaseFiles.slice(0, 3).join(", ") || "none"}: builds for ${Object.keys(os).filter((name) => !missingBuilds.includes(name)).join(", ") || "none"}; signing ${signed}; checksums ${checksums}; Homebrew ${brew}${brewDoc ? ` (${brewDoc} says brew install ${bin})` : ""}; CI runs on ${["Linux", "macOS", "Windows"].filter((name) => !missingCi.includes(name)).join(", ") || "none"}`,
+    problems,
+  };
+}
+
 // v2: runs on exemplars too. The npm package is the nearest package.json from the CLI entry up to the
 // subject root (an npm exemplar unpacks under package/), and its bin paths are read from that folder.
 // A subject with no package.json whose CLI is a native executable (a release archive) is judged as the
 // single-file binary it is: the binary part and startup are read; checksums, a Homebrew formula and the
 // CI matrix are facts of the release, not of this one artifact, so the row is then unknown.
+// v3: a native CLI whose source tree is in the subject (a composite exemplar: the lock pins the repo
+// next to the release archive) has those facts read from it: the release configuration (a goreleaser
+// file or a release workflow) builds for macOS, Linux and Windows, signs and writes checksums; a
+// Homebrew formula (a goreleaser brews section, a Formula file, a tap in CI, or install docs that say
+// brew install <bin>); and a CI matrix on the three OSes. v2 answered unknown there without looking.
+// Only an artifact with no source tree (no CI file and no test) is still unknown. An npm package is
+// not asked of a native CLI: the rule's point is an install path that needs no toolchain.
 export const ver3 = defineCriterion({
   id: "cli/VER-3",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -415,7 +497,11 @@ export const ver3 = defineCriterion({
       const evidence: EvidenceRef[] = [{ kind: "file", summary: `${target.bin} is a ${kind} single-file binary; --version exit ${runs[0]!.exit}, fastest of 3 runs ${Math.round(fastest)} ms` }];
       if (runs[0]!.exit !== 0) return ctx.fail(`the binary's --version exits ${runs[0]!.exit}`, evidence);
       if (fastest > 200) return ctx.partial(`${target.bin} is a ${kind} single-file binary, but it starts in ${Math.round(fastest)} ms (over 200 ms)`, evidence);
-      return ctx.unknown(`${target.bin} is a ${kind} single-file binary that starts in ${Math.round(fastest)} ms; signed checksums, a Homebrew formula and CI on three OSes are facts of the release, which this one artifact does not carry`, evidence);
+      if (repoScopeGap(ctx, "the release")) return ctx.unknown(`${target.bin} is a ${kind} single-file binary that starts in ${Math.round(fastest)} ms; signed checksums, a Homebrew formula and CI on three OSes are facts of the release, which this one artifact does not carry`, evidence);
+      const facts = releaseFacts(ctx, target.bin);
+      evidence.push({ kind: "file", summary: facts.evidence });
+      if (facts.problems.length) return ctx.partial(`${target.bin} is a ${kind} single-file binary that starts in ${Math.round(fastest)} ms, but ${facts.problems.join("; ")}`, evidence);
+      return ctx.pass(`${target.bin} ships as a single-file binary for macOS, Linux and Windows, signed and with checksums, with a Homebrew formula and CI on the three OSes; it starts in ${Math.round(fastest)} ms`, evidence);
     }
     const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { bin?: string | Record<string, string>; engines?: { node?: string } };
     const bins = typeof pkg.bin === "string" ? { [target.bin]: pkg.bin } : (pkg.bin ?? {});
