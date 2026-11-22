@@ -2,7 +2,7 @@
   "spec": "pagerduty",
   "counts": {
     "allof-merged-object": 3,
-    "array-ref-followed": 608,
+    "array-ref-followed": 607,
     "deep-ref-renamed": 1,
     "diagnostic-added": 87,
     "diagnostic-moved": 4,
@@ -13,7 +13,7 @@
   },
   "normalized": {
     "inlinedV1": 738,
-    "inlinedGraph": 0,
+    "inlinedGraph": 68,
     "collapsedV1": 9,
     "collapsedGraph": 0
   },

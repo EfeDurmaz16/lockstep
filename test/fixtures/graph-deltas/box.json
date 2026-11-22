@@ -7,11 +7,11 @@
     "diagnostic-now-carried": 78,
     "diagnostic-refused-operation": 1,
     "diagnostic-reworded": 14,
-    "sibling-ref-now-ref": 49
+    "sibling-ref-now-ref": 39
   },
   "normalized": {
     "inlinedV1": 17,
-    "inlinedGraph": 0,
+    "inlinedGraph": 55,
     "collapsedV1": 2325,
     "collapsedGraph": 0
   },

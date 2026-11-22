@@ -1,11 +1,9 @@
 {
   "spec": "test/fixtures/python-floor.yaml",
-  "counts": {
-    "cycle-cut-moved": 3
-  },
+  "counts": {},
   "normalized": {
     "inlinedV1": 3,
-    "inlinedGraph": 2,
+    "inlinedGraph": 3,
     "collapsedV1": 0,
     "collapsedGraph": 0
   },
