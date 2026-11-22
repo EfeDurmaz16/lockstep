@@ -45,6 +45,13 @@ describe("buildWitness", () => {
     }
   });
 
+  it("calls a URL whose whole host is a hole path-like: the server comes from options (PagerDuty/pdjs events.ts:76)", () => {
+    const dir = resolve("test/fixtures/read/core/witness-host");
+    const hits = buildWitness(listSourceFiles(dir).files).pathLike().map((hit) => hit.text);
+    expect(hits).toEqual(expect.arrayContaining(["https://{server}/v2/enqueue", "https://{server}/v2/change/enqueue"]));
+    expect(hits).not.toContain("https://{cdn}.cdn.example.com/assets/logo");
+  });
+
   it("collects GraphQL and dynamic-dispatch signals in the same pass", () => {
     const signals = scanSources(files).signals;
     expect(signals).toEqual({ graphql: [], dynamicDispatch: [] });

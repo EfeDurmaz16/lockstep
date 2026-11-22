@@ -71,8 +71,9 @@ function shapeOf(text: string): LiteralShape {
   if (urlMatch) {
     const host = urlMatch[1] ?? "";
     path = urlMatch[2] ?? "";
-    // A URL to the API's own host is path-like; a docs page, a CDN or another service is not.
-    const apiHost = /^api[.-]|\.api\.|-api\./i.test(host);
+    // A URL to the API's own host is path-like; a docs page, a CDN or another service is not. A host that is
+    // all hole (`https://${server}/v2/enqueue`, the server from options) is the API's, whatever its value.
+    const apiHost = /^api[.-]|\.api\.|-api\./i.test(host) || /^\{[^}]*\}(?::\d+)?$/.test(host);
     const statics = path ? staticSegments(path) : [];
     return { statics, pathLike: apiHost && statics.length > 0 && !isBasePath(statics) };
   }
