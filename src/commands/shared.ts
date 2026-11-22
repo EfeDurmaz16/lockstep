@@ -7,7 +7,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import type { McpMode } from "../kit/options.js";
 import { generateKit, kitFiles, writeKit, type LoadedViews } from "../kit/generate.js";
-import { inputsOf, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
+import { inputsOf, projectLoadOptions, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
 import { graphOfView, legacyApi } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
@@ -67,7 +67,7 @@ export function remoteRefOptions(): { remoteDocs: Record<string, unknown>; remot
 export function parseApiSource(
   path: string,
   text: string,
-  options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string },
+  options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string; readOwnerHints?: boolean },
 ): ApiIR {
   // Name a Postman, HAR, protobuf, HTML ... input before the parser misreads it.
   const sniff = assertReadableSpec(path, text, { contentType: sources.contentType(path) });
@@ -78,7 +78,14 @@ export function parseApiSource(
     const graphql = isGraphqlSource(path) || sniff.format === "graphql-sdl";
     return legacyApi(path, graphql
       ? { text, ...(options?.graphqlName ? { graphqlName: options.graphqlName } : {}) }
-      : { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, mode: legacyViewMode(), ...remoteRefOptions() });
+      : {
+        text,
+        overlay: options?.overlay,
+        webhookSignature: options?.webhookSignature,
+        ...(options?.readOwnerHints !== undefined ? { readOwnerHints: options.readOwnerHints } : {}),
+        mode: legacyViewMode(),
+        ...remoteRefOptions(),
+      });
   } catch (error) {
     // A fetched body of no known format: never echo it (it may be an internal page).
     if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);
@@ -372,7 +379,8 @@ export interface CommandGeneration {
  * pin and project file), all through resolveInputs. The spec is read once, by the caller.
  */
 export function commandGeneration(argv: string[], project: ProjectConfig | undefined, out: string | undefined, file: string, specText: string, extra: Partial<Invocation> = {}): CommandGeneration {
-  const parseOptions = { overlay: project?.overlay, webhookSignature: project?.webhookSignature, graphqlName: graphqlProjectName(argv, project) };
+  // The project's load options (`hints:` included), so the graph generation reads is the one its planner names.
+  const parseOptions = { ...projectLoadOptions(project), graphqlName: graphqlProjectName(argv, project) };
   const view = parseApiSource(file, specText, parseOptions);
   const invocation: Invocation = {
     cwd: process.cwd(),
