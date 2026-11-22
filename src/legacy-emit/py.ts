@@ -488,9 +488,9 @@ export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNa
     ?? "";
   const surfacePlan = kitNames.surface;
   const planFor = (_resource: Resource, op: Operation): SurfaceOperationPlan => legacyRow(kitNames, op);
-  const aliasOf = (op: Operation): string => legacyMember(kitNames, op, "python").method;
-  const methodOf = (op: Operation): string => legacyRawId(kitNames, op, "python");
-  const rawPagerOf = (op: Operation) => {
+  const pyAliasOf = (op: Operation): string => legacyMember(kitNames, op, "python").method;
+  const pyRawIdOf = (op: Operation): string => legacyRawId(kitNames, op, "python");
+  const pyRawPagersOf = (op: Operation) => {
     const found = legacyRawPager(kitNames, op, "python");
     if (!found) throw new Error(`surface plan has no pager for ${op.method.toUpperCase()} ${op.path}`);
     return found;
@@ -601,7 +601,7 @@ export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNa
   for (const resource of api.resources) {
     for (const op of resource.operations) {
       if (!op.stream) continue;
-      const base = methodOf(op);
+      const base = pyRawIdOf(op);
       pyStreamIds.set(op, {
         stream: uniqueIdent(`${base}_stream`, streamUsed),
         iterate: uniqueIdent(`${base}_iter`, streamUsed),
@@ -660,8 +660,8 @@ export function generatePySdk(api: ApiIR, buggyEmail: boolean | undefined, kitNa
   ];
 
   const emitOp = (_resource: Resource, op: Operation, asyncMode: boolean): string => {
-    const id = methodOf(op);
-    const opAlias = aliasOf(op);
+    const id = pyRawIdOf(op);
+    const opAlias = pyAliasOf(op);
     const pathNames = pathNamesFor(op);
     const args = rawArgs(op, opAlias, pathNames);
     const path = wirePath(op, pathNames);
@@ -698,7 +698,7 @@ ${qualifiesForValidation(op) ? `        if self._client._validate:
   };
 
   const emitPager = (_resource: Resource, op: Operation, asyncMode: boolean): string => {
-    const alias = aliasOf(op);
+    const alias = pyAliasOf(op);
     const text = pyListAllFn(
       op,
       api,
@@ -711,7 +711,7 @@ ${qualifiesForValidation(op) ? `        if self._client._validate:
       pyHoist(op, alias, "Response"),
     ).replaceAll("self.base_url", "self._client.base_url");
     // The raw pagers are plumbing for the resource pagers, not planned surface: private on client.raw.
-    const { primary, deprecated } = rawPagerOf(op);
+    const { primary, deprecated } = pyRawPagersOf(op);
     let out = text;
     for (const name of [primary, deprecated]) {
       out = out.replace(new RegExp(`(def |self\\.)${name}\\(`, "g"), `$1_${name}(`);
@@ -720,7 +720,7 @@ ${qualifiesForValidation(op) ? `        if self._client._validate:
   };
 
   const emitStreamHelpers = (_resource: Resource, op: Operation, asyncMode: boolean): string => {
-    const alias = aliasOf(op);
+    const alias = pyAliasOf(op);
     const pathNames = pathNamesFor(op);
     const args = rawArgs(op, alias, pathNames);
     const callNames = rawNames(op, pathNames);
@@ -764,7 +764,7 @@ ${qualifiesForValidation(op) ? `        if self._client._validate:
     const itemSchema = schema.kind === "array" ? resolveSchema(schema.items, api.schemas) : schema;
     if (itemSchema.kind !== "object") return [];
     const planned = planFor(resource, op);
-    const alias = aliasOf(op);
+    const alias = pyAliasOf(op);
     const base = planned.semantic.py.resourceClass.replace(/Resource$/, "");
     const model = uniqueIdent(`${base}${pascalTypeName(alias)}ResponseModel`, modelNames);
     responseModels.set(opKey(resource, op), {
@@ -1095,7 +1095,7 @@ ${members.join("\n\n")}`);
     const clientType = asyncMode ? asyncClassName : className;
     const members = rows.map(({ resource, op }) => {
       const planned = planFor(resource, op);
-      const alias = aliasOf(op);
+      const alias = pyAliasOf(op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
       const rawReturn = pyReturnType(op, alias);
@@ -1135,14 +1135,14 @@ ${doc}${body}`;
     const lists = rows.filter(({ op }) => legacyPageable(kitNames, op));
     const single = lists.length === 1;
     for (const list of lists) {
-      const alias = aliasOf(list.op);
+      const alias = pyAliasOf(list.op);
       const primary = legacyPager(kitNames, list.op, "python");
       if (!primary) throw new Error(`surface plan has no namespace pager for ${list.op.method.toUpperCase()} ${list.op.path}`);
       if (!asyncMode) {
         const entry = pyEmitted.get(list.op);
         if (entry) pyEmitted.set(list.op, { ...entry, pager: [...pyChainOf(ns), primary] });
       }
-      const rawPrimary = rawPagerOf(list.op).primary;
+      const rawPrimary = pyRawPagersOf(list.op).primary;
       const bodyObject = list.op.pagination?.location === "body" ? asObject(list.op.body ?? { kind: "any" }, api.schemas) : undefined;
       const bodyType = list.op.body ? pyWireBodyType(list.op, alias) : "dict[str, object]";
       const queryType = list.op.queryParams.length ? pyWireQueryType(list.op, alias) : undefined;
@@ -1183,7 +1183,7 @@ ${pagerExample}
 ${pagerDoc}
         return self._client.raw._${rawPrimary}(${callNames})`);
       if (single) {
-        const rawDeprecated = rawPagerOf(list.op).deprecated;
+        const rawDeprecated = pyRawPagersOf(list.op).deprecated;
         members.push(`    ${asyncMode ? "async " : ""}def ${PAGER_DEPRECATED.py}(self, ${args}) -> list[${item}]:
         """Collect every item from the generated paginator."""
         return ${asyncMode ? "await " : ""}self._client.raw._${rawDeprecated}(${callNames})`);
@@ -1193,7 +1193,7 @@ ${pagerDoc}
     if (streams.length === 1 && streams[0]) {
       const streamRow = streams[0];
       const helper = pyStreamIds.get(streamRow.op)!;
-      const streamAlias = aliasOf(streamRow.op);
+      const streamAlias = pyAliasOf(streamRow.op);
       const contract = pySemanticContract(streamRow.resource, streamRow.op, streamAlias);
       const setup = contract.setup.length ? `${contract.setup.join("\n")}\n` : "";
       members.push(`    def stream(${contract.args.join(", ")}) -> ${asyncMode ? "_AsyncSseStream" : "_SseStream"}:
@@ -1229,7 +1229,7 @@ ${members.join("\n\n")}`);
     const cls = asyncMode ? firstPlan.semantic.py.asyncResourceClass : firstPlan.semantic.py.resourceClass;
     const wrapperClass = `_WithRaw${cls}`;
     const members = rows.map(({ resource, op }) => {
-      const alias = aliasOf(op);
+      const alias = pyAliasOf(op);
       const planned = planFor(resource, op);
       const contract = pySemanticContract(resource, op, alias);
       const model = responseModels.get(opKey(resource, op));
@@ -1265,7 +1265,7 @@ ${members.join("\n\n")}`);
     const apiClass = asyncMode ? "_AsyncWithRawRawAPI" : "_WithRawRawAPI";
     const wrappedType = asyncMode ? "AsyncRawAPI" : "RawAPI";
     const members = api.resources.flatMap((resource) => resource.operations.map((op) => {
-      const alias = aliasOf(op);
+      const alias = pyAliasOf(op);
       const raw = planFor(resource, op).raw.py;
       const pathNames = pathNamesFor(op);
       const args = rawArgs(op, alias, pathNames);
@@ -1318,7 +1318,7 @@ ${aliases.join("\n")}`;
   const resourceAttributes = (asyncMode: boolean) => pyGroups.map(([ns, rows]) => {
     const planned = planFor(rows[0]!.resource, rows[0]!.op);
     const cls = asyncMode ? planned.semantic.py.asyncResourceClass : planned.semantic.py.resourceClass;
-    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${aliasOf(op)}=self.raw.${planFor(resource, op).raw.py}`);
+    const compatibility = rows.map(({ resource, op }) => `        # semantic compatibility: ${pyAliasOf(op)}=self.raw.${planFor(resource, op).raw.py}`);
     return `        self.${pyIdent(ns)}: ${cls} = ${cls}(self)\n${compatibility.join("\n")}`;
   }).concat(pyHolderNamespaces.map((holder) => {
     const cls = asyncMode ? holder.py.asyncResourceClass : holder.py.resourceClass;

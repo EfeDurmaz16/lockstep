@@ -631,13 +631,13 @@ export function legacyPager(names: LegacyNames, op: Operation, target: TargetId)
 export function legacyChain(surface: SurfacePlan, ns: string, target: MemberTarget): string[] {
   const rows = surface.namespaces;
   if (!rows?.length) return [ns];
-  const side = (row: SurfaceNamespacePlan): { resource: string; accessor: string } => (target === "ts" ? row.ts : row.py);
-  const node = rows.find((row) => side(row).resource === ns);
+  const namespaceSide = (row: SurfaceNamespacePlan): { resource: string; accessor: string } => (target === "ts" ? row.ts : row.py);
+  const node = rows.find((row) => namespaceSide(row).resource === ns);
   if (!node) return [ns];
   const byPath = new Map(rows.map((row) => [row.path.join("\0"), row] as const));
   return node.path.map((_segment, at) => {
     const row = byPath.get(node.path.slice(0, at + 1).join("\0"));
     if (!row) return ns;
-    return at === 0 ? side(row).resource : side(row).accessor;
+    return at === 0 ? namespaceSide(row).resource : namespaceSide(row).accessor;
   });
 }

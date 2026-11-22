@@ -115,8 +115,8 @@ function flagLine(option: CliCommand["options"][number]): string {
 export function emitCliReference(model: CliModel, quickstart?: string): string {
   const bin = model.bin;
   // The golden path's first operation (design-pr3 4.14), else the first list that takes no path argument.
-  const first = (quickstart ? model.commands.find((command) => command.key === quickstart) : undefined)
-    ?? model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
+  const quickstartRow = quickstart ? model.commands.find((command) => command.key === quickstart) : undefined;
+  const first = quickstartRow ?? model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
   const get = model.commands.find((command) => command.kind === "get" && command.options.some((option) => option.positional));
   const write = model.commands.find((command) => command.body?.fields && command.method === "POST");
   const lines: string[] = [
