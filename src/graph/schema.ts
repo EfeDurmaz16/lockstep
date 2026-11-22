@@ -1,10 +1,9 @@
 import type { OperationKey } from "../match/key.js";
-import { isConstraintOnlySchema } from "../omissions.js";
 import type { NodeCursor } from "../source/cursor.js";
 import { cursorAt } from "../source/cursor.js";
 import type { Dialect, SourceDocument } from "../source/document.js";
 import { isRecord, type JsonObject, type JsonValue } from "../source/json.js";
-import { keywordRule, type KeywordContext } from "../source/keywords.js";
+import { isConstraintOnlySchema, keywordRule, type KeywordContext } from "../source/keywords.js";
 import { pointerChild, pointerGet, type JsonPointer } from "../source/pointers.js";
 import {
   aggregateOccurrences,
@@ -141,6 +140,20 @@ export class DiagnosticSink {
     if (this.reported.has(key)) return;
     this.reported.add(key);
     for (const keyword of cursor.rest()) this.keyword(cursor.context, keyword, cursor.pointer, where);
+  }
+
+  /**
+   * Keywords the lowerer reads past on purpose at `cursor`: each one the registry says the graph carries
+   * is taken and named with `why`, as a row rather than a lowerer bug (strict keywords do not throw here).
+   */
+  passOver(cursor: NodeCursor, why: string): void {
+    for (const keyword of cursor.rest()) {
+      if (keywordRule(cursor.context, keyword, this.dialect)?.rule.fate !== "lowered") continue;
+      cursor.take(keyword);
+      const name = `${cursor.context} ${keyword}`;
+      this.notConsumed.set(name, (this.notConsumed.get(name) ?? 0) + 1);
+      this.semantic(KEYWORD_NOT_CONSUMED, `${keyword} ${why}`, pointerChild(cursor.pointer, keyword));
+    }
   }
 
   private keyword(context: KeywordContext, keyword: string, at: JsonPointer, where: DiagnosticWhere): void {
@@ -504,19 +517,24 @@ class Table implements LoweringTypeTable {
       cursor.take("nullable");
       cursor.take("x-nullable");
     }
-    const done = (lowered: Omit<Lowered, "nullable" | "doc" | "examples" | "default" | "deprecated">): Lowered => ({ nullable, ...annotations, ...lowered });
+    const finished = (lowered: Omit<Lowered, "nullable" | "doc" | "examples" | "default" | "deprecated">): Lowered => ({ nullable, ...annotations, ...lowered });
 
     if (constraintArms) {
       cursor.take(choicesKey);
-      cursor.take("type");
       const requiredOneOf = (choices as unknown[]).map((arm) => (isRecord(arm) && Array.isArray(arm.required) ? arm.required.filter((name): name is string => typeof name === "string") : []));
       if ((choices as unknown[]).some((arm) => isRecord(arm) && Object.keys(arm).some((key) => key !== "required" && key !== "description" && key !== "title"))) {
         this.sink.add({ code: "schema.constraintUnion", pointer: pointerChild(cursor.pointer, choicesKey), detail: choicesKey });
       }
-      return done({ shape: this.objectShape(cursor, raw, site, requiredOneOf.some((group) => group.length) ? requiredOneOf : undefined) });
+      const objectTyped = raw.type === undefined || raw.type === "object"
+        || (Array.isArray(raw.type) && raw.type.filter((entry) => entry !== "null").every((entry) => entry === "object"));
+      if (objectTyped) {
+        cursor.take("type");
+        return finished({ shape: this.objectShape(cursor, raw, site, requiredOneOf.some((group) => group.length) ? requiredOneOf : undefined) });
+      }
+      // Another type beside properties and constraint arms: v1 read the schema without its arms, so the type decides the shape.
     }
 
-    if (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf)) {
+    if (!constraintArms && (Array.isArray(raw.oneOf) || Array.isArray(raw.anyOf))) {
       const mode = Array.isArray(raw.oneOf) ? "oneOf" : "anyOf";
       const list = raw[mode] as unknown[];
       cursor.take(mode);
@@ -532,7 +550,7 @@ class Table implements LoweringTypeTable {
         variants.push(this.childUse(cursor, mode, index, childSite(site, `${mode}.${index}`)));
       });
       const discriminator = this.discriminatorOf(cursor, raw, variants);
-      return done({ shape: { kind: "union", variants, mode, ...(discriminator ? { discriminator } : {}) } });
+      return finished({ shape: { kind: "union", variants, mode, ...(discriminator ? { discriminator } : {}) } });
     }
 
     if (Array.isArray(raw.allOf) && raw.allOf.length > 0) return this.lowerAllOf(cursor, raw, site, nullable, annotations);
@@ -543,43 +561,48 @@ class Table implements LoweringTypeTable {
       if (kinds.length > 1) {
         cursor.take("type");
         const variants = kinds.map((kind) => this.useOf(this.lowerRecord(cursor, raw, childSite(site, `type.${breadcrumbName(kind)}`), kind), cursor.pointer, childSite(site, `type.${breadcrumbName(kind)}`)));
-        return done({ shape: { kind: "union", variants, mode: "typeArray" } });
+        return finished({ shape: { kind: "union", variants, mode: "typeArray" } });
       }
     }
     const type = Array.isArray(raw.type) ? raw.type.find((entry) => entry !== "null") : raw.type;
     if (raw.type !== undefined && !forcedType) cursor.take("type");
+    // `items`, `properties` and `additionalProperties` beside a scalar type apply to no value of that type
+    // (JSON Schema): the declared type wins, as in v1, and there is nothing to carry.
+    if (!forcedType && (type === "string" || type === "integer" || type === "number" || type === "boolean")) {
+      for (const key of ["items", "properties", "additionalProperties"]) if (raw[key] !== undefined) cursor.take(key);
+    }
 
-    if (type === "array" || (!type && Array.isArray(raw.prefixItems))) return done({ shape: this.arrayShape(cursor, raw, site) });
+    if (type === "array" || (!type && Array.isArray(raw.prefixItems))) return finished({ shape: this.arrayShape(cursor, raw, site) });
 
     const patterned = isRecord(raw.patternProperties) && Object.keys(raw.patternProperties).length > 0;
-    if (type === "object" || (!type && (raw.properties || patterned))) return done({ shape: this.objectShape(cursor, raw, site) });
+    if (type === "object" || (!type && (raw.properties || patterned))) return finished({ shape: this.objectShape(cursor, raw, site) });
 
-    if (type === "integer") return done(this.integerOrEnum(cursor, raw, site));
-    if (type === "number") return done(this.numberOrEnum(cursor, raw));
+    if (type === "integer") return finished(this.integerOrEnum(cursor, raw, site));
+    if (type === "number") return finished(this.numberOrEnum(cursor, raw));
     if (type === "boolean") {
       const values = Array.isArray(raw.enum) ? raw.enum.filter((value) => value !== null) : [];
       cursor.take("enum");
       if (typeof raw.const === "boolean") {
         cursor.take("const");
-        return done({ scalar: { kind: "literal", value: raw.const } });
+        return finished({ scalar: { kind: "literal", value: raw.const } });
       }
-      if (values.length === 1 && typeof values[0] === "boolean") return done({ scalar: { kind: "literal", value: values[0] } });
-      return done({ scalar: { kind: "boolean" } });
+      if (values.length === 1 && typeof values[0] === "boolean") return finished({ scalar: { kind: "literal", value: values[0] } });
+      return finished({ scalar: { kind: "boolean" } });
     }
     if (!type && (typeof raw.const === "number" || typeof raw.const === "boolean")) {
       cursor.take("const");
-      return done({ scalar: { kind: "literal", value: raw.const } });
+      return finished({ scalar: { kind: "literal", value: raw.const } });
     }
     const members = Array.isArray(raw.enum) ? raw.enum.filter((value) => value !== null) : [];
     if (!type && members.length && !members.some((value) => typeof value === "string")) {
       if (members.every((value) => typeof value === "boolean")) {
         cursor.take("enum");
-        return done({ scalar: members.length === 1 ? { kind: "literal", value: members[0] as boolean } : { kind: "boolean" } });
+        return finished({ scalar: members.length === 1 ? { kind: "literal", value: members[0] as boolean } : { kind: "boolean" } });
       }
       if (members.every((value) => typeof value === "number")) {
         cursor.take("enum");
         const base = members.every((value) => Number.isInteger(value)) ? "integer" : "number";
-        return done({ shape: { kind: "enum", base, values: members as number[], open: false } });
+        return finished({ shape: { kind: "enum", base, values: members as number[], open: false } });
       }
     }
     const contentFormat = this.contentFormat(cursor, raw);
@@ -597,23 +620,23 @@ class Table implements LoweringTypeTable {
       const constraints = this.takeConstraints(cursor, raw, "string");
       if (stringEnum && stringEnum.length) {
         if (typeof raw.const === "string") cursor.take("const");
-        return done({ shape: { kind: "enum", base: "string", values: stringEnum, open: false, ...(format ? { format } : {}) } });
+        return finished({ shape: { kind: "enum", base: "string", values: stringEnum, open: false, ...(format ? { format } : {}) } });
       }
       if (typeof raw.const === "string" && !stringEnum) {
         cursor.take("const");
-        return done({ scalar: { kind: "literal", value: raw.const } });
+        return finished({ scalar: { kind: "literal", value: raw.const } });
       }
       if (extensible.length) {
         cursor.take("x-extensible-enum");
-        return done({ shape: { kind: "enum", base: "string", values: extensible, open: true, ...(format ? { format } : {}) } });
+        return finished({ shape: { kind: "enum", base: "string", values: extensible, open: true, ...(format ? { format } : {}) } });
       }
       if (format === "binary" || contentFormat?.binary) {
-        return done({ scalar: { kind: "binary", ...(contentFormat?.media ? { media: contentFormat.media } : {}) } });
+        return finished({ scalar: { kind: "binary", ...(contentFormat?.media ? { media: contentFormat.media } : {}) } });
       }
-      return done({ scalar: { kind: "string", ...(format ? { format } : {}), ...(constraints ? { constraints: constraints as StringConstraints } : {}) } });
+      return finished({ scalar: { kind: "string", ...(format ? { format } : {}), ...(constraints ? { constraints: constraints as StringConstraints } : {}) } });
     }
-    if (type === "null") return done({ scalar: { kind: "null" } });
-    return done({ scalar: type === undefined ? SCALAR_UNKNOWN : { kind: "unknown", reason: `type ${String(type)} is not modeled` } });
+    if (type === "null") return finished({ scalar: { kind: "null" } });
+    return finished({ scalar: type === undefined ? SCALAR_UNKNOWN : { kind: "unknown", reason: `type ${String(type)} is not modeled` } });
   }
 
   /** `$ref`: a component is a TypeRef; any other pointer is lowered in place; nothing there is unknown. */
@@ -683,6 +706,12 @@ class Table implements LoweringTypeTable {
 
   private discriminatorOf(cursor: NodeCursor, raw: JsonObject, variants: readonly Use[]): { property: string; mapping: Record<string, TypeId> } | undefined {
     const value = raw.discriminator;
+    if (typeof value === "string") {
+      // The Swagger 2 shape (a bare property name, no mapping) written in an OpenAPI 3 document: named, as v1 named it.
+      cursor.take("discriminator");
+      this.sink.add({ code: "schema.discriminatorName", pointer: pointerChild(cursor.pointer, "discriminator"), detail: value });
+      return undefined;
+    }
     if (!isRecord(value) || typeof value.propertyName !== "string" || !value.propertyName) return undefined;
     cursor.take("discriminator");
     const mapping: Record<string, TypeId> = {};
@@ -743,6 +772,8 @@ class Table implements LoweringTypeTable {
       return { kind: "map", values: extra.map.values, ...(extra.map.keys ? { keys: extra.map.keys } : {}) };
     }
     const undeclared = [...new Set(declared.filter((name) => !Object.hasOwn(props, name)))];
+    // `enum: [null]` beside an object says only that the value may be null, which the use already reads as nullable.
+    if (Array.isArray(raw.enum) && raw.enum.length > 0 && raw.enum.every((value) => value === null)) cursor.take("enum");
     // A discriminator on an object with no oneOf or anyOf: a polymorphic base. Only an explicit mapping names its subtypes.
     const discriminator = this.discriminatorOf(cursor, raw, []);
     return {
@@ -924,7 +955,9 @@ class Table implements LoweringTypeTable {
       || (single.kind === "component" && !this.baseOf(single.id))
       || (single.kind === "fields" && !single.own && !this.isBase(single.raw)));
     if (!siblings && plain && onlyAnnotations) {
-      for (const plan of plans) if (plan.kind === "constraint") this.finishMember(plan.cursor, false);
+      for (const plan of plans) {
+        if (plan.kind === "constraint") this.finishMember(plan.cursor, false, "sits in an allOf member that only annotates another; the graph keeps the other member's shape, so it has no effect on the kit");
+      }
       const member = cursor.child("allOf", "schema", shaped[0]!.index)!;
       const inner = this.lowerAt(member, site);
       if (inner.ref) return { nullable: false, ref: { ...inner.ref, nullable: nullable || inner.ref.nullable } };
@@ -1020,7 +1053,7 @@ class Table implements LoweringTypeTable {
     const required = new Set<string>();
     const groups: string[][] = [];
     let open = false;
-    let values: Use | undefined;
+    let extraValues: Use | undefined;
     const take = (own: MemberFields): void => {
       for (const field of own.fields) {
         // A later member's field wins; a description it does not repeat is kept from the earlier one (v1 merged descriptions apart).
@@ -1032,7 +1065,7 @@ class Table implements LoweringTypeTable {
       }
       for (const name of own.required) required.add(name);
       if (own.open) open = true;
-      if (own.values && !values) values = own.values;
+      if (own.values && !extraValues) extraValues = own.values;
       if (own.groups) groups.push(...own.groups.map((group) => [...group]));
     };
     const add = (plan: MergePlan): void => {
@@ -1063,19 +1096,23 @@ class Table implements LoweringTypeTable {
     return {
       kind: "object",
       fields: merged,
-      extra: values ? { values } : open ? "open" : "closed",
+      extra: extraValues ? { values: extraValues } : open ? "open" : "closed",
       ...(groups.length ? { requiredOneOf: groups } : {}),
       ...(undeclared.length ? { requiredUndeclared: undeclared } : {}),
     };
   }
 
-  /** A member's own annotations have no slot on the merged object; its leftover keywords are reported. */
-  private finishMember(cursor: NodeCursor, ref: boolean): void {
+  /**
+   * A member's own annotations have no slot on the merged object; its leftover keywords are reported. With
+   * `passedOver`, the keywords the graph would carry elsewhere are named with that reason (sink.passOver).
+   */
+  private finishMember(cursor: NodeCursor, ref: boolean, passedOver?: string): void {
     if (ref) {
       for (const key of ["$ref", "nullable", "x-nullable", ...REF_ANNOTATIONS]) cursor.take(key);
     } else {
       for (const key of ["title", "description", "example", "examples", "default", "deprecated", "externalDocs", "nullable", "x-nullable", "readOnly", "writeOnly", "required"]) cursor.take(key);
     }
+    if (passedOver) this.sink.passOver(cursor, passedOver);
     this.sink.rest(cursor);
   }
 
