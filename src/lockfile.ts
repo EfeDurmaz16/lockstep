@@ -2,46 +2,18 @@ import { createHash } from "node:crypto";
 import type { ApiIR, Operation, Resource } from "./ir.js";
 import { nameSurfaceOperation, type NamingOverlay } from "./client/names/overlay.js";
 import { operationKey, planNames, type FrozenName } from "./client/names/solve.js";
+import { LOCK_FORMAT_V1, parseLockfileV1, type LockfileV1, type LockUnitKindV1, type LockUnitV1 } from "./lock/v1-types.js";
+import type { LockDocs } from "./lock/v2.js";
 
 export const LOCKFILE_NAME = "lockstep.lock";
-export const LOCKFILE_FORMAT = 1 as const;
+export const LOCKFILE_FORMAT = LOCK_FORMAT_V1;
 
-export type LockUnitKind = "operation" | "type" | "field";
-
-export interface LockDocs {
-  summary?: string;
-  description?: string;
-  params?: Record<string, string>;
-  returns?: string;
-  example?: string;
-}
-
-export interface LockUnit {
-  kind: LockUnitKind;
-  key: string;
-  sourceHash: string;
-  resource?: string;
-  /** The resource chain the unit was emitted under, `["inboxes", "threads"]`. Absent on locks written before resources nested. */
-  resourcePath?: string[];
-  method?: string;
-  /** The final surface alias per language: what the collision ladder settled
-   *  on. Pinned so a regenerate never renames an established member. */
-  alias?: { js?: string; py?: string };
-  httpMethod?: string;
-  path?: string;
-  docs?: LockDocs;
-  polishVersion: string;
-  modelId: string;
-  promptHash: string;
-}
-
-export interface Lockfile {
-  format: typeof LOCKFILE_FORMAT;
-  polishVersion: string;
-  modelId: string;
-  promptHash: string;
-  units: Record<string, LockUnit>;
-}
+// The format 1 types and reader live in src/lock/v1-types.ts; they are re-exported here so importers do not change.
+export type LockUnitKind = LockUnitKindV1;
+export type LockUnit = LockUnitV1;
+export type Lockfile = LockfileV1;
+export type { LockDocs };
+export { parseLockfileV1 as parseLockfile };
 
 export function emptyPolishFields(): { polishVersion: ""; modelId: ""; promptHash: "" } {
   return { polishVersion: "", modelId: "", promptHash: "" };
@@ -73,96 +45,6 @@ export function emptyLockfile(): Lockfile {
     format: LOCKFILE_FORMAT,
     ...emptyPolishFields(),
     units: {},
-  };
-}
-
-export function parseLockfile(raw: unknown): Lockfile {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("lockfile must be an object");
-  }
-  const rec = raw as Record<string, unknown>;
-  if (rec.format !== LOCKFILE_FORMAT) {
-    throw new Error(`unsupported lockfile format ${String(rec.format)}`);
-  }
-  if (typeof rec.polishVersion !== "string" || typeof rec.modelId !== "string" || typeof rec.promptHash !== "string") {
-    throw new Error("lockfile missing polishVersion, modelId, or promptHash");
-  }
-  if (!rec.units || typeof rec.units !== "object" || Array.isArray(rec.units)) {
-    throw new Error("lockfile units must be an object");
-  }
-  const units: Record<string, LockUnit> = {};
-  for (const [key, value] of Object.entries(rec.units as Record<string, unknown>)) {
-    units[key] = parseUnit(key, value);
-  }
-  return {
-    format: LOCKFILE_FORMAT,
-    polishVersion: rec.polishVersion,
-    modelId: rec.modelId,
-    promptHash: rec.promptHash,
-    units,
-  };
-}
-
-function parseUnit(key: string, raw: unknown): LockUnit {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error(`lockfile unit ${key} must be an object`);
-  }
-  const rec = raw as Record<string, unknown>;
-  if (rec.kind !== "operation" && rec.kind !== "type" && rec.kind !== "field") {
-    throw new Error(`lockfile unit ${key} has invalid kind`);
-  }
-  if (typeof rec.sourceHash !== "string" || !rec.sourceHash) {
-    throw new Error(`lockfile unit ${key} missing sourceHash`);
-  }
-  if (typeof rec.polishVersion !== "string" || typeof rec.modelId !== "string" || typeof rec.promptHash !== "string") {
-    throw new Error(`lockfile unit ${key} missing polishVersion, modelId, or promptHash`);
-  }
-  return {
-    kind: rec.kind,
-    key: typeof rec.key === "string" ? rec.key : key,
-    sourceHash: rec.sourceHash,
-    resource: typeof rec.resource === "string" ? rec.resource : undefined,
-    resourcePath:
-      Array.isArray(rec.resourcePath) && rec.resourcePath.length > 0 && rec.resourcePath.every((part) => typeof part === "string" && part)
-        ? (rec.resourcePath as string[])
-        : undefined,
-    method: typeof rec.method === "string" ? rec.method : undefined,
-    alias:
-      rec.alias && typeof rec.alias === "object" && !Array.isArray(rec.alias)
-        ? {
-            js: typeof (rec.alias as Record<string, unknown>).js === "string" ? ((rec.alias as Record<string, unknown>).js as string) : undefined,
-            py: typeof (rec.alias as Record<string, unknown>).py === "string" ? ((rec.alias as Record<string, unknown>).py as string) : undefined,
-          }
-        : undefined,
-    httpMethod: typeof rec.httpMethod === "string" ? rec.httpMethod : undefined,
-    path: typeof rec.path === "string" ? rec.path : undefined,
-    docs: parseDocs(rec.docs),
-    polishVersion: rec.polishVersion,
-    modelId: rec.modelId,
-    promptHash: rec.promptHash,
-  };
-}
-
-function parseDocs(raw: unknown): LockDocs | undefined {
-  if (raw === undefined) return undefined;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    throw new Error("lockfile docs must be an object");
-  }
-  const rec = raw as Record<string, unknown>;
-  const params =
-    rec.params && typeof rec.params === "object" && !Array.isArray(rec.params)
-      ? Object.fromEntries(
-          Object.entries(rec.params as Record<string, unknown>).filter(([, value]) => typeof value === "string") as Array<
-            [string, string]
-          >,
-        )
-      : undefined;
-  return {
-    summary: typeof rec.summary === "string" ? rec.summary : undefined,
-    description: typeof rec.description === "string" ? rec.description : undefined,
-    params,
-    returns: typeof rec.returns === "string" ? rec.returns : undefined,
-    example: typeof rec.example === "string" ? rec.example : undefined,
   };
 }
 
