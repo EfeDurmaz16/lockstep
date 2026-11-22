@@ -67,6 +67,8 @@ export function deprecationPhrase(line: string): string | undefined {
   }
   return undefined;
 }
+/** A GitHub login named as a community organization: supabase-community, community-acme. */
+const COMMUNITY_LOGIN = /(^|[-_])community([-_]|$)/i;
 const SYSTEM_LANGUAGE: Record<PackageSystem, string> = { npm: "javascript", pypi: "python", go: "go", maven: "java", rubygems: "ruby", nuget: "csharp", packagist: "php" };
 
 function regexEscape(text: string): string {
@@ -304,6 +306,11 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   } else if (!login.includes(listing.owner.toLowerCase())) {
     provenance = "community";
     because.push({ rule: "provenance:community", text: `${listing.owner} is not one of ${logins.join(", ")}` });
+  } else if (COMMUNITY_LOGIN.test(listing.owner)) {
+    // A login the company's site links to may be its community organization (supabase-community): its repositories
+    // are found, and they are community libraries, not the company's own.
+    provenance = "community";
+    because.push({ rule: "provenance:community", text: `${listing.owner} is named as a community organization` });
   } else {
     const built = generatorProvenance(generator);
     provenance = built.provenance;

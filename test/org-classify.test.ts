@@ -192,3 +192,17 @@ describe("a README deprecation line names the SDK itself", () => {
     expect(deprecationPhrase("This library has been superseded by acme-node.")).toBe("This library has been superseded");
   });
 });
+
+describe("a community login", () => {
+  // The supabase snapshot of 2026-11-22: supabase.com links supabase-community, whose client libraries were then
+  // called the company's own.
+  it("marks the repositories of a login named as a community organization as community", async () => {
+    const view = localRepoView(join(ORG_FIXTURES, "classify/sdk-hand"));
+    const repo = listing("postgrest-go", { owner: "acme-community", language: "Go", description: "Official client library" });
+    const result = await classifyRepo(repo, view, await detectGenerator(view), ["acme", "acme-community"], { now: NOW });
+    expect(result.provenance).toBe("community");
+    expect(result.because).toContainEqual({ rule: "provenance:community", text: "acme-community is named as a community organization" });
+    const own = await classifyRepo(listing("acme-node", { description: "Official client library" }), view, await detectGenerator(view), ["acme", "acme-community"], { now: NOW });
+    expect(own.provenance).not.toBe("community");
+  });
+});
