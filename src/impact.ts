@@ -9,6 +9,9 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
+import { indexGraph } from "./graph/index.js";
+import { legacyOperationKey, legacyOrigin } from "./graph/legacy.js";
+import { componentTypeId } from "./graph/schema.js";
 import { jsIdent, pyIdent } from "./ident.js";
 import { goSymbolFor } from "./go/symbols.js";
 import type { Scenario } from "./scenario.js";
@@ -206,8 +209,27 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
   return hits;
 }
 
-function schemaHits(name: string, api: ApiIR, scenarios: Scenario[]): SurfaceHit[] {
-  const related = ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
+/**
+ * The operations a component schema reaches, through the graph's reverse edges (design-pr3 G4.10): every
+ * operation whose request or response closure holds the decl, its parameters and error bodies included.
+ * An IR with no graph behind it (GraphQL from parseGraphql, a hand-built IR) keeps the old text search.
+ */
+function schemaUsers(api: ApiIR): (name: string) => Operation[] {
+  const origin = legacyOrigin(api);
+  if (!origin) return (name) => ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
+  const index = indexGraph(origin.graph);
+  return (name) => {
+    const id = componentTypeId(name);
+    const keys = new Set(origin.graph.types.has(id) ? index.operationsUsing(id) : []);
+    return ops(api).filter((op) => {
+      const key = legacyOperationKey(op);
+      return key !== undefined && keys.has(key);
+    });
+  };
+}
+
+function schemaHits(name: string, api: ApiIR, scenarios: Scenario[], users: (name: string) => Operation[]): SurfaceHit[] {
+  const related = users(name);
   const hits = related.flatMap((op) => hitsFor(api, op, scenarios));
   const seen = new Set<string>();
   return hits.filter((hit) => {
@@ -374,16 +396,19 @@ export function diffIr(
     });
   }
 
+  const usersAfter = schemaUsers(after);
+  const usersBefore = schemaUsers(before);
   for (const [name, schema] of Object.entries(before.schemas)) {
     const next = after.schemas[name];
     if (!next) continue;
+    const hitsAfter = schemaHits(name, after, scenarios, usersAfter);
     compareSchemas(
       `schema.${name}`,
       schema,
       next,
       before.schemas,
       after.schemas,
-      schemaHits(name, after, scenarios).length ? schemaHits(name, after, scenarios) : schemaHits(name, before, scenarios),
+      hitsAfter.length ? hitsAfter : schemaHits(name, before, scenarios, usersBefore),
       undefined,
       changes,
     );
