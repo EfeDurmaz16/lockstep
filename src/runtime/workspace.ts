@@ -424,6 +424,13 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
       }
       return refs;
     };
+    /** True when the clone's head is an ancestor of `baseSha`, read from up to 50 commits of the base's history (trees only). */
+    const reachableFrom = async (baseSha: string): Promise<boolean> => {
+      const fetched = await watchedGit(repo, gitDir, [[...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", "--depth=50", "origin", baseSha]]);
+      if (fetched.exit !== 0) return false;
+      const ancestor = await runGit([...inRepo, "merge-base", "--is-ancestor", sha, baseSha], { loopback: repo.loopback, timeoutMs: 60_000 });
+      return ancestor.exit === 0;
+    };
     return {
       repo: repo.canonical,
       sha,
@@ -473,7 +480,15 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
           [...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", `--shallow-exclude=${base}`, "origin", sha],
           [...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", "--deepen=1", "origin", sha],
         ]);
-        if (fetched.exit !== 0) throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
+        if (fetched.exit !== 0) {
+          // The server cannot exclude every commit it was asked for: the head is reachable from the base (a tag
+          // made after the default branch head). That is checked, not assumed, before it is answered as none.
+          if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(baseSha))) {
+            used += Math.max(0, treeBytes(gitDir) - before);
+            return [];
+          }
+          throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
+        }
         used += Math.max(0, treeBytes(gitDir) - before);
         const log = await runGit([...inRepo, "log", "-z", "--format=%x1e%H%x1f%cI%x1f", "--name-only", "--no-renames", "-n", String(limit), sha, "--not", baseSha], {
           loopback: repo.loopback,

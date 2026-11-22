@@ -249,6 +249,20 @@ describe("runtime workspace partial clone", () => {
     expect(await clone.commitsSince("no-such-tag")).toBeUndefined();
     await ws.dispose();
   });
+
+  // FusionAuth/go-client tags releases on a commit after the default branch head, so every commit of the
+  // branch is reachable from the tag. `fetch --shallow-exclude=<tag>` then fails with "error processing
+  // shallow info", which was reported as a network error that "a second run may read".
+  it("answers no commits since a tag that is ahead of the default branch", async () => {
+    const ahead = makeBareRepo(serverRoot, "acme/tag-ahead", [{ files: { "go.mod": "module acme\n" } }, { files: { "version.go": "package acme\n" }, tag: "v1.71.0" }]);
+    await run("git", ["--git-dir", ahead.dir, "update-ref", "refs/heads/main", ahead.shas[0]!]);
+    await run("git", ["--git-dir", ahead.dir, "update-server-info"]);
+    const ws = workspace("tag-ahead");
+    const clone = await ws.partialClone(`${smart.url}${ahead.path}`);
+    expect(clone.sha).toBe(ahead.shas[0]);
+    expect(await clone.commitsSince("v1.71.0")).toEqual([]);
+    await ws.dispose();
+  });
 });
 
 describe("runtime workspace downloads and unpacking", () => {
