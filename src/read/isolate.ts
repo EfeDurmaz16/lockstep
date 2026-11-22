@@ -11,6 +11,7 @@ import { Worker } from "node:worker_threads";
 import { indexWitness, type WitnessData } from "./claims/witness.js";
 import type { ReadOptions, ReadResult } from "./index.js";
 import type { AbstainReason, SdkModel } from "./model.js";
+import { specViewData, type SpecViewData } from "./spec-data.js";
 
 export interface IsolatedReadOptions extends ReadOptions {
   /** Default 60 000. The read is stopped and the source abstains with "timeout" when it passes. */
@@ -27,7 +28,8 @@ export interface ReadJob {
   type: "read";
   id: number;
   root: string;
-  options: Omit<ReadOptions, "reference"> & { reference?: Exclude<ReadOptions["reference"], { kind: "spec" }> | { kind: "spec-files"; files: string[] } };
+  /** A spec reference travels as its parsed operation rows (SpecViewData): a worker never parses the spec again. */
+  options: Omit<ReadOptions, "reference"> & { reference?: Exclude<ReadOptions["reference"], { kind: "spec" }> | { kind: "spec-data"; view: SpecViewData } };
 }
 
 export type ReadReply =
@@ -46,6 +48,11 @@ const FROM_SOURCE = SELF.endsWith(".ts");
 const BOOTSTRAP = String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
 (async () => {
+  // Node's code cache for the modules the reader loads (the 9 MB TypeScript compiler most of all): a warm start
+  // skips compiling them again. Under the OS temp folder; Node checks each entry against its source.
+  try {
+    require("node:module").enableCompileCache?.();
+  } catch {}
   if (workerData.typescript) {
     const { registerHooks } = require("node:module");
     const { existsSync, readFileSync } = require("node:fs");
@@ -159,7 +166,7 @@ function failedModel(root: string, options: ReadOptions, abstain: AbstainReason,
 function jobOptions(options: ReadOptions): ReadJob["options"] {
   const { reference, ...rest } = options;
   if (!reference) return rest;
-  if (reference.kind === "spec") return { ...rest, reference: { kind: "spec-files", files: [...reference.view.files] } };
+  if (reference.kind === "spec") return { ...rest, reference: { kind: "spec-data", view: specViewData(reference.view) } };
   return { ...rest, reference };
 }
 

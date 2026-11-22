@@ -6,13 +6,13 @@ import { witnessDataOf } from "./claims/witness.js";
 import { readSdk, type ReadOptions } from "./index.js";
 import type { ReadJob, ReadReply } from "./isolate.js";
 import type { ReferenceModel } from "./reference.js";
-import { loadSpecView } from "./spec-view.js";
+import { specViewFromData } from "./spec-data.js";
 import { referenceFromSpec } from "./reference.js";
 
 function referenceOf(job: ReadJob): ReferenceModel | undefined {
   const reference = job.options.reference;
   if (!reference) return undefined;
-  return reference.kind === "spec-files" ? referenceFromSpec(loadSpecView(reference.files)) : reference;
+  return reference.kind === "spec-data" ? referenceFromSpec(specViewFromData(reference.view)) : reference;
 }
 
 async function answer(job: ReadJob): Promise<ReadReply> {

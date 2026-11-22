@@ -6,9 +6,10 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Operation, Schema } from "../ir.js";
 import { operationKey, type OperationKey } from "../match/key.js";
-import { asVerb, compileRoutes, matchRoute, type HttpVerb, type RouteMatch, type RouteTable } from "../match/route.js";
+import { asVerb, type HttpVerb, type RouteMatch, type RouteTable } from "../match/route.js";
 import { parseOpenApi } from "../parse.js";
 import { loadRawSpec } from "../raw-oracle.js";
+import { specViewFromData } from "./spec-data.js";
 
 export interface SpecOperation {
   /** "GET /v1/orders/{id}" */
@@ -149,19 +150,5 @@ export function loadSpecView(paths: readonly string[]): SpecView {
       operations.push(operation);
     }
   }
-  const bases = [...basePaths];
-  const table = compileRoutes(
-    operations.map((operation) => ({ method: operation.method, path: operation.matchPath, value: operation })),
-    { basePaths: bases },
-  );
-  return {
-    title,
-    files: [...paths],
-    ...(baseUrl !== undefined ? { baseUrl } : {}),
-    basePaths: bases,
-    operations,
-    table,
-    omitted,
-    match: (method: string, rawPath: string) => matchRoute(table, method, rawPath),
-  };
+  return specViewFromData({ title, files: [...paths], ...(baseUrl !== undefined ? { baseUrl } : {}), basePaths: [...basePaths], operations, omitted });
 }
