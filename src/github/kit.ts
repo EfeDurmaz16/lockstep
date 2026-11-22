@@ -3,7 +3,7 @@ import type { GeneratedLanguageWord, TargetId } from "../client/targets/registry
 import type { SurfaceOperationPlan } from "../legacy-emit/plan.js";
 import { planClient } from "../client/plan.js";
 import { generateKit, kitFiles } from "../kit/generate.js";
-import { inputsOf, type GenerationInputs } from "../kit/inputs.js";
+import { inputsOf, projectLoadOptions, type GenerationInputs } from "../kit/inputs.js";
 import { legacyNamesOf, type LegacyNames } from "../legacy-emit/adapter.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
@@ -39,7 +39,7 @@ export function surfaceOfFile(file: string): KitSurface {
 export function parseSpec(path: string, text: string, project?: ProjectConfig): ApiIR {
   return isGraphqlSource(path)
     ? legacyApi(path, { text, ...(project?.name ? { graphqlName: project.name } : {}) })
-    : legacyApi(path, { text, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
+    : legacyApi(path, { text, ...projectLoadOptions(project) });
 }
 
 export interface KitInputs {

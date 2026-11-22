@@ -3,7 +3,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { McpMode } from "./kit/options.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
-import { inputsOf, readKitSources, type GenerationInputs } from "./kit/inputs.js";
+import { inputsOf, projectLoadOptions, readKitSources, type GenerationInputs } from "./kit/inputs.js";
 import { isGraphqlSource } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
 import { LOCKFILE_NAME, lockOfText, type LockV2 } from "./lock/v2.js";
@@ -176,7 +176,7 @@ function readCommitted(root: string, rel: string): Committed {
 function parseSource(path: string, text: string, options: VerifyOptions): ApiIR {
   return isGraphqlSource(path)
     ? legacyApi(path, { text, ...(options.graphqlName ? { graphqlName: options.graphqlName } : {}) })
-    : legacyApi(path, { text, overlay: options.project?.overlay, webhookSignature: options.project?.webhookSignature });
+    : legacyApi(path, { text, ...projectLoadOptions(options.project) });
 }
 
 /** A lockstep.yaml above the kit whose generate.out is this kit. Then the

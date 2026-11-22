@@ -18,7 +18,7 @@ import {
 } from "./artifact-proof.js";
 import type { GenerateResult } from "./legacy-emit/plan.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
-import { inputsOf, type GenerationInputs } from "./kit/inputs.js";
+import { inputsOf, projectLoadOptions, type GenerationInputs } from "./kit/inputs.js";
 import type { ApiIR } from "./ir.js";
 import { lockOfText, type LockV2 } from "./lock/v2.js";
 import type { LockfileV1 } from "./lock/v1-types.js";
@@ -676,7 +676,7 @@ function evaluateKit(
       record(blocked("ir.complete", "input unavailable"));
     } else {
       try {
-        api = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
+        api = legacyApi(repoPath(repoRoot, entry.input), { text: specText, ...projectLoadOptions(project) });
         const omitted = api.omitted ?? [];
         if (omitted.length) throw new Error(`IR omitted ${omitted.length} operations`);
         if (api.source.operationCount < 1) throw new Error("IR has no generated operations");
@@ -693,7 +693,7 @@ function evaluateKit(
       }
       try {
         if (readdirSync(outputDir).length !== 0) throw new Error("generation directory was not empty");
-        const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
+        const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, ...projectLoadOptions(project) });
         const files = options.generator(freshApi, generationInputs(project, repoPath(repoRoot, entry.input), specText, entry.lock === null ? undefined : sourceLockText)).files;
         writeGenerated(outputDir, files);
         if (!(GRAPH_FILE in files)) throw new Error(`generated IR was skipped or omitted (no ${GRAPH_FILE})`);

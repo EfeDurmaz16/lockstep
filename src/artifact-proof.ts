@@ -9,7 +9,7 @@ import { parseNpmPackJson } from "./npm-pack.js";
 import type { ToolchainMode } from "./toolchain.js";
 import type { ApiIR } from "./ir.js";
 import { generateKit, kitFiles } from "./kit/generate.js";
-import { resolveInputs, type GenerationInputs } from "./kit/inputs.js";
+import { projectLoadOptions, resolveInputs, type GenerationInputs } from "./kit/inputs.js";
 import { kitIdentity } from "./client/identity.js";
 import { clientConfigOf } from "./client/plan.js";
 import { readGraph, GRAPH_FILE } from "./graph/serialize.js";
@@ -377,8 +377,7 @@ function committedIrAuthority(dir: string, release: ReleaseManifest): ApiIR {
       const project = loadProjectFile(join(dir, "lockstep.yaml"));
       const api = legacyApi(specPath, {
         text,
-        ...(project.overlay ? { overlay: project.overlay } : {}),
-        ...(project.webhookSignature ? { webhookSignature: project.webhookSignature } : {}),
+        ...projectLoadOptions(project),
         ...(sourceName === "schema.graphql" && project.name ? { graphqlName: project.name } : {}),
       });
       if (irSha256Of(api) === release.irSha256) return api;
