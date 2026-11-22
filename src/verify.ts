@@ -5,7 +5,7 @@ import { generateSurfaces, type GenerateOptions, type McpMode } from "./generate
 import { isGraphqlSource, parseGraphql } from "./graphql.js";
 import type { ApiIR } from "./ir.js";
 import { LOCKFILE_NAME, parseLockfile, type Lockfile } from "./lockfile.js";
-import { parseOpenApi } from "./parse.js";
+import { legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { parseArtifactManifest, type ArtifactManifest } from "./release-artifacts.js";
 import { readRegularFileWithin } from "./safe-write.js";
@@ -174,7 +174,7 @@ function readCommitted(root: string, rel: string): Committed {
 function parseSource(path: string, text: string, options: VerifyOptions): ApiIR {
   return isGraphqlSource(path)
     ? parseGraphql(path, text, options.graphqlName ? { name: options.graphqlName } : undefined)
-    : parseOpenApi(path, text, options.project?.overlay, options.project?.webhookSignature);
+    : legacyApi(path, { text, overlay: options.project?.overlay, webhookSignature: options.project?.webhookSignature });
 }
 
 /** A lockstep.yaml above the kit whose generate.out is this kit. Then the

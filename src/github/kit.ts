@@ -3,7 +3,7 @@ import { buildSurfacePlan, generateSurfaces, type GenerateOptions, type SurfaceO
 import { isGraphqlSource, parseGraphql } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
 import type { Lockfile } from "../lockfile.js";
-import { parseOpenApi } from "../parse.js";
+import { legacyApi } from "../graph/legacy.js";
 import type { ProjectConfig } from "../project.js";
 
 /** The parts of a kit a reader thinks of as separate deliverables. */
@@ -35,7 +35,7 @@ export function surfaceOfFile(file: string): KitSurface {
 export function parseSpec(path: string, text: string, project?: ProjectConfig): ApiIR {
   return isGraphqlSource(path)
     ? parseGraphql(path, text, project?.name ? { name: project.name } : undefined)
-    : parseOpenApi(path, text, project?.overlay, project?.webhookSignature);
+    : legacyApi(path, { text, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
 }
 
 export interface KitInputs {

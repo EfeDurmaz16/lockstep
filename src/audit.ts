@@ -17,7 +17,7 @@ import ts from "typescript";
 import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
-import { parseOpenApi } from "./parse.js";
+import { legacyApi } from "./graph/legacy.js";
 import { overlayFromUnknown, splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
 import { writeGenerated } from "./write.js";
@@ -402,7 +402,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
   const specText = readFileSync(config.spec, "utf8");
-  const ir = parseOpenApi(config.spec, specText, config.overlay);
+  const ir = legacyApi(config.spec, { text: specText, overlay: config.overlay });
   const omissions = splitWaivedOmissions(ir.omitted, config.overlay?.waiveOmissions);
   if (omissions.refused.length) {
     throw new Error([

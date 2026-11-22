@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import ts from "typescript";
 import type { ApiIR } from "./ir.js";
 import { clientClassName, generateSurfaces } from "./generate.js";
-import { parseOpenApi } from "./parse.js";
+import { legacyApi } from "./graph/legacy.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { pythonArgv } from "./python-floor.js";
@@ -499,7 +499,7 @@ export async function runDocsSuite(opts?: { root?: string; specs?: { id: string;
   const reports: DocsRunReport[] = [];
   for (const entry of specs) {
     const specPath = resolve(root, entry.spec);
-    const ir = parseOpenApi(entry.id, readFileSync(specPath, "utf8"));
+    const ir = legacyApi(entry.id, { text: readFileSync(specPath, "utf8") });
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     const server = await startReferenceServer(ir);
     try {

@@ -5,8 +5,8 @@ import { parseSpecText as parseDocument } from "./source/document.js";
 
 /**
  * Fetches the documents a spec names with `$ref: https://...`, ahead of
- * parsing. `parseOpenApi` is synchronous and never touches the network; it is
- * handed the result as `ParseOptions.remoteDocs` and inlines from it.
+ * parsing. `loadApi` is synchronous and never touches the network; it is
+ * handed the result as `LoadOptions.remoteDocs` and inlines from it.
  *
  * The network is opt-in (`--fetch-refs`), because a spec is input, and a spec
  * that can make the compiler issue requests is a spec that can probe whatever

@@ -24,7 +24,7 @@ import {
 } from "./generate.js";
 import type { ApiIR } from "./ir.js";
 import { parseLockfile, type Lockfile } from "./lockfile.js";
-import { parseOpenApi } from "./parse.js";
+import { legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
@@ -664,7 +664,7 @@ function evaluateKit(
       record(blocked("ir.complete", "input unavailable"));
     } else {
       try {
-        api = parseOpenApi(repoPath(repoRoot, entry.input), specText, project?.overlay, project?.webhookSignature);
+        api = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
         const omitted = api.omitted ?? [];
         if (omitted.length) throw new Error(`IR omitted ${omitted.length} operations`);
         if (api.source.operationCount < 1) throw new Error("IR has no generated operations");
@@ -681,7 +681,7 @@ function evaluateKit(
       }
       try {
         if (readdirSync(outputDir).length !== 0) throw new Error("generation directory was not empty");
-        const freshApi = parseOpenApi(repoPath(repoRoot, entry.input), specText, project?.overlay, project?.webhookSignature);
+        const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, overlay: project?.overlay, webhookSignature: project?.webhookSignature });
         const files = options.generator(freshApi, generationOptions(project, specText, sourceLock)).files;
         writeGenerated(outputDir, files);
         if ("ir.skipped.txt" in files || !("ir.json" in files)) throw new Error("generated IR was skipped or omitted");
