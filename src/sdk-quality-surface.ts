@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import ts from "typescript";
 import {
-  buildSurfacePlan,
   clientClassName,
   nsPagerName,
   type SurfaceOperationPlan,
@@ -19,6 +18,7 @@ import {
   type Schema,
 } from "./ir.js";
 import { jsIdent } from "./ident.js";
+import { legacyNames } from "./legacy-emit/adapter.js";
 import { asObject, listItemsPath, unionArraySchema } from "./schema.js";
 
 export type PublicSurfaceLanguage = "typescript" | "python";
@@ -830,7 +830,7 @@ function typescriptHelpersMatch(
 export function inspectTypeScriptPublicSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceManifest {
   const artifact = "dist/sdk.d.mts";
   const declaration = files[artifact];
@@ -1236,7 +1236,7 @@ function pythonHelpersMatch(
 export function inspectPythonPublicSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceManifest {
   const artifact = brandedPythonArtifact(files);
   const ast = pythonPackageAst(artifact.sources);
@@ -1755,7 +1755,7 @@ function documentedParameterNames(api: ApiIR, op: Operation, actual: PublicSurfa
 export function comparePublicSurfaceManifest(
   api: ApiIR,
   manifest: PublicSurfaceManifest,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceComparison {
   const rows = operationRows(api, plan);
   const mismatches: PublicSurfaceMismatch[] = [];
@@ -1859,7 +1859,7 @@ export function comparePublicSurfaceManifest(
 export function buildPublicSurfaceManifests(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceManifest[] {
   return [
     inspectTypeScriptPublicSurface(api, files, plan),
@@ -1870,7 +1870,7 @@ export function buildPublicSurfaceManifests(
 export function gatePublicSdkSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceGateResult {
   const manifests = buildPublicSurfaceManifests(api, files, plan);
   const mismatches = manifests.flatMap((manifest) => comparePublicSurfaceManifest(api, manifest, plan).mismatches);
@@ -1880,7 +1880,7 @@ export function gatePublicSdkSurface(
 export function assertPublicSdkSurface(
   api: ApiIR,
   files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = buildSurfacePlan(api),
+  plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceManifest[] {
   const result = gatePublicSdkSurface(api, files, plan);
   if (!result.ok) {

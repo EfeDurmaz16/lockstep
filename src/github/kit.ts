@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { buildSurfacePlan, generateSurfaces, type GenerateOptions, type SurfaceOperationPlan } from "../generate.js";
+import { generateSurfaces, type GenerateOptions, type SurfaceOperationPlan } from "../generate.js";
+import { legacyNames } from "../legacy-emit/adapter.js";
 import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
 import type { Lockfile } from "../lockfile.js";
@@ -71,7 +72,7 @@ export function generateKit(api: ApiIR, inputs: KitInputs = {}): Record<string, 
 }
 
 export function surfacePlanOf(api: ApiIR, project?: ProjectConfig): readonly SurfaceOperationPlan[] {
-  return buildSurfacePlan(structuredClone(api), true, project?.naming).operations;
+  return legacyNames(api, project?.naming ? { naming: project.naming } : {}).surface.operations;
 }
 
 /** The SHA-1 git gives a blob with this content. Lets us compare to a tree without downloading files. */

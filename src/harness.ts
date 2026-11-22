@@ -17,7 +17,9 @@ import {
   type Operation,
   type Schema,
 } from "./ir.js";
-import { buildSurfacePlan, isPageable, nsPagerName, validateValue, type SurfaceOperationPlan, type SurfacePlan } from "./generate.js";
+import { isPageable, nsPagerName, validateValue } from "./legacy-emit/shared.js";
+import type { SurfaceOperationPlan, SurfacePlan } from "./legacy-emit/plan.js";
+import { legacyNames } from "./legacy-emit/adapter.js";
 import { dispatchParams } from "./schema.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
@@ -708,7 +710,7 @@ export async function runTs(
   }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token, auth: namedAuthConfig(api, options), headers: options.headers });
-  const surfacePlan = options.surfacePlan ?? buildSurfacePlan(api);
+  const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;
   const out: Observation[] = [];
   for (const step of steps) {
     const op = operationForRef(api, step.operationId);
@@ -1193,7 +1195,7 @@ print(json.dumps(out, default=as_jsonable))
         }),
       );
     });
-    const surfacePlan = options.surfacePlan ?? buildSurfacePlan(api);
+    const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;
     child.stdin?.write(JSON.stringify({
       headers: options.headers ?? {},
       steps: steps.map((step) => {

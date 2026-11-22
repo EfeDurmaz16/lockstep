@@ -17,7 +17,6 @@ import {
   type ArtifactProofReport,
 } from "./artifact-proof.js";
 import {
-  buildSurfacePlan,
   generateSurfaces,
   type GenerateOptions,
   type GenerateResult,
@@ -28,6 +27,7 @@ import { legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
 import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
+import { legacyNamesOfKit } from "./legacy-emit/adapter.js";
 import { writeGenerated } from "./write.js";
 
 export const SDK_QUALITY_CHECK_IDS = [
@@ -457,7 +457,7 @@ export const PUBLIC_SDK_SURFACE_CHECK_IDS = [
 ] as const;
 
 export function publicSdkSurfaceValidation(context: SdkSurfaceValidationContext): SdkSurfaceValidation {
-  const plan = buildSurfacePlan(context.api);
+  const plan = legacyNamesOfKit(context.api, context.files).surface;
   const text = context.files["surface-manifest.json"];
   if (!text) throw new Error("surface-manifest.json is missing");
   if (text !== `${JSON.stringify(plan, null, 2)}\n`) throw new Error("surface manifest differs from IR-derived surface plan");
