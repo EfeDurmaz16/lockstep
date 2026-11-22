@@ -360,24 +360,28 @@ export function mapSurface(ir: ApiIR, surface: SdkSurface): OperationMapping[] {
     if (lost) reasons.push(`${lost.method.path} fits by name but its route is not readable and it already stands in for ${standsIn.get(lost.method)}`);
     const free = (method: SdkMethod): boolean => !claimed.has(method);
     const verb = op.method.toUpperCase();
-    // Same path, another verb: updateNote sends PUT /notes/{id} where the spec says PATCH.
+    // Same path, another verb: updateNote sends PUT /notes/{id} where the spec says PATCH. A route that carries
+    // the spec server's base path (PUT /v1/notes/{id} under https://api.notes.test/v1) is the same path, as in indexRoutes.
     const shapePath = pathShape(op.path);
+    const underBase = (path: string): string => (prefix && path.startsWith(`${prefix}/`) ? path.slice(prefix.length) : path);
     const otherVerb = surface.methods
       .filter(free)
-      .flatMap((method) => method.routes.filter((route) => route.via.length === 0 && pathShape(route.path) === shapePath && route.verb !== verb).map((route) => ({ method, route })))
+      .flatMap((method) => method.routes.filter((route) => route.via.length === 0 && pathShape(underBase(route.path)) === shapePath && route.verb !== verb).map((route) => ({ method, route })))
       .filter((hit) => !leafVerbContradicts(op, hit.method));
     // One static segment off, same verb, and the name fits: createShipment sends POST /v1/shipment.
     const holeCount = op.pathParams.length;
     const offByOne = surface.methods
       .filter(free)
       .filter((method) => nameScore(op, method) > 0 && leafVerbAgrees(op, method))
-      .flatMap((method) => method.routes.filter((route) => route.verb === verb && route.binding.holes.length === holeCount && oneSegmentOff(route.path, op.path)).map((route) => ({ method, route })));
+      .flatMap((method) => method.routes.filter((route) => route.verb === verb && route.binding.holes.length === holeCount && oneSegmentOff(underBase(route.path), op.path)).map((route) => ({ method, route })));
     const pick = [...otherVerb.sort((a, b) => nameScore(op, b.method) - nameScore(op, a.method)), ...offByOne][0];
     if (!pick) return { ...base, target: "", confidence: "low", evidence: "none", reasons };
-    const sameShape = pathShape(pick.route.path) === shapePath;
+    const sameShape = pathShape(underBase(pick.route.path)) === shapePath;
+    // Said in the spec's terms, under its server's base path, like the operation it stands next to.
+    const sent = `${pick.route.verb} ${underBase(pick.route.path)}`;
     reasons.push(sameShape
-      ? `${pick.method.path} sends ${pick.route.verb} ${pick.route.path} (${siteOf(pick.route)}) where the spec says ${verb}`
-      : `${pick.method.path} has a fitting name but sends ${pick.route.verb} ${pick.route.path} (${siteOf(pick.route)})`);
+      ? `${pick.method.path} sends ${sent} (${siteOf(pick.route)}) where the spec says ${verb}`
+      : `${pick.method.path} has a fitting name but sends ${sent} (${siteOf(pick.route)})`);
     const call = planCall(op, pick.method, pick.route, surface.language);
     return {
       ...base,
@@ -385,7 +389,7 @@ export function mapSurface(ir: ApiIR, surface: SdkSurface): OperationMapping[] {
       confidence: "low",
       evidence: "none",
       reasons,
-      drift: { target: pick.method.path, sends: `${pick.route.verb} ${pick.route.path}`, site: siteOf(pick.route) },
+      drift: { target: pick.method.path, sends: sent, site: siteOf(pick.route) },
       ...(call ? { call } : {}),
     };
   });
