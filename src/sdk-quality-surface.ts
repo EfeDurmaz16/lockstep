@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import type { LanguageWord } from "./client/targets/registry.js";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
@@ -21,7 +22,7 @@ import { jsIdent } from "./ident.js";
 import { legacyNames } from "./legacy-emit/adapter.js";
 import { asObject, listItemsPath, unionArraySchema } from "./schema.js";
 
-export type PublicSurfaceLanguage = "typescript" | "python";
+export type PublicSurfaceLanguage = LanguageWord<"ts" | "python">;
 export type PublicSurfaceParameterLocation = "path" | "body" | "query" | "header" | "cookie" | "control";
 export type PublicSurfaceTypeEscape = "any" | "Any" | "unknown" | "object" | "SimpleNamespace";
 

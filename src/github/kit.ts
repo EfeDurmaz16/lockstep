@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { GeneratedLanguageWord, TargetId } from "../client/targets/registry.js";
 import { generateSurfaces, type GenerateOptions, type SurfaceOperationPlan } from "../generate.js";
 import { legacyNames } from "../legacy-emit/adapter.js";
 import { isGraphqlSource } from "../graphql.js";
@@ -8,7 +9,7 @@ import { legacyApi } from "../graph/legacy.js";
 import type { ProjectConfig } from "../project.js";
 
 /** The parts of a kit a reader thinks of as separate deliverables. */
-export type KitSurface = "typescript" | "python" | "go" | "cli" | "mcp" | "docs" | "release";
+export type KitSurface = GeneratedLanguageWord | Exclude<TargetId, "ts" | "python" | "go"> | "release";
 
 export const SURFACE_LABEL: Record<KitSurface, string> = {
   typescript: "TypeScript SDK",
