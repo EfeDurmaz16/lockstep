@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { answerKeyFromManifest, answerKeysOf, generatorFromFingerprint, generatorOf } from "../src/read/inputs.js";
-import type { GeneratorFingerprint, Manifest } from "../src/read/pr2-seam.js";
+import { answerKeyFromManifest, answerKeysOf, generatorFromFingerprint, generatorOf, inputsOf } from "../src/read/inputs.js";
+import type { GeneratorFingerprint } from "../src/read/dialects/fingerprint.js";
+import type { Manifest } from "../src/read/manifests/index.js";
 
 function fingerprint(generator: GeneratorFingerprint["generator"], confidence: GeneratorFingerprint["confidence"], version?: string): GeneratorFingerprint {
   return {
@@ -83,15 +84,95 @@ describe("answerKeysOf adapter", () => {
   });
 });
 
-describe("the adapters on a local folder", () => {
+describe("the adapters on a local folder, through PR 2's detector and manifest readers", () => {
+  const FIX = resolve("test/fixtures/read/inputs");
   const dir = mkdtempSync(join(tmpdir(), "lockstep-inputs-"));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("read a folder as hand-written and with no key until PR 2's readers are merged, and never throw", async () => {
-    writeFileSync(join(dir, ".stats.yml"), "configured_endpoints: 3\n");
-    expect(await generatorOf(dir)).toBeUndefined();
-    expect(await answerKeysOf(dir, undefined)).toEqual([]);
+  it("reads a Stainless .stats.yml as a count and api.md as rows", async () => {
+    const generator = await generatorOf(join(FIX, "stainless"));
+    expect(generator).toEqual({ name: "stainless", evidence: [{ file: ".stats.yml", line: 1 }] });
+    expect(await answerKeysOf(join(FIX, "stainless"), generator)).toEqual([
+      { kind: "stats-file", source: ".stats.yml", operations: [], count: 3 },
+      {
+        kind: "endpoint-table",
+        source: "api.md",
+        operations: [
+          { verb: "GET", path: "/files", operationId: "files.list" },
+          { verb: "POST", path: "/files", operationId: "files.create" },
+          { verb: "GET", path: "/files/{file_id}/content", operationId: "files.content" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads Speakeasy's version from gen.lock, which states no operations, and the verb and path rows of its embedded spec", async () => {
+    const generator = await generatorOf(join(FIX, "speakeasy"));
+    expect(generator).toMatchObject({ name: "speakeasy", version: "1.456.1" });
+    expect(generator!.evidence.map((ref) => ref.file)).toContain(".speakeasy/gen.lock");
+    expect(await answerKeysOf(join(FIX, "speakeasy"), generator)).toEqual([
+      {
+        kind: "embedded-spec",
+        source: ".speakeasy/out.openapi.yaml",
+        operations: [
+          { verb: "GET", path: "/notes" },
+          { verb: "POST", path: "/notes" },
+          { verb: "DELETE", path: "/notes/{id}" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads OpenAPI Generator's VERSION file and the README endpoint table", async () => {
+    const generator = await generatorOf(join(FIX, "openapi-generator"));
+    expect(generator).toEqual({ name: "openapi-generator", version: "7.10.0", evidence: [{ file: ".openapi-generator/VERSION", line: 1 }] });
+    expect(await answerKeysOf(join(FIX, "openapi-generator"), generator)).toEqual([
+      {
+        kind: "endpoint-table",
+        source: "README.md",
+        operations: [
+          { verb: "GET", path: "/notes", operationId: "NotesApi.list_notes" },
+          { verb: "POST", path: "/notes", operationId: "NotesApi.create_note" },
+          { verb: "DELETE", path: "/notes/{id}", operationId: "NotesApi.delete_note" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads Fern's reference.md as a method reference with the routes it states", async () => {
+    const generator = await generatorOf(join(FIX, "fern"));
+    expect(generator).toEqual({ name: "fern", evidence: [{ file: ".fernignore", line: 1 }] });
+    expect(await answerKeysOf(join(FIX, "fern"), generator)).toEqual([
+      {
+        kind: "method-reference",
+        source: "reference.md",
+        operations: [
+          { verb: "GET", path: "/v1/history", operationId: "history.list" },
+          { verb: "GET", path: "/v1/history/{history_item_id}", operationId: "history.get" },
+        ],
+      },
+    ]);
+  });
+
+  it("gives the same answer from inputsOf, over one listing", async () => {
+    for (const name of ["stainless", "speakeasy", "openapi-generator", "fern", "hand-written"]) {
+      const root = join(FIX, name);
+      const generator = await generatorOf(root);
+      expect(await inputsOf(root)).toEqual({ generator, answerKeys: await answerKeysOf(root, generator) });
+    }
+  });
+
+  it("reads a hand-written folder as no generator and no key, detects for itself when handed no generator, and never throws", async () => {
+    expect(await generatorOf(join(FIX, "hand-written"))).toBeUndefined();
+    expect(await answerKeysOf(join(FIX, "hand-written"), undefined)).toEqual([]);
+    expect(await answerKeysOf(join(FIX, "stainless"), undefined)).toHaveLength(2);
+    // The marker names Stainless; a count that is not a number states no key.
+    writeFileSync(join(dir, ".stats.yml"), "configured_endpoints: nope\n");
+    const generator = await generatorOf(dir);
+    expect(generator?.name).toBe("stainless");
+    expect(await answerKeysOf(dir, generator)).toEqual([]);
     expect(await generatorOf(join(dir, "missing"))).toBeUndefined();
     expect(await answerKeysOf(join(dir, "missing"), { name: "stainless", evidence: [] })).toEqual([]);
+    expect(await inputsOf(join(dir, "missing"))).toEqual({ generator: undefined, answerKeys: [] });
   });
 });

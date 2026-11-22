@@ -1,17 +1,13 @@
 // What a source says about itself before any code is read: which generator wrote it, and the
 // answer keys it ships (an embedded spec, an endpoint table, a method reference, a stats file).
-// The one adapter over PR 2's generator detector and manifest readers: no other file in src/read
-// imports them. Until PR 2's manifest stage is merged they come from ./pr2-seam.js, whose stubs find
-// nothing, so every source is read as hand-written and no answer key is used. Neither function
-// throws: a detector or reader failure reads the source as hand-written, with no key.
-import { basename, resolve } from "node:path";
+// The one adapter over PR 2's generator detector (./dialects/fingerprint.ts) and manifest readers
+// (./manifests/): no other file in src/read imports them. Neither function throws: a detector or
+// reader failure reads the source as hand-written, with no key.
 import { asVerb, type HttpVerb } from "../match/route.js";
+import { localRepoView, type RepoView } from "../org/repo-view.js";
+import { detectGenerator, type GeneratorFingerprint } from "./dialects/fingerprint.js";
+import { readManifests, type Manifest, type ManifestKind } from "./manifests/index.js";
 import type { AnswerKeyResult, SourceRef } from "./model.js";
-// After PR 2's O2 stage merges, these three lines replace the pr2-seam import:
-//   import { detectGenerator, type GeneratorFingerprint } from "./dialects/fingerprint.js";
-//   import { readManifests, type Manifest, type ManifestKind } from "./manifests/index.js";
-//   import { checkoutRepoView } from "../org/repo-view.js";
-import { checkoutRepoView, detectGenerator, readManifests, type GeneratorFingerprint, type Manifest, type ManifestKind } from "./pr2-seam.js";
 
 export type GeneratorId =
   | "speakeasy"
@@ -56,26 +52,24 @@ const KEY_KIND: Readonly<Record<ManifestKind, AnswerKeyResult["kind"]>> = {
   "version-header": "spec-url",
 };
 
-/** The fingerprint each GeneratorInfo came from, so answerKeysOf does not detect twice. Keyed by object: nothing goes stale. */
-const FINGERPRINTS = new WeakMap<GeneratorInfo, GeneratorFingerprint>();
+/**
+ * The fingerprint each GeneratorInfo came from and the view it was read through, so answerKeysOf neither
+ * detects nor lists the folder twice. Keyed by object: nothing goes stale.
+ */
+const DETECTED = new WeakMap<GeneratorInfo, { fingerprint: GeneratorFingerprint; view: RepoView }>();
 
-/** A read-only view of a local folder in PR 2's RepoView shape. */
-function localView(root: string): ReturnType<typeof checkoutRepoView> {
-  const dir = resolve(root);
-  const name = basename(dir);
-  return checkoutRepoView({ repo: `local/${name}`, sha: "", dir, cached: false, bytes: 0 }, { host: "github.com", owner: "local", name, sha: "", defaultBranch: "" });
-}
-
-/** PR 4's view of a fingerprint: undefined when nothing was found, "unknown" for a generator without a pack id. */
+/**
+ * PR 4's view of a fingerprint: undefined when nothing was found ("none", or "unknown" on a truncated tree, both
+ * with confidence "none"), "unknown" for a generator without a pack id (liblab, smithy, in-house). Only the
+ * primary generator is kept; `also` (a second generator in a subfolder) is not read by any pack yet.
+ */
 export function generatorFromFingerprint(fingerprint: GeneratorFingerprint): GeneratorInfo | undefined {
   if (fingerprint.generator === "none" || fingerprint.confidence === "none") return undefined;
-  const info: GeneratorInfo = {
+  return {
     name: KNOWN.has(fingerprint.generator) ? (fingerprint.generator as GeneratorId) : "unknown",
     ...(fingerprint.version ? { version: fingerprint.version } : {}),
     evidence: fingerprint.markers.map((marker) => ({ file: marker.path, line: marker.line ?? 1 })),
   };
-  FINGERPRINTS.set(info, fingerprint);
-  return info;
 }
 
 /** One manifest as an answer key: its verb and path rows, else the count it states; undefined when it states neither. */
@@ -98,10 +92,20 @@ export function answerKeyFromManifest(manifest: Manifest): AnswerKey | undefined
   return undefined;
 }
 
+/** The keys of every manifest that states rows or a count. */
+async function keysOf(view: RepoView, fingerprint: GeneratorFingerprint): Promise<AnswerKey[]> {
+  const { manifests } = await readManifests(view, fingerprint);
+  return manifests.map(answerKeyFromManifest).filter((key): key is AnswerKey => key !== undefined);
+}
+
 /** The generator that wrote the source, from PR 2's detector. Undefined for a hand-written source or a detector failure. */
 export async function generatorOf(root: string): Promise<GeneratorInfo | undefined> {
   try {
-    return generatorFromFingerprint(await detectGenerator(localView(root)));
+    const view = localRepoView(root);
+    const fingerprint = await detectGenerator(view);
+    const info = generatorFromFingerprint(fingerprint);
+    if (info) DETECTED.set(info, { fingerprint, view });
+    return info;
   } catch {
     return undefined;
   }
@@ -110,11 +114,28 @@ export async function generatorOf(root: string): Promise<GeneratorInfo | undefin
 /** The answer keys the source ships, from PR 2's manifest readers. A reader failure gives no key, never a throw. */
 export async function answerKeysOf(root: string, generator: GeneratorInfo | undefined): Promise<AnswerKey[]> {
   try {
-    const view = localView(root);
-    const detected = (generator && FINGERPRINTS.get(generator)) ?? (await detectGenerator(view));
-    const { manifests } = await readManifests(view, detected);
-    return manifests.map(answerKeyFromManifest).filter((key): key is AnswerKey => key !== undefined);
+    const known = generator ? DETECTED.get(generator) : undefined;
+    const view = known?.view ?? localRepoView(root);
+    return await keysOf(view, known?.fingerprint ?? (await detectGenerator(view)));
   } catch {
     return [];
+  }
+}
+
+/** Both at once over one listing of the folder: the generator and the answer keys. Never throws. */
+export async function inputsOf(root: string): Promise<{ generator: GeneratorInfo | undefined; answerKeys: AnswerKey[] }> {
+  let view: RepoView;
+  let fingerprint: GeneratorFingerprint;
+  try {
+    view = localRepoView(root);
+    fingerprint = await detectGenerator(view);
+  } catch {
+    return { generator: undefined, answerKeys: [] };
+  }
+  const generator = generatorFromFingerprint(fingerprint);
+  try {
+    return { generator, answerKeys: await keysOf(view, fingerprint) };
+  } catch {
+    return { generator, answerKeys: [] };
   }
 }

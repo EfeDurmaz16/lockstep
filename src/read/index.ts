@@ -20,7 +20,7 @@ import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
 import { clientGraph } from "./graph/client-graph.js";
 import { declaredSurface, entryOf } from "./graph/entry.js";
-import { answerKeysOf, generatorOf, type GeneratorInfo } from "./inputs.js";
+import { inputsOf, type GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
@@ -135,8 +135,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const { files, otherLanguages, artifacts } = listed;
   const skipped = [...listed.skipped];
   const { witness, signals } = scanSources(files);
-  const generator = await generatorOf(absolute);
-  const answerKeys = await answerKeysOf(absolute, generator);
+  const { generator, answerKeys } = await inputsOf(absolute);
   const present = [...new Set(files.map((file) => file.language))].sort();
   const kind = options.kind ?? "sdk";
   const outputs: ProducerOutput[] = [];
