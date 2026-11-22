@@ -1,12 +1,14 @@
 // The declared entry of a package (src/read/graph/entry.ts): what a consumer imports and how it
 // builds the client, from the package's .d.ts entry (package.json types and exports map) and, with no
-// declarations, from the lowered source alone. Fixtures are synthetic, under test/fixtures/read/ts.
+// declarations, from the lowered source alone. TypeScript fixtures are synthetic, under test/fixtures/read/ts;
+// the Python ones are excerpts of pinned repositories under test/fixtures/read/python.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles } from "../src/read/files.js";
+import { lowerTree } from "../src/read/frontends/treesitter.js";
 import { lowerTypeScript } from "../src/read/frontends/ts.js";
 import { ctorArgOf, declarationPathsForPackage, declaredSurface, entryOf, hasDeclarations, packageTypesEntry } from "../src/read/graph/entry.js";
 
@@ -118,5 +120,20 @@ describe("entryOf: the client among the program facts", () => {
   it("has no entry for a program with nothing public", () => {
     const empty: ProgramFacts = { language: "ts", files: [], fns: [], classes: [], enums: [], imports: [], constants: {}, entry: { names: {}, reexports: [], lazy: {} }, errors: [] };
     expect(entryOf(empty, undefined)).toBeUndefined();
+  });
+});
+
+describe("Python: the declared client and the entry", () => {
+  const PY = resolve("test/fixtures/read/python");
+  const pyFacts = async (root: string): Promise<ProgramFacts> => (await lowerTree("python", listSourceFiles(root, { languages: ["python"] }).files.filter((file) => file.language === "python"))).facts;
+
+  it("never takes a transport class as the declared client (stripe AIOHTTPClient, resend RequestsClient)", () => {
+    expect(declaredSurface(join(PY, "stripe-client"), "python")).toMatchObject({ root: "StripeClient", keywords: { token: "api_key" } });
+    expect(declaredSurface(join(PY, "resend-module"), "python")?.root).toBeUndefined();
+  });
+
+  it("reads a module SDK of classmethod resources as a module whose token and base URL are module attributes (resend.api_key)", async () => {
+    const root = join(PY, "resend-module");
+    expect(entryOf(await pyFacts(root), declaredSurface(root, "python"))).toEqual({ kind: "module", keywords: { token: "api_key", baseUrl: "api_url" } });
   });
 });

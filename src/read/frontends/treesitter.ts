@@ -499,7 +499,10 @@ class Walker implements LowerCx {
       if (options.append) entry.append = true;
       fn.ir.assigns.push(entry);
       const cls = this.scope.cls;
-      if (cls && name.startsWith("self.") && !name.slice(5).includes(".") && !options.append) mergeField(cls, name.slice(5), { value });
+      if (cls && name.startsWith("self.") && !name.slice(5).includes(".") && !options.append) {
+        const type = paramType(value, fn.params);
+        mergeField(cls, name.slice(5), type !== undefined ? { value, type } : { value });
+      }
       return;
     }
     if (name.includes(".")) return;
@@ -681,6 +684,21 @@ class Walker implements LowerCx {
 
 function pushReversed(work: Work[], items: readonly Work[]): void {
   for (let i = items.length - 1; i >= 0; i--) work.push(items[i]!);
+}
+
+/**
+ * The declared type a field takes from a constructor parameter: `self._client = client` with
+ * `client: "StripeClient"`, or `self._http = http_client or httpx.Client(...)` with
+ * `http_client: Optional[httpx.Client]` (webscraping-ai-python client.py).
+ */
+function paramType(value: Expr, params: ReadonlyMap<string, ParamIR>): string | undefined {
+  if (value.k === "param") return params.get(value.name)?.type;
+  if (value.k !== "cond") return undefined;
+  for (const branch of value.branches) {
+    const type = branch.k === "param" ? params.get(branch.name)?.type : undefined;
+    if (type !== undefined) return type;
+  }
+  return undefined;
 }
 
 function alternatives(before: Expr, next: Expr): Expr {

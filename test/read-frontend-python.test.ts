@@ -7,7 +7,11 @@ import { sendsOf, summarize } from "../src/read/eval/summaries.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lowerTree } from "../src/read/frontends/treesitter.js";
+import { readSdk } from "../src/read/index.js";
+import { judgedRequests } from "../src/read/model.js";
+import { sinkRowsOf } from "../src/read/sinks/index.js";
 import { PYTHON_SINKS } from "../src/read/sinks/python.js";
+import { readSnippet } from "./helpers/read.js";
 
 // Lowering of Python to ProgramFacts with the pinned tree-sitter grammar, in process. Nothing here
 // runs python3: the stage report runs this file with every python binary removed from PATH.
@@ -88,8 +92,8 @@ describe("Python frontend: resend-python (PyPI 2.51.0 excerpt)", () => {
     const perform = list.calls.map((call) => call.expr).find((expr) => expr.k === "call" && expr.callee.k === "field" && expr.callee.name === "perform_with_content");
     expect(perform && perform.k === "call" && perform.callee.k === "field" ? perform.callee.obj : undefined).toBe(built);
     expect(plain(cls(facts, "resend/request.py#Request").fields.filter((field) => field.name === "path" || field.name === "verb"))).toEqual([
-      { name: "path", value: { k: "param", index: 0, name: "path" } },
-      { name: "verb", value: { k: "param", index: 2, name: "verb" } },
+      { name: "path", value: { k: "param", index: 0, name: "path" }, type: "str" },
+      { name: "verb", value: { k: "param", index: 2, name: "verb" }, type: "RequestVerb" },
     ]);
   });
 
@@ -194,7 +198,8 @@ describe("Python frontend: shapes (synthetic)", () => {
     expect(plain(client.constants)).toEqual({ API_ROOT: { k: "lit", v: "/api" } });
     expect(plain(client.fields)).toEqual([
       { name: "session", type: "rq.Session" },
-      { name: "token", value: param(0, "token") },
+      // A field set from a typed constructor parameter takes the parameter type.
+      { name: "token", value: param(0, "token"), type: "str" },
       { name: "widgets", value: { k: "new", type: "Widget", args: [{ value: { k: "var", name: "self" } }] } },
       {
         name: "_http",
@@ -325,9 +330,9 @@ describe("Python sink rows", () => {
   it("cover the libraries and runtimes of design 3.3, SDK runtimes first", () => {
     for (const library of ["requests", "httpx", "aiohttp", "urllib3", "urllib.request"]) expect(PYTHON_SINKS.some((row) => row.requiresImport === library), library).toBe(true);
     const byId = new Map(PYTHON_SINKS.map((row) => [row.id, row]));
-    expect(byId.get("py/requests.get")).toMatchObject({ receiver: "^requests$", method: "get", verb: { const: "GET" }, url: { arg: 0 }, query: { arg: "params" } });
+    expect(byId.get("py/requests.get")).toMatchObject({ receiver: "^requests$", method: "^(?:get)$", verb: { const: "GET" }, url: { arg: 0 }, query: { arg: "params" } });
     expect(byId.get("py/requests.request")).toMatchObject({ verb: { arg: 0, keyword: "method" }, url: { arg: 1, keyword: "url" } });
-    expect(byId.get("py/stainless.post")).toMatchObject({ receiver: "^self$", method: "_post", generator: "stainless", verb: { const: "POST" }, url: { arg: 0 } });
+    expect(byId.get("py/stainless.post")).toMatchObject({ receiver: "^self$", method: "^(?:_post)$", generator: "stainless", verb: { const: "POST" }, url: { arg: 0 } });
     expect(byId.get("py/stainless.get_api_list")).toMatchObject({ verb: { arg: "method", default: "GET" }, url: { arg: 0, keyword: "path" } });
     const firstLibrary = PYTHON_SINKS.findIndex((row) => row.generator === undefined);
     expect(PYTHON_SINKS.slice(firstLibrary).every((row) => row.generator === undefined)).toBe(true);
@@ -361,5 +366,73 @@ describe("Python sink rows through the evaluator", () => {
     const out = sendsOf(facts, summarize(facts, graph, PYTHON_SINKS), graph);
     expect(out.requests.map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["GET /segments/{segment_id}/contacts", "POST /segments"]);
     expect(out.unread).toEqual([]);
+  });
+});
+
+describe("Python sink rows: whole method names, httpx2 and the stripe runtime", () => {
+  it("match a method by its whole name, so self._get_page_items() is not self._get()", () => {
+    for (const row of PYTHON_SINKS) if (row.method !== undefined) expect(row.method, row.id).toMatch(/^\^.*\$$/);
+    const get = new RegExp(PYTHON_SINKS.find((row) => row.id === "py/stainless.get")!.method!);
+    expect(["_get", "_get_page_items", "__get_proxied__"].filter((name) => get.test(name))).toEqual(["_get"]);
+    const request = new RegExp(PYTHON_SINKS.find((row) => row.id === "py/requests.Session.request")!.method!);
+    expect(["request", "request_with_retries"].filter((name) => request.test(name))).toEqual(["request"]);
+  });
+
+  it("read httpx2 (the httpx API under its own module) and stripe's _APIRequestor only where the file imports them", () => {
+    const byId = new Map(PYTHON_SINKS.map((row) => [row.id, row]));
+    expect(byId.get("py/httpx2.Client.get")).toMatchObject({ requiresImport: "httpx2", verb: { const: "GET" }, url: { arg: 0, keyword: "url" } });
+    expect(new RegExp(byId.get("py/httpx2.Client.get")!.receiver!).test("Client")).toBe(true);
+    expect(byId.get("py/stripe._APIRequestor.request")).toMatchObject({ receiver: "^_APIRequestor$", requiresImport: "stripe._api_requestor", verb: { arg: 0, keyword: "method" }, url: { arg: 1, keyword: "url" } });
+  });
+});
+
+describe("Python readers on pinned excerpts (old extractors off)", () => {
+  const FIXTURES = join(import.meta.dirname, "fixtures", "read", "python");
+
+  it("openai-python (Castiron): reads self._post and self._get_api_list, and leaves self._get_page_items alone", async () => {
+    const { model } = await readSdk(join(FIXTURES, "openai"), { legacy: "off" });
+    expect(model.generator?.name).toBe("castiron");
+    expect(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["GET /files", "POST /files"]);
+    expect(model.unread.filter((site) => site.site.file.endsWith("_base_client.py"))).toEqual([]);
+    // The evaluator reads both on its own (the Stainless pack reads them too and its facts win the merge).
+    const files = listSourceFiles(join(FIXTURES, "openai"), { languages: ["python"] }).files.filter((file) => file.language === "python");
+    const { facts } = await lowerTree("python", files);
+    const rows = sinkRowsOf("python", { name: "castiron", evidence: [] });
+    const graph = resolveCalls(facts, rows);
+    const out = sendsOf(facts, summarize(facts, graph, rows), graph);
+    expect(out.requests.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.via.at(-1)?.rule}`).sort()).toEqual(["GET /files py/stainless.get_api_list", "POST /files py/stainless.post"]);
+    expect(out.unread).toEqual([]);
+  });
+
+  it("webscraping-ai-python: a field set from a typed constructor parameter (http_client: Optional[httpx.Client]) is an httpx client", async () => {
+    const { model } = await readSdk(join(FIXTURES, "webscraping-ai"), { legacy: "off" });
+    const client = model.requests.find((fact) => fact.impl === "Client.account");
+    expect(client && `${client.verb} ${client.pathTemplate} ${client.via.map((step) => step.rule).join(" > ")}`).toBe("GET /account self-call > self-call > py/httpx.Client.get");
+  });
+});
+
+describe("Python value flow end to end (readSnippet, old extractors off)", () => {
+  it("reads every arm of an if/elif/else path, and % and .format templates, through requests (synthetic, the resend Contacts.list shape)", async () => {
+    const facts = await readSnippet("python", {
+      "contacts.py": [
+        "import requests",
+        "",
+        "BASE = 'https://api.example.test'",
+        "",
+        "def list_contacts(audience_id=None, segment_id=None):",
+        "    if segment_id:",
+        '        path = f"/segments/{segment_id}/contacts"',
+        "    elif audience_id:",
+        '        path = "/audiences/%s/contacts" % audience_id',
+        "    else:",
+        '        path = "/contacts"',
+        "    return requests.get(BASE + path)",
+        "",
+        "def get_contact(contact_id):",
+        '    return requests.request("DELETE", BASE + "/contacts/{}".format(contact_id))',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["DELETE /contacts/{contact_id}", "GET /audiences/{audience_id}/contacts", "GET /contacts", "GET /segments/{segment_id}/contacts"]);
   });
 });

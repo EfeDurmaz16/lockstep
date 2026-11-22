@@ -16,6 +16,7 @@ import ts from "typescript";
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { isSkippedDir } from "../files.js";
+import { pythonPackageInit } from "../frontends/python.js";
 import type { EntryPlan } from "../model.js";
 
 type CtorArg = NonNullable<EntryPlan["ctor"]>[number];
@@ -611,14 +612,38 @@ function pythonInitParams(text: string, className: string): string[] | undefined
     .filter((name): name is string => name !== undefined && name !== "self" && name !== "cls");
 }
 
+/** A transport class an SDK exports next to its client (stripe-python AIOHTTPClient, RequestsClient, HTTPXClient). */
+const PYTHON_TRANSPORT_CLASS = /^(?:Default)?(?:Async|Sync|Base|Abstract)?(?:HTTP|Http|HTTPX2?|Httpx2?|AIOHTTP|Aiohttp|Requests|Urllib[23]?|Pycurl|Curl|Socket)(?:Async)?Client$/;
+
+/**
+ * Exported names that may be the client class, best first: the package's own name (openai OpenAI,
+ * stripe StripeClient), then other names ending in Client, API or SDK; the async twin after the sync one;
+ * export order breaks ties. A transport class (resend RequestsClient, stripe AIOHTTPClient) is never the
+ * client: a module SDK such as resend-python then has no declared root and entryOf reads it as a module.
+ */
+function pythonClientCandidates(names: readonly string[], packageDir: string): string[] {
+  const pkg = (packageDir.split(/[\\/]/).pop() ?? "").toLowerCase().replace(/_/g, "");
+  const rank = (name: string): number => {
+    const lower = name.toLowerCase();
+    const asyncTwin = /^async/.test(lower) ? 1 : 0;
+    if (pkg && (lower === pkg || lower === `${pkg}client`)) return 0;
+    if (pkg && lower.replace(/^(async|sync)/, "").includes(pkg)) return 1 + asyncTwin;
+    return 3 + asyncTwin;
+  };
+  return names
+    .filter((name) => /^[A-Z]/.test(name) && !PYTHON_TRANSPORT_CLASS.test(name) && (/(Client|API|Api|Sdk|SDK)$/.test(name) || name.toLowerCase().replace(/_/g, "") === pkg))
+    .map((name, order) => ({ name, order, rank: rank(name) }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order)
+    .map((entry) => entry.name);
+}
+
 /** Python: the package __init__ exports and the client class's __init__ signature, read as text. Nothing is imported. */
 function pythonDeclared(root: string): DeclaredSurface | undefined {
   const packageDir = pythonPackageDir(root);
   const init = packageDir ? readText(join(packageDir, "__init__.py")) : undefined;
   if (!packageDir || init === undefined) return undefined;
   const { names, from } = pythonExports(init);
-  const candidates = names.filter((name) => /^[A-Z]/.test(name) && /(Client|API|Api|Sdk|SDK)$/.test(name));
-  for (const name of candidates) {
+  for (const name of pythonClientCandidates(names, packageDir)) {
     const module = from.get(name);
     const file = module ? pythonModuleFile(packageDir, module) : join(packageDir, "__init__.py");
     const text = file ? readText(file) : undefined;
@@ -757,6 +782,19 @@ function classPlan(facts: ProgramFacts, cls: ClassIR, exportName: string, declar
 }
 
 /**
+ * A module entry. Python: the token and base URL are module attributes the user sets (resend.api_key,
+ * resend.api_url), read from the package __init__'s own assignments.
+ */
+function modulePlan(facts: ProgramFacts): EntryPlan {
+  if (facts.language !== "python") return { kind: "module" };
+  const init = pythonPackageInit(facts.files);
+  const names = init ? Object.keys(facts.constants).filter((key) => key.startsWith(`${init}#`)).map((key) => key.slice(init.length + 1)) : [];
+  const token = names.find((name) => TOKEN_KEY.test(name) || /^(access_token|bearer_token|auth_token)$/.test(name));
+  const baseUrl = names.find((name) => BASE_URL_KEY.test(name) || /^(api_url|api_base|server_url)$/.test(name));
+  return token || baseUrl ? { kind: "module", keywords: { ...(token ? { token } : {}), ...(baseUrl ? { baseUrl } : {}) } } : { kind: "module" };
+}
+
+/**
  * The client a consumer constructs, or the module or functions it calls. Order: the hint, then the
  * declared root, then the exported class that is not constructed by another class and reaches the
  * most (fields, getters, methods). With no class: "functions" when the entry exports functions,
@@ -796,11 +834,11 @@ export function entryOf(facts: ProgramFacts, declared: DeclaredSurface | undefin
     const methods = cls.methods.map((id) => fnById.get(id)).filter((fn): fn is FnIR => fn !== undefined && fn.visibility === "public" && fn.name !== "constructor" && fn.name !== "__init__");
     return methods.length > 0 && methods.every((fn) => fn.isStatic);
   });
-  if (best && reach(best) === 0 && (staticResources.length >= 2 || (facts.language === "python" && staticResources.length >= 1))) return { kind: "module" };
+  if (best && reach(best) === 0 && (staticResources.length >= 2 || (facts.language === "python" && staticResources.length >= 1))) return modulePlan(facts);
   if (best && (reach(best) > 0 || best.methods.length > 1)) return classPlan(facts, best, exportOf(best), declared);
   const exportedFns = [...exportedIds].filter((id) => fnById.get(id)?.visibility === "public");
   if (exportedFns.length > 0) return { kind: "functions" };
-  if ([...exportedIds].some((id) => id in facts.constants)) return { kind: "module" };
+  if ([...exportedIds].some((id) => id in facts.constants)) return modulePlan(facts);
   if (best) return classPlan(facts, best, exportOf(best), declared);
   return facts.fns.some((fn) => fn.visibility === "public" && fn.owner === undefined) ? { kind: "functions" } : undefined;
 }

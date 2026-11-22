@@ -12,6 +12,7 @@ import type { CallGraph } from "../eval/callgraph.js";
 import { programIndex, typeName, type ProgramIndex } from "../eval/program.js";
 import { emitSend, implOf, type Summary } from "../eval/summaries.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import { pythonModuleFile } from "../frontends/python.js";
 import type { EntryPlan, MethodNode, RequestFact } from "../model.js";
 import { exprsOf } from "./entry.js";
 
@@ -76,8 +77,28 @@ class Walk {
     }
   }
 
+  /** The class `name` defined in a file, or re-exported by it. */
+  classIn(file: string, name: string): ClassIR | undefined {
+    return this.facts.classes.find((cls) => cls.file === file && cls.name === name) ?? this.idx.classByName(name, file);
+  }
+
+  /**
+   * Python: the class an import of the file binds `name` to, through the whole dotted module name
+   * (two services of one name in stripe/treasury and stripe/test_helpers/treasury stay apart).
+   */
+  importedClass(name: string, fromFile: string): ClassIR | undefined {
+    if (this.facts.language !== "python") return undefined;
+    const imp = this.idx.importOf(fromFile, name);
+    if (!imp || imp.imported === "*") return undefined;
+    const file = pythonModuleFile(this.facts.files, fromFile, imp.from);
+    return file ? this.classIn(file, imp.imported) : undefined;
+  }
+
   /** A class by a type or constructor name as a file sees it, else the one class of the package with that name. */
   classNamed(raw: string, fromFile: string): ClassIR | undefined {
+    const bare = typeName(raw);
+    const imported = bare ? this.importedClass(bare, fromFile) : undefined;
+    if (imported) return imported;
     const found = this.idx.classByName(raw, fromFile);
     if (found) return found;
     const name = typeName(raw);
@@ -99,6 +120,16 @@ class Walk {
       }
     }
     return undefined;
+  }
+
+  /** A lazy-table row: [module, class] names the class in that module; otherwise the first literal that names a class. */
+  lazyTarget(names: readonly string[], fromFile: string): ClassIR | undefined {
+    if (names.length >= 2 && this.facts.language === "python") {
+      const file = pythonModuleFile(this.facts.files, fromFile, names[0]!);
+      const found = file ? this.classIn(file, names[1]!) : undefined;
+      if (found) return found;
+    }
+    return names.map((name) => this.classNamed(name.split(".").pop() ?? name, fromFile)).find((found) => found !== undefined);
   }
 
   enqueue(cls: ClassIR | undefined, prefix: string, statics: boolean): void {
@@ -185,9 +216,7 @@ class Walk {
       if (table?.k === "obj") {
         for (const entry of table.entries) {
           if (!isPublicName(entry.key)) continue;
-          const names = literalsOf(entry.value);
-          const target = names.map((name) => this.classNamed(name.split(".").pop() ?? name, one.file)).find((found) => found !== undefined);
-          this.enqueue(target, join(prefix, entry.key), false);
+          this.enqueue(this.lazyTarget(literalsOf(entry.value), one.file), join(prefix, entry.key), false);
         }
       }
     }

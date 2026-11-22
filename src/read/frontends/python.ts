@@ -77,6 +77,23 @@ function fileOfSpecifier(cx: { files: readonly string[]; shared: Map<string, unk
   return resolveModule(cx, from, dots, specifier.slice(dots));
 }
 
+const moduleTables = new WeakMap<readonly string[], Map<string, unknown>>();
+
+/**
+ * The package file a Python module specifier names, seen from `fromFile` (".core", "..utils.http",
+ * "stripe.treasury._inbound_transfer_service"), or undefined for a library. The whole dotted name is
+ * matched, so stripe/treasury/_x.py and stripe/test_helpers/treasury/_x.py stay apart. `files` is
+ * ProgramFacts.files; the table is built once per list.
+ */
+export function pythonModuleFile(files: readonly string[], fromFile: string, specifier: string): string | undefined {
+  let shared = moduleTables.get(files);
+  if (!shared) {
+    shared = new Map();
+    moduleTables.set(files, shared);
+  }
+  return fileOfSpecifier({ files, shared }, fromFile, specifier);
+}
+
 // ---- strings ----
 
 function stringPrefix(node: Node, cx: LowerCx): string {
@@ -939,7 +956,7 @@ function addLazyTables(facts: ProgramFacts, cx: FinishCx): void {
 }
 
 /** The package's top __init__.py: the shallowest one, and of those the one over the most files. */
-function packageInit(files: readonly string[]): string | undefined {
+export function pythonPackageInit(files: readonly string[]): string | undefined {
   const inits = files.filter((rel) => rel === "__init__.py" || rel.endsWith("/__init__.py"));
   if (inits.length === 0) return undefined;
   const depth = (rel: string): number => rel.split("/").length;
@@ -954,7 +971,7 @@ function packageInit(files: readonly string[]): string | undefined {
 
 function entryOf(facts: ProgramFacts, defined: Defined, imports: Imports, cx: FinishCx): EntryExports {
   const entry: EntryExports = { names: {}, reexports: [], lazy: {} };
-  const init = packageInit(cx.files);
+  const init = pythonPackageInit(cx.files);
   if (!init) return entry;
   for (const [name, cls] of defined.classes.get(init) ?? []) if (!name.startsWith("_")) entry.names[name] = cls.id;
   for (const [name, fn] of defined.fns.get(init) ?? []) if (!name.startsWith("_") && name !== "<module>") entry.names[name] = fn.id;

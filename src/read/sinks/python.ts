@@ -1,8 +1,9 @@
-// Sink rows for Python: the HTTP libraries (requests, httpx, aiohttp, urllib3, urllib.request) and the
-// request builders of generated SDK runtimes (Stainless self._get and friends, Speakeasy
-// _build_request, Fern httpx_client.request, openapi-generator param_serialize, AutoRest
-// HttpRequest). Each row is a reviewed statement about one known function; a name source here is the
-// library's own API, never a guess from an identifier (design 3.3).
+// Sink rows for Python: the HTTP libraries (requests, httpx and httpx2, aiohttp, urllib3, urllib.request),
+// the request builders of generated SDK runtimes (Stainless self._get and friends, Speakeasy
+// _build_request, Fern httpx_client.request, openapi-generator param_serialize, AutoRest HttpRequest) and
+// one hand-written runtime (stripe-python's _APIRequestor). Each row is a reviewed statement about one
+// known function; a name source here is the library's own API, never a guess from an identifier (design
+// 3.3). A method is matched as a whole name.
 //
 // Python passes most arguments either by position or by keyword. A row's `{ arg }` names the form
 // these libraries are called with most and carries the other one (and a default) on the same source.
@@ -28,8 +29,17 @@ function withAlternate(source: ValueSource, alternate: ArgAlternate, where: stri
   throw new Error(`python sink row ${where}: an alternate needs an argument source`);
 }
 
+/**
+ * A method name as a whole-name pattern. The call graph tests `method` as a RegExp source, so an unanchored
+ * "_get" also bound `self._get_page_items()` and `self.__get_proxied__()` (openai-python _base_client.py) and
+ * "request" bound `request_with_retries`.
+ */
+function wholeName(method: string): string {
+  return method.startsWith("^") && method.endsWith("$") ? method : `^(?:${method})$`;
+}
+
 function row(entry: Omit<SinkRow, "language" | "provenance">, alternate?: Partial<Record<Field, ArgAlternate>>): void {
-  const folded: Omit<SinkRow, "language" | "provenance"> = { ...entry };
+  const folded: Omit<SinkRow, "language" | "provenance"> = { ...entry, ...(entry.method !== undefined ? { method: wholeName(entry.method) } : {}) };
   for (const field of ["verb", "url", "query", "body"] as const) {
     const extra = alternate?.[field];
     const source = folded[field];
@@ -72,15 +82,18 @@ function library(spec: Library): void {
 
 library({ id: "py/requests", receiver: "^requests$", requiresImport: "requests", query: { arg: "params" }, body: { arg: "json" }, general: ["request"] });
 library({ id: "py/requests.Session", receiver: "^(requests\\.)?Session$|(^|_)(session|sess)$", requiresImport: "requests", query: { arg: "params" }, body: { arg: "json" }, general: ["request"] });
-library({ id: "py/httpx", receiver: "^httpx$", requiresImport: "httpx", query: { arg: "params" }, body: { arg: "json" }, general: ["request", "stream"] });
-library({
-  id: "py/httpx.Client",
-  receiver: "^(httpx\\.)?(Async)?Client$|^_?(async_|sync_)?(http_)?client$",
-  requiresImport: "httpx",
-  query: { arg: "params" },
-  body: { arg: "json" },
-  general: ["request", "stream", "build_request"],
-});
+// HTTPX2 (pydantic) keeps the httpx API under its own module name; Stainless and Castiron SDKs moved to it.
+for (const module of ["httpx", "httpx2"]) {
+  library({ id: `py/${module}`, receiver: `^${module}$`, requiresImport: module, query: { arg: "params" }, body: { arg: "json" }, general: ["request", "stream"] });
+  library({
+    id: `py/${module}.Client`,
+    receiver: `^(${module}\\.)?(Async)?Client$|^_?(async_|sync_)?(http_)?client$`,
+    requiresImport: module,
+    query: { arg: "params" },
+    body: { arg: "json" },
+    general: ["request", "stream", "build_request"],
+  });
+}
 library({ id: "py/aiohttp.ClientSession", receiver: "^(aiohttp\\.)?ClientSession$|(^|_)session$", requiresImport: "aiohttp", query: { arg: "params" }, body: { arg: "json" }, general: ["request"] });
 library({
   id: "py/urllib3",
@@ -136,6 +149,20 @@ row({ id: "py/autorest.HttpRequest", callee: "HttpRequest", generator: "autorest
   verb: { position: 0 },
   url: { position: 1 },
 });
+
+// Stripe (hand-written, no generator marker): every request of stripe-python goes through
+// _APIRequestor.request(method, url, params, options, *, base_address, usage) and its async, stream and
+// raw forms, called as self._requestor.request(...) from StripeService._request (StripeClient services),
+// StripeObject._request (list objects, resources), StripeClient.raw_request and the event classes. The
+// receiver is the declared `_requestor: _APIRequestor` field; the call site imports stripe._api_requestor.
+// What it does below (a client per request, retries, the base address picked by name) is the runtime's
+// own business and is not followed: the path is the one the service handed it, relative to the base address.
+for (const method of ["request", "request_async", "request_stream", "request_stream_async", "request_raw", "request_raw_async"]) {
+  row({ id: `py/stripe._APIRequestor.${method}`, receiver: "^_APIRequestor$", method, requiresImport: "stripe._api_requestor", verb: { arg: 0 }, url: { arg: 1 } }, {
+    verb: { keyword: "method" },
+    url: { keyword: "url" },
+  });
+}
 
 /** The Python sink rows, SDK runtimes before the libraries they wrap: the first row that binds wins. */
 export const PYTHON_SINKS: readonly SinkRow[] = [...rows.filter((entry) => entry.generator !== undefined), ...rows.filter((entry) => entry.generator === undefined)];
