@@ -1,9 +1,10 @@
 import { formatInspect } from "../adapter.js";
 import { graphDigest } from "../graph/hash.js";
+import { graphOfView } from "../graph/legacy.js";
 import { graphLines } from "../graph/serialize.js";
 import { GRAPH_FORMAT, type ApiGraph } from "../graph/types.js";
 import type { CommandContext } from "./registry.js";
-import { graphOfView, loadProjectApi, projectOf, specFrom, warnIfStub } from "./shared.js";
+import { loadProjectApi, warnIfStub } from "./shared.js";
 
 /** The `model` block of `inspect --json` (design-pr3 3.15): what the graph holds and what it costs. The bench reads the size gate here. */
 export interface InspectModel {
@@ -50,7 +51,7 @@ export function inspectModel(graph: ApiGraph): InspectModel {
 export async function run({ argv }: CommandContext): Promise<void> {
   // The spec is read once: the legacy view prints the text, and the graph it holds is the model block.
   const api = loadProjectApi(argv);
-  const graph = (): ApiGraph => graphOfView(specFrom(argv, projectOf(argv)), api);
+  const graph = (): ApiGraph => graphOfView(api);
   // Hidden: the model block alone (design-pr3 G2.2).
   if (argv.includes("--graph")) {
     process.stdout.write(`${JSON.stringify(inspectModel(graph()), null, 2)}\n`);

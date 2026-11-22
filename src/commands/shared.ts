@@ -7,8 +7,8 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, write
 import { dirname, join, resolve } from "node:path";
 import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
-import { graphFromLegacyIr, graphqlGraphOf } from "../graph/from-legacy.js";
-import { legacyApi, legacyOrigin, toLegacyIr } from "../graph/legacy.js";
+import { graphqlGraphOf } from "../graph/from-legacy.js";
+import { legacyApi, toLegacyIr } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
@@ -110,18 +110,6 @@ export async function fetchRemoteDocsFor(argv: string[]): Promise<void> {
 
 export function loadOpenApi(path: string, options?: { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; graphqlName?: string }): ApiIR {
   return parseApiSource(path, sources.read(path), options);
-}
-
-/**
- * The graph behind a legacy view the commands loaded. An OpenAPI or Swagger spec was lowered once
- * (project overlay, webhook signature, prefetched remote documents) and the view holds that graph.
- * GraphQL enters the graph through graphFromLegacyIr (cut C3).
- */
-export function graphOfView(path: string, api: ApiIR): ApiGraph {
-  const lowered = legacyOrigin(api)?.graph;
-  if (lowered) return lowered;
-  const doc = loadApi(path, { text: sources.read(path) });
-  return graphFromLegacyIr(api, { dialect: doc.dialect, digest: doc.digest, inputBytes: doc.inputBytes, files: doc.files });
 }
 
 /** graph.ndjson at `path`, one line at a time: the largest string written is one record. */

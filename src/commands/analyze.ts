@@ -1,8 +1,9 @@
 import { resolve } from "node:path";
+import { graphOfView } from "../graph/legacy.js";
 import { GRAPH_FILE } from "../graph/serialize.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { graphOfView, graphqlProjectName, loadOpenApi, printStats, projectOf, specFrom, writeGraphFile, writeJson } from "./shared.js";
+import { graphqlProjectName, loadOpenApi, printStats, projectOf, specFrom, writeGraphFile, writeJson } from "./shared.js";
 
 /**
  * `analyze <spec> [--out <file>]`: the spec's summary, and with `--out` the model on disk. A path that
@@ -21,7 +22,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
     writeJson(resolve(out), ir);
     process.stderr.write(`analyze: ${out} is a legacy ir.json; give --out a path that does not end in .json for ${GRAPH_FILE}\n`);
   } else if (out) {
-    writeGraphFile(resolve(out), graphOfView(file, ir));
+    writeGraphFile(resolve(out), graphOfView(ir));
   }
   printStats(ir);
 }

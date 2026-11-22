@@ -1,8 +1,8 @@
 // The old test entry points with today's signatures (design-pr3 3.16), so a test that called
 // src/parse.ts or src/generate.ts changes one import line and keeps its assertions. Removed when
 // PR 7 lands. Test only: nothing under src imports this file.
-import { graphFromLegacyIr, legacyFileMeta } from "../../src/graph/from-legacy.js";
-import { legacyApi, legacyOrigin } from "../../src/graph/legacy.js";
+import { legacyFileMeta } from "../../src/graph/from-legacy.js";
+import { graphOfView, legacyApi } from "../../src/graph/legacy.js";
 import type { ApiGraph } from "../../src/graph/types.js";
 import { parseGraphql } from "../../src/graphql.js";
 import type { ApiIR, WebhookSignature } from "../../src/ir.js";
@@ -56,8 +56,9 @@ export function parseApiSource(
 
 /**
  * The graph a compat ApiIR came from, for tests that move to the new entry points one at a time. An IR
- * built by hand or by parseGraphql has no graph behind it and is up-converted (graphFromLegacyIr).
+ * built by hand or by parseGraphql has no graph behind it and is up-converted (graphOfView), with the
+ * IR's own JSON as its source.
  */
 export function graphOf(api: ApiIR): ApiGraph {
-  return legacyOrigin(api)?.graph ?? graphFromLegacyIr(api, legacyFileMeta(api, JSON.stringify(api)));
+  return graphOfView(api, () => legacyFileMeta(api, JSON.stringify(api)));
 }

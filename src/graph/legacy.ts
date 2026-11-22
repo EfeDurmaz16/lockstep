@@ -21,6 +21,7 @@ import { KEYWORDS } from "../source/keywords.js";
 import { isRecord, type JsonObject } from "../source/json.js";
 import { loadApi, type LoadOptions } from "../source/load.js";
 import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointers.js";
+import { graphFromLegacyIr, legacyFileMeta, type LegacyMeta } from "./from-legacy.js";
 import { scanUnmodeled } from "./legacy-loss.js";
 import { graphOfDocument, isScalarValue, singularOf, successUse, type LowerOptions } from "./lower.js";
 import { graphReader, objectOf, sentMedia, v1ResourceGrouping } from "./resolve.js";
@@ -105,6 +106,15 @@ const OPERATION = Symbol.for("lockstep.legacy.operation");
 /** The graph a legacy view was built from, held on a non-enumerable symbol so no module state is needed. */
 export function legacyOrigin(api: ApiIR): LegacyOrigin | undefined {
   return (api as unknown as Record<symbol, LegacyOrigin | undefined>)[ORIGIN];
+}
+
+/**
+ * The graph behind a legacy view: the one toLegacyIr built it from, or, for an IR with none (built by
+ * hand, read from an ir.json), its up-conversion through graphFromLegacyIr. `meta` names that IR's
+ * source; by default an ir.json of no bytes, which is enough for graphDigest (it reads no source identity).
+ */
+export function graphOfView(api: ApiIR, meta: () => LegacyMeta = () => legacyFileMeta(api, "")): ApiGraph {
+  return legacyOrigin(api)?.graph ?? graphFromLegacyIr(api, meta());
 }
 
 /** The graph key of a legacy operation built by toLegacyIr. */

@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
-import { graphFromLegacyIr, legacyFileMeta } from "./graph/from-legacy.js";
 import { graphDigest } from "./graph/hash.js";
-import { legacyOrigin } from "./graph/legacy.js";
+import { graphOfView } from "./graph/legacy.js";
 import type { ApiIR } from "./ir.js";
 import type { PackageNames } from "./package-artifacts.js";
 import type { ReleaseManifest } from "./artifact-proof.js";
@@ -41,12 +40,10 @@ export const IR_FORMAT = 2 as const;
 /**
  * `irSha256`: the graph digest of the graph behind a legacy view, as hex. It names what the API is: the
  * spec's text layout, file split and diagnostics do not change it (src/graph/hash.ts). A view with no graph
- * behind it (a hand-built IR) is up-converted first; graphDigest reads no source identity, so the meta
- * the conversion takes does not change the digest.
+ * behind it (a hand-built IR) is up-converted first (graphOfView); graphDigest reads no source identity.
  */
 export function irSha256Of(api: ApiIR): string {
-  const graph = legacyOrigin(api)?.graph ?? graphFromLegacyIr(api, legacyFileMeta(api, ""));
-  return graphDigest(graph).slice("sha256:".length);
+  return graphDigest(graphOfView(api)).slice("sha256:".length);
 }
 
 function wheelDistribution(value: string): string {
