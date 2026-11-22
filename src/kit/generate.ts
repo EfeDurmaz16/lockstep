@@ -17,6 +17,9 @@
  * one. CHANGELOG.md is rendered from the release state the inputs carry
  * (src/kit/release.ts); generateKit never reads the file.
  */
+import { createHash } from "node:crypto";
+import { unlinkSync } from "node:fs";
+import { join } from "node:path";
 import { lockFrom, type LockV2 } from "../lock/v2.js";
 import { planClient } from "../client/plan.js";
 import type { ClientModel } from "../client/model.js";
@@ -27,6 +30,7 @@ import type { ApiGraph } from "../graph/types.js";
 import type { ApiIR } from "../ir.js";
 import type { Digest } from "../source/document.js";
 import { atomicWriteGenerated, ensureSafeDirectory, readRegularFileWithin } from "../safe-write.js";
+import { parseArtifactManifest, type ArtifactManifest } from "../release-artifacts.js";
 import { legacyNamesOf } from "../legacy-emit/adapter.js";
 import type { PreviousKit } from "../legacy-emit/docs.js";
 import { kitGroups } from "../legacy-emit/kit.js";
@@ -180,34 +184,63 @@ export function kitFiles(kit: GeneratedKit): Record<string, string> {
   return out;
 }
 
+/** Files older kits wrote that graph.ndjson replaces (design-pr3 G4.8). */
+const RETIRED_FILES = ["ir.json", "ir.skipped.txt"] as const;
+
 /**
- * Writes the kit file by file as the groups render, comparing each with what the folder holds: a file whose
- * bytes are already there is not written again, so a second generate of an unchanged kit writes nothing.
- * Never writes lockstep.yaml when it exists. Returns the paths written and the paths left as they were.
+ * Writes the kit. Every group renders first, bind and the manifests included, so a generation that fails (a
+ * BindError, a StrictError, an emitter that throws or runs out of memory) leaves the folder exactly as it was:
+ * no half-written kit, no migrated lock beside old SDK files. Then each file is compared with what the folder
+ * holds, and a file whose bytes are already there is not written again, so a second generate of an unchanged
+ * kit writes nothing. Never writes lockstep.yaml when it exists. A retired ir.json or ir.skipped.txt is removed
+ * when the folder's artifact-manifest.json says Lockstep wrote it with these exact bytes, so an upgraded kit
+ * does not keep a stale IR its manifest no longer lists. Returns the paths written, left and removed.
  */
-export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]; skipped: string[] } {
+export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]; skipped: string[]; removed: string[] } {
+  const files = kitFiles(kit);
   ensureSafeDirectory(outDir);
+  const retired = files["graph.ndjson"] !== undefined ? retiredFiles(outDir) : [];
   const written: string[] = [];
   const skipped: string[] = [];
-  for (const file of kit.files()) {
+  for (const [path, text] of Object.entries(files)) {
     let existing: Buffer | undefined;
     try {
-      existing = readRegularFileWithin(outDir, file.path, "generated file");
+      existing = readRegularFileWithin(outDir, path, "generated file");
     } catch {
       // Absent, or not a regular file: atomicWriteGenerated decides whether it may be replaced.
       existing = undefined;
     }
-    if (file.path === PROJECT_FILE && existing !== undefined) {
-      skipped.push(file.path);
+    if (path === PROJECT_FILE && existing !== undefined) {
+      skipped.push(path);
       continue;
     }
-    const text = file.text();
     if (existing !== undefined && existing.equals(Buffer.from(text, "utf8"))) {
-      skipped.push(file.path);
+      skipped.push(path);
       continue;
     }
-    atomicWriteGenerated(outDir, file.path, text);
-    written.push(file.path);
+    atomicWriteGenerated(outDir, path, text);
+    written.push(path);
   }
-  return { written, skipped };
+  for (const path of retired) unlinkSync(join(outDir, path));
+  return { written, skipped, removed: retired };
+}
+
+/** The retired files the folder's own artifact-manifest.json lists with the bytes they still have. */
+function retiredFiles(outDir: string): string[] {
+  let manifest: ArtifactManifest;
+  try {
+    manifest = parseArtifactManifest(JSON.parse(readRegularFileWithin(outDir, "artifact-manifest.json", "artifact manifest").toString("utf8")));
+  } catch {
+    return [];
+  }
+  return RETIRED_FILES.filter((path) => {
+    const entry = manifest.files.find((row) => row.path === path);
+    if (!entry) return false;
+    try {
+      const bytes = readRegularFileWithin(outDir, path, "retired file");
+      return bytes.length === entry.bytes && createHash("sha256").update(bytes).digest("hex") === entry.sha256;
+    } catch {
+      return false;
+    }
+  });
 }
