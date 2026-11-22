@@ -22,6 +22,7 @@ import {
   rawBodySchema,
   rawParams,
   rawSpecOperation,
+  rawSpecOperations,
   readText,
   runProbe,
   runPyright,
@@ -104,10 +105,15 @@ function optionalBodyField(ctx: RunContext): { role: RoleBinding; binding: PyBin
   return undefined;
 }
 
+// v2: required also means the required fields of a request body. v1 checked only that a get's path
+// parameter cannot be left out, so an SDK whose create methods default every required body field to
+// "not given" (client.emails.send() type-checks and sends an empty body) was not caught. The spec's
+// body schema says which fields are required; the signature says which have a default. Most methods
+// loose is the rule's first clause failing; some is a gap.
 export const t3 = defineCriterion({
   id: "py-sdk/T3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -131,6 +137,25 @@ export const t3 = defineCriterion({
     if (!docs.methods) return ctx.unknown(`signatures could not be read: ${docs.failure}`);
     const positional = docs.methods.flatMap((method) => (method.params ?? []).filter((param) => param.default && /POSITIONAL/.test(param.kind)).map((param) => `${method.path.join(".")}(${param.name})`));
     evidence.push({ kind: "result", summary: `${docs.methods.length} bound methods; optional parameters that can be passed by position: ${positional.slice(0, 5).join(", ") || "none"}${positional.length > 5 ? ` and ${positional.length - 5} more` : ""}` });
+
+    // (a2) Required body fields are required parameters, on every bound method the spec gives a body schema.
+    const model = ctx.spec();
+    const rawOps = model ? new Map(rawSpecOperations(ctx).map((entry) => [entry.key, entry.op])) : new Map<string, Record<string, unknown>>();
+    let withRequired = 0;
+    const loose: string[] = [];
+    for (const method of methods) {
+      const body = method.binding.kwargs.body;
+      const raw = rawOps.get(method.key.split("#")[0]!);
+      const doc = docs.methods.find((entry) => entry.path.join(".") === method.binding.path.join("."));
+      if (!model || !raw || body?.mode !== "fields" || !doc?.ok) continue;
+      const { required } = schemaProperties(model.root, rawBodySchema(model.root, raw));
+      const fields = required.flatMap((wire) => body.fields.find((field) => field.wire === wire) ?? []);
+      if (!fields.length) continue;
+      withRequired += 1;
+      const optional = fields.filter((field) => (doc.params ?? []).some((param) => param.name === field.name && param.default));
+      if (optional.length) loose.push(`${method.binding.path.join(".")}(${optional.map((field) => field.name).join(", ")})`);
+    }
+    if (model) evidence.push({ kind: "result", summary: `${withRequired} bound methods have required body fields in the spec; ${loose.length} take them as optional keywords${loose.length ? `: ${loose.slice(0, 4).join("; ")}${loose.length > 4 ? ` and ${loose.length - 4} more` : ""}` : ""}` });
 
     // (a) Required stays required, (c) a closed enum, both with pyright.
     const statements: Array<{ id: string; code: string }> = [];
@@ -185,6 +210,8 @@ export const t3 = defineCriterion({
       evidence.push({ kind: "wire", summary: `${optional.wire}=None sends ${withNull ? (optional.wire in withNull ? JSON.stringify(withNull[optional.wire]) : "no field") : nulled.report && !nulled.report.ok ? `nothing (${nulled.report.name})` : "no JSON body"}; omitted sends ${without ? (optional.wire in without ? "the field" : "no field") : "no JSON body"}${optional.nullable === undefined ? " (no spec: nullability not known)" : optional.nullable ? " (nullable in the spec)" : ""}` });
     }
 
+    if (loose.length * 2 > withRequired) return ctx.fail(`required body fields are optional keywords on ${loose.length} of the ${withRequired} methods that have them (${loose[0]} can be called without them)`, evidence);
+    if (loose.length) gaps.push(`required body fields are optional keywords on ${loose.length} of the ${withRequired} methods that have them (${loose[0]})`);
     if (requiredHolds === false && positional.length) return ctx.fail(`a required parameter can be left out and ${positional.length} optional parameters are positional`, evidence);
     if (requiredHolds === false) gaps.push(`${requiredWhat} type-checks`);
     if (requiredHolds === undefined && !gaps.length) gaps.push("no required parameter could be checked");
@@ -221,7 +248,7 @@ function callRole(ctx: Pick<RunContext, "role">) {
 export const c4 = defineCriterion({
   id: "py-sdk/C4",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -294,7 +321,16 @@ export const c4 = defineCriterion({
     const hatchOk = (hatch: (typeof HATCHES)[number]) => everywhere.get(hatch) === 0 && (["extra_headers", "extra_query", "extra_body"].includes(hatch) ? applied.has(hatch) || (hatch === "extra_body" && !writerDoc) : true);
     const working = HATCHES.filter(hatchOk);
     const short = HATCHES.filter((hatch) => !hatchOk(hatch));
-    if (working.length < 3) return ctx.fail(`only ${working.join(", ") || "no escape hatch"} work on every method; missing: ${short.join(", ")}`, evidence);
+    // v2: the fail line counts a hatch the SDK has on most of its methods (and applies on the wire).
+    // v1 counted only hatches on every method, so one method of 142 without extra_body (a batch call
+    // whose body is a list) moved Resend from partial to fail while Harbor, with the same hatches,
+    // stayed partial. A hatch missing on any method is still a gap and still blocks a pass.
+    const mostly = HATCHES.filter((hatch) => {
+      const relevant = hatch === "extra_body" ? bound.filter((method) => bodyOf.get(method.path.join("."))).length : bound.length;
+      const onMost = (everywhere.get(hatch) ?? 0) * 2 < Math.max(relevant, 1);
+      return onMost && (["extra_headers", "extra_query", "extra_body"].includes(hatch) ? applied.has(hatch) || (hatch === "extra_body" && !writerDoc) : true);
+    });
+    if (mostly.length < 3) return ctx.fail(`only ${mostly.join(", ") || "no escape hatch"} work on most methods; missing: ${HATCHES.filter((hatch) => !mostly.includes(hatch)).join(", ")}`, evidence);
     const gaps: string[] = [];
     if (short.length) gaps.push(`${short.join(", ")} missing or not applied on every method`);
     if (!genericOk) gaps.push("no generic client.get/request for an undeclared path");
