@@ -62,7 +62,9 @@ describe("inspect model block", () => {
 
   it("--json prints the inspect summary with the model block", async () => {
     const json = JSON.parse(await inspect([HARBOR, "--json"])) as Record<string, unknown>;
-    expect(Object.keys(json)).toEqual(["name", "version", "baseUrl", "auth", "operations", "resources", "schemas", "omitted", "degraded", "model"]);
+    // `sources` names the reader of each loss list (two readers until PR 9; DECISIONS.md 2026-11-23).
+    expect(Object.keys(json)).toEqual(["name", "version", "baseUrl", "auth", "operations", "resources", "schemas", "omitted", "degraded", "sources", "model"]);
+    expect(Object.keys(json.sources as object)).toEqual(["omitted", "degraded", "model.diagnostics"]);
     expect(json.operations).toBe(12);
     expect(json.model).toEqual(inspectModel(graphOf(HARBOR)));
   });

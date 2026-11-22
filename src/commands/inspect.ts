@@ -26,6 +26,18 @@ export interface InspectModel {
   };
 }
 
+/**
+ * Which reader each loss list of `inspect --json` comes from. Two readers report loss until PR 9 and PR 10: the graph's
+ * own rows (model.diagnostics, what graph.ndjson holds) and the legacy loss scan (src/graph/legacy-loss.ts),
+ * v1's rows for what the legacy emitters still drop. They count different things, so the JSON names them.
+ * DECISIONS.md, 2026-11-23.
+ */
+export const INSPECT_LIST_SOURCES = {
+  omitted: "operations the graph refused, in v1's order and wording (the legacy view)",
+  degraded: "the legacy loss scan, src/graph/legacy-loss.ts: v1's rows for what the legacy emitters drop; the text output, the README fidelity section and generate print these",
+  "model.diagnostics": "the graph's own lowering rows by severity, as graph.ndjson holds them",
+} as const;
+
 export function inspectModel(graph: ApiGraph): InspectModel {
   let graphBytes = 0;
   for (const line of graphLines(graph)) graphBytes += Buffer.byteLength(line) + 1;
@@ -70,6 +82,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
       schemas: Object.keys(api.schemas).length,
       omitted: api.omitted ?? [],
       degraded: api.degraded ?? [],
+      sources: INSPECT_LIST_SOURCES,
       model,
     };
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);

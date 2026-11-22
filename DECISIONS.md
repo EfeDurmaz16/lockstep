@@ -1289,3 +1289,22 @@ pure, and `resolveInputs` is the one place that builds generation options.
 
 What would flip it: a customer whose shipped SDK depends on a second env name or on flat names
 gets an override (`api.tokenEnv`, `names.nesting: flat`), not a second default.
+
+## Two readers report loss until PR 9 (2026-11-23)
+
+PR 3 makes the graph the model, but the omitted and degraded lists that `inspect` text, the README fidelity
+section and `generate` print still come from v1's loss scan, moved to `src/graph/legacy-loss.ts`, which reads the
+spec document a second time. The graph's own rows go to `graph.ndjson` and to `inspect --json` under
+`model.diagnostics`. The two count different things: the scan names what the legacy emitters drop (Square:
+`schema.additionalPropertiesType`, because those emitters type extra keys as unknown), the graph names what
+lowering could not carry (the same Square graph carries the value type). Rebuilding v1's exact rows from graph
+facts is not possible, because unused component parameters, refused operations' content and v1's aggregated
+counts are not in the graph.
+
+So this is a second reader on purpose, with an end date. `inspect --json` names the reader of each list under
+`sources`. The kit README table that prints the capability ledger is PR 9's (design-pr3 cut C13); when it lands
+the README stops printing the scan's rows, and `legacy-loss.ts` goes with the legacy view, which PR 10 deletes.
+Until then no new reader of the scan's rows is added.
+
+What would flip it: a release in which the README fidelity section must agree with the ledger before PR 9; then
+the scan's rows are reworded once into ledger rows here.
