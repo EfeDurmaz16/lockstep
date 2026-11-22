@@ -103,6 +103,8 @@ export function finalizeCandidates(candidates: Candidate[]): Finalized {
       continue;
     }
     if (candidate.pathFromParam) {
+      // get(identifier) { return self.api_key.get(identifier) } is a lookup, not a transport its callers send through.
+      if (isLookup(candidate, literal)) continue;
       wrappers.add(candidate.method);
       const key = `${candidate.file}#${candidate.method}`;
       if (!passThrough.has(key)) passThrough.set(key, { file: candidate.file, line: candidate.line, method: candidate.method });
@@ -287,6 +289,7 @@ function wrapperVerbsOf(candidates: readonly Candidate[]): Map<string, HttpVerb>
   for (const candidate of expandBranches([...candidates])) {
     if (!candidate.pathFromParam) continue;
     const literal = candidate.verbLoose ? undefined : asVerb(candidate.verbLiteral);
+    if (isLookup(candidate, literal)) continue;
     const verb = literal ?? (isBareVerb(candidate.callee) && candidate.verbLiteral === undefined ? verbFromName(candidate.callee) : undefined);
     if (!verb) continue;
     const name = candidate.method.split(".").pop() ?? candidate.method;
@@ -297,6 +300,11 @@ function wrapperVerbsOf(candidates: readonly Candidate[]): Map<string, HttpVerb>
   const out = new Map<string, HttpVerb>();
   for (const [name, verbs] of seen) if (verbs.size === 1) out.set(name, [...verbs][0]!);
   return out;
+}
+
+/** A bare verb with no verb literal on a receiver that holds data (cache.get(k), self.api_key.get(k)): a lookup. */
+function isLookup(candidate: Candidate, literal: HttpVerb | undefined): boolean {
+  return literal === undefined && isBareVerb(candidate.callee) && isDataReceiver(candidate.receiver);
 }
 
 /** A candidate whose path is a conditional becomes one candidate per branch. */

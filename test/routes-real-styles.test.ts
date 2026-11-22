@@ -69,6 +69,26 @@ describe("routes: lookups that look like verb calls are not routes", () => {
     expect(shapes(py('def validate(self, request_body):\n    contents = request_body.get("content", list())\n    return contents\n'))).toEqual([]);
   });
 
+  it("does not make a key lookup a pass-through wrapper whose callers send GET (openapi-generator configuration.py)", async () => {
+    // Synthetic, in the shape openapi-generator Python configuration files use. OLD: self.api_key.get(identifier)
+    // read as a GET wrapper on an "api" receiver, so auth_settings sent GET /clientId as a fact read one level
+    // down. NEW: no wrapper; the verb of get_api_key_with_prefix('clientId') is only its name, so it is no request.
+    const source = [
+      "class Configuration:",
+      "    def get_api_key_with_prefix(self, identifier, alias=None):",
+      "        return self.api_key.get(identifier)",
+      "",
+      "    def auth_settings(self):",
+      "        return {'clientId': {'in': 'header', 'value': self.get_api_key_with_prefix('clientId')}}",
+      "",
+    ].join("\n");
+    const result = py(source);
+    expect(result.wrappers).toEqual([]);
+    expect(result.callSites.map((site) => `${site.verb} ${site.path} ${site.verbFrom}`)).toEqual(["GET /clientId name"]);
+    const model = await readSnippetModel("python", { "configuration.py": source }, { legacy: "dual" });
+    expect(facts(model)).toEqual([]);
+  });
+
   it("matches receiver words whole: apiCache, request_options and req.session are not transports", async () => {
     const model = await read({
       "x.js": 'class A { a() { return this.apiCache.get("users/all"); } b() { return request_options.get("stripe_version"); } c(req) { return req.session.get("user"); } d() { return this.requestBody.get("items/0"); } }',

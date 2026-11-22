@@ -67,6 +67,7 @@ const DATA_RECEIVER_WORDS = new Set([
   "options", "option", "opts", "body", "headers", "header", "cache", "params", "param", "kwargs", "dict", "data", "map",
   "store", "query", "args", "config", "settings", "env", "attrs", "attributes", "meta", "metadata", "fields", "values",
   "payload", "context", "ctx", "state", "storage", "props", "info", "result", "response", "json", "hash", "list", "set",
+  "key", "keys",
 ]);
 /** Words that mark a server-side router, where `get("/health", handler)` registers a route instead of calling one. */
 const SERVER_RECEIVER_WORDS = new Set(["app", "router", "server", "routes", "route", "express", "fastify", "koa", "hono", "mux", "blueprint", "bp", "engine"]);
