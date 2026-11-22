@@ -4,6 +4,7 @@
 // files of the package, and the dotted text of a callee. Built once per ProgramFacts and cached.
 import { posix } from "node:path";
 import type { ClassIR, EnumIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
+import { clip } from "../text.js";
 
 /** Names a body uses for its own instance when the frontend did not set FnIR.selfName. */
 const SELF_NAMES = new Set(["this", "self", "$this"]);
@@ -60,7 +61,10 @@ export function programIndex(facts: ProgramFacts): ProgramIndex {
   return index;
 }
 
-/** A type text reduced to its class name: `*Client`, `Client<T>`, `pkg.Client`, `Optional[Client]`, `Client | undefined`. */
+/**
+ * A type text reduced to its class name: `*Client`, `Client<T>`, `pkg.Client`, `Optional[Client]`, `Client | undefined`.
+ * The lookup name; the facts keep the declared text itself (frontends/maps/kit.ts typeTextOf).
+ */
 export function typeName(text: string | undefined): string | undefined {
   if (!text) return undefined;
   let name = text.trim();
@@ -540,6 +544,5 @@ export function exprText(expr: Expr, max = 160): string {
     }
   };
   walk(expr, 0);
-  const text = out.join("");
-  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+  return clip(out.join(""), max);
 }

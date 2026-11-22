@@ -31,7 +31,7 @@ import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
-import { joinConcat, loopParts, mergeField, typeName, unescapeString } from "./kit.js";
+import { joinConcat, leftmostAdd, loopParts, mergeField, typeTextOf, unescapeString } from "./kit.js";
 
 type NewExpr = Extract<Expr, { k: "new" }>;
 
@@ -94,7 +94,7 @@ function paramsOf(list: Node | null, cx: LowerCx): ParamIR[] {
     const names = child.childrenForFieldName("name");
     const add = (name: string): void => {
       const param: ParamIR = { name, index: params.length, variadic, keyword: false };
-      if (typeText !== undefined) param.type = typeName(typeText);
+      if (typeText !== undefined) param.type = typeTextOf(typeText);
       params.push(param);
     };
     if (names.length === 0) add(`_${params.length}`);
@@ -163,7 +163,7 @@ const typeSpec: StmtRule = (node, cx) => {
       for (const field of named(list)) {
         if (field.type !== "field_declaration") continue;
         const fieldType = field.childForFieldName("type");
-        const typeText = fieldType ? typeName(cx.text(fieldType)) : undefined;
+        const typeText = fieldType ? typeTextOf(cx.text(fieldType)) : undefined;
         const names = field.childrenForFieldName("name");
         if (names.length === 0 && typeText) bases.push(typeText.replace(/\[.*$/, ""));
         for (const fieldName of names) fields.push(typeText === undefined ? { name: cx.text(fieldName) } : { name: cx.text(fieldName), type: typeText });
@@ -182,7 +182,7 @@ const typeSpec: StmtRule = (node, cx) => {
     return;
   }
   if (type.type === "type_identifier" || type.type === "qualified_type" || type.type === "generic_type" || type.type === "pointer_type") {
-    const base = typeName(cx.text(type)).replace(/\[.*$/, "");
+    const base = typeTextOf(cx.text(type)).replace(/\[.*$/, "");
     if (!BUILTIN_TYPES.has(base)) cx.defineClass({ name: text, node, bases: [base], exported: exported(text) });
   }
 };
@@ -309,9 +309,9 @@ const constDeclaration: StmtRule = (node, cx) => {
     const typeNode = spec.childForFieldName("type");
     if (value) {
       values = named(value);
-      type = typeNode ? typeName(cx.text(typeNode)) : undefined;
+      type = typeNode ? typeTextOf(cx.text(typeNode)) : undefined;
     } else if (typeNode) {
-      type = typeName(cx.text(typeNode));
+      type = typeTextOf(cx.text(typeNode));
     }
     spec.childrenForFieldName("name").forEach((nameNode, position) => {
       const name = cx.text(nameNode);
@@ -400,17 +400,6 @@ function statementsOf(block: Node | null): Node[] {
   return out;
 }
 
-/** The leftmost operand of a chain of `+`. */
-function leftmostAdd(node: Node, cx: LowerCx): Node {
-  let current = node;
-  while (current.type === "binary_expression" && cx.text(current.childForFieldName("operator") ?? current) === "+") {
-    const left = current.childForFieldName("left");
-    if (!left) break;
-    current = left;
-  }
-  return current;
-}
-
 /** `path += "/" + v` or `path = path + "/" + v` in a range body: one loopJoin assignment. */
 function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): boolean {
   if (statement.type !== "assignment_statement") return false;
@@ -426,7 +415,7 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   if (operator === "+=") {
     appended = cx.expr(right);
   } else if (operator === "=") {
-    const head = leftmostAdd(right, cx);
+    const head = leftmostAdd(right, cx, "binary_expression");
     if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
     const whole = cx.expr(right);
     if (whole.k !== "concat" || whole.parts.length < 2) return false;
@@ -550,7 +539,7 @@ function callPlan(node: Node, cx: LowerCx): GoCall {
   }
   if (callee.type === "identifier") {
     const name = cx.text(callee);
-    if (name === "new" && args.length === 1) return { kind: "new", type: typeName(cx.text(args[0]!.node)) };
+    if (name === "new" && args.length === 1) return { kind: "new", type: typeTextOf(cx.text(args[0]!.node)) };
     if (BUILTIN_TYPES.has(name) && args.length === 1) return { kind: "convert", arg: args[0]!.node };
     if (PREDECLARED.has(name)) return { kind: "builtin", args };
   }
@@ -665,7 +654,7 @@ const composite: ExprRule = {
       if (type?.type === "map_type") return { k: "obj", entries: elements.flatMap((element, index) => (element.key !== undefined ? [{ key: element.key, value: kids[index]! }] : [])), spreads: [] };
       return untyped(elements, kids);
     }
-    const base = typeName(cx.text(type)).replace(/\[.*$/, "");
+    const base = typeTextOf(cx.text(type)).replace(/\[.*$/, "");
     const args: Arg[] = elements.map((element, index) => (element.key !== undefined ? { name: element.key, value: kids[index]! } : { value: kids[index]! }));
     return cx.quiet({ k: "new", type: base, args, at: cx.at(node) });
   },

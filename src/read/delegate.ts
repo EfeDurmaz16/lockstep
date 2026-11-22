@@ -12,6 +12,7 @@ import type { SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
 import { lexSource } from "./lex.js";
 import { commandIndex, commandMethodTable, type CliCommand } from "./tables.js";
+import { fileStem, floorIndex, LineIndex, SNIPPET_MAX } from "./text.js";
 
 export interface DelegationResult extends ProducerOutput {
   /** Calls into a sibling SDK that did not resolve to a method of its model. */
@@ -82,24 +83,6 @@ function headersOf(code: string, language: LanguageId): Array<{ at: number; name
     if (match[0].length === 0) pattern.lastIndex += 1;
   }
   return out;
-}
-
-function lineStartsOf(text: string): number[] {
-  const starts = [0];
-  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
-  return starts;
-}
-
-/** Largest index whose value is at most `at`, or -1. */
-function floorIndex(values: readonly number[], at: number): number {
-  let low = -1;
-  let high = values.length - 1;
-  while (low < high) {
-    const mid = (low + high + 1) >> 1;
-    if (values[mid]! <= at) low = mid;
-    else high = mid - 1;
-  }
-  return low;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,20 +182,21 @@ function scanFile(file: SourceFile, packages: readonly string[]): ScannedFile | 
     return undefined;
   }
   const { code } = lexSource(text, file.language);
-  const starts = lineStartsOf(text);
+  const lines = new LineIndex(text);
+  const { starts } = lines;
   const headers = headersOf(code, file.language);
   const headerAt = headers.map((header) => header.at);
-  const stem = (file.rel.split("/").pop() ?? file.rel).replace(/\.[^.]+$/, "");
+  const stem = fileStem(file.rel);
   const calls: CallChain[] = [];
   CHAIN.lastIndex = 0;
   for (let match = CHAIN.exec(code); match; match = CHAIN.exec(code)) {
     if (!startsACall(code.slice(Math.max(0, match.index - 40), match.index).trimEnd())) continue;
     const segments = match[0].split(SEPARATOR);
     if (NOT_A_CALL.has(segments[0]!)) continue;
-    const line = floorIndex(starts, match.index) + 1;
+    const line = lines.lineAt(match.index);
     const header = floorIndex(headerAt, match.index);
     const lineText = text.slice(starts[line - 1]!, starts[line] ?? text.length).trim();
-    calls.push({ text: match[0].replace(/\s+/g, ""), segments, at: { file: file.rel, line }, impl: header >= 0 ? headers[header]!.name : stem, snippet: lineText.slice(0, 160), language: file.language });
+    calls.push({ text: match[0].replace(/\s+/g, ""), segments, at: { file: file.rel, line }, impl: header >= 0 ? headers[header]!.name : stem, snippet: lineText.slice(0, SNIPPET_MAX), language: file.language });
   }
   const links: Array<[string, string]> = [];
   for (const match of code.matchAll(/(?:^|[^\w$.])(?:(?:this|self)\.)?([A-Za-z_$][\w$]*)\s*(?::\s*[\w$.<>[\]]+\s*)?(?::=|=)(?!=)\s*(?:await\s+)?(?:new\s+)?&?([A-Za-z_$][\w$]*)/g)) links.push([match[1]!, match[2]!]);
@@ -387,7 +371,7 @@ function resolveAgainst(scanned: readonly ScannedFile[], sibling: SdkModel): Del
         const copy = delegated(call, fact, sibling);
         requests.push(copy);
         if (hasNameGuess(copy)) {
-          unread.push({ site: call.at, callee: call.text, impl: call.impl, reason: "name-guess-only", snippet: `${fact.verb} ${fact.pathTemplate} through ${node.callPath} of ${sibling.label}`.slice(0, 160), language: call.language, region: copy.region });
+          unread.push({ site: call.at, callee: call.text, impl: call.impl, reason: "name-guess-only", snippet: `${fact.verb} ${fact.pathTemplate} through ${node.callPath} of ${sibling.label}`.slice(0, SNIPPET_MAX), language: call.language, region: copy.region });
         }
       }
     }

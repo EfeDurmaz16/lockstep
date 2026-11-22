@@ -408,7 +408,11 @@ export function dependenciesOf(root: string): string[] {
 
 const GLOBS = new Map<string, RegExp>();
 
-/** One regular expression for "src/**\/*.ts" style patterns relative to a source root: "**" crosses folders (and may be empty), "*" stays inside one. */
+/**
+ * One regular expression for "src/**\/*.ts" style patterns relative to a source root: "**" crosses folders (and may be empty), "*" stays inside one.
+ * The reader's only glob matcher (dialect packs and table rules). A kernel glob matcher in src/match is a filed PR 1
+ * request; when it lands this becomes a call to it, and src/github/fleet.ts globMatch (PR 8) can share it too.
+ */
 export function globRegex(patterns: readonly string[]): RegExp {
   const key = patterns.join("\n");
   let re = GLOBS.get(key);

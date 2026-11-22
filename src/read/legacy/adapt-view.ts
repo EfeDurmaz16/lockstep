@@ -3,7 +3,7 @@
 // facts the model kept, never a name-guessed one) bound to the method's own parameters, the unread sites
 // that make a method a name-only candidate, and the entry the adapter constructs. SdkSurface and the
 // registry rows keep their shapes, so map, plan, emit, audit and trust read it as before.
-import { pathShape } from "../../match/route.js";
+import { pathShape, routeShape } from "../../match/route.js";
 import type { BodyField, BodySource, CtorArg, MethodParam, ParamRef as AdaptParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, SdkSurface, UnreadSite as AdaptUnreadSite } from "../../adapt/types.js";
 import { hasNameGuess, judgedRequests, type BodyBinding, type BodyFieldBinding, type MethodNode, type MethodRoute, type ParamRef, type RequestFact, type SdkModel } from "../model.js";
 
@@ -102,7 +102,7 @@ function routesOf(method: MethodNode, find: (route: MethodRoute) => RequestFact 
     out.push({
       verb: fact.verb,
       path,
-      shape: `${fact.verb} ${pathShape(path)}`,
+      shape: routeShape(fact.verb, path),
       file: fact.site.file,
       line: fact.site.line,
       binding: bindingOf(route),

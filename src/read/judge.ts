@@ -5,6 +5,7 @@
 import { languageInfo } from "../lang.js";
 import type { SourceArtifacts, SourceFile } from "./files.js";
 import type { AbstainReason, SdkModel, SourceRef } from "./model.js";
+import { plural } from "./text.js";
 
 export const GRAPH_SHARE_MIN = 0.8;
 export const ANSWER_KEY_HIGH = 0.9;
@@ -31,10 +32,6 @@ export interface JudgeContext {
   /** What the folder holds besides readable source (files.ts). */
   artifacts?: SourceArtifacts;
   signals?: JudgeSignals;
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 function where(refs: readonly SourceRef[]): string {

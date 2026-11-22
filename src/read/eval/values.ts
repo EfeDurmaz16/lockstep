@@ -6,6 +6,7 @@
 // name: an identifier the evaluator cannot follow is a hole or an unknown part, never a verb.
 import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
+import { clip } from "../text.js";
 import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
 import { fieldClass } from "./callgraph.js";
 import type { Summary } from "./summaries.js";
@@ -170,7 +171,7 @@ export function concatAll(values: readonly StrVal[]): StrVal {
   return out;
 }
 
-/** The hole name a parameter reference gives: the last key, else the parameter name. */
+/** The hole name a parameter reference gives: the last key, else the parameter name. Source text is named by lex.ts holeNameOf. */
 export function holeName(ref: ParamRef): string {
   const keys = ref.keyPath ?? [];
   return keys.length ? keys[keys.length - 1]! : ref.name;
@@ -245,7 +246,7 @@ export function absent(): Value {
 }
 
 function unknown(why: string): Value {
-  return { t: "unknown", why: why.length > 80 ? `${why.slice(0, 77)}...` : why };
+  return { t: "unknown", why: clip(why, 80) };
 }
 
 /** The value with its provenance made no stronger than `from`, and a step added to its chain. */

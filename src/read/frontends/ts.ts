@@ -47,6 +47,7 @@ import type { LanguageId } from "../../lang.js";
 import type { Arg, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
 import type { SourceFile } from "../files.js";
 import type { SourceRef } from "../model.js";
+import { clip } from "../text.js";
 
 /** Files this frontend reads; any other file handed to it is ignored. */
 export const TS_EXTENSIONS: readonly string[] = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
@@ -155,8 +156,7 @@ function refOf(f: FileState, node: ts.Node): SourceRef {
 }
 
 function textOf(f: FileState, node: ts.Node): string {
-  const text = node.getText(f.sf).replace(/\s+/g, " ");
-  return text.length > UNKNOWN_TEXT ? `${text.slice(0, UNKNOWN_TEXT - 3)}...` : text;
+  return clip(node.getText(f.sf).replace(/\s+/g, " "), UNKNOWN_TEXT);
 }
 
 function unknownOf(f: FileState, node: ts.Node, why?: string): Expr {

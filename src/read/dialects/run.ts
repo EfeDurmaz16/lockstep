@@ -13,6 +13,7 @@ import { regionOf, type ProducerOutput } from "../assemble.js";
 import { globRegex, type SourceFile } from "../files.js";
 import { holeNameOf } from "../lex.js";
 import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
+import { cachedRegex, SNIPPET_MAX } from "../text.js";
 import { BlockStream, splitBlocks, type Block } from "./blocks.js";
 import type { Capture, DialectPack, DialectRule } from "./types.js";
 
@@ -24,19 +25,6 @@ interface View {
   blocks: Block[];
   text: string;
   first: number;
-}
-
-const REGEX_CACHE = new Map<string, RegExp>();
-
-function regex(source: string, flags: string): RegExp {
-  const key = `${flags}/${source}`;
-  let re = REGEX_CACHE.get(key);
-  if (!re) {
-    re = new RegExp(source, flags);
-    REGEX_CACHE.set(key, re);
-  }
-  re.lastIndex = 0;
-  return re;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -219,7 +207,7 @@ function lineCounter(scope: Scope): (index: number) => number {
 function captureAll(capture: Capture, scopes: Readonly<Record<"unit" | "file" | "class", Scope>>, all: boolean, stripPrefix?: string): Hit[] {
   const scope = scopes[capture.scope ?? "unit"];
   // "d": group offsets, so a hit's line is where the captured text is, not where the pattern starts.
-  const re = regex(capture.re, all ? "dgm" : "dm");
+  const re = cachedRegex(capture.re, all ? "dgm" : "dm");
   const hits: Hit[] = [];
   const lineAt = lineCounter(scope);
   for (let match = re.exec(scope.text); match; match = all ? re.exec(scope.text) : null) {
@@ -260,7 +248,7 @@ function innermost(units: readonly Block[]): Block[] {
 }
 
 function snippetAt(scope: Scope, line: number): string {
-  return (scope.text.split("\n")[line - scope.startLine] ?? "").trim().slice(0, 160);
+  return (scope.text.split("\n")[line - scope.startLine] ?? "").trim().slice(0, SNIPPET_MAX);
 }
 
 interface Sink {
@@ -269,6 +257,11 @@ interface Sink {
   ids: Set<string>;
 }
 
+/**
+ * The static prefix of a path cleanPath already accepted: the text before its first hole, no trailing slash.
+ * The evaluator's staticPrefix (eval/summaries.ts) starts from a value whose literal part may still carry a
+ * host or a query, so it cleans that part itself and needs a letter; the two inputs differ, so the rules do.
+ */
 function staticPrefix(path: string): string | undefined {
   const prefix = path.split("{", 1)[0]!.replace(/\/+$/, "");
   return prefix && prefix !== "/" ? prefix : undefined;
@@ -276,7 +269,7 @@ function staticPrefix(path: string): string | undefined {
 
 /** Lines of the matches of `send` in the unit, in order. */
 function sendLines(pattern: string, unit: Scope): number[] {
-  const re = regex(pattern, "gm");
+  const re = cachedRegex(pattern, "gm");
   const lineAt = lineCounter(unit);
   const lines: number[] = [];
   for (let match = re.exec(unit.text); match; match = re.exec(unit.text)) {
@@ -288,7 +281,7 @@ function sendLines(pattern: string, unit: Scope): number[] {
 
 /** The function the unit calls to build its request (rule.helper): same owner first, else the first of that name in the view. */
 function helperOf(rule: DialectRule, unit: Block, view: View): Block | undefined {
-  const name = regex(rule.helper!, "m").exec(unit.text)?.[1];
+  const name = cachedRegex(rule.helper!, "m").exec(unit.text)?.[1];
   if (!name) return undefined;
   const named = view.blocks.filter((block) => block.kind === "function" && block.name === name && block !== unit);
   return named.find((block) => block.owner === unit.owner) ?? named[0];
@@ -298,7 +291,7 @@ function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink):
   const needsClass = [rule.verb, rule.path, rule.operationId, rule.impl].some((capture) => capture !== undefined && !("const" in capture) && capture.scope === "class");
   const fileScope: Scope = { text: view.text, startLine: view.first };
   const selected = innermost(
-    unitsOf(rule, view).filter((unit) => rule.require.every((pattern) => regex(pattern, "m").test(unit.text)) && !(rule.exclude ?? []).some((pattern) => regex(pattern, "m").test(unit.text))),
+    unitsOf(rule, view).filter((unit) => rule.require.every((pattern) => cachedRegex(pattern, "m").test(unit.text)) && !(rule.exclude ?? []).some((pattern) => cachedRegex(pattern, "m").test(unit.text))),
   );
   for (const unit of selected) {
     const helper = rule.helper ? helperOf(rule, unit, view) : undefined;
@@ -366,7 +359,7 @@ function applyRule(rule: DialectRule, view: View, file: SourceFile, sink: Sink):
         callee: rule.id,
         impl,
         reason: verb ? "dynamic-path" : "verb-unknown",
-        snippet: (known && known.index >= 0 ? snippetAt(scope, line) : unit.text.split("\n", 1)[0]!.trim()).slice(0, 160),
+        snippet: (known && known.index >= 0 ? snippetAt(scope, line) : unit.text.split("\n", 1)[0]!.trim()).slice(0, SNIPPET_MAX),
         language: file.language,
         region: prefix ? regionOf(prefix, site) : `file:${file.rel}`,
         ...(prefix ? { pathPrefix: prefix } : {}),

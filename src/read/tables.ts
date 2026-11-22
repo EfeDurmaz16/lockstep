@@ -13,6 +13,7 @@ import { regionOf, type ProducerOutput } from "./assemble.js";
 import { globRegex, type SourceFile } from "./files.js";
 import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
+import { fileStem, LineIndex, SNIPPET_MAX } from "./text.js";
 
 export interface TableRule {
   /** "route-string", "record-method-path", "go-swagger-operation", "mcp-tool-table". */
@@ -488,12 +489,9 @@ function commandWords(text: string): string[] {
   return COMMAND_WORD.test(first) ? [first] : [];
 }
 
-function snippetOf(text: string, start: number): string {
-  return text.slice(start, start + 400).replace(/\s+/g, " ").trim().slice(0, 160);
-}
-
-function fileStem(rel: string): string {
-  return (rel.split("/").pop() ?? rel).replace(/\.[^.]+$/, "");
+/** The row's text from its opening bracket, white space folded, cut to the snippet size with no "...". */
+function snippetFrom(text: string, start: number): string {
+  return text.slice(start, start + 400).replace(/\s+/g, " ").trim().slice(0, SNIPPET_MAX);
 }
 
 /** A brace record is a call site, not a table row, when it is an untyped object handed straight to a call. */
@@ -565,7 +563,7 @@ function recordRows(s: Structure, rules: readonly CompiledRule[], rel: string): 
       // A record held by a local variable (op := &runtime.ClientOperation{ID: ...}) is named by its name key alone.
       const chain = [...(container.parent >= 0 ? chainOf(s, container.parent) : []), ...(own && !(name && isLocalBinding(s, index)) ? [own] : [])];
       const impl = [...chain, ...(name ? [name] : [])].join(".") || `${fileStem(rel)}:${lineAt(s, container.open)}`;
-      const row: Row = { rule: compiled.rule, line: lineAt(s, pathEntry.keyAt), impl, snippet: snippetOf(text, container.open), container: index };
+      const row: Row = { rule: compiled.rule, line: lineAt(s, pathEntry.keyAt), impl, snippet: snippetFrom(text, container.open), container: index };
       if (whole?.length) row.command = { words: whole, kind: "whole" };
       else if (nameEntry?.value.kind === "string") {
         const words = compiled.rule.id === "mcp-tool-table" ? [literals[nameEntry.value.literal]!.text.trim()].filter(Boolean) : commandWords(literals[nameEntry.value.literal]!.text);
@@ -631,7 +629,7 @@ function routeStringRows(s: Structure, rule: TableRule, rel: string): Row[] {
     const container = s.literalIn[index]!;
     if (!isRouteEntry(s, literal, container)) return;
     const impl = (container >= 0 ? chainOf(s, container) : []).join(".") || `${fileStem(rel)}:${literal.line}`;
-    rows.push({ rule, line: literal.line, impl, verb: { verb: match[1] as HttpVerb, provenance: "literal" }, path: { text: match[2]!, line: literal.line }, snippet: literal.text.slice(0, 160) });
+    rows.push({ rule, line: literal.line, impl, verb: { verb: match[1] as HttpVerb, provenance: "literal" }, path: { text: match[2]!, line: literal.line }, snippet: literal.text.slice(0, SNIPPET_MAX) });
   });
   return rows;
 }
@@ -691,29 +689,20 @@ function routeTupleRows(s: Structure, rule: TableRule, rel: string): Row[] {
     const label = container.char === "[" ? labelOf(s, index) : key?.kind === "literal" || key?.kind === "ident" ? lastSegment(key.text) : undefined;
     const chain = [...chainOf(s, container.parent), ...(label ? [label] : [])];
     const impl = [...chain, ...(name ? [name] : [])].join(".") || `${fileStem(rel)}:${pathLiteral.line}`;
-    rows.push({ rule, line: pathLiteral.line, impl, verb: { verb: verbText.toUpperCase() as HttpVerb, provenance: "literal" }, path: { text: pathLiteral.text, line: pathLiteral.line }, snippet: snippetOf(s.lexed.text, container.open), container: index });
+    rows.push({ rule, line: pathLiteral.line, impl, verb: { verb: verbText.toUpperCase() as HttpVerb, provenance: "literal" }, path: { text: pathLiteral.text, line: pathLiteral.line }, snippet: snippetFrom(s.lexed.text, container.open), container: index });
   });
   return rows;
 }
 
-const lineStarts = new WeakMap<Structure, number[]>();
+const lineIndexes = new WeakMap<Structure, LineIndex>();
 
 function lineAt(s: Structure, offset: number): number {
-  let starts = lineStarts.get(s);
-  if (!starts) {
-    starts = [0];
-    const { text } = s.lexed;
-    for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) starts.push(at + 1);
-    lineStarts.set(s, starts);
+  let index = lineIndexes.get(s);
+  if (!index) {
+    index = new LineIndex(s.lexed.text);
+    lineIndexes.set(s, index);
   }
-  let low = 0;
-  let high = starts.length - 1;
-  while (low < high) {
-    const mid = (low + high + 1) >> 1;
-    if (starts[mid]! <= offset) low = mid;
-    else high = mid - 1;
-  }
-  return low + 1;
+  return index.lineAt(offset);
 }
 
 function factOrUnread(row: Row, file: SourceFile): { fact?: RequestFact; unread?: UnreadSite } {

@@ -1,7 +1,11 @@
 // Small helpers the walker (../treesitter.ts) and the per-language NodeMaps share: string escapes,
-// type text, name tests and Expr helpers. Pure functions; nothing here touches a syntax tree, so a map
-// imports this file and only types from the walker (no import cycle at run time).
+// type text, name tests, Expr helpers and one walk down a `+` chain. Pure functions; the syntax tree
+// and the walker appear here as types only, so a map imports this file and only types from the walker
+// (no import cycle at run time).
+import type { Node } from "web-tree-sitter";
 import type { ClassIR, Expr } from "../../facts.js";
+import { clip } from "../../text.js";
+import type { LowerCx } from "../treesitter.js";
 
 const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
   n: "\n",
@@ -65,8 +69,11 @@ export function unescapeString(raw: string): string {
   return out;
 }
 
-/** A type as a class name: "*http.Client" to "http.Client", "Optional[Foo]" kept, quotes dropped. */
-export function typeName(text: string): string {
+/**
+ * A declared type as the facts record it: "*http.Client" to "http.Client", "Optional[Foo]" kept,
+ * quotes dropped. Not eval/program.ts typeName, which reduces a type to the bare class name it looks up.
+ */
+export function typeTextOf(text: string): string {
   let type = text.trim();
   if ((type.startsWith('"') && type.endsWith('"')) || (type.startsWith("'") && type.endsWith("'"))) type = type.slice(1, -1).trim();
   while (type.startsWith("*") || type.startsWith("&")) type = type.slice(1).trim();
@@ -80,8 +87,7 @@ export function isConstantName(name: string): boolean {
 
 /** The text with runs of white space folded to one space, cut at `max` characters. */
 export function snippet(text: string, max: number): string {
-  const folded = text.replace(/\s+/g, " ").trim();
-  return folded.length > max ? `${folded.slice(0, max - 3)}...` : folded;
+  return clip(text.replace(/\s+/g, " ").trim(), max);
 }
 
 // ---- Expr helpers shared by the walker and the maps ----
@@ -166,4 +172,15 @@ export function loopParts(appended: Expr): { sep: string; each: Expr } {
     return { sep: first.v, each: rest.length === 1 ? rest[0]! : { k: "concat", parts: rest } };
   }
   return { sep: "", each: appended };
+}
+
+/** The leftmost operand of a chain of `+` (a + b + c gives a). `binary` is the grammar's node type for a binary operation. */
+export function leftmostAdd(node: Node, cx: LowerCx, binary: string): Node {
+  let current = node;
+  while (current.type === binary && cx.text(current.childForFieldName("operator") ?? current) === "+") {
+    const left = current.childForFieldName("left");
+    if (!left) break;
+    current = left;
+  }
+  return current;
 }

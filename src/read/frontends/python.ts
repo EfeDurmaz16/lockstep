@@ -16,7 +16,7 @@
 //   of the package, binds the module: from ".emails", imported "*". @typing.overload stubs are skipped.
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, EntryExports, Expr, FnIR, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { callToNew, isConstantName, joinConcat, loopParts, typeName, unescapeString } from "./maps/kit.js";
+import { callToNew, isConstantName, joinConcat, leftmostAdd, loopParts, typeTextOf, unescapeString } from "./maps/kit.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
 
 type Lit = Extract<Expr, { k: "lit" }>;
@@ -263,7 +263,7 @@ function paramsOf(list: Node | null, cx: LowerCx, skipReceiver: boolean): { para
     first = false;
     const param: ParamIR = { name, index: params.length, variadic, keyword: keywordOnly || kwSplat };
     if (value) param.default = cx.expr(value);
-    if (type) param.type = typeName(cx.text(type));
+    if (type) param.type = typeTextOf(cx.text(type));
     params.push(param);
     if (variadic && !kwSplat) keywordOnly = true;
   }
@@ -405,7 +405,7 @@ const assignment: StmtRule = (node, cx) => {
     break;
   }
   const typeNode = node.childForFieldName("type");
-  const declaredType = typeNode ? typeName(cx.text(typeNode)) : undefined;
+  const declaredType = typeNode ? typeTextOf(cx.text(typeNode)) : undefined;
   const inClassBody = cx.className !== undefined && !cx.inFunction;
   if (!value) {
     if (inClassBody && declaredType !== undefined) for (const target of targets) if (target.type === "identifier") cx.field(cx.text(target), { type: declaredType });
@@ -484,17 +484,6 @@ const forStatement: StmtRule = (node, cx) => {
   if (alternative) cx.visit(alternative.childForFieldName("body") ?? alternative, { branch: true });
 };
 
-/** The leftmost operand of a chain of `+`: in path + "/" + s it is path. */
-function leftmostAdd(node: Node, cx: LowerCx): Node {
-  let current = node;
-  while (current.type === "binary_operator" && cx.text(current.childForFieldName("operator") ?? current) === "+") {
-    const left = current.childForFieldName("left");
-    if (!left) break;
-    current = left;
-  }
-  return current;
-}
-
 /** `name += <value>` or `name = name + <value>` in a loop body: one loopJoin assignment. */
 function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): boolean {
   if (statement.type !== "expression_statement" || statement.namedChildCount !== 1) return false;
@@ -509,7 +498,7 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
     if (cx.text(inner.childForFieldName("operator") ?? inner) !== "+=") return false;
     appended = cx.expr(right);
   } else if (inner.type === "assignment" && right.type === "binary_operator") {
-    const head = leftmostAdd(right, cx);
+    const head = leftmostAdd(right, cx, "binary_operator");
     if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
     const whole = cx.expr(right);
     if (whole.k !== "concat" || whole.parts.length < 2) return false;

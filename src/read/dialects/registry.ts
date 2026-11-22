@@ -17,7 +17,7 @@ import { stone } from "./stone.js";
 import { swaggerCodegen } from "./swagger-codegen.js";
 import type { DialectPack } from "./types.js";
 
-/** Packs whose pinned fixtures reached their bar (stage reports s2-dialects and g2-packs). apimatic is not shipped. */
+/** Packs whose pinned fixtures reached their bar. APIMatic is not shipped: it has no pinned fixture yet (DECISIONS.md, 2026-11-22). */
 export const PACKS: readonly DialectPack[] = [speakeasy, fern, stainless, castiron, openapiGenerator, swaggerCodegen, kiota, heyApi, ogen, goSwagger, oapiCodegen, autorest, stone];
 
 /** The packs of the fingerprinted generator that have a rule for one of the languages. */

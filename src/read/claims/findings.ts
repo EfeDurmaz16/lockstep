@@ -12,6 +12,7 @@ import type { Blame, Confidence, Evidence, EvidenceClass, Finding } from "../../
 import { ANSWER_KEY_HIGH } from "../judge.js";
 import { weakestProvenance, type Provenance, type RequestFact, type SdkModel, type SourceRef } from "../model.js";
 import { referenceOperations, type ReferenceModel, type RefOperation } from "../reference.js";
+import { plural } from "../text.js";
 import type { RequestClaim } from "./claim.js";
 
 export interface FindingContext {
@@ -97,10 +98,6 @@ function referenceEvidence(operation: RefOperation | undefined, evidenceClass: E
 
 function operationOf(context: FindingContext, key: string): RefOperation | undefined {
   return referenceOperations(context.reference).find((operation) => operation.key === key);
-}
-
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** One claim as one kernel finding, with one evidence row per fact site and one per reference row. */

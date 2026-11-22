@@ -9,6 +9,7 @@ import { regionOf } from "../assemble.js";
 import type { ProducerOutput } from "../assemble.js";
 import { prefixOfSnippet } from "../claims/witness.js";
 import { requestId, segmentsOf, type Provenance, type RequestFact, type UnreadSite } from "../model.js";
+import { SNIPPET_MAX } from "../text.js";
 
 /** The ViaStep rule of a legacy fact: the extractor and the site confidence finalize.ts gave it. */
 export const LEGACY_RULE = "legacy-extractor";
@@ -57,7 +58,7 @@ function unreadOf(site: UnparsedSite): UnreadSite {
     callee: site.callee,
     impl: site.method,
     reason: site.reason,
-    snippet: site.snippet.slice(0, 160),
+    snippet: site.snippet.slice(0, SNIPPET_MAX),
     language: site.language,
     region: pathPrefix ? regionOf(pathPrefix, { file: site.file, line: site.line }) : `file:${site.file}`,
     ...(pathPrefix ? { pathPrefix } : {}),
@@ -72,7 +73,7 @@ function guessedOf(site: CallSite): UnreadSite {
     callee: site.callee,
     impl: site.method,
     reason: "name-guess-only",
-    snippet: `${site.verb} ${site.path} from the name ${site.callee.split(".").pop() ?? site.callee}`.slice(0, 160),
+    snippet: `${site.verb} ${site.path} from the name ${site.callee.split(".").pop() ?? site.callee}`.slice(0, SNIPPET_MAX),
     language: site.language,
     region: regionOf(site.path, { file: site.file, line: site.line }),
     ...(prefix && prefix !== "/" ? { pathPrefix: prefix } : {}),

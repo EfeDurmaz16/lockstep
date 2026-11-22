@@ -7,8 +7,16 @@
 // class and module to the matching end by keyword depth. No recursion; every scan keeps its own stack.
 // A file too large to hold in memory goes through BlockStream, which takes one line at a time and
 // splits at top-level boundaries.
+// This Lexer is the reader's second string-and-comment scanner, kept apart from lexSource (../lex.ts)
+// on purpose. It resumes line by line, so BlockStream reads a file above IN_MEMORY_BYTES (4 MiB,
+// run.ts) without holding it; it blanks each literal's quotes too, reads Ruby percent literals and
+// returns no literal values. lexSource needs the whole text to return values with holes and the
+// import flag, and keeps each opening quote, which tables.ts reads. Folding the two would change
+// one side's output (their operand words before a regular expression differ as well), so they share
+// only regexEnd.
 import type { LanguageId } from "../../lang.js";
 import { regexEnd } from "../lex.js";
+import { LineIndex } from "../text.js";
 
 export interface Block {
   kind: "function" | "class" | "statement";
@@ -500,28 +508,6 @@ function classBody(code: string, header: Header, language: LanguageId): [number,
     }
   }
   return undefined;
-}
-
-class LineIndex {
-  private readonly starts: number[] = [0];
-  constructor(text: string) {
-    for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) this.starts.push(at + 1);
-  }
-  /** Offset of the first character of a 0-based line. */
-  startOf(line: number): number {
-    return this.starts[Math.min(line, this.starts.length - 1)]!;
-  }
-  /** 0-based line of an offset. */
-  lineOf(offset: number): number {
-    let lo = 0;
-    let hi = this.starts.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (this.starts[mid]! <= offset) lo = mid;
-      else hi = mid - 1;
-    }
-    return lo;
-  }
 }
 
 /** Lines above a header that belong to it: decorators and annotations (@x, #[x], [X]). */

@@ -30,6 +30,7 @@ import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type Unr
 import type { ReferenceModel } from "./reference.js";
 import { sinkRowsOf } from "./sinks/index.js";
 import { readTables, TABLE_RULES } from "./tables.js";
+import { SNIPPET_MAX } from "./text.js";
 
 export interface ReadOptions {
   label?: string;
@@ -155,7 +156,7 @@ function parseErrorSites(facts: ProgramFacts, missing: boolean): UnreadSite[] {
   for (const error of facts.errors) {
     if (seen.has(error.file)) continue;
     seen.add(error.file);
-    out.push({ site: { file: error.file, line: error.line }, callee: "", impl: `${error.file}:${error.line}`, reason: "parse-error", snippet: error.reason.slice(0, 160), language: facts.language, region: `file:${error.file}` });
+    out.push({ site: { file: error.file, line: error.line }, callee: "", impl: `${error.file}:${error.line}`, reason: "parse-error", snippet: error.reason.slice(0, SNIPPET_MAX), language: facts.language, region: `file:${error.file}` });
   }
   return out;
 }

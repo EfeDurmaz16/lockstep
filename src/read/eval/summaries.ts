@@ -16,6 +16,7 @@ import { regionOf, type ProducerOutput } from "../assemble.js";
 import type { Arg, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
+import { clip, SNIPPET_MAX } from "../text.js";
 import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
 import { callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
 import { dottedText, exprText, isSelfExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
@@ -26,6 +27,7 @@ import {
   MAX_DEPTH,
   absent,
   evaluate,
+  isAbsent,
   isKnownAlt,
   joinValues,
   lambdaObject,
@@ -114,10 +116,14 @@ export function implOf(fn: FnIR): string {
 }
 
 function snippetOf(text: string): string {
-  return text.length > 160 ? `${text.slice(0, 157)}...` : text;
+  return clip(text, SNIPPET_MAX);
 }
 
-/** The static text before the first hole or unknown part, as a path, when it reads as one. */
+/**
+ * The static text before the first hole or unknown part, as a path, when it reads as one. Unlike the dialect
+ * engine's staticPrefix (dialects/run.ts), which gets a path cleanPath already accepted, this starts from the
+ * raw literal part of a value: a host, a query or a lone "/" may still be in it.
+ */
 function staticPrefix(path: StrVal): string | undefined {
   const alt = path.alts[0];
   if (!alt) return undefined;
@@ -580,9 +586,9 @@ class Engine {
     if ("arg" in source) {
       // The same argument by position or by keyword, then the row's default.
       let value = argOf(call, source.arg, env);
-      if (isAbsent(value) && source.keyword !== undefined) value = argOf(call, source.keyword, env);
-      if (isAbsent(value) && source.position !== undefined) value = argOf(call, source.position, env);
-      if (isAbsent(value) && source.default !== undefined) value = { t: "str", v: litStr(source.default, "constant") };
+      if (notPassed(value) && source.keyword !== undefined) value = argOf(call, source.keyword, env);
+      if (notPassed(value) && source.position !== undefined) value = argOf(call, source.position, env);
+      if (notPassed(value) && source.default !== undefined) value = { t: "str", v: litStr(source.default, "constant") };
       return value;
     }
     let holder = argOf(call, source.option.arg, env);
@@ -635,8 +641,8 @@ class Engine {
       (verb): SummarySend => ({
         verb,
         path,
-        ...(query && !isAbsentValue(query) ? { query } : {}),
-        ...(body && !isAbsentValue(body) ? { body } : {}),
+        ...(query && !isAbsent(query) ? { query } : {}),
+        ...(body && !isAbsent(body) ? { body } : {}),
         site: at,
         via,
       }),
@@ -971,15 +977,12 @@ class Engine {
   }
 }
 
-function isAbsentValue(value: Value): boolean {
-  return value.t === "unknown" && (value.why === "absent" || value.why === "null");
-}
-
 function exprTextOfCallee(call: CallExpr): string {
   return call.k === "new" ? `new ${call.type}` : exprText(call.callee, 80);
 }
 
-function isAbsent(value: Value): boolean {
+/** True when the argument was not passed at all; a passed null is a value (isAbsent counts both). */
+function notPassed(value: Value): boolean {
   return value.t === "unknown" && value.why === "absent";
 }
 
@@ -1042,7 +1045,7 @@ function substituteSend(send: SummarySend, bind: (ref: ParamRef) => Value | unde
   }
   const bound = substitute({ t: "param", ref: send.verb.param }, bind);
   const fallback = send.verb.default;
-  const verbs = isAbsentValue(bound) && fallback ? [{ value: fallback, from: "constant" as Provenance }] : verbsOf(bound);
+  const verbs = isAbsent(bound) && fallback ? [{ value: fallback, from: "constant" as Provenance }] : verbsOf(bound);
   return verbs.map((verb) => ({ verb: "param" in verb && verb.default === undefined && fallback ? { ...verb, default: fallback } : verb, ...rest }));
 }
 

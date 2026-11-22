@@ -9,6 +9,7 @@ import { staticSegments } from "../../match/template.js";
 import type { SourceFile } from "../files.js";
 import { joinsAdjacentLiterals, lexSource } from "../lex.js";
 import type { RequestFact, SourceRef, UnreadSite } from "../model.js";
+import { LineIndex } from "../text.js";
 
 export interface LiteralHit {
   at: SourceRef;
@@ -109,12 +110,6 @@ function addSignal(list: SourceRef[], ref: SourceRef): void {
   if (list.length < MAX_SIGNALS) list.push(ref);
 }
 
-function lineAt(code: string, offset: number): number {
-  let line = 1;
-  for (let at = code.indexOf("\n"); at !== -1 && at < offset; at = code.indexOf("\n", at + 1)) line += 1;
-  return line;
-}
-
 function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
   const built: Built = { hits: [], statics: [], pathLike: [] };
   for (const file of files) {
@@ -164,8 +159,9 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
       const first = literals[run.from]!;
       add({ file: file.rel, line: first.line }, run.text, !first.import);
     }
+    let lines: LineIndex | undefined;
     for (const match of code.matchAll(/\bgql\s*`|\bdef\s+method_missing\b|\brespond_to_missing\?|\bdef\s+__getattr__\s*\(|\bfunction\s+__call\s*\(|\bnew\s+Proxy\s*\(/g)) {
-      const at = { file: file.rel, line: lineAt(code, match.index) };
+      const at = { file: file.rel, line: (lines ??= new LineIndex(code)).lineAt(match.index) };
       if (match[0].startsWith("gql")) addSignal(signals.graphql, at);
       else addSignal(signals.dynamicDispatch, at);
     }

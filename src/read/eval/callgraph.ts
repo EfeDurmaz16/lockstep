@@ -12,6 +12,7 @@ import { isBareVerb, isDataReceiver, isRequestName, isServerReceiver, isTranspor
 import type { Arg, ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import type { SourceRef } from "../model.js";
 import type { SinkRow } from "../sinks/types.js";
+import { cachedRegex } from "../text.js";
 import { dottedText, exprText, fromMatches, isClassSelfExpr, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import type { CallExpr } from "./values.js";
 
@@ -68,16 +69,6 @@ function family(language: LanguageId): string {
 /** The sink rows that apply to a language: its own rows, and the TypeScript rows for JavaScript. */
 export function sinkRowsFor(language: LanguageId, sinks: readonly SinkRow[]): SinkRow[] {
   return sinks.filter((row) => family(row.language) === family(language));
-}
-
-const regexCache = new Map<string, RegExp>();
-function regex(source: string): RegExp {
-  let re = regexCache.get(source);
-  if (!re) {
-    re = new RegExp(source);
-    regexCache.set(source, re);
-  }
-  return re;
 }
 
 /** The module's own name from an import specifier: "node:https" gives "https", "@scope/pkg" gives "pkg". */
@@ -403,9 +394,9 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
     if (row.receiver === undefined || row.method === undefined) continue;
     // A row's method names whole methods, in every language: unanchored, "_get" bound _get_page_items and
     // "NewRequest" bound NewRequestWithContext.
-    if (!regex(`^(?:${row.method})$`).test(callee.name)) continue;
+    if (!cachedRegex(`^(?:${row.method})$`).test(callee.name)) continue;
     candidates ??= receiverCandidates(callee.obj, fn, index);
-    const re = regex(row.receiver);
+    const re = cachedRegex(row.receiver);
     if (candidates.some((name) => re.test(name))) return row;
   }
   return undefined;

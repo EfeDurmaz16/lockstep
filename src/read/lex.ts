@@ -2,9 +2,10 @@
 // machine (code, line comment, block comment, a string by quote kind, a template string with its
 // `${}` holes, a heredoc, a regular expression literal) that returns every string literal with its
 // value and the file with comment and literal bodies blanked, offsets and newlines unchanged. The
-// witness, the table reader and delegation read files through it; the dialect engine's streaming
-// line lexer (dialects/blocks.ts) shares its regular expression and hole rules. No syntax tree, no
-// recursion; the code-only text is built from chunks, never by spreading characters.
+// witness, the table reader and delegation read files through it. The dialect engine's line lexer
+// (dialects/blocks.ts) is a second scanner that shares only regexEnd; its header says why the two
+// stay apart. No syntax tree, no recursion; the code-only text is built from chunks, never by
+// spreading characters.
 import type { LanguageId } from "../lang.js";
 
 /** The quoting and comment rules a language follows. Internal: callers key everything by LanguageId. */
@@ -38,7 +39,12 @@ export interface LexedSource {
   literals: SourceLiteral[];
 }
 
-/** A readable hole name for an interpolated expression: the first argument of a call, else the last identifier. */
+/**
+ * A readable hole name for an interpolated expression: the first argument of a call, else the last identifier.
+ * The hole rule for every producer that reads source text (this scanner, the dialect engine). The evaluator
+ * names a hole from a structured ParamRef instead (eval/values.ts holeName), and the old tokenizer keeps its
+ * own chain rule (routes/normalize.ts holeFromChain), deleted with it in landing B.
+ */
 export function holeNameOf(expression: string): string {
   const call = /^[\w$.\s]*\(\s*([^,()]*)/.exec(expression.trim());
   const source = call && /[A-Za-z_$]/.test(call[1]!) ? call[1]! : expression;
