@@ -28,3 +28,12 @@ export const LEGACY_MODES = {
 } as const satisfies Record<string, LegacyMode>;
 
 export type LegacyEmitter = keyof typeof LEGACY_MODES;
+
+/**
+ * The one view generation hands every legacy emitter: by-reference only when every emitter in the table
+ * reads by reference, since they share one legacy IR. The commands' spec reader passes it to legacyApi.
+ */
+export function legacyViewMode(): LegacyMode {
+  const modes = new Set<LegacyMode>(Object.values(LEGACY_MODES));
+  return modes.size === 1 && modes.has("by-reference") ? "by-reference" : "resolved";
+}

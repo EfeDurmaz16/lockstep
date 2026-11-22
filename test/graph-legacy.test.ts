@@ -13,7 +13,7 @@ import type { ExampleHints } from "../src/example-synth.js";
 import type { ClientModel } from "../src/client/model.js";
 import { loadApi } from "../src/source/load.js";
 import { TRANSPORT_HEADER_NAMES } from "../src/source/keywords.js";
-import { LEGACY_MODES } from "../src/legacy-emit/modes.js";
+import { LEGACY_MODES, legacyViewMode } from "../src/legacy-emit/modes.js";
 import { prettyJsonLength } from "../src/legacy-emit/plan.js";
 import { comparable, deepDiff, fixtureSpecs, pathText } from "./support/graph-diff.js";
 import { specConstraintsV1 } from "./support/parse-v1/index.js";
@@ -231,5 +231,11 @@ describe("the legacy view's ir.json length is counted without building the strin
       expect(prettyJsonLength(view, Number.MAX_SAFE_INTEGER), id).toBe(length);
       if (length > 1_000) expect(prettyJsonLength(view, 1_000), id).toBeGreaterThan(1_000);
     }
+  });
+});
+
+describe("the modes table picks the one view generation reads", () => {
+  it("is resolved until every emitter reads by reference", () => {
+    expect(legacyViewMode()).toBe("resolved");
   });
 });

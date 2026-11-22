@@ -9,6 +9,7 @@ import { parseYaml } from "../source/yaml.js";
 import { generateSurfaces, type McpMode } from "../generate.js";
 import { graphFromLegacyIr, graphqlGraphOf } from "../graph/from-legacy.js";
 import { legacyApi, legacyOrigin, toLegacyIr } from "../graph/legacy.js";
+import { legacyViewMode } from "../legacy-emit/modes.js";
 import { writeGraph } from "../graph/serialize.js";
 import type { ApiGraph } from "../graph/types.js";
 import type { Digest } from "../source/document.js";
@@ -77,7 +78,7 @@ export function parseApiSource(
     // view the commands hold has a graph behind it.
     return isGraphqlSource(path) || sniff.format === "graphql-sdl"
       ? toLegacyIr(graphqlGraphOf(loadApi(path, { text }), options?.graphqlName ? { graphqlName: options.graphqlName } : {}))
-      : legacyApi(path, { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, ...remoteRefOptions() });
+      : legacyApi(path, { text, overlay: options?.overlay, webhookSignature: options?.webhookSignature, mode: legacyViewMode(), ...remoteRefOptions() });
   } catch (error) {
     // A fetched body of no known format: never echo it (it may be an internal page).
     if (isSpecUrl(path) && sniff.format === "unknown") throw sources.describeUnparsed(path, sniff.label, error);
