@@ -203,7 +203,14 @@ The package scripts `pnpm bench:stage`, `pnpm bench:merge`, `pnpm bench:selftest
 `pnpm bench:grade --area <a>` build `dist/bench` first and then run the same commands.
 
 Exemplars. An exemplar subject comes from `bench/data/exemplars/exemplars.lock.json` (pinned
-registry version and integrity). Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
+registry version and integrity). `composite: true` also fetches the source repo at `source.sha` into
+the subject root next to the unpacked artifact (npm: `package/`), so a repo row reads the real repo; a
+package-only exemplar says unknown for repo rows (repo scope). `spec: "<gate id>"` pins the API's own
+spec, so `ctx.spec()` and every role's `spec` are defined on that exemplar too (the wire spec check of
+rule 10 stays a kit rule). `alsoAreas` runs the same subject as the gold exemplar of another area.
+A public repo at a pinned commit for a tool (fleet sources) comes from `core/sources.ts`
+(`pinnedSource`, fetched once into `<cache>/sources`): never pass `github:org/repo#<sha>`, which
+fleet's clone refuses. Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
 surface manifest v2 shape and its roles are `roles.json` (`schema: "bench.roles/v1"`). A criterion
 that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or settle it in
 the ledger.
