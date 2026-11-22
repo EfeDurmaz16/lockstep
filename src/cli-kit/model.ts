@@ -469,31 +469,6 @@ function commandSummary(op: Operation, resource: string, name: string): string {
 }
 
 /**
- * CLI spellings for SDK names, in operation order: kebab-case, built-in groups
- * renamed `<name>-api`, and a counter on the rare kebab collision. The surface
- * plan and the command table both call this, so they cannot disagree.
- */
-export function cliNames(rows: ReadonlyArray<{ resource: string; method: string }>): Array<{ resource: string; command: string }> {
-  const resources = new Map<string, string>();
-  const usedResources = new Set<string>();
-  const usedCommands = new Set<string>();
-  return rows.map((row) => {
-    let resource = resources.get(row.resource);
-    if (!resource) {
-      const base = (CLI_BUILTINS as readonly string[]).includes(kebab(row.resource)) ? `${kebab(row.resource)}-api` : kebab(row.resource);
-      resource = base;
-      for (let i = 2; usedResources.has(resource); i += 1) resource = `${base}-${i}`;
-      usedResources.add(resource);
-      resources.set(row.resource, resource);
-    }
-    let command = kebab(row.method);
-    for (let i = 2; usedCommands.has(`${resource} ${command}`); i += 1) command = `${kebab(row.method)}-${i}`;
-    usedCommands.add(`${resource} ${command}`);
-    return { resource, command };
-  });
-}
-
-/**
  * Path params in the order they appear in the path template, which is the
  * order the CLI takes them as positional arguments. A spec may declare them in
  * any order; `/orgs/{org_id}/requests/{id}` always reads `<org-id> <id>`. A

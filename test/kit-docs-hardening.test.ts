@@ -7,7 +7,7 @@ import { clientClassName } from "../src/generate.js";
 import { tsDocExamples, tsDocExamplesModule, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
-import { buildSurfacePlan } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { buildDocCall, type DocCall } from "../src/doc-calls.js";
 import { viewExampleHints } from "../src/graph/legacy.js";
 import { validateExample } from "../src/example-synth.js";

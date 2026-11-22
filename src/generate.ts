@@ -7,7 +7,7 @@ export { validateValue } from "./legacy-emit/shared.js";
 export {
   PAGER_PRIMARY, nsPagerName, PAGER_DEPRECATED, type GenerateOptions, orderOperations, asyncClientClassName,
   clientClassName, type SurfaceOperationPlan, type PythonSemanticFieldPlan, type PythonSemanticInputPlan,
-  type SurfaceNamespacePlan, type SurfacePlan, surfacePlanFromFiles, buildSurfacePlan, setLockForAliases,
+  type SurfaceNamespacePlan, type SurfacePlan, surfacePlanFromFiles,
   isPageable, type GenerateResult, kitVersion, generateSurfaces, operationByKind, type GeneratedMethodPath,
   generatedMethodPaths
 } from "./legacy-emit/plan.js";

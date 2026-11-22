@@ -8,6 +8,9 @@ import { parseGraphql } from "../../src/graphql.js";
 import type { ApiIR, WebhookSignature } from "../../src/ir.js";
 import type { SpecOverlay } from "../../src/overlay.js";
 import { sniffDialect } from "../../src/source/document.js";
+import { legacyNames } from "../../src/legacy-emit/adapter.js";
+import type { SurfacePlan } from "../../src/legacy-emit/plan.js";
+import type { NamingOverlay } from "../../src/client/names/overlay.js";
 
 // The generate half is interim: today's generateSurfaces, re-exported. Stage m2-close rebuilds it over generateKit.
 export { generateSurfaces } from "../../src/legacy-emit/plan.js";
@@ -61,4 +64,12 @@ export function parseApiSource(
  */
 export function graphOf(api: ApiIR): ApiGraph {
   return graphOfView(api, () => legacyFileMeta(api, JSON.stringify(api)));
+}
+
+/**
+ * The SurfacePlan buildSurfacePlan gave (deleted in m1-switch): the adapter's projection of the model planned for
+ * the view with the compat config. `sanitize` and `naming` are generate's sanitizeIds and naming options.
+ */
+export function buildSurfacePlan(api: ApiIR, sanitize = true, naming?: NamingOverlay): SurfacePlan {
+  return legacyNames(api, { sanitizeIds: sanitize, ...(naming ? { naming } : {}) }).surface;
 }

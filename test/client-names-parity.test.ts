@@ -12,7 +12,16 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { classicToolName } from "../src/legacy-emit/plan.js";
+import { classicToolBase } from "../src/client/names/collisions.js";
+
+/** The classic tool-name rule on snapshot names (the old plan.ts classicToolName, now classicToolNames): the base, `_2` on a repeat. */
+function classicToolName(ns: string, verb: string, taken: Set<string>): string {
+  const base = classicToolBase(ns, verb);
+  let name = base;
+  for (let i = 2; taken.has(name); i += 1) name = `${base.slice(0, 61)}_${i}`;
+  taken.add(name);
+  return name;
+}
 import { planClient, type ClientConfig } from "../src/client/plan.js";
 import type { ClientModel } from "../src/client/model.js";
 import { openApi } from "../src/graph/lower.js";

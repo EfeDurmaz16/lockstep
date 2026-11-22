@@ -6,7 +6,8 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan, clientClassName } from "../src/generate.js";
+import { clientClassName } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { runHttp } from "../src/harness.js";
 import { writeGenerated } from "../src/write.js";
 

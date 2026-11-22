@@ -1,25 +1,22 @@
-import { type ApiIR, type Operation, type OperationKind, type Resource, IDEMPOTENCY_HEADER } from "../ir.js";
-import { jsIdent, pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "../ident.js";
+import { type ApiIR, type Operation, type OperationKind, type Resource } from "../ir.js";
 import { generateGoKit } from "../go/emit.js";
 import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
-import { resolveSchema } from "../schema.js";
 import { parseLockstepActionPin, renderReleaseWorkflow } from "../ci-workflow.js";
 import { generatorIdentity } from "../generator-identity.js";
 import { renderCanonicalNpmScript } from "../canonical-npm.js";
 import { packageArtifactFiles, packageNamesOf } from "../package-artifacts.js";
-import { cliNames } from "../cli-kit/model.js";
 import { buildMcpServerPlan, generateMcpDoc, generateMcpServer, generateMcpServerBin, mcpServerBinName, type McpServerConfig } from "../mcp-server.js";
-import { isPortablePackageVersion, renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
+import { renderArtifactManifest, renderReleaseManifest } from "../release-artifacts.js";
 import { kitBrand } from "../kit-brand.js";
 import type { ExampleHints } from "../example-synth.js";
-import { viewExampleHints } from "../graph/legacy.js";
+import { graphOfView, viewExampleHints } from "../graph/legacy.js";
+import { kitIdentity, versionOf } from "../client/identity.js";
 import type { PublishConfig } from "../project.js";
 import { tsSdkModuleFiles } from "../ts-sdk-modules.js";
-import { nameSurfaceOperation, pascalSeg, type NamingOverlay } from "../client/names/overlay.js";
-import { buildLockfile, formatLockfile, LOCKFILE_NAME, namingFromLock, namingUnit, type Lockfile, recordAliases } from "../lockfile.js";
+import type { NamingOverlay } from "../client/names/overlay.js";
+import { buildLockfile, formatLockfile, LOCKFILE_NAME, type Lockfile, recordAliases } from "../lockfile.js";
 import { MCP_CLASSIC_MAX, type McpMode, type GenerateStyle } from "../kit/options.js";
-import { GENERATED_ERROR_TYPES, GENERATED_TS_RUNTIME_TYPES, GENERATED_PY_RUNTIME_TYPES, JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, PY_OPERATION_CONTROL_NAMES, reserveClientMember, schemaTypeName, pascalTypeName, uniqueIdent } from "./shared.js";
 import { PAGER_DEPRECATED, PAGER_PRIMARY, aliasIdent, apiNameParts, authOf, camelToSnake, credentialNames, declaredRegistries, groupSurfaceEntries, isPageable, kitSourceName, nsPagerName, opKey, orderOperations } from "./shared.js";
 
 // Re-exported for the importers of their old home: the emitters import them from shared.ts, so plan.ts is no cycle's middle.
@@ -33,7 +30,7 @@ import { generateQuickstarts, kitDocFiles } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
 import type { PlannerSettings } from "../client/plan.js";
-import { legacyMember, legacyNames } from "./adapter.js";
+import { legacyMember, legacyNames, legacyNamesOfKit } from "./adapter.js";
 
 export interface GenerateOptions {
   publish?: PublishConfig;
@@ -73,192 +70,14 @@ export interface GenerateOptions {
   client?: PlannerSettings;
 }
 
-export function schemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set([
-    ...GENERATED_ERROR_TYPES, ...GENERATED_TS_RUNTIME_TYPES,
-    clientClassName(api), "Upload", "UploadValue", "RequestOptions", ...TS_TYPE_RESERVED,
-  ]);
-  const used = new Set(reserved);
-  const aliases = new Map<string, string>();
-  for (const name of Object.keys(api.schemas).sort()) {
-    let base = schemaTypeName(name);
-    if (used.has(base)) base = `${base}Schema`;
-    let ident = base;
-    let n = 2;
-    while (used.has(ident)) {
-      ident = `${base}${n}`;
-      n += 1;
-    }
-    used.add(ident);
-    aliases.set(name, ident);
-  }
-  return aliases;
-}
-
-export function pySchemaAliases(api: ApiIR): Map<string, string> {
-  const reserved = new Set([
-    ...GENERATED_ERROR_TYPES,
-    ...GENERATED_PY_RUNTIME_TYPES,
-    clientClassName(api), asyncClientClassName(api),
-    "RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL",
-    ...PY_TYPE_RESERVED,
-  ]);
-  const used = new Set(reserved);
-  const aliases = new Map<string, string>();
-  for (const name of Object.keys(api.schemas).sort()) {
-    // A schema type name carries a suffix so it can never equal a field name.
-    // Python binds a model field to its Field() value in the class body, so a
-    // field named after its own type shadows that type when pydantic resolves
-    // the postponed annotation, and the module fails to import.
-    let base = `${pascalTypeName(name.replace(/\.(ya?ml|json)$/i, ""))}Type`;
-    if (used.has(base)) base = `${base}Schema`;
-    let ident = base;
-    let n = 2;
-    while (used.has(ident)) {
-      ident = `${base}${n}`;
-      n += 1;
-    }
-    used.add(ident);
-    aliases.set(name, ident);
-  }
-  return aliases;
-}
-
+/** The async Python client class of the kit a legacy view generates: a lookup in its identity. */
 export function asyncClientClassName(api: ApiIR): string {
-  return `Async${clientClassName(api)}`;
+  return kitIdentity(graphOfView(api)).clientClass.pythonAsync;
 }
 
+/** The client class of the kit a legacy view generates: a lookup in the identity planned from the view's graph. */
 export function clientClassName(api: ApiIR): string {
-  // An info.title is prose ("ElevenLabs API Documentation 1.0"), not a name.
-  // Drop the boilerplate words and version tokens; keep what identifies the API.
-  const parts = apiNameParts(api);
-  const pascal = parts.map((p) => p[0]?.toUpperCase() + p.slice(1)).join("") || "Api";
-  const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
-  return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
-}
-
-function resourceAlias(
-  op: Operation,
-  lang: "js" | "py",
-  naming?: NamingOverlay,
-): string {
-  if (op.graphql) return aliasIdent(op.graphql.field, lang);
-  const named = nameSurfaceOperation(op, naming);
-  return aliasIdent(named.method, lang);
-}
-
-function lastPathHint(op: Operation): string {
-  if (op.graphql) return op.graphql.field;
-  const lastSeg = op.path.split("/").filter(Boolean).at(-1) ?? "";
-  if (lastSeg.startsWith("{") && lastSeg.endsWith("}")) return lastSeg.slice(1, -1);
-  return lastSeg.replace(/[{}]/g, "");
-}
-
-function compactPathIdent(path: string): string {
-  return path
-    .split("/")
-    .filter(Boolean)
-    .map((seg) => pascalSeg(seg.replace(/[{}]/g, "")))
-    .join("");
-}
-
-/** The client property a resource chain is stored under, per language. */
-function nsIdentOf(resource: string, lang: "js" | "py"): string {
-  return lang === "py"
-    ? reserveClientMember(pyIdent(camelToSnake(resource)), PY_CLIENT_MEMBERS)
-    : reserveClientMember(jsIdent(resource), JS_CLIENT_MEMBERS);
-}
-
-/** The member a parent resource exposes for one child namespace. */
-function accessorIdent(segment: string, lang: "js" | "py"): string {
-  const ident = aliasIdent(segment, lang);
-  // The emitted resource classes keep their client under these names.
-  return ident === (lang === "py" ? "_client" : "client") ? `${ident}_` : ident;
-}
-
-/** Public aliases disambiguate with HTTP method or path. Never a collision integer. */
-function takeResourceAlias(op: Operation, preferred: string, used: Set<string>, lang: "js" | "py", fallbacks?: readonly string[]): string {
-  // The naming engine already settled every twin inside a namespace. What is
-  // left is a word the emitter itself owns there (a pager, a stream helper, a
-  // child accessor), and the engine supplied the spellings to step to. No raw
-  // operationId and no bare HTTP verb is ever a candidate on this path.
-  if (fallbacks) {
-    for (const raw of [preferred, ...fallbacks]) {
-      const name = raw === preferred ? preferred : aliasIdent(raw, lang);
-      if (name && !used.has(name)) {
-        used.add(name);
-        return name;
-      }
-    }
-    return uniqueIdent(aliasIdent(`${fallbacks.at(-1) ?? preferred}${compactPathIdent(op.path)}`, lang), used);
-  }
-  const hint = lastPathHint(op);
-  // When the preferred verb is taken, the author's own operationId names the
-  // sibling better than a bare HTTP method ever does: a two-op dispatch family
-  // reads create + deleteWidget, not create + post.
-  // The authored id supplies the words; the surface keeps the house style, so
-  // add_selected_repo becomes addSelectedRepo on the js surface, not a leak of
-  // the vendor's casing.
-  // The authored id supplies the words; each surface keeps its own house
-  // style: addSelectedRepo on js, add_selected_repo on py.
-  const authored = !op.idAuthored
-    ? ""
-    : lang === "py"
-      ? camelToSnake(op.id)
-      : op.id
-          .replace(/[-_]+([A-Za-z0-9])/g, (_, ch: string) => ch.toUpperCase())
-          .replace(/^[A-Z](?=[a-z])/, (ch) => ch.toLowerCase());
-  const candidates = [
-    preferred,
-    authored,
-    op.method,
-    hint && hint.toLowerCase() !== preferred.toLowerCase() ? `${preferred}${pascalSeg(hint)}` : "",
-    hint ? `${op.method}${pascalSeg(hint)}` : "",
-    `${op.method}${compactPathIdent(op.path)}`,
-  ].filter(Boolean);
-  for (const raw of candidates) {
-    const name = raw === preferred ? preferred : aliasIdent(raw, lang);
-    if (name && !used.has(name)) {
-      used.add(name);
-      return name;
-    }
-  }
-  // No candidate is guaranteed unique once wire paths can collide, so the last
-  // resort counts instead of colliding.
-  return uniqueIdent(aliasIdent(`${op.method}${compactPathIdent(op.path)}${op.pathParams.map((param) => pascalSeg(param.name)).join("")}`, lang), used);
-}
-
-export function methodIds(api: ApiIR, lang: "js" | "py", sanitize: boolean, naming?: NamingOverlay): Map<string, string> {
-  const used = new Set(
-    [
-      ...(lang === "js" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS),
-      ...api.resources.flatMap((resource) =>
-      resource.operations.map((op) => surfaceNs(op, lang, naming, resource.name)),
-      ),
-    ],
-  );
-  const ids = new Map<string, string>();
-  for (const resource of api.resources) {
-    for (const op of resource.operations) {
-      const key = `${resource.name}\0${op.method}\0${op.path}\0${op.id}`;
-      const raw = sanitize ? (lang === "js" ? jsIdent(op.id) : pyIdent(op.id)) : op.id;
-      ids.set(key, uniqueIdent(raw, used));
-    }
-  }
-  return ids;
-}
-
-export function methodId(op: Operation, lang: "js" | "py", sanitize: boolean, ids?: Map<string, string>, resourceName?: string): string {
-  if (ids && resourceName) {
-    return ids.get(`${resourceName}\0${op.method}\0${op.path}\0${op.id}`) ?? (sanitize ? (lang === "js" ? jsIdent(op.id) : pyIdent(op.id)) : op.id);
-  }
-  if (!sanitize) return op.id;
-  return lang === "js" ? jsIdent(op.id) : pyIdent(op.id);
-}
-
-export function uniqueParamNames(params: { name: string }[], ident: (raw: string) => string, reserved: Iterable<string> = []): string[] {
-  const used = new Set<string>(reserved);
-  return params.map((param) => uniqueIdent(ident(param.name), used));
+  return kitIdentity(graphOfView(api)).clientClass.ts;
 }
 
 export interface SurfaceOperationPlan {
@@ -331,347 +150,12 @@ function freezeSurfaceValue<T>(value: T): T {
 /** Recover the exact plan that produced an already-generated kit. */
 export function surfacePlanFromFiles(api: ApiIR, files: Record<string, string>): SurfacePlan {
   const text = files["surface-manifest.json"];
-  if (!text) return buildSurfacePlan(api);
+  if (!text) return legacyNamesOfKit(api, files).surface;
   const parsed = JSON.parse(text) as Partial<SurfacePlan>;
   if (parsed.version !== 1 || !Array.isArray(parsed.operations)) {
     throw new Error("surface-manifest.json is not a Lockstep surface plan");
   }
   return freezeSurfaceValue(parsed as SurfacePlan);
-}
-
-function surfaceResourceClassNames(api: ApiIR, names: string[], lang: "js" | "py"): Map<string, { sync: string; async?: string }> {
-  const schemaNames = lang === "js" ? schemaAliases(api).values() : pySchemaAliases(api).values();
-  const used = new Set<string>([
-    ...schemaNames,
-    ...GENERATED_ERROR_TYPES,
-    ...(lang === "js" ? GENERATED_TS_RUNTIME_TYPES : GENERATED_PY_RUNTIME_TYPES),
-    "Upload",
-    "UploadValue",
-    "RequestOptions",
-    "RawAPI",
-    "AsyncRawAPI",
-    clientClassName(api),
-    asyncClientClassName(api),
-  ]);
-  const out = new Map<string, { sync: string; async?: string }>();
-  for (const name of names) {
-    const base = `${pascalTypeName(name)}Resource`;
-    const sync = uniqueIdent(lang === "py" ? pyIdent(base) : jsIdent(base), used);
-    const asyncName = lang === "py" ? uniqueIdent(`Async${sync}`, used) : undefined;
-    out.set(name, Object.freeze({ sync, ...(asyncName ? { async: asyncName } : {}) }));
-  }
-  return out;
-}
-
-function pythonSemanticInputs(api: ApiIR, op: Operation, sanitize: boolean): PythonSemanticInputPlan {
-  const pathNames = sanitize
-    ? uniqueParamNames(op.pathParams, (name) => aliasIdent(name, "py"), PY_OPERATION_CONTROL_NAMES)
-    : uniqueParamNames(op.pathParams, (name) => name, PY_OPERATION_CONTROL_NAMES);
-  const path = op.pathParams.map((param, index) => Object.freeze({
-    wire: param.name,
-    name: pathNames[index] ?? param.name,
-    required: true,
-  }));
-  const used = new Set([...pathNames, ...PY_OPERATION_CONTROL_NAMES]);
-  const fields = (params: Array<{ name: string; required: boolean }>): readonly PythonSemanticFieldPlan[] =>
-    Object.freeze(params.map((param) => Object.freeze({
-      wire: param.name,
-      name: uniqueIdent(aliasIdent(param.name, "py"), used),
-      required: param.required,
-    })));
-  let body: PythonSemanticInputPlan["body"];
-  if (op.body) {
-    const schema = resolveSchema(op.body, api.schemas);
-    const optional = !op.bodyRequired;
-    if (schema.kind === "object" && Object.keys(schema.properties).length > 0) {
-      body = Object.freeze({
-        kind: "fields" as const,
-        required: op.bodyRequired,
-        optional,
-        ...(schema.additional ? { extraBody: "extra_body" as const } : {}),
-        ...("nullable" in schema && schema.nullable ? { nullableBody: "body" as const } : {}),
-        ...(schema.nullable || optional ? { bodySelector: Object.freeze({
-          name: "body" as const,
-          accepts: Object.freeze(schema.nullable ? ["object", "json_null"] as const : ["object"] as const),
-        }) } : {}),
-        fields: fields(Object.keys(schema.properties).map((name) => ({
-          name,
-          // Nullable makes JSON_NULL an alternative to the object branch. It
-          // does not make required properties optional inside that branch.
-          required: schema.required.includes(name),
-        }))),
-      });
-    } else {
-      body = Object.freeze({
-        kind: "value" as const,
-        name: "body" as const,
-        required: op.bodyRequired,
-        optional,
-        // An unconstrained ("any") body admits JSON null, so the explicit-null
-        // branch must exist for it too.
-        ...(schema.kind === "any" || ("nullable" in schema && schema.nullable) ? { nullableBody: "body" as const } : {}),
-      });
-    }
-  }
-  const query = fields(op.queryParams);
-  const headers = fields(op.headerParams.filter((param) => param.name.toLowerCase() !== IDEMPOTENCY_HEADER));
-  const cookies = fields(op.cookieParams);
-  return Object.freeze({ path: Object.freeze(path), ...(body ? { body } : {}), query, headers, cookies });
-}
-
-/** Build the one immutable naming authority consumed by every generated surface. */
-export function buildSurfacePlan(
-  api: ApiIR,
-  sanitize = true,
-  namingInput?: NamingOverlay,
-): SurfacePlan {
-  // Every caller gets the naming engine's plan, whether or not it threaded one.
-  const naming = namingInput?.plan ? namingInput : namingFromLock(api, lockForAliases.get(api), namingInput);
-  const tsIds = methodIds(api, "js", sanitize, naming);
-  const pyIds = methodIds(api, "py", sanitize, naming);
-  const tsAliases = resourceAliasMaps(api, "js", sanitize, tsIds, naming);
-  const pyAliases = resourceAliasMaps(api, "py", sanitize, pyIds, naming);
-  const tsResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "js", naming, resource.name))))];
-  const pyResources = [...new Set(api.resources.flatMap((resource) => resource.operations.map((op) => surfaceNs(op, "py", naming, resource.name))))];
-  const nodes = [...(naming.plan?.nodes.values() ?? [])];
-  const nested = nodes.some((node) => node.children.length > 0);
-  const extra = (lang: "js" | "py", have: string[]): string[] =>
-    nested ? [...new Set(nodes.map((node) => nsIdentOf(node.resource, lang)))].filter((name) => !have.includes(name)) : [];
-  const tsClasses = surfaceResourceClassNames(api, [...tsResources, ...extra("js", tsResources)], "js");
-  const pyClasses = surfaceResourceClassNames(api, [...pyResources, ...extra("py", pyResources)], "py");
-  const namespaces = nested
-    ? nodes.map((node): SurfaceNamespacePlan => {
-        const tsResource = nsIdentOf(node.resource, "js");
-        const pyResource = nsIdentOf(node.resource, "py");
-        return Object.freeze({
-          path: Object.freeze([...node.path]),
-          hasOperations: tsResources.includes(tsResource),
-          ts: Object.freeze({
-            resource: tsResource,
-            accessor: accessorIdent(node.segment, "js"),
-            resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource",
-          }),
-          py: Object.freeze({
-            resource: pyResource,
-            accessor: accessorIdent(node.segment, "py"),
-            resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
-            asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
-          }),
-          children: Object.freeze(node.children.map((child) => nsIdentOf(child, "js"))),
-        });
-      })
-    : undefined;
-  const cliSpelling = cliNames(api.resources.flatMap((resource) => resource.operations.map((op) => ({
-    resource: surfaceNs(op, "js", naming, resource.name),
-    method: tsAliases.get(opKey(resource, op)) ?? resourceAlias(op, "js", naming),
-  }))));
-  let cliIndex = 0;
-  const operations = api.resources.flatMap((resource) => resource.operations.map((op): SurfaceOperationPlan => {
-    const key = opKey(resource, op);
-    const cli = cliSpelling[cliIndex++]!;
-    const tsResource = surfaceNs(op, "js", naming, resource.name);
-    const pyResource = surfaceNs(op, "py", naming, resource.name);
-    const tsMethod = tsAliases.get(key) ?? resourceAlias(op, "js", naming);
-    const pyMethod = pyAliases.get(key) ?? resourceAlias(op, "py", naming);
-    return Object.freeze({
-      operationId: op.id,
-      method: op.method.toUpperCase(),
-      path: op.path,
-      kind: op.kind,
-      sourceResource: resource.name,
-      raw: Object.freeze({ ts: tsIds.get(key) ?? jsIdent(op.id), py: pyIds.get(key) ?? pyIdent(op.id) }),
-      ...(op.body ? (() => {
-        const body = resolveSchema(op.body, api.schemas);
-        return { requestBody: Object.freeze({
-          required: op.bodyRequired,
-          nullable: body.kind === "any" || Boolean(body.nullable),
-        }) };
-      })() : {}),
-      semantic: Object.freeze({
-        ts: Object.freeze({ resource: tsResource, method: tsMethod, resourceClass: tsClasses.get(tsResource)?.sync ?? "ApiResource" }),
-        py: Object.freeze({
-          resource: pyResource,
-          method: pyMethod,
-          resourceClass: pyClasses.get(pyResource)?.sync ?? "ApiResource",
-          asyncResourceClass: pyClasses.get(pyResource)?.async ?? "AsyncApiResource",
-          inputs: pythonSemanticInputs(api, op, sanitize),
-        }),
-      }),
-      cli: Object.freeze({ resource: cli.resource, command: cli.command }),
-      mcp: Object.freeze({ resource: tsResource, verb: tsMethod }),
-      docs: Object.freeze({ resource: tsResource, method: tsMethod }),
-    });
-  }));
-  const plan: SurfacePlan = Object.freeze({
-    version: 1,
-    operations: Object.freeze(operations),
-    ...(namespaces ? { namespaces: Object.freeze(namespaces) } : {}),
-  });
-  return plan;
-}
-
-/** The lockfile in force while this api's surfaces are emitted. Set once by
- *  generateSurfaces; every alias-map call site then sees the same pins without
- *  threading a parameter through twelve signatures. */
-export const lockForAliases = new WeakMap<ApiIR, Lockfile>();
-
-export function setLockForAliases(api: ApiIR, lock?: Lockfile): void {
-  if (lock) lockForAliases.set(api, lock);
-  else lockForAliases.delete(api);
-}
-
-function pinnedAlias(api: ApiIR, op: Operation, lang: "js" | "py"): string | undefined {
-  // Hash-independent, like the frozen name: a doc edit must not move a shipped alias.
-  return namingUnit(lockForAliases.get(api), op)?.alias?.[lang];
-}
-
-export function resourceAliasMaps(
-  api: ApiIR,
-  lang: "js" | "py",
-  _sanitize: boolean,
-  _ids: Map<string, string>,
-  naming?: NamingOverlay,
-): Map<string, string> {
-  const out = new Map<string, string>();
-  const usedByNs = new Map<string, Set<string>>();
-  const rows: Array<{ resource: Resource; op: Operation; ns: string }> = [];
-  for (const resource of api.resources) {
-    for (const op of resource.operations) {
-      const ns = surfaceNs(op, lang, naming, resource.name);
-      rows.push({ resource, op, ns });
-      if (!usedByNs.has(ns)) usedByNs.set(ns, new Set());
-    }
-  }
-  // Locked aliases are reserved before anything else so an unlocked sibling's
-  // fallback can never steal an established name.
-  for (const row of rows) {
-    const pinned = pinnedAlias(api, row.op, lang);
-    if (pinned === undefined) continue;
-    // A hand-edited or corrupt lock must not smuggle a non-identifier or a
-    // reserved member onto the surface; a pin the sanitizer would rewrite is
-    // ignored and the ladder re-derives.
-    if (aliasIdent(pinned, lang) !== pinned && (lang !== "js" || jsIdent(pinned) !== pinned)) continue;
-    if (pinned === PAGER_PRIMARY[lang] || pinned === PAGER_DEPRECATED[lang]) continue;
-    // The TS resource class backing field; a pin may not shadow it either.
-    if (lang === "js" && pinned === "client") continue;
-    const used = usedByNs.get(row.ns);
-    if (used && !used.has(pinned)) {
-      used.add(pinned);
-      out.set(opKey(row.resource, row.op), pinned);
-    }
-  }
-  for (const row of rows) {
-    if (isPageable(row.op, api.schemas)) {
-      usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_PRIMARY.py : PAGER_PRIMARY.js);
-      usedByNs.get(row.ns)?.add(lang === "py" ? PAGER_DEPRECATED.py : PAGER_DEPRECATED.js);
-    }
-  }
-  for (const [ns, nsRows] of usedByNs.entries()) {
-    const pageable = rows.filter((row) => row.ns === ns && isPageable(row.op, api.schemas));
-    if (pageable.length > 1) {
-      for (const row of pageable) nsRows.add(nsPagerName(lang, out.get(opKey(row.resource, row.op)) ?? resourceAlias(row.op, lang, naming), false));
-    }
-  }
-  // The emitted resource classes own helper members: the TypeScript backing
-  // field `client`, and the `iterate` (TS) / `stream` + `iterate` (Python)
-  // helpers a namespace with exactly one stream op gets. An operation alias
-  // must not shadow them.
-  for (const [ns, nsRows] of usedByNs.entries()) {
-    if (lang === "js") nsRows.add("client");
-    if (rows.filter((row) => row.ns === ns && row.op.stream).length === 1) {
-      nsRows.add("iterate");
-      if (lang === "py") nsRows.add("stream");
-    }
-  }
-  // A child namespace is a member of its parent's class.
-  for (const node of naming?.plan?.nodes.values() ?? []) {
-    const used = usedByNs.get(nsIdentOf(node.resource, lang));
-    if (!used) continue;
-    for (const child of node.children) {
-      const segment = naming?.plan?.nodes.get(child)?.segment;
-      if (segment) used.add(accessorIdent(segment, lang));
-    }
-  }
-  for (const { resource, op, ns } of rows) {
-    if (out.has(opKey(resource, op))) continue;
-    const used = usedByNs.get(ns) ?? new Set<string>();
-    let preferred = resourceAlias(op, lang, naming);
-    if (lang === "py") preferred = pyIdent(preferred);
-    const fallbacks = op.graphql ? undefined : nameSurfaceOperation(op, naming).fallbacks;
-    out.set(opKey(resource, op), takeResourceAlias(op, preferred, used, lang, fallbacks));
-  }
-  return out;
-}
-
-/** The IR resource that owns a GraphQL op, for call sites without one in scope. */
-export function gqlResourceOf(api: ApiIR, op: Operation): string | undefined {
-  if (!op.graphql) return undefined;
-  return api.resources.find((resource) => resource.operations.includes(op))?.name;
-}
-
-export function surfaceNs(op: Operation, lang: "js" | "py", naming?: NamingOverlay, gqlResource?: string): string {
-  // A GraphQL op's route is always POST /graphql, so the path classifier cannot
-  // name it; the SDL front end already grouped ops by the type graph.
-  const resource = op.graphql && gqlResource ? gqlResource : nameSurfaceOperation(op, naming).resource;
-  return nsIdentOf(resource, lang);
-}
-
-export function aliasName(maps: Map<string, string>, resource: Resource, op: Operation): string {
-  return maps.get(opKey(resource, op)) ?? op.kind;
-}
-
-export function pagerMethodId(
-  op: Operation,
-  lang: "js" | "py",
-  sanitize: boolean,
-  ids?: Map<string, string>,
-  resourceName?: string,
-  kind: "primary" | "deprecated" = "primary",
-): string {
-  const base = methodId(op, lang, sanitize, ids, resourceName);
-  let candidate: string;
-  if (lang === "js") {
-    const prefix = kind === "primary" ? "paginate" : "listAll";
-    candidate = base.startsWith("list") ? `${prefix}${base.slice(4)}` : `${prefix}${base[0]?.toUpperCase()}${base.slice(1)}`;
-  } else {
-    const prefix = kind === "primary" ? "paginate" : "list_all";
-    const snake = camelToSnake(base);
-    candidate = snake.startsWith("list_")
-      ? `${prefix}_${snake.slice(5)}`
-      : snake.startsWith("list") && snake.length > 4
-        ? `${prefix}_${snake.slice(4)}`
-        : `${prefix}_${snake}`;
-  }
-  // A pager shares its class with every base method, and the candidate derivation is not
-  // injective: distinct base ids can collapse to one pager name (py snake-casing folds
-  // list_things/listThings together; js folds foo/listFoo into paginateFoo). Python would
-  // silently last-def-win and page the wrong endpoint. Dedupe in a per-ids-map space seeded
-  // with every base id, memoized per (lang, kind, base) so sync/async classes and the
-  // namespace exposure all agree on the same name.
-  if (ids) {
-    let state = pagerIdState.get(ids);
-    if (!state) {
-      state = { used: new Set(ids.values()), assigned: new Map() };
-      pagerIdState.set(ids, state);
-    }
-    const key = `${lang}\0${kind}\0${base}`;
-    const memo = state.assigned.get(key);
-    if (memo) return memo;
-    const name = uniqueIdent(candidate, state.used);
-    state.assigned.set(key, name);
-    return name;
-  }
-  return candidate;
-}
-
-const pagerIdState = new WeakMap<Map<string, string>, { used: Set<string>; assigned: Map<string, string> }>();
-
-export function classicToolName(ns: string, verb: string, taken: Set<string>): string {
-  const base = `${ns}_${verb}`.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 64);
-  let name = base;
-  for (let i = 2; taken.has(name); i += 1) name = `${base.slice(0, 61)}_${i}`;
-  taken.add(name);
-  return name;
 }
 
 export interface GenerateResult {
@@ -771,16 +255,12 @@ function packageDescription(api: ApiIR): string | undefined {
   return sentence.length > 160 ? `${sentence.slice(0, 157)}...` : sentence;
 }
 
-/** The published version: the spec's own version when npm and Python can both
- *  represent it deterministically, else 0.1.0.
- *  A date-styled API version (Stripe's 2026-07-29.dahlia) is real information but
- *  not a package version; it stays visible in the README header. */
+/**
+ * The published version of the kit a legacy view generates, as its identity decides it (src/client/identity.ts
+ * versionOf): an override when npm and Python can both carry it, else the spec's own version when they can, else 0.1.0.
+ */
 export function kitVersion(api: ApiIR, override?: string): string {
-  if (override) {
-    if (!isPortablePackageVersion(override)) throw new Error(`publish version ${override} is not portable across npm and Python`);
-    return override;
-  }
-  return isPortablePackageVersion(api.version) ? api.version : "0.1.0";
+  return versionOf(api.version, override);
 }
 
 
@@ -1015,7 +495,7 @@ export interface GeneratedMethodPath {
 }
 
 export function generatedMethodPaths(api: ApiIR, lang: "js" | "py" = "js", naming?: NamingOverlay): GeneratedMethodPath[] {
-  return buildSurfacePlan(api, true, naming).operations.map((row) => ({
+  return legacyNames(api, naming ? { naming } : {}).surface.operations.map((row) => ({
     operationId: row.operationId,
     method: row.method,
     path: row.path,

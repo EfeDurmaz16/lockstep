@@ -24,8 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { legacyNames, type LegacyNames } from "../legacy-emit/adapter.js";
-import { parseLockfileV1 } from "../lock/v1-types.js";
+import { legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
@@ -64,8 +63,7 @@ interface GoResultRow {
  * from the view with the kit's own lockstep.lock pins (or `planned`, when the caller holds the kit's model).
  */
 export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames): GoKitPlan {
-  const lockText = files["lockstep.lock"];
-  const names = planned ?? legacyNames(api, lockText ? { lockfile: parseLockfileV1(JSON.parse(lockText)) } : {});
+  const names = planned ?? legacyNamesOfKit(api, files);
   const identity = names.model.identity;
   const plan = generateGoKit(api, {
     planned: names,

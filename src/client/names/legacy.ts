@@ -7,7 +7,7 @@
  *   rawMethodIds       methodIds (src/legacy-emit/plan.ts): the raw client
  *                      method per operation, `client.listWidgets` and
  *                      `client.raw.list_widgets`
- *   rawPagerIds        pagerMethodId and the pagerIdState WeakMap: the raw
+ *   rawPagerIds        pagerMethodId and its per-ids-map memo: the raw
  *                      `paginate*` and `listAll*` pagers beside them
  *   resourceClassNames surfaceResourceClassNames: the class each flat
  *                      namespace is emitted under

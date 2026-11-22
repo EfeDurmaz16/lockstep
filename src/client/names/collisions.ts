@@ -11,7 +11,7 @@
  *   ts, python   takeResourceAlias, resourceAliasMaps, surfaceNs, nsIdentOf,
  *                accessorIdent, nsPagerName (src/legacy-emit/plan.ts)
  *   params       uniqueParamNames and pythonSemanticInputs (src/legacy-emit/plan.ts)
- *   go           the service and method ladder of generateGoKit and goMethodNames (src/go/emit.ts)
+ *   go           the service and method ladder generateGoKit (src/go/emit.ts) ran itself
  *   cli          cliNames and FlagNames (src/cli-kit/model.ts)
  *   mcp          the server tool names of buildMcpServerPlan (src/mcp-server.ts) and
  *                classicToolName (src/legacy-emit/plan.ts)
@@ -391,11 +391,16 @@ function memberLadder(plan: CanonicalPlan, target: MemberTarget, pins: ReadonlyM
 }
 
 /* ------------------------------------------------------------------------
- * Go: the service field per TypeScript namespace, then goMethodNames.
+ * Go: the service field per TypeScript namespace, then the method ladder (goCandidates).
  * --------------------------------------------------------------------- */
 
-/** goMethodNames (src/go/emit.ts): best first; the last is the TypeScript name, the fallback. */
-function goCandidates(tsMethod: string, row: SpellRow, serviceField: string): string[] {
+/**
+ * Go method names for an operation, best first; the last is the name TypeScript uses, the fallback when a shorter one
+ * is taken. TypeScript falls back to the namespaced operationId when it cannot name an operation (GitHub's
+ * actions/list-x becomes actions_listX); the service already groups the call, so Go drops the namespace and a prefix
+ * that repeats the service. A read that answers one object, raw JSON or a file is a Get, an event stream a Stream.
+ */
+export function goCandidates(tsMethod: string, row: SpellRow, serviceField: string): string[] {
   const full = goLegacyExported(tsMethod, "Call");
   const namespaced = /^[A-Za-z][A-Za-z0-9]*_([a-z][A-Za-z0-9_]*)$/.exec(tsMethod);
   let method = namespaced && row.operationId.includes("/") ? goLegacyExported(namespaced[1]!, "Call") : full;

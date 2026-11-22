@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { goMethodNames, goModulePath } from "../src/go/emit.js";
+import { goModulePath } from "../src/go/emit.js";
+import { goCandidates, type SpellRow } from "../src/client/names/collisions.js";
+
+/** The Go method ladder, now in the client model (src/client/names/collisions.ts goCandidates), with the old call shape. */
+function goMethodNames(tsMethod: string, op: { id: string; stream?: boolean }, serviceField: string, rows: boolean): string[] {
+  return goCandidates(tsMethod, { operationId: op.id, stream: Boolean(op.stream), rows } as SpellRow, serviceField);
+}
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
 import { goPlanFor, runGo } from "../src/go/harness.js";

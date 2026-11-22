@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { gatePublicSdkSurface } from "../src/sdk-quality-surface.js";
 
 function harbor() {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 
 const ok = (schema: Record<string, unknown>) => ({ "200": { description: "ok", content: { "application/json": { schema } } } });
 const thing = { type: "object", required: ["id"], properties: { id: { type: "string" } } };

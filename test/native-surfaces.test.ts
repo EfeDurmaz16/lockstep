@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { buildSurfacePlan } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { pythonImportArgs, spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
