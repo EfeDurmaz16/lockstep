@@ -15,6 +15,13 @@ export function cliEnvOf(identity: KitIdentity): CliEnvNames {
   return { apiKey: identity.credentialEnv, baseUrl: identity.baseUrlEnv, profile: identity.cliEnv.profile, configDir: identity.cliEnv.configDir, debug: identity.cliEnv.debug };
 }
 
+/** The CLI command of the golden path's first operation, `<group> <command>`. */
+function quickstartCommand(planned: LegacyNames): string | undefined {
+  const first = planned.model.goldenPath[0];
+  const cli = first ? planned.model.operations.get(first)?.names.cli : undefined;
+  return cli ? cli.path.join(" ") : undefined;
+}
+
 /** Everything the CLI emitter needs per operation that the IR alone does not carry. */
 export function cliOperationInputs(api: ApiIR, planned: LegacyNames): CliOperationInput[] {
   // Pager members mirror the TS SDK namespace members, so the CLI walks pages with the SDK's own pager.
@@ -73,6 +80,7 @@ export function generateCli(api: ApiIR, planned: LegacyNames, bin?: string, vers
     operations,
     className: planned.model.identity.clientClass.ts,
     source: kitSourceName(api),
+    ...(quickstartCommand(planned) ? { quickstart: quickstartCommand(planned) } : {}),
   });
   // The command table the binary dispatches on, for bind: one command per operation, `--all` beside a paged list.
   const byCommand = new Map<string, (typeof operations)[number]>(operations.map((row) => [`${row.cli.group} ${row.cli.command}`, row] as const));

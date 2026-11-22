@@ -15,7 +15,7 @@ import { MCP_CLASSIC_MAX, type McpMode } from "../kit/options.js";
 import { seedArg, pyLiteral } from "./shared.js";
 import type { GenerateOptions, SurfacePlan } from "./plan.js";
 import { PAGER_PRIMARY, PAGER_DEPRECATED, authOf, groupSurfaceEntries, declaredRegistries } from "./shared.js";
-import { adapterIdentity, legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
+import { adapterIdentity, legacyGoldenPath, legacyMember, legacyNames, legacyPageable, legacyPager, type LegacyNames } from "./adapter.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { cliEnvOf, cliOperationInputs } from "./cli.js";
 
@@ -69,42 +69,6 @@ export function agentSurfaceLines(api: ApiIR, planned: LegacyNames): string[] {
 }
 
 
-interface ExampleCandidate {
-  resource: Resource;
-  op: Operation;
-}
-
-function rankedExampleCandidates(api: ApiIR): ExampleCandidate[] {
-  // A collection read is the safest cold-start call against an independent API.
-  // A generated item ID only exists in our reference store, so putting item GETs
-  // first makes a runnable reference example fail for a new live integrator.
-  const all = api.resources.flatMap((resource) => resource.operations.map((op) => ({ resource, op })));
-  const safe = ({ op }: ExampleCandidate): boolean => !op.stream && op.method !== "delete" && !op.destructive;
-  const tiers: Array<(candidate: ExampleCandidate) => boolean> = [
-    ({ op }) => op.kind === "list" && op.pathParams.length === 0,
-    ({ op }) => op.kind === "get" && op.pathParams.length > 0,
-    ({ op }) => op.kind === "get",
-    ({ op }) => !op.body,
-    () => true,
-  ];
-  const ranked: ExampleCandidate[] = [];
-  const seen = new Set<Operation>();
-  for (const tier of tiers) {
-    for (const candidate of all) {
-      if (!seen.has(candidate.op) && safe(candidate) && tier(candidate)) {
-        seen.add(candidate.op);
-        ranked.push(candidate);
-      }
-    }
-  }
-  return ranked;
-}
-
-function pickExample(api: ApiIR, canCall: (op: Operation) => boolean = () => true): ExampleCandidate | undefined {
-  return rankedExampleCandidates(api).find((candidate) => canCall(candidate.op));
-}
-
-
 interface GeneratedExample {
   ts: string;
   tsExpr: string;
@@ -124,7 +88,12 @@ export function exampleCall(api: ApiIR, planned: LegacyNames): GeneratedExample 
   // take the install instructions out of the README with it.
   const surfacePlan = planned.surface;
   let fallback: GeneratedExample | undefined;
-  for (const candidate of rankedExampleCandidates(api)) {
+  // The golden path is the one quickstart rule (design-pr3 4.14, cut C11). An API whose golden path is empty (no
+  // operation has a value for every required input) still documents its first safe operation.
+  const golden = legacyGoldenPath(planned);
+  const safe = (op: Operation): boolean => !op.stream && op.method !== "delete" && !op.destructive;
+  const candidates = golden.length ? golden : api.resources.flatMap((resource) => resource.operations.filter(safe).map((op) => ({ resource, op })));
+  for (const candidate of candidates) {
     const example = exampleFor(api, candidate.resource, candidate.op, { surfacePlan });
     if (!example) continue;
     fallback ??= example;
@@ -371,7 +340,7 @@ export function kitCalls(api: ApiIR, surfacePlan: SurfacePlan = legacyNames(api)
     }
   }
   if (!calls.length) {
-    const picked = pickExample(api, canCall);
+    const picked = legacyGoldenPath(legacyNames(api)).find((candidate) => canCall(candidate.op));
     if (picked && !picked.op.stream && !picked.op.body) {
       calls.push(toKitCall(api, picked.resource, picked.op, undefined, surfacePlan));
     }
@@ -653,6 +622,7 @@ export function kitDocFiles(
   const files = renderKitDocs({
     api,
     brand: adapterIdentity(planned.model).brand,
+    goldenPath: legacyGoldenPath(planned),
     plan: planned.surface,
     names: ctx.names,
     // Only an explicit registry name counts; a title-derived name may be someone else's package.

@@ -1,9 +1,8 @@
 /**
  * The golden path (design-pr3 3.10 and 4.14): the one ranked list of
  * operations a newcomer should call first. [0] is the quickstart operation for
- * the README, the quickstart files and CLI.md, which today each pick their own
- * (rankedExampleCandidates and pickExample in src/legacy-emit/docs.ts, which
- * stay until stage m1-switch points their callers here).
+ * the README, the quickstart files and CLI.md, which each picked their own
+ * before; they all read this order now (src/legacy-emit/adapter.ts legacyGoldenPath).
  *
  * Candidates: not deprecated, not a variant, no file upload in the body, no
  * stream-only response, and every required input has an example value.

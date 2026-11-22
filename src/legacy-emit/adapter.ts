@@ -19,7 +19,7 @@
  *                           credential and base URL names, packages, bins, client classes, the version, the
  *                           Go package and module, and the MCP server's names
  *   adapterPageable         isPageable; adapterPage: the page strategy
- *   adapterExamples         the example value set; adapterGoldenPath: rankedExampleCandidates and pickExample
+ *   adapterExamples         the example value set; adapterGoldenPath and legacyGoldenPath: the quickstart order
  *
  * Pure: no module state, no file, no environment. It imports src/client and is
  * never imported by it. Lookups are keyed by the graph's OperationKey; a
@@ -34,7 +34,7 @@ import { componentTypeId } from "../graph/schema.js";
 import { indexGraph } from "../graph/index.js";
 import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
-import { IDEMPOTENCY_HEADER, type ApiIR, type Operation } from "../ir.js";
+import { IDEMPOTENCY_HEADER, type ApiIR, type Operation, type Resource } from "../ir.js";
 import { migrateLockV1 } from "../lock/v2.js";
 import { parseLockfileV1, type LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
@@ -454,6 +454,8 @@ export interface LegacyNames {
   readonly types: Readonly<Record<MemberTarget, ReadonlyMap<string, string>>>;
   readonly keys: ReadonlyMap<Operation, OperationKey>;
   readonly routes: ReadonlyMap<string, OperationKey>;
+  /** Each key's legacy operation and the resource it sits in. */
+  readonly ops: ReadonlyMap<OperationKey, { readonly resource: Resource; readonly op: Operation }>;
   readonly rows: ReadonlyMap<OperationKey, SurfaceOperationPlan>;
 }
 
@@ -471,6 +473,7 @@ function legacyKeys(api: ApiIR): Map<Operation, OperationKey> {
 /** The lookup tables of a model already planned for `api`. */
 export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, sanitize = true): LegacyNames {
   const keys = legacyKeys(api);
+  const ops = new Map(api.resources.flatMap((resource) => resource.operations.map((op) => [keys.get(op)!, { resource, op }] as const)));
   const surface = adapterSurfacePlan(model, graph, sanitize);
   const raw = { ts: rawMethodIds(model, "ts", sanitize), python: rawMethodIds(model, "python", sanitize) };
   const typeNames = (target: MemberTarget): Map<string, string> => {
@@ -491,6 +494,7 @@ export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, s
     types: { ts: typeNames("ts"), python: typeNames("python") },
     keys,
     routes: new Map([...keys].map(([op, key]) => [routeText(op), key] as const)),
+    ops,
     rows: new Map([...model.operations.keys()].map((key, at) => [key, surface.operations[at]!] as const)),
   };
 }
@@ -559,6 +563,14 @@ export function legacyPathParams(names: LegacyNames, op: Operation, target: Memb
 /** `Service.Method`, the Go name a legacy operation gets; absent for an operation Go emits no method for. */
 export function legacyGoSymbol(names: LegacyNames, op: Operation): string | undefined {
   return adapterGoSymbol(names.model, legacyKeyOf(names, op));
+}
+
+/** The golden path's legacy operations (design-pr3 4.14): [0] is the quickstart operation of README, the quickstarts and CLI.md. */
+export function legacyGoldenPath(names: LegacyNames): Array<{ resource: Resource; op: Operation }> {
+  return names.model.goldenPath.flatMap((key) => {
+    const found = names.ops.get(key);
+    return found ? [found] : [];
+  });
 }
 
 /** The namespace pager (nsPagerName under the namespace's collision step). */

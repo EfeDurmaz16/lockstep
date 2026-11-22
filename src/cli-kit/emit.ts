@@ -11,6 +11,8 @@ import { CLI_RUNTIME } from "./runtime.js";
 export interface CliEmitInput extends CliModelInput {
   /** The generated SDK client class. */
   className: string;
+  /** The command of the golden path's first operation (`<group> <command>`): CLI.md's first example. */
+  quickstart?: string;
   /** File name of the spec the kit came from, for the header comment. */
   source: string;
 }
@@ -94,7 +96,7 @@ const STREAMS: Record<string, (client: ${input.className}, input: CallInput) => 
 ${streams}
 };
 ${CLI_RUNTIME}`;
-  return { model, cliTs, reference: emitCliReference(model) };
+  return { model, cliTs, reference: emitCliReference(model, input.quickstart) };
 }
 
 function flagLine(option: CliCommand["options"][number]): string {
@@ -104,9 +106,11 @@ function flagLine(option: CliCommand["options"][number]): string {
 }
 
 /** The CLI reference page. Generated from the same table as --help, so the two cannot disagree. */
-export function emitCliReference(model: CliModel): string {
+export function emitCliReference(model: CliModel, quickstart?: string): string {
   const bin = model.bin;
-  const first = model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
+  // The golden path's first operation (design-pr3 4.14), else the first list that takes no path argument.
+  const first = (quickstart ? model.commands.find((command) => command.key === quickstart) : undefined)
+    ?? model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
   const get = model.commands.find((command) => command.kind === "get" && command.options.some((option) => option.positional));
   const write = model.commands.find((command) => command.body?.fields && command.method === "POST");
   const lines: string[] = [
