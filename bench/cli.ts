@@ -25,6 +25,7 @@ import { loadSettlements, settlementFor } from "./calibrate/settle.js";
 import { JOURNEYS, journeyById } from "./journeys/defs.js";
 import { runJourneys } from "./journeys/run.js";
 import type { JourneyResult } from "./journeys/types.js";
+import { BLIND_USAGE, blindBuild, blindIngest } from "./blind/command.js";
 import { formatPerf, loadBudgets, runPerf } from "./perf/budget.js";
 import { buildCommit } from "./train/build.js";
 import { formatReplay, REPLAY_CASES, replay } from "./train/replay.js";
@@ -63,6 +64,7 @@ ${TRUTH_USAGE}
                                      paired A/B time and memory against the stacked head and anchor fa44b9b
   calibrate [--area a]... [--tier merge|stage] [--run file] [--json] [--write]
                                      agreement of the last run with the 15 regrade reports
+${BLIND_USAGE}
   exemplars [--id x]... [--tier t] [--json]
                                      the gold control: the same criteria on pinned published SDKs
   lab <command> [args]               lab instruments moved out of the lockstep CLI (pnpm bench lab help)
@@ -571,6 +573,24 @@ async function main(): Promise<number> {
       return calibrateCommand(rest);
     case "exemplars":
       return exemplarsCommand(rest);
+    case "blind": {
+      const [sub, ...args] = rest;
+      if (sub === "build") {
+        rejectUnknown(args, ["--row", "--exemplar", "--kit", "--out"]);
+        const out = value(args, "--out");
+        const exemplar = value(args, "--exemplar");
+        const kit = value(args, "--kit");
+        return blindBuild({ rows: values(args, "--row") as CriterionId[], ...(exemplar ? { exemplar } : {}), ...(kit ? { kit } : {}), ...(out ? { out } : {}) }, benchEnv(), (text) => process.stdout.write(text));
+      }
+      if (sub === "ingest") {
+        rejectUnknown(args, ["--result", "--key", "--write"]);
+        const result = value(args, "--result");
+        const key = value(args, "--key");
+        if (!result || !key) throw new UsageError("blind ingest needs --result and --key");
+        return blindIngest({ result, key, write: has(args, "--write") }, benchEnv(), (text) => process.stdout.write(text));
+      }
+      throw new UsageError("blind takes build or ingest");
+    }
     case "truth": {
       rejectUnknown(rest, ["--dataset", "--live", "--export", "--json", "--lock", "--verify", "--lockstep"]);
       const lockstep = value(rest, "--lockstep");
