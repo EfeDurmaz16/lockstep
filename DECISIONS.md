@@ -1240,3 +1240,32 @@ for byte. Paging flags (`--limit`, `--all`) are the one place the CLI owns the J
 What would flip it: a buyer whose existing hand-written CLI already ships different env names
 can override them once an overlay field exists; the derivation stays the default.
 
+## The exemplar control proves the instrument, not an A (2026-11-23)
+
+Founder decision, final. The bench rubric asks more than the best public SDKs deliver. Measured at
+main 8759f219: none of the eight exemplar runs scores A (openai-node 66.7 percent on the TypeScript
+SDK rubric is the best; sentry-mcp 31.3 the lowest). The rubric stays that strict. A is still at
+least 85 percent of the applicable rows and 9 of 10 buyer-first rows, and `bench/data/policy.json`
+is unchanged.
+
+What changes is the gold-exemplar control. It used to require every exemplar to score A, which the
+rubric makes impossible. It now proves that the instrument reads a real SDK correctly. The control
+passes for an exemplar when both hold:
+
+1. Every row below pass (fail, partial or unknown) has a current written ruling. None without a
+   ruling, none stale (the ruling was written against another note), none open.
+2. Rows ruled `instrument-gap` (bench could not read that SDK on that row) are at most 10 percent of
+   that exemplar's applicable rows. The ceiling is the constant `INSTRUMENT_GAP_CEILING` in
+   `bench/calibrate/control.ts`.
+
+`bench exemplars` exits 0 only when every exemplar passes. An exemplar that cannot be loaded fails.
+
+The exemplar's score is kept and shown as a reference line next to Lockstep's grade for the same
+area: "best public SDK scores X on this rubric". `bench exemplars --write` stores it in
+`bench/data/exemplars/reference.json`; `bench grade`, the run JSON and the ledger run entry carry it.
+
+Rejected: lowering the A bar to what exemplars reach. The bar is what a buyer needs, not what exists.
+Rejected: dropping the control. Without it nothing shows that a failed row is the SDK's fault and
+not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
+when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
+breaks the rule, the row stays failed and the ruling names the file and line.

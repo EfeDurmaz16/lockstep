@@ -214,9 +214,32 @@ A public repo at a pinned commit for a tool (fleet sources) comes from `core/sou
 (`pinnedSource`, fetched once into `<cache>/sources`): never pass `github:org/repo#<sha>`, which
 fleet's clone refuses. Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
 surface manifest v2 shape and its roles are `roles.json` (`schema: "bench.roles/v1"`). A criterion
-that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or settle it in
-the ledger. A settlement in `data/calibration/settlements.json` stores the bench note it rules on
+that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or rule it in
+writing. A settlement in `data/calibration/settlements.json` stores the bench note it rules on
 (`note`): it settles the verdict only while the note still says the same (numbers aside), so a ruling
 written for an earlier note shows as stale in `bench exemplars` and must be ruled again. An `open`
-ruling never settles; the report prints open, stale and unruled counts per exemplar, and the exit code
-is 1 while any of them is left.
+ruling never settles.
+
+The exemplar control (founder decision, 2026-11-23). No exemplar has to score A: the rubric asks more
+than the best public SDKs deliver and stays that strict. `bench exemplars` passes for an exemplar when
+both hold, and exits 1 otherwise:
+
+- every row below pass (fail, partial, unknown) has a current ruling: 0 with no ruling, 0 stale, 0 open;
+- rows ruled `instrument-gap` are at most 10 percent of the exemplar's applicable rows
+  (`INSTRUMENT_GAP_CEILING` in `bench/calibrate/control.ts`).
+
+What this means when you write or change a criterion:
+
+- Never tune a criterion until an exemplar passes. Change it only when it is wrong about the rule (it
+  assumed a layout, a name or a Lockstep-only feature): version bump and a `criterion-change` entry.
+- If the exemplar really breaks the rule, the row stays failed. Rule it `exemplar-fails` and put the
+  evidence in `why`: the file and line in the exemplar.
+- `instrument-gap` means bench cannot read that SDK on this row (no host, no binding, a call that
+  cannot be run here). It is debt, capped at 10 percent per exemplar: close the gap in the driver or
+  the bindings instead of ruling one more row a gap. A row that cannot be run stays unknown.
+- A ruling is written against the verdict's note (`note` in the settlement). Change the note and the
+  ruling is stale until it is ruled again.
+- The exemplar's score is the area's reference line ("best public SDK scores X on this rubric"),
+  stored by `bench exemplars --write` in `bench/data/exemplars/reference.json` and printed by
+  `bench grade`. Rerun it after a criterion or a ruling changes; `reference.json` is a measuring file,
+  so its change needs a `stick-change` entry.
