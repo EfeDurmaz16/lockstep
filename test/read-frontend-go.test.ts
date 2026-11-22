@@ -1,9 +1,12 @@
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lowerTree } from "../src/read/frontends/treesitter.js";
+import { judgedRequests, type SdkModel } from "../src/read/model.js";
 import { GO_SINKS } from "../src/read/sinks/go.js";
+import { readSnippetModel, type SnippetFiles } from "./helpers/read.js";
 
 // Lowering of Go to ProgramFacts with the pinned tree-sitter grammar, in process (no go toolchain).
 
@@ -111,7 +114,7 @@ describe("Go frontend: resend-go excerpt", () => {
     const client = cls(facts, "resend.go#Client");
     expect(plain(client.fields)).toEqual([
       { name: "client", type: "http.Client" },
-      { name: "BaseURL", type: "url.URL" },
+      { name: "BaseURL", type: "url.URL", value: { k: "call", callee: { k: "field", obj: { k: "var", name: "url" }, name: "Parse" }, args: [{ value: { k: "var", name: "defaultBaseURL" } }] } },
       { name: "Emails", type: "EmailsSvcImpl", value: { k: "new", type: "EmailsSvcImpl", args: [{ name: "client", value: { k: "var", name: "c" } }] } },
       { name: "Inboxes", type: "InboxesSvcImpl", value: { k: "new", type: "InboxesSvcImpl", args: [{ name: "client", value: { k: "var", name: "c" } }] } },
     ]);
@@ -270,10 +273,10 @@ describe("Go sink rows", () => {
 
   it("cover net/http, resty and the generated runtimes of design 3.3, SDK runtimes first", () => {
     const byId = new Map(GO_SINKS.map((row) => [row.id, row]));
-    expect(byId.get("go/net-http.NewRequest")).toMatchObject({ receiver: "^http$", method: "NewRequest", requiresImport: "net/http", verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
+    expect(byId.get("go/net-http.NewRequest")).toMatchObject({ receiver: "^net/http$", method: "^NewRequest$", requiresImport: "net/http", verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
     expect(byId.get("go/net-http.NewRequestWithContext")).toMatchObject({ verb: { arg: 1 }, url: { arg: 2 }, body: { arg: 3 } });
     for (const helper of ["Get", "Head", "Post", "PostForm"]) expect(byId.has(`go/net-http.${helper}`), helper).toBe(true);
-    expect(byId.get("go/net-http.Client.Get")!.receiver).toBe("^(http\\.Client|DefaultClient|httpClient|HTTPClient|HttpClient|hc)$");
+    expect(byId.get("go/net-http.Client.Get")!.receiver).toBe("^(http\\.Client|DefaultClient|httpClient|HTTPClient|HttpClient|hc|http)$");
     expect(byId.get("go/resty-v2.Post")).toMatchObject({ requiresImport: "github.com/go-resty/resty/v2", verb: { const: "POST" }, url: { arg: 0 } });
     expect(new RegExp(byId.get("go/resty-v2.Post")!.receiver!).test("SetBody")).toBe(true);
     expect(byId.get("go/stainless.requestconfig.ExecuteNewRequest")).toMatchObject({ generator: "stainless", verb: { arg: 1 }, url: { arg: 2 } });
@@ -281,5 +284,204 @@ describe("Go sink rows", () => {
     expect(byId.get("go/go-swagger.Submit")).toMatchObject({ verb: { option: { arg: 0, key: "Method" } }, url: { option: { arg: 0, key: "PathPattern" } } });
     const firstLibrary = GO_SINKS.findIndex((row) => row.generator === undefined);
     expect(GO_SINKS.slice(firstLibrary).every((row) => row.generator === undefined)).toBe(true);
+  });
+
+  it("name a method exactly: the NewRequest row does not bind NewRequestWithContext, nor Post bind PostForm", () => {
+    const byId = new Map(GO_SINKS.map((row) => [row.id, row]));
+    const method = (id: string): RegExp => new RegExp(byId.get(id)!.method!);
+    expect(method("go/net-http.NewRequest").test("NewRequestWithContext")).toBe(false);
+    expect(method("go/net-http.NewRequestWithContext").test("NewRequestWithContext")).toBe(true);
+    expect(method("go/net-http.Post").test("PostForm")).toBe(false);
+    expect(method("go/swagger-codegen.prepareRequest").test("prepareRequest")).toBe(true);
+  });
+
+  it("read hashicorp/go-retryablehttp's package functions, and a field named http of type *http.Client", async () => {
+    // Synthetic: the two receivers the rows name (retryablehttp.NewRequest is what gitlab client-go sends with).
+    const facts = await readSnippetModel("go", {
+      "client.go": [
+        "package acme",
+        "",
+        'import (\n\t"net/http"\n\n\t"github.com/hashicorp/go-retryablehttp"\n)',
+        "",
+        "type Client struct {\n\thttp *http.Client\n}",
+        "",
+        'func (c *Client) Projects() error {\n\treq, err := retryablehttp.NewRequest(http.MethodGet, "https://gitlab.example.com/api/v4/projects", nil)\n\t_ = req\n\treturn err\n}',
+        "",
+        'func (c *Client) Health() error {\n\t_, err := c.http.Get("https://api.example.com/health")\n\treturn err\n}',
+        "",
+      ].join("\n"),
+    });
+    expect(shapesOf(facts)).toEqual(["GET /api/v4/projects", "GET /health"]);
+    expect(facts.unread).toEqual([]);
+  });
+});
+
+/** Every file under a fixture folder, by path relative to it. */
+function fixtureFiles(name: string): SnippetFiles {
+  const root = join(import.meta.dirname, "fixtures", "read", "go", name);
+  const files: Record<string, string> = {};
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir)) {
+      const path = join(dir, entry);
+      if (statSync(path).isDirectory()) walk(path);
+      else files[relative(root, path)] = readFileSync(path, "utf8");
+    }
+  };
+  walk(root);
+  return files;
+}
+
+function shapesOf(model: SdkModel): string[] {
+  return [...new Set(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`))].sort();
+}
+
+function unreadOf(model: SdkModel): string[] {
+  return model.unread.map((site) => `${site.reason} ${site.callee} ${site.site.file}:${site.site.line}`);
+}
+
+// Each case reads an excerpt with readSdk, the old extractors off for Go (design 5.5 step 4b.4).
+describe("Go read: idioms of real SDKs, end to end", () => {
+  it("resend-go: NewRequestWithContext, the variadic inboxPath(id, \"labels\"), and the base URL through url.Parse, Parse and String", async () => {
+    // The url.Parse, (*url.URL).Parse and String folds are the evaluator's builtins (src/read/eval/values.ts).
+    const model = await readSnippetModel("go", fixtureFiles("resend"));
+    const facts = judgedRequests(model);
+    expect(shapesOf(model)).toEqual(["GET /inboxes/{inboxId}/labels"]);
+    expect(facts[0]).toMatchObject({ prefixUnknown: false, impl: "InboxLabelsSvcImpl.ListWithContext", site: { file: "resend.go" } });
+    expect(facts[0]!.via.map((step) => step.rule)).toContain("go/net-http.NewRequestWithContext");
+  });
+
+  it("brevo-go (swagger-codegen): the local verb strings.ToUpper(\"Get\") through prepareRequest, with no pack and no runtime row", async () => {
+    // The fixture has no generator files, so neither the swagger-codegen pack nor its prepareRequest row
+    // applies: the evaluator follows prepareRequest's own http.NewRequest, past url.RawQuery = ....
+    const model = await readSnippetModel("go", fixtureFiles("brevo"));
+    expect(model.generator).toBeUndefined();
+    expect(shapesOf(model)).toEqual(["GET /account"]);
+    expect(judgedRequests(model).every((fact) => fact.provenance.verb === "summary" && fact.impl === "AccountApiService.GetAccount")).toBe(true);
+    expect(model.unread).toEqual([]);
+  });
+
+  it("workos-go: strings.TrimRight(baseURL, \"/\") + path, and the map delete that is not DELETE", async () => {
+    const model = await readSnippetModel("go", fixtureFiles("workos"));
+    expect(shapesOf(model)).toEqual(["POST /portal/generate_link", "POST /portal/revoke_link"]);
+    expect(judgedRequests(model).every((fact) => !fact.prefixUnknown)).toBe(true);
+    expect(unreadOf(model).filter((site) => site.includes("delete"))).toEqual([]);
+  });
+
+  it("stytch-go: a call through the stytch.Client interface of another package, and the leading-slash guard", async () => {
+    // C stytch.Client reaches DefaultClient.NewRequest (its one implementation) across the module import
+    // github.com/stytchauth/stytch-go/v18/stytch; `if !strings.HasPrefix(p, "/") { p = "/" + p }` adds no slash.
+    const model = await readSnippetModel("go", fixtureFiles("stytch"));
+    expect(shapesOf(model)).toEqual(["DELETE /v1/b2b/organizations/{OrganizationID}/members/{MemberID}"]);
+    expect(judgedRequests(model)[0]!.impl).toBe("OrganizationsMembersClient.Delete");
+  });
+
+  it("an import of the module's own package names that folder, even when another folder has a type of the same name", async () => {
+    // Synthetic: github.com/acme/widgets-go/v3/sdk is the folder sdk of the module github.com/acme/widgets-go/v3
+    // (the /v3 suffix keeps the import path's last two segments from naming a folder), and both sdk and
+    // legacy define Client.
+    const send = (pkg: string, path: string): string =>
+      `package ${pkg}\n\nimport "net/http"\n\ntype Client struct{}\n\nfunc (c *Client) get() error {\n\t_, err := http.NewRequest(http.MethodGet, "https://api.acme.dev${path}", nil)\n\treturn err\n}\n`;
+    const model = await readSnippetModel("go", {
+      "sdk/client.go": send("sdk", "/v3/widgets"),
+      "legacy/client.go": send("legacy", "/v1/widgets"),
+      "legacy/extra/extra.go": "package extra\n",
+      "widgets/service.go":
+        'package widgets\n\nimport (\n\t"github.com/acme/widgets-go/v3/legacy/extra"\n\t"github.com/acme/widgets-go/v3/sdk"\n)\n\ntype Service struct {\n\tc sdk.Client\n}\n\nfunc (s *Service) List() error { _ = extra.X; return s.c.get() }\n',
+    });
+    // sdk's get is private and called, so Service.List emits what it sends (legacy's get, called by nothing, emits its own).
+    expect(judgedRequests(model).filter((fact) => fact.impl === "Service.List").map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /v3/widgets"]);
+  });
+
+  it("Go's predeclared delete(m, k) is a map operation: a package that only deletes keys is no generic client", async () => {
+    // The two shapes of workos-go jwks_cache.go:126 and gitlab client-go issues.go:188, written down.
+    const model = await readSnippetModel("go", { "x.go": "package x\n\nfunc Evict(entries map[string]string, oldestURL string) {\n\tdelete(entries, oldestURL)\n}\n\nfunc (s *S) Drop(id string) {\n\tdelete(s.cache, id)\n}\n" });
+    expect(model.unread).toEqual([]);
+    expect(model.abstain?.code).toBe("no-http-sites");
+  });
+
+  it("gitlab client-go: var _ I = (*T)(nil) is a conversion, not a call to a transport", async () => {
+    // Excerpt of gitlab.com/gitlab-org/api/client-go at 7b246fcff96a25667e74a7f9ab944730c70f6210, Apache-2.0.
+    // access_requests.go lines 17 and 105-114 (the interface methods are cut).
+    const model = await readSnippetModel("go", {
+      "access_requests.go": [
+        "package gitlab",
+        "",
+        "type (",
+        "\tAccessRequestsServiceInterface interface {",
+        "\t\tListProjectAccessRequests(pid any) error",
+        "\t}",
+        "",
+        "\tAccessRequestsService struct {",
+        "\t\tclient *Client",
+        "\t}",
+        ")",
+        "",
+        "var _ AccessRequestsServiceInterface = (*AccessRequestsService)(nil)",
+        "",
+      ].join("\n"),
+    });
+    expect(model.unread).toEqual([]);
+  });
+});
+
+// The Go cases of test/routes.test.ts and test/routes-real-styles.test.ts, read with readSnippet instead of
+// the old lexical extractor. Same expected verb and path; differences are listed in each case.
+describe("Go read: the Go cases of the routes tests", () => {
+  const fleet = (): SnippetFiles => {
+    const dir = join(import.meta.dirname, "fixtures", "fleet", "go");
+    return { "go.mod": readFileSync(join(dir, "go.mod"), "utf8"), "formo.go": readFileSync(join(dir, "formo.go"), "utf8") };
+  };
+
+  it("reads a verb-literal transport, strconv concatenation, Sprintf through a local, and http.MethodX (routes.test.ts)", async () => {
+    const model = await readSnippetModel("go", fleet());
+    expect(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual([
+      "GET /user",
+      "GET /user/forms",
+      "GET /user/history",
+      "GET /user/logout",
+      "GET /form/{formID}",
+      "GET /form/{formID}/questions",
+      "POST /form/{formID}/webhooks",
+      "DELETE /form/{formID}",
+      "GET /user/report/{reportID}",
+    ]);
+    // The old extractors also judged this source (routes-real-styles.test.ts: level high).
+    expect(model.abstain).toBeUndefined();
+  });
+
+  it("ignores a header lookup and reads the package identity (routes.test.ts)", async () => {
+    const model = await readSnippetModel("go", fleet());
+    expect(judgedRequests(model).some((fact) => fact.impl.endsWith("headerValue"))).toBe(false);
+    expect(model.package).toMatchObject({ registry: "go", name: "github.com/formo/formo-go" });
+    // Not kept: the old extractor listed query ["offset", "limit"] on /user/forms from the map literal handed to
+    // executeHttpRequest, which never puts it on the request. The reader reads what the request carries.
+    expect(judgedRequests(model).find((fact) => fact.pathTemplate === "/user/forms")!.query).toEqual([]);
+  });
+
+  it("does not read a route out of a comment (routes.test.ts)", async () => {
+    // The old extractor read c.http.Get("/real") on a receiver of no declared type by the method name; here
+    // no sink row binds it (no net/http import, no type), so it is listed unread instead.
+    const bare = await readSnippetModel("go", { "x.go": 'package x\n// client.Get("/commented")\nfunc (c C) A() { c.http.Get("/real") }\n/* c.http.Get("/block") */' });
+    expect(shapesOf(bare)).toEqual([]);
+    expect(bare.unread.map((site) => `${site.callee} ${site.site.line}`)).toEqual(["self.http.Get 3"]);
+    const typed = await readSnippetModel("go", {
+      "x.go": 'package x\n\nimport "net/http"\n\ntype C struct{ http *http.Client }\n\n// client.Get("/commented")\nfunc (c C) A() { c.http.Get("/real") }\n/* c.http.Get("/block") */',
+    });
+    expect(shapesOf(typed)).toEqual(["GET /real"]);
+  });
+
+  it("does not read a server route registration as a client call (routes-real-styles.test.ts)", async () => {
+    const model = await readSnippetModel("go", { "x.go": 'func routes(r *chi.Mux) {\n\tr.Get("/health", func(w http.ResponseWriter, req *http.Request) {})\n}\n' });
+    expect(judgedRequests(model)).toEqual([]);
+  });
+
+  it("reports a request built into a local before a verb-named send (routes-real-styles.test.ts, mailgun-go domains.go)", async () => {
+    const model = await readSnippetModel("go", {
+      "x.go": 'package mailgun\n\nfunc (mg *Client) DeleteDomain(ctx context.Context, domain string) error {\n\tr := newHTTPRequest(generateApiUrl(mg, 3, domainsEndpoint) + "/" + domain)\n\tr.setClient(mg.HTTPClient())\n\t_, err := makeDeleteRequest(ctx, r)\n\treturn err\n}\n',
+    });
+    expect(judgedRequests(model)).toEqual([]);
+    // The old extractor named one site (dynamic-path makeDeleteRequest at line 6); the evaluator lists the calls
+    // it cannot bind that look like a transport, starting with newHTTPRequest, where the request is built.
+    expect(unreadOf(model)).toContain("unresolved-callee newHTTPRequest x.go:4");
   });
 });

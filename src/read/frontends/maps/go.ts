@@ -11,14 +11,23 @@
 //   library fixes their values. strings.ToUpper and strings.ToLower of a literal are folded.
 // - `&T{F: v}` and `new(T)` are { k: "new", type: "T" } with named args, not calls. A constructor
 //   function that builds `c := &Client{...}` and sets `c.Emails = &EmailsSvcImpl{...}` gives Client a
-//   field Emails whose value is that new (finish), which is how the client graph walks Go clients.
+//   field Emails whose value is that new (finish), which is how the client graph walks Go clients. A
+//   text or *url.URL field set from package data keeps that value (BaseURL: url.Parse(defaultBaseURL)).
+// - An interface is a ClassIR whose base is the one struct that implements it, test doubles left out
+//   (finish), so a call through a field of the interface type reaches that method.
 // - `x = append(x, a, b)` is two appends to x. A call with several results assigns the call to the
-//   first target; the others read as unknown.
-// - ImportIR.from is the import path as written; local is the alias, or the last path segment without
-//   a major version, a .vN suffix or a go- prefix or -go suffix (github.com/resend/resend-go/v4 binds
-//   resend, gopkg.in/yaml.v3 binds yaml).
+//   first target; the others read as unknown. Go's predeclared functions (delete, len, make) are not
+//   calls, and (*T)(x) is a conversion.
+// - ImportIR.from is the import path as written for a library; local is the alias, or the last path
+//   segment without a major version, a .vN suffix or a go- prefix or -go suffix
+//   (github.com/resend/resend-go/v4 binds resend, gopkg.in/yaml.v3 binds yaml). An import of the
+//   module's own package is rewritten to a path relative to the importing file's folder (finish).
 // - An if/else-if/else chain is one conditional with one arm per link; a switch or select is one
 //   conditional with one arm per case; a for body is a conditional of its own with one arm.
+// - What changes no route template is not lowered: strings.TrimRight(x, "/") and its kin are x, the
+//   leading-slash guard `if !strings.HasPrefix(p, "/") { p = "/" + p }` is skipped, and so is a write to
+//   a URL's RawQuery or Fragment.
+import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
@@ -132,6 +141,16 @@ const methodDeclaration: StmtRule = (node, cx) => {
 
 // ---- types ----
 
+/** Interface ClassIR id to the method names it declares, kept for finish(). */
+function interfacesOf(shared: Map<string, unknown>): Map<string, string[]> {
+  let found = shared.get("go.interfaces") as Map<string, string[]> | undefined;
+  if (!found) {
+    found = new Map();
+    shared.set("go.interfaces", found);
+  }
+  return found;
+}
+
 const typeSpec: StmtRule = (node, cx) => {
   const name = node.childForFieldName("name");
   const type = node.childForFieldName("type");
@@ -151,6 +170,15 @@ const typeSpec: StmtRule = (node, cx) => {
       }
     }
     cx.defineClass({ name: text, node, bases, exported: exported(text), fields });
+    return;
+  }
+  if (type.type === "interface_type") {
+    // An interface is a class with no fields of its own; finish() gives it the one struct of the program
+    // that implements it as a base, so a call through a field of the interface type reaches that method.
+    const methods = named(type).flatMap((element) => (element.type === "method_elem" && element.childForFieldName("name") ? [cx.text(element.childForFieldName("name")!)] : []));
+    if (methods.length === 0) return;
+    const id = cx.defineClass({ name: text, node, bases: [], exported: exported(text), fields: [] });
+    interfacesOf(cx.shared).set(id, methods);
     return;
   }
   if (type.type === "type_identifier" || type.type === "qualified_type" || type.type === "generic_type" || type.type === "pointer_type") {
@@ -220,9 +248,28 @@ const shortVar: StmtRule = (node, cx) => {
   assignPairs(named(node.childForFieldName("left")), named(node.childForFieldName("right")), node, cx, ":=");
 };
 
+/**
+ * Fields of a net/url URL that hold its query or fragment. `u.RawQuery = q.Encode()` (openapi-generator's
+ * prepareRequest) changes no route, so it is not an assignment the evaluator sees: lowered as one, it would
+ * turn the URL text held in u into an object with one field and lose the path.
+ */
+const URL_QUERY_FIELDS = new Set(["RawQuery", "Fragment", "RawFragment", "ForceQuery"]);
+
+function isUrlQueryWrite(lefts: readonly Node[], cx: LowerCx): boolean {
+  if (lefts.length !== 1 || lefts[0]!.type !== "selector_expression") return false;
+  const field = lefts[0]!.childForFieldName("field");
+  return field !== null && URL_QUERY_FIELDS.has(cx.text(field));
+}
+
 const assignmentStatement: StmtRule = (node, cx) => {
   const operator = node.childForFieldName("operator");
-  assignPairs(named(node.childForFieldName("left")), named(node.childForFieldName("right")), node, cx, operator ? cx.text(operator) : "=");
+  const lefts = named(node.childForFieldName("left"));
+  const rights = named(node.childForFieldName("right"));
+  if (isUrlQueryWrite(lefts, cx)) {
+    for (const right of rights) cx.expr(right);
+    return;
+  }
+  assignPairs(lefts, rights, node, cx, operator ? cx.text(operator) : "=");
 };
 
 function specsOf(node: Node, spec: string): Node[] {
@@ -295,7 +342,36 @@ const returnStatement: StmtRule = (node, cx) => {
 
 // ---- control flow ----
 
+/**
+ * `if !strings.HasPrefix(p, "/") { p = "/" + p }` (stytch-go RawRequest): a guard that gives p one leading
+ * slash. cleanPath gives every route one leading slash already, and lowered as an assignment it would double
+ * the slash of every path that has one ("//v1/x" then reads as a host named v1). True when `node` is that guard.
+ */
+function isSlashGuard(node: Node, cx: LowerCx): boolean {
+  if (node.childForFieldName("alternative") || node.childForFieldName("initializer")) return false;
+  const condition = node.childForFieldName("condition");
+  if (condition?.type !== "unary_expression" || cx.text(condition.childForFieldName("operator") ?? condition) !== "!") return false;
+  const test = condition.childForFieldName("operand");
+  if (test?.type !== "call_expression") return false;
+  const callee = test.childForFieldName("function");
+  if (callee?.type !== "selector_expression" || packageOf(callee.childForFieldName("operand"), cx) !== "strings" || cx.text(callee.childForFieldName("field") ?? callee) !== "HasPrefix") return false;
+  const [subject, prefix] = named(test.childForFieldName("arguments"));
+  if (!subject || !prefix || !isSlash(prefix, cx)) return false;
+  const body = statementsOf(node.childForFieldName("consequence"));
+  if (body.length !== 1 || body[0]!.type !== "assignment_statement" || cx.text(body[0]!.childForFieldName("operator") ?? body[0]!) !== "=") return false;
+  const [left] = named(body[0]!.childForFieldName("left"));
+  const [right] = named(body[0]!.childForFieldName("right"));
+  if (!left || right?.type !== "binary_expression" || cx.text(left) !== cx.text(subject)) return false;
+  const head = right.childForFieldName("left");
+  const tail = right.childForFieldName("right");
+  return cx.text(right.childForFieldName("operator") ?? right) === "+" && head !== null && isSlash(head, cx) && tail !== null && cx.text(tail) === cx.text(subject);
+}
+
 const ifStatement: StmtRule = (node, cx) => {
+  if (isSlashGuard(node, cx)) {
+    cx.expr(node.childForFieldName("condition"));
+    return;
+  }
   const branch = cx.conditional();
   let arm = 0;
   for (let link: Node | null = node; link; ) {
@@ -429,12 +505,32 @@ function packageOf(node: Node | null, cx: LowerCx): string | undefined {
 
 const CONVERSIONS = new Set(["slice_type", "array_type", "map_type", "pointer_type", "parenthesized_type", "qualified_type", "generic_type", "channel_type", "function_type"]);
 
+/** `*T` or `*pkg.T` written as an expression, as the callee of a conversion. */
+function isPointerType(node: Node | undefined, cx: LowerCx): boolean {
+  if (node?.type !== "unary_expression" || cx.text(node.childForFieldName("operator") ?? node) !== "*") return false;
+  const operand = node.childForFieldName("operand");
+  return operand?.type === "identifier" || (operand?.type === "selector_expression" && operand.childForFieldName("operand")?.type === "identifier");
+}
+
+const TRIMS = new Set(["TrimRight", "TrimSuffix", "TrimLeft", "TrimPrefix", "Trim"]);
+
+function isSlash(node: Node, cx: LowerCx): boolean {
+  return stringLiteral(node, cx) === "/";
+}
+
 type GoCall =
   | { kind: "sprintf"; args: Array<{ node: Node; spread?: boolean }> }
   | { kind: "case"; arg: Node; upper: boolean }
   | { kind: "new"; type: string }
   | { kind: "convert"; arg: Node }
+  | { kind: "builtin"; args: Array<{ node: Node; spread?: boolean }> }
   | { kind: "call"; callee: Node; args: Array<{ node: Node; spread?: boolean }> };
+
+/**
+ * Go's predeclared functions. None sends a request; delete(m, k) is a map operation, not DELETE. Their
+ * arguments are still lowered (a call inside len(...) is recorded), the call itself is not.
+ */
+const PREDECLARED = new Set(["append", "cap", "clear", "close", "complex", "copy", "delete", "imag", "len", "make", "max", "min", "panic", "print", "println", "real", "recover"]);
 
 function callPlan(node: Node, cx: LowerCx): GoCall {
   const callee = node.childForFieldName("function")!;
@@ -448,13 +544,19 @@ function callPlan(node: Node, cx: LowerCx): GoCall {
     if (pkg === "strings" && (name === "ToUpper" || name === "ToLower") && args.length === 1 && (args[0]!.node.type === "interpreted_string_literal" || args[0]!.node.type === "raw_string_literal")) {
       return { kind: "case", arg: args[0]!.node, upper: name === "ToUpper" };
     }
+    // strings.TrimRight(base, "/") + path (workos-go client.go): cleanPath collapses doubled slashes and
+    // drops a trailing one, so trimming "/" off either end changes no route template; the value is x.
+    if (pkg === "strings" && TRIMS.has(name) && args.length === 2 && !args[0]!.spread && isSlash(args[1]!.node, cx)) return { kind: "convert", arg: args[0]!.node };
   }
   if (callee.type === "identifier") {
     const name = cx.text(callee);
     if (name === "new" && args.length === 1) return { kind: "new", type: typeName(cx.text(args[0]!.node)) };
     if (BUILTIN_TYPES.has(name) && args.length === 1) return { kind: "convert", arg: args[0]!.node };
+    if (PREDECLARED.has(name)) return { kind: "builtin", args };
   }
   if (CONVERSIONS.has(callee.type) && args.length === 1) return { kind: "convert", arg: args[0]!.node };
+  // (*T)(nil), the interface assertion of gitlab client-go: a conversion to a pointer type, not a call.
+  if (callee.type === "parenthesized_expression" && args.length === 1 && isPointerType(named(callee)[0], cx)) return { kind: "convert", arg: args[0]!.node };
   return { kind: "call", callee, args };
 }
 
@@ -470,6 +572,8 @@ const call: ExprRule = {
         return [plan.arg];
       case "new":
         return [];
+      case "builtin":
+        return plan.args.map((arg) => arg.node);
       case "call":
         return [plan.callee, ...plan.args.map((arg) => arg.node)];
     }
@@ -488,6 +592,8 @@ const call: ExprRule = {
         return kids[0]!;
       case "new":
         return cx.quiet({ k: "new", type: plan.type, args: [], at });
+      case "builtin":
+        return cx.unknown(node, `${cx.text(node.childForFieldName("function") ?? node)} builtin`);
       case "call":
         return { k: "call", callee: kids[0]!, args: argsOf(plan.args, kids.slice(1)), at };
     }
@@ -643,20 +749,148 @@ function finish(facts: ProgramFacts, cx: FinishCx): void {
     if (cls && !cls.methods.includes(fn.id)) cls.methods.push(fn.id);
   }
   for (const fn of facts.fns) constructorFields(fn, classIn);
+  implementers(facts, interfacesOf(cx.shared));
+  localImports(facts, [...new Set(cx.files.map(dirOf))]);
   facts.entry = entryOf(facts, cx);
 }
 
-/** Fields a function gives the structs it builds: c := &Client{F: x}; c.Emails = &EmailsSvcImpl{...}. */
+/** A test double, by name or folder: never the implementation a call through an interface reaches. */
+function isDouble(cls: ClassIR): boolean {
+  return /^(Mock|Fake|Stub|Noop|Nop)[A-Z_]/.test(cls.name) || /(^|\/)(mocks?|fakes?|testing|testutil|internal\/testing)(\/|$)/.test(dirOf(cls.file));
+}
+
+/**
+ * Each interface gets as its base the one struct whose methods include every method the interface
+ * declares (stytch-go: the field `C stytch.Client` reaches DefaultClient.NewRequest). Test doubles are left
+ * out first; with two or more candidates left the interface keeps no base, since a call through it could
+ * reach any of them.
+ */
+function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, readonly string[]>): void {
+  if (interfaces.size === 0) return;
+  const methodsOf = new Map<string, Set<string>>();
+  for (const cls of facts.classes) {
+    if (interfaces.has(cls.id)) continue;
+    const names = new Set(cls.methods.map((id) => id.slice(id.lastIndexOf(".") + 1)));
+    if (names.size) methodsOf.set(cls.id, names);
+  }
+  const byId = new Map(facts.classes.map((cls) => [cls.id, cls]));
+  for (const [id, wanted] of interfaces) {
+    const iface = byId.get(id);
+    if (!iface) continue;
+    const all = facts.classes.filter((cls) => wanted.every((name) => methodsOf.get(cls.id)?.has(name)));
+    const real = all.filter((cls) => !isDouble(cls));
+    const only = real.length === 1 ? real[0] : undefined;
+    if (only) iface.bases = [only.name];
+  }
+}
+
+/**
+ * Go names a package of the module by the module path plus its folder. With no go.mod among the lowered
+ * files, the module path is the prefix that explains the most folders of the program
+ * (github.com/stytchauth/stytch-go/v18 for .../v18/stytch and .../v18/stytch/b2b). Imports under it are
+ * rewritten to a path relative to the importing file's folder ("../../stytch"), which the program index
+ * resolves to that folder's files; every other import keeps its path (net/http, a library). A tie between
+ * two prefixes rewrites nothing.
+ */
+function localImports(facts: ProgramFacts, dirs: readonly string[]): void {
+  const known = new Set(dirs);
+  const explained = new Map<string, Set<string>>();
+  for (const imp of facts.imports) {
+    for (const dir of dirs) {
+      if (dir === "" || !imp.from.endsWith(`/${dir}`)) continue;
+      const module = imp.from.slice(0, -(dir.length + 1));
+      let set = explained.get(module);
+      if (!set) {
+        set = new Set();
+        explained.set(module, set);
+      }
+      set.add(dir);
+    }
+  }
+  const ranked = [...explained].sort((a, b) => b[1].size - a[1].size);
+  const [best, second] = ranked;
+  if (!best || (second && second[1].size === best[1].size)) return;
+  const module = best[0];
+  for (const imp of facts.imports) {
+    const dir = imp.from === module ? "" : imp.from.startsWith(`${module}/`) ? imp.from.slice(module.length + 1) : undefined;
+    if (dir === undefined || !known.has(dir)) continue;
+    const rel = posix.relative(dirOf(imp.file), dir) || ".";
+    imp.from = rel.startsWith(".") ? rel : `./${rel}`;
+  }
+}
+
+/** Field types whose value a constructor sets from package data: a base URL as text or as a parsed *url.URL. */
+const VALUE_TYPES = new Set(["string", "url.URL"]);
+
+/**
+ * The value an expression has without the function's own state: literals, package names (a constant, an
+ * imported package) and calls on them, with locals assigned once replaced by their value. Undefined when it
+ * reads a parameter, the receiver, a local assigned more than once, or anything unknown.
+ */
+function closedValue(expr: Expr, fn: FnIR, depth = 0): Expr | undefined {
+  if (depth > 6) return undefined;
+  const inner = (part: Expr): Expr | undefined => closedValue(part, fn, depth + 1);
+  switch (expr.k) {
+    case "lit":
+    case "num":
+    case "bool":
+    case "null":
+      return expr;
+    case "var": {
+      if (expr.name === "self") return undefined;
+      const writes = fn.assigns.filter((assign) => assign.target === expr.name);
+      if (writes.length === 0) return fn.params.some((param) => param.name === expr.name) ? undefined : expr;
+      return writes.length === 1 && !writes[0]!.append ? inner(writes[0]!.value) : undefined;
+    }
+    case "concat": {
+      const parts = expr.parts.map(inner);
+      return parts.every((part): part is Expr => part !== undefined) ? { k: "concat", parts } : undefined;
+    }
+    case "fmt": {
+      const template = inner(expr.template);
+      const args = expr.args.map((arg) => ({ ...arg, value: inner(arg.value) }));
+      return template && args.every((arg) => arg.value !== undefined) ? { ...expr, template, args: args as Arg[] } : undefined;
+    }
+    case "field": {
+      const obj = inner(expr.obj);
+      return obj ? { ...expr, obj } : undefined;
+    }
+    case "call": {
+      const callee = inner(expr.callee);
+      const args = expr.args.map((arg) => ({ ...arg, value: inner(arg.value) }));
+      return callee && args.every((arg) => arg.value !== undefined) ? { ...expr, callee, args: args as Arg[] } : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Fields a function gives the structs it builds: c := &Client{F: x}; c.Emails = &EmailsSvcImpl{...}. A text
+ * or *url.URL field set from package data keeps that value too (resend-go: BaseURL: baseURL, where
+ * baseURL, _ := url.Parse(defaultBaseURL)), so a request built on it reads the API's own base path.
+ */
 function constructorFields(fn: FnIR, classIn: (dir: string, type: string) => ClassIR | undefined): void {
   const dir = dirOf(fn.file);
   const locals = new Map<string, NewExpr>();
+  const set = (cls: ClassIR, name: string, raw: Expr, conditional = false): void => {
+    const value = constructed(raw, locals);
+    if (value) {
+      mergeField(cls, name, { value });
+      return;
+    }
+    if (conditional) return;
+    const field = cls.fields.find((entry) => entry.name === name);
+    if (!field || (field.type !== undefined && !VALUE_TYPES.has(field.type))) return;
+    const closed = closedValue(raw, fn);
+    if (closed && closed.k !== "null") mergeField(cls, name, { value: closed });
+  };
   const fill = (built: NewExpr): void => {
     const cls = classIn(dir, built.type);
     if (!cls) return;
     for (const arg of built.args) {
       if (arg.name === undefined || !cls.fields.some((field) => field.name === arg.name)) continue;
-      const value = constructed(arg.value, locals);
-      if (value) mergeField(cls, arg.name, { value });
+      set(cls, arg.name, arg.value);
     }
   };
   for (const assign of fn.assigns) {
@@ -671,9 +905,9 @@ function constructorFields(fn: FnIR, classIn: (dir: string, type: string) => Cla
     }
     const head = assign.target.slice(0, dot);
     const rest = assign.target.slice(dot + 1);
-    if (rest.includes(".") || !value) continue;
+    if (rest.includes(".") || assign.append) continue;
     const owner = head === "self" && fn.owner !== undefined ? classIn(dir, fn.owner) : locals.has(head) ? classIn(dir, locals.get(head)!.type) : undefined;
-    if (owner) mergeField(owner, rest, { value });
+    if (owner) set(owner, rest, assign.value, assign.branch !== undefined);
   }
   for (const returned of fn.returns) {
     const value = constructed(returned, locals);

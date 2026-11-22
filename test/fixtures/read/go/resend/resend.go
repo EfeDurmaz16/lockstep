@@ -1,5 +1,6 @@
 // Excerpt of resend/resend-go at f5f95e4813a8f7afda12fb1d4295c86259f2b631, MIT license.
-// resend.go lines 1-13, 35, 37, 43, 52, 72, the struct close, 82, 87-93, 125, 127, 133, 137-138 and 169-190 plus 204-205.
+// resend.go lines 1-13, 21 (getEnv's default in place of the call), 35, 37, 43, 52, 72, the struct close, 82,
+// 87-93, 125, 127, 133, 137-138, 169-174 and 178-190 plus 204-205.
 package resend
 
 import (
@@ -14,6 +15,8 @@ import (
 	"time"
 )
 
+var defaultBaseURL = "https://api.resend.com/"
+
 type Client struct {
 	client *http.Client
 	BaseURL *url.URL
@@ -23,7 +26,6 @@ type Client struct {
 
 func NewCustomClient(httpClient *http.Client, apiKey string) *Client {
 	baseURL, _ := url.Parse(defaultBaseURL)
-
 	c := &Client{client: httpClient, BaseURL: baseURL, UserAgent: userAgent}
 
 	emailsSvc := &EmailsSvcImpl{client: c}
@@ -41,9 +43,6 @@ func (c *Client) NewRequest(ctx context.Context, method, path string, params any
 		return nil, err
 	}
 
-	// Passing the *bytes.Buffer itself (not a wrapping io.Reader) lets
-	// net/http set ContentLength and GetBody, so 307/308 redirects can
-	// resend the request body.
 	var body io.Reader
 	if params != nil {
 		buf := new(bytes.Buffer)

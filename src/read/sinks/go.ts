@@ -1,5 +1,6 @@
 // Sink rows for Go: net/http (NewRequest, NewRequestWithContext, the package helpers Get, Head, Post
-// and PostForm, and the same helpers on an *http.Client), resty, ogen's http helper, and the request
+// and PostForm, and the same helpers on an *http.Client), hashicorp/go-retryablehttp (the same API on
+// its own package, gitlab client-go), resty, ogen's http helper, and the request
 // builders of generated SDK runtimes (Stainless and Castiron requestconfig.ExecuteNewRequest,
 // go-swagger Submit, openapi-generator and swagger-codegen prepareRequest). Each row is a reviewed
 // statement about one known function; a verb named here is the library's API, never a guess from an
@@ -9,14 +10,18 @@ import type { SinkRow } from "./types.js";
 
 const rows: SinkRow[] = [];
 
+/** `method` is a method name here, not a pattern: the row matches that name exactly (NewRequest must not bind NewRequestWithContext). */
 function row(entry: Omit<SinkRow, "language" | "provenance">): void {
-  rows.push({ ...entry, language: "go", provenance: "manual" });
+  const method = entry.method === undefined ? {} : { method: `^${entry.method}$` };
+  rows.push({ ...entry, ...method, language: "go", provenance: "manual" });
 }
 
 const NET_HTTP = "net/http";
+/** The net/http package itself, under any import name: a field or local named http is not the package. */
+const PACKAGE = "^net/http$";
 
-row({ id: "go/net-http.NewRequest", receiver: "^http$", method: "NewRequest", requiresImport: NET_HTTP, verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
-row({ id: "go/net-http.NewRequestWithContext", receiver: "^http$", method: "NewRequestWithContext", requiresImport: NET_HTTP, verb: { arg: 1 }, url: { arg: 2 }, body: { arg: 3 } });
+row({ id: "go/net-http.NewRequest", receiver: PACKAGE, method: "NewRequest", requiresImport: NET_HTTP, verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
+row({ id: "go/net-http.NewRequestWithContext", receiver: PACKAGE, method: "NewRequestWithContext", requiresImport: NET_HTTP, verb: { arg: 1 }, url: { arg: 2 }, body: { arg: 3 } });
 
 /** The send helpers, on the package (http.Get) and on a client (http.DefaultClient.Get, a field of type http.Client). */
 const HELPERS: ReadonlyArray<{ method: string; verb: string; body?: number }> = [
@@ -25,13 +30,27 @@ const HELPERS: ReadonlyArray<{ method: string; verb: string; body?: number }> = 
   { method: "Post", verb: "POST", body: 2 },
   { method: "PostForm", verb: "POST", body: 1 },
 ];
-const CLIENT = "^(http\\.Client|DefaultClient|httpClient|HTTPClient|HttpClient|hc)$";
+/** A client by its usual names; `http` is the field of `http *http.Client` (the package itself matches PACKAGE first). */
+const CLIENT = "^(http\\.Client|DefaultClient|httpClient|HTTPClient|HttpClient|hc|http)$";
 for (const helper of HELPERS) {
-  for (const [scope, receiver] of [["", "^http$"], ["Client.", CLIENT]] as const) {
+  for (const [scope, receiver] of [["", PACKAGE], ["Client.", CLIENT]] as const) {
     const entry: Omit<SinkRow, "language" | "provenance"> = { id: `go/net-http.${scope}${helper.method}`, receiver, method: helper.method, requiresImport: NET_HTTP, verb: { const: helper.verb }, url: { arg: 0 } };
     if (helper.body !== undefined) entry.body = { arg: helper.body };
     row(entry);
   }
+}
+
+// hashicorp/go-retryablehttp mirrors net/http (pkg.go.dev, checked 2026-11-22): NewRequest(method, url,
+// rawBody), NewRequestWithContext(ctx, method, url, rawBody), Get(url), Head(url), Post(url, bodyType, body),
+// PostForm(url, data). Package-level only: its *Client is named Client, the name of most SDKs' own client.
+const RETRYABLE = "github.com/hashicorp/go-retryablehttp";
+const RETRYABLE_PACKAGE = "^github\\.com/hashicorp/go-retryablehttp$";
+row({ id: "go/retryablehttp.NewRequest", receiver: RETRYABLE_PACKAGE, method: "NewRequest", requiresImport: RETRYABLE, verb: { arg: 0 }, url: { arg: 1 }, body: { arg: 2 } });
+row({ id: "go/retryablehttp.NewRequestWithContext", receiver: RETRYABLE_PACKAGE, method: "NewRequestWithContext", requiresImport: RETRYABLE, verb: { arg: 1 }, url: { arg: 2 }, body: { arg: 3 } });
+for (const helper of HELPERS) {
+  const entry: Omit<SinkRow, "language" | "provenance"> = { id: `go/retryablehttp.${helper.method}`, receiver: RETRYABLE_PACKAGE, method: helper.method, requiresImport: RETRYABLE, verb: { const: helper.verb }, url: { arg: 0 } };
+  if (helper.body !== undefined) entry.body = { arg: helper.body };
+  row(entry);
 }
 
 // resty: client.R().SetBody(b).Post(url), or R().Execute(method, url). The receiver is the request
