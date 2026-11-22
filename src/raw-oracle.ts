@@ -18,10 +18,9 @@
  * server would reject.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
-import { parseYaml } from "./source/yaml.js";
 import type { SpecOverlay } from "./overlay.js";
-import { applyOverlay, applyOverlayOperationIds, bundleExternalRefs } from "./source/bundle.js";
+import { parseSpecText } from "./source/document.js";
+import { loadApi } from "./source/load.js";
 import { compileRoutes, matchAll, matchRoute } from "./match/route.js";
 
 type Json = Record<string, unknown>;
@@ -779,8 +778,12 @@ export function violationLine(row: RecordedViolation): string {
 /**
  * Read the document the way a reviewer would: parse it, apply the project
  * overlay, inline sibling files and the remote documents `--fetch-refs` read.
- * No IR. A source that is not OpenAPI or Swagger (GraphQL SDL) answers
- * undefined and check says the oracle is unavailable instead of pretending.
+ * The loader does the reading (src/source/load.ts), so the oracle sees the
+ * bytes every other reader sees; what the document means is still decided here,
+ * from the document and never from the IR or the graph. A source that is not
+ * OpenAPI or Swagger (GraphQL SDL) answers undefined and check says the oracle
+ * is unavailable instead of pretending. A document the loader cannot bundle is
+ * judged as written.
  */
 export function loadRawSpec(
   path: string,
@@ -789,28 +792,25 @@ export function loadRawSpec(
   /** Body of a spec read from a URL; a local path is read here. */
   fetchedText?: string,
 ): unknown | undefined {
-  const local = existsSync(path);
-  if (!local && fetchedText === undefined) return undefined;
+  if (!existsSync(path) && fetchedText === undefined) return undefined;
   const text = fetchedText ?? readFileSync(path, "utf8");
   let doc: unknown;
   try {
-    doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    // A URL has no sibling files: the loader bundles only what --fetch-refs read, as the parser does.
+    doc = loadApi(path, {
+      text,
+      ...(overlay ? { overlay } : {}),
+      ...(remote ? { remoteDocs: remote.remoteDocs, remoteRedirects: remote.remoteRedirects } : {}),
+    }).root;
   } catch {
-    return undefined;
+    // Text that does not parse has no oracle; a document the overlay or the bundler refused is judged as written.
+    try {
+      doc = parseSpecText(text);
+    } catch {
+      return undefined;
+    }
   }
   if (!isRecord(doc)) return undefined;
   if (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths)) return undefined;
-  try {
-    let next = overlay ? applyOverlay(doc, overlay) : doc;
-    // A URL has no sibling files: bundle only what --fetch-refs read, as the parser does.
-    if (local || remote) next = bundleExternalRefs(next, resolvePath(path), {
-      refs: overlay?.refs,
-      remoteDocs: remote?.remoteDocs,
-      remoteRedirects: remote?.remoteRedirects,
-    });
-    if (overlay) next = applyOverlayOperationIds(next, overlay);
-    return next;
-  } catch {
-    return doc;
-  }
+  return doc;
 }
