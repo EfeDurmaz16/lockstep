@@ -11,7 +11,7 @@ import { requestHeader } from "../../core/wire.js";
 import { errorRole, probeOnce } from "./errors.js";
 import { ref } from "./refs.js";
 import { goCall, goRun } from "./gocall.js";
-import { GENERATOR_NAMES, goBindingFor, goModule, goReady, goVersion, productWord } from "./support.js";
+import { GENERATOR_NAMES, goBindingFor, goModule, goReady, goVersion, productWord, sdkVersionConst, withoutRuntime } from "./support.js";
 
 function applies(ctx: ApplyContext): true | { na: string } {
   if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
@@ -19,10 +19,14 @@ function applies(ctx: ApplyContext): true | { na: string } {
 }
 
 // v2 also: the Go runtime counts in a structured platform header as well as in the User-Agent.
+// v3: the SDK version is the value of the package's own version constant (sdkVersionConst), found in
+// the User-Agent once the runtime token is taken out. v2 asked for any x.y.z, which the Go runtime's
+// own version (go1.26.4) satisfies, so a User-Agent with no SDK version passed. The SDK's name and its
+// version are the core of the rule (a missing one fails); the Go runtime alone missing is partial.
 export const tl1 = defineCriterion({
   id: "go-sdk/TL1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -51,18 +55,23 @@ export const tl1 = defineCriterion({
     const generator = GENERATOR_NAMES.find((name) => lower.includes(name.replace(/[^a-z0-9]/g, "")));
     if (generator) return ctx.fail(`the User-Agent ${ua} names the generator (${generator})`, evidence);
     const product = productWord(ctx.subject);
+    const constant = sdkVersionConst(ready.scan);
+    const own = constant ? { name: constant.name, value: JSON.parse(constant.value) as string } : undefined;
+    const stripped = withoutRuntime(ua);
+    evidence.push({ kind: "text", summary: `the SDK version constant: ${own ? `${own.name} = ${own.value}` : "none"}` });
+    const core: string[] = [];
+    if (product && !lower.includes(product)) core.push(`it does not name ${product}`);
+    if (own ? !stripped.includes(own.value) && !stripped.includes(own.value.replace(/^v/, "")) : !/\d+\.\d+\.\d+/.test(stripped)) core.push(own ? `it does not carry the SDK version ${own.value} (${own.name})` : "it carries no SDK version (and the package has no version constant)");
     const problems: string[] = [];
-    if (product && !lower.includes(product)) problems.push(`it does not name ${product}`);
-    if (!/\d+\.\d+\.\d+/.test(ua)) problems.push("it carries no SDK version");
     // The runtime may ride in a structured platform header instead (stripe-go's X-Stripe-Client-User-Agent
     // carries lang_version): the rubric's test reads the captured headers for runtime.Version().
     const runtime = goVersion();
     const platform = runtime ? sent.request.headers.find(([name, value]) => name !== "user-agent" && value.includes(runtime)) : undefined;
     if (platform) evidence.push({ kind: "wire", summary: `the Go runtime ${runtime} rides in ${platform[0]}` });
     if (!/\bgo\d+\.\d+/i.test(ua) && !/\bGo\b/.test(ua) && !platform) problems.push("it does not name the Go runtime (nor does any platform header)");
-    if (problems.length === 3) return ctx.fail(`the User-Agent ${ua}: ${problems.join("; ")}`, evidence);
+    if (core.length) return ctx.fail(`the User-Agent ${ua}: ${[...core, ...problems].join("; ")}`, evidence);
     if (problems.length) return ctx.partial(`the User-Agent ${ua}: ${problems.join("; ")}`, evidence);
-    return ctx.pass(`User-Agent ${ua} names the SDK and its version, and the Go runtime is named${platform ? ` in ${platform[0]}` : " in it"}`, evidence);
+    return ctx.pass(`User-Agent ${ua} names the SDK and its version ${own?.value ?? ""}, and the Go runtime is named${platform ? ` in ${platform[0]}` : " in it"}`.replace("  ", " "), evidence);
   },
   redFixtures: [
     {
@@ -71,6 +80,14 @@ export const tl1 = defineCriterion({
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = .*$/m, 'var userAgent = "lockstep-generated/0.1" + runtime.Version()[:0]', "a generator user agent"));
+      },
+    },
+    {
+      id: "no-sdk-version",
+      describe: "the User-Agent names the SDK and the Go runtime but not the SDK version",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("go/client.go", /var userAgent = "Harbor\/Go [^"]*"/, 'var userAgent = "Harbor/Go"', "drop the SDK version from the User-Agent"));
       },
     },
   ],

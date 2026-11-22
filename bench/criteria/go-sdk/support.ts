@@ -526,6 +526,11 @@ export function productWord(subject: Subject): string | undefined {
   return name?.replace(/^@[^/]+\//, "").split(/[^A-Za-z0-9]+/).find(Boolean)?.toLowerCase();
 }
 
+/** A User-Agent without the Go runtime token ("go1.26.4") and the platform it names, so a version in it is the SDK's. */
+export function withoutRuntime(ua: string): string {
+  return ua.replace(/\bgo\d+\.\d+(\.\d+)?\b/gi, "").replace(/\b(darwin|linux|windows|freebsd)\/(amd64|arm64|386|arm)\b/gi, "");
+}
+
 /** Generator names a shipped SDK must not carry as its own identity. */
 export const GENERATOR_NAMES = ["lockstep", "stainless", "speakeasy", "fern", "openapi-generator", "openapigenerator", "swagger", "autorest", "kiota", "oapi-codegen", "oapicodegen", "ogen"];
 

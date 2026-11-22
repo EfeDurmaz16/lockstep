@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 import { parseOperationKey } from "../../../src/match/key.js";
 import type { SpecModel } from "../../core/spec.js";
 import { tail } from "../../core/proc.js";
-import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { defineCriterion, type RunContext, type VerdictDraft } from "../../core/criterion.js";
 import { replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
@@ -16,7 +16,7 @@ import { requestHeader } from "../../core/wire.js";
 import { errorRole, probeOnce } from "./errors.js";
 import { goCall, goRun } from "./gocall.js";
 import { ref } from "./refs.js";
-import { bindingMethod, clientTypeOf, docWithDirectives, goBindingFor, goBindings, goMissing, goModule, goReady, goScan, namesRoute, offlineGap, runGo, provisionGoDeps, sdkVersionConst, shippedIndexes, type GoBinding, type GoReady, type ScanDecl } from "./support.js";
+import { bindingMethod, clientTypeOf, docWithDirectives, goBindingFor, goBindings, goMissing, goModule, goReady, goScan, namesRoute, offlineGap, runGo, provisionGoDeps, sdkVersionConst, shippedIndexes, withoutRuntime, type GoBinding, type GoReady, type ScanDecl } from "./support.js";
 
 /** CI workflow files at the subject root (a kit's ci/) and in the module's own tree (a module zip carries .github/workflows). */
 function ciFiles(root: string, moduleDir?: string): string[] {
@@ -87,10 +87,14 @@ export const v1 = defineCriterion({
   ],
 });
 
+// v3: the rule's last part is measured too: the SDK's own version constant (sdkVersionConst) must be
+// what the User-Agent carries, read off one call through the consumer probe. v2 never checked it, so an
+// SDK whose User-Agent named no version passed. A constant missing, or not in the User-Agent, is a gap
+// (partial); a User-Agent that cannot be read leaves the row unknown, never pass.
 export const v2 = defineCriterion({
   id: "go-sdk/V2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -106,6 +110,52 @@ export const v2 = defineCriterion({
   run: goRun(async (ctx) => {
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
+    const ua = await versionInUserAgent(ctx, ready);
+    return withUserAgentHalf(ctx, await apiVersionHalf(ctx, ready), ua);
+  }),
+  redFixtures: [
+    {
+      id: "no-api-version",
+      describe: "the SDK does not record the API version it was generated from",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("go/version.go", /const APIVersion = ".*"/, 'const APIVersion = "unknown"', "forget the API version"));
+      },
+    },
+  ],
+});
+
+/** Whether the User-Agent of one call carries the SDK's own version constant (V2's last part). */
+async function versionInUserAgent(ctx: RunContext, ready: GoReady): Promise<{ gap?: string; unknown?: string; evidence: EvidenceRef }> {
+  const constant = sdkVersionConst(ready.scan);
+  if (!constant) return { gap: "the package exposes no SDK version constant for the User-Agent", evidence: { kind: "text", summary: "SDK version constant: none" } };
+  const value = JSON.parse(constant.value) as string;
+  const role = errorRole(ctx);
+  const binding = role ? goBindingFor(ctx.subject, role.opKey) : undefined;
+  if (!role || !binding) return { unknown: "no get or list binding to read the User-Agent from", evidence: { kind: "text", summary: `SDK version constant: ${constant.name} = ${value}` } };
+  const server = await ctx.server();
+  const before = server.exchanges().length;
+  const result = await probeOnce(ctx, ready, role, binding, [role.ok()]);
+  const sent = server.exchanges().slice(before)[0];
+  if ("error" in result || result.setup || !sent) return { unknown: `the User-Agent could not be read: ${"error" in result ? result.error : (result.setup ?? "the call reached no server")}`.slice(0, 200), evidence: { kind: "text", summary: `SDK version constant: ${constant.name} = ${value}` } };
+  const agent = requestHeader(sent, "user-agent") ?? "";
+  const carries = withoutRuntime(agent).includes(value) || withoutRuntime(agent).includes(value.replace(/^v/, ""));
+  return { ...(carries ? {} : { gap: `the User-Agent (${agent || "none"}) does not carry ${constant.name} ${value}` }), evidence: { kind: "wire", summary: `SDK version constant ${constant.name} = ${value}; User-Agent: ${agent || "none"}` } };
+}
+
+/** The API-version half's verdict, with the User-Agent half folded in: a gap makes a pass partial; not read makes it unknown. */
+function withUserAgentHalf(ctx: RunContext, verdict: VerdictDraft, ua: { gap?: string; unknown?: string; evidence: EvidenceRef }): VerdictDraft {
+  const evidence = [...verdict.evidence, ua.evidence];
+  if (verdict.status === "pass" && ua.gap) return ctx.partial(`${verdict.note}; but ${ua.gap}`, evidence);
+  if (verdict.status === "partial" && ua.gap) return ctx.partial(`${verdict.note}; and ${ua.gap}`, evidence);
+  if (verdict.status === "pass" && ua.unknown) return ctx.unknown(`${verdict.note}; ${ua.unknown}, so the version-in-User-Agent part is not measured`, evidence);
+  if (verdict.status === "pass") return ctx.pass(`${verdict.note}; the User-Agent carries the SDK version constant`, evidence);
+  return { ...verdict, evidence };
+}
+
+/** V2's API-version half: a constant pins the spec's version and the version header is sent. */
+async function apiVersionHalf(ctx: RunContext, ready: GoReady): Promise<VerdictDraft> {
+  {
     const ir = readIr(ctx.subject.root) as unknown as { version: string; resources: Array<{ operations: Array<{ headerParams: Array<{ name: string }> }> }> } | undefined;
     if (!ir) return exemplarApiVersion(ctx, ready);
     const holding = ready.scan.decls.filter((decl) => decl.kind === "const" && decl.value === JSON.stringify(ir.version));
@@ -124,18 +174,8 @@ export const v2 = defineCriterion({
     evidence.push({ kind: "wire", summary: `${versionHeader}: ${sent ?? "not sent"}` });
     if (!sent) return ctx.partial(`${constant.name} pins ${ir.version}, but the ${versionHeader} header is not sent by default`, evidence);
     return ctx.pass(`${constant.name} pins ${ir.version} and ${versionHeader} is sent on every call`, evidence);
-  }),
-  redFixtures: [
-    {
-      id: "no-api-version",
-      describe: "the SDK does not record the API version it was generated from",
-      async build(fx) {
-        const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("go/version.go", /const APIVersion = ".*"/, 'const APIVersion = "unknown"', "forget the API version"));
-      },
-    },
-  ],
-});
+  }
+}
 
 /**
  * V2 on a subject with no model: the API version is whatever constant of the package pins one (named
