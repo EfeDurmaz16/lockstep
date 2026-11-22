@@ -3,7 +3,7 @@
 // project, the spec text exactly once, the lock (migrating v1 with notes), the release state and the action pin;
 // inputsFingerprint is stable across calls, blind to where files sit, and moves with any option. No HTTP: inputs
 // are files.
-import fs, { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -15,6 +15,13 @@ import { inputsFingerprint, resolveInputs, type Invocation } from "../src/kit/in
 import { formatRelease, RELEASE_FILE, RELEASE_SCHEMA } from "../src/kit/release.js";
 import { formatLock, LOCK_FORMAT, lockFrom } from "../src/lock/v2.js";
 import { contentDigest } from "../src/source/document.js";
+import { parseReleaseManifest, proofInputs, proveArtifactManifest } from "../src/artifact-proof.js";
+import { commandGeneration } from "../src/commands/shared.js";
+import { readRepoKit, repoKitInputs } from "../src/github/kit.js";
+import { graphOfView } from "../src/graph/legacy.js";
+import { generateKit, writeKit } from "../src/kit/generate.js";
+import { loadProjectFile } from "../src/project.js";
+import { verifyInputs } from "../src/verify.js";
 
 const HARBOR_DIR = resolve("examples/harbor");
 const WIDGET = resolve("examples/widget/openapi.yaml");
@@ -222,5 +229,38 @@ describe("inputsFingerprint", () => {
 
     writeFileSync(join(kit, "CHANGELOG.md"), "# Changelog\n\n## [0.1.0]\n\nFirst.\n");
     expect(inputsFingerprint(resolveInputs(kit, base))).not.toBe(reference);
+  });
+});
+
+describe("the six call paths of today resolve one kit to one inputsFingerprint (design-pr3 M2.2)", () => {
+  it("generate, verify, pr-check through github/kit.ts, upgrade, polish and the publish proof", async () => {
+    // One kit that is its own project (generate.out: .): Harbor's spec copy and the user's lockstep.yaml, generated once.
+    const kit = scratch();
+    copyFileSync(join(HARBOR_DIR, "openapi.yaml"), join(kit, "openapi.yaml"));
+    writeFileSync(join(kit, "lockstep.yaml"), ["name: Harbor", "api:", "  spec: ./openapi.yaml", "  tokenEnv: HARBOR_API_KEY", "generate:", "  out: .", ""].join("\n"));
+    const project = loadProjectFile(join(kit, "lockstep.yaml"));
+    const text = readFileSync(join(kit, "openapi.yaml"), "utf8");
+    const first = commandGeneration([], project, kit, project.spec!, text);
+    writeKit(generateKit(graphOfView(first.view), first.inputs, first.loaded), kit);
+
+    // generate, polish and upgrade: the commands' one builder, with the flags each passes when none is given.
+    const generate = commandGeneration([], project, kit, project.spec!, text, { pythonLie: false, strict: false }).inputs;
+    const polish = commandGeneration([], project, kit, project.spec!, text).inputs;
+    const upgrade = commandGeneration([], project, kit, project.spec!, text).inputs;
+    // verify: the inputs verifyKit regenerates from.
+    const verify = verifyInputs({ spec: project.spec!, out: kit, project, cwd: kit });
+    // pr-check: the kit's files as the repository holds them, read the way github/sync.ts reads them.
+    const release = parseReleaseManifest(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")));
+    const repo = await readRepoKit(async (name) => (existsSync(join(kit, name)) ? readFileSync(join(kit, name), "utf8") : undefined), "openapi.yaml");
+    const prCheck = repoKitInputs({ project, specText: text, version: release.version, ...repo });
+    // The publish proof: the project read back from the kit and its release facts.
+    const proof = proofInputs(kit, release);
+
+    const reference = inputsFingerprint(generate);
+    const paths = { verify, prCheck, upgrade, polish, proof };
+    for (const [name, inputs] of Object.entries(paths)) expect(inputsFingerprint(inputs), name).toBe(reference);
+    // And they regenerate the kit as it is on disk.
+    const proved = proveArtifactManifest(kit, release);
+    expect(proved).toContain("generated file hashes agree");
   });
 });
