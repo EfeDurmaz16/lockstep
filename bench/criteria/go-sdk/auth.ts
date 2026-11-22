@@ -3,11 +3,12 @@
 // requirement names, and a public operation sends none. A3: a credential func is asked again on each
 // attempt, so a rotated token reaches the retry. A4: when the API declares signed webhooks, the Go
 // SDK ships a verifier. Credentials are canaries; the wire is the oracle.
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Exchange } from "../../../src/wirekit/index.js";
 import { defineCriterion } from "../../core/criterion.js";
-import { editJson, replaceInFile } from "../../core/mutation.js";
+import { replaceInFile } from "../../core/mutation.js";
+import { specWebhookEvents } from "../../core/spec.js";
 import { readIr, synth } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
@@ -265,14 +266,15 @@ export const a3 = defineCriterion({
   ],
 });
 
-interface IrWebhooks {
-  webhooks?: { events?: unknown[]; signature?: { algorithm: string; header: string } };
-}
-
+// v2: whether the API sends webhooks is the spec, read by bench (ctx.spec(), AUTHORING rule 10), not
+// the subject's ir.json. v1 read the subject's model, so every exemplar (no ir.json) and every kit whose
+// model names no signature scheme was not-applicable, although OpenAPI has no signature-scheme field:
+// the resend kit (37 webhook events, no verifier) escaped the failure ts-sdk/A3 and docs/A2 give it.
+// Not-applicable now only when the spec declares no webhooks.
 export const a4 = defineCriterion({
   id: "go-sdk/A4",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -284,12 +286,14 @@ export const a4 = defineCriterion({
   ],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    const ir = readIr(ctx.subject.root) as unknown as IrWebhooks | undefined;
-    if (!ir?.webhooks?.events?.length) return { na: "the API declares no webhooks" };
-    if (!ir.webhooks.signature) return { na: "the API declares webhooks but no signature scheme to verify" };
+    const model = ctx.spec();
+    if (model && specWebhookEvents(model).length === 0) return { na: "the spec declares no webhooks" };
     return true;
   },
   async run(ctx) {
+    const model = ctx.spec();
+    if (!model) return ctx.unknown("no spec is pinned for this subject, so bench cannot tell whether the API sends webhooks");
+    const events = specWebhookEvents(model);
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
     // A verifier takes the delivery (bytes or a string payload); an error type's Unwrap() does not count.
@@ -300,31 +304,25 @@ export const a4 = defineCriterion({
         /webhook|verif|signature|unwrap|constructevent/i.test(decl.name) &&
         (decl.params ?? []).some((param) => /\[\]byte|^string$|io\.Reader|\*http\.Request/.test(param.type)),
     );
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `exported webhook-like funcs: ${verifiers.map((decl) => decl.name).join(", ") || "none"}` }];
-    if (verifiers.length === 0) return ctx.fail("the API declares signed webhooks and the Go SDK ships no verifier", evidence);
-    // Calling a found verifier with signed, tampered and stale deliveries is not built yet (see the stage report).
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `the spec declares ${events.length} webhook events (${events.slice(0, 3).join(", ")}); exported webhook-like funcs: ${verifiers.map((decl) => decl.name).join(", ") || "none"}` }];
+    if (verifiers.length === 0) return ctx.fail(`the spec declares ${events.length} webhook events and the Go SDK ships no verifier`, evidence);
+    // Calling a found verifier with signed, tampered and stale deliveries is not built yet: the spec names
+    // no signature scheme to sign them with.
     return ctx.unknown(`a verifier-like func exists (${verifiers[0]!.name}); bench does not yet call it with signed vectors`, evidence);
   },
   redFixtures: [
     {
-      id: "signed-webhooks-no-verifier",
-      describe: "the model declares signed webhooks and the Go module ships no verifier",
+      id: "webhooks-no-verifier",
+      describe: "the spec declares a webhook and the Go module ships no verifier",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(
-          base,
-          editJson(
-            "ir.json",
-            (value) => ({
-              ...(value as Record<string, unknown>),
-              webhooks: {
-                events: [{ name: "order.paid", method: "post", body: { kind: "object", properties: { id: { kind: "string" } }, required: ["id"] } }],
-                signature: { algorithm: "hmac-sha256", header: "X-Signature", timestampHeader: "X-Timestamp", signedPayload: "{timestamp}.{body}", toleranceSeconds: 300, secretEnv: "HARBOR_WEBHOOK_SECRET" },
-              },
-            }),
-            "declare a signed webhook in the model",
-          ),
-        );
+        const copy = await fx.copy(base);
+        if (!base.specFile) throw new Error("the harbor kit has no spec file");
+        const spec = join(fx.scratch, "harbor-with-webhooks.yaml");
+        const text = readFileSync(base.specFile, "utf8");
+        const webhook = "x-webhooks:\n  order.paid:\n    post:\n      requestBody:\n        content:\n          application/json:\n            schema:\n              type: object\n      responses:\n        '200':\n          description: received\n";
+        writeFileSync(spec, `${text.endsWith("\n") ? text : `${text}\n`}${webhook}`);
+        return { ...copy, specFile: spec };
       },
     },
   ],

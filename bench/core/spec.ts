@@ -316,6 +316,17 @@ export function checkRequest(
   return problems;
 }
 
+/** The webhook events the spec declares (OpenAPI 3.1 webhooks, or x-webhooks), by name. */
+export function specWebhookEvents(model: SpecModel): string[] {
+  const root = model.root as Record<string, unknown>;
+  const out: string[] = [];
+  for (const key of ["webhooks", "x-webhooks"]) {
+    const value = root?.[key];
+    if (value && typeof value === "object" && !Array.isArray(value)) out.push(...Object.keys(value));
+  }
+  return out;
+}
+
 /** A JSON Schema of the spec in the shape roles.ts synthesizes from (bench's own mirror of a model schema). */
 export type SynthSchema =
   | { kind: "string"; enum?: string[]; format?: string }
