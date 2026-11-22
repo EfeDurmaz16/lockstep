@@ -154,6 +154,32 @@ function runnableSnippet(code: string, ctx: RunContext, entry: string, clientExp
 
 const QUICKSTART_KEY = "bench-docs-doc1-canary";
 
+/** The packages an install line names, flags dropped and version suffixes taken off (openai@4 is openai, @scope/x@1 is @scope/x). */
+function installArgs(code: string): string[] {
+  const out: string[] = [];
+  for (const line of code.split("\n")) {
+    const match = /\b(?:npm|pnpm|yarn|bun)\s+(?:install|add|i)\b(.*)$/.exec(line.replace(/^\s*[$>]\s*/, ""));
+    if (!match) continue;
+    for (const token of match[1]!.trim().split(/\s+/)) {
+      if (!token || token.startsWith("-") || /^[|&;#]/.test(token)) {
+        if (/^[|&;#]/.test(token)) break;
+        continue;
+      }
+      out.push(token.replace(/^(@[^/@]+\/[^@]+|[^@]+)@.*$/, "$1"));
+    }
+  }
+  return out;
+}
+
+/** The name in package.json of a TypeScript package dir, or undefined. */
+function packageName(dir: string): string | undefined {
+  try {
+    return (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { name?: string }).name;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Answers for whatever the quickstart calls: each role's own 2xx where it matches, else an empty JSON object. */
 function quickstartScript(ctx: RunContext): Script {
   const steps: Script["steps"] = [];
@@ -186,10 +212,15 @@ async function runQuickstart(ctx: RunContext, file: string, credential: string |
 // package (v1 asked for a `new <Name>Client` match, Lockstep's own class naming, so `new OpenAI({`
 // was missed); the block is run with only the credential env var set and must make a call that
 // carries it; the 10-line limit of the rule is counted; the snippet compiles as an ES module.
+// v3: "install by registry name" means the package's own name: the install fence is the first one whose
+// arguments name the package (the manifest's TypeScript package name, else package.json's), with any
+// version suffix taken off. v2 took the first install fence of any package, so a README with no
+// `npm install openai` passed on `npm install @aws-sdk/credential-provider-node`. A README that
+// installs only other packages has no install for this one (fail); a local-path install stays a gap.
 export const doc1 = defineCriterion({
   id: "docs/DOC1",
   area: "docs",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -205,14 +236,19 @@ export const doc1 = defineCriterion({
     if (!doc) return ctx.fail("the subject ships no README");
     const pkg = tsPackage(ctx.subject);
     if (!pkg) return ctx.unknown("the manifest names no TypeScript entry to run the quickstart against");
-    const name = ctx.subject.manifest?.packages.ts?.name;
+    const name = ctx.subject.manifest?.packages.ts?.name ?? packageName(pkg.dir);
     const all = fences(doc.text);
-    const install = all.find((fence) => /^(bash|sh|shell|console|zsh)$/.test(fence.lang) && /\b(npm|pnpm|yarn|bun)\s+(install|add|i)\b/.test(fence.code));
+    const installs = all.filter((fence) => /^(bash|sh|shell|console|zsh)$/.test(fence.lang) && /\b(npm|pnpm|yarn|bun)\s+(install|add|i)\b/.test(fence.code));
+    const local = (arg: string) => /^(\.|\/|~|file:|link:|git\+|https?:)/.test(arg) || arg.includes("/path/");
+    // The package's own install: the first fence whose arguments name it; else the first local-path install.
+    const own = name ? installs.find((fence) => installArgs(fence.code).includes(name)) : undefined;
+    const install = own ?? installs.find((fence) => installArgs(fence.code).some(local));
     const first = quickstartFence(all, name, pkg.clientExport);
-    const installArg = install ? /\b(?:install|add|i)\s+(?:-\S+\s+)*(\S+)/.exec(install.code)?.[1] ?? "" : "";
-    const byRegistry = Boolean(installArg) && !/^(\.|\/|~|file:|link:|git\+|https?:)/.test(installArg) && !installArg.includes("/path/");
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `install fence: ${install ? install.code.trim().split("\n")[0] : "none"}; first client block: ${first ? `README line ${first.line}, ${codeLines(first.code)} code lines` : "none"}` }];
-    if (!install || !first) return ctx.fail(`${!install ? "no install command" : "no TypeScript block that builds the client"} in the README`, evidence);
+    const installArg = own ? name! : install ? (installArgs(install.code).find(local) ?? "") : "";
+    const byRegistry = Boolean(own);
+    const others = installs.flatMap((fence) => installArgs(fence.code)).filter((arg) => !local(arg));
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `install fence for ${name ?? "the package"}: ${install ? install.code.trim().split("\n")[0] : `none${others.length ? ` (the README installs ${[...new Set(others)].slice(0, 3).join(", ")})` : ""}`}; first client block: ${first ? `README line ${first.line}, ${codeLines(first.code)} code lines` : "none"}` }];
+    if (!install || !first) return ctx.fail(`${!install ? `no install command for ${name ?? "the package"}${others.length ? ` (the README installs only ${[...new Set(others)].slice(0, 3).join(", ")})` : ""}` : "no TypeScript block that builds the client"} in the README`, evidence);
     // A block that only builds the client makes no call; the reader then needs the next block too.
     const next = all.slice(all.indexOf(first) + 1).find((fence) => TS_FENCE.test(fence.lang) && fence.tag !== "setup");
     const { credential, baseUrl } = envNames(ctx.subject, "ts");
@@ -265,6 +301,14 @@ export const doc1 = defineCriterion({
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(base, replaceInFile("README.md", "const client = new HarborClient({", "const client = new HarborClient({ benchNotAnOption: client.noSuchMethodAtAll(),", "break the quickstart so it does not compile"));
+      },
+    },
+    {
+      id: "installs-another-package",
+      describe: "the README's only install line installs some other package, never this one",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(base, replaceInFile("README.md", "npm install /path/to/harbor-kit", "npm install left-pad", "install another package instead"));
       },
     },
     {
@@ -321,10 +365,14 @@ function callNeedle(row: { ts?: unknown; python?: unknown; go?: unknown }, lang:
 // shipped language, from reference fences and from the @example blocks of the shipped declarations
 // (where Stainless-made SDKs put them); v1 counted fences on the pages without asking which operation
 // they show.
+// v3: no api.md and no reference page is decided by what the subject carries, not by who made it: a
+// subject that carries its repository (a kit, a composite exemplar) fails on the absence, and only a
+// package-only exemplar is unknown (AUTHORING rule 3). v2 said unknown for every exemplar, so the
+// composite openai-node with its pages removed was unknown where a kit fails.
 export const doc4 = defineCriterion({
   id: "docs/DOC4",
   area: "docs",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -336,7 +384,7 @@ export const doc4 = defineCriterion({
   },
   async run(ctx) {
     const pages = referenceDocs(ctx.subject.root);
-    if (!pages.length) return ctx.subject.kind === "exemplar" ? ctx.unknown(`no api.md or reference pages in the package or repository; ${DOCS_SCOPE}`) : ctx.fail("the subject ships no api.md or reference pages");
+    if (!pages.length) return carriesRepo(ctx.subject) ? ctx.fail("the subject ships no api.md or reference pages") : ctx.unknown(`no api.md or reference pages in the package; ${DOCS_SCOPE}`);
     const operations = ctx.subject.manifest!.operations;
     const docText = pages.map((page) => page.text).join("\n");
     let documented = 0;
