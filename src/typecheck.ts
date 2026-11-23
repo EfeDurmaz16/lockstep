@@ -1,6 +1,15 @@
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
-import ts from "typescript";
+import type * as TypeScript from "typescript";
+
+/**
+ * The compiler is loaded on the first check, not when this file is: it is 9 MB of JavaScript, and commands
+ * that never typecheck (inspect, names, diff) import this file through the shared command helpers.
+ */
+let compiler: typeof TypeScript | undefined;
+function typescript(): typeof TypeScript {
+  return (compiler ??= createRequire(import.meta.url)("typescript") as typeof TypeScript);
+}
 
 export interface KitTypeError {
   file: string;
@@ -29,6 +38,7 @@ function nodeTypeRoot(): string | undefined {
 export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
   const typeRoot = nodeTypeRoot();
   if (!typeRoot) return undefined;
+  const ts = typescript();
   const program = ts.createProgram(
     names.map((name) => join(dir, name)),
     {

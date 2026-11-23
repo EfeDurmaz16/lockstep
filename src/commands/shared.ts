@@ -6,7 +6,7 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { McpMode } from "../kit/options.js";
-import { generateKit, kitFiles, writeKit, type LoadedViews } from "../kit/generate.js";
+import type { LoadedViews } from "../kit/generate.js";
 import { inputsOf, projectLoadOptions, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
 import { graphOfView, legacyApi, type LegacyMode } from "../graph/legacy.js";
 import { legacyViewMode } from "../legacy-emit/modes.js";
@@ -360,6 +360,8 @@ export async function runSpec(target: string): Promise<void> {
   const out = resolve("lockstep-out");
   // No project file is read: `lockstep <spec>` names everything it generates from.
   const inputs = resolveInputs(out, { cwd: process.cwd(), invoked: invocationCwd(), project: null, specOverride: source, specText: text });
+  // Loaded here, not at the top: every command imports this file, and only generation needs the emitters.
+  const { generateKit, kitFiles, writeKit } = await import("../kit/generate.js");
   const kit = generateKit(graphOfView(ir), inputs, { view: ir });
   const files = kitFiles(kit);
   writeKit(kit, out);
