@@ -1,0 +1,1066 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/anthropics__anthropic-sdk-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "anthropics/anthropic-sdk-go@65730ae1423d33f65d1c27ac4e118fa3524ca00f api.md: route titles of the generated method reference, configured_endpoints 374; 374 rows, 263 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "anthropics__anthropic-sdk-go",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/v1/agents"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/agents"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/agents/{agent_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/agents/{agent_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/agents/{agent_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/agents/{agent_id}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployment_runs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployment_runs/{deployment_run_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/deployments/{deployment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{deployment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{deployment_id}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{deployment_id}/pause"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{deployment_id}/run"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/deployments/{deployment_id}/unpause"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/dreams"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/dreams"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/dreams/{dream_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/dreams/{dream_id}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/dreams/{dream_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/environments/{environment_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments/{environment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments/{environment_id}/work"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments/{environment_id}/work/{work_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}/work/{work_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}/work/{work_id}/ack"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}/work/{work_id}/heartbeat"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/environments/{environment_id}/work/{work_id}/stop"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments/{environment_id}/work/poll"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/environments/{environment_id}/work/stats"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/files"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/files/{file_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files/{file_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/files/{file_id}/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/memory_stores/{memory_store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores/{memory_store_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores/{memory_store_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores/{memory_store_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores/{memory_store_id}/memories"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores/{memory_store_id}/memories"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores/{memory_store_id}/memories/{memory_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores/{memory_store_id}/memory_versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/memory_stores/{memory_store_id}/memory_versions/{memory_version_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/memory_stores/{memory_store_id}/memory_versions/{memory_version_id}/redact"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/messages"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/messages/batches"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/messages/batches"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/messages/batches/{message_batch_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/messages/batches/{message_batch_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/messages/batches/{message_batch_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/messages/batches/{message_batch_id}/results"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/messages/count_tokens"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/apps/chat/projects"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/artifacts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/connectors"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/cost"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/cost_report"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/plugins"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/skills"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/summaries"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/usage_report"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/user_cost_report"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/user_usage_report"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/analytics/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/api_keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/api_keys/{api_key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/api_keys/{api_key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/bundles"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}/targets"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}/targets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}/targets/{target_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/bundles/{bundle_id}/targets/{target_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/slack_channels"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/claude_tag/slack_channels"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/claude_tag/slack_channels/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/slack_channels/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/claude_tag/slack_channels/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/slack_workspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/claude_tag/slack_workspaces/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/claude_tag/slack_workspaces/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/compliance_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/compliance_settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/external_keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/external_keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/external_keys/{external_key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/external_keys/{external_key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/external_keys/{external_key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/external_keys/{external_key_id}/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/federation_issuers"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_issuers"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/federation_issuers/{federation_issuer_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_issuers/{federation_issuer_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_issuers/{federation_issuer_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/federation_rules"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_rules"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}/workspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}/workspaces"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/federation_rules/{federation_rule_id}/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/invites"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/invites"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/invites/{invite_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/invites/{invite_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/me"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugin_marketplaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugin_marketplaces/{marketplace_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugin_marketplaces/{marketplace_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugin_marketplaces/validate_archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugin_marketplaces/validate_repository"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugins"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/plugins/{plugin_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugins/{plugin_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}/installation_settings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/plugins/{plugin_id}/installation_settings/{target}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugins/{plugin_id}/installation_settings/{target}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}/shares"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}/versions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/plugins/{plugin_id}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}/versions/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/plugins/{plugin_id}/versions/{version}/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rate_limits"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/rbac_groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}/members"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/rbac_groups/{rbac_group_id}/members/{user_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_roles"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_roles/{rbac_role_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/rbac_roles/{rbac_role_id}/permissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/service_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/service_accounts"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/service_accounts/{service_account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/service_accounts/{service_account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/service_accounts/{service_account_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/service_accounts/{service_account_id}/workspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/service_accounts/{service_account_id}/workspaces"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/service_accounts/{service_account_id}/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/spend_limit_increase_requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/spend_limit_increase_requests/{spend_limit_increase_request_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/spend_limit_increase_requests/{spend_limit_increase_request_id}/approve"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/spend_limit_increase_requests/{spend_limit_increase_request_id}/deny"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/spend_limits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/spend_limits"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/spend_limits/{spend_limit_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/spend_limits/{spend_limit_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/spend_limits/effective"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/telemetry_destinations"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/telemetry_destinations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}/test"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}/workspaces"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/telemetry_destinations/{destination_id}/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/users"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/users/{user_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/users/{user_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/users/{user_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/users/{user_id}/sign_out"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/webhooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/webhooks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}/regenerate_signing_secret"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}/members"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/workspaces/{workspace_id}/members/{user_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}/members/{user_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/members/{user_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}/rate_limits"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/rate_limits/{rate_limit_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}/service_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/service_accounts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/organizations/workspaces/{workspace_id}/service_accounts/{service_account_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/organizations/workspaces/{workspace_id}/service_accounts/{service_account_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/organizations/workspaces/{workspace_id}/service_accounts/{service_account_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/events"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/events/stream"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/resources"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}/resources"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/sessions/{session_id}/resources/{resource_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/resources/{resource_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}/resources/{resource_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/threads"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/threads/{thread_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/sessions/{session_id}/threads/{thread_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/threads/{thread_id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/sessions/{session_id}/threads/{thread_id}/stream"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/skills"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/skills"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/skills/{skill_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/skills/{skill_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/skills/{skill_id}/versions"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/skills/{skill_id}/versions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/skills/{skill_id}/versions/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/skills/{skill_id}/versions/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/skills/{skill_id}/versions/{version}/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tunnels"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tunnels/{tunnel_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels/{tunnel_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tunnels/{tunnel_id}/certificates"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels/{tunnel_id}/certificates"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/tunnels/{tunnel_id}/certificates/{certificate_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels/{tunnel_id}/certificates/{certificate_id}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels/{tunnel_id}/reveal_token"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tunnels/{tunnel_id}/rotate_token"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/user_profiles"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/user_profiles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/user_profiles/{user_profile_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/user_profiles/{user_profile_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/user_profiles/{user_profile_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/user_profiles/{user_profile_id}/action_urls"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/user_profiles/{user_profile_id}/enrollment_url"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/vaults"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/vaults/{vault_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/vaults/{vault_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/vaults/{vault_id}/credentials"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}/credentials"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/vaults/{vault_id}/credentials/{credential_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/vaults/{vault_id}/credentials/{credential_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}/credentials/{credential_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}/credentials/{credential_id}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/vaults/{vault_id}/credentials/{credential_id}/mcp_oauth_validate"
+    }
+  ],
+  "endpointCount": 374
+}

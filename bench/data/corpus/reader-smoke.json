@@ -1,0 +1,102 @@
+{
+  "schema": "bench.reader-smoke/v1",
+  "seed": "reader-smoke-2026-11-18",
+  "sources": [
+    {
+      "org": "firecrawl",
+      "label": "java",
+      "repo": "firecrawl/firecrawl-java-sdk",
+      "sha": "168322638733a95ffc353e4717a126bf19be25a9",
+      "stratum": "buyer",
+      "language": "java"
+    },
+    {
+      "org": "dwolla",
+      "label": "swagger-php",
+      "repo": "Dwolla/dwolla-swagger-php",
+      "sha": "cd8e6fbf8a3e3e9b82b222eca21af16df3d3a241",
+      "stratum": "buyer",
+      "language": "php"
+    },
+    {
+      "org": "webscraping-ai",
+      "label": "python",
+      "repo": "webscraping-ai/webscraping-ai-python",
+      "sha": "5f34b3c1c26e67eb9faa801328b67e32034e80fa",
+      "stratum": "buyer",
+      "language": "python"
+    },
+    {
+      "org": "jotform",
+      "label": "ruby",
+      "repo": "jotform/jotform-api-ruby",
+      "sha": "4dab968eac37d499d19c1830ac18b819a34e490d",
+      "stratum": "buyer",
+      "language": "ruby"
+    },
+    {
+      "org": "livekit",
+      "label": "node",
+      "repo": "livekit/client-sdk-js",
+      "sha": "cb7fbad8895409a517b72e4344bd895915db4f75",
+      "stratum": "buyer",
+      "language": "ts"
+    },
+    {
+      "org": "stytchauth",
+      "label": "go",
+      "repo": "stytchauth/stytch-go",
+      "sha": "f9d86e20c3eb41cdddd531b3eb1de65616b98aca",
+      "stratum": "well-known",
+      "language": "go"
+    },
+    {
+      "org": "coinbase",
+      "label": "prime-java",
+      "repo": "coinbase/prime-sdk-java",
+      "sha": "6346f411ef80ea08f604df161ab07e501cfe12f5",
+      "stratum": "well-known",
+      "language": "java"
+    },
+    {
+      "org": "pagerduty",
+      "label": "python-pagerduty",
+      "repo": "PagerDuty/python-pagerduty",
+      "sha": "2791763da87327e2b5c5d00bca3229ad153ec4c1",
+      "stratum": "well-known",
+      "language": "python"
+    },
+    {
+      "org": "algolia",
+      "label": "python",
+      "repo": "algolia/algoliasearch-client-python",
+      "sha": "5bd3add41502cbeae356460be836bc99daafdf9a",
+      "stratum": "well-known",
+      "language": "python"
+    },
+    {
+      "org": "asana",
+      "label": "ruby",
+      "repo": "Asana/ruby-asana",
+      "sha": "018b3f6b02f3db180948c95eddecce783f4e4d65",
+      "stratum": "well-known",
+      "language": "ruby"
+    },
+    {
+      "org": "openai",
+      "label": "node",
+      "repo": "openai/openai-node",
+      "sha": "015ddc917420df528d19866c135634cd7e5f8e3a",
+      "stratum": "well-known",
+      "language": "ts"
+    },
+    {
+      "org": "segmentio",
+      "label": "seg-ts",
+      "repo": "segmentio/public-api-sdk-typescript",
+      "sha": "8d3829306f624b85d99f78587d3fd930738eeeaa",
+      "stratum": "well-known",
+      "language": "ts"
+    }
+  ]
+}

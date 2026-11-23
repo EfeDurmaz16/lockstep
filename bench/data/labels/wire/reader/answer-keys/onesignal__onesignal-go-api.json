@@ -1,0 +1,249 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/onesignal__onesignal-go-api",
+  "level": "wire",
+  "tool": "read",
+  "source": "OneSignal/onesignal-go-api@a8a00b14fc3569fb597bd5a1539478ae2adfa98e docs: rows of the generated endpoint table; 59 rows, 59 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "onesignal__onesignal-go-api",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/apps"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/apps/{app_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/activities/activity/{activity_type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/auth/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/auth/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/auth/tokens/{token_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/auth/tokens/{token_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/auth/tokens/{token_id}/rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/custom_events"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/email_analytics/delivery_metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/email_analytics/provider_metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/email_analytics/provider_metrics_timeseries"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/journeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/journeys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/journeys/{journey_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/journeys/{journey_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/journeys/{journey_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/journeys/{journey_id}/duplicate"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/journeys/{journey_id}/nodes/{node_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/journeys/{journey_id}/stats"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/live_activities/{activity_id}/notifications"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/notifications/{notification_id}/unsubscribe"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/outcomes"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/segments"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/segments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/segments/{segment_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/segments/{segment_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/segments/{segment_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/subscriptions_by_token/{token_type}/{token}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/subscriptions/{subscription_id}/owner"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/subscriptions/{subscription_id}/user/identity"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/subscriptions/{subscription_id}/user/identity"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/users"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}/identity"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}/identity"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}/identity/{alias_label_to_delete}"
+    },
+    {
+      "verb": "POST",
+      "path": "/apps/{app_id}/users/by/{alias_label}/{alias_id}/subscriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/notifications"
+    },
+    {
+      "verb": "POST",
+      "path": "/notifications"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/notifications/{notification_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/notifications/{notification_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/notifications/{notification_id}/export_events"
+    },
+    {
+      "verb": "POST",
+      "path": "/notifications/{notification_id}/history"
+    },
+    {
+      "verb": "POST",
+      "path": "/notifications/count-unsaved"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_id}/audit_logs"
+    },
+    {
+      "verb": "POST",
+      "path": "/players/csv_export"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/templates/{template_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/templates/{template_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/templates/{template_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/templates/{template_id}/copy_to_app"
+    }
+  ]
+}
