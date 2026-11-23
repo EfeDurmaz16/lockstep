@@ -1436,3 +1436,26 @@ entry above on the compiler frontend), and the tests that prove a reading rule r
 (`readSnippet` in `test/helpers/read.ts`), so a rule is never credited to an old reader. It is
 removed when Python and Go leave the old readers; `readSnippet` then calls `readSdk` with its
 defaults. What would flip it: none expected; it is temporary.
+
+## Python stays on the old reader after the request-object work (2026-11-23)
+
+The evaluator now reads the Python styles that kept resend-python and jotform-api-python at zero with
+the old reader off: request objects built by a package constructor and sent by their own method, module
+constants through `import pkg`, environment defaults, dict lookups, tuple unpacking, `**params` at an HTTP
+call, urllib `Request` objects, and assignments in arms a caller's verb rules out. With the old reader off,
+resend-python reads 143 shapes (dual read 137 and missed `GET /segments/{segment_id}/contacts`),
+jotform-api-python reads its 47 with the right verbs, and Vonage, together-python and mailish read where
+they read nothing.
+
+It is not enough to delete `src/routes/extract-python.ts` and `src/adapt/read-py.ts`. Measured on the 108
+pinned, non-held-out clones that hold Python, with the old reader off 32 of the 46 judged sources stay
+judged (2 more become judged), and 3,487 shapes the dual read had are lost. The 16 lost are each their own
+style: postmark-python, python-asana and okta (openapi-generator and request executors several calls
+deep), pydo (AutoRest with no generator detected), ramp-python, stytch-python, descope, HubSpot, livekit,
+pinecone, replicate, OneSignal, firecrawl, webscraping-ai and ramp_mcp (unread sites the old reader did
+not count). Deleting the old reader now would turn those sources not judged and move FR-03, FR-14 and the
+Python share of PA-13 and PA-14 backwards, so Python stays dual and `ReadOptions.legacy` stays with it.
+In dual mode the evaluator's new facts are added: across the 429 non-held-out pins the judged count
+goes from 141 to 143 and the Jotform python column of FR-06 now equals its label.
+
+What would flip it: the lost 16 reading at least as much with the old reader off, measured the same way.
