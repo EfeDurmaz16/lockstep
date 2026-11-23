@@ -138,6 +138,7 @@ describe("org classify: a name that is the company's and a language (cronofy-rub
     expect((await classify("classify/sdk-hand", listing("acme-sdk-demo", { language: "TypeScript", description: "Acme SDK" }), { score: 5 })).kind).toBe("other");
     // groq-api-cookbook has a package manifest and an api word; a cookbook is recipes for the SDK, not the SDK.
     expect((await classify("classify/sdk-hand", listing("acme-api-cookbook", { language: "TypeScript" }), { score: 5 })).kind).toBe("other");
+    expect((await classify("classify/sdk-no-manifest", listing("client-sdk-ios-getting-started", { language: "Swift", description: "Acme client SDK" }), { score: 5 })).kind).toBe("other");
     // mcp-course depends on the MCP SDK; a course is not an MCP server.
     expect((await classify("classify/mcp", listing("mcp-course", { language: "TypeScript" }), { score: 5 })).kind).toBe("other");
   });

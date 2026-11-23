@@ -186,7 +186,7 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   // "mcp-course", "checkout-mobile-docs") gets no listing rule: it is not the SDK, CLI or MCP server. A generator marker
   // still makes a repository an SDK.
   const nameWords = nameTokens(listing.name);
-  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token));
+  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token)) || /getting[-_]?started/i.test(listing.name);
 
   // mcp
   let kind: RepoKind | undefined;
