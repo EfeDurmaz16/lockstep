@@ -505,6 +505,11 @@ export interface McpOperationSeed {
   op: Operation;
   ns: string;
   verb: string;
+  /**
+   * The TypeScript chain from the client to the method, `["orders", "items", "list"]` nested or `["ordersItems",
+   * "list"]` flat: the MCP server names the operation `orders.items.list` from it, the name the SDK calls it by.
+   */
+  path?: readonly string[];
   call: string;
   /** The SDK method the call invokes, `client.orders.list`, for a caller that builds its own argument list. */
   target: string;
@@ -539,11 +544,13 @@ export function mcpOperationSeeds(api: ApiIR, plan?: LegacyNames): McpOperationS
         ...(op.cookieParams.length ? [`pick(a, ${names(op.cookieParams)})`] : []),
         "o",
       ].join(", ");
+      const member = legacyMember(planned, op, "ts");
       return {
         resource,
         op,
-        ns: legacyMember(planned, op, "ts").namespace,
-        verb: legacyMember(planned, op, "ts").method,
+        ns: member.namespace,
+        verb: member.method,
+        path: member.path,
         call: `client.${legacyRawId(planned, op, "ts")}(${args})`,
         target: `client.${legacyRawId(planned, op, "ts")}`,
         binaryUpload: Boolean(op.body && op.bodyEncoding === "multipart" && schemaContainsBinary(op.body, api.schemas)),

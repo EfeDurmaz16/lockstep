@@ -617,6 +617,16 @@ function renamedCall(seed: McpOperationSeed, keys: Record<"path" | "query" | "he
   return `${seed.target}(${args})`;
 }
 
+/**
+ * The operation's MCP id: the TypeScript chain from the client joined with dots (`orders.items.list`), so an
+ * agent that knows the SDK knows the id. A seed without a chain spells it from its namespace and verb.
+ */
+function seedId(seed: McpOperationSeed): string {
+  const parts = seed.path?.length ? [...seed.path] : [seed.ns, seed.verb];
+  parts[parts.length - 1] = parts[parts.length - 1]!.replace(/_+$/, "") || parts[parts.length - 1]!;
+  return parts.join(".");
+}
+
 function unique(base: string, taken: Set<string>, max: number): string {
   const cut = base.slice(0, max);
   let name = cut;
@@ -653,7 +663,9 @@ export function buildMcpServerPlan(
     const { op, resource } = seed;
     // The SDK escapes reserved words (`delete_`); an agent-facing name does not need the escape.
     const verb = seed.verb.replace(/_+$/, "") || seed.verb;
-    const id = unique(`${seed.ns}.${verb}`, takenIds, 200);
+    const id = unique(seedId(seed), takenIds, 200);
+    // The namespace the id names, `orders.items` for `orders.items.list`: what `orders.items.*` and --toolsets select.
+    const resourceName = id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : seed.ns;
     // The client model's name when the seed carries it (a lock pins it); otherwise spelled from the namespace and verb.
     const tool = unique(seed.tool ?? `${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
     const resourceWords = humanize(seed.ns);
@@ -719,7 +731,7 @@ export function buildMcpServerPlan(
       throw new Error(`mcp: the example for ${op.method.toUpperCase()} ${op.path} does not match its input schema (unknown ${unknownKeys.join(", ") || "none"}, missing ${missingKeys.join(", ") || "none"})`);
     }
 
-    const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: seed.ns };
+    const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: resourceName };
     let access = accessOf(op, verb);
     if (access === "write" && (config?.destructive ?? []).some((selector) => selectorMatches(preliminary, selector))) access = "destructive";
 
@@ -752,7 +764,7 @@ export function buildMcpServerPlan(
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
-      resource: seed.ns,
+      resource: resourceName,
       verb,
       kind: op.kind,
       tool,
@@ -796,7 +808,7 @@ export function buildMcpServerPlan(
           ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
         },
       } : {}),
-      ...(listSibling ? { listOperation: `${listSibling.ns}.${listSibling.verb.replace(/_+$/, "") || listSibling.verb}` } : {}),
+      ...(listSibling ? { listOperation: seedId(listSibling) } : {}),
       ...(idempotencyArg ? { idempotencyArg } : {}),
       fieldsControl,
       ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),
