@@ -187,10 +187,13 @@ export const t2 = defineCriterion({
 
 // v3: the nullable body field is looked for in the API model (apimodel.ts), so on an exemplar it is the
 // pinned spec's. v2 said unknown on every subject without ir.json.
+// v4: not-applicable only when the whole pinned spec has no write with a nullable string body field.
+// When the spec has one and no bound create or update carries it, the row is unknown (not bound): v3 read
+// only the bound roles and called go-github not-applicable although the GitHub spec has 37 such writes.
 export const t3 = defineCriterion({
   id: "go-sdk/T3",
   area: "go-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -201,14 +204,18 @@ export const t3 = defineCriterion({
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
     if (!apiModel(ctx) && ctx.subject.kind === "exemplar") return ctx.role("create") || ctx.role("update") ? true : { na: "the API has no create or update operation" };
     const target = nullableTarget(ctx);
-    return target ? true : { na: "no write operation has a nullable body field" };
+    if (target) return true;
+    return unboundNullableWrites(ctx).length ? true : { na: "no write operation has a nullable body field" };
   },
   run: goRun(async (ctx) => {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
     if (!apiModel(ctx)) return ctx.unknown(NO_SPEC);
     const target = nullableTarget(ctx);
-    if (!target) return ctx.unknown("no write operation has a nullable body field");
+    if (!target) {
+      const unbound = unboundNullableWrites(ctx);
+      return ctx.unknown(unbound.length ? `${unbound.length} write operations of the spec have a nullable string body field (${unbound.slice(0, 2).join(", ")}), and no bound create or update carries one` : "no write operation has a nullable body field");
+    }
     const { role, field } = target;
     const ready = await goReady(ctx);
     if ("unknown" in ready) return ctx.unknown(ready.unknown);
@@ -251,6 +258,37 @@ export const t3 = defineCriterion({
     },
   ],
 });
+
+/** Write operations of the pinned spec (POST, PUT, PATCH) whose JSON body has a nullable string field, as "KEY field". */
+function unboundNullableWrites(ctx: ApplyContext): string[] {
+  const spec = ctx.spec();
+  if (!spec) return [];
+  const isObj = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  const resolve = (value: unknown, depth = 0): Record<string, unknown> | undefined => {
+    if (!isObj(value) || depth > 6) return undefined;
+    if (typeof value.$ref === "string" && value.$ref.startsWith("#/")) {
+      let node: unknown = spec.root;
+      for (const part of value.$ref.slice(2).split("/")) node = isObj(node) ? node[decodeURIComponent(part.replace(/~1/g, "/").replace(/~0/g, "~"))] : undefined;
+      return resolve(node, depth + 1);
+    }
+    return value;
+  };
+  const nullableString = (value: unknown): boolean => {
+    const field = resolve(value);
+    if (!field) return false;
+    const types = Array.isArray(field.type) ? field.type.map(String) : typeof field.type === "string" ? [field.type] : [];
+    return types.includes("string") && (field.nullable === true || types.includes("null"));
+  };
+  const found: string[] = [];
+  for (const op of spec.operations) {
+    if (!["POST", "PUT", "PATCH"].includes(op.method)) continue;
+    const body = resolve(op.body?.schema);
+    const props = body && isObj(body.properties) ? body.properties : undefined;
+    const field = props ? Object.keys(props).find((name) => nullableString(props[name])) : undefined;
+    if (field) found.push(`${op.key} ${field}`);
+  }
+  return found;
+}
 
 function nullableTarget(ctx: ApplyContext): { role: RoleBinding; field: string } | undefined {
   for (const name of ["update", "create"] as const) {
