@@ -223,12 +223,11 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const signal = (): string => (roleWord ? `listing score ${score}` : libraryName ? `listing score ${score}; the name is the company's and a language` : `listing score ${score}; homepage ${listing.homepage}`);
   // A repository whose name says it shows or documents an SDK ("android_sdk_demo_apps", "checkout-mobile-docs") is not
   // one, whatever its listing says; a generator marker still makes it one.
-  const showsHow = nameTokens(listing.name).some((token) => EXAMPLE_TOKENS.has(token));
+  const nameWords = nameTokens(listing.name);
+  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token));
   if (generator.confidence === "certain") sdkEvidence.push({ rule: "kind:sdk-generator-marker", file: generator.markers[0]?.path ?? "", text: generator.generator });
-  else if (showsHow) {
-    // no listing rule
-  } else if (named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
-  else if (!named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
+  else if (!showsHow && named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
+  else if (!showsHow && !named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
     // No package manifest (an SDK copied in by hand, or built by Gradle or Xcode): the listing calls it a client and it holds source code.
     sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: `https://github.com/${listing.owner}/${listing.name}`, text: `${(listing.description || listing.name).slice(0, 120)}; ${sources} source files` });
   }
@@ -265,7 +264,6 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
     // in the description, and the company's name in the repository name or the description, or a repository named only
     // "cli") and it builds a program: a bin at the root or a Go main. The README need not show the command. A name with
     // an example word ("cli-example") is not the CLI.
-    const nameWords = nameTokens(listing.name);
     const saysCli = repoTokens.has("cli") || listing.topics.some((topic) => topic.toLowerCase() === "cli") || CLI_DESCRIPTION.test(listing.description);
     const ownCli = nameWords.join("-") === "cli" || nameWords.some((token) => orgTokens.includes(token)) || nameTokens(listing.description).some((token) => orgTokens.includes(token));
     const listingCli = saysCli && ownCli && !showsHow;
