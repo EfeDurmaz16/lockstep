@@ -1288,6 +1288,15 @@ Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/l
 - commits since a release are counted over the whole commit graph and stated as a lower bound when the walk stops at 200; a version-only tag in a repository of several packages is not taken as the release.
 A fact whose sentence these rules corrected keeps its fingerprint, so the frozen label of the old sentence still counts against G2-05 until a new hand check reads the new sentence.
 
+Discovery rules added on 2026-11-23, after the G2-01 replay listed the labeled surfaces the name alone did not find. There is still no hand-kept login table (design-pr2 decision 9):
+- an organization with two public repositories or fewer takes a second login only when two or more registries' packages named exactly like it lead there (after GitHub's redirect of a moved repository); one registry is not enough, because a package name is free to take. postmark gets ActiveCampaign; gitlab gets nothing, because npm and RubyGems lead to two community owners;
+- a repository named for the company and a language and nothing else is an SDK sign, like a role word; a repository named only a language word needs its package to name the company; a name of language words only is not one;
+- a CLI the listing names (cli in the name or a topic, command line in the description, with the company named) that builds a bin or a Go main is a CLI without a README command;
+- in a monorepo with no package at its root, every package is a part in its own folder;
+- a name that says it shows or documents something gets no listing rule;
+- a name of the company's, language and role words only ranks first, so a run that spends its raw-read budget reads the company's own surfaces before the rest.
+Labeled held-out orgs (ably, cloudinary, greipio, huggingface, loops-so, messagebird) were among the misses these rules were written from; the G2-01 held-out line is therefore not an untuned number for this round.
+
 Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
 
 What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
