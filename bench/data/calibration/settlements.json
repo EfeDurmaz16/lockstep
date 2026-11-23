@@ -561,7 +561,7 @@
       "exemplar": "gh",
       "status": "unknown",
       "ruling": "instrument-gap",
-      "why": "the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through HTTP_PROXY), so the precedence chain cannot be driven",
+      "why": "Not measured: v2 drives precedence only through a base URL variable and gh has none (bench reaches it through HTTP_PROXY). The chain can be driven on other settings gh documents in help environment (GH_PAGER against gh config set pager, GH_PROMPT_DISABLED against prompt, GH_EDITOR against editor, GH_REPO against the git remote), and gh probably fails the row there (no flag layer for these settings). Bench does not drive those yet.",
       "note": "the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through HTTP_PROXY), so the precedence chain cannot be driven"
     },
     {
@@ -609,8 +609,8 @@
       "exemplar": "gh",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "cache list has 6 examples, variable get 0 (bench: cache list: the spec summary \"List GitHub Actions caches for a repository\" is not shown; cache list: 6 examples (1 to 3 expected); label create: the spec summary \"Create a label\" is not shown)",
-      "note": "cache list: the spec summary \"List GitHub Actions caches for a repository\" is not shown; cache list: 6 examples (1 to 3 expected); label create: the spec summary \"Create a label\" is not shown"
+      "why": "Read with gh 2.105.0 (bench, criterion v3). Every leaf has its own help and shows the spec summary in its own words; the example counts break the rule's 1 to 3: cache list shows 6 examples (pkg/cmd/cache/list/list.go:43-61), variable get shows 0 (pkg/cmd/variable/get/get.go has no Example field).",
+      "note": "cache list: 6 examples (1 to 3 expected); variable get: 0 examples (1 to 3 expected)"
     },
     {
       "row": "cli/HLP-3",
@@ -817,7 +817,7 @@
       "exemplar": "go-github",
       "status": "unknown",
       "ruling": "instrument-gap",
-      "why": "go-github ships a verifier (ValidateSignature, github/messages.go:292); bench has no signed, tampered and stale delivery vectors to call it with, because the spec names no signature scheme. Evidence: github.com/google/go-github/v89@v89.0.0/github/messages.go:292",
+      "why": "Not measured: bench has no signed vectors to drive ValidateSignature (github/messages.go:292). Read without running: messages.go:150 compares with hmac.Equal (constant time), and messages.go has no timestamp check, so a stale delivery cannot be rejected; the timestamp-tolerance half of the rule is likely missing.",
       "note": "a verifier-like func exists (ValidateSignature); bench does not yet call it with signed vectors"
     },
     {
@@ -825,7 +825,7 @@
       "exemplar": "go-github",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "openapi_operations.yaml lists routes and holds no Go symbol (the review's grep count is 0); the //meta:operation directives tie the route to the method in code, so only the shipped-map half fails",
+      "why": "The code half holds: 1,262 //meta:operation directives, one above each operation method (for example github/repos_releases.go:427). The row fails on the shipped map: the rule names a surface manifest that maps operations to symbols, and openapi_operations.yaml maps routes to documentation URLs, not Go symbols. Founder call noted: whether in-code directives without a separate file should satisfy the map half (the rule names a Lockstep artifact).",
       "note": "openapi_operations.yaml lists the routes but names no Go symbol, so no shipped index maps operations to Go symbols"
     },
     {
@@ -866,7 +866,7 @@
       "status": "partial",
       "ruling": "exemplar-fails",
       "why": "9 Example funcs cover 5 of the 43 services of Client (github/github.go:167): github/examples_test.go:18 (Markdown), :36, :56, :74 (Repositories), :104, :193 (Users), :125 (PullRequests), :155 (Teams) and github/example_iterators_test.go:16. The module ships no api.md and no other index of methods and types; the README names 2 of the 4 bound methods in passing. Evidence: github.com/google/go-github/v89@v89.0.0/github/examples_test.go:18; github.com/google/go-github/v89@v89.0.0/github/example_iterators_test.go:16; github.com/google/go-github/v89@v89.0.0/github/github.go:167",
-      "note": "38 services have no Example; 2 operation methods are missing from the index; the index names only 24 of 1147 exported types"
+      "note": "38 services have no Example; 3 operation methods are missing from the index; the index names only 24 of 1147 exported types"
     },
     {
       "row": "go-sdk/E1",
@@ -889,7 +889,7 @@
       "exemplar": "go-github",
       "status": "fail",
       "ruling": "exemplar-fails",
-      "why": "only RateLimitError, which carries a reset time, not Retry-After; no per-status types (bench: statuses are not distinguishable without the string: 400, 401, 403, 404, 409, 422, 500, a typed Retry-After on 429)",
+      "why": "Errors are ErrorResponse, RateLimitError and AbuseRateLimitError (github/github.go); a 400, 401, 404, 409, 422 or 500 is the same ErrorResponse type and is told apart only through Response.StatusCode or the message. AbuseRateLimitError has a typed RetryAfter (github.go:1648-1656); RateLimitError carries the reset time. The row fails on the missing per-status types.",
       "note": "statuses are not distinguishable without the string: 400, 401, 403, 404, 409, 422, 500, a typed Retry-After on 429"
     },
     {
@@ -921,8 +921,16 @@
       "exemplar": "go-github",
       "status": "unknown",
       "ruling": "instrument-gap",
-      "why": "bench/data/exemplars/go-github/roles.json binds no binary role. GitHub has an upload (github/repos_releases.go:428 UploadReleaseAsset takes file *os.File as a positional argument) and a download (DownloadReleaseAsset); the bench Go driver fills an io.Reader field of a body struct, not a positional *os.File. Evidence: github.com/google/go-github/v89@v89.0.0/github/repos_releases.go:428",
+      "why": "Not measured: roles.json binds no binary role. Read without running: github/repos_releases.go:428 UploadReleaseAsset takes file *os.File, not an io.Reader (its doc at :423 points callers to NewUploadRequest for other readers), and downloads return an io.ReadCloser (:336); the upload half of the rule is likely broken.",
       "note": "the exemplar's roles (roles.json) name no upload or download operation, so bench cannot tell whether the API has one"
+    },
+    {
+      "row": "go-sdk/T3",
+      "exemplar": "go-github",
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "Measured on issues/update (Issues.Edit, github/issues.go:482): body omitted, body null and title-only all send {\"title\":\"Found a bug\"}, so an explicit null cannot clear a field. IssueRequest uses pointer fields with omitempty (github/issues.go:110-121), the pattern go-github's CONTRIBUTING.md documents; a nil pointer and an explicit null marshal the same.",
+      "note": "an explicit null body is not sent as null"
     },
     {
       "row": "go-sdk/T4",
@@ -1309,14 +1317,6 @@
       "note": "unknown fields are kept, but the types do not keep null and undefined as the spec does (bytes is nullable in the spec and its type refuses null)"
     },
     {
-      "row": "ts-sdk/T5",
-      "exemplar": "openai-node",
-      "status": "fail",
-      "ruling": "exemplar-fails",
-      "why": "The pinned spec declares Vault.created_at as integer, format int64 (GET /vaults/{vault_id}). The SDK declares it number and parses the body with JSON.parse, so 9007199254740993 comes back 9007199254740992. The field is a Unix timestamp that will not reach 2^53 in practice; the criterion measures every int64 field the same way on every subject, so the row is failed as measured. Evidence: src/resources/beta/agents/vaults/vaults.ts:378 (`created_at: number;` (package/resources/beta/agents/vaults/vaults.d.ts:90)); src/internal/parse.ts:78 (`const json = JSON.parse(bodyText);`: no big-number handling)",
-      "note": "an int64 above 2^53 loses digits: created_at came back 9007199254740992, declared number"
-    },
-    {
       "row": "ts-sdk/Te1",
       "exemplar": "openai-node",
       "status": "unknown",
@@ -1329,16 +1329,16 @@
       "exemplar": "openai-node",
       "status": "unknown",
       "ruling": "instrument-gap",
-      "why": "mechanics topics timeout, stream, error, retry, paginat, 135 ecosystem files; bench does not run them yet",
-      "note": "mechanics topics timeout, stream, error, retry, paginat, 135 ecosystem files; bench does not run them yet"
+      "why": "Mechanics tests cover timeout, stream, error, retry and pagination, and ecosystem-tests/ holds 13 fixtures (bun, cloudflare-worker, node-ts-cjs, node-ts-esm, ts-browser-webpack and others); bench does not install and run another producer's fixtures, so whether they catch a packaging break is not measured.",
+      "note": "mechanics topics timeout, stream, error, retry, paginat, 13 ecosystem fixtures in ecosystem-tests/; bench does not run them yet"
     },
     {
       "row": "ts-sdk/Te3",
       "exemplar": "openai-node",
-      "status": "unknown",
-      "ruling": "instrument-gap",
-      "why": "the subject carries no generator and spec to make a release from (a published package's release gate lives in its repository)",
-      "note": "the subject carries no generator and spec to make a release from (a published package's release gate lives in its repository)"
+      "status": "partial",
+      "ruling": "exemplar-fails",
+      "why": "Read in openai/openai-node at the pinned commit. .github/workflows/detect-breaking-changes.yml runs scripts/detect-breaking-changes on every pull request: it checks out the base revision's tests (git checkout \"$1\" -- tests/api-resources) and runs tsc against the new SDK, which is the old-tests half of the rule. No workflow or script diffs the public type surface with the last release, and nothing asks for an explicit approval of a break (the check simply fails the pull request).",
+      "note": "scripts/detect-breaking-changes compiles the previous revision's tests against the new SDK; no step diffs the public type surface with the last release; no explicit approval step for a breaking change"
     },
     {
       "row": "py-sdk/A2",
@@ -1362,7 +1362,7 @@
       "status": "partial",
       "ruling": "exemplar-fails",
       "why": "import is fast (0.17 s) but one module has 6,190 lines, above the rule's budget",
-      "note": "import takes 0.23 s at 7 operations, but resources/beta/responses/responses.py has 6190 lines (about 5000 is the budget)"
+      "note": "import takes 0.21 s at 7 operations, but resources/beta/responses/responses.py has 6190 lines (about 5000 is the budget)"
     },
     {
       "row": "py-sdk/D2",
@@ -1569,7 +1569,7 @@
       "exemplar": "sentry-mcp",
       "status": "fail",
       "ruling": "exemplar-fails",
-      "why": "56 tools carry no readOnly or destructive hint",
+      "why": "Read in the pinned 0.49.0 bundle (package/dist/sentry-mcp.cjs): every annotations block sets readOnlyHint, destructiveHint and openWorldHint (69 of 69 blocks), and 53 of them omit idempotentHint. The rule asks for all four hints, so the missing part is idempotentHint; 56 of the 72 served tools miss at least one hint.",
       "note": "56 tools miss a hint (whoami, find_organizations, find_teams)"
     },
     {
@@ -1761,7 +1761,7 @@
       "exemplar": "sentry-mcp",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "the stdio server runs on the official SDK; no Streamable HTTP transport is documented",
+      "why": "Read in getsentry/toolkit@89e5973e. The installed server @sentry/mcp-server 0.49.0 runs over stdio only: its --help documents no HTTP mode, so a user cannot run it over Streamable HTTP. server.json:46-50 declares a streamable-http remote at https://mcp.sentry.dev/mcp and packages/mcp-cloudflare/src/server/lib/mcp-handler.ts is the hosted handler, but that package is the hosted service and is not shipped to users; the row's test runs the shipped server in HTTP mode. The SDK half of the bench note is a misread of a bundle: packages/mcp-core/package.json:183 depends on @modelcontextprotocol/server (2.4.0 in pnpm-workspace.yaml:51), so only the HTTP half fails.",
       "note": "the stdio server runs (72 tools); missing: Streamable HTTP (no Streamable HTTP transport is documented in --help); built on the official SDK"
     },
     {
@@ -1777,7 +1777,7 @@
       "exemplar": "sentry-mcp",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "72 granular tools by default, over the rule's 25, with no smaller surface documented",
+      "why": "72 granular tools are listed by default, over the rule's 25. A smaller surface exists (--skills, --all-skills and --disable-skills in sentry-mcp --help), so the bench note's \"no smaller surface is documented\" is a misread; the row fails on the default size.",
       "note": "72 granular tools by default, over 25, and no smaller surface is documented"
     },
     {
@@ -1857,16 +1857,8 @@
       "exemplar": "stripe-go",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "no default header option and no timeout setting on the client (bench: no client-level default header; no timeout setting)",
+      "why": "There is no client-level default header: the client takes headers per call only (Params.Headers). The timeout is a setting, through BackendConfig.HTTPClient (an http.Client with Timeout, default 80 s, stripe.go:2086), so only the default-header half fails; the bench note's \"no timeout setting\" part is a misread that does not change the verdict.",
       "note": "no client-level default header; no timeout setting"
-    },
-    {
-      "row": "go-sdk/C3",
-      "exemplar": "stripe-go",
-      "status": "partial",
-      "ruling": "exemplar-fails",
-      "why": "RawRequest is package-level, uses the global key and takes no context (bench: no generic call for undocumented endpoints)",
-      "note": "no generic call for undocumented endpoints"
     },
     {
       "row": "go-sdk/D1",
@@ -1930,7 +1922,7 @@
       "status": "partial",
       "ruling": "exemplar-fails",
       "why": "Retry-After is ignored: the measured wait is 505 ms, the SDK's own 500 ms minimum backoff (bench: Retry-After: 2 waited only 505 ms; Retry-After-Ms: 1700 gave a gap of 505 ms; Retry-After as an HTTP date gave a gap of 505 ms)",
-      "note": "Retry-After: 2 waited only 505 ms; Retry-After-Ms: 1700 gave a gap of 504 ms; Retry-After as an HTTP date gave a gap of 506 ms"
+      "note": "Retry-After: 2 waited only 504 ms; Retry-After-Ms: 1700 gave a gap of 504 ms; Retry-After as an HTTP date gave a gap of 505 ms"
     },
     {
       "row": "go-sdk/R4",
@@ -1977,16 +1969,8 @@
       "exemplar": "stripe-go",
       "status": "partial",
       "ruling": "exemplar-fails",
-      "why": "gofmt and go vet are clean; golangci-lint (default linters, generated-file exclusion off) reports 13,296 issues",
+      "why": "gofmt, go vet and go mod tidy -diff are clean. golangci-lint with the rubric's pinned set and generated files linted (bench/criteria/go-sdk/testing.ts GOLANGCI_CONFIG) reports 13,296 issues: revive 11,893, staticcheck 1,095, usestdlibvars 19, noctx 3.",
       "note": "gofmt and go vet are clean, but golangci-lint reports 13296 issues"
-    },
-    {
-      "row": "go-sdk/TS2",
-      "exemplar": "stripe-go",
-      "status": "partial",
-      "ruling": "exemplar-fails",
-      "why": "3 bound operations have no test that calls them",
-      "note": "3 operations have no test that calls them"
     },
     {
       "row": "go-sdk/TS3",
@@ -2209,16 +2193,16 @@
       "exemplar": "stripe-node",
       "status": "unknown",
       "ruling": "instrument-gap",
-      "why": "mechanics topics error, timeout, stream, retry, paginat, 0 ecosystem files; bench does not run them yet",
-      "note": "mechanics topics error, timeout, stream, retry, paginat, 0 ecosystem files; bench does not run them yet"
+      "why": "Mechanics tests cover error, timeout, stream, retry and pagination, and testProjects/ holds 11 ecosystem fixtures (bun, cjs, cjs-ts, cloudflare-pages, cloudflare-worker, esbuild, mjs, mjs-ts, types, types-cjs, types-cjs-node16); bench does not install and run another producer's fixtures, so whether they catch a packaging break is not measured.",
+      "note": "mechanics topics error, timeout, stream, retry, paginat, 11 ecosystem fixtures in testProjects/; bench does not run them yet"
     },
     {
       "row": "ts-sdk/Te3",
       "exemplar": "stripe-node",
-      "status": "unknown",
-      "ruling": "instrument-gap",
-      "why": "the subject carries no generator and spec to make a release from (a published package's release gate lives in its repository)",
-      "note": "the subject carries no generator and spec to make a release from (a published package's release gate lives in its repository)"
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "Read in stripe/stripe-node at the pinned commit. The workflows (changelog.yml, main.yml, rules.yml, zizmor.yml) run lint, format, tests and types-test through the justfile (main.yml:45,48,110; justfile:23,36); none compiles the previous release's tests against the new SDK, diffs the public type surface, or asks for an approval of a breaking change.",
+      "note": "the repository's CI (changelog.yml, main.yml, rules.yml, zizmor.yml) has no breaking-change gate: no step compiles the previous revision's tests against the new SDK; no step diffs the public type surface with the last release; no explicit approval step for a breaking change"
     },
     {
       "row": "ts-sdk/V1",
