@@ -124,6 +124,12 @@ interface Target {
 
 const SELF_PARAMS = new Set(["self", "cls"]);
 
+/** A value nothing can be read from: unknown (not an absent value), or text with an unknown part in every alternative. */
+function unreadable(value: Value): boolean {
+  if (value.t === "unknown") return !isAbsent(value);
+  return value.t === "str" && value.v.alts.length > 0 && value.v.alts.every((alt) => alt.some((part) => "unknown" in part));
+}
+
 /** The conditional arm an assignment runs in, as a key ("-" for none). */
 function armKey(assign: FnIR["assigns"][number]): string {
   return assign.branch === undefined ? "-" : `${assign.branch}:${assign.arm ?? ""}`;
@@ -470,7 +476,11 @@ class Engine {
     }
     if (!ctor) return undefined;
     const result = this.instantiateWith(ctor, this.bindArgs(ctor, call.args, env), env);
-    return result.stored && Object.keys(result.stored).length ? result.stored : undefined;
+    // A field the site stores something unreadable in (`new Sprite(nameFromAnywhere)`) is read from the class,
+    // where it is a hole named after the field: an unknown would make a readable path unreadable.
+    const stored = record<Value>();
+    for (const [key, value] of Object.entries(result.stored ?? {})) if (!unreadable(value)) stored[key] = value;
+    return Object.keys(stored).length ? stored : undefined;
   }
 
   /**
