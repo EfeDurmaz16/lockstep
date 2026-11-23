@@ -7,7 +7,7 @@
 // subject root (a kit is its repo; a composite exemplar has the repo at its root and the package under
 // package/), and on a package-only exemplar a piece the package does not carry is unknown, not fail
 // (scope.ts). v1 failed openai-node for an AGENTS.md, an api.md and tests that live in its repository.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFiles, writeFile } from "../../core/mutation.js";
@@ -337,12 +337,46 @@ export const te1 = defineCriterion({
   ],
 });
 
+/**
+ * Ecosystem fixture folders: a folder (up to two levels below the root, node_modules aside) holding at
+ * least two runnable package projects (each a subfolder with its own package.json): anthropic's
+ * ecosystem-tests/, stripe-node's testProjects/, or any other name.
+ */
+function ecosystemFixtures(root: string): Array<{ dir: string; projects: string[] }> {
+  const out: Array<{ dir: string; projects: string[] }> = [];
+  const subdirs = (dir: string): string[] => {
+    try {
+      return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== "node_modules" && !entry.name.startsWith(".")).map((entry) => entry.name).sort();
+    } catch {
+      return [];
+    }
+  };
+  const visit = (rel: string, depth: number): void => {
+    const dir = rel ? join(root, rel) : root;
+    if (rel) {
+      const projects = subdirs(dir).filter((name) => existsSync(join(dir, name, "package.json")));
+      if (projects.length >= 2) {
+        out.push({ dir: rel, projects });
+        return;
+      }
+    }
+    if (depth >= 2) return;
+    // Example apps are not test fixtures; the unpacked package is not the repository.
+    for (const name of subdirs(dir)) if (!(rel === "" && name === "package") && !/^examples?$/i.test(name)) visit(rel ? `${rel}/${name}` : name, depth + 1);
+  };
+  visit("", 0);
+  return out;
+}
+
 export const te2 = defineCriterion({
   id: "ts-sdk/Te2",
   area: "ts-sdk",
   // v2: mechanics and ecosystem tests live in the SDK's repository: on a package-only exemplar their
   // absence from the package is unknown (scope.ts), not fail.
-  version: 2,
+  // v3: an ecosystem fixture is any folder of runnable package projects (ecosystemFixtures), not only
+  // files under an ecosystem-tests/ folder: v2 counted 0 for stripe-node, whose 11 fixtures are in
+  // testProjects/.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -355,10 +389,11 @@ export const te2 = defineCriterion({
   },
   async run(ctx) {
     const found = testCases(ctx.subject.root);
-    const ecosystem = listFiles(ctx.subject.root, (path) => /(^|\/)node_modules(\/|$)/.test(path)).filter((file) => /(^|\/)ecosystem(-tests)?\//.test(file));
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `mechanics topics tested: ${found.topics.join(", ") || "none"}; ecosystem fixture files: ${ecosystem.length}` }];
+    const folders = ecosystemFixtures(ctx.subject.root);
+    const ecosystem = folders.flatMap((folder) => folder.projects.map((project) => `${folder.dir}/${project}`));
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `mechanics topics tested: ${found.topics.join(", ") || "none"}; ecosystem fixtures: ${ecosystem.length}${folders.length ? ` (${folders.map((folder) => `${folder.dir}/: ${folder.projects.join(", ")}`).join("; ")})` : ""}` }];
     if (found.topics.length < 3 && ecosystem.length === 0) return repoScope(ctx) === "package" ? ctx.unknown(packageOnly("mechanics tests (retries, timeouts, pagination, streams, errors) and ecosystem fixtures"), evidence) : ctx.fail("no mechanics tests (retries, timeouts, pagination, streams, errors) and no ecosystem fixtures ship with the SDK", evidence);
-    return ctx.unknown(`mechanics topics ${found.topics.join(", ")}, ${ecosystem.length} ecosystem files; bench does not run them yet`, evidence);
+    return ctx.unknown(`mechanics topics ${found.topics.join(", ")}, ${ecosystem.length} ecosystem fixtures${folders.length ? ` in ${folders.map((folder) => `${folder.dir}/`).join(", ")}` : ""}; bench does not run them yet`, evidence);
   },
   redFixtures: [
     {
