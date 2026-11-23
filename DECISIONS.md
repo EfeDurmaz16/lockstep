@@ -1459,3 +1459,30 @@ In dual mode the evaluator's new facts are added: across the 429 non-held-out pi
 goes from 141 to 143 and the Jotform python column of FR-06 now equals its label.
 
 What would flip it: the lost 16 reading at least as much with the old reader off, measured the same way.
+
+## Landing B vendors four more tree-sitter grammars (2026-11-23). This extends "The source reader parses with tree-sitter (2026-11-18)"
+
+Java, PHP, Ruby and C# get their tree-sitter grammars, vendored the same way as Python and Go:
+copied byte for byte from the npm packages into `vendor/tree-sitter/` with each package's license,
+pinned by version and sha256 in `src/read/frontends/grammars.ts`, loaded in process on the
+`web-tree-sitter` 0.27.2 runtime already in `dependencies`. No package is added to `package.json`;
+`files` already ships `vendor/tree-sitter`.
+
+| From package | Version | License | File | Size | ABI |
+| --- | --- | --- | --- | --- | --- |
+| `tree-sitter-java` | 0.23.5 | MIT | `tree-sitter-java.wasm` | 415 KB | 14 |
+| `tree-sitter-php` | 0.24.2 | MIT | `tree-sitter-php.wasm` | 1.06 MB | 15 |
+| `tree-sitter-ruby` | 0.23.1 | MIT | `tree-sitter-ruby.wasm` | 2.11 MB | 14 |
+| `tree-sitter-c-sharp` | 0.24.0 | MIT | `tree-sitter-c_sharp.wasm` | 7.25 MB | 15 |
+
+PHP uses the full grammar (`tree-sitter-php.wasm`), which reads files that open with `<?php` and
+may hold HTML around the code, not `php_only`, which assumes the file is code from its first byte.
+The four files add 10.8 MB to the package (the six grammars are 11.5 MB); C# is most of it. There
+is no package size budget in the repository (no test or bench row checks the packed size).
+
+Why vendored and not installed: the same reason as for Python and Go. Each of the four packages
+declares a native install script (`node-gyp-build`) for an addon Lockstep never loads, which pnpm
+11 refuses in a consumer's project; the reader needs only the `.wasm` file. Every version named is
+the latest on npm today, and each loaded on the pinned runtime on Node 26.7.0 and Node 22.23.2
+(`test/read-grammars.test.ts` parses one file per language on both). A grammar that goes missing or
+changes is the typed `grammar-missing` skip and the `unsupported-language` abstain, as before.
