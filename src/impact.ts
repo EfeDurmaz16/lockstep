@@ -12,8 +12,7 @@ import {
 import { indexGraph } from "./graph/index.js";
 import { legacyOperationKey, legacyOrigin } from "./graph/legacy.js";
 import { componentTypeId } from "./graph/schema.js";
-import { jsIdent, pyIdent } from "./ident.js";
-import { legacyGoSymbol, legacyNames, type LegacyNames } from "./legacy-emit/adapter.js";
+import { legacyGoSymbol, legacyNames, legacyRawId, type LegacyNames } from "./legacy-emit/adapter.js";
 import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
@@ -187,11 +186,12 @@ function pairOps(before: ApiIR, after: ApiIR): { left?: Operation; right?: Opera
   return pairs;
 }
 
-function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = [], planned?: LegacyNames): SurfaceHit[] {
+function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[], planned: LegacyNames): SurfaceHit[] {
   const resource = findResource(api, op);
-  const js = jsIdent(op.id);
-  const py = pyIdent(op.id);
-  const go = planned ? legacyGoSymbol(planned, op) : undefined;
+  // The kit's raw client methods, as the planner named them (a repeat steps to _2 there, not here).
+  const js = legacyRawId(planned, op, "ts");
+  const py = legacyRawId(planned, op, "python");
+  const go = legacyGoSymbol(planned, op);
   const hits: SurfaceHit[] = [
     { surface: "sdk.ts", name: js },
     { surface: "sdk.py", name: py },
@@ -229,7 +229,7 @@ function schemaUsers(api: ApiIR): (name: string) => Operation[] {
   };
 }
 
-function schemaHits(name: string, api: ApiIR, scenarios: Scenario[], users: (name: string) => Operation[], planned?: LegacyNames): SurfaceHit[] {
+function schemaHits(name: string, api: ApiIR, scenarios: Scenario[], users: (name: string) => Operation[], planned: LegacyNames): SurfaceHit[] {
   const related = users(name);
   const hits = related.flatMap((op) => hitsFor(api, op, scenarios, planned));
   const seen = new Set<string>();
