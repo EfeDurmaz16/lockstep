@@ -96,10 +96,14 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
 // v2 said partial whenever the API declared more schemes than the called operation accepts, which reported
 // a part that was never measured as a part that does not hold; a scheme that cannot be exercised is now
 // unknown, one that no operation requires is left out, and one that is exercised counts.
+// v4: a scheme counts as mapped only when the credential it carries is its own. Each configured
+// credential is a distinct canary (bench-canary-0, bench-canary-1, ...); the call that needs a second
+// scheme must carry a canary no other scheme carried. v3 only tested the Bearer prefix, so an SDK that
+// sent the first scheme's key on the second scheme's operations passed.
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
-  version: 3,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -130,6 +134,17 @@ export const a2 = defineCriterion({
     let placement: boolean | undefined;
     const exercised: string[] = [];
     const unmeasured: string[] = [];
+    const misplaced: string[] = [];
+    // The canary each scheme carried, and the distinct canaries the subject is configured with.
+    const carried = new Map<string, string>();
+    const configured = new Set(Object.values((ctx as OwnedRunContext).loadSpec("ts", {}).credentials ?? {}).filter((value) => /^bench-canary-\d+$/.test(value)));
+    const canaryIn = (request: { headers: Array<[string, string]>; query: string } | undefined, entry: { kind: string; in?: string; wire?: string }): string | undefined => {
+      if (!request) return undefined;
+      const header = (name: string) => request.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
+      const text = entry.kind === "bearer" || entry.kind === "basic" ? header("authorization") : entry.in === "query" && entry.wire ? (new URLSearchParams(request.query).get(entry.wire) ?? "") : entry.in === "cookie" ? header("cookie") : entry.wire ? header(entry.wire) : "";
+      const plain = entry.kind === "basic" ? (() => { try { return Buffer.from(text.replace(/^Basic\s+/i, ""), "base64").toString("utf8"); } catch { return ""; } })() : text;
+      return /bench-canary-\d+/.exec(plain)?.[0];
+    };
     const candidates = schemes?.some((entry) => entry.required) ? schemes.filter((entry) => entry.required) : schemes?.slice(0, 1) ?? [];
     const scheme = candidates[0];
     if (scheme) {
@@ -147,6 +162,8 @@ export const a2 = defineCriterion({
       };
       const hit = request ? candidates.find(placed) : undefined;
       if (request) placement = Boolean(hit);
+      const firstCanary = hit ? canaryIn(request, hit) : undefined;
+      if (hit && firstCanary) carried.set(hit.name, firstCanary);
       evidence.push({ kind: "wire", summary: `the operation accepts ${candidates.map((entry) => `${entry.name} (${entry.kind}${entry.in ? ` in ${entry.in}` : ""})`).join(" or ")}: ${hit ? `the credential is where ${hit.name} puts it` : "the credential is where none of them puts it"}` });
       // Every other declared scheme: a bound operation that requires it is called with the subject's
       // configured credentials, and a credential must land where that scheme puts it. A scheme no
@@ -168,7 +185,18 @@ export const a2 = defineCriterion({
         const header = (name: string) => sentRequest?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
         const there = Boolean(sentRequest) && (other.kind === "bearer" ? /^Bearer bench-canary/.test(header("authorization")) : other.kind === "basic" ? /^Basic /.test(header("authorization")) : other.in === "query" && other.wire ? (new URLSearchParams(sentRequest!.query).get(other.wire)?.startsWith("bench-canary") ?? false) : other.in === "cookie" && other.wire ? header("cookie").includes(`${other.wire}=bench-canary`) : other.wire ? header(other.wire).startsWith("bench-canary") : false);
         evidence.push({ kind: "wire", summary: `${other.name} (${other.kind}${other.in ? ` in ${other.in}` : ""}) on ${bound.opKey}: ${there ? "a configured credential is where the scheme puts it" : sentRequest ? "no configured credential is where the scheme puts it" : "the call sent no request"}` });
-        if (there) exercised.push(other.name);
+        const own = there ? canaryIn(sentRequest, other) : undefined;
+        const holder = own ? [...carried].find(([, value]) => value === own)?.[0] : undefined;
+        if (there && own && !holder) {
+          carried.set(other.name, own);
+          exercised.push(other.name);
+        } else if (there && holder) {
+          // The credential is placed where this scheme puts it, but it is another scheme's.
+          const spare = [...configured].some((value) => ![...carried.values()].includes(value));
+          evidence.push({ kind: "wire", summary: `${other.name} on ${bound.opKey} carried ${own}, the credential ${holder} carried${spare ? "; a distinct credential was configured for it" : "; the configuration has no other credential"}` });
+          if (spare) misplaced.push(`${other.name} sends the ${holder} credential, not its own`);
+          else unmeasured.push(`${other.name} (only one credential is configured, so its own option could not be told apart)`);
+        } else if (there) exercised.push(other.name);
         else unmeasured.push(`${other.name} (${bound.opKey} carried no configured credential where the scheme puts it; the subject's configuration names no option for it)`);
       }
     }
@@ -195,6 +223,7 @@ export const a2 = defineCriterion({
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
     if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (the call sent no request)" : "the scheme placement could not be read (no spec is pinned for this subject)");
+    gaps.push(...misplaced);
     if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
     if (unmeasured.length) return ctx.unknown(`${rotation.form} refreshes per call and per attempt and the called operation's scheme is placed as the spec says; not measured: ${unmeasured.join("; ")}`, evidence);
     return ctx.pass(`${exercised.length ? `all ${candidates.length + exercised.length} declared schemes that operations require are placed as the spec says (${[...candidates.map((entry) => entry.name), ...exercised].join(", ")})` : "the declared scheme is placed as the spec says"} and ${rotation.form} is called per call and per attempt`, evidence);
