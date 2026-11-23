@@ -16,6 +16,21 @@ import { ref } from "./refs.js";
 import { errorModels, formattedFields, isDecimal, isInt64, namedRoleWhere, node } from "./specread.js";
 import { constructPrelude, CONSTRUCT_EXPORT, tsPackage, writeProbeAdapter, type ProbeOutcome } from "./support.js";
 
+const TWO_53 = 2 ** 53;
+/**
+ * An int64 field whose values can exceed 2^53, as the rule asks: not one the spec bounds (a maximum at
+ * or below 2^53) or documents as a quantity that stays far below it (a Unix time in seconds or
+ * milliseconds, a duration, a token, byte or item count, an index), unless its description says it can
+ * exceed 2^53. Read from the spec, never from the subject.
+ */
+const isWideInt64 = (field: Record<string, unknown>): boolean => {
+  if (!isInt64(field)) return false;
+  const description = typeof field.description === "string" ? field.description : "";
+  if (/2\^53|2\*\*53|9007199254740991/.test(description)) return true;
+  if (typeof field.maximum === "number" && field.maximum <= TWO_53) return false;
+  return !/unix (timestamp|time)|\btimestamp\b|\b(milli)?seconds\b|\bduration\b|\btokens?\b|\bbytes\b|\bindex\b|\bcount\b|\bnumber of\b/i.test(description);
+};
+
 const GENERIC = new Set(["Error", "TypeError", "DOMException", "Object", "?"]);
 
 function specOf(ctx: Pick<RunContext, "spec" | "subject">, opKey: string): SpecOperation | undefined {
@@ -239,10 +254,13 @@ async function measure(ctx: RunContext, kind: Half["kind"], found: { role: RoleB
 // (b) An exemplar's operation is found through its roles by name (formattedRole); v1 asked roleWhere,
 // which hands an exemplar's get role back as written, so the row was unknown on every exemplar whose get
 // has no int64 field. A half the spec declares and no role can reach is unknown, not partial.
+// v3: the int64 half asks only for int64 fields that can exceed 2^53 (isWideInt64), as the rule says.
+// v2 treated every int64 field alike and failed openai-node on VaultResource.created_at, a Unix time in
+// seconds the spec documents as such. A spec whose int64 fields are all bounded has no int64 half.
 export const t5 = defineCriterion({
   id: "ts-sdk/T5",
   area: "ts-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -252,7 +270,7 @@ export const t5 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
     const model = ctx.spec();
-    if (model && !model.operations.some((op) => formattedFields(model, op, isInt64).length || formattedFields(model, op, isDecimal).length)) return { na: "no response of the spec declares an int64 or decimal field" };
+    if (model && !model.operations.some((op) => formattedFields(model, op, isWideInt64).length || formattedFields(model, op, isDecimal).length)) return { na: "no response of the spec declares an int64 field that can exceed 2^53 or a decimal field" };
     return true;
   },
   async run(ctx) {
@@ -261,7 +279,7 @@ export const t5 = defineCriterion({
     const count = (test: (field: Json) => boolean): number => model.operations.reduce((sum, op) => sum + formattedFields(model, op, test).length, 0);
     const evidence: EvidenceRef[] = [];
     const halves: Half[] = [];
-    for (const [kind, test, digits] of [["int64", isInt64, BIG], ["decimal", isDecimal, DECIMAL]] as const) {
+    for (const [kind, test, digits] of [["int64", isWideInt64, BIG], ["decimal", isDecimal, DECIMAL]] as const) {
       const declared = count(test);
       if (!declared) continue;
       const found = formattedRole(ctx, test, kind);
