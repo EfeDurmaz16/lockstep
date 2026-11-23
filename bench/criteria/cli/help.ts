@@ -48,10 +48,32 @@ function usageError(run: CliRun): boolean {
 // --dry-run when the CLI has one; a CLI without --dry-run runs the example against the recording
 // server (every request answered with the command's own success) and it parses unless the CLI calls
 // it a usage error.
+const STOP = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "by", "with", "and", "or", "from", "at", "its", "your", "all"]);
+const contentWords = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((word) => word && !STOP.has(word));
+
+/**
+ * Whether the leaf help shows the spec summary: its opening paragraph (before USAGE or the first blank
+ * line) starts with the summary's verb and holds at least half of the summary's content words. A
+ * generated CLI shows the summary word for word and passes; a hand-written one that words it its own
+ * way ("Create a new label" for the spec's "Create a label") passes too.
+ */
+function showsSummary(help: string, summary: string): boolean {
+  if (help.toLowerCase().includes(summary.toLowerCase().replace(/\.$/, ""))) return true;
+  const opening = help.trim().split(/\n\s*\n|\n\s*USAGE\b/i)[0] ?? "";
+  const want = contentWords(summary);
+  const have = new Set(contentWords(opening));
+  if (!want.length || !have.size) return false;
+  const first = contentWords(opening)[0];
+  return first === want[0] && want.filter((word) => have.has(word)).length * 2 >= want.length;
+}
+
+// v3: the spec summary counts as shown when the leaf help's opening line says it in substance
+// (showsSummary), not only word for word: v2 asked for the spec's exact words, which only a CLI
+// generated from that spec prints, and failed gh's "Create a new label" for the spec's "Create a label".
 export const hlp2 = defineCriterion({
   id: "cli/HLP-2",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -108,7 +130,7 @@ export const hlp2 = defineCriterion({
       }
       leafs += 1;
       if (!facts) unmeasured.push(`${name}: the spec summary (no spec is pinned)`);
-      else if (facts.summary && !text.toLowerCase().includes(facts.summary.toLowerCase().replace(/\.$/, ""))) gaps.push(`${name}: the spec summary "${facts.summary}" is not shown`);
+      else if (facts.summary && !showsSummary(text, facts.summary)) gaps.push(`${name}: the spec summary "${facts.summary}" is not shown`);
       if (wantPositionals && placeholders < wantPositionals) gaps.push(`${name}: usage shows ${placeholders} of ${wantPositionals} positional placeholders`);
       if (missingFlags.length) gaps.push(`${name}: flags missing from help: ${missingFlags.join(", ")}`);
       const untyped = flags.filter((flag) => {

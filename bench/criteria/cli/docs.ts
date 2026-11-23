@@ -196,10 +196,23 @@ function shellBlocks(text: string): string[] {
 // host is closed and the API host is a stand-in, so a line that fails while asking for an outside host
 // (seen on a logging proxy) or with a message that names the stand-in host says nothing about the
 // README. Such lines count neither as run nor as failing; the note says how many.
+/**
+ * A failure that happened before any API answered: a refused or reset connection, a failed DNS lookup,
+ * a proxy or TLS error, a timeout. An HTTP status the recording server answered is a measured result.
+ */
+const CONNECTION_ERROR = /ECONNREFUSED|ECONNRESET|connection refused|connection reset|ENOTFOUND|EAI_AGAIN|getaddrinfo|no such host|could not resolve|dial tcp|proxyconnect|tls:|x509|certificate|ETIMEDOUT|i\/o timeout|timed out|connect: /i;
+const httpStatusAnswered = (text: string): boolean => /\bHTTP [1-5]\d\d\b|\b(status|code)[: ]+[1-5]\d\d\b/i.test(text);
+
+// v4: on an exemplar, a failing line that reached the recording server or reports an HTTP status is a
+// measured failure. Only a line that got no answer counts as "not run here": a connection, DNS, proxy or
+// TLS failure (CONNECTION_ERROR) while the egress log cannot see CONNECT, or a refusal of the stand-in
+// host itself (gh: "unsupported host for GitHub Skills: github.localhost"). v3 counted any failing line
+// whose stderr named the stand-in host, and every failing line while the egress log could not see
+// CONNECT, so a stale line that reached the API and got a 404 was moved from fail to unknown.
 export const doc1 = defineCriterion({
   id: "cli/DOC-1",
   area: "cli",
-  version: 3,
+  version: 4,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -240,9 +253,13 @@ export const doc1 = defineCriterion({
           const outside = egress?.hosts() ?? [];
           const standIn = standIns.find((value) => run.stderr.includes(value));
           // A line the CLI refuses as a usage error is a stale doc wherever it runs.
+          // A line that reached the recording server, or reports an HTTP status, was answered: its failure is measured.
+          const answered = run.wire.length > 0 || httpStatusAnswered(run.stderr);
+          const connection = CONNECTION_ERROR.test(run.stderr);
           if (usageRefusal(run)) failing.push(`${line} (exit ${run.exit})`);
-          else if (egress && !egress.seesConnect) blocked.push(`${line} (exit ${run.exit}; outside hosts are closed here and the bench cannot see whether the line asked for one)`);
           else if (outside.length) blocked.push(`${line} (asks for ${outside[0]}, which the bench does not let it reach)`);
+          else if (answered) failing.push(`${line} (exit ${run.exit}, an HTTP error the recording server answered)`);
+          else if (connection && egress && !egress.seesConnect) blocked.push(`${line} (exit ${run.exit}, a connection error; outside hosts are closed here and the bench cannot see whether the line asked for one)`);
           else if (standIn) blocked.push(`${line} (refuses the bench's stand-in host ${standIn})`);
           else failing.push(`${line} (exit ${run.exit})`);
         }
