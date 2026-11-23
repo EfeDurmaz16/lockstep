@@ -1,5 +1,3 @@
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import { fidelityLines } from "../fidelity.js";
 import { graphOfView } from "../graph/legacy.js";
 import { reportGoGate } from "../go/gate.js";
@@ -17,9 +15,8 @@ import { commandGeneration, generateOutOf, projectOf, reportKitCompile, sources,
 export async function run({ argv }: CommandContext): Promise<void> {
   if (!generateAndWrite(argv)) return exitAfterOutput(1);
   const out = generateOutOf(argv, projectOf(argv));
-  // The compile and Go gates run after generation returned and its objects were collected: on a large spec
-  // (Stripe) the in-process strict typecheck would otherwise grow the heap on top of the spec view and the kit.
-  collectGarbage();
+  // The compile and Go gates run after generation returned: the spec view and the kit are garbage by then, and
+  // the in-process strict typecheck (which collects first) reuses their heap instead of growing past it.
   reportKitCompile(out);
   warnIfStub(argv);
   if (!argv.includes("--skip-go-gate")) reportGoGate(out);
@@ -56,9 +53,3 @@ function generateAndWrite(argv: string[]): boolean {
   return true;
 }
 
-/** One full collection, so the typecheck reuses the heap generation left behind instead of growing past it. */
-function collectGarbage(): void {
-  setFlagsFromString("--expose-gc");
-  const gc = runInNewContext("gc") as unknown;
-  if (typeof gc === "function") (gc as () => void)();
-}

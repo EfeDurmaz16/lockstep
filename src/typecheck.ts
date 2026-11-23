@@ -1,5 +1,7 @@
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import type * as TypeScript from "typescript";
 
 /**
@@ -39,6 +41,7 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
   const typeRoot = nodeTypeRoot();
   if (!typeRoot) return undefined;
   const ts = typescript();
+  collectGarbage();
   const program = ts.createProgram(
     names.map((name) => join(dir, name)),
     {
@@ -58,4 +61,15 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
     line: diagnostic.file && diagnostic.start !== undefined ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1 : 0,
     message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
   }));
+}
+
+/**
+ * One full collection before a program is built. A strict check of a large kit (Stripe's sdk.ts is 5 MB) needs
+ * about 1 GB; a caller that just generated or ran that kit holds garbage the collector has not reached, and
+ * the program would grow the heap past it instead of reusing it.
+ */
+function collectGarbage(): void {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as unknown;
+  if (typeof gc === "function") (gc as () => void)();
 }
