@@ -1,0 +1,18 @@
+{
+  "spec": "s53-adyen-management-v3",
+  "counts": {
+    "diagnostic-added": 138,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 3
+  },
+  "normalized": {
+    "inlinedV1": 10,
+    "inlinedGraph": 10,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 166,
+    "graph": 166
+  }
+}

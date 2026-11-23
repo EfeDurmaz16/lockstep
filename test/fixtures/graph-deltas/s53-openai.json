@@ -1,0 +1,19 @@
+{
+  "spec": "s53-openai",
+  "counts": {
+    "diagnostic-added": 20,
+    "diagnostic-moved": 4,
+    "diagnostic-now-carried": 10,
+    "diagnostic-reworded": 1
+  },
+  "normalized": {
+    "inlinedV1": 17,
+    "inlinedGraph": 19,
+    "collapsedV1": 55,
+    "collapsedGraph": 19
+  },
+  "operations": {
+    "v1": 148,
+    "graph": 148
+  }
+}

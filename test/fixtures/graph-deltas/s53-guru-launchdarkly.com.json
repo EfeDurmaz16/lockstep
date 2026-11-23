@@ -1,0 +1,18 @@
+{
+  "spec": "s53-guru-launchdarkly.com",
+  "counts": {
+    "diagnostic-added": 1,
+    "diagnostic-now-carried": 3,
+    "response-ref-now-typed": 124
+  },
+  "normalized": {
+    "inlinedV1": 69,
+    "inlinedGraph": 93,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 105,
+    "graph": 105
+  }
+}

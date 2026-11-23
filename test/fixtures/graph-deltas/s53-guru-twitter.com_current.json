@@ -1,0 +1,18 @@
+{
+  "spec": "s53-guru-twitter.com_current",
+  "counts": {
+    "allof-merged-object": 3,
+    "diagnostic-now-carried": 28,
+    "diagnostic-unused-component": 1
+  },
+  "normalized": {
+    "inlinedV1": 1799,
+    "inlinedGraph": 1799,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 80,
+    "graph": 80
+  }
+}

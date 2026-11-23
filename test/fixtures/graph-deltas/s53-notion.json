@@ -1,0 +1,17 @@
+{
+  "spec": "s53-notion",
+  "counts": {
+    "diagnostic-added": 4,
+    "diagnostic-now-carried": 2
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 24,
+    "graph": 24
+  }
+}

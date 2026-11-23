@@ -1,0 +1,19 @@
+{
+  "spec": "s53-whop",
+  "counts": {
+    "diagnostic-added": 9,
+    "diagnostic-now-carried": 6,
+    "diagnostic-reworded": 2,
+    "response-ref-now-typed": 228
+  },
+  "normalized": {
+    "inlinedV1": 146,
+    "inlinedGraph": 146,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 389,
+    "graph": 389
+  }
+}

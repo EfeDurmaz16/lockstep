@@ -1,0 +1,17 @@
+{
+  "spec": "s53-guru-contentgroove.com",
+  "counts": {
+    "diagnostic-added": 50,
+    "diagnostic-now-carried": 5
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 15,
+    "graph": 15
+  }
+}
