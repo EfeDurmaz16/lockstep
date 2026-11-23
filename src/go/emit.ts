@@ -33,7 +33,7 @@ import {
 } from "./runtime.js";
 import { goDocsFiles } from "./docs.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
-import { adapterGo, adapterPageable, legacyKeyOf, type LegacyNames } from "../legacy-emit/adapter.js";
+import { adapterGo, adapterGoTypeStem, adapterPageable, legacyKeyOf, type LegacyNames } from "../legacy-emit/adapter.js";
 import { goFormat } from "./format.js";
 
 /** The oldest Go the module supports: range-over-func iterators (1.23) and the omitzero tag (1.24). */
@@ -167,7 +167,7 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     const service = services.get(go.service)!;
     const method = go.method;
     service.methods.add(method);
-    const built = buildOperation(op, index, service, method, models, names, requirementsFor(op), adapterPageable(model, key));
+    const built = buildOperation(op, index, service, method, adapterGoTypeStem(model, key), models, names, requirementsFor(op), adapterPageable(model, key));
     emitted.push({ key, path: [service.field, method], ...(built.plan.pager ? { pager: [service.field, built.plan.pager] } : {}) });
     if (built.plan.pager) {
       pagination = true;
@@ -276,12 +276,12 @@ function buildOperation(
   index: number,
   service: { field: string; type: string },
   method: string,
+  opName: string,
   models: GoModels,
   names: GoNames,
   auth: string[][],
   pageable: boolean,
 ): Built {
-  const opName = goExported(op.id, "Operation");
   const route = operationRouteRef(op);
   // Path arguments, positional after ctx.
   const usedLocals = new Set<string>();
@@ -479,7 +479,7 @@ function buildOperation(
   let pager: string | undefined;
   let pagerItem: string | undefined;
   if (pageable && op.pagination && resultType && !op.stream && resultKind !== "download" && resultKind !== "none") {
-    const item = pageItemType(models, op, resultType);
+    const item = pageItemType(models, op, opName, resultType);
     pager = `${method}AutoPaging`;
     pagerItem = item.expr;
     const p = op.pagination;
@@ -531,7 +531,7 @@ function canonicalHeader(name: string): string {
   return name.split("-").map((part) => part ? part[0]!.toUpperCase() + part.slice(1).toLowerCase() : part).join("-");
 }
 
-function pageItemType(models: GoModels, op: Operation, result: GoType): GoType {
+function pageItemType(models: GoModels, op: Operation, opName: string, result: GoType): GoType {
   const path = op.pagination?.itemsPath;
   if (!path || path === "$") return result.kind === "slice" && result.elem ? result.elem : { expr: "json.RawMessage", kind: "raw" };
   let schema: Schema = op.success;
@@ -544,7 +544,7 @@ function pageItemType(models: GoModels, op: Operation, result: GoType): GoType {
   if (resolved.kind !== "array") return { expr: "json.RawMessage", kind: "raw" };
   // The struct field type was already built when the response type was; asking
   // again with the same schema object returns the same Go type.
-  const arrayType = models.typeOf(schema, `${goExported(op.id)}Item`);
+  const arrayType = models.typeOf(schema, `${opName}Item`);
   return arrayType.elem ?? { expr: "json.RawMessage", kind: "raw" };
 }
 

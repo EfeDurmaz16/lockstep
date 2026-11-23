@@ -184,13 +184,13 @@ function routeIdent(path: string): string {
   return path.split("/").filter(Boolean).map((segment) => pascalWord(segment.replace(/[{}]/g, ""))).join("");
 }
 
-/** go/names.ts goExported: initialisms in one case, `V` before a digit. Its initialism list, not words.ts's. */
-const GO_LEGACY_INITIALISMS = new Set([
+/** The Go module's exported-name rule: initialisms in one case, `V` before a digit. Its initialism list, not words.ts's; go/names.ts reads both from here. */
+export const GO_LEGACY_INITIALISMS = new Set([
   "acl", "api", "ascii", "cpu", "css", "dns", "eof", "guid", "html", "http", "https", "id", "ip",
   "json", "lhs", "qps", "ram", "rhs", "rpc", "sla", "smtp", "sql", "ssh", "tcp", "tls", "ttl",
   "udp", "ui", "uid", "uuid", "uri", "url", "utf8", "vm", "xml", "xmpp", "xsrf", "xss", "sku", "sms",
 ]);
-function goLegacyExported(raw: string, fallback: string): string {
+export function goLegacyExported(raw: string, fallback: string): string {
   const parts = raw
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")

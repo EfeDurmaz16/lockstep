@@ -5,14 +5,8 @@
  * Go Code Review Comments: initialisms keep one case (ID, URL, HTTP), exported
  * names are MixedCaps, and a package name is one short lower-case word.
  */
+import { GO_LEGACY_INITIALISMS as INITIALISMS, goLegacyExported } from "../client/names/collisions.js";
 import { GO_KEYWORDS, GO_PREDECLARED, RESERVED_LOCALS, STDLIB_IMPORTS } from "../client/targets/registry.js";
-
-/** Initialisms Go spells in one case. Matched per word after splitting. */
-const INITIALISMS = new Set([
-  "acl", "api", "ascii", "cpu", "css", "dns", "eof", "guid", "html", "http", "https", "id", "ip",
-  "json", "lhs", "qps", "ram", "rhs", "rpc", "sla", "smtp", "sql", "ssh", "tcp", "tls", "ttl",
-  "udp", "ui", "uid", "uuid", "uri", "url", "utf8", "vm", "xml", "xmpp", "xsrf", "xss", "sku", "sms",
-]);
 
 /** Go keywords a package-level name must not shadow: defined in the target registry. */
 export { GO_KEYWORDS };
@@ -27,18 +21,9 @@ export function goWords(raw: string): string[] {
     .map((word) => word.toLowerCase());
 }
 
-function wordCase(word: string): string {
-  if (INITIALISMS.has(word)) return word.toUpperCase();
-  return word[0]!.toUpperCase() + word.slice(1);
-}
-
-/** Exported Go name: `customer_id` -> `CustomerID`, `listOrders` -> `ListOrders`. */
+/** Exported Go name: `customer_id` -> `CustomerID`, `listOrders` -> `ListOrders`. The rule lives with the planner's names (one copy). */
 export function goExported(raw: string, fallback = "Value"): string {
-  const words = goWords(raw);
-  let name = words.map(wordCase).join("");
-  if (!name) name = fallback;
-  if (/^[0-9]/.test(name)) name = `V${name}`;
-  return name;
+  return goLegacyExported(raw, fallback);
 }
 
 /** Unexported Go name for a local variable: `customer_id` -> `customerID`. */

@@ -42,7 +42,7 @@ import { generationClientConfig, legacyResources, planClient, type ClientConfig,
 import type { OperationKey } from "../match/key.js";
 import type { ClientModel, ExampleValues, OperationContract, PageStrategy, TargetSymbol, WireField } from "../client/model.js";
 import { childAccessor, namespaceOf, type MemberTarget } from "../client/names/collisions.js";
-import { rawMethodIds, rawPagerIds, rawPathParamNames, resourceClassNames, type RawPagers, type ResourceClassNames } from "../client/names/legacy.js";
+import { goTypeStem, rawMethodIds, rawPagerIds, rawPathParamNames, resourceClassNames, type RawPagers, type ResourceClassNames } from "../client/names/legacy.js";
 import { flatIdent } from "../client/names/solve.js";
 import { resourceNodes } from "../client/resources.js";
 import type { TargetId } from "../client/targets/registry.js";
@@ -146,6 +146,11 @@ export function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | un
   if (!symbol) return undefined;
   const pager = adapterNamespacePager(model, key, "go");
   return { service: symbol.path[0] ?? "", method: symbol.name, ...(pager ? { pager } : {}) };
+}
+
+/** The stem of an operation's Go types: `<stem>Params`, `<stem>Body`, `<stem>Item`. */
+export function adapterGoTypeStem(model: ClientModel, key: OperationKey): string {
+  return goTypeStem(model, key);
 }
 
 /** `Service.Method`, the Go name `lockstep names` and change impact print. */

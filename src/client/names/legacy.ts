@@ -29,7 +29,7 @@ import {
   RESOURCE_CLASS_MODULE_NAMES,
   TS_OPERATION_CONTROL_NAMES,
 } from "../targets/registry.js";
-import { snakeOfCamel, takeCounted, typePascalOf, type MemberTarget } from "./collisions.js";
+import { goLegacyExported, snakeOfCamel, takeCounted, typePascalOf, type MemberTarget } from "./collisions.js";
 
 /** The flat namespace of an operation on one SDK target. */
 function namespaceIn(model: ClientModel, key: OperationKey, target: MemberTarget): string {
@@ -137,4 +137,15 @@ export function resourceClassNames(model: ClientModel, target: MemberTarget, nam
 export function rawPathParamNames(wires: readonly string[], target: MemberTarget, sanitize = true): string[] {
   const used = new Set<string>(target === "ts" ? TS_OPERATION_CONTROL_NAMES : PY_OPERATION_CONTROL_NAMES);
   return wires.map((wire) => takeCounted(!sanitize ? wire : target === "ts" ? jsIdent(wire) : pyIdent(wire), used));
+}
+
+/**
+ * The stem the Go module names an operation's own types from (`ListOrders` gives ListOrdersParams,
+ * ListOrdersBody, ListOrdersItem): the operation id as a Go exported name, decided here with the other
+ * names, so no emitter cases an operation id itself.
+ */
+export function goTypeStem(model: ClientModel, key: OperationKey): string {
+  const contract = model.operations.get(key);
+  if (!contract) throw new Error(`goTypeStem: ${key} is not an operation of the model`);
+  return goLegacyExported(contract.operationId ?? key, "Operation");
 }
