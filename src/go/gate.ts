@@ -25,6 +25,10 @@ export type GoGateResult =
 /** Environment for every Go command Lockstep runs: offline, local toolchain, no workspace. */
 export function goEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
+    // A soft heap limit for the toolchain, unless the caller's environment sets one: compiling Stripe's Go
+    // module peaks at 2.8 GB with the default collector and at 2.1 GB with this, about 5 s slower; a small
+    // module never reaches it.
+    GOMEMLIMIT: "2GiB",
     ...process.env,
     GOTOOLCHAIN: "local",
     GOPROXY: "off",
