@@ -11,6 +11,7 @@
  * Pure: every input is in the KitBuild. It reads no file and no environment.
  * It imports src/legacy-emit/plan.ts for types only.
  */
+import { collectGarbage } from "../memory.js";
 import { generateGoKit, type GoKitPlan } from "../go/emit.js";
 import { generateAdapterPy, generateAdapterTs } from "../adapter.js";
 import { parsePythonFloor, pythonRequires } from "../python-floor.js";
@@ -234,7 +235,12 @@ function kitGraph(graph: ApiGraph, entryName: string, stored: string | undefined
 /** A group whose files render on the first call. */
 function group(name: string, render: () => Record<string, string>): KitGroup {
   let files: Record<string, string> | undefined;
-  return { name, files: () => (files ??= render()) };
+  const rendered = (): Record<string, string> => {
+    // What the group before left behind is collected first on a large heap (src/memory.ts).
+    collectGarbage();
+    return render();
+  };
+  return { name, files: () => (files ??= rendered()) };
 }
 
 /** Refuses a GET SSE operation with a body and a classic MCP kit above the tool cap, before anything renders. */

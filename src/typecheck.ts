@@ -1,8 +1,7 @@
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
-import { setFlagsFromString } from "node:v8";
-import { runInNewContext } from "node:vm";
 import type * as TypeScript from "typescript";
+import { collectGarbage } from "./memory.js";
 
 /**
  * The compiler is loaded on the first check, not when this file is: it is 9 MB of JavaScript, and commands
@@ -41,6 +40,7 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
   const typeRoot = nodeTypeRoot();
   if (!typeRoot) return undefined;
   const ts = typescript();
+  // A caller that just generated or ran a large kit holds garbage; the program reuses that heap.
   collectGarbage();
   const program = ts.createProgram(
     names.map((name) => join(dir, name)),
@@ -63,13 +63,3 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
   }));
 }
 
-/**
- * One full collection before a program is built. A strict check of a large kit (Stripe's sdk.ts is 5 MB) needs
- * about 1 GB; a caller that just generated or ran that kit holds garbage the collector has not reached, and
- * the program would grow the heap past it instead of reusing it.
- */
-function collectGarbage(): void {
-  setFlagsFromString("--expose-gc");
-  const gc = runInNewContext("gc") as unknown;
-  if (typeof gc === "function") (gc as () => void)();
-}
