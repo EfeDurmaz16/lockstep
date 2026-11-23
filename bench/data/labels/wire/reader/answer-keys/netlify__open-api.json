@@ -1,0 +1,953 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/netlify__open-api",
+  "level": "wire",
+  "tool": "read",
+  "source": "netlify/open-api@96b688490fa406c71e4453e041ec5a0587d35f0b swagger.yml: operations of the spec the SDK was generated from; 188 rows, 188 after dedupe by verb and route shape; skipped {\"ignored\":0,\"otherVerb\":0,\"externalRef\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "netlify__open-api",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/{account_id}/builds/status",
+      "operationId": "getAccountBuildStatus"
+    },
+    {
+      "verb": "GET",
+      "path": "/{account_slug}/members",
+      "operationId": "listMembersForAccount"
+    },
+    {
+      "verb": "POST",
+      "path": "/{account_slug}/members",
+      "operationId": "addMemberToAccount"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/{account_slug}/members/{member_id}",
+      "operationId": "removeAccountMember"
+    },
+    {
+      "verb": "GET",
+      "path": "/{account_slug}/members/{member_id}",
+      "operationId": "getAccountMember"
+    },
+    {
+      "verb": "PUT",
+      "path": "/{account_slug}/members/{member_id}",
+      "operationId": "updateAccountMember"
+    },
+    {
+      "verb": "GET",
+      "path": "/{account_slug}/sites",
+      "operationId": "listSitesForAccount"
+    },
+    {
+      "verb": "POST",
+      "path": "/{account_slug}/sites",
+      "operationId": "createSiteInTeam"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts",
+      "operationId": "listAccountsForUser"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts",
+      "operationId": "createAccount"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{account_id}",
+      "operationId": "cancelAccount"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{account_id}",
+      "operationId": "getAccount"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{account_id}",
+      "operationId": "updateAccount"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{account_id}/ai-gateway/token",
+      "operationId": "getAccountAIGatewayToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{account_id}/audit",
+      "operationId": "listAccountAuditEvents"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{account_id}/env",
+      "operationId": "getEnvVars"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{account_id}/env",
+      "operationId": "createEnvVars"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{account_id}/env/{key}",
+      "operationId": "deleteEnvVar"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{account_id}/env/{key}",
+      "operationId": "getEnvVar"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/accounts/{account_id}/env/{key}",
+      "operationId": "setEnvVarValue"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{account_id}/env/{key}",
+      "operationId": "updateEnvVar"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{account_id}/env/{key}/value/{id}",
+      "operationId": "deleteEnvVarValue"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/types",
+      "operationId": "listAccountTypesForUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent_runners",
+      "operationId": "listAgentRunners"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners",
+      "operationId": "createAgentRunner"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/agent_runners/{agent_runner_id}",
+      "operationId": "deleteAgentRunner"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent_runners/{agent_runner_id}",
+      "operationId": "getAgentRunner"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/agent_runners/{agent_runner_id}",
+      "operationId": "updateAgentRunner"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/archive",
+      "operationId": "archiveAgentRunner"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/commit",
+      "operationId": "agentRunnerCommitToBranch"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent_runners/{agent_runner_id}/diff",
+      "operationId": "getAgentRunnerDiff"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/pull_request",
+      "operationId": "agentRunnerPullRequest"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent_runners/{agent_runner_id}/sessions",
+      "operationId": "listAgentRunnerSessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/sessions",
+      "operationId": "createAgentRunnerSession"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/agent_runners/{agent_runner_id}/sessions/{agent_runner_session_id}",
+      "operationId": "deleteAgentRunnerSession"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent_runners/{agent_runner_id}/sessions/{agent_runner_session_id}",
+      "operationId": "getAgentRunnerSession"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/agent_runners/{agent_runner_id}/sessions/{agent_runner_session_id}",
+      "operationId": "updateAgentRunnerSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/sessions/{agent_runner_session_id}/answers",
+      "operationId": "answerAgentRunnerSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/sessions/{agent_runner_session_id}/stop",
+      "operationId": "stopAgentRunnerSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/{agent_runner_id}/stop",
+      "operationId": "stopAgentRunner"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent_runners/upload_url",
+      "operationId": "createAgentRunnerUploadUrl"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-gateway/providers",
+      "operationId": "getAIGatewayProviders"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/sites/{site_id}/env",
+      "operationId": "getSiteEnvVars"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/payment_methods",
+      "operationId": "listPaymentMethodsForUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/builds/{build_id}",
+      "operationId": "getSiteBuild"
+    },
+    {
+      "verb": "POST",
+      "path": "/builds/{build_id}/log",
+      "operationId": "updateSiteBuildLog"
+    },
+    {
+      "verb": "POST",
+      "path": "/builds/{build_id}/start",
+      "operationId": "notifyBuildStart"
+    },
+    {
+      "verb": "GET",
+      "path": "/deploy_keys",
+      "operationId": "listDeployKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/deploy_keys",
+      "operationId": "createDeployKey"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/deploy_keys/{key_id}",
+      "operationId": "deleteDeployKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/deploy_keys/{key_id}",
+      "operationId": "getDeployKey"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/deploys/{deploy_id}",
+      "operationId": "deleteDeploy"
+    },
+    {
+      "verb": "GET",
+      "path": "/deploys/{deploy_id}",
+      "operationId": "getDeploy"
+    },
+    {
+      "verb": "POST",
+      "path": "/deploys/{deploy_id}/cancel",
+      "operationId": "cancelSiteDeploy"
+    },
+    {
+      "verb": "PUT",
+      "path": "/deploys/{deploy_id}/edge_functions/{code_sha}",
+      "operationId": "uploadDeployEdgeFunction"
+    },
+    {
+      "verb": "PUT",
+      "path": "/deploys/{deploy_id}/files/{path}",
+      "operationId": "uploadDeployFile"
+    },
+    {
+      "verb": "PUT",
+      "path": "/deploys/{deploy_id}/functions/{name}",
+      "operationId": "uploadDeployFunction"
+    },
+    {
+      "verb": "POST",
+      "path": "/deploys/{deploy_id}/lock",
+      "operationId": "lockDeploy"
+    },
+    {
+      "verb": "POST",
+      "path": "/deploys/{deploy_id}/plugin_runs",
+      "operationId": "createPluginRun"
+    },
+    {
+      "verb": "PUT",
+      "path": "/deploys/{deploy_id}/server/{code_sha}",
+      "operationId": "uploadDeployServer"
+    },
+    {
+      "verb": "POST",
+      "path": "/deploys/{deploy_id}/unlock",
+      "operationId": "unlockDeploy"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/deploys/{deploy_id}/validations_report",
+      "operationId": "updateDeployValidations"
+    },
+    {
+      "verb": "GET",
+      "path": "/dns_zones",
+      "operationId": "getDnsZones"
+    },
+    {
+      "verb": "POST",
+      "path": "/dns_zones",
+      "operationId": "createDnsZone"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dns_zones/{zone_id}",
+      "operationId": "deleteDnsZone"
+    },
+    {
+      "verb": "GET",
+      "path": "/dns_zones/{zone_id}",
+      "operationId": "getDnsZone"
+    },
+    {
+      "verb": "GET",
+      "path": "/dns_zones/{zone_id}/dns_records",
+      "operationId": "getDnsRecords"
+    },
+    {
+      "verb": "POST",
+      "path": "/dns_zones/{zone_id}/dns_records",
+      "operationId": "createDnsRecord"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dns_zones/{zone_id}/dns_records/{dns_record_id}",
+      "operationId": "deleteDnsRecord"
+    },
+    {
+      "verb": "GET",
+      "path": "/dns_zones/{zone_id}/dns_records/{dns_record_id}",
+      "operationId": "getIndividualDnsRecord"
+    },
+    {
+      "verb": "PUT",
+      "path": "/dns_zones/{zone_id}/transfer",
+      "operationId": "transferDnsZone"
+    },
+    {
+      "verb": "GET",
+      "path": "/forms/{form_id}/submissions",
+      "operationId": "listFormSubmissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/hooks",
+      "operationId": "listHooksBySiteId"
+    },
+    {
+      "verb": "POST",
+      "path": "/hooks",
+      "operationId": "createHookBySiteId"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/hooks/{hook_id}",
+      "operationId": "deleteHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/hooks/{hook_id}",
+      "operationId": "getHook"
+    },
+    {
+      "verb": "PUT",
+      "path": "/hooks/{hook_id}",
+      "operationId": "updateHook"
+    },
+    {
+      "verb": "POST",
+      "path": "/hooks/{hook_id}/enable",
+      "operationId": "enableHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/hooks/types",
+      "operationId": "listHookTypes"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth/tickets",
+      "operationId": "createTicket"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth/tickets/{ticket_id}",
+      "operationId": "showTicket"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth/tickets/{ticket_id}/exchange",
+      "operationId": "exchangeTicket"
+    },
+    {
+      "verb": "POST",
+      "path": "/purge",
+      "operationId": "purgeCache"
+    },
+    {
+      "verb": "GET",
+      "path": "/services/",
+      "operationId": "getServices"
+    },
+    {
+      "verb": "GET",
+      "path": "/services/{addonName}",
+      "operationId": "showService"
+    },
+    {
+      "verb": "GET",
+      "path": "/services/{addonName}/manifest",
+      "operationId": "showServiceManifest"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites",
+      "operationId": "listSites"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites",
+      "operationId": "createSite"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}",
+      "operationId": "deleteSite"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}",
+      "operationId": "getSite"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/sites/{site_id}",
+      "operationId": "updateSite"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/agent_runner_hooks",
+      "operationId": "listSiteAgentRunnerHooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/agent_runner_hooks",
+      "operationId": "createSiteAgentRunnerHook"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/agent_runner_hooks/{id}",
+      "operationId": "deleteSiteAgentRunnerHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/agent_runner_hooks/{id}",
+      "operationId": "getSiteAgentRunnerHook"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/agent_runner_hooks/{id}",
+      "operationId": "updateSiteAgentRunnerHook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/agent_runners",
+      "operationId": "createSiteAgentRunner"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/ai-gateway/token",
+      "operationId": "getAIGatewayToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/assets",
+      "operationId": "listSiteAssets"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/assets",
+      "operationId": "createSiteAsset"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/assets/{asset_id}",
+      "operationId": "deleteSiteAsset"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/assets/{asset_id}",
+      "operationId": "getSiteAssetInfo"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/assets/{asset_id}",
+      "operationId": "updateSiteAsset"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/assets/{asset_id}/public_signature",
+      "operationId": "getSiteAssetPublicSignature"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/build_hooks",
+      "operationId": "listSiteBuildHooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/build_hooks",
+      "operationId": "createSiteBuildHook"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/build_hooks/{id}",
+      "operationId": "deleteSiteBuildHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/build_hooks/{id}",
+      "operationId": "getSiteBuildHook"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/build_hooks/{id}",
+      "operationId": "updateSiteBuildHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/builds",
+      "operationId": "listSiteBuilds"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/builds",
+      "operationId": "createSiteBuild"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/database",
+      "operationId": "deleteSiteDatabase"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database",
+      "operationId": "getSiteDatabase"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database",
+      "operationId": "createSiteDatabase"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database/branch",
+      "operationId": "createSiteDatabaseBranch"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/database/branch/{branch_id}",
+      "operationId": "deleteSiteDatabaseBranch"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/branch/{branch_id}",
+      "operationId": "getSiteDatabaseBranch"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/database/branch/{branch_id}/compute/settings",
+      "operationId": "setSiteDatabaseBranchComputeSettings"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database/branch/{branch_id}/reset",
+      "operationId": "resetSiteDatabaseBranch"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/branches",
+      "operationId": "listSiteDatabaseBranches"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/database/compute/settings",
+      "operationId": "clearSiteDatabaseComputeSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/compute/settings",
+      "operationId": "getSiteDatabaseComputeSettings"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/database/compute/settings",
+      "operationId": "setSiteDatabaseComputeSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/migrations",
+      "operationId": "listSiteDatabaseMigrations"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database/migrations/{deploy_id}",
+      "operationId": "runSiteDatabaseMigrations"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/migrations/{name}",
+      "operationId": "getSiteDatabaseMigration"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database/snapshot",
+      "operationId": "createSiteDatabaseSnapshot"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/database/snapshot/{snapshot_id}",
+      "operationId": "deleteSiteDatabaseSnapshot"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/database/snapshot/{snapshot_id}/restore",
+      "operationId": "restoreSiteDatabaseSnapshot"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/database/snapshots",
+      "operationId": "listSiteDatabaseSnapshots"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/deployed-branches",
+      "operationId": "listSiteDeployedBranches"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/deploys",
+      "operationId": "listSiteDeploys"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/deploys",
+      "operationId": "createSiteDeploy"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/deploys/{deploy_id}",
+      "operationId": "deleteSiteDeploy"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/deploys/{deploy_id}",
+      "operationId": "getSiteDeploy"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/deploys/{deploy_id}",
+      "operationId": "updateSiteDeploy"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/deploys/{deploy_id}/restore",
+      "operationId": "restoreSiteDeploy"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/dev_server_hooks",
+      "operationId": "listSiteDevServerHooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/dev_server_hooks",
+      "operationId": "createSiteDevServerHook"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/dev_server_hooks/{id}",
+      "operationId": "deleteSiteDevServerHook"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/dev_server_hooks/{id}",
+      "operationId": "getSiteDevServerHook"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/dev_server_hooks/{id}",
+      "operationId": "updateSiteDevServerHook"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/dev_servers",
+      "operationId": "deleteSiteDevServers"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/dev_servers",
+      "operationId": "listSiteDevServers"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/dev_servers",
+      "operationId": "createSiteDevServer"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/dev_servers/{dev_server_id}",
+      "operationId": "getSiteDevServer"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/dev_servers/{dev_server_id}/activity",
+      "operationId": "markDevServerActivity"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/dev_servers/{dev_server_id}/state",
+      "operationId": "updateDevServerState"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/disable",
+      "operationId": "disableSite"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/dns",
+      "operationId": "getDNSForSite"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/dns",
+      "operationId": "configureDNSForSite"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/enable",
+      "operationId": "enableSite"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/files",
+      "operationId": "listSiteFiles"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/files/{file_path}",
+      "operationId": "getSiteFileByPathName"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/forms",
+      "operationId": "listSiteForms"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/forms/{form_id}",
+      "operationId": "deleteSiteForm"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/functions",
+      "operationId": "searchSiteFunctions"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/identity/{identity_id}/users/{user_id}",
+      "operationId": "getIdentityUser"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/identity/{identity_id}/users/lookup",
+      "operationId": "lookupIdentityUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/metadata",
+      "operationId": "getSiteMetadata"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/metadata",
+      "operationId": "updateSiteMetadata"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/plugin_runs/latest",
+      "operationId": "getLatestPluginRuns"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/plugins/{package}",
+      "operationId": "updatePlugin"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/rollback",
+      "operationId": "rollbackSiteDeploy"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/service-instances",
+      "operationId": "listServiceInstancesForSite"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/services/{addon}/instances",
+      "operationId": "createServiceInstance"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/services/{addon}/instances/{instance_id}",
+      "operationId": "deleteServiceInstance"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/services/{addon}/instances/{instance_id}",
+      "operationId": "showServiceInstance"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/services/{addon}/instances/{instance_id}",
+      "operationId": "updateServiceInstance"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/snippets",
+      "operationId": "listSiteSnippets"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/snippets",
+      "operationId": "createSiteSnippet"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sites/{site_id}/snippets/{snippet_id}",
+      "operationId": "deleteSiteSnippet"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/snippets/{snippet_id}",
+      "operationId": "getSiteSnippet"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/snippets/{snippet_id}",
+      "operationId": "updateSiteSnippet"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/ssl",
+      "operationId": "showSiteTLSCertificate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/ssl",
+      "operationId": "provisionSiteTLSCertificate"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/ssl/certificates",
+      "operationId": "getAllCertificates"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/submissions",
+      "operationId": "listSiteSubmissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/traffic_splits",
+      "operationId": "getSplitTests"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/traffic_splits",
+      "operationId": "createSplitTest"
+    },
+    {
+      "verb": "GET",
+      "path": "/sites/{site_id}/traffic_splits/{split_test_id}",
+      "operationId": "getSplitTest"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/traffic_splits/{split_test_id}",
+      "operationId": "updateSplitTest"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/traffic_splits/{split_test_id}/publish",
+      "operationId": "enableSplitTest"
+    },
+    {
+      "verb": "POST",
+      "path": "/sites/{site_id}/traffic_splits/{split_test_id}/unpublish",
+      "operationId": "disableSplitTest"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sites/{site_id}/unlink_repo",
+      "operationId": "unlinkSiteRepo"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/submissions/{submission_id}",
+      "operationId": "deleteSubmission"
+    },
+    {
+      "verb": "GET",
+      "path": "/submissions/{submission_id}",
+      "operationId": "listFormSubmission"
+    },
+    {
+      "verb": "GET",
+      "path": "/user",
+      "operationId": "getCurrentUser"
+    }
+  ]
+}

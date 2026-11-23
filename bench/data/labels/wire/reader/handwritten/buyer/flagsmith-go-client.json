@@ -1,0 +1,93 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/flagsmith-go-client",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 4 of 4 cases re-derived blind (seed skeptic-2026-11-18:flagsmith-go-client), see each case's skeptic field",
+  "labeledAt": "2026-11-18",
+  "sdk": {
+    "id": "flagsmith-go-client",
+    "org": "flagsmith",
+    "repo": "Flagsmith/flagsmith-go-client",
+    "sha": "139a6c12e54f09bdc46875f103f4a651e894c6b8",
+    "language": "go",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://raw.githubusercontent.com/Flagsmith/flagsmith/15033bd8538bccdabaa6ad87c10ce826f152b3a1/sdk/openapi.yaml"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/flagsmith-go-client",
+  "cases": [
+    {
+      "id": "flagsmith-go-client/01",
+      "operationKey": "GET /api/v1/environment-document/",
+      "expect": {
+        "sends": true,
+        "file": "client.go",
+        "line": 642
+      },
+      "note": "UpdateEnvironment (local evaluation), paged by page_id. baseURL defaults to https://edge.api.flagsmith.com/api/v1/ (config.go:13).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-go-client",
+        "sends": true,
+        "file": "client.go",
+        "line": 642,
+        "agrees": true
+      }
+    },
+    {
+      "id": "flagsmith-go-client/02",
+      "operationKey": "GET /api/v1/flags/",
+      "expect": {
+        "sends": true,
+        "file": "client.go",
+        "line": 464
+      },
+      "note": "GetEnvironmentFlagsFromAPI.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-go-client",
+        "sends": true,
+        "file": "client.go",
+        "line": 464,
+        "agrees": true
+      }
+    },
+    {
+      "id": "flagsmith-go-client/03",
+      "operationKey": "POST /api/v1/identities/",
+      "expect": {
+        "sends": true,
+        "file": "client.go",
+        "line": 501
+      },
+      "note": "GetIdentityFlagsFromAPI.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-go-client",
+        "sends": true,
+        "file": "client.go",
+        "line": 501,
+        "agrees": true
+      }
+    },
+    {
+      "id": "flagsmith-go-client/04",
+      "operationKey": "GET /api/v1/identities/",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends GET /identities/: identity flags are always fetched with POST /identities/ (client.go:501, GetIdentityFlagsFromAPI)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:flagsmith-go-client",
+        "sends": false,
+        "note": "The client only POSTs identities/ (client.go:501); no GET identities/.",
+        "agrees": true
+      }
+    }
+  ]
+}

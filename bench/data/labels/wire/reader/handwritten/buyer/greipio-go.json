@@ -1,0 +1,249 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/greipio-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json (continuation 2026-11-22). No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage g2-labels-handwritten labeling agent (Claude Opus 5.5), reading the SDK source by hand; skeptic pass: 10 of 15 cases re-derived blind (seed skeptic-2026-11-22:greipio-go, seededShuffle over the case ids), the verdict agrees on 10 of 10 and verdict and file agree on 10 of 10, see each case's skeptic field",
+  "labeledAt": "2026-11-22",
+  "heldOut": true,
+  "sdk": {
+    "id": "greipio-go",
+    "org": "greipio",
+    "repo": "Greipio/go",
+    "sha": "b78edf85e765455b965c2ad6a4255664ea38bdc6",
+    "language": "go",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://greip.io/OpenAPI.json (Greip API 2.0.0, fetched 2026-11-22, sha256 5ef5b288383abb8d21f90f016c8ca0fe6f7cad8ac1c7e1bd96b7633bb9879587, the same bytes as the 2026-11-18 fetch in selection.json)"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/greipio-go",
+  "cases": [
+    {
+      "id": "greipio-go/01",
+      "operationKey": "DELETE /account/users",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no account or data-deletion call, and its getRequest and postRequest helpers (helpers.go:14, 89) are unexported, so there is no generic request method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": false,
+        "note": "The SDK never sends DELETE. The only verbs are GET (helpers.go:18) and POST (helpers.go:94). No 'account' or 'users' path exists in any Go file.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/02",
+      "operationKey": "GET /geo/ip/bulk",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 249
+      },
+      "note": "BulkLookup; GET through getRequest (http.NewRequest(\"GET\", ...), helpers.go:18) on baseUrl https://v2.greipapi.com/ (greip.go:11)."
+    },
+    {
+      "id": "greipio-go/03",
+      "operationKey": "GET /geo/ip",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no caller-IP geolocation call; Lookup always sends GET /lookup/ip/{ip} (greip.go:111)."
+      }
+    },
+    {
+      "id": "greipio-go/04",
+      "operationKey": "GET /ip",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no call for the free GET /ip endpoint."
+      }
+    },
+    {
+      "id": "greipio-go/05",
+      "operationKey": "GET /lookup/ip/{ip}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 111
+      },
+      "note": "Lookup; GET through getRequest (helpers.go:18)."
+    },
+    {
+      "id": "greipio-go/06",
+      "operationKey": "GET /lookup/asn/{asn}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 441
+      },
+      "note": "AsnLookup; GET through getRequest (helpers.go:18).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 441,
+        "note": "Greip.AsnLookup calls getRequest(\"lookup/asn/\"+url.PathEscape(asn)). getRequest prefixes BaseURL https://v2.greipapi.com and sets the verb with http.NewRequest(\"GET\", ...) at helpers.go:18.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/07",
+      "operationKey": "GET /lookup/countries/{country_code}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 340
+      },
+      "note": "Country; the getRequest call starts on line 339; GET (helpers.go:18).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 340,
+        "note": "Greip.Country calls getRequest with \"lookup/countries/\"+url.PathEscape(strings.ToUpper(countryCode)) (call starts at greip.go:339). The GET verb is set at helpers.go:18.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/08",
+      "operationKey": "GET /lookup/iban/{iban}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 589
+      },
+      "note": "IBAN; GET through getRequest (helpers.go:18).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 589,
+        "note": "Greip.IBAN calls getRequest(\"lookup/iban/\"+url.PathEscape(iban)). The GET verb is set at helpers.go:18.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/09",
+      "operationKey": "GET /lookup/domains/{domain}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no domain lookup call."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": false,
+        "note": "No library method sends a domain lookup. 'domain' shows up only as a JSON struct tag in types.go:43 and types.go:208, in comments, and in cmd/livecheck sample data. No 'lookup/domains' path is built anywhere.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/10",
+      "operationKey": "GET /lookup/bin/{bin}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no BIN lookup call."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": false,
+        "note": "No library method sends a BIN lookup. The Go files contain no 'bin' path. The only other GET paths are lookup/ip, score/ip, geo/ip/bulk, lookup/countries, lookup/asn, score/email, score/phone and lookup/iban, all in greip.go. getRequest is unexported, so callers cannot send arbitrary paths.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/11",
+      "operationKey": "GET /score/phone/{phone}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 543
+      },
+      "note": "Phone; GET through getRequest (helpers.go:18), country_code in the query.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 543,
+        "note": "Greip.Phone calls getRequest(\"score/phone/\"+url.PathEscape(phone)) with the country_code query param. The GET verb is set at helpers.go:18.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/12",
+      "operationKey": "POST /score/payments",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 650
+      },
+      "note": "Payment; POST through postRequest (http.NewRequest(\"POST\", ...), helpers.go:94).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 650,
+        "note": "Greip.Payment calls postRequest(\"score/payments\") with a JSON body {data: ...}. The POST verb is set with http.NewRequest(\"POST\", ...) at helpers.go:94.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/13",
+      "operationKey": "POST /score/text",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 395
+      },
+      "note": "Profanity; POST through postRequest (helpers.go:94).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 395,
+        "note": "Greip.Profanity calls postRequest(\"score/text\") with a JSON body {text: ...}. The POST verb is set at helpers.go:94.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/14",
+      "operationKey": "GET /score/email/{email}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 487
+      },
+      "note": "Email; GET through getRequest (helpers.go:18).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:greipio-go",
+        "sends": true,
+        "file": "greip.go",
+        "line": 487,
+        "note": "Greip.Email calls getRequest(\"score/email/\"+url.PathEscape(email)). The GET verb is set at helpers.go:18.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-go/15",
+      "operationKey": "GET /score/ip/{ip}",
+      "expect": {
+        "sends": true,
+        "file": "greip.go",
+        "line": 158
+      },
+      "note": "Threats; GET through getRequest (helpers.go:18)."
+    }
+  ]
+}

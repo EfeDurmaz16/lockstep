@@ -1,0 +1,499 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/smartsheet-javascript-sdk",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json (continuation 2026-11-22). No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage g2-labels-handwritten labeling agent (Claude Opus 5.5), reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-22:smartsheet-javascript-sdk, seededShuffle over the case ids), the verdict agrees on 10 of 10 and verdict and file agree on 10 of 10, see each case's skeptic field",
+  "labeledAt": "2026-11-22",
+  "heldOut": true,
+  "sdk": {
+    "id": "smartsheet-javascript-sdk",
+    "org": "smartsheet",
+    "repo": "smartsheet/smartsheet-javascript-sdk",
+    "sha": "7c11ba78987eba76058f2f0886bf584b8b606397",
+    "language": "ts",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://developers.smartsheet.com/_bundle/api/smartsheet/openapi.yaml (Smartsheet API 2.0.0, fetched 2026-11-22, sha256 cd9182a748fc68fe5440e0742d9ff0cf259c736dc1b1eb042048169fb0cd9771, 189 operations; the 2026-11-18 fetch in selection.json notDrawnTruth had 188 operations and another sha256); operationKey = spec path, relative to the server https://api.smartsheet.com/2.0"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/smartsheet-javascript-sdk",
+  "cases": [
+    {
+      "id": "smartsheet-javascript-sdk/01",
+      "operationKey": "GET /contacts",
+      "expect": {
+        "sends": true,
+        "file": "lib/contacts/index.ts",
+        "line": 32
+      },
+      "note": "contacts.listContacts; the module url is apiUrls.contacts ('contacts', lib/utils/apis.ts:4) set on line 18; GET; buildUrl prefixes https://api.smartsheet.com/2.0/ (lib/utils/httpRequestor.js:73)."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/02",
+      "operationKey": "GET /events",
+      "expect": {
+        "sends": true,
+        "file": "lib/events/index.ts",
+        "line": 29
+      },
+      "note": "events.getEvents; the module url is apiUrls.events ('events') set on line 14; GET; buildUrl prefixes https://api.smartsheet.com/2.0/ (lib/utils/httpRequestor.js:73).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/events/index.ts",
+        "line": 14,
+        "note": "events.getEvents (line 25) sends to optionsToSend.url = options.apiUrls.events (line 14). That value is 'events' in lib/utils/apis.ts:5. It picks the verb with requester.get at line 29. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 29); the skeptic named the line of the module default url that writes the path (line 14). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/03",
+      "operationKey": "POST /favorites",
+      "expect": {
+        "sends": true,
+        "file": "lib/favorites/index.ts",
+        "line": 33
+      },
+      "note": "favorites.addItemsToFavorites (also the addXToFavorites helpers and addMultipleToFavorites, line 73); the module url is apiUrls.favorites ('favorites') set on line 21; POST."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/04",
+      "operationKey": "POST /filteredEvents",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no filtered events call (events.getEvents sends GET /events, lib/events/index.ts:29); reachable only through the generic client.request get, post, put, postFile and delete methods (lib/request/index.ts), which take any url."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": false,
+        "note": "No 'filteredEvents' string appears anywhere in the non-test code. The events module only sends GET to 'events' (lib/events/index.ts:14,29). You can reach this route only through the generic client.request.post (lib/request/index.ts:14).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/05",
+      "operationKey": "DELETE /folders/{folderId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/folders/index.ts",
+        "line": 52
+      },
+      "note": "folders.deleteFolder; DELETE on line 53."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/06",
+      "operationKey": "GET /folders/{folderId}/children",
+      "expect": {
+        "sends": true,
+        "file": "lib/folders/index.ts",
+        "line": 84
+      },
+      "note": "folders.getFolderChildren; GET on line 85."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/07",
+      "operationKey": "GET /governance/data-classification/settings",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no governance or data classification settings call (sheets.setDataClassification sends PUT /sheets/{sheetId}/dataclassification); reachable only through the generic client.request get, post, put, postFile and delete methods (lib/request/index.ts), which take any url."
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/08",
+      "operationKey": "POST /groups",
+      "expect": {
+        "sends": true,
+        "file": "lib/groups/index.ts",
+        "line": 45
+      },
+      "note": "groups.createGroup; the module url is apiUrls.groups ('groups') set on line 25; POST."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/09",
+      "operationKey": "POST /home/folders",
+      "expect": {
+        "sends": true,
+        "file": "lib/home/index.ts",
+        "line": 52
+      },
+      "note": "home.createFolder (the home module is marked deprecated in index.ts:117 to 126 but still exported); POST on line 53. The truth marks the operation deprecated."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/10",
+      "operationKey": "POST /imageurls",
+      "expect": {
+        "sends": true,
+        "file": "lib/images/index.ts",
+        "line": 21
+      },
+      "note": "images.listImageUrls; the module url is apiUrls.imageUrls ('imageurls') set on line 14; POST."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/11",
+      "operationKey": "GET /reports/{reportId}/columns/{columnVirtualId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/reports/index.ts",
+        "line": 185
+      },
+      "note": "reports.getReportColumn; GET on line 187."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/12",
+      "operationKey": "GET /reports/{reportId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/reports/index.ts",
+        "line": 64
+      },
+      "note": "reports.getReport (also getReportAsExcel and getReportAsCSV, lines 83 and 89, with another Accept header); GET on line 67."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/13",
+      "operationKey": "POST /reports/{reportId}/scope",
+      "expect": {
+        "sends": true,
+        "file": "lib/reports/index.ts",
+        "line": 128
+      },
+      "note": "reports.addReportScope; POST on line 129."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/14",
+      "operationKey": "GET /search/sheets/{sheetId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/search/index.ts",
+        "line": 25
+      },
+      "note": "search.searchSheet; GET on line 26."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/15",
+      "operationKey": "GET /serverinfo",
+      "expect": {
+        "sends": true,
+        "file": "lib/server/index.ts",
+        "line": 14
+      },
+      "note": "server.getInfo; the module url is apiUrls.server ('serverinfo', lib/utils/apis.ts:13) set on line 8; GET."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/16",
+      "operationKey": "POST /shares",
+      "expect": {
+        "sends": true,
+        "file": "lib/sharing/index.ts",
+        "line": 244
+      },
+      "note": "sharing.shareAsset; baseUrl is 'shares' (line 205); POST on line 246.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/sharing/index.ts",
+        "line": 205,
+        "note": "sharing.shareAsset (line 243) sets url to baseUrl. baseUrl is the literal 'shares' (line 205). It picks the verb with requestor.post at line 246. The assetType and assetId go in queryParameters. The module is wired in as client.sharing at index.ts:132. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 244); the skeptic named the line of the baseUrl literal that writes the path (line 205). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/17",
+      "operationKey": "POST /sheets/{sheetId}/proofs/{proofId}/discussions",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no proofs module (lib/proofs holds only types.ts) and no proof discussion call; reachable only through the generic client.request get, post, put, postFile and delete methods (lib/request/index.ts), which take any url."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": false,
+        "note": "No proofs discussion path exists. sheets.createDiscussion posts to sheets/{sheetId}/discussions instead (lib/sheets/discussions.js:34, post at line 20). There is no proofs segment and no proofId. You can reach this route only through the generic client.request.post.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/18",
+      "operationKey": "GET /sheets/{sheetId}/columns/{columnId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/columns.js",
+        "line": 9
+      },
+      "note": "sheets.getColumn (the export map binds getColumn to getColumns, line 38); buildUrl appends '/' + columnId when given (lines 29 to 31); GET on line 10."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/19",
+      "operationKey": "POST /sheets/{sheetId}/discussions/{discussionId}/comments",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/discussions.js",
+        "line": 24
+      },
+      "note": "sheets.addDiscussionComment; buildUrl gives /sheets/{sheetId}/discussions/{discussionId} (lines 34 to 36); POST on line 25."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/20",
+      "operationKey": "PUT /sheets/{sheetId}/dataclassification",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/dataclassification.ts",
+        "line": 20
+      },
+      "note": "sheets.setDataClassification; buildUrl writes /sheets/{sheetId}/dataclassification (line 14); PUT on line 21."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/21",
+      "operationKey": "GET /sheets/{sheetId}/proofs",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no proofs module (lib/proofs holds only types.ts); reachable only through the generic client.request get, post, put, postFile and delete methods (lib/request/index.ts), which take any url."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": false,
+        "note": "No library method builds a proofs path. lib/proofs/ holds only types.ts (the Proof interface, used by lib/rows/types.ts). A grep of the non-test code finds no 'proofs' URL. You can reach it only through the generic client.request.get (lib/request/index.ts:11).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/22",
+      "operationKey": "GET /sheets/{sheetId}/version",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/get.js",
+        "line": 43
+      },
+      "note": "sheets.getSheetVersion; GET on line 44.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/sheets/get.js",
+        "line": 43,
+        "note": "sheets.getSheetVersion (line 42) builds buildUrl(sheetId) + '/version' (line 43). It picks the verb with requestor.get at line 44. The method is merged into client.sheets at lib/sheets/index.js:83.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/23",
+      "operationKey": "GET /sheets/{sheetId}/proofs/{proofId}/versions",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no proofs module (lib/proofs holds only types.ts); reachable only through the generic client.request get, post, put, postFile and delete methods (lib/request/index.ts), which take any url."
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/24",
+      "operationKey": "GET /sheets/{sheetId}/rows/{rowId}/discussions",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/rows.js",
+        "line": 19
+      },
+      "note": "sheets.getRowDiscussions; buildUrlWithRowId gives /sheets/{sheetId}/rows/{rowId} (lines 89 and 91); GET on line 20."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/25",
+      "operationKey": "POST /sheets/{sheetId}/rows/{rowId}/attachments",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/rows.js",
+        "line": 44
+      },
+      "note": "sheets.addRowUrlAttachment (also addRowAttachment); addRowFileAttachment sends the same route with postFile on lines 49 to 50; POST on line 45."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/26",
+      "operationKey": "POST /sheets",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/create.js",
+        "line": 12
+      },
+      "note": "sheets.createSheet; the module url is apiUrls.sheets ('sheets') set on line 8; POST. The truth marks the operation deprecated (create a sheet in the Sheets folder)."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/27",
+      "operationKey": "DELETE /sheets/{sheetId}/attachments/{attachmentId}/versions",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/attachments.js",
+        "line": 39
+      },
+      "note": "sheets.deleteAllAttachmentVersions; buildUrl gives /sheets/{sheetId}/attachments/{attachmentId} (lines 44 to 46); DELETE on line 40."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/28",
+      "operationKey": "GET /sheets/{sheetId}/publish",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/index.js",
+        "line": 45
+      },
+      "note": "sheets.getPublishStatus; GET on line 46."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/29",
+      "operationKey": "PUT /sheets/{sheetId}/summary/fields",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/sheetsummaries.js",
+        "line": 29
+      },
+      "note": "sheets.updateSummaryFields; buildFieldsUrl gives /sheets/{sheetId}/summary/fields (lines 38 and 40); PUT on line 30.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/sheets/sheetsummaries.js",
+        "line": 40,
+        "note": "sheets.updateSummaryFields (line 28) uses buildFieldsUrl, which is buildSummaryUrl (sheets/{sheetId}/summary, line 38) + '/fields' (line 40). It picks the verb with requestor.put at line 30. The method is merged into client.sheets at lib/sheets/index.js:84. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 29); the skeptic named the line of buildFieldsUrl that writes the path (line 40). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/30",
+      "operationKey": "GET /sheets/{sheetId}/discussions/{discussionId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/discussions.js",
+        "line": 9
+      },
+      "note": "sheets.getDiscussion (the export map binds getDiscussion to getDiscussions, line 43); buildUrl appends '/' + discussionId when given (lines 34 to 36); GET on line 10."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/31",
+      "operationKey": "POST /sheets/{sheetId}/crosssheetreferences",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/crosssheetreferences.js",
+        "line": 9
+      },
+      "note": "sheets.createCrossSheetReference; buildUrlBase gives /sheets/{sheetId}/crosssheetreferences (line 23); POST on line 10.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/sheets/crosssheetreferences.js",
+        "line": 23,
+        "note": "sheets.createCrossSheetReference (line 8) builds the URL with buildUrlBase: apiUrls.sheets + '/' + sheetId + '/crosssheetreferences' (line 23). It picks the verb with requestor.post at line 10. The method is merged into client.sheets at lib/sheets/index.js:81. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 9); the skeptic named the line of buildUrlBase that writes the path (line 23). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/32",
+      "operationKey": "GET /sights/{sightId}/path",
+      "expect": {
+        "sends": true,
+        "file": "lib/sights/index.ts",
+        "line": 93
+      },
+      "note": "sights.getSightPath; GET on line 94."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/33",
+      "operationKey": "POST /token",
+      "expect": {
+        "sends": true,
+        "file": "lib/tokens/index.ts",
+        "line": 29
+      },
+      "note": "tokens.getAccessToken (grant_type authorization_code) and refreshAccessToken (line 42); the module url is apiUrls.token ('token') set on line 17; POST."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/34",
+      "operationKey": "GET /users/sheets",
+      "expect": {
+        "sends": true,
+        "file": "lib/sheets/get.js",
+        "line": 48
+      },
+      "note": "sheets.listOrganizationSheets (in the sheets module, not users); GET on line 49."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/35",
+      "operationKey": "GET /users/{userId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/users/index.ts",
+        "line": 50
+      },
+      "note": "users.getUser; GET on line 51."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/36",
+      "operationKey": "GET /users/me",
+      "expect": {
+        "sends": true,
+        "file": "lib/users/index.ts",
+        "line": 58
+      },
+      "note": "users.getCurrentUser; GET on line 59."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/37",
+      "operationKey": "POST /users/{userId}/plans/{planId}/upgrade",
+      "expect": {
+        "sends": true,
+        "file": "lib/users/index.ts",
+        "line": 101
+      },
+      "note": "users.upgradeUser; buildUserUpgradeUrl writes /users/{userId}/plans/{planId}/upgrade (lines 144 to 145); POST on line 102."
+    },
+    {
+      "id": "smartsheet-javascript-sdk/38",
+      "operationKey": "POST /webhooks",
+      "expect": {
+        "sends": true,
+        "file": "lib/webhooks/index.ts",
+        "line": 31
+      },
+      "note": "webhooks.createWebhook; buildUrl() returns apiUrls.webhooks ('webhooks', line 70); POST on line 32.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/webhooks/index.ts",
+        "line": 70,
+        "note": "webhooks.createWebhook (line 27) calls buildUrl() with no id, which returns options.apiUrls.webhooks (line 70). That value is 'webhooks' in lib/utils/apis.ts:18. It picks the verb with requestor.post at line 32. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 31); the skeptic named the line of buildUrl that writes the path (line 70). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/39",
+      "operationKey": "POST /workspaces",
+      "expect": {
+        "sends": true,
+        "file": "lib/workspaces/index.js",
+        "line": 32
+      },
+      "note": "workspaces.createWorkspace; buildUrl returns apiUrls.workspaces when no workspaceId is given (lines 90 to 95); POST on line 33.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:smartsheet-javascript-sdk",
+        "sends": true,
+        "file": "lib/workspaces/index.js",
+        "line": 95,
+        "note": "workspaces.createWorkspace (line 31) calls buildUrl. With no workspaceId it returns options.apiUrls.workspaces + '' (line 95). That value is 'workspaces' in lib/utils/apis.ts:19. It picks the verb with requestor.post at line 33. Settled: same verdict and the same file; only the line differs. The label names the line in the method that sets this route's URL or sends it (line 32); the skeptic named the line of buildUrl that writes the path (line 95). Both lines are in the same call chain and the case note names both.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "smartsheet-javascript-sdk/40",
+      "operationKey": "PUT /workspaces/{workspaceId}",
+      "expect": {
+        "sends": true,
+        "file": "lib/workspaces/index.js",
+        "line": 42
+      },
+      "note": "workspaces.updateWorkspace; buildUrl appends '/' + workspaceId (lines 92 to 93); PUT on line 43."
+    }
+  ]
+}

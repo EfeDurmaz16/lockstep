@@ -1,0 +1,505 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/livechat-lc-sdk-js",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json (continuation 2026-11-22). No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage g2-labels-handwritten labeling agent (Claude Opus 5.5), reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-22:livechat-lc-sdk-js, seededShuffle over the case ids), the verdict agrees on 10 of 10 and verdict and file agree on 10 of 10, see each case's skeptic field",
+  "labeledAt": "2026-11-22",
+  "heldOut": true,
+  "sdk": {
+    "id": "livechat-lc-sdk-js",
+    "org": "livechat",
+    "repo": "livechat/lc-sdk-js",
+    "sha": "0f55e1f0d639e5b3c0049d0fafbc5cb702a51291",
+    "language": "ts",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://www.text.com/docs/api/{agent-chat,customer-chat,configuration}/v3.7/openapi.json (fetched 2026-11-22, the same sha256 per file as the 2026-11-18 fetch in selection.json); operationKey = server path + spec path"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/livechat-lc-sdk-js",
+  "cases": [
+    {
+      "id": "livechat-lc-sdk-js/01",
+      "operationKey": "POST /v3.7/agent/action/get_thread_transcript",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 350
+      },
+      "note": "agent Web.getThreadTranscript; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/02",
+      "operationKey": "POST /v3.7/agent/action/update_chat_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 233
+      },
+      "note": "agent Web.updateChatProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/03",
+      "operationKey": "POST /v3.7/agent/action/mark_events_as_seen",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 395
+      },
+      "note": "agent Web.markEventsAsSeen; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 395,
+        "note": "Agent.Web.markEventsAsSeen() calls this.send(\"mark_events_as_seen\", { chat_id, seen_up_to }). The type is \"agent\". The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/04",
+      "operationKey": "POST /v3.7/agent/action/list_chats",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 44
+      },
+      "note": "agent Web.listChats; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 44,
+        "note": "Agent.Web.listChats() calls this.send(\"list_chats\", opts || {}). The type is \"agent\" (src/agent/web.ts:36). The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46. The same action in src/agent/rtm.ts:100 goes over WebSocket and is not counted.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/05",
+      "operationKey": "POST /v3.7/agent/action/upload_file",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 215
+      },
+      "note": "agent Web.uploadFile; axios.post on line 216. The URL is built without a scheme (APIURL defaults to api.livechatinc.com, src/internal/constants.ts:2; only WebAPI.call adds https:/), so with the default options the request does not reach the API host (a relative URL in a browser, an invalid URL in Node). The method names and sends this route; the missing scheme is a defect of the SDK, not a different route."
+    },
+    {
+      "id": "livechat-lc-sdk-js/06",
+      "operationKey": "POST /v3.7/agent/action/resume_chat",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 89
+      },
+      "note": "agent Web.resumeChat; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46). Line 89 is the string-id branch; line 90 sends the same action with a parameters object.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 89,
+        "note": "Agent.Web.resumeChat() calls this.send(\"resume_chat\", ...) on line 89 (string id) and line 90 (object). The type is \"agent\". The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/07",
+      "operationKey": "POST /v3.7/agent/action/delete_chat_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 242
+      },
+      "note": "agent Web.deleteChatProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 242,
+        "note": "Agent.Web.deleteChatProperties() calls this.send(\"delete_chat_properties\", { id, properties }). The type is \"agent\". The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/08",
+      "operationKey": "POST /v3.7/agent/action/remove_user_from_chat",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 167
+      },
+      "note": "agent Web.removeUserFromChat; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/09",
+      "operationKey": "POST /v3.7/agent/action/send_rich_message_postback",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 224
+      },
+      "note": "agent Web.sendRichMessagePostback; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/10",
+      "operationKey": "POST /v3.7/agent/action/send_typing_indicator",
+      "expect": {
+        "sends": true,
+        "file": "src/agent/web.ts",
+        "line": 414
+      },
+      "note": "agent Web.sendTypingIndicator; WebAPI.send posts to https://api.livechatinc.com/v3.7/agent/action/<action> (URL built at src/internal/index.ts:44, ApiVersion 3.7 at src/internal/constants.ts:1, POST unless the action is in actionsMethodGet, line 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/11",
+      "operationKey": "POST /v3.7/configuration/action/delete_greeting",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 725
+      },
+      "note": "ConfigurationAPI.deleteGreeting; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/12",
+      "operationKey": "POST /v3.7/configuration/action/add_allowed_domain",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: src/configuration/index.ts has no add_allowed_domain call; the action is reachable only through the public generic WebAPI.send(action, payload) (src/internal/index.ts:31)."
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/13",
+      "operationKey": "POST /v3.7/configuration/action/issue_bot_token",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 244
+      },
+      "note": "ConfigurationAPI.issueBotToken; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/14",
+      "operationKey": "POST /v3.7/configuration/action/register_webhook",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 509
+      },
+      "note": "ConfigurationAPI.registerWebhook; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/15",
+      "operationKey": "POST /v3.7/configuration/action/list_bots",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 261
+      },
+      "note": "ConfigurationAPI.listBots; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 261,
+        "note": "Configuration.Web.listBots() calls this.send(\"list_bots\", { all, ...fields }). The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/16",
+      "operationKey": "POST /v3.7/configuration/action/add_auto_access",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 566
+      },
+      "note": "ConfigurationAPI.addAutoAccess; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/17",
+      "operationKey": "POST /v3.7/configuration/action/list_webhooks",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 517
+      },
+      "note": "ConfigurationAPI.listWebhooks; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/18",
+      "operationKey": "POST /v3.7/configuration/action/unregister_property",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 422
+      },
+      "note": "ConfigurationAPI.unregisterProperty; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/19",
+      "operationKey": "POST /v3.7/configuration/action/delete_bot_template",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 319
+      },
+      "note": "ConfigurationAPI.deleteBotTemplate; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/20",
+      "operationKey": "POST /v3.7/configuration/action/list_groups",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 396
+      },
+      "note": "ConfigurationAPI.listGroups; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 396,
+        "note": "Configuration.Web.listGroups() calls this.send(\"list_groups\", { fields }). The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/21",
+      "operationKey": "POST /v3.7/configuration/action/update_company_details",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 669
+      },
+      "note": "ConfigurationAPI.updateCompanyDetails; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/22",
+      "operationKey": "POST /v3.7/configuration/action/update_auto_access",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 590
+      },
+      "note": "ConfigurationAPI.updateAutoAccess; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/23",
+      "operationKey": "POST /v3.7/configuration/action/approve_agent",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 170
+      },
+      "note": "ConfigurationAPI.approveAgent; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/24",
+      "operationKey": "POST /v3.7/configuration/action/delete_group_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 497
+      },
+      "note": "ConfigurationAPI.deleteGroupProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/25",
+      "operationKey": "POST /v3.7/configuration/action/check_product_limits_for_plan",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 601
+      },
+      "note": "ConfigurationAPI.checkProductLimitsForPlan; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/26",
+      "operationKey": "POST /v3.7/configuration/action/list_greetings",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 741
+      },
+      "note": "ConfigurationAPI.listGreetings; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/27",
+      "operationKey": "POST /v3.7/configuration/action/get_license_webhooks_state",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 558
+      },
+      "note": "ConfigurationAPI.getLicenseWebhooksState; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 558,
+        "note": "Configuration.Web.getLicenseWebhooksState() calls this.send(\"get_license_webhooks_state\", { client_id }). The type is \"configuration\" (src/configuration/index.ts:55). The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/28",
+      "operationKey": "POST /v3.7/configuration/action/update_group_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 485
+      },
+      "note": "ConfigurationAPI.updateGroupProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/29",
+      "operationKey": "POST /v3.7/configuration/action/delete_license_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/configuration/index.ts",
+        "line": 476
+      },
+      "note": "ConfigurationAPI.deleteLicenseProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/configuration/action/<action> (src/internal/index.ts:44 and 46)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/30",
+      "operationKey": "POST /v3.7/configuration/action/update_form",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: src/configuration/index.ts has no update_form call (the customer client only reads forms with get_form); the action is reachable only through the public generic WebAPI.send(action, payload) (src/internal/index.ts:31)."
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/31",
+      "operationKey": "POST /v3.7/configuration/action/update_group",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: ConfigurationAPI.updateGroup (src/configuration/index.ts:369) sends the action create_group (line 375), not update_group; no other code names update_group. Reachable only through the public generic WebAPI.send(action, payload) (src/internal/index.ts:31)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": false,
+        "note": "Configuration.Web.updateGroup() (src/configuration/index.ts:369) actually calls this.send(\"create_group\", ...) at line 375. So it sends POST /v3.7/configuration/action/create_group, not update_group. No file under src uses the action name \"update_group\". The only near match is \"update_group_properties\" at line 485, which is a different route.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/32",
+      "operationKey": "POST /v3.7/customer/action/upload_file",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 115
+      },
+      "note": "customer Web.uploadFile; axios.post on line 116. The URL is built without a scheme (APIURL defaults to api.livechatinc.com, src/internal/constants.ts:2; only WebAPI.call adds https:/), so with the default options the request does not reach the API host (a relative URL in a browser, an invalid URL in Node). The method names and sends this route; the missing scheme is a defect of the SDK, not a different route."
+    },
+    {
+      "id": "livechat-lc-sdk-js/33",
+      "operationKey": "POST /v3.7/customer/action/get_chat",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 60
+      },
+      "note": "customer Web.getChat; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/34",
+      "operationKey": "POST /v3.7/customer/action/send_rich_message_postback",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 124
+      },
+      "note": "customer Web.sendRichMessagePostback; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/35",
+      "operationKey": "GET /v3.7/customer/action/list_group_properties",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: src/customer/web.ts has no list_group_properties call (and WebAPI.send would POST it, since only get_dynamic_configuration, get_configuration and get_localization are sent with GET, src/internal/index.ts:17); the action is reachable only through the public generic WebAPI.send(action, payload) (src/internal/index.ts:31)."
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/36",
+      "operationKey": "POST /v3.7/customer/action/get_customer",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 259
+      },
+      "note": "customer Web.getCustomer; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/37",
+      "operationKey": "GET /v3.7/customer/action/get_localization",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 375
+      },
+      "note": "customer Web.getLocalization; sent with GET because get_localization is in actionsMethodGet (src/internal/index.ts:17, 46), payload in the query (line 60)."
+    },
+    {
+      "id": "livechat-lc-sdk-js/38",
+      "operationKey": "POST /v3.7/customer/action/delete_thread_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 176
+      },
+      "note": "customer Web.deleteThreadProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 176,
+        "note": "Customer.Web.deleteThreadProperties() calls this.send(\"delete_thread_properties\", ...). WebAPI.call (src/internal/index.ts:44) builds https://api.livechatinc.com/v3.7/customer/action/<action>. Version 3.7 comes from src/internal/constants.ts:1. The verb is chosen at src/internal/index.ts:46: POST, because the action is not in the GET list on line 17.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/39",
+      "operationKey": "POST /v3.7/customer/action/list_group_statuses",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 269
+      },
+      "note": "customer Web.listGroupStatuses; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:livechat-lc-sdk-js",
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 269,
+        "note": "Customer.Web.listGroupStatuses() calls this.send(\"list_group_statuses\", req). The type is \"customer\" (src/customer/web.ts:34). The URL is built at src/internal/index.ts:44. The verb is POST from src/internal/index.ts:46.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "livechat-lc-sdk-js/40",
+      "operationKey": "POST /v3.7/customer/action/update_event_properties",
+      "expect": {
+        "sends": true,
+        "file": "src/customer/web.ts",
+        "line": 196
+      },
+      "note": "customer Web.updateEventProperties; WebAPI.send posts to https://api.livechatinc.com/v3.7/customer/action/<action> with organization_id in the query (src/internal/index.ts:44, 46, 61 to 62)."
+    }
+  ]
+}

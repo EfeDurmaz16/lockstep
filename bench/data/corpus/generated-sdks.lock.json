@@ -1,0 +1,955 @@
+{
+  "schema": "bench.generated-sdks-lock/v1",
+  "pinnedAt": "2026-11-18",
+  "seed": "generated-sdks-2026-11-18",
+  "rules": {
+    "set": "public generated SDKs from the fleets.lock.json sources, the campaign2 corpus reports and the regrade, across the generator families of design-pr4 3.1, TypeScript, JavaScript, Python and Go first, plus Java, PHP and Ruby where a dialect pack claims them; a candidate whose generator marker or answer key is not in the repository is listed in leftOut",
+    "pins": "the fleets.lock.json sha when the repo is there; any other repo's sha is HEAD resolved once on 2026-11-18 through the unauthenticated GitHub API and written as a literal in the import script",
+    "heldOut": "copied from the fleets.lock.json org when the org is there; an org this stage added (not in fleets.lock.json, read by no builder and no hand check) is held out; no draw, so the seed is not used",
+    "answerKey": "embedded-spec: every get, put, post, patch, delete and head operation of the spec the repository names as the generator input (Speakeasy out.openapi.yaml or workflow source output, hey-api config input, go-swagger Makefile spec, Kiota lock description, Stone route specs of the pinned spec submodule), minus x-speakeasy-ignore and x-fern-ignore; endpoint-table: rows of the form | **VERB** /path | in README.md (file README.md), else in the per-API docs pages (file docs), or Fern wiremock mappings (a lower bound: Fern writes no mapping for an endpoint its wire tests skip); method-reference: <code title=\"verb /path\"> lines of api.md, or of every api.md when the reference is split per resource folder (file **/api.md); stats-file: an endpoint count only. Paths as the key writes them (no server base path added), query stripped, deduped on the kernel's route shape (pathShape). endpointCount is the generator's configured_endpoints, which counts methods, so it can exceed the number of distinct routes"
+  },
+  "counts": {
+    "sdks": 52,
+    "heldOut": 15,
+    "tuning": 37,
+    "generator": {
+      "castiron": 3,
+      "fern": 8,
+      "go-swagger": 1,
+      "hey-api": 1,
+      "kiota": 1,
+      "openapi-generator": 12,
+      "speakeasy": 3,
+      "stainless": 17,
+      "stone": 3,
+      "swagger-codegen": 3
+    },
+    "language": {
+      "go": 21,
+      "java": 2,
+      "js": 1,
+      "php": 3,
+      "python": 14,
+      "ruby": 1,
+      "ts": 10
+    },
+    "answerKey": {
+      "embedded-spec": 9,
+      "endpoint-table": 23,
+      "method-reference": 20
+    },
+    "operations": 15662,
+    "leftOut": 35
+  },
+  "sdks": [
+    {
+      "id": "anthropics__anthropic-sdk-go",
+      "org": "anthropics",
+      "repo": "anthropics/anthropic-sdk-go",
+      "sha": "65730ae1423d33f65d1c27ac4e118fa3524ca00f",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "anthropics__anthropic-sdk-python",
+      "org": "anthropics",
+      "repo": "anthropics/anthropic-sdk-python",
+      "sha": "10c82e8e8a968f624797df48d6115c4cc6b32551",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "anthropics__anthropic-sdk-typescript",
+      "org": "anthropics",
+      "repo": "anthropics/anthropic-sdk-typescript",
+      "sha": "3f13f60335f8bcf91a782785f4f16e4267c999ad",
+      "language": "ts",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "auth0__auth0-python",
+      "org": "auth0",
+      "repo": "auth0/auth0-python",
+      "sha": "fb85e792d3c55964f2441a241174b9a2c9c2a6a4",
+      "language": "python",
+      "generator": "fern",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "auth0__go-auth0",
+      "org": "auth0",
+      "repo": "auth0/go-auth0",
+      "sha": "6b55416bdd2c5168e96450481752d57035d1c18a",
+      "language": "go",
+      "generator": "fern",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "cloudflare__cloudflare-go",
+      "org": "cloudflare",
+      "repo": "cloudflare/cloudflare-go",
+      "sha": "d2f77a066fb7efbdb1572d2b0ac52dc4fa248ffb",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "**/api.md"
+      }
+    },
+    {
+      "id": "cohere-ai__cohere-go",
+      "org": "cohere-ai",
+      "repo": "cohere-ai/cohere-go",
+      "sha": "63f3b3809b9772ad1421b0fc445a01016af3b879",
+      "language": "go",
+      "generator": "fern",
+      "generatorVersion": "1.33.4",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "deepgram__deepgram-python-sdk",
+      "org": "deepgram",
+      "repo": "deepgram/deepgram-python-sdk",
+      "sha": "7bb602334316f6fa5ee02a4771ca77dc0e96514a",
+      "language": "python",
+      "generator": "fern",
+      "generatorVersion": "5.39.3",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "dropbox__dropbox-sdk-go-unofficial",
+      "org": "dropbox",
+      "repo": "dropbox/dropbox-sdk-go-unofficial",
+      "sha": "ab7ecfd267ff46f7d1c011f2494d42cd8d444b60",
+      "language": "go",
+      "generator": "stone",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "generator/dropbox-api-spec/*.stone"
+      }
+    },
+    {
+      "id": "dropbox__dropbox-sdk-js",
+      "org": "dropbox",
+      "repo": "dropbox/dropbox-sdk-js",
+      "sha": "a4e59c12eb2c26fd0d2bf5675307a56d39ef7744",
+      "language": "js",
+      "generator": "stone",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "generator/dropbox-api-spec/*.stone"
+      }
+    },
+    {
+      "id": "dropbox__dropbox-sdk-python",
+      "org": "dropbox",
+      "repo": "dropbox/dropbox-sdk-python",
+      "sha": "f2fa594ba54d14ec09238208eee7914c43271f1e",
+      "language": "python",
+      "generator": "stone",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "spec/*.stone"
+      }
+    },
+    {
+      "id": "dwolla__dwolla-php",
+      "org": "dwolla",
+      "repo": "Dwolla/dwolla-php",
+      "sha": "48f6131c69cf06982910718f3437cb1bc7e0a461",
+      "language": "php",
+      "generator": "speakeasy",
+      "generatorVersion": "1.800.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": ".speakeasy/out.openapi.yaml"
+      }
+    },
+    {
+      "id": "dwolla__dwolla-typescript",
+      "org": "dwolla",
+      "repo": "Dwolla/dwolla-typescript",
+      "sha": "0c72e8f7b26db46f86ea7af7c10b38bbb5558134",
+      "language": "ts",
+      "generator": "speakeasy",
+      "generatorVersion": "1.800.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "generated/openapi.yaml"
+      }
+    },
+    {
+      "id": "fastly__fastly-py",
+      "org": "fastly",
+      "repo": "fastly/fastly-py",
+      "sha": "0f08ec29bca2b9428e85cec1b0f77308201177ee",
+      "language": "python",
+      "generator": "openapi-generator",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "finch-api__finch-api-go",
+      "org": "finch-api",
+      "repo": "Finch-API/finch-api-go",
+      "sha": "0fa15124c5d8d1c75f6cffe25109a025659808ea",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "getbrevo__brevo-go",
+      "org": "brevo",
+      "repo": "getbrevo/brevo-go",
+      "sha": "26055debcb4cd113dd0f6ec797fff21ab8ab79a3",
+      "language": "go",
+      "generator": "swagger-codegen",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "getbrevo__brevo-java",
+      "org": "brevo",
+      "repo": "getbrevo/brevo-java",
+      "sha": "0ba8f4867fe5a8fca4f599049bafc486ae6c237d",
+      "language": "java",
+      "generator": "swagger-codegen",
+      "generatorVersion": "2.4.9",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "getbrevo__brevo-php",
+      "org": "brevo",
+      "repo": "getbrevo/brevo-php",
+      "sha": "bca763842f77608ef6b4336f1f47c9ead9a8fb81",
+      "language": "php",
+      "generator": "fern",
+      "generatorVersion": "2.21.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "getbrevo__brevo-ruby",
+      "org": "brevo",
+      "repo": "getbrevo/brevo-ruby",
+      "sha": "49ca2f0b481a04133da5e746eb0c7da0e06d4d88",
+      "language": "ruby",
+      "generator": "swagger-codegen",
+      "generatorVersion": "2.4.19",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "groq__groq-python",
+      "org": "groq",
+      "repo": "groq/groq-python",
+      "sha": "55066d94acca028c3cb74e050f2711b80ade6298",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "groq__groq-typescript",
+      "org": "groq",
+      "repo": "groq/groq-typescript",
+      "sha": "c0f7d7dea69659edb64486f4a53aea9ae541d957",
+      "language": "ts",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "hashicorp__go-tfe",
+      "org": "hashicorp",
+      "repo": "hashicorp/go-tfe",
+      "sha": "55fa43504b980ba9a50d73a3e69772d1d6819239",
+      "language": "go",
+      "generator": "kiota",
+      "generatorVersion": "1.31.1",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "v2/openapi/spec.json"
+      }
+    },
+    {
+      "id": "hashicorp__vault-client-go",
+      "org": "hashicorp",
+      "repo": "hashicorp/vault-client-go",
+      "sha": "a0f17ccb92501f7b7ad1bf5188b404383f08a45f",
+      "language": "go",
+      "generator": "openapi-generator",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "ionos-cloud__sdk-go",
+      "org": "ionos-cloud",
+      "repo": "ionos-cloud/sdk-go",
+      "sha": "14c0cedd05647627a937d67ab75f6afdf9649f47",
+      "language": "go",
+      "generator": "openapi-generator",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "kinde-oss__management-api-js",
+      "org": "kinde-oss",
+      "repo": "kinde-oss/management-api-js",
+      "sha": "f73777c3d20dfb30926e8e96bb899cb53198e988",
+      "language": "ts",
+      "generator": "hey-api",
+      "generatorVersion": "0.97.3",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "spec/kinde-mgmt-api-specs.yaml"
+      }
+    },
+    {
+      "id": "launchdarkly__api-client-go",
+      "org": "launchdarkly",
+      "repo": "launchdarkly/api-client-go",
+      "sha": "93f4404acec9a3b250179b3be73c00d164188be6",
+      "language": "go",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.18.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "launchdarkly__api-client-typescript",
+      "org": "launchdarkly",
+      "repo": "launchdarkly/api-client-typescript",
+      "sha": "3fa05e779180f4d79f3d9cd865f0b91d723a93bf",
+      "language": "ts",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.18.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      }
+    },
+    {
+      "id": "lithic-com__lithic-node",
+      "org": "lithic-com",
+      "repo": "lithic-com/lithic-node",
+      "sha": "f2762ac9ae872b55bb6be91ded7f610e8c5496fb",
+      "language": "ts",
+      "generator": "stainless",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "lithic-com__lithic-python",
+      "org": "lithic-com",
+      "repo": "lithic-com/lithic-python",
+      "sha": "de6db32fa2e35169b1fed1433f053f73e2dc7b0a",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "lob__lob-python",
+      "org": "lob",
+      "repo": "lob/lob-python",
+      "sha": "fd29e18a87074cdc84c2c3f0888c2d8917263f7a",
+      "language": "python",
+      "generator": "openapi-generator",
+      "generatorVersion": "5.2.1",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "mercurytechnologies__mercury-go",
+      "org": "mercurytechnologies",
+      "repo": "MercuryTechnologies/mercury-go",
+      "sha": "5cfe79b07b76a49607bfa3d911cfd4245a8e8c62",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "merge-api__merge-go-client",
+      "org": "merge-api",
+      "repo": "merge-api/merge-go-client",
+      "sha": "61f4a37bacb47670688c619a4acf9584ca912ca7",
+      "language": "go",
+      "generator": "fern",
+      "generatorVersion": "1.17.1",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "modern-treasury__modern-treasury-go",
+      "org": "modern-treasury",
+      "repo": "Modern-Treasury/modern-treasury-go",
+      "sha": "b21cef188504c991016240308b71a927dfdd7448",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "modern-treasury__modern-treasury-node",
+      "org": "modern-treasury",
+      "repo": "Modern-Treasury/modern-treasury-node",
+      "sha": "a2b06ff433335d188eb2136dd6c182619123b18d",
+      "language": "ts",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "modern-treasury__modern-treasury-python",
+      "org": "modern-treasury",
+      "repo": "Modern-Treasury/modern-treasury-python",
+      "sha": "871b520c8bbe3ac6a0c40416cea5afe9e001c429",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "netlify__open-api",
+      "org": "netlify",
+      "repo": "netlify/open-api",
+      "sha": "96b688490fa406c71e4453e041ec5a0587d35f0b",
+      "language": "go",
+      "generator": "go-swagger",
+      "generatorVersion": "v0.24.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "swagger.yml"
+      }
+    },
+    {
+      "id": "onesignal__onesignal-go-api",
+      "org": "onesignal",
+      "repo": "OneSignal/onesignal-go-api",
+      "sha": "a8a00b14fc3569fb597bd5a1539478ae2adfa98e",
+      "language": "go",
+      "generator": "openapi-generator",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "onesignal__onesignal-python-api",
+      "org": "onesignal",
+      "repo": "OneSignal/onesignal-python-api",
+      "sha": "8b186ad503f990788b39383efcecdc962dd60aa1",
+      "language": "python",
+      "generator": "openapi-generator",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "openai__openai-go",
+      "org": "openai",
+      "repo": "openai/openai-go",
+      "sha": "30e06c74cd98e828c895bb1731f0b85180da677d",
+      "language": "go",
+      "generator": "castiron",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "**/api.md"
+      }
+    },
+    {
+      "id": "openai__openai-node",
+      "org": "openai",
+      "repo": "openai/openai-node",
+      "sha": "015ddc917420df528d19866c135634cd7e5f8e3a",
+      "language": "ts",
+      "generator": "castiron",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "**/api.md"
+      }
+    },
+    {
+      "id": "openai__openai-python",
+      "org": "openai",
+      "repo": "openai/openai-python",
+      "sha": "f56a67f1f0c844135261ece304a90d2ec2571d4b",
+      "language": "python",
+      "generator": "castiron",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "**/api.md"
+      }
+    },
+    {
+      "id": "orbcorp__orb-python",
+      "org": "orbcorp",
+      "repo": "orbcorp/orb-python",
+      "sha": "af15d76467ce867cd9af81f42dbf6b77ae4c37d3",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "ory__client-go",
+      "org": "ory",
+      "repo": "ory/client-go",
+      "sha": "5b3efa6b5b9ac1a7c140d7cd8b14ac51ab21d687",
+      "language": "go",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.17.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "ory__client-java",
+      "org": "ory",
+      "repo": "ory/client-java",
+      "sha": "cc2c7eb7bafadaf20b20c9d8831c065454451399",
+      "language": "java",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.7.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "ory__client-php",
+      "org": "ory",
+      "repo": "ory/client-php",
+      "sha": "f26691609f1d4b9a0a153255c757fa65205b4366",
+      "language": "php",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.17.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "ory__client-python",
+      "org": "ory",
+      "repo": "ory/client-python",
+      "sha": "350faa55bd5b9318b13f75ae95b9c113fccf3ced",
+      "language": "python",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.17.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      }
+    },
+    {
+      "id": "plaid__plaid-go",
+      "org": "plaid",
+      "repo": "plaid/plaid-go",
+      "sha": "bbde826c4d98d33fea1ed44c2c3a4a3f60eb8318",
+      "language": "go",
+      "generator": "fern",
+      "generatorVersion": "1.70.3",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "square__square-go-sdk",
+      "org": "square",
+      "repo": "square/square-go-sdk",
+      "sha": "58b2314139df17cdeed0196c5702005b422ac601",
+      "language": "go",
+      "generator": "fern",
+      "generatorVersion": "1.26.1",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      }
+    },
+    {
+      "id": "togethercomputer__together-go",
+      "org": "togethercomputer",
+      "repo": "togethercomputer/together-go",
+      "sha": "501ef0bb10afced81289f3107b9c5c0659ab2733",
+      "language": "go",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "togethercomputer__together-py",
+      "org": "togethercomputer",
+      "repo": "togethercomputer/together-py",
+      "sha": "31da6a44f6b22bd655586977e894387cbd1cab89",
+      "language": "python",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "togethercomputer__together-typescript",
+      "org": "togethercomputer",
+      "repo": "togethercomputer/together-typescript",
+      "sha": "f6afe87499a6183e74c571d1c958889515313996",
+      "language": "ts",
+      "generator": "stainless",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "method-reference",
+        "file": "api.md"
+      }
+    },
+    {
+      "id": "vercel__sdk",
+      "org": "vercel",
+      "repo": "vercel/sdk",
+      "sha": "c6ec66707ea3b2da9001609c7186d0c18b763ac4",
+      "language": "ts",
+      "generator": "speakeasy",
+      "generatorVersion": "1.809.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": "vercel-spec.json"
+      }
+    }
+  ],
+  "leftOut": [
+    {
+      "repo": "auth0/node-auth0",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "clerk/clerk-sdk-python",
+      "generator": "speakeasy",
+      "language": "python",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://raw.githubusercontent.com/clerk/openapi-specs/refs/heads/main/bapi/2026-05-12.yml)"
+    },
+    {
+      "repo": "cohere-ai/cohere-java",
+      "generator": "fern",
+      "language": "java",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "cohere-ai/cohere-python",
+      "generator": "fern",
+      "language": "python",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "cohere-ai/cohere-typescript",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "digitalocean/dots",
+      "generator": "kiota",
+      "language": "ts",
+      "reason": "src/dots/kiota-lock.json descriptionLocation ../../DigitalOcean-public.v2.yaml is not committed"
+    },
+    {
+      "repo": "digitalocean/pydo",
+      "generator": "autorest",
+      "language": "python",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "docusign/docusign-esign-node-client",
+      "generator": "swagger-codegen",
+      "language": "js",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "elevenlabs/elevenlabs-js",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "elevenlabs/elevenlabs-python",
+      "generator": "fern",
+      "language": "python",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "getbrevo/brevo-node",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "getbrevo/brevo-python",
+      "generator": "fern",
+      "language": "python",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "goharbor/go-client",
+      "generator": "go-swagger",
+      "language": "go",
+      "reason": "api/v2.0/swagger.yaml does not parse: Missing closing 'quote at line 7304, column 148:"
+    },
+    {
+      "repo": "goshippo/shippo-javascript-sdk",
+      "generator": "speakeasy",
+      "language": "ts",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://docs.goshippo.com/spec/shippoapi/public-api.yaml)"
+    },
+    {
+      "repo": "goshippo/shippo-php-sdk",
+      "generator": "speakeasy",
+      "language": "php",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://docs.goshippo.com/spec/shippoapi/public-api.yaml)"
+    },
+    {
+      "repo": "goshippo/shippo-python-sdk",
+      "generator": "speakeasy",
+      "language": "python",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://docs.goshippo.com/spec/shippoapi/public-api.yaml)"
+    },
+    {
+      "repo": "grafana/grafana-openapi-client-go",
+      "generator": "go-swagger",
+      "language": "go",
+      "reason": "the Makefile names no spec in the repository, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "kinde-oss/kinde-go",
+      "generator": "ogen",
+      "language": "go",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "mailchimp/mailchimp-marketing-python",
+      "generator": "swagger-codegen",
+      "language": "python",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "mailchimp/mailchimp-marketing-python-sdk",
+      "generator": "fern",
+      "language": "python",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "mailchimp/mailchimp-marketing-typescript-sdk",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "messagebird/bird-sdk-go",
+      "generator": "oapi-codegen",
+      "language": "go",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "messagebird/bird-sdk-typescript",
+      "generator": "hey-api",
+      "language": "ts",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "mistralai/client-python",
+      "generator": "speakeasy",
+      "language": "python",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (registry.speakeasyapi.dev/mistral-dev/mistral-dev/mistral-openapi:v2)"
+    },
+    {
+      "repo": "mistralai/client-ts",
+      "generator": "speakeasy",
+      "language": "ts",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (registry.speakeasyapi.dev/mistral-dev/mistral-dev/mistral-openapi:v2, output .speakeasy/main.out.openapi.yaml not in the repository)"
+    },
+    {
+      "repo": "octokit/go-sdk",
+      "generator": "kiota",
+      "language": "go",
+      "reason": "pkg/github/kiota-lock.json descriptionLocation ../../../../../schemas/api.github.com.json is outside the repository"
+    },
+    {
+      "repo": "paypal/PayPal-Python-Server-SDK",
+      "generator": "apimatic",
+      "language": "python",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "paypal/PayPal-TypeScript-Server-SDK",
+      "generator": "apimatic",
+      "language": "ts",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "pinecone-io/go-pinecone",
+      "generator": "oapi-codegen",
+      "language": "go",
+      "reason": "no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "plaid/plaid-node",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "plaid/plaid-python",
+      "generator": "openapi-generator",
+      "language": "python",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "square/square-nodejs-sdk",
+      "generator": "fern",
+      "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "square/square-python-sdk",
+      "generator": "fern",
+      "language": "python",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "VapiAI/server-sdk-go",
+      "generator": "fern",
+      "language": "go",
+      "reason": "wiremock/wiremock-mappings.json lists no operation"
+    },
+    {
+      "repo": "XeroAPI/xero-python",
+      "generator": "openapi-generator",
+      "language": "python",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    }
+  ]
+}

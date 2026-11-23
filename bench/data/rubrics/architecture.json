@@ -157,6 +157,18 @@
       "tags": [],
       "requiredBy": 1,
       "source": "design-pr1.md:1395"
+    },
+    {
+      "id": "architecture/AR-14",
+      "title": "No file in src/routes or src/adapt calls parseOpenApi or imports yaml (0 and 0); they...",
+      "rule": "No file in src/routes or src/adapt calls parseOpenApi or imports yaml (0 and 0); they read the spec through src/read/spec-view.ts.",
+      "section": "architecture",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
     }
   ]
 }
