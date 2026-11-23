@@ -1,6 +1,8 @@
 // Read a few source files written into a fresh temp folder with the one reader (readSdk), the old
 // extractors off for every language that has a syntax frontend. Tests of a reading rule use this
-// instead of building their own pipeline.
+// instead of building their own pipeline. Java, PHP, Ruby and C# are read by their tree-sitter
+// frontends here (the TEMPORARY ReadOptions.syntaxFrontends lever) while src/lang.ts still sends them to
+// the old extractors; a test of the old extractors passes `syntaxFrontends: []`.
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -13,6 +15,9 @@ import type { RouteExtraction } from "../../src/routes/types.js";
 /** Relative path to file text. A path may name folders ("pkg/client.go"); they are created. */
 export type SnippetFiles = Readonly<Record<string, string>>;
 
+/** The languages landing B moves onto the tree-sitter frontend, read by it in snippets before src/lang.ts says so. */
+const LANDING_B: readonly LanguageId[] = ["java", "php", "ruby", "csharp"];
+
 /** The model of the files, read in their own temp folder, which is removed afterwards. */
 export async function readSnippetModel(language: LanguageId | readonly LanguageId[], files: SnippetFiles, options: ReadOptions = {}): Promise<SdkModel> {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-snippet-"));
@@ -23,7 +28,8 @@ export async function readSnippetModel(language: LanguageId | readonly LanguageI
       writeFileSync(file, text);
     }
     const languages = typeof language === "string" ? [language] : [...language];
-    return (await readSdk(dir, { languages, legacy: "off", ...options })).model;
+    const syntaxFrontends = languages.filter((id) => LANDING_B.includes(id));
+    return (await readSdk(dir, { languages, legacy: "off", ...(syntaxFrontends.length ? { syntaxFrontends } : {}), ...options })).model;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
