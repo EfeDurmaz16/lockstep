@@ -49,6 +49,8 @@ const LIBRARY_HOMEPAGE = /^https?:\/\/[^/]+\/(?:[^?#]*\/)?(libraries|sdks?|clien
 /** The listing calls the repository a command-line program. */
 const CLI_DESCRIPTION = /\b(cli|command[- ]line( interface| tool)?)\b/i;
 /** Name words of a repository that shows how to use something, or documents it, rather than being it. */
+/** Folder words of test code: a package under integration-test/ is a test of the SDK, not a part of it. */
+const TEST_TOKENS: ReadonlySet<string> = new Set(["test", "tests", "testing", "integration", "e2e", "fixtures", "benchmarks"]);
 const EXAMPLE_TOKENS: ReadonlySet<string> = new Set(["example", "examples", "sample", "samples", "demo", "demos", "starter", "template", "templates", "boilerplate", "tutorial", "workshop", "quickstart", "training", "docs"]);
 const MCP_CONFIG_FILES = /(^|\/)(\.mcp\.json|gemini-extension\.json|server\.json|mcp\.json|smithery\.yaml)$/;
 const SPEC_EXT = /\.(ya?ml|json|graphql|gql)$/i;
@@ -316,23 +318,30 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
     because.push({ rule: "kind:other", text: named.length ? `listing score ${score} with a package manifest` : "no generator marker, no package manifest that names a package" });
   }
 
-  if (kind === "sdk" || kind === "cli" || kind === "mcp") {
-    // Packages of a monorepo below the root are parts of their own. In a monorepo (no published package at the root,
-    // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it. A
-    // root manifest the registries do not list is the workspace's (livekit/python-sdks), not a package.
-    const rootPublished = rootHits.some((root) => !extra.registry || extra.registry.some((fact) => fact.status === "published" && fact.ref.system === root.system && fact.ref.name.toLowerCase() === root.name!.toLowerCase()));
-    const monorepo = !rootPublished && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
+  // Packages of a monorepo below the root are parts of their own. In a monorepo (no published package at the root,
+  // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it. A
+  // root manifest the registries do not list is the workspace's (livekit/python-sdks), not a package.
+  const rootPublished = rootHits.some((root) => !extra.registry || extra.registry.some((fact) => fact.status === "published" && fact.ref.system === root.system && fact.ref.name.toLowerCase() === root.name!.toLowerCase()));
+  const monorepo = !rootPublished && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
+  const partsOf = (only: "all" | "named-as-surface"): void => {
     for (const hit of named.filter((candidate) => candidate.path.includes("/"))) {
       const dir = parentDir(hit.path);
       if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || (!monorepo && hit.name === extra.primary?.name)) continue;
       // A Go module's major version folder (v2/go.mod) is the same SDK, not a part.
       if (hit.system === "go" && /^v\d+$/.test(dir)) continue;
-      const partTokens = new Set(nameTokens(hit.name!));
-      const folderTokens = nameTokens(dir.split("/").pop() ?? "");
-      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && (partTokens.has("cli") || folderTokens.includes("cli")) ? "cli" : "sdk";
+      const words = new Set([...nameTokens(hit.name!), ...nameTokens(dir.split("/").pop() ?? "")]);
+      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && words.has("cli") ? "cli" : "sdk";
+      if (only === "named-as-surface" && dir.split("/").some((segment) => nameTokens(segment).some((token) => EXAMPLE_TOKENS.has(token) || TEST_TOKENS.has(token)))) continue;
+      if (only === "named-as-surface" && partKind === "sdk" && !["sdk", "sdks", "client", "clients"].some((word) => words.has(word))) continue;
+      if (only === "named-as-surface" && partKind === "cli" && hit.private) continue;
       parts.push({ kind: partKind, language: languageFor(hit.system, listing, entries), dir, because: [{ rule: `part:${partKind}`, file: hit.path, text: `${hit.system}:${hit.name}` }] });
     }
-  }
+  };
+  if (kind === "sdk" || kind === "cli" || kind === "mcp") partsOf("all");
+  // A monorepo whose listing names no surface (netlify/build, Shopify/shopify-app-js) may still hold the company's
+  // SDK, CLI or MCP server in a folder: a package whose own name or folder says sdk or client, a bin whose package or
+  // folder says cli, or an MCP dependency. Only those parts are surfaces; the root stays left out.
+  else if (kind === "other" && monorepo && !showsHow) partsOf("named-as-surface");
 
   because.push({ rule: "language", ...(primarySystem ? { text: `${primarySystem} package` } : { text: `GitHub language ${listing.language ?? "none"}` }) });
 

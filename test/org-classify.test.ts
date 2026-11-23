@@ -172,6 +172,14 @@ describe("org classify: a monorepo whose root manifest the registries do not lis
   });
 });
 
+describe("org classify: a monorepo the listing names no surface", () => {
+  it("stays other, with the parts whose own name or folder says client, and none under a test folder (netlify/build)", async () => {
+    const result = await classify("classify/tooling-monorepo", listing("build", { language: "TypeScript", description: "Runs the build command and bundles functions" }), { score: 3 });
+    expect(result.kind).toBe("other");
+    expect(result.parts.map((part) => [part.kind, part.dir])).toEqual([["sdk", "packages/js-client"]]);
+  });
+});
+
 describe("org classify: a monorepo with no package at its root", () => {
   it("keeps the primary package in its own folder as a part, beside the other packages", async () => {
     const result = await classify("classify/monorepo-primary", listing("acme-js", { language: "TypeScript", description: "Acme SDK for JavaScript" }), { score: 7, primary: { system: "npm", name: "@acme/sdk" } });

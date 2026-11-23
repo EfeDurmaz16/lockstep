@@ -263,19 +263,20 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
   const pick = await pickPrimaryPackages(hits, ref, registry, orgTokens);
   const cls = await classifyRepo(listing, view, generator, logins, { hits, score: candidate.score, registry: pick.facts, ...(pick.primary[0] ? { primary: pick.primary[0].ref } : {}), now: ctx.now() });
   if (cls.kind === "spec") return { surfaces: [], hits: new Map(), spec: await specRefOf(view, cls) };
-  if (cls.kind === "docs" || cls.kind === "other") {
+  // A monorepo left out as a whole may still have parts that are surfaces (classify.ts): those are read, the root is not.
+  if (cls.kind === "docs" || (cls.kind === "other" && !cls.parts.length)) {
     const why = cls.because.find((row) => row.rule.startsWith("kind:"));
     return { surfaces: [], hits: new Map(), skipped: { repo: id, reason: "not-a-surface", detail: cls.kind === "docs" ? `the source of a docs site (${why?.file ?? "config"})` : (why?.text ?? "no surface rule matched") } };
   }
   const { manifests, failed } = await readManifests(view, generator);
   const entries = await view.list();
-  const shapes: Array<{ kind: SurfaceKind; language: string; dir: string; because: Classification["because"] }> = [{ kind: cls.kind, language: cls.language, dir: "", because: cls.because }, ...cls.parts];
+  const shapes: Array<{ kind: SurfaceKind; language: string; dir: string; because: Classification["because"] }> = [...(cls.kind === "other" ? [] : [{ kind: cls.kind, language: cls.language, dir: "", because: cls.because }]), ...cls.parts];
   const partDirs = cls.parts.map((part) => part.dir).filter(Boolean);
   const claimed = new Set<string>();
   const surfaces: OrgSurface[] = [];
   const byId = new Map<string, ManifestHit[]>();
   // Parts first, so a part keeps the package in its own folder and the root takes what is left.
-  for (const shape of [...shapes.slice(1), shapes[0]!]) {
+  for (const shape of cls.kind === "other" ? shapes : [...shapes.slice(1), shapes[0]!]) {
     const surfaceId = shape.dir ? `${id}#${shape.dir}` : id;
     const own = (path: string): boolean => (shape.dir ? path === shape.dir || path.startsWith(`${shape.dir}/`) : !partDirs.some((dir) => path === dir || path.startsWith(`${dir}/`)));
     const primary = packageFor(pick, shape.dir, claimed);
