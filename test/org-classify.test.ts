@@ -142,6 +142,13 @@ describe("org classify: a CLI the listing names", () => {
     expect(result.because).toContainEqual({ rule: "kind:cli-listing", file: "https://github.com/acme/cli", text: "The CLI for Acme" });
   });
 
+  it("cli for a monorepo whose package in a folder ships the company's name as its bin, and that part is the CLI", async () => {
+    const result = await classify("classify/cli-monorepo", listing("acme", { language: "TypeScript", topics: ["cli", "hosting"], description: "Develop. Preview. Ship." }), { score: 6 });
+    expect(result.kind).toBe("cli");
+    expect(result.because).toContainEqual({ rule: "kind:cli-bin", file: "packages/cli/package.json", text: "bin acme" });
+    expect(result.parts.map((part) => [part.kind, part.dir]).sort()).toEqual([["cli", "packages/cli"], ["sdk", "packages/build-utils"]]);
+  });
+
   it("not a cli when the listing names another company's tool or an example", async () => {
     expect((await classify("classify/cli-listing", listing("ember-tools", { language: "TypeScript", description: "A CLI to bundle ember apps" }), { score: 4 })).kind).toBe("other");
     expect((await classify("classify/cli-listing", listing("acme-cli-example", { language: "TypeScript", description: "Acme CLI" }), { score: 4 })).kind).toBe("other");

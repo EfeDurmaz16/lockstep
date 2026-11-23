@@ -270,7 +270,9 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
     const ownCli = nameWords.join("-") === "cli" || nameWords.some((token) => orgTokens.includes(token)) || nameTokens(listing.description).some((token) => orgTokens.includes(token));
     const listingCli = saysCli && ownCli && !showsHow;
     if (!cli && listingCli) {
-      const bin = hits.find((candidate) => candidate.bin?.length && !candidate.path.includes("/"));
+      // In a monorepo the CLI's package sits in a folder: a published package anywhere whose bin is the company's name
+      // (vercel's packages/cli ships the bin "vercel").
+      const bin = hits.find((candidate) => candidate.bin?.length && !candidate.path.includes("/")) ?? hits.find((candidate) => candidate.name && !candidate.private && candidate.bin?.some((name) => orgTokens.includes(name.toLowerCase())));
       const main = goMod ? (entries.find((entry) => entry.path === "main.go") ?? entries.find((entry) => /^cmd\/[^/]+\/main\.go$/.test(entry.path))) : undefined;
       const evidence = bin ? { rule: "kind:cli-bin", file: bin.path, text: `bin ${bin.bin!.join(", ")}` } : main ? { rule: "kind:cli-go-main", file: main.path, text: main.path === "main.go" ? (goMod?.name?.split("/").pop() ?? "main.go") : main.path.split("/")[1]! } : undefined;
       if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: `https://github.com/${listing.owner}/${listing.name}`, text: (listing.description || listing.name).slice(0, 160) }];
@@ -326,7 +328,8 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
       // A Go module's major version folder (v2/go.mod) is the same SDK, not a part.
       if (hit.system === "go" && /^v\d+$/.test(dir)) continue;
       const partTokens = new Set(nameTokens(hit.name!));
-      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && partTokens.has("cli") ? "cli" : "sdk";
+      const folderTokens = nameTokens(dir.split("/").pop() ?? "");
+      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && (partTokens.has("cli") || folderTokens.includes("cli")) ? "cli" : "sdk";
       parts.push({ kind: partKind, language: languageFor(hit.system, listing, entries), dir, because: [{ rule: `part:${partKind}`, file: hit.path, text: `${hit.system}:${hit.name}` }] });
     }
   }
