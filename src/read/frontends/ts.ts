@@ -1614,7 +1614,8 @@ function namedDefaultImports(imports: ImportIR[], classes: readonly ClassIR[], s
   for (const imp of imports) {
     if (imp.imported !== "default" || imp.reexport) continue;
     const local = states.get(imp.from)?.exportsLocal.get("default");
-    if (local && local !== "default" && classes.some((cls) => cls.file === imp.from && cls.name === local)) imp.imported = local;
+    // Under the class's own name the import already binds it (and other rules read "default" as a module object).
+    if (local && local !== "default" && local !== imp.local && classes.some((cls) => cls.file === imp.from && cls.name === local)) imp.imported = local;
   }
 }
 

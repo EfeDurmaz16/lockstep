@@ -31,3 +31,32 @@ export function demo(client: SpritesClient): Promise<Response> {
     expect(model.unread.filter((site) => site.reason === "dynamic-path")).toEqual([]);
   });
 });
+
+describe("constructor arguments of one class hierarchy", () => {
+  it("binds a field to the class every site passes in common: a base and its subclass", async () => {
+    // weaviate: one site passes a ConnectionREST, another a ConnectionGRPC (a subclass); both have delete.
+    const model = await readSnippetModel("ts", {
+      "src/http.ts": `export class ConnectionREST {
+  delete(path: string): Promise<Response> {
+    return fetch("https://api.example.test/v1" + path, { method: "DELETE" });
+  }
+}
+export class ConnectionGRPC extends ConnectionREST {}
+`,
+      "src/deleter.ts": `export class Deleter {
+  constructor(private readonly client: any) {}
+  do(): Promise<Response> {
+    return this.client.delete("/batch/objects");
+  }
+}
+`,
+      "src/index.ts": `import { ConnectionGRPC, ConnectionREST } from "./http";
+import { Deleter } from "./deleter";
+
+export const viaRest = () => new Deleter(new ConnectionREST());
+export const viaGrpc = () => new Deleter(new ConnectionGRPC());
+`,
+    });
+    expect(model.requests.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toContain("DELETE /v1/batch/objects");
+  });
+});

@@ -268,10 +268,18 @@ function passedAt(cls: ClassIR, position: number, index: ProgramIndex, depth: nu
   tables.passed.set(key, null); // a cycle ends here
   let found: ClassIR | undefined;
   let disagree = false;
+  // Sites that pass classes of one hierarchy (ConnectionREST here, its subclass ConnectionGRPC there) pass
+  // their nearest common class: what every site's argument is. Unrelated classes disagree.
   const consider = (candidate: ClassIR | undefined): void => {
-    if (!candidate) return;
-    if (found && found.id !== candidate.id) disagree = true;
-    found ??= candidate;
+    if (!candidate || disagree) return;
+    if (!found || found.id === candidate.id) {
+      found ??= candidate;
+      return;
+    }
+    const lineage = (item: ClassIR): ClassIR[] => [item, ...index.basesOf(item)];
+    const common = lineage(candidate).find((item) => lineage(found!).some((other) => other.id === item.id));
+    if (common) found = common;
+    else disagree = true;
   };
   const sitesOf = (target: ClassIR, at: number): void => {
     for (const site of tables.sites.get(target.id) ?? []) {
