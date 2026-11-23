@@ -621,7 +621,7 @@ function renamedCall(seed: McpOperationSeed, keys: Record<"path" | "query" | "he
  * The operation's MCP id: the TypeScript chain from the client joined with dots (`orders.items.list`), so an
  * agent that knows the SDK knows the id. A seed without a chain spells it from its namespace and verb.
  */
-function seedId(seed: McpOperationSeed): string {
+function mcpIdOf(seed: McpOperationSeed): string {
   const parts = seed.path?.length ? [...seed.path] : [seed.ns, seed.verb];
   parts[parts.length - 1] = parts[parts.length - 1]!.replace(/_+$/, "") || parts[parts.length - 1]!;
   return parts.join(".");
@@ -663,7 +663,7 @@ export function buildMcpServerPlan(
     const { op, resource } = seed;
     // The SDK escapes reserved words (`delete_`); an agent-facing name does not need the escape.
     const verb = seed.verb.replace(/_+$/, "") || seed.verb;
-    const id = unique(seedId(seed), takenIds, 200);
+    const id = unique(mcpIdOf(seed), takenIds, 200);
     // The namespace the id names, `orders.items` for `orders.items.list`: what `orders.items.*` and --toolsets select.
     const resourceName = id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : seed.ns;
     // The client model's name when the seed carries it (a lock pins it); otherwise spelled from the namespace and verb.
@@ -808,7 +808,7 @@ export function buildMcpServerPlan(
           ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
         },
       } : {}),
-      ...(listSibling ? { listOperation: seedId(listSibling) } : {}),
+      ...(listSibling ? { listOperation: mcpIdOf(listSibling) } : {}),
       ...(idempotencyArg ? { idempotencyArg } : {}),
       fieldsControl,
       ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),

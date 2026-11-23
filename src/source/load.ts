@@ -86,9 +86,9 @@ const PERCENT_REF = /\$ref["']?\s*:\s*["']?#[^"'\s]*%[0-9A-Fa-f]{2}/;
  * resolves it the same way. A written pointer that already resolves is left alone (a key may hold a `%`).
  */
 function decodeFragmentRefs(root: JsonObject): void {
-  const visit = (node: unknown): void => {
+  const decodeIn = (node: unknown): void => {
     if (Array.isArray(node)) {
-      for (const item of node) visit(item);
+      for (const item of node) decodeIn(item);
       return;
     }
     if (!isRecord(node)) return;
@@ -102,9 +102,9 @@ function decodeFragmentRefs(root: JsonObject): void {
       }
       if (decoded !== undefined && pointerGet(root, decoded) !== undefined) node.$ref = decoded;
     }
-    for (const [key, value] of Object.entries(node)) if (key !== "$ref") visit(value);
+    for (const [key, value] of Object.entries(node)) if (key !== "$ref") decodeIn(value);
   };
-  visit(root);
+  decodeIn(root);
 }
 
 /**
