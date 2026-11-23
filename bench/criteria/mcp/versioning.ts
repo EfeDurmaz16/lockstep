@@ -24,10 +24,13 @@ interface DiffChange {
   surfaces?: Array<{ surface: string; name: string }>;
 }
 
+// v4: a diff killed at its time limit is run once more with the rest of the deadline. A second timeout is a fail
+// (a drift tool that hangs is a defect a user hits), not an unknown: v3 made every timeout unknown, so a
+// hanging drift tool could hide in the gap counts.
 export const v3 = defineCriterion({
   id: "mcp/V3",
   area: "mcp",
-  version: 3,
+  version: 4,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -69,13 +72,22 @@ export const v3 = defineCriterion({
       writeFileSync(v2, spec.json ? JSON.stringify(doc, null, 2) : stringify(doc));
       evidence.push({ kind: "file", summary: `removed ${removed} from a copy of the spec` });
     }
-    const result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: 120_000 });
+    const killed = (run: { exit: number | null | undefined }) => run.exit === null || run.exit === undefined;
+    // The first run gets half of what is left of the criterion's deadline, the second run the rest.
+    const left = () => Math.max(10_000, ctx.deadline - Date.now() - 5_000);
+    const firstLimit = Math.min(120_000, Math.floor(left() / 2));
+    let result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: firstLimit });
+    let secondLimit = 0;
+    if (killed(result)) {
+      secondLimit = left();
+      evidence.push({ kind: "exit", summary: `the diff did not finish within ${Math.round(firstLimit / 1000)} s; run again with ${Math.round(secondLimit / 1000)} s` });
+      result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: secondLimit });
+    }
     let changes: DiffChange[];
     try {
       changes = (result.json() as { changes?: DiffChange[] }).changes ?? [];
     } catch {
-      // v3: a diff that was killed at the time limit (no exit code) is a run bench could not finish, not a finding.
-      if (result.exit === null || result.exit === undefined) return ctx.unknown("the diff command did not finish within its time limit, so the drift report could not be read", evidence);
+      if (killed(result)) return ctx.fail(`the diff command did not finish within ${Math.round(firstLimit / 1000)} s, nor within ${Math.round(secondLimit / 1000)} s on a second run: the drift tool hangs on a one-operation change`, evidence);
       return ctx.fail(`the diff command did not return JSON (exit ${result.exit}): ${(result.stderr || result.stdout).slice(0, 160)}`, evidence);
     }
     const removal = changes.find((change) => /remove/i.test(change.category ?? "")) ?? changes[0];
