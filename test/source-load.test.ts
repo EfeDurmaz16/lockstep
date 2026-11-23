@@ -122,6 +122,34 @@ describe("loadApi", () => {
     expect(sniffDialect("schema.graphql", "type Query { a: Int }")).toBe("graphql");
   });
 
+  it("reads a percent-escaped $ref fragment as RFC 6901 section 6 says, and leaves a key that holds a % alone", () => {
+    const text = JSON.stringify({
+      openapi: "3.0.3",
+      info: { title: "Escapes", version: "1" },
+      paths: {
+        "/checks/{check_id}/alerts": {
+          get: { responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } } },
+        },
+        "/checks/{check_id}/alerts/{alert_id}": {
+          put: {
+            requestBody: { content: { "application/json": { schema: { $ref: "#/paths/~1checks~1%7Bcheck_id%7D~1alerts/get/responses/200/content/application~1json/schema" } } } },
+            responses: { "204": { description: "done" } },
+          },
+        },
+      },
+      components: { schemas: { "Rate%25": { type: "number" }, Use: { $ref: "#/components/schemas/Rate%25" }, Broken: { $ref: "#/components/schemas/Gone%2" } } },
+    });
+    const doc = loadApi("escapes.json", { text });
+    const paths = doc.root.paths as Record<string, { put: { requestBody: { content: Record<string, { schema: { $ref: string } }> } } }>;
+    const body = paths["/checks/{check_id}/alerts/{alert_id}"]!.put.requestBody.content["application/json"]!.schema;
+    expect(body.$ref).toBe("#/paths/~1checks~1{check_id}~1alerts/get/responses/200/content/application~1json/schema");
+    expect(doc.get(body.$ref)).toMatchObject({ type: "object" });
+    // A key spelled with a % resolves as written and is not decoded; a bad escape is left as it is.
+    const schemas = (doc.root.components as { schemas: Record<string, { $ref?: string }> }).schemas;
+    expect(schemas.Use!.$ref).toBe("#/components/schemas/Rate%25");
+    expect(schemas.Broken!.$ref).toBe("#/components/schemas/Gone%2");
+  });
+
   it("hands GraphQL SDL back as text", () => {
     const sdl = "type Query {\n  widget(id: ID!): Widget\n}\n\ntype Widget {\n  id: ID!\n}\n";
     const doc = loadApi("schema.graphql", { text: sdl });

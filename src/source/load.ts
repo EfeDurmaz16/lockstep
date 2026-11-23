@@ -55,6 +55,7 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
     doc = trace.document;
   }
   if (overlay) doc = applyOverlayOperationIds(isRecord(doc) ? doc : {}, overlay);
+  if (isRecord(doc) && PERCENT_REF.test(text)) decodeFragmentRefs(doc);
   // A YAML file that is not an OpenAPI document must refuse loudly; silently
   // generating an empty kit from it once overwrote a real output directory.
   if (!isRecord(doc) || (typeof doc.openapi !== "string" && typeof doc.swagger !== "string" && !isRecord(doc.paths) && !isRecord(doc.webhooks))) {
@@ -73,6 +74,37 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
   if (overlay && Object.keys(overlay).length) files.push(lazyFile("overlay", "overlay", JSON.stringify(overlay)));
   const origins = trace ? originsOf(trace) : new Map<string, { uri: string; pointer: string }>();
   return sourceDocument({ input, dialect: dialectOf(doc), root: doc, text, files, origins });
+}
+
+/** A `$ref` whose fragment carries a percent escape, in JSON or YAML text: the cheap test before the walk. */
+const PERCENT_REF = /\$ref["']?\s*:\s*["']?#[^"'\s]*%[0-9A-Fa-f]{2}/;
+
+/**
+ * RFC 6901 section 6: a JSON pointer in a URI fragment is percent-encoded. A local `$ref` that spells a key
+ * through escapes (DigitalOcean's bundled spec writes `#/paths/~1v2~1uptime~1checks~1%7Bcheck_id%7D~1alerts/...`)
+ * is rewritten to the decoded pointer when that one resolves and the written one does not, so every reader
+ * resolves it the same way. A written pointer that already resolves is left alone (a key may hold a `%`).
+ */
+function decodeFragmentRefs(root: JsonObject): void {
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (!isRecord(node)) return;
+    const ref = node.$ref;
+    if (typeof ref === "string" && ref.startsWith("#") && ref.includes("%") && pointerGet(root, ref) === undefined) {
+      let decoded: string | undefined;
+      try {
+        decoded = `#${decodeURIComponent(ref.slice(1))}`;
+      } catch {
+        decoded = undefined;
+      }
+      if (decoded !== undefined && pointerGet(root, decoded) !== undefined) node.$ref = decoded;
+    }
+    for (const [key, value] of Object.entries(node)) if (key !== "$ref") visit(value);
+  };
+  visit(root);
 }
 
 /**

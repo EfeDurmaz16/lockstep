@@ -8,10 +8,10 @@ import { isRecord } from "./json.js";
  *
  * - An array is entered only by a decimal index with no leading zero ("0", "12");
  *   "-" and anything else read as absent, as RFC 6901 says for a read.
- * - The fragment is not percent-decoded. RFC 6901 section 6 says a fragment
- *   pointer should be, but no reader in this repository ever did, and decoding
- *   would make a `$ref` that read as unresolved before resolve now. That is a
- *   model change, made on purpose in its own commit if it is ever made.
+ * - These functions do not percent-decode. A `$ref` written with percent escapes
+ *   (RFC 6901 section 6) is decoded once, by the loader (load.ts
+ *   decodeFragmentRefs), when the decoded pointer resolves and the written one
+ *   does not; pointers this repository builds are never percent-encoded.
  */
 
 /** RFC 6901 with a leading "#": "#/paths/~1v1~1orders/get". */
