@@ -103,6 +103,16 @@ describe("paginationFor: inference", () => {
     expect(fact!.value).toEqual({ scheme: { kind: "linkHeader", rel: "next" }, itemsPath: [], limit: { in: "query", name: "per_page" } });
   });
 
+  it("does not read a Link header as paging an object with no list field (GitHub declares it on its usage reads too)", () => {
+    const graph = new Graph();
+    const link = [{ wire: "Link", type: str(), required: false, pointer: "#/link" as JsonPointer }];
+    const usage = graph.object("usage", { total_active_caches_count: int(), total_active_caches_size_in_bytes: int() });
+    expect(paginationFor(graph.op({ body: usage, headers: link }), graph.index)).toBeUndefined();
+    // The same header on an object that holds the rows still pages.
+    const wrapped = graph.object("page", { items: graph.array("items", graph.object("item", { id: str() })) });
+    expect(paginationFor(graph.op({ body: wrapped, headers: link }), graph.index)?.value.scheme).toEqual({ kind: "linkHeader", rel: "next" });
+  });
+
   it("reads a next URL field typed as a URI", () => {
     const graph = new Graph();
     const body = graph.object("page", { count: int(), next: str("uri"), previous: str("uri"), results: graph.array("rows", graph.object("row", { id: str() })) });

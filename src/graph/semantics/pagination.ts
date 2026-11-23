@@ -305,7 +305,8 @@ const slotPointer = (node: Node, input: Input): JsonPointer => input.param?.poin
  * object that declares no fields: DECISIONS 2026-09-03). The first scheme that
  * fits wins:
  *
- * - linkHeader: the success response declares a `Link` header (high).
+ * - linkHeader: the success response declares a `Link` header and has rows:
+ *   an array, or an object with a list field (high).
  * - cursor: a cursor input and a response cursor field; `donePath` when a
  *   has-more boolean sits beside the field (high).
  * - afterId: an after-style cursor input, no response cursor field, and a
@@ -331,7 +332,10 @@ export function paginationFor(node: Node, index: PaginationIndex, hint?: Fact<Pa
 
   const response = node.success ? index.response(node.success.response) : undefined;
   const link = response?.headers.find((header) => header.wire.toLowerCase() === "link");
-  if (link) return inferred(pageFact({ kind: "linkHeader", rel: "next" }), "high", link.pointer, "the success response declares a Link header");
+  // A Link header pages rows: an object with no list field has none (GitHub declares the header on its usage
+  // and SBOM reads as well, which answer one object).
+  const rows = !envelope || itemsPath.length > 0;
+  if (link && rows) return inferred(pageFact({ kind: "linkHeader", rel: "next" }), "high", link.pointer, "the success response declares a Link header");
 
   const continuation = inputs.cursor ?? inputs.timeCursor;
   if (continuation) {
