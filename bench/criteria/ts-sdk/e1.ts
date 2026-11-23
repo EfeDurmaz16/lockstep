@@ -16,7 +16,10 @@ const GENERIC = new Set(["Error", "TypeError", "DOMException", "Object", "?"]);
 export const e1 = defineCriterion({
   id: "ts-sdk/E1",
   area: "ts-sdk",
-  version: 1,
+  // v2: the probe adapter constructs the client as the subject is built (its own construct adapter when
+  // it has one) instead of new Client({ baseUrl }); the gold control caught v1 building stripe-node with
+  // an object for its key, so every scripted status came back as an authentication error.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -37,7 +40,7 @@ export const e1 = defineCriterion({
     const binding = ctx.subject.manifest?.operations.find((row) => row.key === role.opKey)?.ts;
     if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${role.opKey}`);
     const probes: Record<string, ProbeSpec> = { "probe:call": { binding }, "probe:abort": { binding, abort: true } };
-    const adapter = writeProbeAdapter(ctx.scratch, probes);
+    const adapter = writeProbeAdapter(ctx.scratch, probes, ctx.subject);
     const bindings: Record<string, OpBinding> = { "probe:call": { kind: "adapter" }, "probe:abort": { kind: "adapter" } };
     const worker = await ctx.worker("ts", { adapter, bindings });
     const evidence: EvidenceRef[] = [];
@@ -57,18 +60,27 @@ export const e1 = defineCriterion({
     };
 
     const fallback = await probe(UNKNOWN_STATUS);
-    const base = fallback.ok ? undefined : fallback.name;
+    const fallbackName = fallback.ok ? undefined : fallback.name;
     evidence.push({ kind: "result", summary: `${UNKNOWN_STATUS} -> ${fallback.ok ? "no error" : `${fallback.name} (chain ${(fallback.chain ?? []).join(" < ")})`}` });
-    if (!base || GENERIC.has(base)) return ctx.fail(`an unknown status (${UNKNOWN_STATUS}) throws ${base ?? "nothing"}, not an SDK error class`, evidence);
+    if (!fallbackName || GENERIC.has(fallbackName)) return ctx.fail(`an unknown status (${UNKNOWN_STATUS}) throws ${fallbackName ?? "nothing"}, not an SDK error class`, evidence);
 
+    // v2: the base is the SDK's root error class, the nearest class in the unknown status's chain that
+    // every status error extends. An SDK whose unknown-status class is a catch-all beside the status
+    // classes (stripe-node: StripeAPIError beside StripeInvalidRequestError, both StripeError) still has
+    // one base to catch; v1 took the unknown-status class itself as the base.
+    const outcomes = new Map<number, ProbeOutcome>();
+    for (const status of STATUSES) outcomes.set(status, await probe(status));
+    const sdkChain = (fallback.chain ?? []).filter((name) => !GENERIC.has(name));
+    const thrown = [...outcomes.values()].filter((outcome) => !outcome.ok && outcome.name);
+    const base = sdkChain.find((name) => thrown.every((outcome) => (outcome.chain ?? []).includes(name))) ?? fallbackName;
     const wrong: string[] = [];
     const classes = new Map<number, string>();
     for (const status of STATUSES) {
-      const outcome = await probe(status);
+      const outcome = outcomes.get(status)!;
       const chain = outcome.chain ?? [];
       evidence.push({ kind: "result", summary: `${status} -> ${outcome.ok ? "no error" : `${outcome.name} (chain ${chain.join(" < ")})`}` });
       if (outcome.ok || !outcome.name) wrong.push(`${status}: no error`);
-      else if (outcome.name === base) wrong.push(`${status}: only the base ${base}`);
+      else if (outcome.name === fallbackName) wrong.push(`${status}: only the unknown-status class ${fallbackName}`);
       else if (!chain.includes(base)) wrong.push(`${status}: ${outcome.name} is not a ${base}`);
       else classes.set(status, outcome.name);
     }
@@ -85,7 +97,7 @@ export const e1 = defineCriterion({
       if (!name || GENERIC.has(name) || name === base) transport.push(`${kind === "reset" ? "connection" : kind === "hang" ? "timeout" : "abort"}: ${name ?? "no error"}`);
     }
     if (transport.length) return ctx.partial(`statuses map to typed ${base} subclasses; no typed class for ${transport.join(", ")}`, evidence);
-    return ctx.pass(`8 statuses map to distinct ${base} subclasses, ${UNKNOWN_STATUS} falls back to ${base}, connection, timeout and abort are typed`, evidence);
+    return ctx.pass(`8 statuses map to distinct ${base} subclasses, ${UNKNOWN_STATUS} falls back to ${fallbackName === base ? base : `${fallbackName}, a ${base}`}, connection, timeout and abort are typed`, evidence);
   },
   redFixtures: [
     {

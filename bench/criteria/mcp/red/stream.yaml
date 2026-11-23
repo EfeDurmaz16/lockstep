@@ -1,0 +1,46 @@
+# Red-fixture spec for mcp/L2: an event stream that only answers text/event-stream, plus a get so the
+# kit has a read role.
+openapi: 3.0.3
+info:
+  title: Tickerline
+  version: "2026-11"
+servers:
+  - url: https://api.tickerline.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Tick:
+      type: object
+      required: [id, symbol, price]
+      properties:
+        id: { type: string }
+        symbol: { type: string }
+        price: { type: number }
+paths:
+  /ticks/stream:
+    get:
+      operationId: streamTicks
+      summary: Stream price ticks
+      parameters:
+        - { name: symbol, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: a stream of ticks
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/Tick" }
+  /ticks/{id}:
+    get:
+      operationId: getTick
+      summary: Get a tick
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tick" }

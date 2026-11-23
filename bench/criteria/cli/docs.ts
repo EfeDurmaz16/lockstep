@@ -1,12 +1,14 @@
 // cli testing, docs and versioning rows. TST-1: the kit ships tests that spawn the real binary for
-// its commands. TST-2: a committed CLI surface snapshot records flags and types, not only names.
+// its commands, in the modes the rule names. TST-2: a committed data file records the CLI's commands
+// with flags, types and exit codes, not only names. Rows about the repository are unknown on a
+// published artifact that carries no test and no CI file (repo scope).
 // DOC-1: the README's CLI blocks run as written against the API (the recording server answers every
 // operation) and cover a read, a write and --json piped to jq. DOC-2: a per-command reference generated
 // from the command table. VER-2: the CLI shows the API version it pins and sends it when the API
 // versions by header. VER-3: an npm bin with an engines floor, plus a toolchain-free install path.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { defineCriterion } from "../../core/criterion.js";
+import { join, relative } from "node:path";
+import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { editJson, replaceInFile, replaceInFiles, writeFile } from "../../core/mutation.js";
 import { readIr } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
@@ -14,19 +16,19 @@ import { requestHeader } from "../../core/wire.js";
 import { opsScript } from "../go-sdk/support.js";
 import { shellWords } from "./help.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, freshHome, hasCli, runCli } from "./support.js";
+import { argvFor, cliBindingFor, cliReadme, cliRoots, cliSnapshots, cliTarget, freshHome, hasCli, rejectsOption, repoScopeGap, roleSteps, runCli, TEST_FILE, treeFiles } from "./support.js";
 
 function rows(subject: { manifest?: { operations: Array<{ key: string; cli?: { argv: string[] } }> } }) {
   return (subject.manifest?.operations ?? []).flatMap((row) => (row.cli ? [{ key: row.key, argv: row.cli.argv }] : []));
 }
 
-function walk(dir: string, out: string[] = [], depth = 0): string[] {
-  if (depth > 3 || !existsSync(dir)) return out;
+function walk(dir: string, out: string[] = [], depth = 0, maxDepth = 3): string[] {
+  if (depth > maxDepth || !existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     if (name === "node_modules" || name.startsWith(".")) continue;
     const path = join(dir, name);
     try {
-      if (readdirSync(path)) walk(path, out, depth + 1);
+      if (readdirSync(path)) walk(path, out, depth + 1, maxDepth);
     } catch {
       out.push(path);
     }
@@ -34,10 +36,38 @@ function walk(dir: string, out: string[] = [], depth = 0): string[] {
   return out;
 }
 
+/** The modes and assertions the rule asks a CLI test suite to cover, read from the tests that spawn the binary. */
+const TEST_MODES: Array<[string, RegExp]> = [
+  ["TTY run", /\bisTTY\b|\bpty\b|node-pty|openpty|script -q|SetStdoutTTY|SetStdinTTY|tty:\s*true/i],
+  ["--json run", /--json\b/],
+  ["agent env run", /CLAUDECODE|CODEX_|CURSOR_AGENT|GEMINI_CLI|AI_AGENT/],
+  ["non-interactive run (stdin closed or --no-input)", /--no-input|\/dev\/null|DEVNULL|stdin|\bCI\b/],
+  ["stderr assertion", /stderr/i],
+  ["exit code assertion", /exitCode|exit_code|\.status\b|returncode|ExitCode|\bstatus\s*(===|==|!==|!=)\s*\d|toBe\(\s*[12]\s*\)/],
+];
+
+/** The binary started as a child process: by path (bin/<bin>), or by name as a quoted command word. */
+function spawnsBinary(text: string, bin: string): boolean {
+  const name = bin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const starts = /spawn|execFile|execa|exec\(|execSync|exec\.Command|subprocess|child_process|testscript|^\s*exec\s+/m.test(text);
+  return starts && (text.includes(`bin/${bin}`) || new RegExp(`["'\`]${name}["'\` ]|^\\s*exec\\s+${name}\\b`, "m").test(text));
+}
+
+/** The command's words appear in the test as a command line or as an argv array (whitespace allowed). */
+function runsCommand(text: string, argv: readonly string[]): boolean {
+  if (text.includes(argv.join(" "))) return true;
+  return new RegExp(argv.map((word) => `["'\`]${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["'\`]`).join("\\s*,\\s*")).test(text);
+}
+
+// v2: test files are read anywhere in the subject's tree (dist, build and vendor left out), not three
+// levels down with the kit's go/ folder skipped; Go, Python and testscript ways of starting the binary
+// count; argv arrays may carry spaces; the modes and assertions the rule names (TTY, --json, an agent
+// env, a non-interactive run, stderr, exit codes) are each a part. On a published artifact that carries
+// no test and no CI file the row is unknown (repo scope), as in the mcp and py-sdk areas.
 export const tst1 = defineCriterion({
   id: "cli/TST-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -49,17 +79,22 @@ export const tst1 = defineCriterion({
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    const tests = walk(ctx.subject.root).filter((path) => /(\/tests?\/|\.test\.|\.spec\.|_test\.)/.test(path) && /\.(m?js|ts|py|sh|go)$/.test(path) && !path.includes("/go/"));
-    const spawning = tests.filter((path) => {
-      const text = readFileSync(path, "utf8");
-      return (/spawn|execFile|exec\(|subprocess|child_process/.test(text) && (text.includes(`bin/${target.bin}`) || new RegExp(`["'\`]${target.bin}["'\` ]`).test(text)));
-    });
-    const text = spawning.map((path) => readFileSync(path, "utf8")).join("\n");
-    const covered = rows(ctx.subject).filter((row) => text.includes(row.argv.join(" ")) || text.includes(JSON.stringify(row.argv).slice(1, -1)));
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${tests.length} test files; ${spawning.length} spawn the CLI binary; ${covered.length} of ${rows(ctx.subject).length} commands appear in them` }];
+    const gap = repoScopeGap(ctx, "the CLI's tests");
+    if (gap) return ctx.unknown(gap);
+    const tests = treeFiles(ctx).filter((file) => TEST_FILE.test(file));
+    const spawning = tests.filter((file) => spawnsBinary(readFileSync(join(ctx.subject.root, file), "utf8"), target.bin));
+    const text = spawning.map((file) => readFileSync(join(ctx.subject.root, file), "utf8")).join("\n");
+    const all = rows(ctx.subject);
+    const covered = all.filter((row) => runsCommand(text, row.argv));
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${tests.length} test files; ${spawning.length} spawn the CLI binary (${spawning.slice(0, 3).join(", ") || "none"}); ${covered.length} of ${all.length} commands appear in them` }];
     if (spawning.length === 0) return ctx.fail("no shipped test spawns the CLI binary", evidence);
-    if (covered.length < rows(ctx.subject).length) return ctx.partial(`${rows(ctx.subject).length - covered.length} commands are never run by a shipped test`, evidence);
-    return ctx.pass("shipped tests spawn the binary for every command", evidence);
+    const gaps: string[] = [];
+    if (covered.length < all.length) gaps.push(`${all.length - covered.length} of ${all.length} commands are never run by a shipped test`);
+    const modes = TEST_MODES.filter(([, pattern]) => !pattern.test(text)).map(([name]) => name);
+    evidence.push({ kind: "file", summary: `modes and assertions not seen in the spawning tests: ${modes.join(", ") || "none"}` });
+    if (modes.length) gaps.push(`the spawning tests have no ${modes.join(", ")}`);
+    if (gaps.length) return ctx.partial(`shipped tests spawn the binary, but ${gaps.join("; ")}`, evidence);
+    return ctx.pass("shipped tests spawn the binary for every command, in a TTY, piped with --json, non-interactively and under an agent env, and assert stderr and exit codes", evidence);
   },
   redFixtures: [
     {
@@ -73,10 +108,24 @@ export const tst1 = defineCriterion({
   ],
 });
 
+/**
+ * A snapshot names a flag as the CLI spells it (--page-size, not inside --page-size-max). A bare name
+ * ("name": "status") does not count: SDK and model files carry the same wire names.
+ */
+function namesFlag(text: string, flag: string): boolean {
+  return new RegExp(`${flag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(text);
+}
+
+// v2: the snapshot is found by what it holds, not by Lockstep's file names (v1 read only
+// surface-manifest.json, cli-surface.json and cli.snapshot.json, so a hand-made CLI's snapshot never
+// counted): any data file (JSON, YAML, TOML, .snap, .golden) that records at least half of the CLI's
+// commands, joined, as argv arrays, or as resource and command pairs. Flags count when the snapshot
+// names the flags the CLI's commands take. On a published artifact that carries no test and no CI file
+// and holds no snapshot, the row is unknown (repo scope).
 export const tst2 = defineCriterion({
   id: "cli/TST-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -84,31 +133,44 @@ export const tst2 = defineCriterion({
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.vercel("packages/cli/.agents/skills/cli-ux/references/guidelines.md", undefined, "lint against the reference tables plus a committed surface snapshot")],
   applies(ctx) {
-    return hasCli(ctx.subject) ? true : { na: "the subject has no CLI" };
+    if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
+    return rows(ctx.subject).length ? true : { na: "the manifest binds no CLI command" };
   },
   async run(ctx) {
-    const candidates = ["surface-manifest.json", "cli-surface.json", "cli.snapshot.json"].map((name) => join(ctx.subject.root, name)).filter(existsSync);
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `snapshot files: ${candidates.map((path) => path.slice(ctx.subject.root.length + 1)).join(", ") || "none"}` }];
-    if (candidates.length === 0) return ctx.fail("no committed CLI surface snapshot", evidence);
-    const text = candidates.map((path) => readFileSync(path, "utf8")).join("\n");
-    const hasCliEntries = /"cli"\s*:/.test(text) || /"command"\s*:/.test(text);
-    if (!hasCliEntries) return ctx.fail("the committed snapshot records no CLI command", evidence);
-    const missing: string[] = [];
-    if (!/"flags"\s*:|"flag"\s*:/.test(text)) missing.push("flags");
-    if (!/"type"\s*:\s*"(string|integer|number|boolean)"/.test(text)) missing.push("flag types");
-    if (!/"exit_codes"|"exitCodes"/.test(text)) missing.push("exit codes");
-    evidence.push({ kind: "file", summary: `the snapshot lacks: ${missing.join(", ") || "nothing"}` });
-    if (missing.length) return ctx.partial(`the snapshot records CLI command names but not ${missing.join(", ")}`, evidence);
-    return ctx.pass("the committed CLI surface snapshot records commands, flags, types and exit codes", evidence);
+    const operations = (ctx.subject.manifest?.operations ?? []).filter((row) => row.cli);
+    const commands = operations.map((row) => row.cli!.argv);
+    const snapshots = cliSnapshots(ctx, commands);
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `data files that record at least half of the ${commands.length} CLI commands: ${snapshots.map((snap) => `${snap.file} (${snap.commands.length})`).join(", ") || "none"}` }];
+    if (!snapshots.length) {
+      const gap = repoScopeGap(ctx, "a committed CLI surface snapshot would");
+      if (gap) return ctx.unknown(gap, evidence);
+      return ctx.fail("no committed file records the CLI's commands", evidence);
+    }
+    // The parts the rule lists, judged on the snapshot that holds the most of them.
+    const flags = [...new Set(operations.flatMap((row) => [...Object.values(row.cli!.flags), ...(row.cli!.bodyFlag ? [row.cli!.bodyFlag] : [])]))];
+    const parts = snapshots.map((snap) => {
+      const missing: string[] = [];
+      if (snap.commands.length < commands.length) missing.push(`${commands.length - snap.commands.length} commands`);
+      if (flags.length && !flags.some((flag) => namesFlag(snap.text, flag))) missing.push("flags");
+      if (!/"type"\s*:\s*"(string|integer|number|boolean|array)"|\btype:\s*(string|integer|number|boolean|array)\b/.test(snap.text)) missing.push("flag types");
+      if (!/"exit_?codes?"|exitCodes|\bexit_?codes?:|"exit"\s*:\s*\d/i.test(snap.text)) missing.push("exit codes");
+      return { snap, missing };
+    });
+    const best = parts.sort((a, b) => a.missing.length - b.missing.length)[0]!;
+    evidence.push({ kind: "file", summary: `${best.snap.file} records ${best.snap.commands.length} of ${commands.length} commands and lacks: ${best.missing.join(", ") || "nothing"}` });
+    if (best.missing.length) return ctx.partial(`${best.snap.file} records the CLI's commands but not ${best.missing.join(", ")}`, evidence);
+    return ctx.pass(`${best.snap.file} records every CLI command with its flags, flag types and exit codes`, evidence);
   },
   redFixtures: [
     {
       id: "no-cli-in-snapshot",
-      describe: "the shipped surface manifest drops every CLI entry",
+      describe: "the kit's committed surface files record no CLI command (bench keeps its own reading of the CLI)",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         const strip = (value: unknown): unknown => (Array.isArray(value) ? value.map(strip) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "cli" && key !== "command").map(([key, inner]) => [key, strip(inner)])) : value);
-        return fx.mutate(base, editJson("surface-manifest.json", strip, "drop CLI entries"));
+        const copy = await fx.mutate(base, editJson("surface-manifest.json", strip, "drop CLI entries"), editJson("surface-manifest.v2.json", strip, "drop CLI bindings"));
+        // The bindings bench reads stay those of the real kit, so the row still knows which commands to look for.
+        return { ...copy, ...(base.manifest ? { manifest: base.manifest } : {}) };
       },
     },
   ],
@@ -118,10 +180,16 @@ function shellBlocks(text: string): string[] {
   return [...text.matchAll(/```(?:sh|bash|shell|console)\n([\s\S]*?)```/g)].flatMap((match) => match[1]!.split("\n"));
 }
 
+// v2: the README is the nearest one from the CLI entry up to the subject root (a kit's README.md, an npm
+// package's package/README.md, a release archive's top folder), not only <root>/README.md. A published
+// artifact that ships no README and carries no test or CI file is unknown (repo scope): v1 called the
+// gh release archive's missing README "no CLI command to run". The recording server answers the
+// subject's roles too (an exemplar has no kit model to answer every operation from), and the install
+// step counts go install, a package manager or a release download as well as npm and brew.
 export const doc1 = defineCriterion({
   id: "cli/DOC-1",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -133,11 +201,17 @@ export const doc1 = defineCriterion({
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    const readme = existsSync(join(ctx.subject.root, "README.md")) ? readFileSync(join(ctx.subject.root, "README.md"), "utf8") : "";
+    const found = cliReadme(ctx);
+    if (!found) {
+      const gap = repoScopeGap(ctx, "the README and its quickstart");
+      if (gap) return ctx.unknown(gap);
+      return ctx.fail("there is no README");
+    }
+    const readme = found.text;
     const lines = shellBlocks(readme).map((line) => line.replace(/^\$\s+/, "").trim()).filter((line) => line.startsWith(`${target.bin} `));
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${lines.length} CLI lines in README shell blocks` }];
-    if (lines.length === 0) return ctx.fail("the README has no CLI command to run", evidence);
-    const steps = opsScript(ctx.subject);
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${lines.length} CLI lines in ${found.file} shell blocks` }];
+    if (lines.length === 0) return ctx.fail(`${found.file} has no CLI command to run`, evidence);
+    const steps = [...opsScript(ctx.subject), ...roleSteps(ctx)];
     const failing: string[] = [];
     let read = false;
     let write = false;
@@ -152,7 +226,7 @@ export const doc1 = defineCriterion({
       void pipe;
     }
     const jq = lines.some((line) => /--json\b.*\|\s*jq\b/.test(line));
-    const install = /npm (i|install)|npx |brew install|curl .*install/i.test(readme);
+    const install = /npm (i|install)|npx |pnpm (add|dlx)|brew install|curl .*install|go install|(winget|scoop|choco|apt|apt-get|dnf|yum) install|releases\/(latest|download)/i.test(readme);
     const auth = /auth login|_API_KEY|_TOKEN/.test(readme);
     evidence.push({ kind: "text", summary: `${lines.length - failing.length} of ${lines.length} lines run; read ${read}, write ${write}, --json | jq ${jq}, install ${install}, auth ${auth}` });
     if (failing.length > lines.length / 2) return ctx.fail(`${failing.length} of ${lines.length} README CLI lines do not run: ${failing.slice(0, 2).join(", ")}`, evidence);
@@ -173,10 +247,12 @@ export const doc1 = defineCriterion({
   ],
 });
 
+// v2: reference files are looked for six levels down, not three: a release archive keeps its man pages
+// under <dist>/share/man/man1 (gh), which v1 never reached.
 export const doc2 = defineCriterion({
   id: "cli/DOC-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -188,7 +264,7 @@ export const doc2 = defineCriterion({
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    const docFiles = walk(ctx.subject.root).filter((path) => /\.(md|1|man)$/.test(path) && /cli|man|commands?/i.test(path.slice(ctx.subject.root.length)));
+    const docFiles = walk(ctx.subject.root, [], 0, 6).filter((path) => /\.(md|1|man)$/.test(path) && /cli|man|commands?/i.test(path.slice(ctx.subject.root.length)));
     const text = docFiles.map((path) => readFileSync(path, "utf8")).join("\n");
     const all = rows(ctx.subject);
     const documented = all.filter((row) => text.includes(`${target.bin} ${row.argv.join(" ")}`));
@@ -214,47 +290,73 @@ export const doc2 = defineCriterion({
   ],
 });
 
+/** A request header that carries an API version (X-GitHub-Api-Version, Stripe-Version, OpenAI-Version). */
+function versionHeader(headers: Array<[string, string]>): [string, string] | undefined {
+  return headers.find(([name, value]) => /(^|-)(api-)?version$/i.test(name) && value.trim().length > 0);
+}
+
+type IrVersion = { version?: string; resources: Array<{ operations: Array<{ headerParams: Array<{ name: string }> }> }> };
+
+/** The spec's info.version (bench's reading), else the kit model's version. */
+function apiVersion(ctx: Pick<RunContext, "spec" | "subject">): string | undefined {
+  const fromSpec = (ctx.spec()?.root as { info?: { version?: unknown } } | undefined)?.info?.version;
+  if (typeof fromSpec === "string" && fromSpec) return fromSpec;
+  if (typeof fromSpec === "number") return String(fromSpec);
+  return (readIr(ctx.subject.root) as unknown as IrVersion | undefined)?.version || undefined;
+}
+
+// v2: runs on exemplars too. The pinned version is the spec's info.version (bench's reading, the
+// truth), else the kit's model version, else the version header the CLI sends on a read (an exemplar
+// with no pinned spec); with none of these the row is unknown on an exemplar. The declared version
+// header comes from the spec's header parameters, the kit model's as a fallback. A version header seen
+// on the wire counts as pinning; a missing --api-version is read from the CLI's refusal, not exit 2.
 export const ver2 = defineCriterion({
   id: "cli/VER-2",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.stripe("pkg/requests/base.go", 231, "--stripe-version override")],
   applies(ctx) {
     if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
-    return (readIr(ctx.subject.root) as unknown as { version?: string } | undefined)?.version ? true : { na: "the API description states no version" };
+    if (ctx.subject.kind !== "kit") return ctx.role("get") ?? ctx.role("list") ? true : { na: "the API has no get or list operation" };
+    return apiVersion(ctx) ? true : { na: "the API description states no version" };
   },
   async run(ctx) {
-    const version = (readIr(ctx.subject.root) as unknown as { version: string }).version;
+    const role = ctx.role("get") ?? ctx.role("list");
+    const binding = role ? cliBindingFor(ctx.subject, role.opKey) : undefined;
     const evidence: EvidenceRef[] = [];
+    const call = role && binding ? await runCli(ctx, argvFor(binding, role.args), { script: { steps: [{ match: role.match, respond: [role.ok()] }] } }) : undefined;
+    const model = ctx.spec();
+    const declared = model
+      ? model.operations.flatMap((op) => op.params).find((param) => param.in === "header" && /version/i.test(param.name))?.name
+      : (readIr(ctx.subject.root) as unknown as IrVersion | undefined)?.resources.flatMap((resource) => resource.operations).flatMap((op) => op.headerParams).find((param) => /version/i.test(param.name))?.name;
+    const seen = call?.wire[0] ? versionHeader(call.wire[0].request.headers) : undefined;
+    const version = apiVersion(ctx) ?? seen?.[1];
+    evidence.push({ kind: "wire", summary: `API version ${version ?? "unknown"}; version header on a read: ${seen ? `${seen[0]}: ${seen[1]}` : "none"}` });
+    if (!version) return ctx.unknown("no spec is pinned for this subject and its requests carry no API version header, so the version it was built against is unknown", evidence);
     const shown = await runCli(ctx, ["--version"]);
     const help = await runCli(ctx, ["--help"]);
     const inVersion = shown.stdout.includes(version);
     const inHelp = help.stdout.includes(version);
     evidence.push({ kind: "text", summary: `API version ${version}: in --version ${inVersion}, in root help ${inHelp}` });
-    if (!inVersion && !inHelp) return ctx.fail(`the CLI shows the API version ${version} nowhere`, evidence);
+    if (!inVersion && !inHelp && !seen) return ctx.fail(`the CLI shows the API version ${version} nowhere and sends no version header`, evidence);
     const problems: string[] = [];
     if (!inVersion) problems.push("--version does not show the API version");
-    const role = ctx.role("get") ?? ctx.role("list");
-    const binding = role ? cliBindingFor(ctx.subject, role.opKey) : undefined;
-    const ir = readIr(ctx.subject.root) as unknown as { resources: Array<{ operations: Array<{ headerParams: Array<{ name: string }> }> }> };
-    const header = ir.resources.flatMap((resource) => resource.operations).flatMap((op) => op.headerParams).find((param) => /version/i.test(param.name))?.name;
     if (role && binding) {
-      if (header) {
-        const run = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
-        const sent = run.wire[0] ? requestHeader(run.wire[0], header.toLowerCase()) : undefined;
-        evidence.push({ kind: "wire", summary: `${header}: ${sent ?? "not sent"}` });
-        if (!sent) problems.push(`${header} is not sent by default`);
+      if (declared) {
+        const sent = call?.wire[0] ? requestHeader(call.wire[0], declared.toLowerCase()) : undefined;
+        evidence.push({ kind: "wire", summary: `${declared}: ${sent ?? "not sent"}` });
+        if (!sent) problems.push(`${declared} is not sent by default`);
       }
-      const override = await runCli(ctx, [...argvFor(binding, role.args), "--json", "--api-version", version], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
-      if (override.exit === 2) problems.push("no --api-version override");
+      const override = await runCli(ctx, [...argvFor(binding, role.args), "--api-version", version], { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
+      if (rejectsOption(override, "--api-version")) problems.push("no --api-version override");
     }
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
-    return ctx.pass(`the CLI shows API version ${version}${header ? `, sends ${header}` : ""} and takes --api-version`, evidence);
+    return ctx.pass(`the CLI shows API version ${version}${declared ? `, sends ${declared}` : seen ? `, sends ${seen[0]}` : ""} and takes --api-version`, evidence);
   },
   redFixtures: [
     {
@@ -268,28 +370,64 @@ export const ver2 = defineCriterion({
   ],
 });
 
+/** A native executable (Mach-O, ELF or PE), read from the file's first bytes. */
+function nativeExecutable(path: string): string | undefined {
+  try {
+    const head = readFileSync(path).subarray(0, 4);
+    const hex = head.toString("hex");
+    if (["cffaedfe", "cefaedfe", "feedfacf", "feedface", "cafebabe"].includes(hex)) return "Mach-O";
+    if (hex === "7f454c46") return "ELF";
+    if (hex.startsWith("4d5a")) return "PE";
+  } catch {
+    /* unreadable */
+  }
+  return undefined;
+}
+
+// v2: runs on exemplars too. The npm package is the nearest package.json from the CLI entry up to the
+// subject root (an npm exemplar unpacks under package/), and its bin paths are read from that folder.
+// A subject with no package.json whose CLI is a native executable (a release archive) is judged as the
+// single-file binary it is: the binary part and startup are read; checksums, a Homebrew formula and the
+// CI matrix are facts of the release, not of this one artifact, so the row is then unknown.
 export const ver3 = defineCriterion({
   id: "cli/VER-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.gh(".goreleaser.yml", 27, "signed release binaries"), ref.clig("content/_index.md", 1193, "distribute as a single binary")],
   applies(ctx) {
-    return hasCli(ctx.subject) && existsSync(join(ctx.subject.root, "package.json")) ? true : { na: "the subject has no npm-packaged CLI" };
+    return hasCli(ctx.subject) ? true : { na: "the subject has no CLI" };
   },
   async run(ctx) {
     const target = cliTarget(ctx)!;
-    const pkg = JSON.parse(readFileSync(join(ctx.subject.root, "package.json"), "utf8")) as { bin?: string | Record<string, string>; engines?: { node?: string } };
+    const pkgDir = cliRoots(ctx).find((dir) => existsSync(join(dir, "package.json")));
+    if (!pkgDir) {
+      // A JS CLI runs under node (target.command is node itself), so only a native entry is a binary.
+      const kind = target.prefix.length ? undefined : nativeExecutable(target.command);
+      if (!kind) return ctx.fail(`there is no npm package and ${target.bin} is not a single-file binary`);
+      const runs = [];
+      for (let index = 0; index < 3; index += 1) runs.push(await runCli(ctx, ["--version"]));
+      const fastest = Math.min(...runs.map((run) => run.ms));
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `${target.bin} is a ${kind} single-file binary; --version exit ${runs[0]!.exit}, fastest of 3 runs ${Math.round(fastest)} ms` }];
+      if (runs[0]!.exit !== 0) return ctx.fail(`the binary's --version exits ${runs[0]!.exit}`, evidence);
+      if (fastest > 200) return ctx.partial(`${target.bin} is a ${kind} single-file binary, but it starts in ${Math.round(fastest)} ms (over 200 ms)`, evidence);
+      return ctx.unknown(`${target.bin} is a ${kind} single-file binary that starts in ${Math.round(fastest)} ms; signed checksums, a Homebrew formula and CI on three OSes are facts of the release, which this one artifact does not carry`, evidence);
+    }
+    const pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { bin?: string | Record<string, string>; engines?: { node?: string } };
     const bins = typeof pkg.bin === "string" ? { [target.bin]: pkg.bin } : (pkg.bin ?? {});
     const binPath = bins[target.bin];
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `package.json bin ${target.bin}: ${binPath ?? "none"}; engines.node ${pkg.engines?.node ?? "none"}` }];
-    if (!binPath || !existsSync(join(ctx.subject.root, binPath))) return ctx.fail(`package.json has no working bin entry for ${target.bin}`, evidence);
+    const pkgFile = relative(ctx.subject.root, join(pkgDir, "package.json")) || "package.json";
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${pkgFile} bin ${target.bin}: ${binPath ?? "none"}; engines.node ${pkg.engines?.node ?? "none"}` }];
+    if (!binPath || !existsSync(join(pkgDir, binPath))) return ctx.fail(`package.json has no working bin entry for ${target.bin}`, evidence);
     const problems: string[] = [];
     if (!pkg.engines?.node) problems.push("no engines.node floor");
+    // A published npm package carries no CI or release config: those parts are read in the repository.
+    const gap = repoScopeGap(ctx, "the release binaries, the Homebrew formula and the CI matrix");
+    if (gap) return problems.length ? ctx.partial(`npm installs ${target.bin}, but ${problems.join("; ")}`, evidence) : ctx.unknown(`npm installs ${target.bin} with an engines floor; ${gap}`, evidence);
     const ci = ["ci", ".github/workflows"].flatMap((dir) => (existsSync(join(ctx.subject.root, dir)) ? readdirSync(join(ctx.subject.root, dir)).map((name) => readFileSync(join(ctx.subject.root, dir, name), "utf8")) : [])).join("\n");
     // Checksums of the npm tarball alone do not count: the row asks for binaries a user without Node can run.
     const binaries = /goreleaser|sea-config|--experimental-sea|bun build --compile|pkg -t |nexe/i.test(ci) || existsSync(join(ctx.subject.root, ".goreleaser.yml"));

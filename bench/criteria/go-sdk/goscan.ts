@@ -47,6 +47,11 @@ type Decl struct {
 	TypeExpr string   \`json:"typeExpr,omitempty"\`
 	Fields   []Field  \`json:"fields,omitempty"\`
 	Value    string   \`json:"value,omitempty"\`
+	GoStmts  int      \`json:"goStmts,omitempty"\`
+	Chans    int      \`json:"chans,omitempty"\`
+	Calls    []string \`json:"calls,omitempty"\`
+	// Directive comments above a func (//meta:operation GET /x), which CommentGroup.Text drops.
+	Directives []string \`json:"directives,omitempty"\`
 }
 
 type File struct {
@@ -85,6 +90,20 @@ func doc(groups ...*ast.CommentGroup) string {
 		}
 	}
 	return ""
+}
+
+func directives(group *ast.CommentGroup) []string {
+	out := []string{}
+	if group == nil {
+		return out
+	}
+	for _, c := range group.List {
+		text := c.Text
+		if len(text) > 3 && strings.HasPrefix(text, "//") && text[2] != ' ' && text[2] != '\t' && strings.Contains(strings.SplitN(text[2:], " ", 2)[0], ":") {
+			out = append(out, text[2:])
+		}
+	}
+	return out
 }
 
 func recvName(expr ast.Expr) string {
@@ -181,6 +200,33 @@ func main() {
 				}
 				entry.Params, entry.Variadic = params(d.Type.Params)
 				entry.Results = results(d.Type.Results)
+				entry.Directives = directives(d.Doc)
+				if d.Body != nil {
+					called := map[string]bool{}
+					ast.Inspect(d.Body, func(n ast.Node) bool {
+						switch x := n.(type) {
+						case *ast.GoStmt:
+							entry.GoStmts++
+						case *ast.CallExpr:
+							switch f := x.Fun.(type) {
+							case *ast.Ident:
+								if f.Name == "make" && len(x.Args) > 0 {
+									if _, ok := x.Args[0].(*ast.ChanType); ok {
+										entry.Chans++
+									}
+								}
+								called[f.Name] = true
+							case *ast.SelectorExpr:
+								called[f.Sel.Name] = true
+							}
+						}
+						return true
+					})
+					for name := range called {
+						entry.Calls = append(entry.Calls, name)
+					}
+					sort.Strings(entry.Calls)
+				}
 				out.Decls = append(out.Decls, entry)
 			case *ast.GenDecl:
 				for _, spec := range d.Specs {

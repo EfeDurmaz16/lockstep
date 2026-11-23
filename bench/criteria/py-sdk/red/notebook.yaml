@@ -1,0 +1,180 @@
+openapi: 3.0.3
+info:
+  title: Notebook API
+  version: "2026-11-01"
+  description: A red fixture for the py-sdk rows that need a stream (S1, S2), a declared error body (E3), a deprecated operation and field (D4), field and parameter descriptions (D2, D3), and an API version header (V3).
+servers:
+  - url: https://api.notebook.test
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    ApiVersion:
+      name: Notebook-Version
+      in: header
+      required: false
+      description: The API version the request is written against.
+      schema: { type: string, default: "2026-11-01", enum: ["2026-11-01", "2026-06-01"] }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, description: A stable machine code. }
+            message: { type: string, description: What went wrong. }
+            param: { type: string, nullable: true, description: The parameter at fault. }
+    Note:
+      type: object
+      required: [id, title, kind]
+      properties:
+        id: { type: string, description: The note id. }
+        title: { type: string, description: The note title. }
+        kind: { type: string, enum: [text, list, sketch], description: What the note holds. }
+        color: { type: string, nullable: true, description: A display color. }
+        body: { type: string, description: The note text. }
+        legacy_ref: { type: string, deprecated: true, description: An old reference. }
+    NoteEvent:
+      type: object
+      required: [type, note_id]
+      properties:
+        type: { type: string, description: The event type. }
+        note_id: { type: string, description: The note the event is about. }
+        seq: { type: integer, description: The event number. }
+    NotePage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Note" }
+        next_cursor: { type: string, nullable: true, description: The cursor of the next page. }
+    NewNote:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, description: The note title. }
+        kind: { type: string, enum: [text, list, sketch], description: What the note holds. }
+        color: { type: string, nullable: true, description: A display color. }
+        body: { type: string, description: The note text. }
+  responses:
+    NotFound:
+      description: The note does not exist.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Invalid:
+      description: The request is not valid.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+security:
+  - bearer: []
+paths:
+  /v1/notes:
+    get:
+      operationId: listNotes
+      tags: [notes]
+      summary: List notes
+      description: Lists the notes of the account, newest first.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: cursor
+          in: query
+          description: Where the page starts.
+          schema: { type: string }
+        - name: limit
+          in: query
+          description: How many notes a page holds.
+          schema: { type: integer }
+        - name: kind
+          in: query
+          description: Only notes of this kind.
+          schema: { type: string, enum: [text, list, sketch] }
+      responses:
+        "200":
+          description: A page of notes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotePage" }
+        "422": { $ref: "#/components/responses/Invalid" }
+    post:
+      operationId: createNote
+      tags: [notes]
+      summary: Create a note
+      description: Creates a note.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewNote" }
+      responses:
+        "201":
+          description: The created note.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "422": { $ref: "#/components/responses/Invalid" }
+  /v1/notes/{id}:
+    get:
+      operationId: getNote
+      tags: [notes]
+      summary: Fetch a note
+      description: Returns one note by id.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: id
+          in: path
+          required: true
+          description: The note id.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The note.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      operationId: deleteNote
+      tags: [notes]
+      summary: Delete a note
+      description: Deletes a note. Archive notes instead.
+      deprecated: true
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: id
+          in: path
+          required: true
+          description: The note id.
+          schema: { type: string }
+      responses:
+        "204": { description: Deleted. }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/notes/{id}/events:
+    get:
+      operationId: streamNoteEvents
+      tags: [notes]
+      summary: Stream note events
+      description: Streams the events of one note as server-sent events.
+      parameters:
+        - $ref: "#/components/parameters/ApiVersion"
+        - name: id
+          in: path
+          required: true
+          description: The note id.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The event stream.
+          content:
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/NoteEvent" }
+        "404": { $ref: "#/components/responses/NotFound" }

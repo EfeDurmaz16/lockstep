@@ -70,10 +70,12 @@ function reportedBy(clean: ApiVerdicts, drifted: ApiVerdicts): string[] {
   return out;
 }
 
+// v2: each toggle's evidence carries data { plant, caught } (plant: the wire/drift-matrix/plants case
+// id), so the truth set spec-vs-api scores this run's measurement live. The verdict rule is unchanged.
 export const dm01 = defineCriterion({
   id: "drift-matrix/DM-01",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
@@ -89,7 +91,7 @@ export const dm01 = defineCriterion({
     for (const toggle of API_TOGGLES) {
       const run = await apiDetect(ctx, [toggle]);
       const by = reportedBy(clean, run);
-      evidence.push({ kind: "result", summary: `${toggle}: check exit ${run.check ?? "-"}, trust exit ${run.trust}${run.writes !== undefined ? `, check with writes exit ${run.writes}` : ""}; reported by ${by.join(", ") || "nothing"}` });
+      evidence.push({ kind: "result", summary: `${toggle}: check exit ${run.check ?? "-"}, trust exit ${run.trust}${run.writes !== undefined ? `, check with writes exit ${run.writes}` : ""}; reported by ${by.join(", ") || "nothing"}`, data: { plant: `toggle-${toggle}`, caught: by.length > 0 } });
       if (!by.length) missed.push(toggle);
     }
     const caught = API_TOGGLES.length - missed.length;
@@ -128,6 +130,21 @@ const TAMPERS: Tamper[] = [
   { id: "planted-file", file: "src/harbor/_planted.py", kind: "add", state: "untracked" },
   { id: "deleted-file", file: "go/health.go", kind: "delete", state: "missing" },
 ];
+
+/** The wire/drift-matrix/plants case id of each tamper (the regrade's names for the same plants). */
+export const TAMPER_PLANT: Record<string, string> = {
+  spec: "tamper-spec",
+  "python-path": "tamper-pypath",
+  "python-same-length": "tamper-pysame",
+  cli: "tamper-cli",
+  "mcp-server": "tamper-mcpserver",
+  "mcp-module": "tamper-mcpts",
+  readme: "tamper-readme",
+  go: "tamper-gopath",
+  "compiled-dist": "tamper-dist",
+  "planted-file": "tamper-planted",
+  "deleted-file": "tamper-deleted",
+};
 
 const kits = new Map<string, Promise<string | undefined>>();
 /** A clean Harbor kit generated with the spec inside it (generate openapi.yaml --out .). */
@@ -173,10 +190,12 @@ interface VerifyDoc {
   fix?: string[];
 }
 
+// v2: each tamper's evidence carries data { plant, caught } (TAMPER_PLANT names its plants case), so
+// the truth set spec-vs-kit scores this run's measurement live. The verdict rule is unchanged.
 export const dm02 = defineCriterion({
   id: "drift-matrix/DM-02",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -200,7 +219,7 @@ export const dm02 = defineCriterion({
       const rows = doc?.drift ?? [];
       const right = result.exit === 1 && rows.some((row) => row.state === tamper.state && (tamper.path === "*" || row.path === (tamper.path ?? tamper.file)));
       if (!right) missed.push(`${tamper.id} (exit ${result.exit}, ${rows.map((row) => `${row.path} ${row.state}`).slice(0, 2).join(", ") || "no drift row"})`);
-      evidence.push({ kind: "exit", summary: `${tamper.id}: exit ${result.exit}, ${right ? `${tamper.state} named` : "not caught with the right state"}` });
+      evidence.push({ kind: "exit", summary: `${tamper.id}: exit ${result.exit}, ${right ? `${tamper.state} named` : "not caught with the right state"}`, data: { plant: TAMPER_PLANT[tamper.id], caught: right } });
     }
     if (missed.length) return ctx.fail(`${TAMPERS.length - missed.length} of ${TAMPERS.length} kit tampers caught with the right state; missed ${missed.slice(0, 4).join("; ")}`, evidence);
     return ctx.pass(`all ${TAMPERS.length} kit tampers make verify exit 1 with the right state`, evidence);
