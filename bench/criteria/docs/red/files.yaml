@@ -1,0 +1,83 @@
+# Red-fixture spec for docs/S2: a small file API with a multipart upload and a binary download, plus a
+# JSON list and get so the usual roles exist. docs/S2 finds the upload and the download by property in
+# the spec (a multipart body with a binary field, a success media type that is bytes), never by name.
+openapi: 3.0.3
+info:
+  title: Filebox
+  version: "2026-11"
+servers:
+  - url: https://api.filebox.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Document:
+      type: object
+      required: [id, name, size]
+      properties:
+        id: { type: string, description: The document id. }
+        name: { type: string, description: The file name. }
+        size: { type: integer, description: Size in bytes. }
+    DocumentList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Document" }
+paths:
+  /documents:
+    get:
+      operationId: listDocuments
+      summary: List documents
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DocumentList" }
+    post:
+      operationId: uploadDocument
+      summary: Upload a document
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: The bytes to store. }
+                name: { type: string, description: A display name. }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+  /documents/{id}:
+    get:
+      operationId: getDocument
+      summary: Get a document
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Document" }
+  /documents/{id}/content:
+    get:
+      operationId: downloadDocument
+      summary: Download a document's bytes
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: the document's bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }

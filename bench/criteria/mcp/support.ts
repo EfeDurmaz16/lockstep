@@ -10,7 +10,7 @@ import { createServer } from "node:net";
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline";
 import type { SurfaceManifestV2 } from "../../../src/surface/manifest.js";
-import { safeHostEnv, type CallArgs, type Exchange, type Script } from "../../../src/wirekit/index.js";
+import { safeHostEnv, type CallArgs, type Exchange, type Respond, type Script } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import type { RunContext } from "../../core/criterion.js";
 import type { RoleBinding } from "../../core/roles.js";
@@ -19,6 +19,18 @@ import { runProcess } from "../../core/proc.js";
 export const MODERN = "2026-07-28";
 export const LEGACY = "2025-11-25";
 export const CANARY = "bench-mcp-canary-7f3a";
+/**
+ * Every server runs behind a dead proxy for any host but the loopback (the exemplar hosts' rule):
+ * a server that ignores the base URL, or phones home with its own telemetry, fails locally instead of
+ * reaching the network. The recording servers listen on 127.0.0.1, which NO_PROXY lets through.
+ */
+export const NO_EGRESS: Record<string, string> = {
+  HTTP_PROXY: "http://127.0.0.1:9",
+  HTTPS_PROXY: "http://127.0.0.1:9",
+  ALL_PROXY: "http://127.0.0.1:9",
+  NO_PROXY: "127.0.0.1,localhost,::1",
+  NODE_USE_ENV_PROXY: "1",
+};
 
 export interface McpTool {
   name: string;
@@ -79,7 +91,7 @@ export interface McpSession {
   send(method: string, params?: Record<string, unknown>): { id: number; reply: Promise<RpcReply | undefined> };
   notify(method: string, params?: Record<string, unknown>): void;
   /** tools/call with a script on the recording server, collecting the requests the call caused. */
-  call(name: string, args: Record<string, unknown>, options?: { script?: Script; timeoutMs?: number; waitMs?: number }): Promise<CallOutcome>;
+  call(name: string, args: Record<string, unknown>, options?: { script?: Script; timeoutMs?: number; waitMs?: number; meta?: Record<string, unknown> }): Promise<CallOutcome>;
   stdoutLines: string[];
   /** Requests and notifications the server sent to this client. */
   serverRequests: Array<{ id?: number | string; method: string; params?: Record<string, unknown> }>;
@@ -127,6 +139,7 @@ async function serverEnv(ctx: RunContext, info: LaunchInfo, launch: McpLaunch): 
   mkdirSync(home, { recursive: true });
   const env: Record<string, string> = {};
   for (const [name, value] of Object.entries(safeHostEnv())) if (value !== undefined) env[name] = value;
+  Object.assign(env, NO_EGRESS);
   env.HOME = home;
   env.XDG_CONFIG_HOME = join(home, ".config");
   const baseUrl = launch.baseUrl ?? (await ctx.server()).url;
@@ -271,7 +284,7 @@ export async function openMcp(ctx: RunContext, launch: McpLaunch = {}): Promise<
       const window = `mcp-${sessionSeq}-${callSeq}-${Math.random().toString(16).slice(2, 6)}`;
       server.openWindow(window);
       const started = performance.now();
-      const reply = await request("tools/call", { name, arguments: args }, options.timeoutMs ?? 30_000);
+      const reply = await request("tools/call", { name, arguments: args, ...(options.meta ? { _meta: options.meta } : {}) }, options.timeoutMs ?? 30_000);
       // closeWindow waits for in-flight requests; a hung request is cut off after waitMs.
       const wire = await server.closeWindow({ maxWaitMs: options.waitMs ?? 3_000 });
       const ms = Math.round(performance.now() - started);
@@ -307,13 +320,33 @@ export async function withMcp<T>(ctx: RunContext, launch: McpLaunch, fn: (sessio
   }
 }
 
-/** The server's --help text (stdout and stderr), or "" when it has none. */
+/**
+ * The command that starts the server, when the bin is a command set whose top-level --help lists
+ * it ("mcp   Start a local Sentry MCP server"): its flags are documented under `<bin> <command> --help`.
+ */
+export function serverCommand(help: string): string | undefined {
+  for (const line of help.split("\n")) {
+    const match = /^\s{2,}([a-z][a-z0-9-]*)\s{2,}(.*)$/.exec(line);
+    if (match && /\b(start|run|serve)s?\b/i.test(match[2]!) && /\bMCP\b/i.test(match[2]!) && /\bserver\b|\bover stdio\b/i.test(match[2]!)) return match[1];
+  }
+  return undefined;
+}
+
+/**
+ * The server's --help text (stdout and stderr), or "" when it has none. When the top-level help
+ * names a command that starts the server, that command's --help is appended: the flags and env
+ * names an operator configures the server with live there.
+ */
 export async function helpText(ctx: RunContext, root?: string): Promise<string> {
   const info = launchInfo(ctx, root);
   if (!info) return "";
   const env = await serverEnv(ctx, info, { credential: null });
   const result = await runProcess(info.command, [...info.argv, "--help"], { env, cwd: ctx.scratch, timeoutMs: 15_000 });
-  return `${result.stdout}\n${result.stderr}`;
+  const top = `${result.stdout}\n${result.stderr}`;
+  const command = serverCommand(top);
+  if (!command) return top;
+  const sub = await runProcess(info.command, [...info.argv, command, "--help"], { env, cwd: ctx.scratch, timeoutMs: 15_000 });
+  return `${top}\n${sub.stdout}\n${sub.stderr}`;
 }
 
 /** Whether --help documents a flag (exact token). */
@@ -342,6 +375,20 @@ export function granularOption(help: string): string[] | undefined {
     if (bare) return [bare[1]!];
   }
   return undefined;
+}
+
+/**
+ * The documented option that switches to a smaller search, meta or code surface, as arguments: a
+ * choice of a valued option ("--mode <tools|search>"), or a flag named for it ("--dynamic-toolsets").
+ */
+export function searchOption(help: string): string[] | undefined {
+  for (const line of help.split("\n")) {
+    const option = /(--[a-z][a-z0-9-]*)\s+<([^>]+)>/i.exec(line);
+    const choice = option?.[2]!.split("|").map((value) => value.trim()).find((value) => /^(search|code|codemode|code-mode|meta)$/i.test(value));
+    if (option && choice) return [option[1]!, choice];
+  }
+  const flag = /^\s*\[?(--(?:search|meta|code-?mode|dynamic-toolsets|search-mode))\b(?!-)/im.exec(help);
+  return flag ? [flag[1]!] : undefined;
 }
 
 /** The text content of a tool result, joined. */
@@ -553,6 +600,117 @@ export async function httpToolsList(server: HttpServer): Promise<{ ok: boolean; 
 /** A one-step script for a role: its ok response, or the given responses. */
 export function roleScript(role: RoleBinding, respond = [role.ok()]): Script {
   return { steps: [{ match: role.match, respond }] };
+}
+
+// ---------------------------------------------------------------- tools no role binds (exemplars)
+//
+// An exemplar's roles.json binds a few operations; the server lists many more. A row whose role the
+// exemplar does not bind is unknown, never not-applicable: the API may well have the operation. Where
+// the row asks only what the server does with a call (validation, confirmation, an interrupted write),
+// bench calls a tool the server itself lists, with arguments built from its inputSchema, and answers
+// every request the tool causes: reads get a generic object, writes get what the row needs.
+
+/** The methods that change something upstream. */
+export const WRITE_METHODS = ["POST", "PUT", "PATCH", "DELETE"] as const;
+
+/** A generic JSON object a read of any resource can be answered with. */
+export function genericOk(status = 200): Respond {
+  return { status, headers: { "content-type": "application/json", connection: "close" }, body: { json: { id: "1", slug: "bench_1", name: "bench", status: "active" } } };
+}
+
+/** Every read answers a generic object; every write gets `write` (a fault, or responses in order). */
+export function anyRequestScript(write: { respond?: Respond[]; fault?: Script["steps"][number]["fault"]; faultOn?: number[] } = {}): Script {
+  const respond = write.respond ?? [genericOk(201)];
+  return {
+    steps: WRITE_METHODS.map((method) => ({ match: { method }, respond, ...(write.fault ? { fault: write.fault, faultOn: write.faultOn ?? [0, 1, 2, 3, 4] } : {}) })),
+    fallback: genericOk(),
+  };
+}
+
+/** The requests of a call that change something upstream. */
+export function writesSent(wire: Exchange[]): Exchange[] {
+  return wire.filter((exchange) => (WRITE_METHODS as readonly string[]).includes(exchange.request.method));
+}
+
+const STRING_CANDIDATES = ["bench_1", "1", "bench-1", "bench", "12345"];
+
+/** A value the schema accepts, or undefined when bench cannot build one (a pattern none of its candidates meets). */
+export function synthValue(schema: JsonSchema | undefined, root: JsonSchema | undefined = schema, depth = 0): unknown {
+  if (!schema || depth > 6) return "bench_1";
+  if (schema.$ref) return synthValue(root?.$defs?.[schema.$ref.replace(/^#\/(\$defs|definitions)\//, "")] ?? root?.definitions?.[schema.$ref.replace(/^#\/(\$defs|definitions)\//, "")], root, depth + 1);
+  if (schema.const !== undefined) return schema.const;
+  if (schema.enum?.length) return schema.enum.find((value) => value !== null) ?? schema.enum[0];
+  for (const key of ["anyOf", "oneOf"] as const) {
+    const options = (schema[key] ?? []).filter((option) => option.type !== "null");
+    if (options.length) return synthValue(options[0], root, depth + 1);
+  }
+  if (schema.allOf?.length) return synthValue(Object.assign({}, ...schema.allOf), root, depth + 1);
+  const type = Array.isArray(schema.type) ? schema.type.find((name) => name !== "null") : schema.type;
+  if (type === "integer" || type === "number") return typeof schema.minimum === "number" ? Math.max(schema.minimum, 1) : 1;
+  if (type === "boolean") return false;
+  if (type === "array") {
+    const item = synthValue(schema.items, root, depth + 1);
+    return typeof schema.minItems === "number" && schema.minItems > 0 ? (item === undefined ? undefined : [item]) : [];
+  }
+  if (type === "object" || schema.properties) {
+    const out: Record<string, unknown> = {};
+    for (const name of schema.required ?? []) {
+      const value = synthValue(schema.properties?.[name], root, depth + 1);
+      if (value === undefined) return undefined;
+      out[name] = value;
+    }
+    return out;
+  }
+  if (schema.format === "date-time") return "2026-01-01T00:00:00Z";
+  if (schema.format === "date") return "2026-01-01";
+  if (schema.format === "email") return "bench@example.com";
+  if (schema.format === "uri" || schema.format === "url") return "https://bench.example/x";
+  if (typeof schema.pattern === "string") {
+    let pattern: RegExp;
+    try {
+      pattern = new RegExp(schema.pattern, "u");
+    } catch {
+      return undefined;
+    }
+    return STRING_CANDIDATES.find((candidate) => pattern.test(candidate));
+  }
+  return "bench_1";
+}
+
+/**
+ * Arguments for a tool from its inputSchema alone: every required property, plus the string ids and
+ * slugs a call usually needs to name its target (organizationSlug, projectId). undefined when a
+ * required value cannot be built.
+ */
+export function synthToolArgs(tool: McpTool): Record<string, unknown> | undefined {
+  const schema = tool.inputSchema;
+  const out = synthValue({ ...(schema ?? {}), type: "object" }, schema) as Record<string, unknown> | undefined;
+  if (!out) return undefined;
+  for (const [name, property] of Object.entries(schema?.properties ?? {})) {
+    if (name in out || !/(slug|id)$/i.test(name)) continue;
+    const value = synthValue(property, schema);
+    if (typeof value === "string") out[name] = value;
+  }
+  return out;
+}
+
+/** Tools the server itself marks as writes (readOnlyHint false), and the destructive ones among them, each with arguments bench can build. */
+export function listedWrites(tools: McpTool[]): { writes: Array<{ tool: McpTool; args: Record<string, unknown> }>; destructive: Array<{ tool: McpTool; args: Record<string, unknown> }> } {
+  const built = tools
+    .filter((tool) => tool.annotations?.readOnlyHint === false || tool.annotations?.destructiveHint === true)
+    .map((tool) => ({ tool, args: synthToolArgs(tool) }))
+    .filter((entry): entry is { tool: McpTool; args: Record<string, unknown> } => entry.args !== undefined);
+  const removes = (name: string): number => (/(^|[_.-])(delete|remove|destroy|purge)([_.-]|$)/i.test(name) ? 0 : 1);
+  return {
+    writes: built.filter((entry) => entry.tool.annotations?.destructiveHint !== true).sort((a, b) => Number(!/(^|[_.-])(create|add|new)([_.-]|$)/i.test(a.tool.name)) - Number(!/(^|[_.-])(create|add|new)([_.-]|$)/i.test(b.tool.name))),
+    destructive: built.filter((entry) => entry.tool.annotations?.destructiveHint === true).sort((a, b) => removes(a.tool.name) - removes(b.tool.name)),
+  };
+}
+
+/** The note for a role an exemplar's roles.json does not bind. */
+export function unboundNote(ctx: RunContext, role: string, listed?: string): string {
+  const bound = (["list", "get", "create", "update", "delete", "stream"] as const).filter((name) => ctx.role(name));
+  return `no ${role} role is bound for this exemplar (its roles.json binds ${bound.join(", ") || "none"})${listed ? `; ${listed}` : ""}, so the row cannot be run on it`;
 }
 
 // ---------------------------------------------------------------- JSON Schema (the subset tools use)

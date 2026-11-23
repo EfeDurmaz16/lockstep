@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { operationOf, otherOperation, regenerate, type SpecDoc } from "../mcp/regen.js";
+import { carriesRepo, docRoot, readText, REPO_SCOPE } from "./probe.js";
 import { ref } from "./refs.js";
 
 const FIELD = "bench_release_note";
@@ -57,20 +58,49 @@ function addField(doc: SpecDoc, opKey: string | undefined): boolean {
   return true;
 }
 
+/** Grouping and pull request links of the newest entries of a shipped changelog. */
+function shippedEntries(changelog: string, count: number): Array<{ heading: string; grouped: boolean; linked: boolean }> {
+  const out: Array<{ heading: string; grouped: boolean; linked: boolean }> = [];
+  let rest = changelog;
+  for (let index = 0; index < count; index += 1) {
+    const entry = newestEntry(rest);
+    if (!entry) break;
+    const heading = entry.split("\n")[0]!.trim();
+    out.push({ heading, grouped: /^###\s|^\*\*[^*]+\*\*:?\s*$/m.test(entry), linked: PR_LINK.test(entry) });
+    rest = rest.slice(rest.indexOf(entry) + entry.length);
+  }
+  return out;
+}
+
+// v2: a subject with no generator build (a published SDK) is judged from the changelog it ships: the
+// newest entries must be grouped and linked to pull requests; whether every changed operation and field
+// is named needs two pinned releases and their specs, so the row stays unknown when the rest holds.
+// v1 did not run on exemplars at all.
 export const v2 = defineCriterion({
   id: "docs/V2",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
   tier: "stage",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.openai("CHANGELOG.md", 3, "per-release entry grouped into Features and Bug Fixes, each line linked"), ref.stripe("CHANGELOG.md", 628, "breaking items marked, link to the migration guide")],
   applies(ctx) {
     return (ctx.subject.manifest?.operations.length ?? 0) >= 2 ? true : { na: "the API has one operation, so nothing can be removed for a change" };
   },
   async run(ctx) {
+    if (!ctx.subject.lockstepCli) {
+      const dir = docRoot(ctx.subject.root);
+      const text = readText(join(dir, "CHANGELOG.md")) ?? readText(join(dir, "CHANGES.md")) ?? readText(join(dir, "HISTORY.md"));
+      if (text === undefined) return carriesRepo(ctx.subject) ? ctx.fail("the subject ships no changelog") : ctx.unknown(`no changelog ships in the package; ${REPO_SCOPE}`);
+      const entries = shippedEntries(text, 5);
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `the newest ${entries.length} changelog entries: ${entries.map((entry) => `${entry.heading.slice(0, 40)} (${entry.grouped ? "grouped" : "no groups"}, ${entry.linked ? "linked" : "no PR link"})`).join("; ")}` }];
+      if (!entries.length) return ctx.fail("the changelog has no release entry", evidence);
+      const gaps = [...(entries.every((entry) => entry.grouped) ? [] : [`${entries.filter((entry) => !entry.grouped).length} of ${entries.length} newest entries have no group headings`]), ...(entries.every((entry) => entry.linked) ? [] : [`${entries.filter((entry) => !entry.linked).length} of ${entries.length} newest entries link no pull request`])];
+      if (gaps.length) return ctx.partial(gaps.join("; "), evidence);
+      return ctx.unknown(`the newest ${entries.length} entries are grouped and linked to pull requests; whether each changed operation and field is named with its class needs two pinned releases and their specs, which the exemplar lock does not pin`, evidence);
+    }
     const keep = [ctx.role("get")?.opKey ?? "", ctx.role("list")?.opKey ?? ""];
     const removed = otherOperation(ctx.subject.manifest, keep);
     if (!removed) return ctx.unknown("the API has no second operation to remove");

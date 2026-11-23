@@ -11,7 +11,8 @@ import { listFiles } from "../../core/paths.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { buildDists, NO_ARGS, pyPackage, pyprojectDir, pyWorker, readText, runProbe } from "./support.js";
+import type { RunContext } from "../../core/criterion.js";
+import { buildDists, NO_ARGS, pyPackage, pyprojectDir, pyWorker, readText, runProbe, WHEEL_ONLY, wheelHeader, wheelOf, type WheelInfo } from "./support.js";
 
 function pyproject(dir: string | undefined): string {
   return dir ? (readText(join(dir, "pyproject.toml")) ?? "") : "";
@@ -24,10 +25,41 @@ function supportWindow(text: string): { floor?: number; newest?: number } {
   return { ...(floor ? { floor: Number(floor) } : {}), ...(classifiers.length ? { newest: Math.max(...classifiers) } : {}) };
 }
 
+
+/** V4 on a published wheel: the METADATA headers stand for pyproject.toml; the sdist is not pinned. */
+function wheelMetadataVerdict(ctx: RunContext, wheel: WheelInfo) {
+  const requires = wheelHeader(wheel, "Requires-Python") ?? "";
+  const floor = /3\.(\d+)/.exec(requires)?.[1];
+  const classifiers = wheel.headers.Classifier ?? [];
+  const versions = new Set(classifiers.flatMap((line) => /^Programming Language :: Python :: 3\.(\d+)$/.exec(line)?.[1] ?? []).map(Number));
+  const deps = (wheel.headers["Requires-Dist"] ?? []).filter((dep) => !/;\s*extra\s*==/.test(dep));
+  const pinned = deps.filter((dep) => /(?<![!<>~=])==/.test(dep) && !/[<>]|~=|!=/.test(dep));
+  const evidence: EvidenceRef[] = [{ kind: "file", summary: `${wheel.distInfo}: Requires-Python ${requires || "absent"}; ${versions.size} version classifiers; ${deps.length} runtime requirements; license ${wheelHeader(wheel, "License-Expression") ?? wheelHeader(wheel, "License") ?? "absent"}; ${(wheel.headers["Project-URL"] ?? []).length} project URLs` }];
+  if (!floor) return ctx.fail("the wheel declares no Requires-Python", evidence);
+  if (pinned.length) return ctx.fail(`runtime dependencies are pinned, not ranged: ${pinned.join(", ")}`, evidence);
+  const gaps: string[] = [];
+  const low = Number(floor);
+  const newest = versions.size ? Math.max(...versions) : undefined;
+  if (!classifiers.includes("Typing :: Typed")) gaps.push("no Typing :: Typed classifier");
+  if (!versions.size) gaps.push("no Python version classifiers");
+  else if (newest !== undefined) {
+    const missing = Array.from({ length: newest - low + 1 }, (_, index) => low + index).filter((minor) => !versions.has(minor));
+    if (missing.length) gaps.push(`no classifier for ${missing.map((minor) => `3.${minor}`).join(", ")}`);
+  }
+  if (!wheelHeader(wheel, "License-Expression") && !wheelHeader(wheel, "License") && !classifiers.some((line) => line.startsWith("License ::"))) gaps.push("no license");
+  if (!(wheel.headers["Project-URL"] ?? []).length && !wheelHeader(wheel, "Home-page")) gaps.push("no project URLs");
+  if (low < 10) gaps.push(`the floor 3.${low} is past its end of life`);
+  // The sdist is not part of a pinned wheel, and building one would run the exemplar's build backend: that
+  // half is not measured, so a wheel with no other gap is unknown, not pass (and not partial).
+  const unmeasured = "the sdist is not part of the pinned artifact, so the wheel-and-sdist half was not checked";
+  if (gaps.length) return ctx.partial(`ranged dependencies and a declared floor; ${gaps.join("; ")}; ${unmeasured}`, evidence);
+  return ctx.unknown(`the wheel's METADATA holds every part the rule names; ${unmeasured}`, evidence);
+}
+
 export const x1 = defineCriterion({
   id: "py-sdk/X1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -36,10 +68,12 @@ export const x1 = defineCriterion({
   exemplarRefs: [ref.openai("tests/api_resources/", undefined, "one file per resource"), ref.openai("scripts/test", 12, "a mock server starts first")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    return pyPackage(ctx.subject) && pyprojectDir(pyPackage(ctx.subject)!) ? true : { na: "no Python project to look for tests in" };
+    return pyPackage(ctx.subject) ? true : { na: "the manifest names no Python package" };
   },
   async run(ctx) {
-    const project = pyprojectDir(pyPackage(ctx.subject)!)!;
+    // v2: a subject that is only the published wheel has tests in a repo bench does not hold: unknown, not n/a.
+    const project = pyprojectDir(pyPackage(ctx.subject)!);
+    if (!project) return ctx.unknown(WHEEL_ONLY);
     const files = listFiles(project, (path) => /(^|\/)(node_modules|dist|go|\.venv)(\/|$)/.test(path)).filter((file) => /(^|\/)tests?\//.test(file) && file.endsWith(".py"));
     const tests = files.reduce((sum, file) => sum + (readFileSync(join(project, file), "utf8").match(/^\s*(async\s+)?def test_\w+/gm) ?? []).length, 0);
     const ops = ctx.subject.manifest?.operations.length ?? 0;
@@ -62,7 +96,7 @@ export const x1 = defineCriterion({
 export const x2 = defineCriterion({
   id: "py-sdk/X2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -71,10 +105,12 @@ export const x2 = defineCriterion({
   exemplarRefs: [ref.openai("pyproject.toml", undefined, "classifiers 3.10 to 3.14"), ref.openai("scripts/test-pydantic-v1", undefined, "both pydantic majors")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    return pyPackage(ctx.subject) && pyprojectDir(pyPackage(ctx.subject)!) ? true : { na: "no Python project" };
+    return pyPackage(ctx.subject) ? true : { na: "the manifest names no Python package" };
   },
   async run(ctx) {
-    const project = pyprojectDir(pyPackage(ctx.subject)!)!;
+    // v2: CI lives in the source repo; on a subject that is only the published wheel this is unknown, not n/a.
+    const project = pyprojectDir(pyPackage(ctx.subject)!);
+    if (!project) return ctx.unknown(WHEEL_ONLY);
     const window = supportWindow(pyproject(project));
     if (window.floor === undefined || window.newest === undefined) return ctx.fail("pyproject.toml declares no requires-python floor or no Python version classifiers");
     const workflows = listFiles(project, (path) => /(^|\/)(node_modules|dist|go)(\/|$)/.test(path)).filter((file) => /\.(ya?ml)$/.test(file) && /(^|\/)(ci|\.github\/workflows)\//.test(file));
@@ -103,10 +139,14 @@ export const x2 = defineCriterion({
   ],
 });
 
+// v3: when the subject carries a built wheel (a published exemplar, composite or not), its METADATA and
+// RECORD are what is judged, and nothing is built. v2 preferred a pyproject.toml when one was present,
+// so on the composite openai-python it judged the repository's pyproject and ran the exemplar's build
+// backend, and the shipped wheel's METADATA was never read.
 export const v4 = defineCriterion({
   id: "py-sdk/V4",
   area: "py-sdk",
-  version: 1,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -115,10 +155,14 @@ export const v4 = defineCriterion({
   exemplarRefs: [ref.openai("pyproject.toml", 1, "metadata"), ref.azureGuide("docs/python/design.md", 690, "python-general-supply-sdist")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    return pyPackage(ctx.subject) && pyprojectDir(pyPackage(ctx.subject)!) ? true : { na: "no Python project" };
+    const pkg = pyPackage(ctx.subject);
+    return pkg && (pyprojectDir(pkg) || wheelOf(pkg)) ? true : { na: "no Python project and no wheel" };
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
+    // A published wheel states the metadata in its METADATA file; that is the artifact users install.
+    const wheel = wheelOf(pkg);
+    if (wheel) return wheelMetadataVerdict(ctx, wheel);
     const text = pyproject(pyprojectDir(pkg));
     const window = supportWindow(text);
     const evidence: EvidenceRef[] = [];
@@ -156,10 +200,12 @@ export const v4 = defineCriterion({
 
 const CATALOG = /(^|\/)(surface-manifest[^/]*|catalog|operations|tools|openapi)\.(json|ya?ml)$/i;
 
+// v3: a carried wheel's RECORD is read even when a pyproject.toml is also present (a composite
+// exemplar), so the exemplar's build backend is never run and the shipped wheel is what is judged.
 export const g1 = defineCriterion({
   id: "py-sdk/G1",
   area: "py-sdk",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -168,11 +214,14 @@ export const g1 = defineCriterion({
   exemplarRefs: [ref.openai("src/openai/lib/_tools.py", 42, "pydantic_function_tool")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    return pyPackage(ctx.subject) && pyprojectDir(pyPackage(ctx.subject)!) ? true : { na: "no Python project" };
+    const pkg = pyPackage(ctx.subject);
+    return pkg && (pyprojectDir(pkg) || wheelOf(pkg)) ? true : { na: "no Python project and no wheel" };
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
-    const dists = await buildDists(ctx, pkg);
+    // A published wheel lists its files in RECORD; there is nothing to build.
+    const pinned = wheelOf(pkg);
+    const dists: { wheel?: string[]; why?: string } = pinned ? { wheel: pinned.entries } : await buildDists(ctx, pkg);
     if (dists.why || !dists.wheel) return ctx.unknown(`the wheel could not be built: ${dists.why ?? "no wheel"}`);
     const prefix = `${pkg.module.replace(/\./g, "/")}/`;
     const catalog = dists.wheel.filter((entry) => entry.startsWith(prefix) && CATALOG.test(entry));
@@ -197,10 +246,12 @@ export const g1 = defineCriterion({
   ],
 });
 
+// v3: a carried wheel's RECORD is read even when a pyproject.toml is also present (a composite
+// exemplar), so the exemplar's build backend is never run and the shipped wheel is what is judged.
 export const g3 = defineCriterion({
   id: "py-sdk/G3",
   area: "py-sdk",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -209,10 +260,26 @@ export const g3 = defineCriterion({
   exemplarRefs: [ref.openai("AGENTS.md", undefined, "contributor notes; consumer notes are open ground")],
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
-    return pyPackage(ctx.subject) && pyprojectDir(pyPackage(ctx.subject)!) ? true : { na: "no Python project" };
+    const pkg = pyPackage(ctx.subject);
+    return pkg && (pyprojectDir(pkg) || wheelOf(pkg)) ? true : { na: "no Python project and no wheel" };
   },
   async run(ctx) {
     const pkg = pyPackage(ctx.subject)!;
+    // A published wheel is judged by what it ships (its RECORD); an agent doc outside it is not visible.
+    const pinned = wheelOf(pkg);
+    if (pinned) {
+      const shipped = pinned.entries.filter((entry) => /(^|\/)(AGENTS\.md|llms(-full)?\.txt)$/.test(entry));
+      // The project beside the wheel (a composite exemplar's repository), read as a kit's project is.
+      const project = pyprojectDir(pkg);
+      const local = project ? readdirSync(project).filter((name) => /^(AGENTS\.md|llms(-full)?\.txt|CLAUDE\.md)$/.test(name) && (readText(join(project, name)) ?? "").trim().length >= 200) : [];
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `the pinned wheel (${pinned.distInfo}): agent docs ${shipped.join(", ") || "none"}${project ? `; in the project beside it: ${local.join(", ") || "none"}` : ""}` }];
+      if (!shipped.length) return local.length ? ctx.partial(`${local.join(", ")} exist but are not in the wheel`, evidence) : ctx.fail("the wheel ships no AGENTS.md or llms.txt for the package", evidence);
+      const methods = (ctx.subject.manifest?.operations ?? []).flatMap((row) => (row.python?.kind === "python" ? [row.python.path.join(".")] : []));
+      const text = shipped.map((entry) => readText(join(pkg.importRoot, entry)) ?? "").join("\n");
+      const named = methods.filter((method) => text.includes(`${method}(`)).length;
+      if (!named) return ctx.partial("the wheel ships an agent doc that names no Python method of the client", evidence);
+      return ctx.pass(`the wheel ships ${shipped[0]} naming ${named} Python methods`, evidence);
+    }
     const project = pyprojectDir(pkg)!;
     const names = readdirSync(project).filter((name) => /^(AGENTS\.md|llms(-full)?\.txt|CLAUDE\.md)$/.test(name));
     const docs = names.map((name) => ({ name, text: readText(join(project, name)) ?? "" })).filter((doc) => doc.text.trim().length >= 200);

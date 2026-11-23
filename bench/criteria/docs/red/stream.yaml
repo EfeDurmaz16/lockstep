@@ -1,0 +1,62 @@
+# Red-fixture spec for docs/S1 (a copy of the ts-sdk/S1 spec): one operation that answers JSON, or a typed event stream when the
+# caller asks for it (the OpenAI chat completions shape), plus a get so the kit has a get role.
+openapi: 3.0.3
+info:
+  title: Streamline
+  version: "2026-11"
+servers:
+  - url: https://api.streamline.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Completion:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string }
+        text: { type: string }
+    CompletionChunk:
+      type: object
+      required: [id, delta]
+      properties:
+        id: { type: string }
+        delta: { type: string }
+    CompletionRequest:
+      type: object
+      required: [prompt]
+      properties:
+        prompt: { type: string }
+        stream: { type: boolean }
+paths:
+  /completions:
+    post:
+      operationId: createCompletion
+      summary: Create a completion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CompletionRequest" }
+      responses:
+        "200":
+          description: a completion, or a stream of chunks when stream is true
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Completion" }
+            text/event-stream:
+              schema: { $ref: "#/components/schemas/CompletionChunk" }
+  /completions/{id}:
+    get:
+      operationId: getCompletion
+      summary: Get a completion
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Completion" }
