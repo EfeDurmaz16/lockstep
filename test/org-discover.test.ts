@@ -89,6 +89,8 @@ describe("org discovery over the recorded GitHub listings", () => {
     expect(score("server-clients", "")).toBe(3);
     expect(score("Android-Developer-Kit", "Android Developer kit for Acme API v3")).toBe(5);
     expect(score("rivet-javascript", "")).toBe(3);
+    // "iOS" in camel case still names the platform.
+    expect(score("iOS-Developer-Kit", "")).toBe(3);
     // "wrapper for the PagerDuty API", and "The Datadog Python library" or "A CLI for managing Grafana" with the company named.
     expect(score("pdjs", "JavaScript wrapper for the Acme API")).toBe(2);
     expect(score("acmepy", "The Acme Python library", company)).toBe(2);

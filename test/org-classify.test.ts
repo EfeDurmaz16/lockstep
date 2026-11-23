@@ -129,6 +129,11 @@ describe("org classify: a name that is the company's and a language (cronofy-rub
     expect((await classify("classify/foreign-package", listing("javascript", { language: "JavaScript" }), { score: 5 })).kind).toBe("other");
   });
 
+  it("an SDK word may stand in for the company's name (server-sdk-kotlin), a word like core may not (core-go)", async () => {
+    expect((await classify("classify/sdk-no-manifest", listing("server-sdk-kotlin", { language: "Kotlin" }), { score: 5 })).kind).toBe("sdk");
+    expect((await classify("classify/sdk-no-manifest", listing("core-go", { language: "Go" }), { score: 5 })).kind).toBe("other");
+  });
+
   it("not sdk when the name says it shows how to use one (acme-sdk-demo, checkout-mobile-docs)", async () => {
     expect((await classify("classify/sdk-hand", listing("acme-sdk-demo", { language: "TypeScript", description: "Acme SDK" }), { score: 5 })).kind).toBe("other");
   });
@@ -152,6 +157,18 @@ describe("org classify: a CLI the listing names", () => {
   it("not a cli when the listing names another company's tool or an example", async () => {
     expect((await classify("classify/cli-listing", listing("ember-tools", { language: "TypeScript", description: "A CLI to bundle ember apps" }), { score: 4 })).kind).toBe("other");
     expect((await classify("classify/cli-listing", listing("acme-cli-example", { language: "TypeScript", description: "Acme CLI" }), { score: 4 })).kind).toBe("other");
+  });
+});
+
+describe("org classify: a monorepo whose root manifest the registries do not list", () => {
+  it("treats the root manifest as the workspace's and keeps every published package in its own folder", async () => {
+    const fact = (name: string, status: "published" | "not-found") => ({ ref: { system: "npm", name }, status, sources: [] }) as unknown as RegistryFact;
+    const registry = [fact("acme-workspace", "not-found"), fact("@acme/sdk", "published"), fact("@acme/react", "published")];
+    const result = await classify("classify/monorepo-workspace-root", listing("acme-js", { language: "TypeScript", description: "Acme SDK for JavaScript" }), { score: 7, primary: { system: "npm", name: "@acme/sdk" }, registry });
+    expect(result.parts.map((part) => part.dir).sort()).toEqual(["packages/react", "packages/sdk"]);
+    // With the root package published, the primary package is the root's surface, as before.
+    const published = await classify("classify/monorepo-workspace-root", listing("acme-js", { language: "TypeScript", description: "Acme SDK for JavaScript" }), { score: 7, primary: { system: "npm", name: "@acme/sdk" }, registry: [fact("acme-workspace", "published"), ...registry.slice(1)] });
+    expect(published.parts.map((part) => part.dir)).toEqual(["packages/react"]);
   });
 });
 

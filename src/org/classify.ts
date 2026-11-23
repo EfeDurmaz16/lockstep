@@ -317,9 +317,11 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   }
 
   if (kind === "sdk" || kind === "cli" || kind === "mcp") {
-    // Packages of a monorepo below the root are parts of their own. In a monorepo (no named manifest at the root,
-    // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it.
-    const monorepo = !rootHits.length && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
+    // Packages of a monorepo below the root are parts of their own. In a monorepo (no published package at the root,
+    // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it. A
+    // root manifest the registries do not list is the workspace's (livekit/python-sdks), not a package.
+    const rootPublished = rootHits.some((root) => !extra.registry || extra.registry.some((fact) => fact.status === "published" && fact.ref.system === root.system && fact.ref.name.toLowerCase() === root.name!.toLowerCase()));
+    const monorepo = !rootPublished && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
     for (const hit of named.filter((candidate) => candidate.path.includes("/"))) {
       const dir = parentDir(hit.path);
       if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || (!monorepo && hit.name === extra.primary?.name)) continue;

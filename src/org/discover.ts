@@ -97,7 +97,9 @@ export interface ScoreOptions {
 export function scoreListing(listing: RepoListing, now: Date, options: ScoreOptions = {}): { score: number; hints: ClassEvidence[] } {
   const hints: ClassEvidence[] = [];
   let score = 0;
-  const tokens = new Set([...nameTokens(listing.name), ...listing.topics.flatMap((topic) => [topic.toLowerCase(), ...nameTokens(topic)])]);
+  // The name split on separators only, too: camel-case splitting reads "iOS-Developer-Kit" as "i", "os".
+  const plain = listing.name.toLowerCase().split(/[-_.\s/@]+/).filter(Boolean);
+  const tokens = new Set([...nameTokens(listing.name), ...plain, ...listing.topics.flatMap((topic) => [topic.toLowerCase(), ...nameTokens(topic)])]);
   const role = [...tokens].find((token) => ROLE_TOKENS.has(token) || LANGUAGE_TOKENS.has(token));
   if (role) {
     score += 3;
