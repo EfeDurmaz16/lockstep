@@ -1,7 +1,7 @@
 // `lockstep read`, in process through the command module: the lockstep.read/v1 JSON shape bench
 // parses, and exit 0 (read, no high or medium finding), 1 (such a finding) and 2 (not judged, or the
 // source cannot be resolved, or a usage error).
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -120,6 +120,61 @@ describe("lockstep read --sibling", () => {
     const missing = await runRead(args(join(DELEGATE, "mercury-cli"), { kind: "cli", siblings: [join(DELEGATE, "no-such-sdk")] }));
     expect(missing.exitCode).toBe(2);
     expect(missing.stderr).toMatch(/^lockstep read: /);
+  });
+});
+
+describe("lockstep read, TEMPORARY build levers", () => {
+  // --syntax-frontend and --legacy exist while landing B moves Java, PHP, Ruby and C# onto tree-sitter; they go
+  // when src/lang.ts gives those languages the frontend.
+  const sdk = (files: Record<string, string>): string => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-read-lever-"));
+    scratch.push(dir);
+    for (const [rel, text] of Object.entries(files)) writeFileSync(join(dir, rel), text);
+    return dir;
+  };
+  const JAVA = sdk({
+    "Emails.java": 'public class Emails {\n  private final Client client;\n  public Response get(String id) {\n    return client.send("GET", "/emails/" + id);\n  }\n}\n',
+  });
+  const GO = sdk({
+    "go.mod": "module example.test/emails\n\ngo 1.22\n",
+    "emails.go": 'package emails\n\nimport "net/http"\n\nfunc Get(id string) (*http.Request, error) {\n\treturn http.NewRequest(http.MethodGet, "https://api.example.test/emails/"+id, nil)\n}\n',
+  });
+  const producers = async (source: string, extra: Partial<ReadArgs>): Promise<string[]> => {
+    const result = await runRead(args(source, extra));
+    return (JSON.parse(result.stdout) as { model: { producers: string[] } }).model.producers;
+  };
+
+  it("--syntax-frontend reads a language with its tree-sitter frontend and the old extractors off for it", async () => {
+    expect(await producers(JAVA, {})).toEqual(["legacy-extractor"]);
+    expect(await producers(JAVA, { syntaxFrontends: ["java"] })).toEqual(["evaluator"]);
+    const result = await runRead(args(JAVA, { syntaxFrontends: ["java"] }));
+    const doc = JSON.parse(result.stdout) as { model: { unread: Array<{ callee: string; reason: string }> } };
+    // The bare field `client` reads as self.client: the tree-sitter frontend, not the old extractor, saw the call.
+    expect(doc.model.unread.map((site) => `${site.callee} ${site.reason}`)).toEqual(["self.client.send unresolved-callee"]);
+  });
+
+  it("--legacy off turns the old extractors off for a language that has a syntax frontend; dual keeps both", async () => {
+    expect(await producers(GO, {})).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));
+    expect(await producers(GO, { legacy: "dual" })).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));
+    expect(await producers(GO, { legacy: "off" })).toEqual(["evaluator"]);
+  });
+
+  it("parses both flags from argv and refuses a value it does not know", async () => {
+    expect(parseReadArgs(["sdk", "--syntax-frontend", "java", "--syntax-frontend", "csharp", "--legacy", "off"])).toEqual({ source: "sdk", specs: [], claims: false, json: false, syntaxFrontends: ["java", "csharp"], legacy: "off" });
+    expect(parseReadArgs(["sdk", "--legacy"])).toEqual({ error: "--legacy requires a value" });
+    const kotlin = await runRead(args(JAVA, { syntaxFrontends: ["kotlin"] }));
+    expect(kotlin.exitCode).toBe(2);
+    expect(kotlin.stderr).toMatch(/^lockstep read: --syntax-frontend kotlin: expected one of python, go, java, php, ruby, csharp\n/);
+    const legacy = await runRead(args(JAVA, { legacy: "maybe" }));
+    expect(legacy.exitCode).toBe(2);
+    expect(legacy.stderr).toMatch(/^lockstep read: --legacy maybe: expected off or dual\n/);
+  });
+
+  it("marks both flags TEMPORARY in the command table and in help", async () => {
+    const flags = findCommand("read")!.flags as ReadonlyArray<{ name: string; summary?: string }>;
+    for (const name of ["--syntax-frontend", "--legacy"]) expect(flags.find((flag) => flag.name === name)?.summary).toMatch(/^TEMPORARY build lever: /);
+    const { formatHelp } = await import("../src/help.js");
+    expect(formatHelp("read")).toMatch(/TEMPORARY build levers[^]*--syntax-frontend <lang>[^]*--legacy off\|dual/);
   });
 });
 

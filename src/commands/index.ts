@@ -24,6 +24,8 @@ const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--deadline", kind: "value", summary: "seconds before the read stops and the source is not judged (default 60)" },
   { name: "--json", kind: "boolean", summary: "print lockstep.read/v1 JSON" },
   { name: "--out", kind: "value", summary: "also write the JSON to this file" },
+  { name: "--syntax-frontend", kind: "value", summary: "TEMPORARY build lever: read this language (python, go, java, php, ruby, csharp) with the tree-sitter frontend and the old extractors off for it (repeat for more)" },
+  { name: "--legacy", kind: "value", summary: "TEMPORARY build lever: off or dual (default), whether the old extractors read the languages that have a syntax frontend" },
 ];
 
 export const COMMANDS: readonly Command[] = [
