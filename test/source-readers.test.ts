@@ -96,12 +96,14 @@ describe("discovery and the stub marker parse with the loader's reader", () => {
 });
 
 describe("no spec document is parsed outside the loader in these readers", () => {
-  // The remaining parses in the five files read other data, each named here (AR-23's list must stay empty).
+  // The remaining parses in these files read other data, each named here (AR-23's list must stay empty).
   const allowed: Record<string, readonly string[]> = {
     "src/raw-oracle.ts": ["request.body", "package.json"],
     "src/openapi-inventory.ts": [],
     "src/spec-discovery.ts": [],
     "src/stub.ts": ["configPath.endsWith"],
+    // The lock file itself is other data; the pinned spec bytes go through parseSpecTextStrict.
+    "src/corpus-lock.ts": ["const raw = JSON.parse(text)"],
   };
   for (const [file, others] of Object.entries(allowed)) {
     it(`${file} calls no JSON or YAML parser on spec text`, () => {

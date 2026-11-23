@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { parseYaml } from "./source/yaml.js";
+import { parseSpecTextStrict } from "./source/document.js";
 import { readRegularFileWithin } from "./safe-write.js";
 import {
   sha256Bytes,
@@ -65,7 +65,7 @@ function digest(value: unknown, label: string): string {
 export function parseCorpusDocument(bytes: Uint8Array, label: string): unknown {
   let parsed: unknown;
   try {
-    parsed = parseYaml(Buffer.from(bytes).toString("utf8"));
+    parsed = parseSpecTextStrict(Buffer.from(bytes).toString("utf8"));
   } catch (error) {
     throw new Error(`${label} is not JSON or YAML: ${error instanceof Error ? error.message : String(error)}`);
   }

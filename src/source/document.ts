@@ -70,6 +70,15 @@ export function parseSpecText(text: string): unknown {
 }
 
 /**
+ * Spec text read for a pin: the YAML reader for JSON text too (JSON is YAML), so a key written twice is
+ * refused instead of the last one winning as JSON.parse lets it. The corpus lock records the digest of bytes
+ * it reads, and must not accept a document two readers would read differently.
+ */
+export function parseSpecTextStrict(text: string): unknown {
+  return parseYaml(text);
+}
+
+/**
  * The dialect a parsed document declares. Any string `swagger` is Swagger 2 (the
  * v1 reader keyed every Swagger branch on `typeof swagger === "string"`). An
  * `openapi` version picks its minor line; a later 3.x minor reads as 3.2, and a
