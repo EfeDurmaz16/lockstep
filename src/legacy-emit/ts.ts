@@ -281,7 +281,7 @@ export interface TsExampleContext {
   readonly resource: Resource;
   readonly hints?: ExampleHints;
   /** `client.<namespace>.<method>` for an operation. */
-  readonly names: (resource: Resource, op: Operation) => { readonly resource: string; readonly method: string };
+  readonly names: (resource: Resource, op: Operation) => { readonly resource: string; readonly method: string; readonly chain?: readonly string[] };
   /** The pager members on the client for a pageable list, relative to `client.`. */
   readonly pager: (op: Operation) => { readonly primary: string; readonly deprecated: string } | undefined;
 }

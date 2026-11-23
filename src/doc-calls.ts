@@ -31,7 +31,11 @@ import {
 
 /** The slice of a surface-plan row a documented call needs. */
 export interface DocCallNames {
-  readonly ts: { readonly resource: string; readonly method: string };
+  /**
+   * `chain`, when the SDK nests the operation (`["orders", "items", "list"]`), is the path from the client the
+   * documented call takes; a flat name is `resource.method`.
+   */
+  readonly ts: { readonly resource: string; readonly method: string; readonly chain?: readonly string[] };
   readonly py?: {
     readonly resource: string;
     readonly method: string;
@@ -323,7 +327,9 @@ export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, name
   if (options.tsOptions) tsSlots.push(options.tsOptions);
   while (tsSlots.length && tsSlots.at(-1) === undefined) tsSlots.pop();
   const tsArgs = [...args.path.map(({ value }) => JSON.stringify(value)), ...tsSlots.map((slot) => slot ?? "undefined")];
-  const ts = `${member(member("client", jsIdent(names.ts.resource)), names.ts.method)}(${tsArgs.join(", ")})`;
+  const chain = names.ts.chain && names.ts.chain.length > 2 ? names.ts.chain : undefined;
+  const tsTarget = chain ? chain.reduce((root, part) => member(root, part), "client") : member(member("client", jsIdent(names.ts.resource)), names.ts.method);
+  const ts = `${tsTarget}(${tsArgs.join(", ")})`;
   const py = names.py
     ? `client.${names.py.resource}.${names.py.method}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
     : undefined;

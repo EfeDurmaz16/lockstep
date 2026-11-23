@@ -178,7 +178,8 @@ export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: Gen
   const exampleContext: Omit<TsExampleContext, "resource"> = {
     api,
     ...(hints ? { hints } : {}),
-    names: (_resource, op) => legacyRow(planned, op).semantic.ts,
+    // The primary chain, so a nested operation's example is the call its owner reads first (orders.items.list).
+    names: (_resource, op) => ({ ...legacyRow(planned, op).semantic.ts, chain: legacyMember(planned, op, "ts").path }),
     pager: (op) => pagerMembers.get(op),
   };
   const docsFor = (resource: Resource): TsExampleContext => ({ ...exampleContext, resource });
