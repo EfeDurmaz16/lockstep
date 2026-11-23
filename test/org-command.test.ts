@@ -84,11 +84,15 @@ beforeAll(async () => {
   ]);
   // A monorepo with two generators: Stainless in packages/node, OpenAPI Generator in packages/web.
   makeBareRepo(srv, "initech/initech-sdks", [{ files: fixtureFiles("test/fixtures/org/monorepo-generators") }]);
+  // A build-tool monorepo that is not a surface, with an API client package in a folder.
+  makeBareRepo(srv, "globex/build", [{ files: fixtureFiles("test/fixtures/org/classify/tooling-monorepo") }]);
   git = await startGitHttpServer(srv, { smart: true });
   const github: Script = {
     steps: [
       { match: { method: "GET", path: "/users/initech" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "48" }, body: { json: { login: "initech", type: "Organization", blog: "" } } }] },
       { match: { method: "GET", path: "/orgs/initech/repos" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "47" }, body: { json: [listing("initech-sdks", "Official Initech SDKs", "TypeScript", "initech")] } }] },
+      { match: { method: "GET", path: "/users/globex" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "46" }, body: { json: { login: "globex", type: "Organization", blog: "" } } }] },
+      { match: { method: "GET", path: "/orgs/globex/repos" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "45" }, body: { json: [{ ...listing("build", "Runs the build command and bundles functions", "TypeScript", "globex"), topics: ["build", "functions"] }] } }] },
       { match: { method: "GET", path: "/users/acme" }, respond: [{ status: 200, headers: { "content-type": "application/json", "x-ratelimit-remaining": "50" }, body: { json: { login: "acme", type: "Organization", blog: "" } } }] },
       {
         match: { method: "GET", path: "/orgs/acme/repos" },
@@ -198,6 +202,15 @@ describe("lockstep org", () => {
     // in the JSON, held back. Against a real API (https only) the same fact is shown (test/org-report.test.ts).
     expect(live).toMatchObject({ shown: false, hiddenBecause: "fewer than two evidence links could be built", detail: { operationKey: "GET /v1/items", signal: "deprecation-header", replacement: "https://api.acme.test/v2/items" } });
     expect(live!.finding.evidence.map((row) => row.file)).toEqual([`${target.url}/v1/items`, `https://github.com/acme/acme-node/blob/${node.shas[1]}/api.md#L5`]);
+  }, 60_000);
+
+  it("reads the client package of a monorepo that is not itself a surface, and leaves its root out", async () => {
+    const run = await org(["globex", "--json"]);
+    expect(run.code).toBe(0);
+    const report = JSON.parse(run.out) as OrgFactsReport;
+    const surfaces = report.inventory.apis.flatMap((family) => family.surfaces.map((surface) => [surface.id, surface.kind, surface.dir]));
+    expect(surfaces).toEqual([["globex/build#packages/js-client", "sdk", "packages/js-client"]]);
+    expect(report.inventory.skipped.map((row) => row.repo)).not.toContain("globex/build");
   }, 60_000);
 
   it("gives each part of a monorepo the generator of its own folder, and compares only parts built the same way", async () => {
