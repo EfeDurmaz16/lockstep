@@ -411,12 +411,82 @@ function typeMatches(expected: string, value: unknown): boolean {
   return expected === actual || (expected === "number" && actual === "integer");
 }
 
-export function validateSchema(schema: JsonSchema, value: unknown, path: string, issues: string[]): void {
+/** The schema components of the module, once per mode; a tool schema refers to them as #/$defs/<key>. */
+export interface SchemaDefs {
+  input: Record<string, JsonSchema>;
+  output: Record<string, JsonSchema>;
+}
+
+/** Every "#/$defs/<key>" key a schema node refers to, without entering its $defs. */
+function refKeys(node: unknown, out: Set<string>): Set<string> {
+  if (Array.isArray(node)) {
+    for (const item of node) refKeys(item, out);
+  } else if (isRecord(node)) {
+    for (const [key, item] of Object.entries(node)) {
+      if (key === "$ref" && typeof item === "string" && item.startsWith("#/$defs/")) out.add(refToken(item));
+      else if (key !== "$defs") refKeys(item, out);
+    }
+  }
+  return out;
+}
+
+function refToken(ref: string): string {
+  return decodeURIComponent(ref.slice("#/$defs/".length)).replace(/~1/g, "/").replace(/~0/g, "~");
+}
+
+/** The entry a local ref names in the root schema's $defs, or undefined. */
+export function schemaAt(root: unknown, ref: string): JsonSchema | undefined {
+  if (!isRecord(root) || !ref.startsWith("#/$defs/") || !isRecord(root.$defs)) return undefined;
+  const entry = (root.$defs as Record<string, unknown>)[refToken(ref)];
+  return isRecord(entry) ? entry : undefined;
+}
+
+/**
+ * Gives each tool schema the $defs entries it reaches, shared from the module's one table, so every
+ * schema a client receives is whole JSON Schema 2020-12 and the generated module holds each component
+ * once. Keys are sorted, so a schema does not depend on load order.
+ */
+export function withSchemaDefs(rows: OperationRow[], defs: SchemaDefs): void {
+  const direct = new Map<string, Set<string>>();
+  const rooted = (schema: JsonSchema, table: Record<string, JsonSchema>): JsonSchema => {
+    const reached = new Set<string>();
+    const pending = [...refKeys(schema, new Set())];
+    while (pending.length) {
+      const key = pending.pop()!;
+      if (reached.has(key) || !table[key]) continue;
+      reached.add(key);
+      const cacheKey = (table === defs.input ? "i:" : "o:") + key;
+      let next = direct.get(cacheKey);
+      if (!next) {
+        next = refKeys(table[key], new Set());
+        direct.set(cacheKey, next);
+      }
+      pending.push(...next);
+    }
+    if (!reached.size) return schema;
+    return { ...schema, $defs: Object.fromEntries([...reached].sort().map((key) => [key, table[key]!])) };
+  };
+  for (const row of rows) {
+    row.inputSchema = rooted(row.inputSchema, defs.input);
+    if (row.outputSchema) row.outputSchema = rooted(row.outputSchema, defs.output);
+  }
+}
+
+export function validateSchema(schema: JsonSchema, value: unknown, path: string, issues: string[], root: JsonSchema = schema, hops = 0): void {
   if (issues.length >= 8) return;
   const at = path || "arguments";
+  if (typeof schema.$ref === "string") {
+    const target = schemaAt(root, schema.$ref);
+    if (!target || hops > 32) {
+      issues.push(at + ": schema reference " + schema.$ref + " does not resolve");
+      return;
+    }
+    validateSchema(target, value, path, issues, root, hops + 1);
+    return;
+  }
   if (Array.isArray(schema.anyOf)) {
     const variants = schema.anyOf as JsonSchema[];
-    const ok = variants.some((variant) => { const local: string[] = []; validateSchema(variant, value, path, local); return local.length === 0; });
+    const ok = variants.some((variant) => { const local: string[] = []; validateSchema(variant, value, path, local, root); return local.length === 0; });
     if (!ok) issues.push(at + ": matches none of the " + variants.length + " allowed shapes");
     return;
   }
@@ -441,7 +511,7 @@ export function validateSchema(schema: JsonSchema, value: unknown, path: string,
     if (typeof schema.maxLength === "number" && value.length > schema.maxLength) issues.push(at + ": must have at most " + schema.maxLength + " characters");
   }
   if (Array.isArray(value) && isRecord(schema.items)) {
-    value.forEach((item, index) => validateSchema(schema.items as JsonSchema, item, (path ? path : "") + "[" + index + "]", issues));
+    value.forEach((item, index) => validateSchema(schema.items as JsonSchema, item, (path ? path : "") + "[" + index + "]", issues, root));
   }
   if (isRecord(value)) {
     const properties = isRecord(schema.properties) ? (schema.properties as Record<string, JsonSchema>) : {};
@@ -451,7 +521,7 @@ export function validateSchema(schema: JsonSchema, value: unknown, path: string,
     for (const [name, item] of Object.entries(value)) {
       const child = properties[name];
       if (child) {
-        if (item !== undefined) validateSchema(child, item, (path ? path + "." : "") + name, issues);
+        if (item !== undefined) validateSchema(child, item, (path ? path + "." : "") + name, issues, root);
       } else if (schema.additionalProperties === false) {
         const known = Object.keys(properties);
         issues.push((path ? path + "." : "") + name + ": is not a known field" + (known.length ? ". Known fields: " + known.slice(0, 20).join(", ") : ""));
@@ -975,18 +1045,27 @@ function nestedSchema(schema: unknown): boolean {
   return isRecord(schema) && (isRecord(schema.properties) || Array.isArray(schema.anyOf) || (isRecord(schema.items) && nestedSchema(schema.items)));
 }
 
-export function capSchema(schema: unknown, depth: number): unknown {
+/** A cut copy is written out in full: a local ref is replaced by its entry (siblings kept), and $defs is left out. */
+export function capSchema(schema: unknown, depth: number, root: unknown = schema, hops = 0): unknown {
   if (!isRecord(schema)) return schema;
+  if (typeof schema.$ref === "string") {
+    const target = schemaAt(root, schema.$ref);
+    if (!target || hops > 32) return { description: SCHEMA_CUT };
+    const merged: Record<string, unknown> = { ...target };
+    for (const [key, item] of Object.entries(schema)) if (key !== "$ref") merged[key] = item;
+    return capSchema(merged, depth, root, hops + 1);
+  }
   const nested = nestedSchema(schema);
   if (depth <= 0 && nested) {
     return { ...(schema.type !== undefined ? { type: schema.type } : {}), description: SCHEMA_CUT };
   }
-  const out: Record<string, unknown> = { ...schema };
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(schema)) if (key !== "$defs") out[key] = item;
   if (isRecord(schema.properties)) {
-    out.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, child]) => [name, capSchema(child, depth - 1)]));
+    out.properties = Object.fromEntries(Object.entries(schema.properties).map(([name, child]) => [name, capSchema(child, depth - 1, root)]));
   }
-  if (isRecord(schema.items)) out.items = capSchema(schema.items, depth - 1);
-  if (Array.isArray(schema.anyOf)) out.anyOf = (schema.anyOf as unknown[]).map((variant) => capSchema(variant, depth - 1));
+  if (isRecord(schema.items)) out.items = capSchema(schema.items, depth - 1, root);
+  if (Array.isArray(schema.anyOf)) out.anyOf = (schema.anyOf as unknown[]).map((variant) => capSchema(variant, depth - 1, root));
   return out;
 }
 
