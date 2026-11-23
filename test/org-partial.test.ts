@@ -63,14 +63,16 @@ describe("org repo view over a partial clone", () => {
     const tree = await view.list();
     expect(tree).toContainEqual({ path: "src/client.ts", type: "blob" });
     expect(await view.read("package.json")).toBe('{ "name": "acme", "version": "1.0.0" }\n');
+    // A path the tree does not list is not at this commit: it is answered without a raw read.
     expect(await view.read("no-such-file")).toBeUndefined();
     expect(view.link("src/client.ts", 2)).toBe(`https://github.com/acme/acme-node/blob/${repo.shas[2]}/src/client.ts#L2`);
     const fingerprint = await detectGenerator(view);
     expect(fingerprint).toMatchObject({ generator: "stainless", confidence: "certain" });
     expect(api.exchanges()).toHaveLength(0);
     expect(github.limits().calls).toBe(0);
-    expect(raw.exchanges().map((exchange) => exchange.response?.status)).toEqual([429, 429, 429]);
-    expect(meter.rawFetches).toBe(3);
+    expect(raw.exchanges().map((exchange) => exchange.response?.status)).toEqual([429, 429]);
+    expect(raw.exchanges().some((exchange) => exchange.request.path.endsWith("/no-such-file"))).toBe(false);
+    expect(meter.rawFetches).toBe(2);
     expect(meter.clones).toBe(1);
     expect(await repoTags(ref!, ctx, store, meter)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
     const since = await repoCommitsSince(ref!, "v1.0.0", ctx, store, meter);
@@ -96,7 +98,9 @@ describe("org repo view over a partial clone", () => {
       expect(await repoTags(again!, dead, offline)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
       expect((await repoCommitsSince(again!, "v1.0.0", dead, offline))?.commits.length).toBe(2);
       expect(await repoCommitsSince(again!, "no-such-tag", dead, offline)).toBeUndefined();
-      await expect(replay.read("src/never-read.ts")).rejects.toBeInstanceOf(OfflineMiss);
+      // A file the tree lists and the run never read is not in the snapshot; a path the tree does not list needs no answer.
+      await expect(replay.read("README.md")).rejects.toBeInstanceOf(OfflineMiss);
+      expect(await replay.read("src/never-read.ts")).toBeUndefined();
     } finally {
       rmSync(dead.workspace.root, { recursive: true, force: true });
     }
@@ -115,7 +119,8 @@ describe("org repo view over a partial clone", () => {
       expect(await view.list()).toHaveLength(42);
       expect(view.truncated).toBe(false);
       expect(JSON.parse((await view.read("package.json"))!)).toMatchObject({ name: "jotform", version: "1.0.1" });
-      expect(await view.read("no-such-file")).toBeUndefined();
+      // A path the tree does not list is not at this commit: it is answered without a raw read.
+    expect(await view.read("no-such-file")).toBeUndefined();
       expect(await detectGenerator(view)).toMatchObject({ generator: "none", confidence: "none" });
       expect(github.limits().calls).toBe(1);
       // The token goes to the API only, never to raw.

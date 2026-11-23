@@ -207,6 +207,9 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
     store.put({ kind: "tree", repo: slug, sha: repo.sha }, tree);
   }
   const listed = tree;
+  // A path the whole tree does not list as a file is not at this commit: no raw read is spent to hear the 404
+  // (a gradle.properties next to every Gradle module, a Directory.Build.props next to every .csproj).
+  const files = listed.truncated ? undefined : new Set(listed.entries.filter((entry) => entry.type === "blob").map((entry) => entry.path));
   return {
     repo,
     mode: "remote",
@@ -216,6 +219,7 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
     },
     async read(path, options = {}) {
       const maxBytes = options.maxBytes ?? DEFAULT_READ_BYTES;
+      if (files && !files.has(path)) return undefined;
       const key = { kind: "file" as const, repo: slug, sha: repo.sha, path };
       const known = storedRead(store, key, maxBytes);
       if (known !== null) return known;
