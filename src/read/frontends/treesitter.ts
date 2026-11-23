@@ -24,6 +24,25 @@
 //   a var, sep is the literal the appended value starts with.
 // - ImportIR.from is the module as the source writes it (".core", "stripe._v1_services", "net/http");
 //   the evaluator resolves a package file from it.
+// - The instance inside a method is { k: "var", name: "self" } in every language: Java and C# `this`,
+//   PHP `$this` and Ruby `self` lower to it, and `this.f`, `$this->f`, `@f` to { k: "field", obj: self }.
+//   An assignment to self.f inside a method is a field of the class (ClassIR.fields).
+// - A namespace or package that holds classes (PHP and C# namespace, Ruby module without code of its
+//   own) is opened with cx.namespace: it prefixes the ids of what it holds and owns nothing. A Ruby
+//   module that holds methods or constants is a class (cx.defineClass), so FnIR.owner names it.
+// - In a class body, a constant or static field is cx.assign(name, value) (ClassIR.constants); an
+//   instance field is cx.field(name, { type, value }). Neither is a parameter or a local.
+// - A class split over several declarations (a C# partial class, in one file or several) is one
+//   ClassIR: declare each part with partial: true and the walker merges the parts by namespace and
+//   name (the first part by file and line keeps its id; methods, fields, constants and bases are unioned).
+// - With NodeMap.memberNames, a bare name in a method that names a member of the enclosing class (its
+//   own, an inherited one by base name, or one of a class it is nested in) and is no parameter or
+//   local reads as that member after the walk: { k: "field", obj: self } for the own class and its
+//   bases, { k: "field", obj: { k: "var", name: <outer class> } } for an enclosing class. A bare
+//   assignment to such a field (C# `_client = client`) becomes an assignment to self.<name>. The
+//   callee of a receiverless call is never rewritten (the call graph resolves it as a self-call).
+//   Locals are the names NodeMap.localNames lists (every declared local, catch and loop variable),
+//   else the names assignedNames lists.
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { Node, Parser } from "web-tree-sitter";
@@ -32,8 +51,12 @@ import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamI
 import type { SourceFile } from "../files.js";
 import type { SkippedFile, SourceRef } from "../model.js";
 import { grammarSkipped, GRAMMAR_PINS, loadGrammar, type WasmPin } from "./grammars.js";
+import { CSHARP_MAP } from "./maps/csharp.js";
 import { GO_MAP } from "./maps/go.js";
+import { JAVA_MAP } from "./maps/java.js";
 import { freeze, mergeField, snippet, targetText } from "./maps/kit.js";
+import { PHP_MAP } from "./maps/php.js";
+import { RUBY_MAP } from "./maps/ruby.js";
 import { PYTHON_MAP } from "./python.js";
 
 /** How one expression node type lowers: the child nodes to lower first, then the Expr built from them. */
@@ -59,6 +82,14 @@ export interface NodeMap {
   ignore: ReadonlySet<string>;
   /** Names a function body assigns (not counting nested functions), so a reassigned parameter reads as a local. */
   assignedNames(body: Node, cx: LowerCx): Iterable<string>;
+  /**
+   * Which bare names in a method may name a member of the class (the convention above): "fields-and-constants"
+   * (Java, C#: an unqualified field or constant), "constants" (Ruby: a constant resolves through the enclosing
+   * classes and modules). Absent: none (Python, Go, PHP, where a member is always qualified).
+   */
+  memberNames?: "fields-and-constants" | "constants";
+  /** With memberNames: every local a function body declares (not counting nested functions), with or without a value. */
+  localNames?(body: Node, cx: LowerCx): Iterable<string>;
   /** Once, after every file is walked: cross-file facts (methods of a type, entry exports, constructors). */
   finish?(facts: ProgramFacts, cx: FinishCx): void;
 }
@@ -90,6 +121,16 @@ export interface ClassSpec {
   body?: Node | null;
   /** Declared fields (Go struct fields). */
   fields?: ClassIR["fields"];
+  /** One part of a class split over several declarations (C# partial): parts with one qualified name are merged. */
+  partial?: boolean;
+}
+
+export interface NamespaceSpec {
+  /** As written: "Example\\Api", "Example.Api", a Ruby module name. Dots, backslashes and :: separate parts. */
+  name: string;
+  node: Node;
+  /** The declarations it holds: its block, or (a C# file-scoped namespace) the rest of the file. */
+  body: Node | ReadonlyArray<Node | null | undefined> | null | undefined;
 }
 
 /** The walk as a NodeMap sees it while one statement or expression is lowered. */
@@ -130,6 +171,8 @@ export interface LowerCx {
   lambda(spec: Omit<FnSpec, "name" | "visibility">): Expr;
   /** Opens a class and schedules its body. Returns the ClassIR id. */
   defineClass(spec: ClassSpec): string;
+  /** Opens a namespace (the convention above) and schedules what it holds. */
+  namespace(spec: NamespaceSpec): void;
   /** A field of the class whose body or method is being walked (merged by name). */
   field(name: string, field: { type?: string; value?: Expr }): void;
   addImport(entry: Omit<ImportIR, "file">): void;
@@ -153,10 +196,14 @@ export interface LoweredSource {
   ms: number;
 }
 
-/** NodeMaps by language. Landing B adds a row per language (maps/java.ts and so on); the walker does not change. */
+/** NodeMaps by language: one row per language, one file per map; the walker names no language. */
 const NODE_MAPS: Readonly<Partial<Record<LanguageId, () => NodeMap>>> = {
   python: () => PYTHON_MAP,
   go: () => GO_MAP,
+  java: () => JAVA_MAP,
+  php: () => PHP_MAP,
+  ruby: () => RUBY_MAP,
+  csharp: () => CSHARP_MAP,
 };
 
 export function nodeMapFor(language: LanguageId): NodeMap | undefined {
@@ -235,6 +282,10 @@ interface FnBuilder {
   parent?: FnBuilder;
   /** Start offset of each entry of ir.calls, for the final source-order sort. */
   callStarts: number[];
+  /** With NodeMap.memberNames: the locals NodeMap.localNames lists, when the map has the hook. */
+  locals?: Set<string>;
+  /** The class whose method (or a function inside one) this is. */
+  cls?: ClassIR;
 }
 
 interface Scope {
@@ -290,6 +341,7 @@ class Walker implements LowerCx {
   private readonly moduleFns = new Map<string, FnBuilder>();
   private readonly fileImports = new Map<string, Map<string, ImportIR>>();
   private readonly enumsByKey = new Map<string, EnumIR>();
+  private readonly partials = new Set<ClassIR>();
   private branches = 0;
   private syntaxErrors = 0;
 
@@ -353,12 +405,20 @@ class Walker implements LowerCx {
       builder.ir.calls = order.map((entry) => entry.call);
     }
     for (const entry of this.enumsByKey.values()) this.facts.enums.push(entry);
-    if (this.map.finish) {
-      try {
-        this.map.finish(this.facts, { files: this.files, shared: this.shared });
-      } catch (error) {
-        this.facts.errors.push({ file: "", line: 0, reason: `lowering failed in finish: ${error instanceof Error ? error.message : String(error)}` });
-      }
+    let merged: ReadonlyMap<ClassIR, ClassIR> = new Map();
+    this.finishStep("merging partial classes", () => {
+      merged = mergePartials(this.facts, this.partials);
+    });
+    if (this.map.finish) this.finishStep("finish", () => this.map.finish!(this.facts, { files: this.files, shared: this.shared }));
+    const mode = this.map.memberNames;
+    if (mode) this.finishStep("reading member names", () => readMemberNames(this.facts, this.builders, mode, merged));
+  }
+
+  private finishStep(what: string, run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      this.facts.errors.push({ file: "", line: 0, reason: `lowering failed in ${what}: ${error instanceof Error ? error.message : String(error)}` });
     }
   }
 
@@ -366,7 +426,9 @@ class Walker implements LowerCx {
 
   private walk(root: Node): void {
     const work: Work[] = [];
-    pushReversed(work, this.children(root).map((node) => ({ node, scope: this.scope })));
+    // A map with a rule for the root node type walks the file itself (a C# file-scoped namespace holds the rest of the file).
+    if (this.rules.statements.has(root.type)) work.push({ node: root, scope: this.scope });
+    else pushReversed(work, this.children(root).map((node) => ({ node, scope: this.scope })));
     while (work.length > 0) {
       const item = work.pop()!;
       this.scope = item.scope;
@@ -567,13 +629,17 @@ class Walker implements LowerCx {
     if (cls) cls.methods.push(id);
     const scope: Scope = { qual, fn: builder };
     const scopeClass = cls ?? (outer.fn ? outer.cls : undefined);
-    if (scopeClass) scope.cls = scopeClass;
+    if (scopeClass) {
+      scope.cls = scopeClass;
+      builder.cls = scopeClass;
+    }
     if (spec.body) {
       if (!spec.bodyIsExpression) {
         const previous = this.scope;
         this.scope = scope;
         try {
           for (const name of this.map.assignedNames(spec.body, this)) builder.assigned.add(name);
+          if (this.map.memberNames && this.map.localNames) builder.locals = new Set(this.map.localNames(spec.body, this));
         } finally {
           this.scope = previous;
         }
@@ -607,8 +673,19 @@ class Walker implements LowerCx {
       methods: [],
     };
     this.facts.classes.push(cls);
+    if (spec.partial) this.partials.add(cls);
     if (spec.body) this.pending.push({ node: spec.body, scope: { qual, cls } });
     return id;
+  }
+
+  namespace(spec: NamespaceSpec): void {
+    const parts = spec.name.split(/\\|::|\./).filter(Boolean);
+    const outer = this.scope;
+    const prefix = parts.join(".");
+    const qual = !prefix ? outer.qual : outer.qual ? `${outer.qual}.${prefix}` : prefix;
+    const scope: Scope = { qual };
+    const list = Array.isArray(spec.body) ? (spec.body as ReadonlyArray<Node | null | undefined>) : spec.body ? [spec.body as Node] : [];
+    for (const node of list) if (node) this.pending.push({ node, scope });
   }
 
   field(name: string, field: { type?: string; value?: Expr }): void {
@@ -723,4 +800,190 @@ function alternatives(before: Expr, next: Expr): Expr {
   const branches = before.k === "cond" ? [...before.branches] : [before];
   branches.push(next);
   return { k: "cond", branches };
+}
+
+/** The qualified name a class id carries: "a.cs#Ns.Client~2" gives "Ns.Client". */
+function qualOf(id: string): string {
+  return id.slice(id.indexOf("#") + 1).replace(/~\d+$/, "");
+}
+
+/**
+ * Merges the parts of each partial class (the convention above) into its first part, in place. Returns each
+ * dropped part with the part it was merged into.
+ */
+function mergePartials(facts: ProgramFacts, partials: ReadonlySet<ClassIR>): Map<ClassIR, ClassIR> {
+  const into = new Map<ClassIR, ClassIR>();
+  if (partials.size < 2) return into;
+  const first = new Map<string, ClassIR>();
+  for (const cls of facts.classes) {
+    if (!partials.has(cls)) continue;
+    const key = qualOf(cls.id);
+    const kept = first.get(key);
+    if (!kept) {
+      first.set(key, cls);
+      continue;
+    }
+    into.set(cls, kept);
+    for (const base of cls.bases) if (!kept.bases.includes(base)) kept.bases.push(base);
+    for (const field of cls.fields) mergeField(kept, field.name, field);
+    for (const [name, value] of Object.entries(cls.constants)) if (!Object.hasOwn(kept.constants, name)) kept.constants[name] = value;
+    kept.getters.push(...cls.getters);
+    kept.methods.push(...cls.methods);
+    if (cls.exported) kept.exported = true;
+    if (cls.lazyTable && !kept.lazyTable) kept.lazyTable = cls.lazyTable;
+  }
+  if (into.size) facts.classes = facts.classes.filter((cls) => !into.has(cls));
+  return into;
+}
+
+const MAX_BASE_HOPS = 8;
+
+/** Bare member names in methods read as the members they name (NodeMap.memberNames, the convention above). */
+function readMemberNames(facts: ProgramFacts, builders: readonly FnBuilder[], mode: NonNullable<NodeMap["memberNames"]>, merged: ReadonlyMap<ClassIR, ClassIR>): void {
+  const byName = new Map<string, ClassIR[]>();
+  const byId = new Map<string, ClassIR>();
+  for (const cls of facts.classes) {
+    byId.set(cls.id, cls);
+    const list = byName.get(cls.name) ?? [];
+    list.push(cls);
+    byName.set(cls.name, list);
+  }
+  const holds = (cls: ClassIR, name: string): boolean =>
+    Object.hasOwn(cls.constants, name) || (mode === "fields-and-constants" && cls.fields.some((field) => field.name === name));
+  const answers = new Map<string, boolean>();
+  /** The class or a base (by its last name, the same file first) holds the member. */
+  const inHierarchy = (cls: ClassIR, name: string): boolean => {
+    const key = `${cls.id}|${name}`;
+    const known = answers.get(key);
+    if (known !== undefined) return known;
+    const answer = searchHierarchy(cls, name);
+    answers.set(key, answer);
+    return answer;
+  };
+  const searchHierarchy = (cls: ClassIR, name: string): boolean => {
+    const seen = new Set<ClassIR>();
+    const queue: Array<{ cls: ClassIR; hops: number }> = [{ cls, hops: 0 }];
+    while (queue.length) {
+      const { cls: one, hops } = queue.shift()!;
+      if (seen.has(one)) continue;
+      seen.add(one);
+      if (holds(one, name)) return true;
+      if (hops >= MAX_BASE_HOPS) continue;
+      for (const base of one.bases) {
+        const simple = base.replace(/<.*$/s, "").split(/\\|::|\./).pop() ?? base;
+        const candidates = byName.get(simple) ?? [];
+        const pick = candidates.find((item) => item.file === one.file) ?? candidates[0];
+        if (pick) queue.push({ cls: pick, hops: hops + 1 });
+      }
+    }
+    return false;
+  };
+  /** The enclosing classes of a class, nearest first, by the qualified name in its id. */
+  const enclosing = (cls: ClassIR): ClassIR[] => {
+    const out: ClassIR[] = [];
+    const file = cls.id.slice(0, cls.id.indexOf("#"));
+    const parts = qualOf(cls.id).split(".");
+    for (let n = parts.length - 1; n > 0; n--) {
+      const outer = byId.get(`${file}#${parts.slice(0, n).join(".")}`);
+      if (outer) out.push(outer);
+    }
+    return out;
+  };
+  const visited = new WeakSet<Expr>();
+  for (const builder of builders) {
+    const found = builder.cls;
+    if (!found) continue;
+    const cls = merged.get(found) ?? found;
+    const bound = new Set<string>();
+    for (let fn: FnBuilder | undefined = builder; fn; fn = fn.parent) {
+      for (const name of fn.params.keys()) bound.add(name);
+      for (const name of fn.locals ?? fn.assigned) bound.add(name);
+      if (!fn.locals) for (const assign of fn.ir.assigns) if (!assign.target.includes(".")) bound.add(assign.target);
+    }
+    const outers = enclosing(cls);
+    const resolve = (name: string): Expr | undefined => {
+      if (name === "self" || bound.has(name)) return undefined;
+      if (inHierarchy(cls, name)) return { k: "var", name: "self", at: { file: cls.file, line: 0 } };
+      const outer = outers.find((item) => holds(item, name));
+      return outer ? { k: "var", name: outer.name, at: { file: outer.file, line: 0 } } : undefined;
+    };
+    // A bare assignment to a field of the class (C# `_client = client`) is an assignment to self.<name>.
+    if (mode === "fields-and-constants" && builder.locals) {
+      for (const assign of builder.ir.assigns) {
+        if (assign.target.includes(".") || bound.has(assign.target) || !inHierarchy(cls, assign.target)) continue;
+        const name = assign.target;
+        assign.target = `self.${name}`;
+        if (assign.append) continue;
+        const type = paramType(assign.value, builder.params);
+        mergeField(cls, name, type !== undefined ? { value: assign.value, type } : { value: assign.value });
+      }
+    }
+    const stack: Expr[] = [];
+    for (const assign of builder.ir.assigns) {
+      stack.push(assign.value);
+      for (const guard of assign.guard ?? []) stack.push(guard.test);
+    }
+    for (const call of builder.ir.calls) {
+      stack.push(call.expr);
+      for (const guard of call.guard ?? []) stack.push(guard.test);
+    }
+    pushAll(stack, builder.ir.returns);
+    while (stack.length) {
+      const expr = stack.pop()!;
+      if (visited.has(expr)) continue;
+      visited.add(expr);
+      switch (expr.k) {
+        case "var": {
+          const obj = resolve(expr.name);
+          if (obj) {
+            const at = expr.at;
+            const changed = expr as unknown as { k: string; obj?: Expr; name: string; at: SourceRef };
+            changed.k = "field";
+            changed.obj = { ...obj, at } as Expr;
+            changed.at = at;
+          }
+          break;
+        }
+        case "concat":
+          pushAll(stack, expr.parts);
+          break;
+        case "fmt":
+          stack.push(expr.template);
+          for (const arg of expr.args) stack.push(arg.value);
+          break;
+        case "field":
+          stack.push(expr.obj);
+          break;
+        case "call":
+          // A receiverless call stays a call by name: the call graph binds it to a method of the class.
+          if (expr.callee.k !== "var") stack.push(expr.callee);
+          for (const arg of expr.args) stack.push(arg.value);
+          break;
+        case "new":
+          for (const arg of expr.args) stack.push(arg.value);
+          break;
+        case "cond":
+          pushAll(stack, expr.branches);
+          if (expr.test) stack.push(expr.test);
+          break;
+        case "obj":
+          for (const entry of expr.entries) stack.push(entry.value);
+          pushAll(stack, expr.spreads);
+          break;
+        case "arr":
+          pushAll(stack, expr.items);
+          break;
+        case "loopJoin":
+          stack.push(expr.seed, expr.each, expr.over);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+}
+
+/** Appends without spreading into call arguments (a 50,000-term concat would pass the argument limit). */
+function pushAll<T>(stack: T[], items: readonly T[]): void {
+  for (const item of items) stack.push(item);
 }

@@ -1,11 +1,16 @@
 // Small helpers the walker (../treesitter.ts) and the per-language NodeMaps share: string escapes,
-// type text, name tests, Expr helpers and one walk down a `+` chain. Pure functions; the syntax tree
-// and the walker appear here as types only, so a map imports this file and only types from the walker
-// (no import cycle at run time).
+// string bodies with interpolation, heredoc and verbatim bodies, annotations, type text, name tests,
+// Expr helpers and one walk down a `+` chain. Pure functions; the syntax tree and the walker appear
+// here as types only, so a map imports this file and only types from the walker (no import cycle at
+// run time).
+//
+// Not here on purpose: a String.Format or String.format template is not split by a map. The map
+// lowers the call as written and the evaluator's builtins read it (`{0}`, `{0:D}`, `{{` and `%s`),
+// so the template rules live in one place (src/read/eval/values.ts fmtPieces).
 import type { Node } from "web-tree-sitter";
-import type { CallGuard, ClassIR, Expr } from "../../facts.js";
+import type { Arg, CallGuard, ClassIR, Expr, FnIR } from "../../facts.js";
 import { clip } from "../../text.js";
-import type { LowerCx } from "../treesitter.js";
+import type { ExprRule, LowerCx, NamespaceSpec } from "../treesitter.js";
 
 const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
   n: "\n",
@@ -24,9 +29,11 @@ const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
 
 /**
  * The value of a C-family string body (Python and Go share these escapes): \n, \t, \xHH, \uHHHH,
- * \UHHHHHHHH and octal \NNN. An escape the language does not define is kept as written.
+ * \UHHHHHHHH and octal \NNN. An escape the language does not define is kept as written. `options.extra`
+ * adds a language's own one-character escapes (PHP \$ and \e, Ruby \s and \e), `braceUnicode` reads
+ * \u{1F600} (PHP, Ruby).
  */
-export function unescapeString(raw: string): string {
+export function unescapeString(raw: string, options: { extra?: Readonly<Record<string, string>>; braceUnicode?: boolean } = {}): string {
   if (!raw.includes("\\")) return raw;
   let out = "";
   for (let i = 0; i < raw.length; i++) {
@@ -45,6 +52,16 @@ export function unescapeString(raw: string): string {
       i += 1 + length;
       return true;
     };
+    if (options.braceUnicode && next === "u" && raw[i + 2] === "{") {
+      const close = raw.indexOf("}", i + 3);
+      const digits = close > 0 ? raw.slice(i + 3, close) : "";
+      const code = /^[0-9a-fA-F]{1,6}$/.test(digits) ? Number.parseInt(digits, 16) : Number.NaN;
+      if (code <= 0x10ffff) {
+        out += String.fromCodePoint(code);
+        i = close;
+        continue;
+      }
+    }
     if (next === "x" && hex(2)) continue;
     if (next === "u" && hex(4)) continue;
     if (next === "U" && hex(8)) continue;
@@ -58,6 +75,12 @@ export function unescapeString(raw: string): string {
       i += 1;
       continue;
     }
+    const own = options.extra && Object.hasOwn(options.extra, next) ? options.extra[next] : undefined;
+    if (own !== undefined) {
+      out += own;
+      i += 1;
+      continue;
+    }
     const simple = SIMPLE_ESCAPES[next];
     if (simple !== undefined) {
       out += simple;
@@ -67,6 +90,139 @@ export function unescapeString(raw: string): string {
     out += char;
   }
   return out;
+}
+
+/** The value of a single-quoted string body (PHP and Ruby): only \\ and \' are escapes, any other backslash is itself. */
+export function unescapeSingleQuoted(raw: string): string {
+  if (!raw.includes("\\")) return raw;
+  return raw.replace(/\\([\\'])/g, "$1");
+}
+
+/** The value of a verbatim body (C# @"...", the content of $@"..."): a doubled quote is one quote, a backslash is itself. */
+export function verbatimBody(raw: string): string {
+  return raw.replace(/""/g, '"');
+}
+
+/**
+ * A multi-line body without its indentation (Ruby <<~ heredoc, PHP flexible heredoc, Java text block, C#
+ * raw string). `indent` removes that many leading white space characters from each line (the closing
+ * marker's indentation, PHP and C#); without it the smallest indentation of the non-blank lines goes (Ruby
+ * <<~, Java). Blank lines stay empty.
+ */
+export function stripIndent(text: string, indent?: number): string {
+  const lines = text.split("\n");
+  const width =
+    indent ??
+    lines.reduce((min, line) => {
+      if (line.trim() === "") return min;
+      const lead = /^[ \t]*/.exec(line)![0].length;
+      return Math.min(min, lead);
+    }, Number.POSITIVE_INFINITY);
+  if (!Number.isFinite(width) || width === 0) return text;
+  return lines.map((line) => line.slice(Math.min(width, /^[ \t]*/.exec(line)![0].length))).join("\n");
+}
+
+/**
+ * How one language's string node holds its parts, for stringRule. Named children whose type is in
+ * `content` are literal text; a type in `holes` holds one expression (C# and Ruby `interpolation`) and its
+ * function picks that expression's node; a type in `skip` has no value (delimiters, a C# format clause,
+ * heredoc tags); any other named child is itself an expression (PHP "$x" and "{$x}", whose braces are
+ * not named nodes).
+ */
+export interface StringPlan {
+  content: ReadonlySet<string>;
+  /** The value of a content node's text (escapes). Default: the text as written. */
+  unescape?(text: string, node: Node): string;
+  holes?: Readonly<Record<string, (node: Node) => Node | null | undefined>>;
+  skip?: ReadonlySet<string>;
+  /** The value of a string node with no named children (C# @"..." is one leaf): default "". */
+  leaf?(text: string, node: Node): string;
+}
+
+type Piece = { text: string } | { expr: Node | null | undefined };
+
+function piecesOf(node: Node, cx: LowerCx, plan: StringPlan): Piece[] {
+  const kids = named(node);
+  if (kids.length === 0) return [{ text: plan.leaf ? plan.leaf(cx.text(node), node) : "" }];
+  const out: Piece[] = [];
+  for (const kid of kids) {
+    if (plan.skip?.has(kid.type)) continue;
+    if (plan.content.has(kid.type)) {
+      const text = cx.text(kid);
+      out.push({ text: plan.unescape ? plan.unescape(text, kid) : text });
+      continue;
+    }
+    const hole = plan.holes?.[kid.type];
+    out.push({ expr: hole ? hole(kid) : kid });
+  }
+  return out;
+}
+
+/**
+ * An expression rule for a string node with interpolation: "a{$x}b", "a#{x}b", $"a{x:D}b" lower to
+ * concat [lit "a", x, lit "b"]; a string with no hole is one lit (its parts joined), "" included.
+ */
+export function stringRule(plan: StringPlan): ExprRule {
+  return {
+    kids: (node, cx) => piecesOf(node, cx, plan).flatMap((piece) => ("expr" in piece ? [piece.expr] : [])),
+    build: (node, kids, cx) => {
+      const at = cx.at(node);
+      const parts: Expr[] = [];
+      let text: string | undefined;
+      let next = 0;
+      for (const piece of piecesOf(node, cx, plan)) {
+        if ("text" in piece) {
+          text = (text ?? "") + piece.text;
+          continue;
+        }
+        if (text !== undefined) parts.push({ k: "lit", v: text, at });
+        text = undefined;
+        parts.push(kids[next++] ?? cx.unknown(node, "missing"));
+      }
+      if (text !== undefined || parts.length === 0) parts.push({ k: "lit", v: text ?? "", at });
+      return parts.length === 1 ? parts[0]! : { k: "concat", parts };
+    },
+  };
+}
+
+/** The first named child that is not one of `skip`: the expression inside an interpolation. */
+export function firstExpression(skip: ReadonlySet<string>): (node: Node) => Node | null {
+  return (node) => named(node).find((kid) => !skip.has(kid.type)) ?? null;
+}
+
+/** The last segment of a qualified name: retrofit2.http.GET, \\Symfony\\Route, Http::Get. */
+export function lastSegment(name: string): string {
+  return name.split(/\\|::|\./).filter(Boolean).pop() ?? name;
+}
+
+/**
+ * One annotation or attribute as FnIR.annotations records it: Java @GET("users/{id}"), C# [HttpGet("x")],
+ * PHP 8 #[Route('/a', methods: ['GET'])]. `name` is as written (the map strips a C# Attribute suffix);
+ * each argument's value is lowered by the map's expression rules, a named one keeps its name.
+ */
+export function annotationOf(cx: LowerCx, node: Node, name: string, args: ReadonlyArray<{ name?: string; value: Node | null | undefined }>): FnIR["annotations"][number] {
+  const lowered: Arg[] = args.map((arg) => (arg.name !== undefined ? { name: arg.name, value: cx.expr(arg.value) } : { value: cx.expr(arg.value) }));
+  return { name: lastSegment(name), args: lowered, at: cx.at(node) };
+}
+
+/**
+ * Walks the top-level declarations of a file whose namespace statement holds the rest of the file (PHP
+ * `namespace X;`, C# `namespace X;`): everything after such a statement is opened in that namespace.
+ * `nameOf` answers the namespace name of a statement that opens one for the rest of the file, else undefined.
+ */
+export function visitFileScoped(root: Node, cx: LowerCx, nameOf: (node: Node) => string | undefined): void {
+  const kids = named(root);
+  for (let index = 0; index < kids.length; index++) {
+    const kid = kids[index]!;
+    const name = nameOf(kid);
+    if (name === undefined) {
+      cx.visit(kid);
+      continue;
+    }
+    const spec: NamespaceSpec = { name, node: kid, body: kids.slice(index + 1) };
+    cx.namespace(spec);
+    return;
+  }
 }
 
 /**
@@ -174,6 +330,11 @@ export function loopParts(appended: Expr): { sep: string; each: Expr } {
   return { sep: "", each: appended };
 }
 
+/** True when two handles name one node: web-tree-sitter hands out a new Node object on every access, so `===` is not identity. */
+export function same(a: Node, b: Node | null | undefined): boolean {
+  return b !== null && b !== undefined && a.id === b.id;
+}
+
 /** The named children of a node, comments left out. */
 export function named(node: Node | null | undefined): Node[] {
   return node ? node.namedChildren.filter((child): child is Node => child !== null && child.type !== "comment") : [];
@@ -234,4 +395,42 @@ export function armGuards(conditions: ReadonlyArray<Node | null>, cx: LowerCx, p
     if (own && own.length === 1) earlier.push({ ...own[0]!, ...(own[0]!.negate ? { negate: undefined } : { negate: true }) });
     return arm.map((guard) => (guard.negate ? guard : { test: guard.test, eq: guard.eq }));
   });
+}
+
+// ---- small rule builders the maps share ----
+
+/** An expression rule with no child to lower first. */
+export function leaf(build: ExprRule["build"]): ExprRule {
+  return { build };
+}
+
+/** A binary node: `operator` (Java, C# and Ruby "+", PHP ".") joins its two sides as one concat; any other operator is unknown. */
+export function concatRule(operator: string): ExprRule {
+  return {
+    kids: (node) => [node.childForFieldName("left"), node.childForFieldName("right")],
+    build: (node, kids, cx) => (cx.text(node.childForFieldName("operator") ?? node) === operator ? joinConcat(kids[0]!, kids[1]!) : cx.unknown(node)),
+  };
+}
+
+/** The node's only expression: a parenthesized expression, an await. */
+export const passThroughRule: ExprRule = {
+  kids: (node) => [named(node)[0]],
+  build: (_node, kids) => kids[0]!,
+};
+
+/**
+ * The names `pick` finds in a function body, walked with an explicit stack and not entering a node whose
+ * type is in `stop` (a nested function, class or lambda): the assigned or declared names a map reports
+ * through NodeMap.assignedNames and NodeMap.localNames.
+ */
+export function namesIn(body: Node, pick: (node: Node) => Iterable<string>, stop: ReadonlySet<string>): Set<string> {
+  const names = new Set<string>();
+  const stack: Node[] = named(body);
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    for (const name of pick(node)) names.add(name);
+    if (stop.has(node.type)) continue;
+    for (const child of named(node)) stack.push(child);
+  }
+  return names;
 }
