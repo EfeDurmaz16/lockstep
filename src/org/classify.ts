@@ -5,6 +5,7 @@
  */
 import type { GeneratorFingerprint, GeneratorId } from "../read/dialects/fingerprint.js";
 import { nameTokens, orgLanguageOf, scoreListing } from "./discover.js";
+import { languageLibraryName, orgTokensOf } from "./family.js";
 import { manifestsIn, type ManifestHit } from "./packages.js";
 import type { RegistryFact } from "./registry.js";
 import { FileTooLarge, readCapped, type RepoView } from "./repo-view.js";
@@ -35,9 +36,20 @@ const VENDOR_GENERATORS: ReadonlySet<GeneratorId> = new Set(["stainless", "fern"
 const MCP_DEPENDENCIES: ReadonlySet<string> = new Set(["@modelcontextprotocol/sdk", "mcp", "fastmcp", "github.com/mark3labs/mcp-go", "github.com/modelcontextprotocol/go-sdk"]);
 const SERVER_ENTRY = /(^|\/)(src\/)?(server|index|main|__main__|app|cli)\.(ts|mts|js|mjs|py|go)$|(^|\/)cmd\/[^/]+\/main\.go$/;
 const SOURCE_EXT = /\.(ts|mts|js|mjs|cjs|py|go|java|kt|cs|php|rb|swift|rs|dart|scala|m|mm)$/;
-const SDK_ROLE_TOKENS: ReadonlySet<string> = new Set(["sdk", "client", "api", "openapi"]);
-const SDK_DESCRIPTION = /\b(sdk|client|library|wrapper|bindings|api)\b/i;
-const SDK_CLIENT_DESCRIPTION = /\b(sdk|client|client library|wrapper|bindings)\b/i;
+const SDK_ROLE_TOKENS: ReadonlySet<string> = new Set(["sdk", "sdks", "client", "clients", "api", "apis", "openapi"]);
+const SDK_DESCRIPTION = /\b(sdks?|client|library|wrapper|bindings|api)\b/i;
+/**
+ * A description that names the repository a client of an API: "Node.js client for Replicate", "JavaScript wrapper for
+ * the PagerDuty API", "The Official Twilio SendGrid Golang API Library", "Java library provides convenient access to
+ * TrueLayer APIs", "Android Developer kit for GetResponse API v3".
+ */
+const SDK_CLIENT_DESCRIPTION = /\b(sdk|client|client library|wrapper|bindings|api library|developer kit)\b|\blibrar(y|ies)\b[^.]{0,80}\bapis?\b/i;
+/** A homepage on a docs page of a libraries or SDKs section (segment.com/libraries/python, posthog.com/docs/libraries/ruby). */
+const LIBRARY_HOMEPAGE = /^https?:\/\/[^/]+\/(?:[^?#]*\/)?(libraries|sdks?|client-libraries)(\/|$)/i;
+/** The listing calls the repository a command-line program. */
+const CLI_DESCRIPTION = /\b(cli|command[- ]line( interface| tool)?)\b/i;
+/** Name words of a repository that shows how to use something, or documents it, rather than being it. */
+const EXAMPLE_TOKENS: ReadonlySet<string> = new Set(["example", "examples", "sample", "samples", "demo", "demos", "starter", "template", "templates", "boilerplate", "tutorial", "workshop", "quickstart", "training", "docs"]);
 const MCP_CONFIG_FILES = /(^|\/)(\.mcp\.json|gemini-extension\.json|server\.json|mcp\.json|smithery\.yaml)$/;
 const SPEC_EXT = /\.(ya?ml|json|graphql|gql)$/i;
 const DOCS_ROOT_FILES = /^(docs\.json|mint\.json|docusaurus\.config\.(js|ts|mjs|cjs)|mkdocs\.ya?ml|fern\/docs\.yml)$/;
@@ -116,10 +128,13 @@ async function mcpConfigFile(view: RepoView, entries: readonly TreeEntry[]): Pro
   return undefined;
 }
 
-async function specFiles(view: RepoView, entries: readonly TreeEntry[]): Promise<ClassEvidence[]> {
+async function specFiles(view: RepoView, entries: readonly TreeEntry[], specRepo: boolean): Promise<ClassEvidence[]> {
   const candidates = entries
     .filter((entry) => entry.type === "blob" && SPEC_EXT.test(entry.path))
-    .filter((entry) => !entry.path.includes("/") || /^(spec|specs|openapi|swagger|schema|api)\//i.test(entry.path))
+    // At the root only a file whose name says spec (openapi.yaml, swagger.json, api.yml, schema.graphql), unless the
+    // repository's own name says it holds a spec (Xero-OpenAPI keeps xero_accounting.yaml): reading every codecov.yml
+    // and docker-compose.yml of every candidate spent the raw-read budget on files that are never a spec.
+    .filter((entry) => (!entry.path.includes("/") && (specRepo || /openapi|swagger|spec|api|schema|\.(graphql|gql)$/i.test(entry.path))) || /^(spec|specs|openapi|swagger|schema|api)\//i.test(entry.path))
     .filter((entry) => !/(^|\/)(package(-lock)?|tsconfig|composer|renovate|\.?eslintrc|\.prettierrc|lerna|nx|turbo|vercel|netlify|app)\.json$|(^|\/)\.[^/]*$/i.test(entry.path))
     .sort((a, b) => Number(/openapi|swagger|spec|api/i.test(b.path)) - Number(/openapi|swagger|spec|api/i.test(a.path)) || (a.path < b.path ? -1 : 1))
     .slice(0, 6);
@@ -192,14 +207,30 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
 
   // sdk evidence, used by the cli rule (a library that also ships a bin) and the sdk rule
   const sdkEvidence: ClassEvidence[] = [];
-  // A role signal keeps a build tool or a UI kit with a package manifest (a "js" topic is enough for score 3) out of sdk.
-  const roleSignal = [...repoTokens].some((token) => SDK_ROLE_TOKENS.has(token)) || listing.topics.some((topic) => SDK_ROLE_TOKENS.has(topic.toLowerCase())) || SDK_DESCRIPTION.test(listing.description);
+  // A role signal keeps a build tool or a UI kit with a package manifest (a "js" topic is enough for score 3) out of sdk:
+  // a role word in the name or a topic, a description that names a library, a name that is the company's plus a
+  // language ("cronofy-ruby"; a name of one language word, "go", when the package name holds the company's), or a
+  // homepage in a libraries or SDKs section of a docs site.
+  const orgTokens = orgTokensOf(logins);
+  const nameKind = languageLibraryName(listing.name, orgTokens);
+  const primaryName = (extra.primary?.name ?? named[0]?.name ?? "").toLowerCase();
+  const libraryName = nameKind === "named" || (nameKind === "bare" && nameTokens(primaryName).some((token) => orgTokens.includes(token)));
+  const libraryHomepage = LIBRARY_HOMEPAGE.test(listing.homepage ?? "");
+  const roleWord = [...repoTokens].some((token) => SDK_ROLE_TOKENS.has(token)) || listing.topics.some((topic) => SDK_ROLE_TOKENS.has(topic.toLowerCase())) || SDK_DESCRIPTION.test(listing.description);
+  const roleSignal = roleWord || libraryName || libraryHomepage;
+  const clientDescription = SDK_CLIENT_DESCRIPTION.test(listing.description);
   const sources = entries.filter((entry) => entry.type === "blob" && SOURCE_EXT.test(entry.path)).length;
+  const signal = (): string => (roleWord ? `listing score ${score}` : libraryName ? `listing score ${score}; the name is the company's and a language` : `listing score ${score}; homepage ${listing.homepage}`);
+  // A repository whose name says it shows or documents an SDK ("android_sdk_demo_apps", "checkout-mobile-docs") is not
+  // one, whatever its listing says; a generator marker still makes it one.
+  const showsHow = nameTokens(listing.name).some((token) => EXAMPLE_TOKENS.has(token));
   if (generator.confidence === "certain") sdkEvidence.push({ rule: "kind:sdk-generator-marker", file: generator.markers[0]?.path ?? "", text: generator.generator });
-  else if (named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, listing score ${score}` });
-  else if (!named.length && score >= 3 && SDK_CLIENT_DESCRIPTION.test(listing.description) && sources >= 1) {
+  else if (showsHow) {
+    // no listing rule
+  } else if (named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
+  else if (!named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
     // No package manifest (an SDK copied in by hand, or built by Gradle or Xcode): the listing calls it a client and it holds source code.
-    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: `https://github.com/${listing.owner}/${listing.name}`, text: `${listing.description.slice(0, 120)}; ${sources} source files` });
+    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: `https://github.com/${listing.owner}/${listing.name}`, text: `${(listing.description || listing.name).slice(0, 120)}; ${sources} source files` });
   }
 
   // cli
@@ -230,6 +261,20 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
         ];
       }
     }
+    // The listing itself calls the repository the company's CLI ("cli" in the name or a topic, "Command Line Interface"
+    // in the description, and the company's name in the repository name or the description, or a repository named only
+    // "cli") and it builds a program: a bin at the root or a Go main. The README need not show the command. A name with
+    // an example word ("cli-example") is not the CLI.
+    const nameWords = nameTokens(listing.name);
+    const saysCli = repoTokens.has("cli") || listing.topics.some((topic) => topic.toLowerCase() === "cli") || CLI_DESCRIPTION.test(listing.description);
+    const ownCli = nameWords.join("-") === "cli" || nameWords.some((token) => orgTokens.includes(token)) || nameTokens(listing.description).some((token) => orgTokens.includes(token));
+    const listingCli = saysCli && ownCli && !showsHow;
+    if (!cli && listingCli) {
+      const bin = hits.find((candidate) => candidate.bin?.length && !candidate.path.includes("/"));
+      const main = goMod ? (entries.find((entry) => entry.path === "main.go") ?? entries.find((entry) => /^cmd\/[^/]+\/main\.go$/.test(entry.path))) : undefined;
+      const evidence = bin ? { rule: "kind:cli-bin", file: bin.path, text: `bin ${bin.bin!.join(", ")}` } : main ? { rule: "kind:cli-go-main", file: main.path, text: main.path === "main.go" ? (goMod?.name?.split("/").pop() ?? "main.go") : main.path.split("/")[1]! } : undefined;
+      if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: `https://github.com/${listing.owner}/${listing.name}`, text: (listing.description || listing.name).slice(0, 160) }];
+    }
     if (cli) {
       if (!repoTokens.has("cli") && sdkEvidence.length) {
         kind = "sdk";
@@ -244,7 +289,7 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
 
   // spec
   if (!kind) {
-    const specs = await specFiles(view, entries);
+    const specs = await specFiles(view, entries, /openapi|swagger|spec|schema|generator|codegen/i.test(listing.name));
     const sources = entries.filter((entry) => entry.type === "blob" && SOURCE_EXT.test(entry.path)).length;
     if (specs.length && sources < specs.length * 20) {
       kind = "spec";
@@ -272,10 +317,12 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   }
 
   if (kind === "sdk" || kind === "cli" || kind === "mcp") {
-    // Packages of a monorepo below the root are parts of their own.
+    // Packages of a monorepo below the root are parts of their own. In a monorepo (no named manifest at the root,
+    // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it.
+    const monorepo = !rootHits.length && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
     for (const hit of named.filter((candidate) => candidate.path.includes("/"))) {
       const dir = parentDir(hit.path);
-      if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || hit.name === extra.primary?.name) continue;
+      if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || (!monorepo && hit.name === extra.primary?.name)) continue;
       // A Go module's major version folder (v2/go.mod) is the same SDK, not a part.
       if (hit.system === "go" && /^v\d+$/.test(dir)) continue;
       const partTokens = new Set(nameTokens(hit.name!));

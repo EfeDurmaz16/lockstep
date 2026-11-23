@@ -113,6 +113,49 @@ describe("org classify: kind", () => {
   });
 });
 
+describe("org classify: a name that is the company's and a language (cronofy-ruby, posthog-python)", () => {
+  it("sdk when the name is the company's plus a language word and nothing else, with no SDK word anywhere", async () => {
+    const result = await classify("classify/sdk-hand", listing("acme-node", { language: "TypeScript", description: "Send events to Acme" }), { score: 5 });
+    expect(result.kind).toBe("sdk");
+    expect(result.because).toContainEqual({ rule: "kind:sdk-library-manifest", file: "package.json", text: "npm:acme, listing score 5; the name is the company's and a language" });
+  });
+
+  it("sdk for a repository named only a language word when its package names the company (Greipio/go)", async () => {
+    expect((await classify("classify/sdk-hand", listing("go", { language: "Go" }), { score: 5 })).kind).toBe("sdk");
+  });
+
+  it("not sdk for a name of language words only (Shopify/go-lua) or a language word whose package does not name the company", async () => {
+    expect((await classify("classify/sdk-hand", listing("go-lua", { language: "Go" }), { score: 5 })).kind).toBe("other");
+    expect((await classify("classify/foreign-package", listing("javascript", { language: "JavaScript" }), { score: 5 })).kind).toBe("other");
+  });
+
+  it("not sdk when the name says it shows how to use one (acme-sdk-demo, checkout-mobile-docs)", async () => {
+    expect((await classify("classify/sdk-hand", listing("acme-sdk-demo", { language: "TypeScript", description: "Acme SDK" }), { score: 5 })).kind).toBe("other");
+  });
+});
+
+describe("org classify: a CLI the listing names", () => {
+  it("cli when a repository named cli builds a bin, though the README shows no command", async () => {
+    const result = await classify("classify/cli-listing", listing("cli", { language: "TypeScript", description: "The CLI for Acme" }), { score: 6 });
+    expect(result.kind).toBe("cli");
+    expect(result.because).toContainEqual({ rule: "kind:cli-bin", file: "package.json", text: "bin acme" });
+    expect(result.because).toContainEqual({ rule: "kind:cli-listing", file: "https://github.com/acme/cli", text: "The CLI for Acme" });
+  });
+
+  it("not a cli when the listing names another company's tool or an example", async () => {
+    expect((await classify("classify/cli-listing", listing("ember-tools", { language: "TypeScript", description: "A CLI to bundle ember apps" }), { score: 4 })).kind).toBe("other");
+    expect((await classify("classify/cli-listing", listing("acme-cli-example", { language: "TypeScript", description: "Acme CLI" }), { score: 4 })).kind).toBe("other");
+  });
+});
+
+describe("org classify: a monorepo with no package at its root", () => {
+  it("keeps the primary package in its own folder as a part, beside the other packages", async () => {
+    const result = await classify("classify/monorepo-primary", listing("acme-js", { language: "TypeScript", description: "Acme SDK for JavaScript" }), { score: 7, primary: { system: "npm", name: "@acme/sdk" } });
+    expect(result.kind).toBe("sdk");
+    expect(result.parts.map((part) => part.dir).sort()).toEqual(["packages/react", "packages/sdk"]);
+  });
+});
+
 describe("org classify: provenance, first match wins", () => {
   const deprecatedPackage: RegistryFact = {
     ref: { system: "npm", name: "acme" },

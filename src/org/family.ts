@@ -37,6 +37,22 @@ function stemOf(name: string, orgTokens: ReadonlySet<string>): string {
   return tokens.join("-");
 }
 
+/**
+ * A repository named for the company and a language and nothing else ("cronofy-ruby", "cloudinary_php", "posthog-js",
+ * "node-sdks" of livekit): the usual name of a company's library for that language. Role words may stand next to them
+ * ("server-sdk-kotlin"). A name with any other word is not one, and neither is a name of languages only ("go-lua").
+ * "bare" means the name is one language word and nothing else ("go", "javascript"): the caller must find the company
+ * elsewhere, in the package name.
+ */
+export function languageLibraryName(repoName: string, orgTokens: readonly string[]): "named" | "bare" | undefined {
+  const tokens = nameTokens(repoName);
+  const company = new Set(orgTokens.map((token) => token.toLowerCase()));
+  const language = (token: string): boolean => LANGUAGE_TOKENS.has(token) || PLATFORM_TOKENS.has(token);
+  if (!tokens.some(language) || !tokens.every((token) => company.has(token) || language(token) || ROLE_TOKENS.has(token))) return undefined;
+  if (tokens.some((token) => company.has(token))) return "named";
+  return tokens.length === 1 ? "bare" : undefined;
+}
+
 /** The family stem of a repository (and, when the repository name says nothing, of its package). "" when nothing is left. */
 export function familyStem(repoName: string, packageName: string | undefined, orgTokens: readonly string[]): string {
   const tokens = new Set(orgTokens.map((token) => token.toLowerCase()));
