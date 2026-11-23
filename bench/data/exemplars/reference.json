@@ -23,12 +23,14 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
@@ -52,56 +54,60 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
       "exemplar": "go-github",
       "version": "v89.0.0",
       "area": "go-sdk",
-      "score": 0.5521,
+      "score": 0.5408,
       "grade": "C",
       "rows": 51,
-      "applicable": 48,
+      "applicable": 49,
       "pass": 20,
       "partial": 13,
-      "fail": 13,
+      "fail": 14,
       "unknown": 2,
-      "belowPass": 28,
+      "belowPass": 29,
       "unruled": 0,
       "stale": 0,
       "open": 0,
       "instrumentGaps": 2,
-      "instrumentGapShare": 0.0417,
+      "instrumentGapShare": 0.0408,
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
       "exemplar": "stripe-go",
       "version": "v87.1.0",
       "area": "go-sdk",
-      "score": 0.6146,
+      "score": 0.6354,
       "grade": "C",
       "rows": 51,
       "applicable": 48,
-      "pass": 21,
-      "partial": 17,
+      "pass": 23,
+      "partial": 15,
       "fail": 7,
       "unknown": 3,
-      "belowPass": 27,
+      "belowPass": 25,
       "unruled": 0,
       "stale": 0,
       "open": 0,
@@ -110,12 +116,14 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
@@ -139,12 +147,14 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
@@ -168,41 +178,45 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
       "exemplar": "openai-node",
       "version": "7.57.0",
       "area": "ts-sdk",
-      "score": 0.6863,
+      "score": 0.71,
       "grade": "C",
       "rows": 51,
-      "applicable": 51,
+      "applicable": 50,
       "pass": 29,
-      "partial": 12,
-      "fail": 7,
-      "unknown": 3,
-      "belowPass": 22,
+      "partial": 13,
+      "fail": 6,
+      "unknown": 2,
+      "belowPass": 21,
       "unruled": 0,
       "stale": 0,
       "open": 0,
-      "instrumentGaps": 3,
-      "instrumentGapShare": 0.0588,
+      "instrumentGaps": 2,
+      "instrumentGapShare": 0.04,
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
     {
@@ -215,23 +229,25 @@
       "applicable": 47,
       "pass": 21,
       "partial": 9,
-      "fail": 14,
-      "unknown": 3,
+      "fail": 15,
+      "unknown": 2,
       "belowPass": 26,
       "unruled": 0,
       "stale": 0,
       "open": 0,
-      "instrumentGaps": 3,
-      "instrumentGapShare": 0.0638,
+      "instrumentGaps": 2,
+      "instrumentGapShare": 0.0426,
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "19863ccc139b2a64b27b3b06f17d32b1621bbda1",
+        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
         "dirty": false,
-        "at": "2026-11-22T23:14:45.069Z",
+        "at": "2026-11-23T03:02:53.107Z",
         "tier": "merge",
-        "criteria": "7cf7f261f0529f44f5bc4bdb5d9730eba222b7cf9fc61a88b021311bfa8e017a",
-        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c"
+        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
+        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     }
   ]
