@@ -227,7 +227,13 @@ export async function detectGenerator(view: RepoView): Promise<GeneratorFingerpr
   const headerHits = new Map<number, Array<{ hit: MarkerHit; version?: string }>>();
   // Header text is read only when a rule still needs it: no certain marker yet, or a file marker that needs a header.
   if (!certain.length || needHeader.length) {
-    for (const sample of headerSamples(entries)) {
+    const samples = headerSamples(entries);
+    for (const [at, sample] of samples.entries()) {
+      // With no file marker waiting for a header, only a header rule found in LIKELY_HEADER_FILES samples counts: once
+      // the samples left cannot bring any rule there, the rest are not read. The answer is the same; the raw reads saved
+      // go to the next repository of a run with a budget.
+      const best = Math.max(0, ...[...headerHits.values()].map((list) => list.length));
+      if (!needHeader.length && best + (samples.length - at) < LIKELY_HEADER_FILES) break;
       const content = await readCapped(view, sample.path, 512 * 1024);
       if (content === undefined) continue;
       const head = content.slice(0, HEADER_BYTES);
