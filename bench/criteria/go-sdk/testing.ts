@@ -112,6 +112,33 @@ function testSources(dir: string): Array<{ name: string; text: string }> {
     .map((name) => ({ name, text: readText(join(dir, name), "utf8") }));
 }
 
+/**
+ * Every *_test.go of the module, in every package: go test ./... runs them all, so a test in a
+ * subpackage (stripe-go keeps its per-operation tests in example/) is a test of the module. Nested
+ * modules, vendor and testdata are not part of the module's go test ./....
+ */
+function moduleTestSources(moduleDir: string): Array<{ name: string; text: string }> {
+  const found: Array<{ name: string; text: string }> = [];
+  const walk = (dir: string, rel: string): void => {
+    let names: string[];
+    try {
+      names = readdirSync(dir, { withFileTypes: true }).map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name));
+    } catch {
+      return;
+    }
+    for (const name of names.sort()) {
+      if (name.endsWith("/")) {
+        const base = name.slice(0, -1);
+        if (base.startsWith(".") || base.startsWith("_") || base === "vendor" || base === "testdata" || base === "node_modules") continue;
+        if (existsSync(join(dir, base, "go.mod"))) continue;
+        walk(join(dir, base), rel ? `${rel}/${base}` : base);
+      } else if (name.endsWith("_test.go")) found.push({ name: rel ? `${rel}/${name}` : name, text: readText(join(dir, name), "utf8") });
+    }
+  };
+  walk(moduleDir, "");
+  return found;
+}
+
 function kitCi(root: string): string {
   const dirs = [join(root, "ci"), join(root, ".github", "workflows")];
   return dirs
@@ -125,10 +152,13 @@ function kitCi(root: string): string {
     .join("\n");
 }
 
+// v3: the tests are read from every package of the module (go test ./... runs them all), not only the
+// client package: v2 read mod.pkgDir alone, a layout assumption that missed stripe-go's per-operation
+// tests in example/generated_examples_test.go.
 export const ts2 = defineCriterion({
   id: "go-sdk/TS2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -142,7 +172,7 @@ export const ts2 = defineCriterion({
   async run(ctx) {
     const mod = goModule(ctx.subject)!;
     // Test and Example funcs both run under go test; either counts as a test that calls the operation.
-    const tests = testSources(mod.pkgDir).filter((file) => /^func (Test|Example)/m.test(file.text));
+    const tests = moduleTestSources(mod.dir).filter((file) => /^func (Test|Example)/m.test(file.text));
     const all = tests.map((file) => file.text).join("\n");
     const bindings = goBindings(ctx.subject);
     const covered = bindings.filter(({ binding }) => new RegExp(`\\.${binding.service}\\.${binding.method}\\(`).test(all));
@@ -161,7 +191,7 @@ export const ts2 = defineCriterion({
     })();
     const viaRunner = (/\bjust\s+[\w-]+|\bmake\s+[\w-]+/.test(ci) && /\bgo test\b|gotestsum/.test(runnerText)) || (/\bscript\/\w+/.test(ci) && /\bgo test\b|gotestsum/.test(scripts));
     const inCi = /\bgo test\b|gotestsum/.test(ci) || viaRunner;
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${covered.length} of ${bindings.length} operations are called by a Test or Example function; CI runs go test: ${inCi}` }];
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${covered.length} of ${bindings.length} operations are called by a Test or Example function (${tests.length} test files in the module); CI runs go test: ${inCi}` }];
     if (covered.length === 0) return ctx.fail("no generated test calls any operation", evidence);
     const problems: string[] = [];
     if (covered.length < bindings.length) problems.push(`${bindings.length - covered.length} operations have no test that calls them`);
@@ -176,6 +206,18 @@ export const ts2 = defineCriterion({
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(base, replaceInFiles(["go/*_test.go"], /\.(Customers|Orders|Health|Shipments)\.(\w+)\(/g, ".$1.Bench$2(", "rename every operation call in tests"));
+      },
+    },
+    {
+      id: "subpackage-tests-call-nothing",
+      describe: "a test package below the module root exists, and no test anywhere in the module calls an operation",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        return fx.mutate(
+          base,
+          replaceInFiles(["go/*_test.go"], /\.(Customers|Orders|Health|Shipments)\.(\w+)\(/g, ".$1.Bench$2(", "rename every operation call in the root tests"),
+          writeFile("go/example/example_test.go", "package example\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) { t.Log(\"calls no operation\") }\n", "a subpackage test that calls no operation"),
+        );
       },
     },
   ],
