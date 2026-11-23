@@ -69,9 +69,14 @@ export function exemplarControl(run: ControlInput, ceiling = INSTRUMENT_GAP_CEIL
     else if (verdict.open !== undefined) open.push(row);
     else if (verdict.stale !== undefined) stale.push(row);
     else if (verdict.settled === undefined) unruled.push(row);
+    // A row that is still in the rubric and still below pass cannot be "criterion-fixed" or "row-dropped":
+    // the ruling describes a state the run does not show, so it is stale until ruled again.
+    else if (verdict.ruling === "criterion-fixed" || verdict.ruling === "row-dropped") stale.push(row);
     else {
       ruled += 1;
-      if (verdict.ruling === "instrument-gap") instrumentGaps.push(row);
+      // An unknown row is one bench could not measure, whatever its ruling says: "exemplar-fails" on a
+      // row that was not measured is not evidence, so it counts against the ceiling as a gap.
+      if (verdict.ruling === "instrument-gap" || status === "unknown") instrumentGaps.push(row);
     }
   }
   const instrumentGapLimit = Math.floor(ceiling * applicable + 1e-9);
@@ -128,11 +133,19 @@ export function referenceEntries(runs: readonly ReferenceRun[], measured: Exempl
   });
 }
 
-/** Write (or update, per exemplar and area) bench/data/exemplars/reference.json from a control run. */
+/**
+ * Write (or update, per exemplar and area) bench/data/exemplars/reference.json from a control run. An
+ * exemplar this run asked for and could not load keeps its last score and the commit it was measured at,
+ * but its control becomes "fail" with the reason: a reference line never claims a control result the
+ * latest run of that exemplar did not see.
+ */
 export function writeReference(runs: readonly ReferenceRun[], measured: ExemplarReference["measured"], root?: string): ReferenceFile {
   const fresh = referenceEntries(runs, measured, root);
   const key = (entry: ExemplarReference) => `${entry.area}/${entry.exemplar}`;
-  const kept = (loadReference(root)?.exemplars ?? []).filter((entry) => !fresh.some((candidate) => key(candidate) === key(entry)));
+  const notRun = new Map(runs.filter((run) => !run.loaded || !run.score).map((run) => [`${run.area}/${run.exemplar}`, run.note]));
+  const kept = (loadReference(root)?.exemplars ?? [])
+    .filter((entry) => !fresh.some((candidate) => key(candidate) === key(entry)))
+    .map((entry) => (notRun.has(key(entry)) ? { ...entry, control: "fail" as const, reasons: [`not run: ${notRun.get(key(entry))}`] } : entry));
   const file: ReferenceFile = { schema: "bench.exemplar-reference/v1", instrumentGapCeiling: INSTRUMENT_GAP_CEILING, exemplars: [...kept, ...fresh].sort((a, b) => key(a).localeCompare(key(b))) };
   const path = dataPath(REFERENCE_PATH, root);
   mkdirSync(dirname(path), { recursive: true });

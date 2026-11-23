@@ -13,6 +13,7 @@ import { benchEnv, prFromBranch } from "./core/paths.js";
 import { recordRefusal } from "./core/record.js";
 import { formatLint, formatScorecard, formatSelftest } from "./core/report.js";
 import { ledgerShapes, runBench, type RunPlan, type RunResult, stickHashes } from "./core/runner.js";
+import { controlInputHashes } from "./core/reference.js";
 import { selftest } from "./core/selftest.js";
 import { loadTiers } from "./core/tiers.js";
 import { isArea, VERDICT_STATUSES, type Area, type CriterionId, type OwnerPr, type VerdictStatus } from "./core/types.js";
@@ -369,7 +370,7 @@ async function exemplarsCommand(argv: readonly string[]): Promise<number> {
   const runs = await runExemplars(env, { ids: values(argv, "--id"), tier, log: (line) => process.stderr.write(`${line}\n`) });
   if (has(argv, "--write")) {
     const hashes = stickHashes(env.repoRoot);
-    writeReference(runs, { commit: env.commit, dirty: env.dirty, at: new Date().toISOString(), tier, criteria: hashes.criteria, rubrics: hashes.rubrics }, env.repoRoot);
+    writeReference(runs, { commit: env.commit, dirty: env.dirty, at: new Date().toISOString(), tier, criteria: hashes.criteria, rubrics: hashes.rubrics, ...controlInputHashes(env.repoRoot) }, env.repoRoot);
   }
   process.stdout.write(has(argv, "--json") ? `${JSON.stringify(runs, null, 2)}\n` : formatExemplars(runs));
   // The control (calibrate/control.ts): every below-pass row ruled, instrument gaps within the ceiling.

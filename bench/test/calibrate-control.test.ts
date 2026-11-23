@@ -1,8 +1,11 @@
 // The exemplar control (founder decision, 2026-11-23): an exemplar does not have to score A. The
 // control passes when every row below pass has a current ruling and the rows ruled "instrument-gap"
 // are at most 10 percent of the exemplar's applicable rows. One test per way it must fail or pass.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { controlLine, exemplarControl, INSTRUMENT_GAP_CEILING, referenceEntries, type ReferenceRun } from "../calibrate/control.js";
+import { controlLine, exemplarControl, INSTRUMENT_GAP_CEILING, referenceEntries, writeReference, type ReferenceRun } from "../calibrate/control.js";
 import { controlPasses, formatExemplars, withRuling, type ExemplarRun } from "../calibrate/exemplars.js";
 import type { ExemplarSettlement, SettlementsFile } from "../calibrate/settle.js";
 import { referenceForArea, type ReferenceFile } from "../core/reference.js";
@@ -94,6 +97,23 @@ describe("exemplar control", () => {
     expect(runOf({ rows: 100, below: 40, gaps: 10, na: 9 }).control.ok).toBe(false);
   });
 
+  it("counts an unknown row as an instrument gap whatever its ruling says", () => {
+    // 10 applicable rows allow 1 gap; 2 unknown rows ruled exemplar-fails are still 2 gaps.
+    const perRow: Record<string, VerdictStatus> = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [row(index), index < 2 ? "unknown" : "pass"]));
+    const verdicts = [0, 1].map((index) => ({ criterion: row(index), status: "unknown" as const, settled: "exemplar-fails: src/x.ts:1", ruling: "exemplar-fails" as const }));
+    const control = exemplarControl({ exemplar: "some-sdk", area: "ts-sdk", loaded: true, note: "", verdicts, score: { applicable: 10, perRow } });
+    expect(control.instrumentGaps).toEqual([row(0), row(1)]);
+    expect(control.ok).toBe(false);
+  });
+
+  it("treats criterion-fixed and row-dropped on a row still below pass as stale", () => {
+    for (const ruling of ["criterion-fixed", "row-dropped"] as const) {
+      const run = runOf({ rows: 100, below: 40, gaps: 10, edit: (entries) => entries.map((entry) => (entry.row === row(30) ? { ...entry, ruling } : entry)) });
+      expect(run.control.stale).toEqual([row(30)]);
+      expect(run.control.ok).toBe(false);
+    }
+  });
+
   it("fails an exemplar that could not be run", () => {
     const run = { exemplar: "some-sdk", area: "ts-sdk" as const, loaded: false, note: "no bindings", verdicts: [] };
     const control = exemplarControl(run);
@@ -127,8 +147,32 @@ describe("the reference line", () => {
     const failing: ReferenceFile = { ...file, exemplars: [entry("openai-node", 0.667, "fail")] };
     const reference = referenceForArea("ts-sdk", failing, { criteria: "c2", rubrics: "r1" });
     expect(reference?.line).toContain("the control does not pass on it yet (2 open, 3 instrument gaps of 51 applicable rows), so read the score as provisional");
-    expect(reference?.line).toContain("measured before the last criteria or rubric change");
+    expect(reference?.line).toContain("measured before the last change of the criteria, rubrics, rulings or exemplar pins");
     expect(reference?.current).toBe(false);
+  });
+
+  it("is not current when the rulings or the exemplar pins changed since it was measured", () => {
+    const pinned: ReferenceFile = { ...file, exemplars: file.exemplars.map((item) => ({ ...item, measured: { ...measured, settlements: "s1", exemplarsLock: "l1" } })) };
+    expect(referenceForArea("ts-sdk", pinned, { criteria: "c1", rubrics: "r1", settlements: "s1", exemplarsLock: "l1" })?.current).toBe(true);
+    const ruled = referenceForArea("ts-sdk", pinned, { criteria: "c1", rubrics: "r1", settlements: "s2", exemplarsLock: "l1" });
+    expect(ruled?.current).toBe(false);
+    expect(ruled?.line).toContain("the control passed on it when measured, so read the score as provisional");
+    expect(referenceForArea("ts-sdk", pinned, { criteria: "c1", rubrics: "r1", settlements: "s1", exemplarsLock: "l2" })?.current).toBe(false);
+  });
+
+  it("an exemplar that did not load keeps its score but not its control pass", () => {
+    const root = mkdtempSync(join(tmpdir(), "bench-reference-"));
+    try {
+      mkdirSync(join(root, "bench", "data", "exemplars"), { recursive: true });
+      writeFileSync(join(root, "bench", "data", "exemplars", "reference.json"), JSON.stringify({ ...file, exemplars: [entry("gh", 0.4388, "pass")].map((item) => ({ ...item, area: "cli" as const })) }));
+      const written = writeReference([{ exemplar: "gh", area: "cli", loaded: false, note: "host crashed", verdicts: [] }], { ...measured, commit: "later" }, root);
+      expect(written.exemplars).toHaveLength(1);
+      expect(written.exemplars[0]).toMatchObject({ exemplar: "gh", score: 0.4388, control: "fail", reasons: ["not run: host crashed"] });
+      expect(written.exemplars[0]!.measured.commit).toBe("8759f219");
+      expect(referenceForArea("cli", written)?.line).toContain("the control does not pass on it yet");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("an area with no exemplar has no reference line", () => {
