@@ -19,7 +19,7 @@ import { readSpecShape, EMBEDDED_SPEC_MAX_BYTES } from "../read/manifests/embedd
 import { NetRefused, type RuntimeContext } from "../runtime/index.js";
 import { classifyRepo, generatorProvenance, type Classification } from "./classify.js";
 import { discoverRepos, discoveryBudget, runLimits, type Candidate, type Discovery, type DiscoveryBudget } from "./discover.js";
-import { groupFamilies, orgTokensOf } from "./family.js";
+import { familyStem, groupFamilies, orgTokensOf } from "./family.js";
 import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
 import { resolveLogins } from "./input.js";
 import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
@@ -436,7 +436,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   // A snapshot recorded before the run entry kept its start replays at the snapshot's own time, as before.
   const scannedAt = recorded?.scannedAt ?? startedAt;
   const notRead = recorded ? new Map(recorded.notRead.map((row) => [row.skipped.repo, row])) : undefined;
-  const discovery = recorded?.discovery ?? (await discoverRepos(logins, github, budget, { now: ctx.now() }));
+  const discovery = recorded?.discovery ?? (await discoverRepos(logins, github, budget, { now: ctx.now(), orgTokens, companyName: (name) => familyStem(name, undefined, orgTokens) === "" }));
   const stop: StopState = recorded ? { ...(recorded.stoppedBy ? { stoppedBy: recorded.stoppedBy } : {}), ...(recorded.detail ? { detail: recorded.detail } : {}) } : discovery.stoppedBy ? { stoppedBy: discovery.stoppedBy, detail: discovery.detail ?? "" } : {};
   const skipped: Skipped[] = [...discovery.skipped];
   /** Candidates this run did not read to the end, with the row it wrote: what a replay must leave out the same way. */
