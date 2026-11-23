@@ -97,6 +97,18 @@ describe("org packages", () => {
     expect(pick.unresolved.map((hit) => hit.path).sort()).toEqual(["lib-dynamic/build.gradle", "src/Acme.Core/Acme.Core.csproj", "src/Acme.Sdk/Acme.Sdk.csproj"]);
   });
 
+  it("reads a setup.py that names the package through a module constant (Shopify/shopify_python_api)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-setup-py-"));
+    try {
+      writeFileSync(join(dir, "setup.py"), 'from setuptools import setup\n\nNAME = "AcmeAPI"\nVERSION = "12.7.0"\n\nsetup(\n    name=NAME,\n    version=VERSION,\n)\n');
+      const [hit] = await manifestsIn(localRepoView(dir, repo("acme-python-api")));
+      expect(hit).toMatchObject({ path: "setup.py", system: "pypi", name: "AcmeAPI" });
+      expect(hit!.unresolved).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("reads pyproject, setup.cfg, go.mod with a major suffix, a pom with a parent, composer.json and a gemspec statically", async () => {
     const hits = await manifestsIn(view("polyglot"));
     const byPath = Object.fromEntries(hits.map((hit) => [hit.path, hit]));

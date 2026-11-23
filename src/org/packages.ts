@@ -206,7 +206,12 @@ function fromSetupCfg(path: string, text: string): ManifestHit | undefined {
 
 function fromSetupPy(path: string, text: string): ManifestHit | undefined {
   if (!/\bsetup\s*\(/.test(text)) return undefined;
-  const name = /\bname\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1];
+  // name="ShopifyAPI", or name=NAME with a module-level NAME = "ShopifyAPI" (Shopify/shopify_python_api).
+  const constant = (pattern: RegExp): string | undefined => {
+    const identifier = pattern.exec(text)?.[1];
+    return identifier ? new RegExp(`^${identifier}\\s*=\\s*['"]([^'"]+)['"]`, "m").exec(text)?.[1] : undefined;
+  };
+  const name = /\bname\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1] ?? constant(/\bname\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,)\n]/);
   const version = /\bversion\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1];
   const scripts = consoleScripts(/console_scripts['"]?\s*[:=]\s*\[([^\]]*)\]/.exec(text)?.[1]);
   const requires = /install_requires\s*=\s*\[([^\]]*)\]/.exec(text)?.[1] ?? "";
