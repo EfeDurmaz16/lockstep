@@ -172,6 +172,14 @@ describe("org classify: a monorepo whose root manifest the registries do not lis
   });
 });
 
+describe("org classify: a Gradle or Maven build of modules", () => {
+  it("keeps the primary module's package on the root surface: a parent POM makes one SDK, not a monorepo", async () => {
+    const result = await classify("classify/maven-aggregator", listing("acme-sdk-java", { language: "Java", description: "Acme SDK for Java" }), { score: 7, primary: { system: "maven", name: "com.acme:acme-core-sdk" } });
+    expect(result.kind).toBe("sdk");
+    expect(result.parts.map((part) => part.dir)).toEqual(["android"]);
+  });
+});
+
 describe("org classify: a monorepo the listing names no surface", () => {
   it("stays other, with the parts whose own name or folder says client, and none under a test folder (netlify/build)", async () => {
     const result = await classify("classify/tooling-monorepo", listing("build", { language: "TypeScript", description: "Runs the build command and bundles functions" }), { score: 3 });

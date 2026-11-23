@@ -322,7 +322,10 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it. A
   // root manifest the registries do not list is the workspace's (livekit/python-sdks), not a package.
   const rootPublished = rootHits.some((root) => !extra.registry || extra.registry.some((fact) => fact.status === "published" && fact.ref.system === root.system && fact.ref.name.toLowerCase() === root.name!.toLowerCase()));
-  const monorepo = !rootPublished && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
+  // A root Gradle or Maven build file that names no artifact (an aggregator: dropbox-sdk-java's build.gradle) makes the
+  // repository one SDK built from modules, not a monorepo of packages. A package.json with no name is a workspace root.
+  const rootAggregator = hits.some((hit) => !hit.path.includes("/") && hit.system === "maven" && (!hit.name || hit.unresolved !== undefined || hit.private === true));
+  const monorepo = !rootPublished && !rootAggregator && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
   const partsOf = (only: "all" | "named-as-surface"): void => {
     for (const hit of named.filter((candidate) => candidate.path.includes("/"))) {
       const dir = parentDir(hit.path);
