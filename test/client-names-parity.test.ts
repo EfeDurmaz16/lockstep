@@ -202,6 +202,8 @@ const corpus = Object.entries(INDEX.specs).filter(([, entry]) => entry.corpus &&
 
 for (const variant of VARIANTS) {
   const seen = new Set<string>();
+  /** Corpus specs this run checked: an accepted difference is expected only on a spec that ran. */
+  const ran = new Set<string>();
   const unexplained = (diffs: readonly string[]): string[] => diffs.filter((diff) => !(diff.slice(0, diff.indexOf(":")) in variant.accepted));
 
   describe(`name parity with today's emitters (M1.4), ${variant.name}`, () => {
@@ -215,6 +217,7 @@ for (const variant of VARIANTS) {
   describe.runIf(process.env.LOCKSTEP_CORPUS_SPECS)(`name parity on the smoke corpus (M1.4), ${variant.name}`, () => {
     const paths = corpusSpecs(`client-names-parity (${variant.name})`);
     it.each(corpus.filter(([id]) => paths[id]).map(([id]) => [id, paths[id]!] as const))("%s", (id, path) => {
+      ran.add(id);
       const { diffs } = check(id, path, variant.graphOf);
       for (const diff of diffs) seen.add(diff.slice(0, diff.indexOf(":")));
       expect(unexplained(diffs)).toEqual([]);
@@ -224,7 +227,7 @@ for (const variant of VARIANTS) {
   describe(`the accepted differences, ${variant.name}`, () => {
     it("every accepted difference still occurs, so the list stays short and true", () => {
       const corpusIds = new Set(corpus.map(([id]) => id));
-      const checked = Object.keys(variant.accepted).filter((entry) => process.env.LOCKSTEP_CORPUS_SPECS || !corpusIds.has(entry.split(" ")[0]!));
+      const checked = Object.keys(variant.accepted).filter((entry) => !corpusIds.has(entry.split(" ")[0]!) || ran.has(entry.split(" ")[0]!));
       expect(checked.filter((entry) => !seen.has(entry))).toEqual([]);
     });
   });

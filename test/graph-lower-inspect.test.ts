@@ -85,15 +85,36 @@ describe("inspect model block", () => {
 // After the flip inspect reads the graph and its legacy view (with the loss pass), and the text is the text
 // the v1 parser gave, byte for byte: the operation table, the omitted list and the reduced-fidelity block.
 describe("inspect text after the flip", () => {
-  const v1Text = (file: string): string => formatInspect(parseV1(file, readFileSync(file, "utf8")));
+  // v1 read a percent-escaped $ref as unresolved. The loader decodes it (RFC 6901 section 6), so v1 is given
+  // the document the loader reads when the text holds such a ref (DigitalOcean's bundled spec).
+  const v1Input = (file: string, text: string): string => (/\$ref["']?\s*:\s*["']?#[^"'\s]*%[0-9A-Fa-f]{2}/.test(text) ? JSON.stringify(loadApi(file, { text }).root) : text);
+  const v1Text = (file: string): string => {
+    const text = readFileSync(file, "utf8");
+    return formatInspect(parseV1(file, v1Input(file, text)));
+  };
   for (const file of [HARBOR, "examples/widget/openapi.yaml"]) {
     it(`${file}: the text v1 printed`, async () => {
       expect(await inspect([file])).toBe(v1Text(file));
     });
   }
 
-  /** Lines that differ on purpose, per corpus id: pagerduty's ref'd responses are typed now (response-ref-now-typed), so six singletons read as get, not list. */
-  const EXPECTED_LINES: Record<string, number> = { pagerduty: 6 };
+  /**
+   * Lines that differ on purpose, per corpus id: a ref'd response is typed now (response-ref-now-typed), so a
+   * list-shaped GET that answers one object reads as get, not list (pagerduty from the smoke set; the others
+   * are pinned corpus specs).
+   */
+  const EXPECTED_LINES: Record<string, number> = {
+    pagerduty: 6,
+    "s53-guru-launchdarkly.com": 1,
+    "s53-guru-frankiefinancial.io": 3,
+    "s53-guru-spotify.com_sonallux": 2,
+    cloudflare: 4,
+    // v1 never followed a parameter $ref into paths (#/paths/~1v2~1account~1keys/get/parameters/0); the graph
+    // does, so 38 lists read their page parameter and page by number, and 8 typed singletons read as get.
+    "s53-digitalocean-bundled": 46,
+  };
+  /** A changed line is a list read as get, or (where the spec's page parameters are refs into paths) a list that now pages. */
+  const PAGED_BY_PATH_REF = new Set(["s53-digitalocean-bundled"]);
   const specs = Object.entries(corpusSpecs("graph-lower-inspect"));
   for (const [id, file] of specs) {
     it(`${id}: the text v1 printed, but for listed lines`, async () => {
@@ -102,7 +123,10 @@ describe("inspect text after the flip", () => {
       expect(ours.length).toBe(theirs.length);
       const changed = ours.filter((line, index) => line !== theirs[index]);
       expect(changed.length).toBe(EXPECTED_LINES[id] ?? 0);
-      for (const line of changed) expect(line).toMatch(/^\| [^|]+ \| [^|]+ \| get \| GET \|/);
+      for (const line of changed) {
+        if (PAGED_BY_PATH_REF.has(id) && / \| list \| GET \| .* \| page:page \|$/.test(line)) continue;
+        expect(line).toMatch(/^\| [^|]+ \| [^|]+ \| get \| GET \|/);
+      }
     }, 120_000);
   }
 });
