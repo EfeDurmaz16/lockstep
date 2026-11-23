@@ -1308,3 +1308,34 @@ Until then no new reader of the scan's rows is added.
 
 What would flip it: a release in which the README fidelity section must agree with the ledger before PR 9; then
 the scan's rows are reworded once into ledger rows here.
+
+## MCP tool schemas share one `$defs` table, and the server's validator follows refs (2026-11-23)
+
+Design-pr3 decision 5 let PR 3 make the MCP schema writer emit `$defs` instead of expanding every ref, so
+that `generate` on Stripe fits in memory. Per-tool `$defs` were not enough: each tool carried its whole
+closure, Stripe's output schemas were still 147 MB and DocuSign's expanded inputs 70 MB, and generate ran
+out of memory writing `mcp-server.ts`. So the generated module now holds each object and union component
+once per mode (`SCHEMA_DEFS`, strict for inputs, relaxed for outputs), the rows refer to it with
+`#/$defs/<key>`, and the server gives every tool schema the entries it reaches when it loads, so a client
+still receives whole JSON Schema 2020-12. The server's argument validator follows those local refs, and a
+describe result cut to the budget writes them out. A body and its parameters keep their own fields at the
+top, and a scalar component (an enum) stays where it is used. DocuSign's `mcp-server.ts` is 2.2 MB, Stripe's
+4.2 MB.
+
+This is wider than the narrow edit decision 5 named: it touches `generateMcpServer` and the runtime in
+`src/mcp-server-runtime.ts`, both PR 7's. The classic `mcp.ts` module (`jsonSchemaOf`) is unchanged.
+
+What would flip it: an MCP client that cannot read `$defs`; then the tables are expanded for that client at
+`tools/list` time, never in the generated file.
+
+## A percent-escaped local `$ref` is decoded by the loader (2026-11-23)
+
+RFC 6901 section 6 says a JSON pointer in a URI fragment is percent-encoded. No reader here decoded one,
+so DigitalOcean's bundled spec (`#/paths/~1v2~1uptime~1checks~1%7Bcheck_id%7D/...`) read 613 refs as
+unresolved and lost request bodies and parameter names. `loadApi` now rewrites a local ref to its decoded
+pointer when that one resolves and the written one does not. A pointer that already resolves is left alone,
+so a key that holds a `%` keeps working. Every reader of the loaded document (the graph, the raw-spec
+oracle, the loss scan) sees the same refs.
+
+What would flip it: a spec that names a key with a literal `%xx` and also has another key equal to its
+decoded form; the written pointer wins there already.
