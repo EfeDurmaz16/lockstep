@@ -51,7 +51,7 @@ const CLI_DESCRIPTION = /\b(cli|command[- ]line( interface| tool)?)\b/i;
 /** Name words of a repository that shows how to use something, or documents it, rather than being it. */
 /** Folder words of test code: a package under integration-test/ is a test of the SDK, not a part of it. */
 const TEST_TOKENS: ReadonlySet<string> = new Set(["test", "tests", "testing", "integration", "e2e", "fixtures", "benchmarks"]);
-const EXAMPLE_TOKENS: ReadonlySet<string> = new Set(["example", "examples", "sample", "samples", "demo", "demos", "starter", "template", "templates", "boilerplate", "tutorial", "workshop", "quickstart", "training", "docs"]);
+const EXAMPLE_TOKENS: ReadonlySet<string> = new Set(["example", "examples", "sample", "samples", "demo", "demos", "starter", "template", "templates", "boilerplate", "tutorial", "tutorials", "workshop", "quickstart", "training", "docs", "cookbook", "cookbooks", "recipes", "playground", "course", "courses"]);
 const MCP_CONFIG_FILES = /(^|\/)(\.mcp\.json|gemini-extension\.json|server\.json|mcp\.json|smithery\.yaml)$/;
 const SPEC_EXT = /\.(ya?ml|json|graphql|gql)$/i;
 const DOCS_ROOT_FILES = /^(docs\.json|mint\.json|docusaurus\.config\.(js|ts|mjs|cjs)|mkdocs\.ya?ml|fern\/docs\.yml)$/;
@@ -182,14 +182,20 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const primarySystem = extra.primary?.system ?? [...named].sort((a, b) => a.path.split("/").length - b.path.split("/").length)[0]?.system;
   const language = languageFor(primarySystem, listing, entries);
 
+  // A repository whose name says it shows, teaches or documents something ("android_sdk_demo_apps", "groq-api-cookbook",
+  // "mcp-course", "checkout-mobile-docs") gets no listing rule: it is not the SDK, CLI or MCP server. A generator marker
+  // still makes a repository an SDK.
+  const nameWords = nameTokens(listing.name);
+  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token));
+
   // mcp
   let kind: RepoKind | undefined;
   const mcpHit = hits.find((hit) => hit.dependencies.some((dependency) => isMcpDependency(dependency.name)));
-  if (mcpHit && (!mcpHit.path.includes("/") || repoTokens.has("mcp"))) {
+  if (!showsHow && mcpHit && (!mcpHit.path.includes("/") || repoTokens.has("mcp"))) {
     const dependency = mcpHit.dependencies.find((entry) => isMcpDependency(entry.name))!;
     kind = "mcp";
     because.push({ rule: "kind:mcp-dependency", file: mcpHit.path, text: `${dependency.name} ${dependency.range}`.trim() });
-  } else if (repoTokens.has("mcp")) {
+  } else if (!showsHow && repoTokens.has("mcp")) {
     const entry = entries.find((candidate) => candidate.type === "blob" && SERVER_ENTRY.test(candidate.path));
     const bin = hits.find((hit) => hit.bin?.length);
     const config = await mcpConfigFile(view, entries);
@@ -223,10 +229,6 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const clientDescription = SDK_CLIENT_DESCRIPTION.test(listing.description);
   const sources = entries.filter((entry) => entry.type === "blob" && SOURCE_EXT.test(entry.path)).length;
   const signal = (): string => (roleWord ? `listing score ${score}` : libraryName ? `listing score ${score}; the name is the company's and a language` : `listing score ${score}; homepage ${listing.homepage}`);
-  // A repository whose name says it shows or documents an SDK ("android_sdk_demo_apps", "checkout-mobile-docs") is not
-  // one, whatever its listing says; a generator marker still makes it one.
-  const nameWords = nameTokens(listing.name);
-  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token));
   if (generator.confidence === "certain") sdkEvidence.push({ rule: "kind:sdk-generator-marker", file: generator.markers[0]?.path ?? "", text: generator.generator });
   else if (!showsHow && named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
   else if (!showsHow && !named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
@@ -334,7 +336,8 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
       if (hit.system === "go" && /^v\d+$/.test(dir)) continue;
       const words = new Set([...nameTokens(hit.name!), ...nameTokens(dir.split("/").pop() ?? "")]);
       const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && words.has("cli") ? "cli" : "sdk";
-      if (only === "named-as-surface" && dir.split("/").some((segment) => nameTokens(segment).some((token) => EXAMPLE_TOKENS.has(token) || TEST_TOKENS.has(token)))) continue;
+      // A package under an example, tutorial or test folder shows or tests the surface; it is not a part of it.
+      if (dir.split("/").some((segment) => nameTokens(segment).some((token) => EXAMPLE_TOKENS.has(token) || TEST_TOKENS.has(token)))) continue;
       if (only === "named-as-surface" && partKind === "sdk" && !["sdk", "sdks", "client", "clients"].some((word) => words.has(word))) continue;
       if (only === "named-as-surface" && partKind === "cli" && hit.private) continue;
       parts.push({ kind: partKind, language: languageFor(hit.system, listing, entries), dir, because: [{ rule: `part:${partKind}`, file: hit.path, text: `${hit.system}:${hit.name}` }] });
