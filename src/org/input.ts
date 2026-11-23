@@ -11,6 +11,7 @@
 import type { RuntimeContext } from "../runtime/index.js";
 import { createGitHubReader, type GitHubReader } from "./github.js";
 import { createRegistryClient, githubRepoOf, type RegistryClient } from "./registry.js";
+import { repoCanonical } from "./repo-view.js";
 import { memoryFactStore, type FactStore } from "./store.js";
 import { PACKAGE_SYSTEMS, type OrgInput, type PackageSystem } from "./types.js";
 
@@ -27,6 +28,11 @@ export interface ResolveDeps {
   /** Test seam: the origin a domain's pages are read from. Default https://<domain>. Never reachable from argv or env. */
   siteUrl?: (domain: string) => string;
 }
+
+/** An organization with this many public repositories or fewer holds almost nothing of the company's. */
+const NEAR_EMPTY_REPOS = 2;
+/** The registries whose package names are plain words, asked for a package named like a near-empty organization. */
+const NAMESAKE_SYSTEMS: readonly PackageSystem[] = ["npm", "pypi", "rubygems", "nuget"];
 
 const FORMS = "an org name (stripe), a domain (brevo.com), a package (npm:postmark, pypi:dwollav2, maven:com.brevo:brevo) or a docs URL (https://api.jotform.com/docs)";
 const LOGIN_RE = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
@@ -222,6 +228,33 @@ export async function resolveLogins(input: OrgInput, ctx: RuntimeContext, also: 
     return [];
   };
 
+  /**
+   * An organization with almost nothing in it (GitHub's "postmark" holds one repository) leaves the company's code under
+   * another login. The packages named exactly like the organization on npm, PyPI, RubyGems and NuGet are asked for their
+   * source repository; a login that two or more of them lead to (after GitHub's redirect of a moved repository) is
+   * taken. One registry alone is not enough: a package name is free to take, and npm's "gitlab" is a community client.
+   */
+  const ownersOfNamesakePackages = async (name: string): Promise<LoginResolution["via"]> => {
+    const owners = new Map<string, Array<{ system: PackageSystem; repo: string }>>();
+    for (const system of NAMESAKE_SYSTEMS) {
+      const ref = { system, name };
+      const fact = await registry.lookupPackage(ref);
+      if (fact.status !== "published") continue;
+      let stated = githubRepoOf(fact.sourceRepo?.url);
+      if (!stated && fact.defaultVersion) {
+        const version = await registry.lookupVersion(ref, fact.defaultVersion);
+        stated = githubRepoOf(version?.sourceRepo?.url);
+      }
+      if (!stated) continue;
+      const repo = await repoCanonical(stated, ctx, store);
+      if (!repo || repo.owner === name.toLowerCase()) continue;
+      owners.set(repo.owner, [...(owners.get(repo.owner) ?? []), { system, repo: `${repo.owner}/${repo.name}` }]);
+    }
+    return [...owners.entries()]
+      .filter(([, rows]) => rows.length >= 2)
+      .map(([login, rows]) => ({ login, how: `github.com/${name} holds almost nothing, and the packages named ${name} on ${rows.map((row) => `${row.system} (${row.repo})`).join(" and ")} lead to github.com/${login}`, url: `${githubWeb}/${login}` }));
+  };
+
   let via: LoginResolution["via"] = [];
   let docsUrl: string | undefined;
   let refused: string | undefined;
@@ -238,6 +271,11 @@ export async function resolveLogins(input: OrgInput, ctx: RuntimeContext, also: 
           for (const other of page ? githubLinksIn(page.text).values() : []) {
             if (other.login.toLowerCase() === input.login.toLowerCase() || other.repos.size < 2) continue;
             via.push({ login: other.login, how: `${blogHost}, the site the profile names, links ${other.repos.size} repositories of github.com/${other.login}`, url: `${githubWeb}/${other.login}` });
+          }
+        }
+        if (profile.type === "Organization" && profile.publicRepos !== undefined && profile.publicRepos <= NEAR_EMPTY_REPOS) {
+          for (const found of await ownersOfNamesakePackages(input.login)) {
+            if (!via.some((entry) => entry.login.toLowerCase() === found.login)) via.push(found);
           }
         }
         break;

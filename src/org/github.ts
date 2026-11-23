@@ -32,6 +32,8 @@ export interface GitHubProfile {
   blog?: string;
   name?: string;
   type: "Organization" | "User";
+  /** public_repos of the account, when GitHub states it. */
+  publicRepos?: number;
 }
 
 export interface CompareResult {
@@ -273,7 +275,8 @@ export function createGitHubReader(ctx: RuntimeContext, store: FactStore, option
       const body = recordOf(answer.body);
       const blog = restText(body.blog);
       const name = restText(body.name);
-      return { type: body.type === "Organization" ? "Organization" : "User", ...(blog ? { blog } : {}), ...(name ? { name } : {}) };
+      const publicRepos = typeof body.public_repos === "number" ? body.public_repos : undefined;
+      return { type: body.type === "Organization" ? "Organization" : "User", ...(blog ? { blog } : {}), ...(name ? { name } : {}), ...(publicRepos !== undefined ? { publicRepos } : {}) };
     },
     limits() {
       return { calls, ...(remaining !== undefined ? { remaining } : {}), ...(resetAt !== undefined ? { resetAt } : {}) };

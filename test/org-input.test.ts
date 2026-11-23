@@ -135,3 +135,75 @@ describe("org input: resolving logins against loopback fixtures", () => {
     expect((await resolveLogins({ kind: "org", login: "nosuchorg" }, ctx, ["acme"], deps())).logins).toEqual(["acme"]);
   });
 });
+
+describe("org input: a near-empty organization and the packages named like it", () => {
+  let github: RecordingServer;
+  let registry: RecordingServer;
+  let web: RecordingServer;
+  let ctx: RuntimeContext;
+
+  const org = (login: string, publicRepos: number) => ({ match: { path: `/users/${login}` }, respond: [{ status: 200, body: { json: { login, type: "Organization", blog: "", public_repos: publicRepos } } }] });
+  /** A deps.dev package and its default version, whose SOURCE_REPO is `repo`. */
+  const depsDev = (system: string, name: string, version: string, repo: string) => [
+    { match: { path: `/v3/systems/${system}/packages/${name}/versions/${version}` }, respond: [{ status: 200, body: { json: { versionKey: { system: system.toUpperCase(), name, version }, publishedAt: "2026-10-01T00:00:00Z", isDefault: true, links: [{ label: "SOURCE_REPO", url: repo }] } } }] },
+    { match: { path: `/v3/systems/${system}/packages/${name}` }, respond: [{ status: 200, body: { json: { packageKey: { system: system.toUpperCase(), name }, versions: [{ versionKey: { system: system.toUpperCase(), name, version }, publishedAt: "2026-10-01T00:00:00Z", isDefault: true }] } } }] },
+  ];
+
+  beforeAll(async () => {
+    github = await serve({ steps: [org("postmark", 1), org("gitlab", 2), org("busyorg", 40)], fallback: { status: 404, body: { json: { message: "Not Found" } } } });
+    registry = await serve({
+      steps: [
+        // postmark: npm names acmecorp; NuGet names the old owner, whose repository GitHub moved to acmecorp.
+        ...depsDev("npm", "postmark", "5.1.1", "git+https://github.com/acmecorp/postmark.js.git"),
+        ...depsDev("nuget", "postmark", "5.4.1", "https://github.com/oldname/postmark-dotnet.git"),
+        // gitlab: two registries, two different community owners.
+        ...depsDev("npm", "gitlab", "14.2.2", "git+https://github.com/someone/node-gitlab.git"),
+        ...depsDev("rubygems", "gitlab", "6.1.0", "https://github.com/another/gitlab"),
+        ...depsDev("npm", "busyorg", "1.0.0", "https://github.com/elsewhere/busyorg-js"),
+        ...depsDev("pypi", "busyorg", "1.0.0", "https://github.com/elsewhere/busyorg-py"),
+      ],
+      fallback: { status: 404, body: { json: { error: "not found" } } },
+    });
+    web = await serve({
+      steps: [
+        { match: { method: "HEAD", path: "/oldname/postmark-dotnet" }, respond: [{ status: 301, headers: { location: "/acmecorp/postmark-dotnet" }, body: { text: "" } }] },
+        { match: { method: "HEAD", path: "/acmecorp/postmark-dotnet" }, respond: [{ status: 200, body: { text: "" } }] },
+        { match: { method: "HEAD", path: "/acmecorp/postmark.js" }, respond: [{ status: 200, body: { text: "" } }] },
+        { match: { method: "HEAD", path: "/someone/node-gitlab" }, respond: [{ status: 200, body: { text: "" } }] },
+        { match: { method: "HEAD", path: "/another/gitlab" }, respond: [{ status: 200, body: { text: "" } }] },
+      ],
+      fallback: { status: 404, body: { text: "Not Found" } },
+    });
+    ctx = loopbackContext({ githubApi: github.url, githubWeb: web.url, ...registryEndpoints(registry.url) }, { now: () => NOW });
+  });
+
+  afterAll(async () => {
+    for (const server of [github, registry, web]) await server?.close();
+    rmSync(ctx.workspace.root, { recursive: true, force: true });
+  });
+
+  const deps = (): ResolveDeps => {
+    const store = memoryFactStore(() => NOW);
+    return { store, github: createGitHubReader(ctx, store), registry: createRegistryClient(ctx, store) };
+  };
+
+  it("takes the login two registries lead to, after GitHub's redirect of a moved repository", async () => {
+    const found = await resolveLogins({ kind: "org", login: "postmark" }, ctx, [], deps());
+    expect(found.logins).toEqual(["postmark", "acmecorp"]);
+    expect(found.via[1]).toEqual({
+      login: "acmecorp",
+      how: "github.com/postmark holds almost nothing, and the packages named postmark on npm (acmecorp/postmark.js) and nuget (acmecorp/postmark-dotnet) lead to github.com/acmecorp",
+      url: `${web.url}/acmecorp`,
+    });
+  });
+
+  it("takes no login when the registries lead to different owners", async () => {
+    expect((await resolveLogins({ kind: "org", login: "gitlab" }, ctx, [], deps())).logins).toEqual(["gitlab"]);
+  });
+
+  it("does not ask the registries for an organization that holds repositories", async () => {
+    const before = registry.exchanges().length;
+    expect((await resolveLogins({ kind: "org", login: "busyorg" }, ctx, [], deps())).logins).toEqual(["busyorg"]);
+    expect(registry.exchanges().length).toBe(before);
+  });
+});

@@ -372,17 +372,37 @@ export async function repoCommitsSince(repo: RepoRef, base: string, ctx: Runtime
  * failure is kept only for a replay.
  */
 export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore, keyUrl = url): Promise<number> {
+  return (await publicPage(url, ctx, store, keyUrl)).status;
+}
+
+/** publicPageStatus with the address the same-origin redirects ended at, when there were any. */
+async function publicPage(url: string, ctx: RuntimeContext, store: FactStore, keyUrl: string): Promise<{ status: number; finalUrl?: string }> {
   const key: StoreKey = { kind: "http", url: `HEAD ${keyUrl}` };
-  const known = store.get<{ status: number }>(key);
-  if (known && (known.fresh || store.offline)) return known.value.status;
+  const known = store.get<{ status: number; finalUrl?: string }>(key);
+  if (known && (known.fresh || store.offline)) return known.value;
   try {
     const result = await ctx.http(url, { method: "HEAD", policy: { redirects: "same-origin" } });
-    store.put(key, { status: result.status });
-    return result.status;
+    const value = { status: result.status, ...(result.url !== url ? { finalUrl: result.url } : {}) };
+    store.put(key, value);
+    return value;
   } catch {
     store.putFailure(key, { status: 0 });
-    return 0;
+    return { status: 0 };
   }
+}
+
+/**
+ * The repository a github.com address leads to today: a renamed or moved repository (wildbit/postmark-dotnet) redirects
+ * to its new owner (ActiveCampaign/postmark-dotnet). The same page read as repoPageStatus; undefined when the page does
+ * not answer 200.
+ */
+export async function repoCanonical(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<{ owner: string; name: string } | undefined> {
+  const web = ctx.endpoints.githubWeb.replace(/\/+$/, "");
+  const page = await publicPage(`${web}/${repo.owner}/${repo.name}`, ctx, store, `https://github.com/${repo.owner}/${repo.name}`);
+  if (page.status !== 200) return undefined;
+  if (!page.finalUrl) return { owner: repo.owner, name: repo.name };
+  const [owner, name] = new URL(page.finalUrl).pathname.split("/").filter(Boolean);
+  return owner && name ? { owner: owner.toLowerCase(), name: name.toLowerCase() } : { owner: repo.owner, name: repo.name };
 }
 
 /**
