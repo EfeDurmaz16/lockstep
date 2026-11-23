@@ -144,7 +144,8 @@ describe("lockstep org", () => {
       ["acme/acme-python", "sdk", "python", "acme", "vendor-generated"],
     ]);
     expect(family!.surfaces[0]!.release).toMatchObject({ state: "unreleased-code-changes", tag: "v1.0.0", codeCommitsSince: 1 });
-    expect(family!.surfaces[0]!.readmeApiOrigins).toEqual(["https://api.acme.test"]);
+    // The API origins a README names feed only the probe: a run without --probe does not read them.
+    expect(family!.surfaces[0]!.readmeApiOrigins).toBeUndefined();
     const shown = report.facts.filter((fact) => fact.shown).map((fact) => fact.kind);
     expect(shown).toEqual(["generator-input-lag", "release-lag"]);
     expect(report.facts.find((fact) => fact.kind === "manifest-endpoint-gap")).toMatchObject({ shown: false });
@@ -191,6 +192,7 @@ describe("lockstep org", () => {
     expect(sent.every((exchange) => exchange.request.method === "GET")).toBe(true);
     const report = JSON.parse(run.out) as OrgFactsReport;
     expect(report.probe).toMatchObject({ baseUrl: target.url, baseUrlFrom: "--api-base-url" });
+    expect(report.inventory.apis[0]!.surfaces[0]!.readmeApiOrigins).toEqual(["https://api.acme.test"]);
     const live = report.facts.find((fact) => fact.kind === "endpoint-deprecated-live");
     // The test target is plain http on loopback, so its link is not an https link a reader can open: the fact stays
     // in the JSON, held back. Against a real API (https only) the same fact is shown (test/org-report.test.ts).

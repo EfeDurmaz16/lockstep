@@ -212,6 +212,8 @@ export async function runOrg(argv: readonly string[], runtime: RuntimeContext, i
       ...(flags.maxRepos || seams.budget ? { budget: { ...seams.budget, ...(flags.maxRepos ? { maxCandidates: flags.maxRepos } : {}) } } : {}),
       ...(seams.concurrency ? { concurrency: seams.concurrency } : {}),
       ...(seams.siteUrl ? { siteUrl: seams.siteUrl } : {}),
+      // The inventory reads what only the probe uses (the API origins READMEs name) when the probe runs.
+      ...(flags.probe ? { probe: {} } : {}),
     });
   } catch (error) {
     if (error instanceof store.OfflineMiss) {

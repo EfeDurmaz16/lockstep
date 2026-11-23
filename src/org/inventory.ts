@@ -251,7 +251,7 @@ function partProvenance(cls: Classification, repo: GeneratorFingerprint, part: G
 }
 
 /** One candidate repository, read through its RepoView. */
-async function readCandidate(candidate: Candidate, logins: readonly string[], orgTokens: readonly string[], deps: { ctx: RuntimeContext; store: FactStore; github: GitHubReader; registry: RegistryClient; meter: RunMeter }): Promise<Read> {
+async function readCandidate(candidate: Candidate, logins: readonly string[], orgTokens: readonly string[], deps: { ctx: RuntimeContext; store: FactStore; github: GitHubReader; registry: RegistryClient; meter: RunMeter; probe: boolean }): Promise<Read> {
   const { ctx, store, github, registry, meter } = deps;
   const listing = candidate.listing;
   const id = `${listing.owner}/${listing.name}`;
@@ -306,8 +306,11 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     if (ownFailures.length) surface.manifestFailures = ownFailures.map((row) => ({ kind: row.kind, path: row.path, error: row.error }));
     const managed = releaseToolOf(entries, shape.dir);
     if (managed) surface.releaseManagedBy = managed;
-    const origins = await readmeOrigins(view, shape.dir);
-    if (origins.length) surface.readmeApiOrigins = origins;
+    // The API origins a README names feed only the probe's base URL: without --probe they are not read.
+    if (deps.probe) {
+      const origins = await readmeOrigins(view, shape.dir);
+      if (origins.length) surface.readmeApiOrigins = origins;
+    }
     if (surface.package && fact) {
       surface.release = await releaseState(surface, fact, ctx, store, meter, new Set(pick.primary.map((entry) => `${entry.ref.system}:${entry.ref.name}`)).size);
       const pointers = await packagePointers(surface, fact, registry, ctx, store, meter);
@@ -451,7 +454,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
   const hits = new Map<string, ManifestHit[]>();
   const queue = [...discovery.candidates];
   let networkErrors = 0;
-  const deps = { ctx, store, github, registry, meter };
+  const deps = { ctx, store, github, registry, meter, probe: options.probe !== undefined };
   const worker = async (): Promise<void> => {
     for (let candidate = queue.shift(); candidate; candidate = queue.shift()) {
       const id = `${candidate.listing.owner}/${candidate.listing.name}`;
