@@ -247,3 +247,26 @@ export function factStoreFromSnapshot(snapshot: unknown, now: () => Date): FactS
   const entries = ((snapshot as FactSnapshot).entries as unknown[]).filter(isStoreEntry);
   return storeOver({ dir: "", offline: true, now, seed: entries });
 }
+
+/**
+ * The store read-through rule, in one place: a stored value is used when it is fresh, or always offline (where a
+ * miss throws OfflineMiss); else `fetch` runs and its value is stored. When `failure` is given, an error of `fetch`
+ * becomes that value, kept as a failure entry (a live run asks again, a replay reads it back); without it, the
+ * error is thrown and nothing is stored, and the caller's caller decides (a repository that cannot be read is
+ * listed in the run entry, so a replay does not read it again).
+ */
+export async function readThrough<T>(store: FactStore, key: StoreKey, fetch: () => Promise<T>, failure?: (error: unknown) => T): Promise<T> {
+  const known = store.get<T>(key);
+  if (known && (known.fresh || store.offline)) return known.value;
+  let value: T;
+  try {
+    value = await fetch();
+  } catch (error) {
+    if (!failure) throw error;
+    const failed = failure(error);
+    store.putFailure(key, failed);
+    return failed;
+  }
+  store.put(key, value);
+  return value;
+}

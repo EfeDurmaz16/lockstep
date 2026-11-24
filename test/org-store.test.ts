@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { factStoreFromSnapshot, memoryFactStore, OfflineMiss, openFactStore, storeKeyTtl, type StoreKey } from "../src/org/store.js";
+import { factStoreFromSnapshot, memoryFactStore, OfflineMiss, openFactStore, readThrough, storeKeyTtl, type StoreKey } from "../src/org/store.js";
 
 const dir = mkdtempSync(join(tmpdir(), "lockstep-org-store-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -44,6 +44,31 @@ describe("org fact store", () => {
     const memory = memoryFactStore(() => now);
     memory.put(kept, { text: "openapi: 3.1.0" });
     expect(memory.get(kept)).toMatchObject({ value: { text: "openapi: 3.1.0" } });
+  });
+
+  // One read-through rule for every reader (review of 2026-11-25: 17 hand-written copies, and some never kept a failure).
+  it("reads through: a fresh or offline value, else fetch and store; a failure is kept only when asked", async () => {
+    let now = new Date("2026-11-18T10:00:00Z");
+    const own = mkdtempSync(join(dir, "through-"));
+    const store = openFactStore({ dir: own, now: () => now });
+    const tags: StoreKey = { kind: "tags", repo: "acme/acme-node" };
+    let calls = 0;
+    const fetch = async () => [{ name: `v${++calls}`, sha: SHA }];
+    expect(await readThrough(store, tags, fetch)).toEqual([{ name: "v1", sha: SHA }]);
+    expect(await readThrough(store, tags, fetch)).toEqual([{ name: "v1", sha: SHA }]);
+    now = new Date("2026-11-20T10:00:00Z");
+    expect(await readThrough(store, tags, fetch)).toEqual([{ name: "v2", sha: SHA }]);
+    const page: StoreKey = { kind: "http", url: "HEAD https://github.com/acme/gone" };
+    const boom = async (): Promise<{ status: number }> => {
+      throw new Error("reset");
+    };
+    await expect(readThrough(store, page, boom)).rejects.toThrow("reset");
+    expect(store.get(page)).toBeUndefined();
+    expect(await readThrough(store, page, boom, () => ({ status: 0 }))).toEqual({ status: 0 });
+    const offline = openFactStore({ dir: own, offline: true, now: () => now });
+    expect(await readThrough(offline, page, boom)).toEqual({ status: 0 });
+    await expect(readThrough(offline, { kind: "tags", repo: "acme/other" }, fetch)).rejects.toBeInstanceOf(OfflineMiss);
+    expect(calls).toBe(2);
   });
 
   it("keeps a failure for a replay only: a live get treats it as a miss, on disk too, and a success replaces it", () => {
