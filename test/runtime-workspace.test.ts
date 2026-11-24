@@ -344,6 +344,9 @@ describe("runtime workspace partial clone", () => {
     const clone = await ws.partialClone(`${smart.url}${ahead.path}`);
     expect(clone.sha).toBe(ahead.shas[0]);
     expect(await clone.commitsSince("v1.71.0")).toEqual([]);
+    // The ancestry check reads the tag's history in the walk repository: the shared clone stays one commit deep.
+    const objects = await run("git", ["--git-dir", clone.gitDir, "cat-file", "--batch-all-objects", "--batch-check=%(objecttype) %(objectname)"]);
+    expect(objects.stdout.split("\n").filter((line) => line.startsWith("commit ")).map((line) => line.slice(7))).toEqual([ahead.shas[0]]);
     await ws.dispose();
   });
 });

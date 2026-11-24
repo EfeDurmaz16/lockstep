@@ -429,11 +429,15 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
       }
       return refs;
     };
-    /** True when the clone's head is an ancestor of `baseSha`, read from up to 50 commits of the base's history (trees only). */
-    const reachableFrom = async (baseSha: string): Promise<boolean> => {
-      const fetched = await watchedGit(repo, gitDir, [[...inRepo, "fetch", "--quiet", "--no-tags", "--filter=blob:none", "--depth=50", "origin", baseSha]]);
+    /**
+     * True when the clone's head is an ancestor of `baseSha`, read from up to 50 commits of the base's history
+     * (trees only). It runs in the walk repository, never in the shared clone, which stays one commit deep.
+     */
+    const reachableFrom = async (walkDir: string, baseSha: string): Promise<boolean> => {
+      const inWalk = ["--git-dir", walkDir];
+      const fetched = await watchedGit(repo, walkDir, [[...inWalk, "fetch", "--quiet", "--no-tags", "--filter=blob:none", "--depth=50", "origin", baseSha, sha]]);
       if (fetched.exit !== 0) return false;
-      const ancestor = await runGit([...inRepo, "merge-base", "--is-ancestor", sha, baseSha], { loopback: repo.loopback, timeoutMs: 60_000 });
+      const ancestor = await runGit([...inWalk, "merge-base", "--is-ancestor", sha, baseSha], { loopback: repo.loopback, timeoutMs: 60_000 });
       return ancestor.exit === 0;
     };
     return {
@@ -496,7 +500,7 @@ export function createWorkspace(deps: WorkspaceDeps): Workspace {
           if (fetched.exit !== 0) {
             // The server cannot exclude every commit it was asked for: the head is reachable from the base (a tag
             // made after the default branch head). That is checked, not assumed, before it is answered as none.
-            if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(baseSha))) return [];
+            if (/error processing shallow info/i.test(fetched.stderr) && (await reachableFrom(walk, baseSha))) return [];
             throw gitFailure(`git fetch of ${repo.canonical} since ${base}`, fetched);
           }
           // When nothing of the head's history is reachable from the base, the first fetch brought all of it and the
