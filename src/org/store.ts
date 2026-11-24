@@ -153,24 +153,27 @@ function isStoreEntry(value: unknown): value is Entry {
   return typeof record.key === "object" && record.key !== null && typeof (record.key as Record<string, unknown>).kind === "string" && typeof record.storedAt === "string" && "value" in record;
 }
 
-/** The shared core: an in-memory map, optionally backed by a directory. */
+/**
+ * The shared core: an in-memory map, or a directory. A store on disk keeps no value in memory: every get reads its
+ * file again, and the touched set holds keys only, so a run that reads hundreds of trees and file bodies (datadog:
+ * five copies of a 10.8 MB OpenAPI file) does not hold them all until the process exits. A store with no directory
+ * (a snapshot replay, the routes/registry.ts shim) has nowhere else to keep them.
+ */
 function storeOver(options: { dir: string; offline: boolean; now: () => Date; seed?: Iterable<Entry> }): FactStore {
   const memory = new Map<string, Entry>();
-  const touched = new Map<string, Entry>();
+  const touched = new Map<string, StoreKey>();
   for (const entry of options.seed ?? []) memory.set(keyText(entry.key), entry);
   const entryPath = (text: string, key: StoreKey): string => {
     const hash = sha256Bytes(text);
     return join(options.dir, "v1", key.kind, hash.slice(0, 2), `${hash}.json`);
   };
   const loadEntry = (text: string, key: StoreKey): Entry | undefined => {
-    const known = memory.get(text);
-    if (known || !options.dir) return known;
+    if (!options.dir) return memory.get(text);
     const path = entryPath(text, key);
     if (!existsSync(path)) return undefined;
     try {
       const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
       if (!isStoreEntry(parsed) || keyText(parsed.key) !== text) return undefined;
-      memory.set(text, parsed);
       return parsed;
     } catch {
       return undefined;
@@ -182,9 +185,11 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
     const text = keyText(key);
     // JSON round trip: what is stored is exactly what a snapshot replays.
     const entry: Entry = { key, storedAt: options.now().toISOString(), ...(etag !== undefined ? { etag } : {}), ...(failed ? { failed: true as const } : {}), value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
-    memory.set(text, entry);
-    touched.set(text, entry);
-    if (!options.dir) return;
+    touched.set(text, key);
+    if (!options.dir) {
+      memory.set(text, entry);
+      return;
+    }
     const path = entryPath(text, key);
     mkdirSync(join(path, ".."), { recursive: true });
     const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
@@ -203,7 +208,7 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
       }
       // A live run asks again after a failure; only a replay reads it back.
       if (entry.failed && !options.offline) return undefined;
-      touched.set(text, entry);
+      touched.set(text, key);
       return { value: entry.value as T, storedAt: entry.storedAt, ...(entry.etag !== undefined ? { etag: entry.etag } : {}), fresh: isFresh(key, entry.storedAt, options.now()), ...(entry.failed ? { failed: true as const } : {}) };
     },
     put<T>(key: StoreKey, value: T, etag?: string): void {
@@ -213,7 +218,12 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
       write(key, value, undefined, true);
     },
     snapshot(): FactSnapshot {
-      const entries = [...touched].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, entry]) => ({ ...entry }));
+      const entries = [...touched]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .flatMap(([text, key]) => {
+          const entry = loadEntry(text, key);
+          return entry ? [{ ...entry }] : [];
+        });
       return { schema: "lockstep.fact-store/v1", entries };
     },
   };
