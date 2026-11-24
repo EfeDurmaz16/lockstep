@@ -181,6 +181,44 @@ describe("org packages: where a version is read from", () => {
     }
   });
 
+  // resend/resend-java build.gradle (review of 2026-11-25): `group = GROUP` at the top, and `group = "verification"`
+  // inside a tasks.register block on line 36. The task's group was read as the Maven group, Maven answered 404 for
+  // verification:resend-java, and a published SDK was called not published. Six more SDKs had the same shape.
+  it("reads the Maven group from the project, never from a task block", async () => {
+    const resend = scratchRepo({
+      "build.gradle": [
+        "plugins {",
+        "    id 'java-library'",
+        "}",
+        "",
+        "group = GROUP",
+        "version = VERSION_NAME",
+        "",
+        "tasks.register('integrationTest', Test) {",
+        "    description = 'Runs integration tests.'",
+        '    group = "verification"',
+        "}",
+        "",
+      ].join("\n"),
+      "gradle.properties": "GROUP=com.resend\nPOM_ARTIFACT_ID=resend-java\nVERSION_NAME=4.31.0\n",
+    });
+    // Only a task block sets a group: the group is not read, so the hit is unresolved and never "not published".
+    const onlyTask = scratchRepo({
+      "build.gradle.kts": 'version = "1.0.0"\n\ntasks.register<Test>("integrationTest") {\n    group = "verification" // a task group { not a block\n}\n',
+      "settings.gradle.kts": 'rootProject.name = "acme-java"\n',
+    });
+    const allProjects = scratchRepo({ "build.gradle": "allprojects {\n    group = 'com.acme'\n    tasks.withType(Test) {\n        group = 'verification'\n    }\n}\n", "settings.gradle": "rootProject.name = 'acme-java'\n" });
+    try {
+      expect((await manifestsIn(resend.view))[0]).toMatchObject({ system: "maven", name: "com.resend:resend-java", version: "4.31.0", versionFile: "gradle.properties" });
+      const [task] = await manifestsIn(onlyTask.view);
+      expect(task).not.toHaveProperty("name");
+      expect(task!.unresolved).toMatch(/group of build\.gradle\.kts is not a literal/);
+      expect((await manifestsIn(allProjects.view))[0]).toMatchObject({ name: "com.acme:acme-java" });
+    } finally {
+      for (const dir of [resend.dir, onlyTask.dir, allProjects.dir]) rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   // Modern-Treasury/modern-treasury-java: rootProject.name is modern-treasury-java-root, which is not on Maven
   // Central, and the repository was called not published; its subprojects publish, with coordinates set in code.
   it("never calls the root of a multi-project Gradle build not published", async () => {

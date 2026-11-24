@@ -273,6 +273,59 @@ function propertiesOf(text: string | undefined): Map<string, string> {
   return out;
 }
 
+/**
+ * The lines of a Gradle build that set the project itself: the top level, and the first level of an `allprojects`
+ * or `subprojects` block. A `group = "verification"` inside `tasks.register(...) { }` is a task's group, not the
+ * Maven group (resend-java line 36), so lines inside any other block are left out. Strings and comments do not
+ * count braces.
+ */
+export function gradleProjectLines(text: string): string {
+  const kept: string[] = [];
+  const stack: Array<string> = [];
+  let inBlockComment = false;
+  for (const line of text.split(/\r?\n/)) {
+    const startDepth = stack.length;
+    const enclosing = stack[stack.length - 1];
+    if (startDepth === 0 || (startDepth === 1 && (enclosing === "allprojects" || enclosing === "subprojects"))) kept.push(line);
+    let code = "";
+    for (let i = 0; i < line.length; i += 1) {
+      const char = line[i]!;
+      if (inBlockComment) {
+        if (char === "*" && line[i + 1] === "/") {
+          inBlockComment = false;
+          i += 1;
+        }
+        continue;
+      }
+      if (char === "/" && line[i + 1] === "*") {
+        inBlockComment = true;
+        i += 1;
+        continue;
+      }
+      if (char === "/" && line[i + 1] === "/") break;
+      if (char === '"' || char === "'") {
+        const end = line.indexOf(char, i + 1);
+        code += " ";
+        i = end < 0 ? line.length : end;
+        continue;
+      }
+      if (char === "{") {
+        const opener = /([A-Za-z_][A-Za-z0-9_.]*)\s*(?:\([^()]*\))?\s*$/.exec(code)?.[1] ?? "";
+        stack.push(opener);
+        code = "";
+        continue;
+      }
+      if (char === "}") {
+        stack.pop();
+        code = "";
+        continue;
+      }
+      code += char;
+    }
+  }
+  return kept.join("\n");
+}
+
 function gradleLiteral(text: string, key: string): string | undefined {
   return new RegExp(`^\\s*(?:project\\.)?${key}\\s*(?:=\\s*)?['"]([^'"$]+)['"]\\s*$`, "m").exec(text)?.[1];
 }
@@ -282,14 +335,17 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
   const local = propertiesOf(await view.read(dir ? `${dir}/gradle.properties` : "gradle.properties"));
   const rootProps = dir ? propertiesOf(await view.read("gradle.properties")) : local;
   const property = (name: string): string | undefined => local.get(name) ?? rootProps.get(name);
+  // Group and version are read only where they set the project (gradleProjectLines); coordinates() stays a call
+  // inside the mavenPublishing block, so it is read from the whole file.
+  const project = gradleProjectLines(text);
   const coordinates = /coordinates\s*\(\s*['"]([^'"$]+)['"]\s*,\s*['"]([^'"$]+)['"]\s*(?:,\s*['"]([^'"$]+)['"])?/.exec(text);
   // A group the build file assigns from an expression is not read from gradle.properties instead: the build would win.
-  const assignsGroup = /^\s*(?:project\.)?group\s*(?:=|\s['"])/m.test(text);
-  let group = coordinates?.[1] ?? gradleLiteral(text, "group") ?? (assignsGroup && !/^\s*(?:project\.)?group\s*=\s*(GROUP|group)\s*$/m.test(text) ? undefined : property("GROUP") ?? property("group"));
+  const assignsGroup = /^\s*(?:project\.)?group\s*(?:=|\s['"])/m.test(project);
+  let group = coordinates?.[1] ?? gradleLiteral(project, "group") ?? (assignsGroup && !/^\s*(?:project\.)?group\s*=\s*(GROUP|group)\s*$/m.test(project) ? undefined : property("GROUP") ?? property("group"));
   let artifact = coordinates?.[2] ?? gradleLiteral(text, "artifactId") ?? property("POM_ARTIFACT_ID");
   // The same for the version: `version = getVersionFromFile()` (auth0-java) wins over VERSION_NAME in gradle.properties.
-  const assignsVersion = /^\s*(?:project\.)?version\s*=/m.test(text) && !/^\s*(?:project\.)?version\s*=\s*(VERSION_NAME|version)\s*$/m.test(text);
-  const literal = coordinates?.[3] ?? gradleLiteral(text, "version");
+  const assignsVersion = /^\s*(?:project\.)?version\s*=/m.test(project) && !/^\s*(?:project\.)?version\s*=\s*(VERSION_NAME|version)\s*$/m.test(project);
+  const literal = coordinates?.[3] ?? gradleLiteral(project, "version");
   const propertyFile = (name: string): string | undefined => (local.has(name) ? (dir ? `${dir}/gradle.properties` : "gradle.properties") : rootProps.has(name) ? "gradle.properties" : undefined);
   const fromProperty = literal || assignsVersion ? undefined : property("VERSION_NAME") !== undefined ? "VERSION_NAME" : property("version") !== undefined ? "version" : undefined;
   const version = literal ?? (fromProperty ? property(fromProperty) : undefined);
