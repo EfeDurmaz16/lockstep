@@ -1,7 +1,7 @@
 // Mutations: the edits a red fixture makes to a copied subject. A mutation that changes nothing
 // throws, so a red fixture can never pass because its lie silently stopped applying (DM-13).
-import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { listFiles } from "./paths.js";
 
 export interface Applied {
@@ -119,6 +119,8 @@ export function writeFile(file: string, content: string, describe: string): Muta
         /* new file */
       }
       if (before === content) return { changed: [], diffBytes: 0 };
+      // A new file may sit in a new folder (a test package below the module root).
+      mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, content);
       return { changed: [file], diffBytes: diffBytes(before, content) };
     },

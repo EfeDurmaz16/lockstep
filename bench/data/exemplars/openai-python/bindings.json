@@ -228,6 +228,68 @@
           }
         }
       }
+    },
+    {
+      "key": "GET /models/{model}",
+      "operationId": "retrieveModel",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "python": {
+        "kind": "python",
+        "path": [
+          "models",
+          "retrieve"
+        ],
+        "asyncPath": [
+          "models",
+          "retrieve"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "model",
+              "name": "model"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      }
+    },
+    {
+      "key": "GET /assistants/{assistant_id}",
+      "operationId": "getAssistant",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "python": {
+        "kind": "python",
+        "path": [
+          "beta",
+          "assistants",
+          "retrieve"
+        ],
+        "asyncPath": [
+          "beta",
+          "assistants",
+          "retrieve"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "assistant_id",
+              "name": "assistant_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      }
     }
   ]
 }

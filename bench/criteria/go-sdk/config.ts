@@ -212,10 +212,16 @@ export const c2 = defineCriterion({
 // response a result carries: go-github's *Response, stripe-go's LastResponse), and a transport hook is
 // any route that takes an *http.Client, an http.RoundTripper, an HTTP doer interface or a func, through
 // an option, a config struct field or the constructor, not only a With* option.
+// v3: the escape hatch is any exported method of the client package that takes the HTTP method and
+// the path and carries the credential (the client type itself, a key or token parameter, or a receiver
+// that holds a key, a backend or the client), not only a method of the client type whose first
+// parameter is context.Context. v2 took Lockstep's Client.Do shape for the rule and missed stripe-go's
+// BackendImplementation.RawRequest(method, path, key, content, params), which runs through the retrying
+// request path and takes its context from RawParams.Params.Context.
 export const c3 = defineCriterion({
   id: "go-sdk/C3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -252,12 +258,12 @@ export const c3 = defineCriterion({
     const hook = middleware ? `option ${middleware.name}` : via.httpClient && via.httpClient !== "none" ? via.httpClient : undefined;
     evidence.push({ kind: "text", summary: `middleware or transport hook: ${hook ?? "none"}` });
     if (!hook) problems.push("no middleware or transport hook");
-    const escape = ready.scan.decls.find((decl) => decl.kind === "method" && decl.recv === ready.clientType && decl.exported && (decl.params ?? []).length >= 3 && decl.params![0]!.type === "context.Context" && decl.params!.some((param) => /^(method|path)$/i.test(param.name)));
-    evidence.push({ kind: "text", summary: `escape hatch for undocumented endpoints: ${escape ? `${ready.clientType}.${escape.name}` : "none"}` });
+    const escape = genericCall(ready.scan, ready.clientType);
+    evidence.push({ kind: "text", summary: `escape hatch for undocumented endpoints: ${escape ? `${escape.recv}.${escape.name} (${escape.file}:${escape.line})` : "none"}` });
     if (!escape) problems.push("no generic call for undocumented endpoints");
     if (problems.length >= 2) return ctx.fail(problems.join("; "), evidence);
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
-    return ctx.pass(`raw response capture, ${hook} as a transport hook, and ${ready.clientType}.${escape!.name} for undocumented endpoints`, evidence);
+    return ctx.pass(`raw response capture, ${hook} as a transport hook, and ${escape!.recv}.${escape!.name} for undocumented endpoints`, evidence);
   }),
   redFixtures: [
     {
@@ -274,5 +280,27 @@ export const c3 = defineCriterion({
     },
   ],
 });
+
+/**
+ * The generic call of a client package: an exported method that takes the HTTP method and the path (or
+ * URL) and reaches the API with the client's credential. On the client type itself (Lockstep's
+ * Client.Do, go-github's Client.NewRequest, openai-go's Client.Execute), or on another exported type
+ * when the credential travels with it: a key or token parameter, or a receiver holding a key, a backend
+ * or the client.
+ */
+function genericCall(scan: Parameters<typeof typeDecl>[0], clientType: string): ScanDecl | undefined {
+  const takesRoute = (decl: ScanDecl) => {
+    const names = (decl.params ?? []).map((param) => param.name);
+    return names.some((name) => /^method$/i.test(name)) && names.some((name) => /^(path|url|urlStr|endpoint|route)$/i.test(name));
+  };
+  const methods = scan.decls.filter((decl) => decl.kind === "method" && decl.exported && decl.recv !== undefined && /^[A-Z]/.test(decl.recv) && takesRoute(decl));
+  const onClient = methods.find((decl) => decl.recv === clientType);
+  if (onClient) return onClient;
+  return methods.find((decl) => {
+    if ((decl.params ?? []).some((param) => /^(key|apiKey|token)$/i.test(param.name) && param.type === "string")) return true;
+    const fields = typeDecl(scan, decl.recv!)?.fields ?? [];
+    return fields.some((field) => /key|token|backend/i.test(field.name) || /Backend|Client\b/.test(field.type));
+  });
+}
 
 export const criteria = [c1, c2, c3, c4];

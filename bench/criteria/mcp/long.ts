@@ -18,6 +18,28 @@ function acceptedOperations(ctx: ApplyContext): SpecOperation[] {
   return (ctx.spec()?.operations ?? []).filter((op) => op.success?.status === 202 && bound.has(op.key));
 }
 
+/** Every operation of the spec whose first 2xx is 202 Accepted, bound or not. */
+function acceptedInSpec(ctx: ApplyContext): SpecOperation[] {
+  return (ctx.spec()?.operations ?? []).filter((op) => op.success?.status === 202);
+}
+
+const STREAM_TYPE = /event-stream|ndjson|jsonl|stream\+json/i;
+
+/** "METHOD path" of the spec operations with a streaming response (SSE, NDJSON), read from the spec document itself. */
+function streamingOperations(ctx: ApplyContext): string[] {
+  const root = ctx.spec()?.root as { paths?: Record<string, Record<string, unknown>> } | undefined;
+  const out: string[] = [];
+  for (const [path, item] of Object.entries(root?.paths ?? {})) {
+    if (!item || typeof item !== "object") continue;
+    for (const [method, raw] of Object.entries(item)) {
+      const responses = (raw as { responses?: Record<string, { content?: Record<string, unknown> }> } | null)?.responses;
+      if (!responses || typeof responses !== "object") continue;
+      if (Object.values(responses).some((response) => Object.keys(response?.content ?? {}).some((type) => STREAM_TYPE.test(type)))) out.push(`${method.toUpperCase()} ${path}`);
+    }
+  }
+  return out;
+}
+
 const JOB = "job_bench_42";
 const LIFETIME = /\b(expire[sd]?|lifetime|valid for|kept for|available for|retain(ed)?|ttl)\b|\b\d+\s*(seconds?|minutes?|hours?|days?)\b/i;
 const POLLER = /\b(status|poll|wait|job|operation|task|progress|check)\b/i;
@@ -34,7 +56,7 @@ function acceptedBody(ctx: RunContext, opKey: string): Record<string, unknown> {
 export const l1 = defineCriterion({
   id: "mcp/L1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -46,12 +68,19 @@ export const l1 = defineCriterion({
     // With no spec (an exemplar's lock pins none) nothing says which operations answer 202, so the row
     // is unknown there, not not-applicable.
     if (!ctx.spec() && ctx.subject.kind === "exemplar") return true;
+    // v2: an exemplar's bindings name a few of its tools' operations. When the pinned spec has operations
+    // that answer 202 and none of them is bound, the API does have them: unknown, not not-applicable
+    // (v1 read "none bound" as "the API has none").
+    if (ctx.subject.kind === "exemplar" && acceptedInSpec(ctx).length) return true;
     return acceptedOperations(ctx).length ? true : { na: "no operation of the API answers 202 Accepted" };
   },
   async run(ctx) {
     if (!ctx.spec()) return ctx.unknown("no spec is pinned for this exemplar, so which of its operations answer 202 Accepted is not known");
     const op = acceptedOperations(ctx)[0];
-    if (!op) return ctx.unknown("no bound operation of the spec answers 202 Accepted");
+    if (!op) {
+      const unbound = acceptedInSpec(ctx);
+      return ctx.unknown(`the pinned spec has ${unbound.length} operations that answer 202 Accepted (${unbound.slice(0, 2).map((entry) => entry.key).join(", ")}); none is bound for this exemplar (its bindings name ${ctx.subject.manifest?.operations.length ?? 0} operations), so the row cannot be run on it`);
+    }
     const call = synthCall(ctx, op.key);
     if (!call) return ctx.unknown(`no arguments could be built for ${op.key}`);
     const server = await ctx.server();
@@ -119,7 +148,7 @@ const MARKED = /truncat|omitted|more events|were cut|was cut|remaining|dropped|l
 export const l2 = defineCriterion({
   id: "mcp/L2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -129,10 +158,17 @@ export const l2 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
     // An exemplar's roles.json may bind no stream although the API streams: unknown, not not-applicable.
-    return ctx.role("stream") || ctx.subject.kind === "exemplar" ? true : { na: "the API has no streaming operation" };
+    // v2: when the lock pins the API's spec, the spec says whether the API streams. No operation with an
+    // SSE or NDJSON response there means the API has no streaming operation, as on a kit.
+    if (ctx.role("stream")) return true;
+    if (ctx.subject.kind !== "exemplar") return { na: "the API has no streaming operation" };
+    return ctx.spec() && !streamingOperations(ctx).length ? { na: "the API's pinned spec declares no streaming operation (no SSE or NDJSON response)" } : true;
   },
   async run(ctx) {
-    if (!ctx.role("stream")) return ctx.unknown(unboundNote(ctx, "stream"));
+    if (!ctx.role("stream")) {
+      const streams = streamingOperations(ctx);
+      return ctx.unknown(unboundNote(ctx, "stream", streams.length ? `the pinned spec has ${streams.length} streaming operations (${streams.slice(0, 2).join(", ")})` : undefined));
+    }
     const stream = ctx.role("stream")!;
     const sample = (stream.event?.() ?? {}) as Record<string, unknown>;
     const events = Array.from({ length: EVENTS }, (_, index) => ({ data: JSON.stringify({ ...sample, ...("id" in sample || !Object.keys(sample).length ? { id: `evt-${index}` } : {}) }), id: `evt-${index}` }));

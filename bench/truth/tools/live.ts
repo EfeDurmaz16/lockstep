@@ -5,6 +5,9 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startRecordingServer } from "../../../src/wirekit/index.js";
+import { createRunContext } from "../../core/context.js";
+import { resolveSubject } from "../../core/subject.js";
+import { handAudit } from "../../criteria/drift-matrix/support.js";
 import { ensureSpec, SpecNotPinned } from "../../core/kits.js";
 import { globMatch } from "../../core/mutation.js";
 import { fleetSourceArgs } from "../../core/sources.js";
@@ -349,6 +352,35 @@ export async function releaseStateLive(env: BenchEnv, orgs: readonly PinnedOrg[]
     const findings = ((run.doc as { findings?: Array<{ kind?: string; surfaces?: string[] }> }).findings ?? []).filter((finding) => /unreleased/.test(finding.kind ?? ""));
     const reported = findings.some((finding) => (finding.surfaces ?? []).includes(`sdk:${sdk.label}`));
     out.set(sdk.id, { caught: { [`${sdk.id}/reported`]: reported === (sdk.state === "unreleased-code-changes") } });
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------
+// audit of the hand-written Harbor SDKs with the reviewed adapters (wire/drift-matrix/plants#reviewed-audit)
+// ------------------------------------------------------------------------------------------------
+
+/**
+ * The run drift-matrix/DM-03 makes for its reviewed side: audit of harbor-node and harbor_py with the
+ * reviewed adapters on the hand scenarios, against the independent Harbor API (the criterion's own
+ * helper, so the labels and the criterion read one flow). The findings come from the written report.
+ * An audit that could not judge (exit 2) or wrote no report gives a note, never an empty finding list.
+ */
+export async function reviewedAuditLive(env: BenchEnv, caseId: string, read: (json: unknown) => TruthOutput["findings"]): Promise<Map<string, TruthOutput>> {
+  const out = new Map<string, TruthOutput>();
+  const dir = workDir(env, "reviewed");
+  const subject = await resolveSubject({ kind: "tool" }, env);
+  const ctx = createRunContext({ env, subject, scratch: join(dir, "run", "reviewed-audit"), deadline: Date.now() + 600_000, facts: [], factCache: new Map(), callTimeoutMs: 300_000 });
+  try {
+    const audit = await handAudit(ctx, "reviewed", {}, "truth");
+    if (audit.stopped) out.set(caseId, { note: audit.stopped });
+    else if (audit.report === undefined) out.set(caseId, { note: `audit exit ${audit.audit?.exit ?? "-"}, no report.json` });
+    else out.set(caseId, { findings: read(audit.report) });
+  } catch (error) {
+    out.set(caseId, { note: `the reviewed audit did not run: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}` });
+  } finally {
+    await ctx.dispose();
+    rmSync(dir, { recursive: true, force: true });
   }
   return out;
 }

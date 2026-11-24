@@ -7,10 +7,13 @@ import { defineCriterion, type ApplyContext, type RunContext } from "../../core/
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { argvFor, cliBindingFor, cliTarget, hasCli, jsonArgs, jsonDocuments, jsonError, pageSteps, rejectsOption, rowsOf, runCli, stripAnsi, ttyRunner } from "./support.js";
+import { argvFor, boundSpecOps, cliBindingFor, cliTarget, hasCli, jsonArgs, jsonDocuments, jsonError, pageSteps, rejectsOption, rowsOf, runCli, stripAnsi, ttyRunner } from "./support.js";
 
 const PAGES = 3;
 const PER_PAGE = 2;
+/** The page-size query parameter of a list the API pages by page number. */
+const PAGE_SIZE_PARAM = /^(per_page|perPage|page_size|pageSize|per-page|page-size)$/;
+const PAGE_NUMBERED_TRIED = 12;
 
 function pageable(ctx: ApplyContext): true | { na: string } {
   if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
@@ -38,10 +41,16 @@ function nextOf(doc: unknown): unknown {
 // v2: pages come in the API's own paging (Link headers for GitHub-style lists, ids in their own type);
 // --json is the command's own JSON form; the page-size flag is not doubled when it is --limit itself;
 // a missing --all is read from the CLI's refusal.
+// v3: the lists the API pages by page number are tried too. v2 judged the one list role; on a large
+// API the CLI can page that list and still refuse --limit on most of the others (the regrade's FAIL on
+// the GitHub kit: 203 lists that take page and per_page answer "--limit works only on paged lists",
+// grade-cli.md:118). Up to twelve other GET commands whose spec operation takes both a page and a
+// page-size query parameter (spread evenly over the manifest) are run with --limit 5; a refusal that sends nothing and names --limit
+// fails the row, as a failing --limit on the list role already did.
 export const pag1 = defineCriterion({
   id: "cli/PAG-1",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -51,7 +60,8 @@ export const pag1 = defineCriterion({
   applies: pageable,
   async run(ctx) {
     const list = ctx.role("list")!;
-    if (!cliBindingFor(ctx.subject, list.opKey)) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
+    const binding = cliBindingFor(ctx.subject, list.opKey);
+    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
     const serverUrl = (await ctx.server()).url;
     const script = () => ({ steps: pageSteps(list, PAGES, PER_PAGE, serverUrl) ?? [] });
     const evidence: EvidenceRef[] = [];
@@ -62,6 +72,21 @@ export const pag1 = defineCriterion({
     evidence.push({ kind: "wire", summary: `--limit 5: exit ${limited.exit}, ${limitedRows} rows over ${limited.wire.length} requests` });
     if (limited.exit !== 0) return ctx.fail(`--limit 5 exits ${limited.exit}: ${limited.stderr.slice(0, 160)}`, evidence);
     if (limitedRows !== 5) return ctx.fail(`--limit 5 returned ${limitedRows} rows over ${limited.wire.length} requests; the CLI does not page to a total`, evidence);
+    // Other lists the API pages by page number must take --limit as well.
+    const numbered = boundSpecOps(ctx).filter((row) => row.key !== list.opKey && row.op.method === "GET" && row.op.params.some((param) => param.in === "query" && param.name === "page") && row.op.params.some((param) => param.in === "query" && PAGE_SIZE_PARAM.test(param.name)));
+    const refused: string[] = [];
+    let refusal = "";
+    // At most PAGE_NUMBERED_TRIED of them, evenly spread over the manifest's order.
+    const tried = numbered.length <= PAGE_NUMBERED_TRIED ? numbered : Array.from({ length: PAGE_NUMBERED_TRIED }, (_, index) => numbered[Math.floor((index * numbered.length) / PAGE_NUMBERED_TRIED)]!);
+    for (const row of tried) {
+      const run = await runCli(ctx, [...row.binding.argv, ...row.binding.positionals.map((name) => `${name}_1`), "--limit", "5"], { script: { steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: [] } } } });
+      if (run.exit !== 0 && run.wire.length === 0 && run.stderr.includes("--limit")) {
+        refused.push(row.binding.argv.join(" "));
+        refusal ||= run.stderr.trim().split("\n")[0]!.slice(0, 140);
+      }
+    }
+    if (numbered.length) evidence.push({ kind: "exit", summary: `${numbered.length} other lists take page and a page size in the spec; --limit 5 tried on ${tried.length}: refused on ${refused.slice(0, 4).join(", ") || "none"}${refused.length > 4 ? ` and ${refused.length - 4} more` : ""}` });
+    if (refused.length) return ctx.fail(`--limit pages ${binding.argv.join(" ")}, but it is refused on ${refused.length} of ${tried.length} other lists the API pages by page number (${refused[0]}: ${refusal})`, evidence);
     const all = await runCli(ctx, [...base(ctx), "--all", ...json], { script: script() });
     const allRows = rowsOf(jsonDocuments(all.stdout)[0])?.length ?? 0;
     evidence.push({ kind: "wire", summary: `--all: exit ${all.exit}, ${allRows} rows over ${all.wire.length} requests` });

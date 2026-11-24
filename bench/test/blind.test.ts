@@ -1,16 +1,25 @@
 // bench blind: bundles hide which side Lockstep made (coin, scrubbed producer names, key kept apart),
 // and ingest maps the panel's a and b back through the key, refusing an answer for another bundle.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildBundles, firstExample, scrub } from "../blind/bundle.js";
+import { blindBuild, type BlindManifest } from "../blind/command.js";
 import { ingestPanel, writeJudged } from "../blind/ingest.js";
+import { createRunContext } from "../core/context.js";
+import { readJudged } from "../core/judged.js";
 import { benchEnv } from "../core/paths.js";
 import { resolveSubject } from "../core/subject.js";
 
+/** One recorded round of bench blind (see its README.md): bundles, key, and the panel's answer file. */
+const RECORDED = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "blind", "recorded-panel");
+
 let root: string | undefined;
 afterEach(() => {
+  vi.useRealTimers();
   if (root) rmSync(root, { recursive: true, force: true });
 });
 
@@ -60,5 +69,91 @@ describe("blind bundles", () => {
     const stale = ingestPanel(result, built.keyFile, out);
     expect(stale[0]!.status).toBe("unknown");
     expect(stale[0]!.record).toBeUndefined();
+  });
+
+  it("skip a row whose side cannot be built, with the reason in the manifest, and still build the others", async () => {
+    root = mkdtempSync(join(tmpdir(), "bench-blind-"));
+    const kit = await fixture(join(root, "kit"), "# Kit\n\n```ts\nawait client.customers.retrieve('cus_123');\n```\n");
+    const gold = await fixture(join(root, "gold"), "# Gold\n\n```ts\nawait openai.files.retrieve('file-abc123');\n```\n");
+    const lines: string[] = [];
+    // The sentry kit does not generate today: the same failure, without the minutes a real generate takes.
+    const resolve = {
+      kit: async (specId: string) => {
+        if (specId === "sentry") throw new Error("generate failed for sentry (exit 1): go gate FAILED\n  second line");
+        return kit;
+      },
+      exemplar: async () => gold,
+    };
+    const out = join(root, "out");
+    const exit = await blindBuild({ rows: [], out, resolve }, benchEnv(), (line) => lines.push(line));
+    expect(exit).toBe(0);
+    const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8")) as BlindManifest;
+    expect(manifest.bundles.map((bundle) => bundle.row)).toEqual(["cold-start/CS-10"]);
+    const skipped = new Map(manifest.skipped.map((entry) => [entry.row, entry.why]));
+    expect(skipped.get("mcp/Q4")).toMatch(/the Lockstep side cannot be built \(kit sentry\): generate failed for sentry/);
+    expect(skipped.get("ci-github/CG-11")).toMatch(/no second side/);
+    // Every row asked for is a bundle or a skip, and every skip was printed.
+    expect([...manifest.bundles.map((bundle) => bundle.row), ...manifest.skipped.map((entry) => entry.row)].sort()).toEqual([...manifest.rows].sort());
+    for (const entry of manifest.skipped) expect(lines.join("")).toContain(`skip ${entry.row}: ${entry.why}`);
+    expect(existsSync(join(out, manifest.bundles[0]!.dir, "PROMPT.md"))).toBe(true);
+  });
+});
+
+describe("blind ingest of a recorded panel result", () => {
+  /** The throwaway product repo the recorded round was judged on, and a context that reads judged rows in it. */
+  function product() {
+    root = mkdtempSync(join(tmpdir(), "bench-blind-"));
+    const repo = join(root, "repo");
+    const made = spawnSync("sh", [join(RECORDED, "product-repo.sh"), repo], { encoding: "utf8" });
+    const key = JSON.parse(readFileSync(join(RECORDED, "key.json"), "utf8")) as { commit: string };
+    // Same bytes and dates give the same commit id; if this fails, git here hashes differently and the fixture needs a new recording.
+    expect(made.stdout.trim()).toBe(key.commit);
+    // The recorded judgment is dated 2026-11-23, and a judgment counts for 90 days.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-24T00:00:00Z") });
+    const env = benchEnv({ repoRoot: repo, cacheDir: join(root, ".cache") });
+    const ctx = createRunContext({ env, subject: { id: "s-1", kind: "tool", root: repo, real: true }, scratch: join(root, ".scratch"), deadline: Date.now() + 10_000, facts: [], factCache: new Map() });
+    return { repo, ctx, read: () => readJudged(ctx, "cold-start/CS-10", "p") };
+  }
+
+  it("moves the judged row from unknown to the panel's verdict on the subject side", async () => {
+    const { repo, ctx, read } = product();
+    try {
+      expect((await read()).status).toBe("unknown");
+      const rows = ingestPanel(join(RECORDED, "panel.json"), join(RECORDED, "key.json"));
+      // The subject is side b in the recorded key: its partial is the row's verdict, the exemplar's pass is the control.
+      expect(rows).toMatchObject([{ row: "cold-start/CS-10", status: "partial", exemplar: "pass" }]);
+      expect(writeJudged(rows, join(repo, "bench", "data"))).toEqual([join(repo, "bench", "data", "judged", "cold-start", "CS-10.json")]);
+      const judged = await read();
+      expect(judged.status).toBe("partial");
+      expect(judged.note).toMatch(/blind panel \(fixture-recording.*placeholder/);
+    } finally {
+      await ctx.dispose();
+    }
+  });
+
+  it("leaves the row unknown when the answer does not judge the bundle that was built", async () => {
+    const { repo, ctx, read } = product();
+    try {
+      // The bundle changed after the build (one side edited): the recorded answer is for other bytes.
+      const edited = join(root!, "edited");
+      cpSync(RECORDED, edited, { recursive: true });
+      const bundle = join(edited, "bundles", readdirSync(join(edited, "bundles")).find((name) => name.startsWith("cold-start"))!);
+      writeFileSync(join(bundle, "b", "first-example.ts"), "await harbor.customers.retrieve('cus_8Qk2mVx41');\n");
+      const changed = ingestPanel(join(edited, "panel.json"), join(edited, "key.json"));
+      expect(changed).toMatchObject([{ status: "unknown", note: expect.stringMatching(/changed after it was built/) }]);
+
+      // Two answers for one bundle: which one counts is a guess.
+      const panel = JSON.parse(readFileSync(join(RECORDED, "panel.json"), "utf8")) as { answers: Array<Record<string, unknown>> };
+      panel.answers.push({ ...panel.answers[0]!, b: { verdict: "pass", note: "second opinion" } });
+      const twice = join(root!, "twice.json");
+      writeFileSync(twice, JSON.stringify(panel));
+      const doubled = ingestPanel(twice, join(RECORDED, "key.json"));
+      expect(doubled).toMatchObject([{ status: "unknown", note: expect.stringMatching(/2 answers/) }]);
+
+      expect(writeJudged([...changed, ...doubled], join(repo, "bench", "data"))).toEqual([]);
+      expect((await read()).status).toBe("unknown");
+    } finally {
+      await ctx.dispose();
+    }
   });
 });

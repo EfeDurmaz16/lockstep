@@ -55,7 +55,10 @@ export async function runTruth(ids: readonly string[] | "all", env: BenchEnv, mo
       if (mode === "live" && !set.live) score.notes.unshift("no live input on disk: scored from the recorded outputs");
       else if (mode === "live" && !liveHere) score.notes.unshift(`live only at ${set.liveTiers?.join(", ")}: scored from the recorded outputs at ${tier}`);
       else if (liveHere && !measured) score.notes.unshift(`nothing measured live in this run: ${[...outputs.values()][0]?.note ?? "no output"}`);
-      if (measured && fallback) score.notes.push(`${fallback} case(s) have no live input and keep the output recorded at 9338690`);
+      if (measured && fallback) {
+        const reasons = [...new Set([...outputs.values()].flatMap((output) => (output.note?.startsWith("recorded at 9338690: ") ? [output.note.slice("recorded at 9338690: ".length)] : [])))];
+        score.notes.push(`${fallback} case(s) have no live input and keep the output recorded at 9338690${reasons.length ? ` (${reasons.join("; ")})` : ""}`);
+      }
       if (set.inPrecision === false) {
         score.inPrecision = false;
         score.notes.push("re-scores labels another set exports: left out of precision.json");
