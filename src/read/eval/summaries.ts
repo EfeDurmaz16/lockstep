@@ -252,8 +252,19 @@ export function hostCut(alt: readonly Part[]): readonly Part[] {
   return alt;
 }
 
+/**
+ * A URL whose whole first part the reader cannot see, followed by a literal that starts with "/"
+ * (`Configuration::getHostString($hostSettings, ...) . '/projects/' . $id`, ory client-php): the unseen part is
+ * the scheme and host, read as an origin hole as `{baseUrl}/x` is, never as a path segment.
+ */
+export function originCut(alt: readonly Part[]): readonly Part[] {
+  const [first, second] = alt;
+  if (!first || !("unknown" in first) || !second || !("lit" in second) || !second.lit.startsWith("/") || second.lit.startsWith("//")) return alt;
+  return [{ hole: "origin" }, ...alt.slice(1)];
+}
+
 function cutQueries(path: StrVal): StrVal {
-  const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(alt));
+  const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(originCut(alt)));
   return path.alts.some((alt) => cut(alt) !== alt) ? makeStr(path.alts.map(cut), path.open, path.from, path.chain) : path;
 }
 

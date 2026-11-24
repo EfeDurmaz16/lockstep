@@ -171,6 +171,25 @@ describe("PHP library idioms", () => {
     expect(lastRule(factFor(facts, "PUT /v2/things/{id}"))).toBe("php/psr18.sendRequest");
   });
 
+  it("a URL whose first part the reader cannot see, before a '/' literal, is an origin, never a path segment (ory client-php getHostString)", async () => {
+    const facts = await readSnippet("php", {
+      "Api.php": [
+        "<?php",
+        "use Psr\\Http\\Client\\ClientInterface;",
+        "use GuzzleHttp\\Psr7\\Request;",
+        "class Api {",
+        "  public function __construct(private ClientInterface $client) {}",
+        "  public function get($id) {",
+        "    $request = new Request('GET', Hosts::pick($this->settings, $this->index) . '/projects/' . rawurlencode($id));",
+        "    return $this->client->sendRequest($request);",
+        "  }",
+        "}",
+      ].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["GET /projects/{id}"]);
+    expect(factFor(facts, "GET /projects/{id}").prefixUnknown).toBe(true);
+  });
+
   it("Symfony HttpClient: $this->httpClient->request('POST', $url, ['json' => ...])", async () => {
     const facts = await readSnippet("php", {
       "Api.php": [
