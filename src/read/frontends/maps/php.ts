@@ -41,7 +41,7 @@ import {
   joinConcat,
   lastSegment,
   leaf,
-  loopParts,
+  loopAppend,
   named,
   namesIn,
   passThroughRule,
@@ -594,34 +594,13 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   const right = assignment.childForFieldName("right");
   if (left?.type !== "variable_name" || !right) return false;
   const name = variableName(left, cx);
-  if (!name || name === loopVar) return false;
-  let appended: Expr | undefined;
-  if (assignment.type === "augmented_assignment_expression" && cx.text(assignment.childForFieldName("operator") ?? assignment) === ".=") {
-    appended = cx.expr(right);
-  } else if (assignment.type === "assignment_expression" && right.type === "binary_expression") {
-    const head = leftmostDot(right, cx);
-    if (same(head, right) || head.type !== "variable_name" || variableName(head, cx) !== name) return false;
-    const whole = cx.expr(right);
-    if (whole.k !== "concat" || whole.parts.length < 2) return false;
-    const tail = whole.parts.slice(1);
-    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
-  }
-  if (!appended) return false;
-  const { sep, each } = loopParts(appended);
-  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, statement);
-  return true;
+  if (!name) return false;
+  const compound = assignment.type === "augmented_assignment_expression" && cx.text(assignment.childForFieldName("operator") ?? assignment) === ".=";
+  if (!compound && assignment.type !== "assignment_expression") return false;
+  const append = { at: statement, left, name, compound, right };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_expression", operator: ".", isName: (head) => head.type === "variable_name" && variableName(head, cx) === name });
 }
 
-/** The leftmost operand of a `.` chain. kit.ts leftmostAdd walks `+`; PHP joins with `.`. */
-function leftmostDot(node: Node, cx: LowerCx): Node {
-  let current = node;
-  while (current.type === "binary_expression" && cx.text(current.childForFieldName("operator") ?? current) === ".") {
-    const left = current.childForFieldName("left");
-    if (!left) break;
-    current = left;
-  }
-  return current;
-}
 
 function statementsOf(body: Node | null): Node[] {
   if (!body) return [];

@@ -31,7 +31,7 @@ import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
-import { armGuards, guardsOf, joinConcat, leftmostAdd, loopParts, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
+import { armGuards, guardsOf, joinConcat, loopAppend, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
 
 type NewExpr = Extract<Expr, { k: "new" }>;
 
@@ -436,25 +436,11 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   const rights = named(statement.childForFieldName("right"));
   if (lefts.length !== 1 || rights.length !== 1 || lefts[0]!.type !== "identifier") return false;
   const left = lefts[0]!;
-  const right = rights[0]!;
   const name = cx.text(left);
-  if (name === loopVar) return false;
   const operator = cx.text(statement.childForFieldName("operator") ?? statement);
-  let appended: Expr | undefined;
-  if (operator === "+=") {
-    appended = cx.expr(right);
-  } else if (operator === "=") {
-    const head = leftmostAdd(right, cx, "binary_expression");
-    if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
-    const whole = cx.expr(right);
-    if (whole.k !== "concat" || whole.parts.length < 2) return false;
-    const tail = whole.parts.slice(1);
-    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
-  }
-  if (!appended) return false;
-  const { sep, each } = loopParts(appended);
-  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, statement);
-  return true;
+  if (operator !== "+=" && operator !== "=") return false;
+  const append = { at: statement, left, name, compound: operator === "+=", right: rights[0]! };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_expression", isName: (head) => head.type === "identifier" && cx.text(head) === name });
 }
 
 const forStatement: StmtRule = (node, cx) => {

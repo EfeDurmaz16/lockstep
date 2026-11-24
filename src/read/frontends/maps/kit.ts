@@ -330,6 +330,49 @@ export function loopParts(appended: Expr): { sep: string; each: Expr } {
   return { sep: "", each: appended };
 }
 
+/** One append to a name inside a loop body, as the map found it in its grammar. */
+export interface LoopAppend {
+  /** The statement the assignment is recorded at. */
+  at: Node;
+  /** The assigned name node and its name. */
+  left: Node;
+  name: string;
+  /** True for the compound form (`p += x`, PHP `p .= x`); false for `p = p + x`. */
+  compound: boolean;
+  right: Node;
+}
+
+/**
+ * `p += "/" + s` or `p = p + "/" + s` in a loop over `over`: one loopJoin assignment of `p`. The map
+ * finds the parts (LoopAppend); this builds the Expr. `binary` and `operator` name the grammar's join
+ * (`binary_expression` and `+`, PHP `.`), and `isName` says the leftmost operand is `p` itself.
+ * Returns false, recording nothing, for any other statement.
+ */
+export function loopAppend(
+  cx: LowerCx,
+  append: LoopAppend | undefined,
+  loopVar: string,
+  over: Expr,
+  join: { binary: string; operator?: string; isName: (head: Node) => boolean },
+): boolean {
+  if (!append || append.name === loopVar) return false;
+  let appended: Expr | undefined;
+  if (append.compound) {
+    appended = cx.expr(append.right);
+  } else {
+    if (append.right.type !== join.binary) return false;
+    const head = leftmostAdd(append.right, cx, join.binary, join.operator);
+    if (same(head, append.right) || !join.isName(head)) return false;
+    const whole = cx.expr(append.right);
+    if (whole.k !== "concat" || whole.parts.length < 2) return false;
+    const tail = whole.parts.slice(1);
+    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
+  }
+  const { sep, each } = loopParts(appended);
+  cx.assign(append.name, { k: "loopJoin", seed: cx.ident(append.name, append.left), each, over, sep }, append.at);
+  return true;
+}
+
 /** True when two handles name one node: web-tree-sitter hands out a new Node object on every access, so `===` is not identity. */
 export function same(a: Node, b: Node | null | undefined): boolean {
   return b !== null && b !== undefined && a.id === b.id;
@@ -340,10 +383,10 @@ export function named(node: Node | null | undefined): Node[] {
   return node ? node.namedChildren.filter((child): child is Node => child !== null && child.type !== "comment") : [];
 }
 
-/** The leftmost operand of a chain of `+` (a + b + c gives a). `binary` is the grammar's node type for a binary operation. */
-export function leftmostAdd(node: Node, cx: LowerCx, binary: string): Node {
+/** The leftmost operand of a chain of `+` (a + b + c gives a), or of `operator` (PHP `.`). `binary` is the grammar's node type for a binary operation. */
+export function leftmostAdd(node: Node, cx: LowerCx, binary: string, operator = "+"): Node {
   let current = node;
-  while (current.type === binary && cx.text(current.childForFieldName("operator") ?? current) === "+") {
+  while (current.type === binary && cx.text(current.childForFieldName("operator") ?? current) === operator) {
     const left = current.childForFieldName("left");
     if (!left) break;
     current = left;

@@ -16,7 +16,7 @@
 //   of the package, binds the module: from ".emails", imported "*". @typing.overload stubs are skipped.
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, EntryExports, Expr, FnIR, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { armGuards, callToNew, isConstantName, joinConcat, leftmostAdd, loopParts, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
+import { armGuards, callToNew, isConstantName, joinConcat, loopAppend, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
 
 type Lit = Extract<Expr, { k: "lit" }>;
@@ -511,23 +511,10 @@ function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): bo
   const right = inner.childForFieldName("right");
   if (!left || left.type !== "identifier" || !right) return false;
   const name = cx.text(left);
-  if (name === loopVar) return false;
-  let appended: Expr | undefined;
-  if (inner.type === "augmented_assignment") {
-    if (cx.text(inner.childForFieldName("operator") ?? inner) !== "+=") return false;
-    appended = cx.expr(right);
-  } else if (inner.type === "assignment" && right.type === "binary_operator") {
-    const head = leftmostAdd(right, cx, "binary_operator");
-    if (head === right || head.type !== "identifier" || cx.text(head) !== name) return false;
-    const whole = cx.expr(right);
-    if (whole.k !== "concat" || whole.parts.length < 2) return false;
-    const tail = whole.parts.slice(1);
-    appended = tail.length === 1 ? tail[0]! : { k: "concat", parts: tail };
-  }
-  if (!appended) return false;
-  const { sep, each } = loopParts(appended);
-  cx.assign(name, { k: "loopJoin", seed: cx.ident(name, left), each, over, sep }, inner);
-  return true;
+  const compound = inner.type === "augmented_assignment";
+  if (compound ? cx.text(inner.childForFieldName("operator") ?? inner) !== "+=" : inner.type !== "assignment") return false;
+  const append = { at: inner, left, name, compound, right };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_operator", isName: (head) => head.type === "identifier" && cx.text(head) === name });
 }
 
 const PY_STRING_SET = new Set(["tuple", "list", "set"]);
