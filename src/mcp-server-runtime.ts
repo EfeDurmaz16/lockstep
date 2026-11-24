@@ -25,6 +25,8 @@ export interface OperationRow {
   method: string;
   path: string;
   resource: string;
+  /** The flat namespace, when the resource is a nested chain (agents.automations is agentsAutomations). */
+  namespace?: string;
   verb: string;
   kind: string;
   tool: string;
@@ -334,11 +336,16 @@ export function resolveConfig(argv: readonly string[] = [], env: Record<string, 
 // Safety gates
 // ---------------------------------------------------------------------------
 
+/** A resource selector names the row's resource, or its flat namespace in a nested kit. */
+function inResource(row: OperationRow, name: string): boolean {
+  return row.resource === name || row.namespace === name;
+}
+
 function selectorMatches(row: OperationRow, selector: string): boolean {
   if (selector === "*") return true;
   if (selector === row.id || selector === row.tool || selector === row.operationId) return true;
   if (selector === row.method + " " + row.path) return true;
-  if (selector.endsWith(".*") && row.resource === selector.slice(0, -2)) return true;
+  if (selector.endsWith(".*") && inResource(row, selector.slice(0, -2))) return true;
   return false;
 }
 
@@ -363,7 +370,7 @@ function groupSelected(row: OperationRow, selector: string): boolean {
 }
 
 function inScope(row: OperationRow, config: ServerConfig): boolean {
-  if (config.toolsets && !config.toolsets.includes(row.resource)) return false;
+  if (config.toolsets && !config.toolsets.some((name) => inResource(row, name))) return false;
   if (config.tools && !config.tools.some((selector) => selectorMatches(row, selector) || groupSelected(row, selector))) return false;
   return true;
 }
@@ -389,7 +396,7 @@ export function checkSelectors(config: ServerConfig): void {
     }
   };
   const ids = OPERATIONS.flatMap((row) => [row.id, row.tool]);
-  check("--toolsets", config.toolsets, (selector) => OPERATIONS.some((row) => row.resource === selector), OPERATIONS.map((row) => row.resource));
+  check("--toolsets", config.toolsets, (selector) => OPERATIONS.some((row) => inResource(row, selector)), OPERATIONS.map((row) => row.resource));
   check("--tools", config.tools, (selector) => OPERATIONS.some((row) => selectorMatches(row, selector) || groupSelected(row, selector)), [...ids, ...GROUPS.map((group) => group.tool)]);
   check("--allow-destructive", config.allowDestructive, (selector) => OPERATIONS.some((row) => selectorMatches(row, selector)), OPERATIONS.filter((row) => row.access === "destructive").map((row) => row.id));
 }

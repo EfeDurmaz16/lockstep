@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { BindError } from "../src/client/bind.js";
 import type { ClientModel } from "../src/client/model.js";
@@ -96,6 +97,21 @@ describe("a nested kit from the product inputs", () => {
       expect(report.ok).toBe(true);
     });
   }
+
+  it("lets --toolsets name a nested resource by its chain or by its flat namespace (OpenAI)", async () => {
+    const kit = scratch("toolsets");
+    const { kit: generated } = generateInto(kit, FIXTURES[0]);
+    const server = (await import(pathToFileURL(join(kit, "dist", "mcp-server.mjs")).href)) as {
+      resolveConfig: (argv: string[], env: Record<string, string>) => unknown;
+      createState: (config: unknown) => { surface: { tools: { name: string }[] } };
+    };
+    const tools = (name: string) => server.createState(server.resolveConfig(["--mode", "tools", "--toolsets", name], {})).surface.tools.map((tool) => tool.name).sort();
+    const chain = tools("chat.completions");
+    const expected = ["GET /chat/completions", "POST /chat/completions", "GET /chat/completions/{completion_id}"].map((key) => operation(generated.model, key).names.mcp!.path.at(-1)!).sort();
+    expect(chain.filter((name) => expected.includes(name))).toEqual(expected);
+    expect(tools("chatCompletions")).toEqual(chain);
+    expect(() => tools("chatCompletionz")).toThrow(/matches no operation/);
+  });
 
   it("reaches a declared stream through the chain its siblings use (OpenAI)", () => {
     const { kit } = generateInto(scratch("stream"), FIXTURES[0]);

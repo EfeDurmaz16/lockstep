@@ -67,6 +67,8 @@ export interface McpOperationRow {
   method: string;
   path: string;
   resource: string;
+  /** The flat namespace (`agentsAutomations`), when the resource is a nested chain that spells it differently. */
+  namespace?: string;
   verb: string;
   kind: string;
   tool: string;
@@ -765,6 +767,8 @@ export function buildMcpServerPlan(
       method: op.method.toUpperCase(),
       path: op.path,
       resource: resourceName,
+      // A nested kit's docs and its flat deprecated aliases still name the flat namespace; --toolsets accepts both.
+      ...(resourceName !== seed.ns ? { namespace: seed.ns } : {}),
       verb,
       kind: op.kind,
       tool,
