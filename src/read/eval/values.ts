@@ -897,7 +897,7 @@ const FREE_BUILTINS = new Map<string, Builtin>([
  * - Stainless TypeScript: multipartFormRequestOptions({ body, ...options }, client) and its maybe- form send
  *   the same options with the body as multipart form fields under the same keys: the options object itself.
  */
-type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" | "first" | "base" | "template-third" };
+type RuntimeHelper = { generator: string; kind: "brace" | "curried-template" | "second" | "first" | "base" } | { generator: string; kind: "template"; arg: number };
 const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
   ["path_template", { generator: "stainless", kind: "brace" }],
   ["multipartFormRequestOptions", { generator: "stainless", kind: "first" }],
@@ -907,7 +907,10 @@ const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
   // Speakeasy Ruby: base_url = Utils.template_url(url, params) is the server's base URL (a hole the path cleaner
   // drops), and Utils.generate_url(Request, base_url, "/x/{id}", request) fills each {name} from the request.
   ["template_url", { generator: "speakeasy", kind: "base" }],
-  ["generate_url", { generator: "speakeasy", kind: "template-third" }],
+  ["generate_url", { generator: "speakeasy", kind: "template", arg: 2 }],
+  // Speakeasy PHP 1.x: Utils::generateUrl($baseUrl, '/x/{id}', Request::class, $request) fills the {name}
+  // holes of its second argument (shippo-php-sdk: 70 sends).
+  ["generateUrl", { generator: "speakeasy", kind: "template", arg: 1 }],
 ]);
 
 /** Methods on a string (or array) value. */
@@ -1292,8 +1295,8 @@ function runtimeHelper(call: CallExpr, env: EvalEnv): Value | undefined {
   if (helper.kind === "second") return call.args[1] && !call.args[1].spread ? strValue(toStr(evaluate(call.args[1].value, env))) : undefined;
   if (helper.kind === "first") return evaluate(first.value, env);
   if (helper.kind === "base") return strValue(makeStr([[{ hole: "base_url" }]], false, "literal"));
-  if (helper.kind === "template-third") {
-    const template = call.args[2];
+  if (helper.kind === "template") {
+    const template = call.args[helper.arg];
     return template && !template.spread ? evalFmt({ k: "fmt", style: "template", template: template.value, args: [] }, env, true) : undefined;
   }
   if (helper.kind === "brace") return evalFmt({ k: "fmt", style: "brace", template: first.value, args: call.args.slice(1) }, env);
