@@ -286,6 +286,14 @@ describe("release-lag", () => {
     expect(byKind(deriveFacts(inventoryOf([moved])).facts, "release-lag")[0]).toMatchObject({ shown: false, hiddenBecause: "acme 3.1.0 names acme/acme-js as its source repository" });
   });
 
+  // pusher/cli on the Go proxy (review of 2026-11-25): "v0.0.0-20230605152704-7e022013999e ... was published on
+  // 2023-06-05" stated a release that was never made; the time is the commit's.
+  it("holds back a Go pseudo-version default: a commit, not a release", () => {
+    const pseudo = "v0.0.0-20230605152704-7e022013999e";
+    const cli = surface("pusher/cli", { kind: "cli", language: "go", package: { system: "go", name: "github.com/pusher/cli", manifest: "go.mod" }, registry: registry("go", "github.com/pusher/cli", pseudo, "2023-06-05T15:27:04Z") });
+    expect(byKind(deriveFacts(inventoryOf([cli])).facts, "release-lag")[0]).toMatchObject({ shown: false, hiddenBecause: `the default version ${pseudo} is a Go pseudo-version, a commit and not a tagged release` });
+  });
+
   it("with no tag found states no commit count, and is shown only by age", () => {
     const noTag: OrgSurface["release"] = { state: "unknown", version: "3.1.0", why: "no tag for 3.1.0 among 12 tags" };
     expect(byKind(deriveFacts(inventoryOf([sdk({ release: noTag }, "2026-05-01T00:00:00Z")])).facts, "release-lag")).toHaveLength(0);
@@ -396,6 +404,18 @@ describe("surface-pins-old-sdk", () => {
     expect(near).toMatchObject({ shown: false, hiddenBecause: "same major version, and the lowest allowed version is less than 180 days older than the default version (or its date is not known)" });
     expect(pins("^1.9.0", "1.9.0", "2026-01-01T00:00:00Z", "2026-06-29T00:00:00Z")).toHaveLength(0);
     expect(pins("workspace:*", "1.9.0", "2026-01-01T00:00:00Z", "2026-06-29T00:00:00Z")).toHaveLength(0);
+  });
+
+  // elevenlabs ^2.31.0 with 2.79.0, makenotion ^5.1.0 with 5.31.1, knock-mcp ^1.32.0 with 1.41.1 (review of
+  // 2026-11-25): a fresh install resolves to the default version, so the old floor says nothing a user meets.
+  it("holds back a range that admits the default version, however old its floor", () => {
+    const [caret] = pins("^2.31.0", "2.79.0", "2025-01-01T00:00:00Z", "2026-11-01T00:00:00Z");
+    expect(caret).toMatchObject({ shown: false, hiddenBecause: "the range ^2.31.0 allows the default version 2.79.0" });
+    expect(pins(">=1.2.0,<2", "1.9.0", "2025-01-01T00:00:00Z", "2026-11-01T00:00:00Z")[0]).toMatchObject({ shown: false });
+    expect(pins("~> 1.2", "1.9.0", "2025-01-01T00:00:00Z", "2026-11-01T00:00:00Z")[0]).toMatchObject({ shown: false });
+    // ^0.3.1 stops below 0.4.0, and an exact pin admits nothing else: both stay shown.
+    expect(pins("^0.3.1", "0.9.0", "2025-01-01T00:00:00Z", "2026-11-01T00:00:00Z")[0]).toMatchObject({ shown: true });
+    expect(pins("1.4.0", "1.9.0", "2025-01-01T00:00:00Z", "2026-11-01T00:00:00Z")[0]).toMatchObject({ shown: true });
   });
 });
 

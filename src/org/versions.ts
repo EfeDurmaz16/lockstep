@@ -187,3 +187,65 @@ export function compareVersionsByParts(a: string, b: string): number | undefined
   }
   return 0;
 }
+
+/**
+ * True when a dependency range admits `version`, so a fresh install can resolve to it; false when it does not;
+ * undefined when the range is not one of the forms read here. Read: npm and Cargo-style "^1.2.3", "~1.2.3",
+ * RubyGems "~> 1.2", comparator lists (">=1.2.0 <2", ">=1.2,<2", "==1.2.3"), and a bare version (exact).
+ * Only the first "||" alternative is read when it admits; any alternative that admits is enough.
+ */
+export function rangeAdmits(range: string, version: string): boolean | undefined {
+  const target = version.trim();
+  if (compareVersionsByParts(target, target) === undefined) return undefined;
+  const alternatives = range.trim().split(/\s*\|\|\s*/).filter(Boolean);
+  if (!alternatives.length) return undefined;
+  let unread = false;
+  for (const alternative of alternatives) {
+    const admits = alternativeAdmits(alternative, target);
+    if (admits) return true;
+    if (admits === undefined) unread = true;
+  }
+  return unread ? undefined : false;
+}
+
+function alternativeAdmits(text: string, version: string): boolean | undefined {
+  const cmp = (a: string, b: string): number | undefined => compareVersionsByParts(a, b);
+  const parts = (core: string): number[] => core.replace(/^v/, "").split(/[-+]/)[0]!.split(".").map(Number);
+  const caret = /^\^\s*(v?\d+(?:\.\d+){0,2}(?:[-+][0-9A-Za-z.-]+)?)$/.exec(text);
+  const tilde = /^~(?!>)\s*(v?\d+(?:\.\d+){0,2}(?:[-+][0-9A-Za-z.-]+)?)$/.exec(text);
+  const pessimistic = /^~>\s*(v?\d+(?:\.\d+){0,3})$/.exec(text);
+  const upper = (floor: string, bump: number[]): boolean | undefined => {
+    const low = cmp(version, floor);
+    if (low === undefined) return undefined;
+    if (low < 0) return false;
+    const have = parts(version);
+    for (let i = 0; i < bump.length; i += 1) if ((have[i] ?? 0) !== bump[i]) return false;
+    // A prerelease of the next version is not inside the range.
+    return !isPrereleaseVersion(version) || isPrereleaseVersion(floor);
+  };
+  if (caret) {
+    const floor = parts(caret[1]!);
+    const lead = floor.findIndex((part, index) => part !== 0 || index === floor.length - 1);
+    return upper(caret[1]!, floor.slice(0, Math.max(lead, 0) + 1));
+  }
+  if (tilde) {
+    const floor = parts(tilde[1]!);
+    return upper(tilde[1]!, floor.slice(0, floor.length > 1 ? 2 : 1));
+  }
+  if (pessimistic) {
+    const floor = parts(pessimistic[1]!);
+    return upper(pessimistic[1]!, floor.slice(0, Math.max(floor.length - 1, 1)));
+  }
+  const comparators = text.split(/\s*,\s*|\s+(?=[<>=!~])/).filter(Boolean);
+  if (!comparators.length) return undefined;
+  for (const comparator of comparators) {
+    const match = /^(>=|<=|>|<|==|=|!=)?\s*(v?\d+(?:\.\d+)*(?:[-.]?[0-9A-Za-z.]+)?)$/.exec(comparator);
+    if (!match) return undefined;
+    const order = cmp(version, match[2]!);
+    if (order === undefined) return undefined;
+    const op = match[1] ?? "=";
+    const holds = op === ">=" ? order >= 0 : op === "<=" ? order <= 0 : op === ">" ? order > 0 : op === "<" ? order < 0 : op === "!=" ? order !== 0 : order === 0;
+    if (!holds) return false;
+  }
+  return true;
+}

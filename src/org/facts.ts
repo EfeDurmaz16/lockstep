@@ -17,7 +17,7 @@ import { githubRepoOf, nativeRegistryUrl, registryPageUrl } from "./registry.js"
 import { repoLink } from "./repo-view.js";
 import { detailSentence, networkLine } from "./report/wording.js";
 import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, ProbeResult } from "./types.js";
-import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, compareVersionsByParts, daysBetween, isGoPseudoVersion, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeFloor } from "./versions.js";
+import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, compareVersionsByParts, daysBetween, isGoPseudoVersion, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeAdmits, rangeFloor } from "./versions.js";
 
 export type FactKind =
   | "api-version-lag"
@@ -666,7 +666,9 @@ function releaseLag(inventory: OrgInventory): Derived {
     const byAge = ageDays >= 365 && !surface.archived;
     const byCommits = code !== undefined && code >= 5 && oldestAge !== undefined && oldestAge >= 90;
     const newer = newerThanDefault(surface);
-    const doubt = packageDoubt(surface, inventory.logins) ?? (newer ? `${newer.version} was published on ${newer.publishedAt.slice(0, 10)}, after the default version ${registry.defaultVersion}, so the default is not the last release` : undefined);
+    // A Go pseudo-version names a commit the proxy serves: no release was made, so no release date can be stated.
+    const pseudo = surface.package.system === "go" && isGoPseudoVersion(registry.defaultVersion) ? `the default version ${registry.defaultVersion} is a Go pseudo-version, a commit and not a tagged release` : undefined;
+    const doubt = packageDoubt(surface, inventory.logins) ?? pseudo ?? (newer ? `${newer.version} was published on ${newer.publishedAt.slice(0, 10)}, after the default version ${registry.defaultVersion}, so the default is not the last release` : undefined);
     const ref: PackageRef = { system: surface.package.system, name: surface.package.name };
     const registryLink = registryPageUrl(ref, registry.defaultVersion);
     const secondLink = release?.compareLink ?? treeLink(surface);
@@ -880,7 +882,9 @@ function surfacePinsOldSdk(inventory: OrgInventory): Derived {
       if (order === undefined || order >= 0) continue;
       const majorDiffers = majorOf(pinned) !== majorOf(latest);
       const gapDays = daysBetween(dependency.pinnedPublishedAt, sdk.registry.defaultPublishedAt);
-      const show = majorDiffers || (gapDays !== undefined && gapDays >= 180);
+      // A range that admits the default version installs it on a fresh install: the old floor is true, and moot.
+      const admitsLatest = rangeAdmits(dependency.range, latest) === true;
+      const show = !admitsLatest && (majorDiffers || (gapDays !== undefined && gapDays >= 180));
       const ref: PackageRef = { system: dependency.system, name: sdk.package!.name };
       const link = repoLink(surface.repo, dependency.manifest);
       const registryLink = registryPageUrl(ref, latest);
@@ -911,7 +915,7 @@ function surfacePinsOldSdk(inventory: OrgInventory): Derived {
           anchors: [repoAnchor(surface), `sdk:${ref.system}/${ref.name}`],
           curl: curlOf(ref),
           shown: show,
-          ...(show ? {} : { hiddenBecause: "same major version, and the lowest allowed version is less than 180 days older than the default version (or its date is not known)" }),
+          ...(show ? {} : { hiddenBecause: admitsLatest ? `the range ${dependency.range} allows the default version ${latest}` : "same major version, and the lowest allowed version is less than 180 days older than the default version (or its date is not known)" }),
         }),
       );
     }
