@@ -557,10 +557,14 @@ export async function runHttp(
   return out;
 }
 
-function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
-  if (!sdkPath.endsWith(".ts")) return { path: sdkPath, cleanup: () => {} };
-  const source = ts.sys.readFile(sdkPath);
-  if (!source) throw new Error(`cannot read ${sdkPath}`);
+/**
+ * The last TypeScript SDK transpiled, by path and source text. check runs one kit's sdk.ts once per scenario and
+ * once per swept operation; Stripe's is 5 MB and takes about 0.4 s to transpile. A changed source transpiles again.
+ */
+let lastTranspiled: { path: string; source: string; js: string } | undefined;
+
+function transpiledSdk(sdkPath: string, source: string): string {
+  if (lastTranspiled?.path === sdkPath && lastTranspiled.source === source) return lastTranspiled.js;
   const js = ts.transpileModule(source, {
     compilerOptions: {
       module: ts.ModuleKind.ESNext,
@@ -568,6 +572,15 @@ function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
     },
     fileName: sdkPath,
   }).outputText;
+  lastTranspiled = { path: sdkPath, source, js };
+  return js;
+}
+
+function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
+  if (!sdkPath.endsWith(".ts")) return { path: sdkPath, cleanup: () => {} };
+  const source = ts.sys.readFile(sdkPath);
+  if (!source) throw new Error(`cannot read ${sdkPath}`);
+  const js = transpiledSdk(sdkPath, source);
   const out = join(dirname(sdkPath), `.lockstep-sdk-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.mjs`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, js);
