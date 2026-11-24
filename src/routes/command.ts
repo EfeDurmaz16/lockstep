@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { parseOpenApi } from "../parse.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
-import { fetchRelease, type ReleaseInfo } from "./registry.js";
+import { fetchRelease, fleetRegistryClient, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { asVerb } from "../match/route.js";
 import { extractRoutes } from "./extract.js";
@@ -191,12 +191,13 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   const inputs: SurfaceInput[] = [];
   const extractions: RouteExtraction[] = [];
   const seenIds = new Set<string>();
+  const registryClient = args.fetch ? undefined : fleetRegistryClient(args.runtime);
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
       const extraction = await routesFromSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}) });
       let release: ReleaseInfo | undefined;
-      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
+      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch, registryClient);
       return { extraction, release };
     }),
   );
