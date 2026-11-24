@@ -5,7 +5,7 @@
 // API, or only telemetry it discloses and lets the user turn off (a Node connect hook logs every
 // socket; a native CLI is watched through a logging proxy). TEL-2: the User-Agent names the CLI, its version, the
 // runtime and a detected coding agent.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { startRecordingServer } from "../../../src/wirekit/index.js";
 import { defineCriterion, type ApplyContext, type RunContext } from "../../core/criterion.js";
@@ -22,8 +22,7 @@ function needsRead(ctx: ApplyContext): true | { na: string } {
   return readRole(ctx) ? true : { na: "the API has no get or list operation" };
 }
 
-function read(ctx: RunContext, extra: string[] = [], options: Parameters<typeof runCli>[2] = {}) {
-  const role = readRole(ctx)!;
+function read(ctx: RunContext, extra: string[] = [], options: Parameters<typeof runCli>[2] = {}, role = readRole(ctx)!) {
   const binding = cliBindingFor(ctx.subject, role.opKey)!;
   return runCli(ctx, [...argvFor(binding, role.args), ...extra], { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, ...options });
 }
@@ -52,6 +51,71 @@ function files(dir: string, root = dir, out: string[] = []): string[] {
   return out;
 }
 
+/** The product-prefixed pager variable `help environment` documents (gh: GH_PAGER), if any. */
+function pagerVar(ctx: RunContext, helpText: string): string | undefined {
+  const products = productNames(ctx.subject);
+  return [...helpText.matchAll(/\b([A-Z][A-Z0-9]*_PAGER)\b/g)].map((match) => match[1]!).find((name) => products.some((product) => name.toLowerCase().replace(/_/g, "").startsWith(product)));
+}
+
+/**
+ * The chain driven on the pager setting, for a CLI with no base URL variable of its own. Each layer
+ * points the pager at its own script that writes the layer's name to a marker file; the read runs on
+ * a pseudo-terminal (a pager only starts there) and the marker says which layer won.
+ */
+async function pagerChain(ctx: RunContext, name: string, helpText: string) {
+  const evidence: EvidenceRef[] = [];
+  const problems: string[] = [];
+  const marker = join(ctx.scratch, "cfg1-pager-marker");
+  const script = (layer: string) => {
+    const path = join(ctx.scratch, `cfg1-pager-${layer}.sh`);
+    writeFileSync(path, `#!/bin/sh\necho ${layer} >> '${marker}'\ncat\n`, { mode: 0o755 });
+    return path;
+  };
+  // A list is what pages (gh's variable get prints one value and starts no pager), so the list role
+  // is read when it has a CLI binding.
+  const list = ctx.role("list");
+  const role = list && cliBindingFor(ctx.subject, list.opKey) ? list : readRole(ctx)!;
+  const won = async (extra: string[], env: Record<string, string>, home: string) => {
+    writeFileSync(marker, "");
+    const run = await read(ctx, extra, { home, tty: true, env }, role);
+    const layers = existsSync(marker) ? readFileSync(marker, "utf8").split("\n").filter(Boolean) : [];
+    return { run, layer: layers[0] ?? "none" };
+  };
+  const home = freshHome(ctx);
+  const set = await runCli(ctx, ["config", "set", "pager", script("config")], { home });
+  evidence.push({ kind: "exit", summary: `config set pager <script>: exit ${set.exit}` });
+  if (set.exit !== 0) return ctx.unknown(`the CLI names no base URL variable of its own and documents ${name}, but config set pager is refused (exit ${set.exit}), so the chain cannot be driven`, evidence);
+  const configOnly = await won([], {}, home);
+  if (configOnly.layer === "none") return ctx.unknown(`the CLI names no base URL variable of its own, and the read starts no pager on a terminal (exit ${configOnly.run.exit}), so the ${name} chain cannot be driven`, evidence);
+  const envOverConfig = await won([], { [name]: script("env") }, home);
+  const flag = await won(["--pager", script("flag")], { [name]: script("env") }, home);
+  const flagRefused = rejectsOption(flag.run, "--pager") || flag.run.exit === 2 || flag.run.wire.length === 0;
+  evidence.push({ kind: "result", summary: `pager that ran: config only ${configOnly.layer}; ${name} over config ${envOverConfig.layer}; --pager over ${name} ${flagRefused ? "refused (no flag)" : flag.layer}` });
+  if (configOnly.layer !== "config") problems.push(`the user config's pager is not used (${configOnly.layer} ran)`);
+  if (envOverConfig.layer !== "env") problems.push(`${name} does not beat the user config (${envOverConfig.layer} ran)`);
+  if (flagRefused) problems.push("no flag layer: --pager is not an option");
+  else if (flag.layer !== "flag") problems.push(`--pager does not beat ${name} (${flag.layer} ran)`);
+  const invalid = await won([], { [name]: join(ctx.scratch, "no-such-pager") }, home);
+  evidence.push({ kind: "exit", summary: `${name}=<missing program>: exit ${invalid.run.exit}, ${invalid.run.wire.length} requests` });
+  if (invalid.run.exit === 0 || invalid.run.wire.length) problems.push(`an invalid ${name} falls back: the command still runs (exit ${invalid.run.exit}, ${invalid.run.wire.length} requests) instead of failing`);
+  const debug = await read(ctx, ["--debug"], { home, env: { [name]: script("env") } }, role);
+  if (!debug.stderr.includes(name) && !/source/i.test(debug.stderr)) problems.push("--debug does not name the winning source");
+  if (!/project|\.rc\b|config file in the (current|working) dir/i.test(helpText)) problems.push("no project-file layer");
+  const products = productNames(ctx.subject);
+  const written = files(home).filter((file) => !products.some((product) => file.toLowerCase().replace(/[^a-z0-9/]/g, "").split("/").some((part) => part.includes(product))));
+  evidence.push({ kind: "file", summary: `files under HOME outside the product's own dir: ${written.join(", ") || "none"}` });
+  if (written.length) problems.push(`it wrote files it does not own: ${written.slice(0, 3).join(", ")}`);
+  const prefix = `driven on the pager (${name}), the CLI having no base URL variable of its own: `;
+  if (problems.length >= 3) return ctx.fail(prefix + problems.join("; "), evidence);
+  if (problems.length) return ctx.partial(prefix + problems.join("; "), evidence);
+  return ctx.pass(prefix + "flag beats env beats user config, --debug names the source, an invalid value fails, and only its own files are written", evidence);
+}
+
+// v3: a CLI with no base URL variable of its own is driven on another setting it documents: the
+// product-prefixed pager variable in help environment against `config set pager` (gh: GH_PAGER
+// against the pager key), each layer's pager a script that names its layer, read through the list
+// role on a pseudo-terminal. v2 drove only a base URL
+// variable and called gh unknown, a name assumption: the rule is about every setting.
 // v2: the precedence chain is driven through the CLI's own base URL variable (the manifest's); a CLI
 // bench reaches only through a proxy variable (gh: HTTP_PROXY, since gh takes a host, not a URL) has
 // none to drive, and the row is unknown. A refused --timeout is skipped (this row is not about that
@@ -59,7 +123,7 @@ function files(dir: string, root = dir, out: string[] = []): string[] {
 export const cfg1 = defineCriterion({
   id: "cli/CFG-1",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -71,7 +135,12 @@ export const cfg1 = defineCriterion({
     if (!cliBindingFor(ctx.subject, readRole(ctx)!.opKey)) return ctx.unknown("the read role has no CLI binding");
     const target = cliTarget(ctx)!;
     const own = ctx.subject.manifest?.env.cli?.baseUrl;
-    if (!own || own !== target.baseUrlEnv || viaProxy(target.baseUrlEnv)) return ctx.unknown(`the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through ${target.baseUrlEnv ?? "nothing"}), so the precedence chain cannot be driven`);
+    if (!own || own !== target.baseUrlEnv || viaProxy(target.baseUrlEnv)) {
+      const help = await runCli(ctx, ["help", "environment"]);
+      const pager = help.exit === 0 ? pagerVar(ctx, help.stdout) : undefined;
+      if (pager) return pagerChain(ctx, pager, help.stdout);
+      return ctx.unknown(`the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through ${target.baseUrlEnv ?? "nothing"}) and documents no product-prefixed pager variable, so the precedence chain cannot be driven`);
+    }
     const server = await ctx.server();
     const evidence: EvidenceRef[] = [];
     const problems: string[] = [];
