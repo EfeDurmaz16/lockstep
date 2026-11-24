@@ -13,6 +13,8 @@ const CLASS_SELF_NAMES = new Set(["static", "cls"]);
 const SOURCE_EXTENSION = /\.(d\.ts|tsx?|mts|cts|jsx?|mjs|cjs|py|go|rb|php|java|cs)$/;
 const MAX_REEXPORT_HOPS = 4;
 const MAX_BASE_HOPS = 8;
+/** Languages whose package is a folder: a bare name means the declaration of the file's own folder first. */
+const FOLDER_PACKAGES: ReadonlySet<string> = new Set(["go", "java"]);
 const MAX_BASES = 512;
 
 export interface ProgramIndex {
@@ -349,16 +351,6 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     const all = byName.get(name) ?? [];
     const own = all.find((item) => fileOf(item) === fromFile);
     if (own) return own;
-    // A Go package is its folder: a bare type name means the one declaration in the file's own folder
-    // (stripe-go event_notification.go's `client *Client` is stripe_client.go's Client, not account.Client).
-    if (facts.language === "go" && !name.includes(".")) {
-      const dir = fromFile.includes("/") ? fromFile.slice(0, fromFile.lastIndexOf("/")) : "";
-      const local = all.filter((item) => {
-        const file = fileOf(item);
-        return (file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "") === dir;
-      });
-      if (local.length === 1) return local[0];
-    }
     const imp = importOf(fromFile, name);
     if (imp && imp.imported !== "*" && hops <= MAX_REEXPORT_HOPS) {
       for (const target of moduleFiles(fromFile, imp.from)) {
@@ -374,6 +366,15 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
           if (hit) return hit;
         }
       }
+    }
+    // Go and Java: a package is its folder. A bare name of the file's own package needs no import, and an
+    // explicit import (above) wins over it: stripe-go event_notification.go's `client *Client` is
+    // stripe_client.go's Client, not account.Client; coinbase prime-sdk-java has two
+    // GetPortfolioCounterpartyIdRequest classes, one per package.
+    if (FOLDER_PACKAGES.has(facts.language) && all.length > 1 && !name.includes(".")) {
+      const folder = posix.dirname(fromFile);
+      const local = all.filter((item) => posix.dirname(fileOf(item)) === folder);
+      if (local.length === 1) return local[0];
     }
     return all.length === 1 ? all[0] : undefined;
   };

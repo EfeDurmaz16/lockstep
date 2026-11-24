@@ -291,6 +291,29 @@ describe("Java sinks: libraries", () => {
     expect(unreadOf(model)).toEqual(["dynamic-path self.request"]);
   });
 
+  it("reads a getter of the request class in the caller's own package when another package has a class of that name", async () => {
+    const service = (pkg: string) =>
+      [
+        `package com.coinbase.prime.${pkg};`,
+        "import com.coinbase.core.common.HttpMethod;",
+        "import com.coinbase.core.service.CoinbaseServiceImpl;",
+        `public class ${pkg === "portfolios" ? "Portfolios" : "Transfers"}ServiceImpl extends CoinbaseServiceImpl {`,
+        "  public Object counterparty(CounterpartyRequest request) {",
+        '    return this.request(HttpMethod.GET, String.format("/portfolios/%s/counterparty", request.getPortfolioId()), request, null, null);',
+        "  }",
+        "}",
+        "",
+      ].join("\n");
+    const request = (pkg: string) => [`package com.coinbase.prime.${pkg};`, "public class CounterpartyRequest {", "  private String portfolioId;", "  public String getPortfolioId() { return portfolioId; }", "}", ""].join("\n");
+    const facts = await readSnippet("java", {
+      "portfolios/PortfoliosServiceImpl.java": service("portfolios"),
+      "portfolios/CounterpartyRequest.java": request("portfolios"),
+      "transfers/TransfersServiceImpl.java": service("transfers"),
+      "transfers/CounterpartyRequest.java": request("transfers"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`).sort()).toEqual(["GET /portfolios/{portfolioId}/counterparty PortfoliosServiceImpl.counterparty", "GET /portfolios/{portfolioId}/counterparty TransfersServiceImpl.counterparty"]);
+  });
+
   it("reads Spring RestTemplate exchange with HttpMethod and the verb helpers", async () => {
     const facts = await readSnippet("java", {
       "Users.java": [
