@@ -796,10 +796,14 @@ export function scoreContradictedOrgs(labels: OrgLabels, replays: readonly OrgRe
     const why = contradiction(labels, row, registry);
     if (why) add(row.org, why);
   }
+  let notPublished = 0;
+  let judgedNotPublished = 0;
   for (const replay of replays) {
     for (const surface of replay.doc ? reportSurfaces(replay.doc) : []) {
       if (surface.release?.state !== "not-published") continue;
+      notPublished += 1;
       const source = sourceOfSurface(labels, replay.entry.org, `${surface.repo.owner}/${surface.repo.name}#${surface.dir}`);
+      if (source) judgedNotPublished += 1;
       if (source?.package) add(replay.entry.org, `${surface.id} is shown not-published; the inventory label has ${source.package.system}:${source.package.name}`);
     }
   }
@@ -810,7 +814,11 @@ export function scoreContradictedOrgs(labels: OrgLabels, replays: readonly OrgRe
     n: new Set(replays.filter((replay) => replay.doc).map((replay) => replay.entry.org)).size,
     unit: "count",
     lines: orgs.map(([org, why]) => ({ key: org, n: why.length, detail: why.slice(0, 3).join("; ") })),
-    notes: labels.facts ? [] : [`${ORG_LABEL_FILES.facts} is not committed: only inventory and registry contradictions were checked`],
+    notes: [
+      ...(labels.facts ? [] : [`${ORG_LABEL_FILES.facts} is not committed: only inventory and registry contradictions were checked`]),
+      // Review of 2026-11-25: six false not-published SDKs sat on sources no label lists, so the gate could not see them.
+      `${judgedNotPublished} of ${notPublished} shown not-published states sit on a labeled source; a false one on the other ${notPublished - judgedNotPublished} is not seen by this row`,
+    ],
   };
 }
 

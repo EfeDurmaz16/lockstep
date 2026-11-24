@@ -334,6 +334,7 @@ describe("fact precision (G2-05) and contradicted orgs (G2-06)", () => {
     replays[0]!.doc!.inventory.apis[0]!.surfaces[0]!.release = { state: "not-published", why: "no manifest" };
     const more = scoreContradictedOrgs(labels, replays);
     expect(more.lines.find((row) => row.key === "acme")!.n).toBe(2);
+    expect(more.notes).toContain("2 of 2 shown not-published states sit on a labeled source; a false one on the other 0 is not seen by this row");
     replays[2]!.doc!.facts[0]!.detail.state = "deprecated";
     expect(scoreContradictedOrgs(labels, replays).value).toBe(1);
   });
