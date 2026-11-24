@@ -1288,6 +1288,12 @@ Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/l
 - commits since a release are counted over the whole commit graph and stated as a lower bound when the walk stops at 200; a version-only tag in a repository of several packages is not taken as the release.
 A fact whose sentence these rules corrected keeps its fingerprint, so the frozen label of the old sentence still counts against G2-05 until a new hand check reads the new sentence.
 
+Rules added on 2026-11-25, after two adversarial reviews of PR 2 (a truth lens and a structure lens):
+- "not published" is a statement about the repository: it needs every registry source to answer not found for the manifest's name, no package under the repository's own name on that registry that names this repository as its source, no dev-tooling-only manifest and no manifest of a registry Lockstep does not read in the folder, and deps.dev to tie no package to the repository; otherwise unknown;
+- a Gradle group or version is read only where it sets the project (the top level, or an `allprojects` or `subprojects` block), never from a task block;
+- a pin fact is held back when the declared range admits the SDK's default version, and a release-lag fact when the default version is a Go pseudo-version;
+- G2-05 and G2-06 judge a fact by the sentence its label judged, not by fingerprint alone, and G2-05 cannot score when under 0.9 of the labels, or under 0.2 of the shown facts, still match a judged sentence.
+
 Discovery rules added on 2026-11-23, after the G2-01 replay listed the labeled surfaces the name alone did not find. There is still no hand-kept login table (design-pr2 decision 9):
 - an organization with two public repositories or fewer takes a second login only when two or more registries' packages named exactly like it lead there (after GitHub's redirect of a moved repository); one registry is not enough, because a package name is free to take. postmark gets ActiveCampaign; gitlab gets nothing, because npm and RubyGems lead to two community owners;
 - a repository named for the company (or an SDK word: server-sdk-kotlin) and a language and nothing else is an SDK sign, like a role word; a repository named only a language word needs its package to name the company; a name of language words only is not one;
