@@ -845,6 +845,8 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["Uri.EscapeDataString", "identity"],
   ["HttpUtility.UrlEncode", "identity"],
   ["WebUtility.UrlEncode", "identity"],
+  // ASP.NET QueryHelpers.AddQueryString(uri, query): the URI with a query string appended; the path is the URI.
+  ["QueryHelpers.AddQueryString", "identity"],
   ["URLEncoder.encode", "identity"],
   ["CGI.escape", "identity"],
 ]);
@@ -901,6 +903,9 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["trim", "trim"],
   ["strip", "trim"],
   ["Trim", "trim"],
+  // C# path.TrimStart('/') and TrimEnd('/'): the path shape is the same once slashes are collapsed.
+  ["TrimStart", "receiver"],
+  ["TrimEnd", "receiver"],
   ["toString", "receiver"],
   ["to_s", "receiver"],
   ["ToString", "receiver"],
@@ -1630,9 +1635,11 @@ export function lambdaObject(fnId: string, env: EvalEnv, closure?: ReadonlyMap<s
 /** new URL(path) is the path; new URL(path, base) resolves path against base. */
 function urlValue(expr: Extract<Expr, { k: "new" }>, env: EvalEnv): Value | undefined {
   const name = expr.type.split(".").pop();
-  if (name !== "URL" || programIndex(env.facts).classByName(expr.type, env.fn.file)) return undefined;
+  // JavaScript new URL(path, base); C# new Uri(baseUri, relative) puts the base first.
+  if ((name !== "URL" && name !== "Uri") || programIndex(env.facts).classByName(expr.type, env.fn.file)) return undefined;
   if (expr.args.some((arg) => arg.spread || arg.name !== undefined)) return undefined;
-  const [path, base] = expr.args.map((arg) => evaluate(arg.value, env));
+  const values = expr.args.map((arg) => evaluate(arg.value, env));
+  const [path, base] = name === "Uri" && values.length >= 2 ? [values[1], values[0]] : values;
   if (!path) return undefined;
   return base && !isAbsent(base) ? applyBuiltin("url-join", [base, path], expr, env) : strValue(toStr(path));
 }

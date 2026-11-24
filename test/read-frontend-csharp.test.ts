@@ -446,6 +446,21 @@ namespace Acme.Server
   });
 });
 
+describe("C# URI helpers", () => {
+  it("new Uri(baseUri, relative) puts the base first; TrimStart('/') and QueryHelpers.AddQueryString keep the path", async () => {
+    // postmark-dotnet: baseUri + apiPath.TrimStart('/'); checkout-sdk-net: new Uri(base, rel); resend-dotnet: AddQueryString.
+    const facts = await readSnippet(
+      "csharp",
+      CLIENT(`
+        private readonly Uri _base = new Uri("https://api.example.com/");
+        public Task<HttpResponseMessage> A(string id) => _http.GetAsync(new Uri(_base, "v1/a/" + id));
+        public Task<HttpResponseMessage> B() => _http.DeleteAsync("/v1/" + "/b".TrimStart('/'));
+        public Task<HttpResponseMessage> C(string q) => _http.GetAsync(QueryHelpers.AddQueryString("/v1/c", "q", q));`),
+    );
+    expect(routes(facts)).toEqual(["DELETE /v1/b", "GET /v1/a/{id}", "GET /v1/c"]);
+  });
+});
+
 describe("C# constructors", () => {
   it("a package class's '<init>' constructor runs for `new`, picked by its arguments (EasyPost Method)", async () => {
     // Before, the evaluator knew no '<init>' constructor, so m.Verb was unknown and the site verb-unknown.
