@@ -446,6 +446,32 @@ namespace Acme.Server
   });
 });
 
+describe("C# constructors", () => {
+  it("a package class's '<init>' constructor runs for `new`, picked by its arguments (EasyPost Method)", async () => {
+    // Before, the evaluator knew no '<init>' constructor, so m.Verb was unknown and the site verb-unknown.
+    const facts = await readSnippet("csharp", {
+      ...CLIENT(`
+        public Task<HttpResponseMessage> Get(string id)
+        {
+            var m = new Method(HttpMethod.Get);
+            return _http.SendAsync(new HttpRequestMessage(m.Verb, "/v1/a/" + id));
+        }`),
+      "Method.cs": `using System.Net.Http;
+namespace Acme.Api
+{
+    public class Method
+    {
+        public HttpMethod Verb;
+        public Method() { Verb = HttpMethod.Post; }
+        public Method(HttpMethod verb) { Verb = verb; }
+    }
+}
+`,
+    });
+    expect(routes(facts)).toEqual(["GET /v1/a/{id}"]);
+  });
+});
+
 describe("C# lowering limits", () => {
   it("a 5,000-line generated file is lowered without a stack overflow", async () => {
     const methods: string[] = [];

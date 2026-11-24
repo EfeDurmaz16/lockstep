@@ -471,7 +471,7 @@ class Engine {
   construct(call: Extract<CallExpr, { k: "new" }>, cls: ClassIR, env: EvalEnv): Record<string, Value> | undefined {
     let ctor: FnIR | undefined;
     for (const name of CTOR_NAMES) {
-      ctor = this.index.methodOf(cls, name);
+      ctor = this.index.methodOf(cls, name, call.args);
       if (ctor) break;
     }
     if (!ctor) return undefined;

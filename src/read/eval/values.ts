@@ -8,7 +8,7 @@ import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js
 import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
 import { clip } from "../text.js";
 import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
-import { ctorArgSites, fieldClass } from "./callgraph.js";
+import { CTOR_NAMES, ctorArgSites, fieldClass } from "./callgraph.js";
 import type { Summary } from "./summaries.js";
 
 export type Part = { lit: string } | { hole: string; param?: ParamRef } | { unknown: string };
@@ -1471,7 +1471,7 @@ function passedValue(cls: ClassIR, value: Expr, env: EvalEnv): Value | undefined
 function withCtorDefault(cls: ClassIR, value: Expr, read: Value, env: EvalEnv): Value {
   if (value.k !== "param" && value.k !== "var") return read;
   const index = programIndex(env.facts);
-  const ctor = ["__init__", "constructor", "initialize", "__construct"].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
+  const ctor = [...CTOR_NAMES].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
   const param = ctor?.params.find((item) => item.name === value.name);
   if (!param?.default) return read;
   // A Python default is evaluated in the class body, where a bare name is a class attribute (DEFAULT_BASE_URL).

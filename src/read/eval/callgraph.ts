@@ -279,7 +279,7 @@ function tablesOf(index: ProgramIndex): ClassTables {
 }
 
 /** Names a class's constructor has, in every language the reader reads. */
-export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct"]);
+export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct", "<init>"]);
 
 /** The class's own constructor, if it declares one. */
 function ownCtor(cls: ClassIR, index: ProgramIndex): FnIR | undefined {
