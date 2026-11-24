@@ -72,6 +72,7 @@ For the tarball, a fresh `node:22` container and a fresh `node:26-slim` containe
 {
   "schema": "lockstep.release-smoke/v1",
   "tag": "v0.3.0-rc.0",
+  "commit": "<40-hex sha>",
   "expected": "0.3.0-rc.0",
   "ok": true,
   "tarball": { "file": "lockstep-0.3.0-rc.0.tgz", "sha256": "...", "version": "0.3.0-rc.0", "exit": 0, "containers": [{ "image": "node:22", "digest": "node@sha256:...", "exit": 0, "version": "0.3.0-rc.0", "seconds": 10 }] },
@@ -79,7 +80,7 @@ For the tarball, a fresh `node:22` container and a fresh `node:26-slim` containe
 }
 ```
 
-`version` is `null` when nothing was printed. `smoke.sh` exits 0 when the tarball and the image both pass, 1 when one fails, and 2 on a usage error.
+`version` is `null` when nothing was printed. `commit` is the source the tarball was packed from: `--commit <sha>` (pass the commit `pack.mjs --tag` printed, or the one a `--source` export was made from), else the HEAD of this checkout. G2-13 refuses a record whose commit is not HEAD, or an ancestor of HEAD with `release/`, `package.json`, `docs/install.md` and `bin/` unchanged since. `smoke.sh` exits 0 when the tarball and the image both pass, 1 when one fails, and 2 on a usage error.
 
 ## Action pins
 
