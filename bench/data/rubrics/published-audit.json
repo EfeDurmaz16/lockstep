@@ -145,6 +145,54 @@
       "tags": [],
       "requiredBy": 1,
       "source": "design-pr1.md:1292"
+    },
+    {
+      "id": "published-audit/PA-13",
+      "title": "On at least 40 pinned generated SDKs (generated-sdks.lock), each SDK is judged and its...",
+      "rule": "On at least 40 pinned generated SDKs (generated-sdks.lock), each SDK is judged and its requests with no name guess match at least 95% of the operations of its own answer key.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "published-audit/PA-14",
+      "title": "Over the hand-written labels of at least 20 held-out SDKs, at least 90% of the routes...",
+      "rule": "Over the hand-written labels of at least 20 held-out SDKs, at least 90% of the routes labeled sends: true are matched by a request with no name guess, with the Wilson lower bound printed per language and stratum.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "published-audit/PA-15",
+      "title": "At least 98% of the requests that match a hand-written label are right (labeled sends:...",
+      "rule": "At least 98% of the requests that match a hand-written label are right (labeled sends: true, sent from the labeled file), and each of the four SDKs in `wire/reader/phantoms` has 0 phantom operations.",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "published-audit/PA-16",
+      "title": "All 7 languages (ts or js, python, go, java, php, ruby, csharp) are at the bar on at...",
+      "rule": "All 7 languages (ts or js, python, go, java, php, ruby, csharp) are at the bar on at least 3 pinned SDKs each: generated SDKs at 95% answer-key recall (PA-13 data), hand-written SDKs at 90% labeled-route recall (PA-14 data).",
+      "section": "published-audit",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
     }
   ]
 }

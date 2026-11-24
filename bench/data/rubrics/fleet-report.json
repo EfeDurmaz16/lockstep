@@ -157,6 +157,66 @@
       "tags": [],
       "requiredBy": 1,
       "source": "design-pr1.md:1310"
+    },
+    {
+      "id": "fleet-report/FR-14",
+      "title": "Every pinned source of fleets.lock is read: at least 75% of the well-known stratum and...",
+      "rule": "Every pinned source of fleets.lock is read: at least 75% of the well-known stratum and at least 60% of the buyer stratum are judged, and every source not judged carries an AbstainCode equal to its label in `wire/reader/abstain`.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "fleet-report/FR-15",
+      "title": "No silent zero read: 0 sources (the 12-source reader smoke set at stage, every pinned...",
+      "rule": "No silent zero read: 0 sources (the 12-source reader smoke set at stage, every pinned source at merge) end with 0 requests, 0 unread sites and no abstain.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "fleet-report/FR-16",
+      "title": "Every pinned source (the reader smoke set at stage, every pin at merge) ends inside 60...",
+      "rule": "Every pinned source (the reader smoke set at stage, every pin at merge) ends inside 60 s with a model or a typed abstain, with 0 crash exits (exit 134, another exit outside 0 to 2, or a signal).",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "fleet-report/FR-17",
+      "title": "Of the missing-in-sdk findings shown on the sources of wire/reader/missing, at most 5%...",
+      "rule": "Of the `missing-in-sdk` findings shown on the sources of `wire/reader/missing`, at most 5% are labeled false, and 0 absent claims come from a model with graphShare under 0.8 and no answer key at 0.9 or more.",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
+    },
+    {
+      "id": "fleet-report/FR-18",
+      "title": "On at least 25 labeled CLI and MCP sources (wire/reader/cli-mcp), at least 80% of the...",
+      "rule": "On at least 25 labeled CLI and MCP sources (`wire/reader/cli-mcp`), at least 80% of the labeled commands and tools are mapped to the right operation (to none when the label says the command sends nothing).",
+      "section": "fleet-report",
+      "buyerFirst": false,
+      "owner": 4,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr4.md 9.2"
     }
   ]
 }

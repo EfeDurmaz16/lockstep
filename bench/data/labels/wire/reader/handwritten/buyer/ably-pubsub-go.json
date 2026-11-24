@@ -1,0 +1,288 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/ably-pubsub-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 22 cases re-derived blind (seed skeptic-2026-11-18:ably-pubsub-go), see each case's skeptic field",
+  "labeledAt": "2026-11-18",
+  "sdk": {
+    "id": "ably-pubsub-go",
+    "org": "ably",
+    "repo": "ably/ably-pubsub-go",
+    "sha": "510259393bd8c15b519e96cb8ff55c4f145b1484",
+    "language": "go",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://raw.githubusercontent.com/ably/open-specs/98111bb20075c1beba3b66412d0c7791cbd0f168/definitions/platform-v1.yaml"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/ably-pubsub-go",
+  "cases": [
+    {
+      "id": "ably-pubsub-go/01",
+      "operationKey": "GET /channels/{channel_id}/messages",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends GET /channels/{channel_id}/messages: channel History() sends GET /channels/{name}/history (internal/ably/http_channel.go:357), a path the truth does not list."
+      },
+      "note": "The SDK reads history through the /history path, not the /messages path the truth names.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "The SDK sends POST /channels/{name}/messages (internal/ably/http_channel.go:159) and reads history at /channels/{name}/history (line 357); nothing sends GET /channels/{id}/messages.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/02",
+      "operationKey": "GET /channels/{channel_id}",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_channel.go",
+        "line": 340
+      },
+      "note": "HTTPChannel.Status(); request Method GET (line 339), sent by c.client.do (line 343)."
+    },
+    {
+      "id": "ably-pubsub-go/03",
+      "operationKey": "GET /channels/{channel_id}/presence",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_presence.go",
+        "line": 27
+      },
+      "note": "HTTPPresence.Get(); paginated GET."
+    },
+    {
+      "id": "ably-pubsub-go/04",
+      "operationKey": "POST /channels/{channel_id}/messages",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_channel.go",
+        "line": 159
+      },
+      "note": "Publish and PublishMultiple through publishMultiple."
+    },
+    {
+      "id": "ably-pubsub-go/05",
+      "operationKey": "GET /channels/{channel_id}/presence/history",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_presence.go",
+        "line": 83
+      },
+      "note": "HTTPPresence.History(); paginated GET.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": true,
+        "file": "internal/ably/http_presence.go",
+        "line": 83,
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/06",
+      "operationKey": "GET /channels",
+      "expect": {
+        "sends": false,
+        "ruling": "No method enumerates channels: the REST client has no channel list call; reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No /channels listing route; only /channels/ plus a name.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/07",
+      "operationKey": "POST /keys/{keyName}/requestToken",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/auth.go",
+        "line": 287
+      },
+      "note": "Auth.RequestToken default token request; Method POST (line 286), sent by a.client.do (line 292).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": true,
+        "file": "internal/ably/auth.go",
+        "line": 287,
+        "note": "Method POST on line 286.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/08",
+      "operationKey": "PATCH /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/09",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/10",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}/resetUpdateToken",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/11",
+      "operationKey": "POST /push/channelSubscriptions",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/12",
+      "operationKey": "DELETE /push/channelSubscriptions",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/13",
+      "operationKey": "DELETE /push/deviceRegistrations",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/14",
+      "operationKey": "POST /push/deviceRegistrations",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/15",
+      "operationKey": "GET /push/channels",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/16",
+      "operationKey": "DELETE /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/17",
+      "operationKey": "GET /push/channelSubscriptions",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/18",
+      "operationKey": "GET /push/deviceRegistrations",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/19",
+      "operationKey": "PUT /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      }
+    },
+    {
+      "id": "ably-pubsub-go/20",
+      "operationKey": "POST /push/publish",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends it: ably-go has no push admin or device registration API; the route is reachable only through the generic Request(method, path) method (internal/ably/http_client.go:387)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:ably-pubsub-go",
+        "sends": false,
+        "note": "No push admin routes in this repository at the pinned sha.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-go/21",
+      "operationKey": "GET /stats",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_client.go",
+        "line": 200
+      },
+      "note": "HTTPClient.Stats(); paginated GET through getWithHeader."
+    },
+    {
+      "id": "ably-pubsub-go/22",
+      "operationKey": "GET /time",
+      "expect": {
+        "sends": true,
+        "file": "internal/ably/http_client.go",
+        "line": 170
+      },
+      "note": "HTTPClient.Time(); Method GET (line 169), sent by c.do (line 174)."
+    }
+  ]
+}

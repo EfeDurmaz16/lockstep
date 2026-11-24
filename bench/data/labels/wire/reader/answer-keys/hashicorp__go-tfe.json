@@ -1,0 +1,2573 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/hashicorp__go-tfe",
+  "level": "wire",
+  "tool": "read",
+  "source": "hashicorp/go-tfe@55fa43504b980ba9a50d73a3e69772d1d6819239 v2/openapi/spec.json: operations of the spec the SDK was generated from; 512 rows, 512 after dedupe by verb and route shape; skipped {\"ignored\":0,\"otherVerb\":0,\"externalRef\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "hashicorp__go-tfe",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/account/details",
+      "operationId": "getAccountDetails"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/hcp-organizations/{hcp_organization_id}",
+      "operationId": "getHCPOrganization"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/account/password",
+      "operationId": "updateAccountPassword"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/account/update",
+      "operationId": "updateAccount"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/banners",
+      "operationId": "listAdminBanners"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/banners",
+      "operationId": "createAdminBanner"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/banners/{id}",
+      "operationId": "deactivateAdminBanner"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/banners/{id}",
+      "operationId": "updateAdminBanner"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/customization-settings",
+      "operationId": "getAdminCustomizationSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/customization-settings",
+      "operationId": "updateAdminCustomizationSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/general-settings",
+      "operationId": "getAdminGeneralSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/general-settings",
+      "operationId": "updateAdminGeneralSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/github-app-installations",
+      "operationId": "adminListGithubAppInstallations"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/in-app-notifications",
+      "operationId": "listAdminInAppNotifications"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/in-app-notifications",
+      "operationId": "createAdminInAppNotification"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/in-app-notifications/{id}",
+      "operationId": "getAdminInAppNotification"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/in-app-notifications/{id}",
+      "operationId": "updateAdminInAppNotification"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/in-app-notifications/{id}/actions/approve",
+      "operationId": "approveAdminInAppNotification"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/in-app-notifications/{id}/actions/deny",
+      "operationId": "denyAdminInAppNotification"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/saml-settings",
+      "operationId": "getAdminSamlSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/saml-settings",
+      "operationId": "updateAdminSamlSettings"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/saml-settings/actions/cert-validation",
+      "operationId": "validateSamlIdpCert"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/saml-settings/actions/revoke-old-certificate",
+      "operationId": "revokeAdminSamlOldCertificate"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/saml-settings/idp-certificates",
+      "operationId": "listSamlIdpCertificates"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/saml-settings/idp-certificates",
+      "operationId": "createSamlIdpCertificate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/saml-settings/idp-certificates/{external_id}",
+      "operationId": "deleteSamlIdpCertificate"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/saml-settings/idp-certificates/{external_id}",
+      "operationId": "getSamlIdpCertificate"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/saml-settings/idp-certificates/{external_id}",
+      "operationId": "updateSamlIdpCertificate"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/saml-settings/idp-certificates/{external_id}/download",
+      "operationId": "downloadSamlIdpCertificate"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/scim-groups",
+      "operationId": "listAdminScimGroups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/scim-settings",
+      "operationId": "resetAdminScimSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/scim-settings",
+      "operationId": "getAdminScimSettings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/scim-settings",
+      "operationId": "updateAdminScimSettings"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/scim-tokens",
+      "operationId": "listAdminScimTokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/scim-tokens",
+      "operationId": "createAdminScimToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/scim-tokens/{id}",
+      "operationId": "deleteAdminScimToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/scim-tokens/{id}",
+      "operationId": "getAdminScimToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/teams/{team_external_id}/scim-group-mapping",
+      "operationId": "deleteAdminScimGroupMapping"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/teams/{team_external_id}/scim-group-mapping",
+      "operationId": "getAdminScimGroupMapping"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/teams/{team_external_id}/scim-group-mapping",
+      "operationId": "updateAdminScimGroupMapping"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/teams/{team_external_id}/scim-group-mapping",
+      "operationId": "createAdminScimGroupMapping"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/tfpolicy-versions",
+      "operationId": "listAdminTfpolicyVersions"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/tfpolicy-versions",
+      "operationId": "createAdminTfpolicyVersion"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/tfpolicy-versions/{id}",
+      "operationId": "deleteAdminTfpolicyVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/tfpolicy-versions/{id}",
+      "operationId": "getAdminTfpolicyVersion"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/tfpolicy-versions/{id}",
+      "operationId": "updateAdminTfpolicyVersion"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/agent-pools/{agent_pool_id}",
+      "operationId": "deleteAgentPool"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent-pools/{agent_pool_id}",
+      "operationId": "getAgentPool"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/agent-pools/{agent_pool_id}",
+      "operationId": "updateAgentPool"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent-pools/{agent_pool_id}/agents",
+      "operationId": "listAgents"
+    },
+    {
+      "verb": "GET",
+      "path": "/agent-pools/{agent_pool_id}/authentication-tokens",
+      "operationId": "listAgentTokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/agent-pools/{agent_pool_id}/authentication-tokens",
+      "operationId": "createAgentToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/agents/{agent_id}",
+      "operationId": "deleteAgent"
+    },
+    {
+      "verb": "GET",
+      "path": "/agents/{agent_id}",
+      "operationId": "getAgent"
+    },
+    {
+      "verb": "GET",
+      "path": "/applies/{id}",
+      "operationId": "getApply"
+    },
+    {
+      "verb": "POST",
+      "path": "/applies/{id}/actions/permanently-delete-backing-data",
+      "operationId": "permanentlyDeleteApplyBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/applies/{id}/actions/restore-backing-data",
+      "operationId": "restoreApplyBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/applies/{id}/actions/soft-delete-backing-data",
+      "operationId": "softDeleteApplyBackingData"
+    },
+    {
+      "verb": "GET",
+      "path": "/applies/{id}/errored-state",
+      "operationId": "getApplyErroredState"
+    },
+    {
+      "verb": "GET",
+      "path": "/assessment-results/{id}",
+      "operationId": "getAssessmentResult"
+    },
+    {
+      "verb": "GET",
+      "path": "/assessment-results/{id}/json-output",
+      "operationId": "getAssessmentResultJSONOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/assessment-results/{id}/json-schema",
+      "operationId": "getAssessmentResultJSONSchema"
+    },
+    {
+      "verb": "GET",
+      "path": "/assessment-results/{id}/log-output",
+      "operationId": "getAssessmentResultLogOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/assessment-results/{id}/sanitized-plan",
+      "operationId": "getAssessmentResultSanitizedPlan"
+    },
+    {
+      "verb": "POST",
+      "path": "/assessments/{id}/actions/permanently-delete-backing-data",
+      "operationId": "permanentlyDeleteAssessmentBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/assessments/{id}/actions/restore-backing-data",
+      "operationId": "restoreAssessmentBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/assessments/{id}/actions/soft-delete-backing-data",
+      "operationId": "softDeleteAssessmentBackingData"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/authentication-tokens/{id}",
+      "operationId": "deleteAuthenticationToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/authentication-tokens/{id}",
+      "operationId": "getAuthenticationToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/banners",
+      "operationId": "getActiveBanners"
+    },
+    {
+      "verb": "GET",
+      "path": "/change-requests/{change_request_id}",
+      "operationId": "showChangeRequest"
+    },
+    {
+      "verb": "GET",
+      "path": "/change-requests/{change_request_id}/actions/archive",
+      "operationId": "getChangeRequestArchive"
+    },
+    {
+      "verb": "POST",
+      "path": "/change-requests/{change_request_id}/actions/archive",
+      "operationId": "archiveChangeRequest"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/cidr-range-lists/{cidr_range_list_id}",
+      "operationId": "deleteCidrRangeList"
+    },
+    {
+      "verb": "GET",
+      "path": "/cidr-range-lists/{cidr_range_list_id}",
+      "operationId": "getCidrRangeList"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/cidr-range-lists/{cidr_range_list_id}",
+      "operationId": "updateCidrRangeList"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/cidr-range-lists/{cidr_range_list_id}/relationships/agent-pools",
+      "operationId": "unassignAgentPoolsFromCidrRangeList"
+    },
+    {
+      "verb": "POST",
+      "path": "/cidr-range-lists/{cidr_range_list_id}/relationships/agent-pools",
+      "operationId": "assignAgentPoolsToCidrRangeList"
+    },
+    {
+      "verb": "GET",
+      "path": "/cidr-range-lists/{cidr_range_list_id}/relationships/cidr-ranges",
+      "operationId": "listCidrRanges"
+    },
+    {
+      "verb": "POST",
+      "path": "/cidr-range-lists/{cidr_range_list_id}/relationships/cidr-ranges",
+      "operationId": "createCidrRange"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/cidr-ranges/{cidr_range_id}",
+      "operationId": "deleteCidrRange"
+    },
+    {
+      "verb": "GET",
+      "path": "/cidr-ranges/{cidr_range_id}",
+      "operationId": "getCidrRange"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/cidr-ranges/{cidr_range_id}",
+      "operationId": "updateCidrRange"
+    },
+    {
+      "verb": "GET",
+      "path": "/comments/{id}",
+      "operationId": "showComment"
+    },
+    {
+      "verb": "GET",
+      "path": "/configuration-versions/{configuration_version_id}",
+      "operationId": "getConfigurationVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/configuration-versions/{configuration_version_id}/actions/archive",
+      "operationId": "archiveConfigurationVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/configuration-versions/{configuration_version_id}/actions/permanently_delete_backing_data",
+      "operationId": "permanentlyDeleteConfigurationVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/configuration-versions/{configuration_version_id}/actions/restore_backing_data",
+      "operationId": "restoreConfigurationVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/configuration-versions/{configuration_version_id}/actions/soft_delete_backing_data",
+      "operationId": "softDeleteConfigurationVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/configuration-versions/{configuration_version_id}/download",
+      "operationId": "downloadConfigurationVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/configuration-versions/{configuration_version_id}/ingress-attributes",
+      "operationId": "getIngressAttributes"
+    },
+    {
+      "verb": "GET",
+      "path": "/cost-estimates/{id}",
+      "operationId": "showCostEstimate"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/addon-definitions",
+      "operationId": "listDeveloperPortalAddOnDefinitions"
+    },
+    {
+      "verb": "POST",
+      "path": "/dev-portal/organizations/{organization_name}/addon-definitions",
+      "operationId": "createDeveloperPortalAddOnDefinition"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dev-portal/organizations/{organization_name}/addon-definitions/{add_on_definition_id}",
+      "operationId": "deleteDeveloperPortalAddOnDefinition"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/addon-definitions/{add_on_definition_id}",
+      "operationId": "getDeveloperPortalAddOnDefinition"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/dev-portal/organizations/{organization_name}/addon-definitions/{add_on_definition_id}",
+      "operationId": "updateDeveloperPortalAddOnDefinition"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/applications",
+      "operationId": "searchDeveloperPortalApplications"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/applications/{application_id}",
+      "operationId": "getDeveloperPortalApplicationOrgScoped"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/add-ons",
+      "operationId": "listDeveloperPortalProjectAddOns"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/add-ons/{add_on_id}",
+      "operationId": "deleteDeveloperPortalAddOn"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/add-ons/{add_on_id}",
+      "operationId": "getDeveloperPortalAddOn"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/add-ons/{add_on_id}",
+      "operationId": "updateDeveloperPortalAddOn"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications",
+      "operationId": "listDeveloperPortalApplications"
+    },
+    {
+      "verb": "POST",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications",
+      "operationId": "createDeveloperPortalApplication"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications/{application_id}",
+      "operationId": "deleteDeveloperPortalApplication"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications/{application_id}",
+      "operationId": "getDeveloperPortalApplication"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications/{application_id}",
+      "operationId": "updateDeveloperPortalApplication"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications/{application_id}/add-ons",
+      "operationId": "listDeveloperPortalAddOns"
+    },
+    {
+      "verb": "POST",
+      "path": "/dev-portal/organizations/{organization_name}/projects/{project_external_id}/applications/{application_id}/add-ons",
+      "operationId": "createDeveloperPortalAddOn"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/templates",
+      "operationId": "listDeveloperPortalTemplates"
+    },
+    {
+      "verb": "POST",
+      "path": "/dev-portal/organizations/{organization_name}/templates",
+      "operationId": "createDeveloperPortalTemplate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/dev-portal/organizations/{organization_name}/templates/{template_id}",
+      "operationId": "deleteDeveloperPortalTemplate"
+    },
+    {
+      "verb": "GET",
+      "path": "/dev-portal/organizations/{organization_name}/templates/{template_id}",
+      "operationId": "getDeveloperPortalTemplate"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/dev-portal/organizations/{organization_name}/templates/{template_id}",
+      "operationId": "updateDeveloperPortalTemplate"
+    },
+    {
+      "verb": "GET",
+      "path": "/email-recipient-statuses/unsubscribe",
+      "operationId": "unsubscribeEmailRecipient"
+    },
+    {
+      "verb": "POST",
+      "path": "/email-recipient-statuses/unsubscribe",
+      "operationId": "saveUnsubscribePreferences"
+    },
+    {
+      "verb": "GET",
+      "path": "/email-recipient-statuses/verify",
+      "operationId": "verifyEmailRecipientStatus"
+    },
+    {
+      "verb": "POST",
+      "path": "/email-recipient-statuses/verify",
+      "operationId": "performEmailRecipientVerification"
+    },
+    {
+      "verb": "GET",
+      "path": "/feature-sets",
+      "operationId": "listFeatureSets"
+    },
+    {
+      "verb": "GET",
+      "path": "/github-app-installations",
+      "operationId": "listGithubAppInstallations"
+    },
+    {
+      "verb": "GET",
+      "path": "/github-app-installations/{github_app_installation_id}/repos",
+      "operationId": "listGithubAppInstallationRepos"
+    },
+    {
+      "verb": "GET",
+      "path": "/github-app/installation/{github_app_installation_id}",
+      "operationId": "getGithubAppInstallation"
+    },
+    {
+      "verb": "GET",
+      "path": "/github-app/installations",
+      "operationId": "listGithubAppInstallationsForCurrentUser"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/hyok-configurations/{hyok_configuration_id}",
+      "operationId": "deleteHyokConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/hyok-configurations/{hyok_configuration_id}",
+      "operationId": "getHyokConfiguration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/hyok-configurations/{hyok_configuration_id}",
+      "operationId": "updateHyokConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/hyok-configurations/{hyok_configuration_id}/actions/revoke",
+      "operationId": "revokeHyokConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/hyok-configurations/{hyok_configuration_id}/actions/test",
+      "operationId": "testHyokConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/hyok-configurations/{hyok_configuration_id}/hyok-customer-key-versions",
+      "operationId": "listHyokCustomerKeyVersions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/hyok-customer-key-versions/{hyok_customer_key_version_id}",
+      "operationId": "deleteHyokCustomerKeyVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/hyok-customer-key-versions/{hyok_customer_key_version_id}",
+      "operationId": "getHyokCustomerKeyVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/hyok-customer-key-versions/{hyok_customer_key_version_id}/actions/revoke",
+      "operationId": "revokeHyokCustomerKeyVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/hyok-encrypted-data-keys/{hyok_encrypted_data_key_id}",
+      "operationId": "getHyokEncryptedDataKey"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/notification-configurations/{notification_configuration_id}",
+      "operationId": "deleteNotificationConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/notification-configurations/{notification_configuration_id}",
+      "operationId": "getNotificationConfiguration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/notification-configurations/{notification_configuration_id}",
+      "operationId": "updateNotificationConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/notification-configurations/{notification_configuration_id}/actions/enable",
+      "operationId": "enableNotificationConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/notification-configurations/{notification_configuration_id}/actions/verify",
+      "operationId": "verifyNotificationConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth-clients",
+      "operationId": "createOAuthClient"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oauth-clients/{oauth_client_id}",
+      "operationId": "destroyOAuthClient"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth-clients/{oauth_client_id}",
+      "operationId": "getOAuthClient"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/oauth-clients/{oauth_client_id}",
+      "operationId": "updateOAuthClient"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth-clients/{oauth_client_id}/oauth-tokens",
+      "operationId": "listOauthTokensForOauthClient"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oauth-clients/{oauth_client_id}/relationships/projects",
+      "operationId": "detachOAuthClientFromProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth-clients/{oauth_client_id}/relationships/projects",
+      "operationId": "attachOAuthClientToProjects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oauth-tokens/{oauth_token_id}",
+      "operationId": "deleteOauthToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth-tokens/{oauth_token_id}",
+      "operationId": "getOauthToken"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/oauth-tokens/{oauth_token_id}",
+      "operationId": "updateOauthToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth-tokens/{oauth_token_id}/authorized-repos",
+      "operationId": "listAuthorizedReposForOauthToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth-tokens/{oauth_token_id}/vcs-organizations",
+      "operationId": "listVcsOrganizationsForOauthToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oidc-configurations/{oidc_configuration_id}",
+      "operationId": "deleteOidcConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/oidc-configurations/{oidc_configuration_id}",
+      "operationId": "getOidcConfiguration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/oidc-configurations/{oidc_configuration_id}",
+      "operationId": "updateOidcConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/ootb-policies",
+      "operationId": "listOotbPolicies"
+    },
+    {
+      "verb": "GET",
+      "path": "/ootb-policies/{external_id}",
+      "operationId": "showOotbPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/ootb-policies/{external_id}/download",
+      "operationId": "downloadOotbPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/ootb-policies/filter-options",
+      "operationId": "getOotbPolicyFilterOptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization-memberships",
+      "operationId": "listUserOrganizationMemberships"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organization-memberships/{organization_membership_id}",
+      "operationId": "deleteOrganizationMembership"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization-memberships/{organization_membership_id}",
+      "operationId": "getOrganizationMembership"
+    },
+    {
+      "verb": "GET",
+      "path": "/organization/audit-trail",
+      "operationId": "showOrganizationAuditTrail"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations",
+      "operationId": "listOrganizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations",
+      "operationId": "createOrganization"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}",
+      "operationId": "deleteOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}",
+      "operationId": "getOrganization"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}",
+      "operationId": "updateOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/agent-pools",
+      "operationId": "listAgentPools"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/agent-pools",
+      "operationId": "createAgentPool"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/authentication-token",
+      "operationId": "deleteOrganizationToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/authentication-token",
+      "operationId": "getOrganizationToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/authentication-token",
+      "operationId": "createOrganizationToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/cidr-range-lists",
+      "operationId": "listCidrRangeLists"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/cidr-range-lists",
+      "operationId": "createCidrRangeList"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/feature-sets",
+      "operationId": "listOrganizationFeatureSets"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/github-app-installations",
+      "operationId": "listOrganizationGithubAppInstallations"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/github-app-installations/{github_app_installation_id}/link-account",
+      "operationId": "linkOrganizationGithubAppInstallation"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/github-app-installations/{github_app_installation_id}/repos",
+      "operationId": "listOrganizationGithubAppInstallationRepos"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/hyok-configurations",
+      "operationId": "listHyokConfigurations"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/hyok-configurations",
+      "operationId": "createHyokConfiguration"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/hyok-configurations/test",
+      "operationId": "testUnpersistedHyokConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/metrics-tokens",
+      "operationId": "listMetricsTokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/metrics-tokens",
+      "operationId": "createMetricsToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/metrics-tokens/{id}",
+      "operationId": "deleteMetricsToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/oauth-clients",
+      "operationId": "listOAuthClients"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/oauth-clients",
+      "operationId": "createOAuthClientForOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/oauth-tokens",
+      "operationId": "listOauthTokensForOrganization"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/oidc-configurations",
+      "operationId": "createOidcConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/organization-memberships",
+      "operationId": "listOrganizationMemberships"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/organization-memberships",
+      "operationId": "createOrganizationMembership"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/policies",
+      "operationId": "listPolicies"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/policies",
+      "operationId": "createPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/policy-sets",
+      "operationId": "listPolicySets"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/policy-sets",
+      "operationId": "createPolicySet"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/projects",
+      "operationId": "listProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/projects",
+      "operationId": "createProject"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/provider-sets",
+      "operationId": "batchDeleteProviderSets"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/provider-sets",
+      "operationId": "getProviderSets"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/provider-sets",
+      "operationId": "createProviderSet"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/provider-sets/{provider_set_name}",
+      "operationId": "showProviderSetByName"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/recoverable-items",
+      "operationId": "listRecoverableItems"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/registry-modules/{registry_name}/{namespace}/{name}/{provider}",
+      "operationId": "getRegistryModule"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}/registry-modules/{registry_name}/{namespace}/{name}/{provider}",
+      "operationId": "updateRegistryModule"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/registry-modules/validation",
+      "operationId": "validateRegistryModuleNames"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/relationships/data-retention-policy",
+      "operationId": "deleteDataRetentionPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/relationships/data-retention-policy",
+      "operationId": "getDataRetentionPolicy"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}/relationships/data-retention-policy",
+      "operationId": "updateDataRetentionPolicy"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/relationships/data-retention-policy",
+      "operationId": "createDataRetentionPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/relationships/module-producers",
+      "operationId": "listModuleProducers"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/runs",
+      "operationId": "listOrganizationRuns"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/ssh-keys",
+      "operationId": "listSshKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/ssh-keys",
+      "operationId": "createSshKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/stacks",
+      "operationId": "listStacks"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}/subscription",
+      "operationId": "updateOrganizationSubscription"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/task-configs",
+      "operationId": "listOrganizationTaskConfigs"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/task-configs",
+      "operationId": "createTaskConfig"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/task-configs/for-owner",
+      "operationId": "getTaskConfigForOwner"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/tasks",
+      "operationId": "listOrganizationTasks"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/tasks",
+      "operationId": "createTask"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/team-tokens",
+      "operationId": "deleteTeamTokensForAnOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/team-tokens",
+      "operationId": "listTeamTokensForAnOrganization"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/teams",
+      "operationId": "listTeams"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/teams",
+      "operationId": "createTeam"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/tests/registry-modules/{registry_name}/{namespace}/{name}/{provider}/test-runs/{test_run_id}/cleanups/{id}",
+      "operationId": "getTestRunCleanup"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/token-ttl-policies",
+      "operationId": "listTokenTtlPolicies"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}/token-ttl-policies",
+      "operationId": "upsertTokenTtlPolicies"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/varsets",
+      "operationId": "listOrganizationVarsets"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/varsets",
+      "operationId": "createVarset"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/vcs-events",
+      "operationId": "listOrganizationVcsEvents"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/vcs/repo",
+      "operationId": "checkVcsRepository"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/vcs/tree",
+      "operationId": "getVcsTree"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/workspaces",
+      "operationId": "listWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/workspaces",
+      "operationId": "createWorkspace"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/organizations/{organization_name}/workspaces/{workspace_name}",
+      "operationId": "deleteWorkspaceByName"
+    },
+    {
+      "verb": "GET",
+      "path": "/organizations/{organization_name}/workspaces/{workspace_name}",
+      "operationId": "getWorkspaceByName"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/organizations/{organization_name}/workspaces/{workspace_name}",
+      "operationId": "updateWorkspaceByName"
+    },
+    {
+      "verb": "POST",
+      "path": "/organizations/{organization_name}/workspaces/{workspace_name}/actions/safe-delete",
+      "operationId": "safeDeleteWorkspaceByName"
+    },
+    {
+      "verb": "POST",
+      "path": "/plan-exports",
+      "operationId": "createPlanExport"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/plan-exports/{id}",
+      "operationId": "deletePlanExport"
+    },
+    {
+      "verb": "GET",
+      "path": "/plan-exports/{id}",
+      "operationId": "showPlanExport"
+    },
+    {
+      "verb": "GET",
+      "path": "/plan-exports/{id}/download",
+      "operationId": "downloadPlanExport"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{id}",
+      "operationId": "showPlan"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{id}/actions/permanently-delete-backing-data",
+      "operationId": "permanentlyDeletePlanBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{id}/actions/restore-backing-data",
+      "operationId": "restorePlanBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{id}/actions/soft-delete-backing-data",
+      "operationId": "softDeletePlanBackingData"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{id}/json-output",
+      "operationId": "getPlanJSONOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{id}/json-output-redacted",
+      "operationId": "getPlanJSONOutputRedacted"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{id}/json-schema",
+      "operationId": "getPlanJSONSchema"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policies/{policy_id}",
+      "operationId": "deletePolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/policies/{policy_id}",
+      "operationId": "showPolicy"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/policies/{policy_id}",
+      "operationId": "updatePolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/policies/{policy_id}/download",
+      "operationId": "downloadPolicy"
+    },
+    {
+      "verb": "PUT",
+      "path": "/policies/{policy_id}/upload",
+      "operationId": "uploadPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-checks/{id}",
+      "operationId": "getPolicyCheck"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-checks/{id}/actions/override",
+      "operationId": "overridePolicyCheck"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-checks/{id}/output",
+      "operationId": "getPolicyCheckOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-evaluations/{policy_evaluation_id}",
+      "operationId": "getPolicyEvaluation"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-evaluations/{policy_evaluation_id}/policy-set-outcomes",
+      "operationId": "listPolicySetOutcomes"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-set-outcomes/{policy_set_outcome_id}",
+      "operationId": "getPolicySetOutcome"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-set-versions/{policy_set_version_id}",
+      "operationId": "getPolicySetVersion"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}",
+      "operationId": "deletePolicySet"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-sets/{policy_set_id}",
+      "operationId": "getPolicySet"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/policy-sets/{policy_set_id}",
+      "operationId": "updatePolicySet"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/actions/update-ootb-policies",
+      "operationId": "updatePolicySetOotbPolicies"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-sets/{policy_set_id}/parameters",
+      "operationId": "listPolicySetParams"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/parameters",
+      "operationId": "createPolicySetParam"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/parameters/{id}",
+      "operationId": "deletePolicySetParam"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-sets/{policy_set_id}/parameters/{id}",
+      "operationId": "getPolicySetParam"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/policy-sets/{policy_set_id}/parameters/{id}",
+      "operationId": "updatePolicySetParam"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/policies",
+      "operationId": "removePolicySetPolicies"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/policies",
+      "operationId": "addPolicySetPolicies"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/project-exclusions",
+      "operationId": "removePolicySetProjectExclusions"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/project-exclusions",
+      "operationId": "addPolicySetProjectExclusions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/projects",
+      "operationId": "removePolicySetProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/projects",
+      "operationId": "addPolicySetProjects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/stack-exclusions",
+      "operationId": "removePolicySetStackExclusions"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/stack-exclusions",
+      "operationId": "addPolicySetStackExclusions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/stacks",
+      "operationId": "removePolicySetStacks"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/stacks",
+      "operationId": "addPolicySetStacks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/workspace-exclusions",
+      "operationId": "removePolicySetWorkspaceExclusions"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/workspace-exclusions",
+      "operationId": "addPolicySetWorkspaceExclusions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/relationships/workspaces",
+      "operationId": "removePolicySetWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/relationships/workspaces",
+      "operationId": "addPolicySetWorkspaces"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/policy-sets/{policy_set_id}/tag-selectors",
+      "operationId": "removePolicySetTagSelectors"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/tag-selectors",
+      "operationId": "addPolicySetTagSelectors"
+    },
+    {
+      "verb": "GET",
+      "path": "/policy-sets/{policy_set_id}/versions",
+      "operationId": "listPolicySetVersions"
+    },
+    {
+      "verb": "POST",
+      "path": "/policy-sets/{policy_set_id}/versions",
+      "operationId": "createPolicySetVersion"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project_id}",
+      "operationId": "deleteProject"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}",
+      "operationId": "getProject"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{project_id}",
+      "operationId": "updateProject"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/effective-tag-bindings",
+      "operationId": "listProjectEffectiveTagBindings"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/notification-configurations",
+      "operationId": "listProjectNotificationConfigurations"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/notification-configurations",
+      "operationId": "createProjectNotificationConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/provider-sets",
+      "operationId": "getProjectProviderSets"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/relationships/tag-bindings",
+      "operationId": "listProjectTagBindings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{project_id}/relationships/tag-bindings",
+      "operationId": "replaceProjectTagBindings"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/relationships/tag-bindings",
+      "operationId": "addProjectTagBindings"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/relationships/workspaces",
+      "operationId": "moveWorkspacesIntoProject"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/varsets",
+      "operationId": "listProjectVarsets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/provider-sets/{provider_set_id}",
+      "operationId": "deleteProviderSet"
+    },
+    {
+      "verb": "GET",
+      "path": "/provider-sets/{provider_set_id}",
+      "operationId": "showProviderSet"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/provider-sets/{provider_set_id}",
+      "operationId": "updateProviderSet"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/provider-sets/{provider_set_id}/relationships/projects",
+      "operationId": "removeProviderSetProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/provider-sets/{provider_set_id}/relationships/projects",
+      "operationId": "addProviderSetProjects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/provider-sets/{provider_set_id}/relationships/workspaces",
+      "operationId": "removeProviderSetWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/provider-sets/{provider_set_id}/relationships/workspaces",
+      "operationId": "addProviderSetWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/queries",
+      "operationId": "createQuery"
+    },
+    {
+      "verb": "GET",
+      "path": "/queries/{query_id}",
+      "operationId": "getQuery"
+    },
+    {
+      "verb": "POST",
+      "path": "/queries/{query_id}/actions/cancel",
+      "operationId": "cancelQueryRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/recoverable-items/{id}/actions/permanently-delete",
+      "operationId": "permanentlyDeleteRecoverableItem"
+    },
+    {
+      "verb": "POST",
+      "path": "/recoverable-items/{id}/actions/recover",
+      "operationId": "recoverRecoverableItem"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/run-triggers/{id}",
+      "operationId": "deleteRunTrigger"
+    },
+    {
+      "verb": "GET",
+      "path": "/run-triggers/{id}",
+      "operationId": "showRunTrigger"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs",
+      "operationId": "listRuns"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs",
+      "operationId": "createRun"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{id}/plan",
+      "operationId": "getRunPlan"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{id}/plan/json-output",
+      "operationId": "getRunPlanJsonOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{id}/plan/json-schema",
+      "operationId": "getPlanJSONSchemaOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}",
+      "operationId": "getRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/actions/apply",
+      "operationId": "applyRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/actions/cancel",
+      "operationId": "cancelRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/actions/discard",
+      "operationId": "discardRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/actions/force-cancel",
+      "operationId": "forceCancelRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/actions/force-execute",
+      "operationId": "forceExecuteRun"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/comments",
+      "operationId": "listRunComments"
+    },
+    {
+      "verb": "POST",
+      "path": "/runs/{run_id}/comments",
+      "operationId": "createRunComment"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/configuration-version",
+      "operationId": "getRunConfigurationVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/configuration-version/download",
+      "operationId": "downloadRunConfigurationVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/policy-checks",
+      "operationId": "listRunPolicyChecks"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/task-stages",
+      "operationId": "listRunTaskStages"
+    },
+    {
+      "verb": "GET",
+      "path": "/runs/{run_id}/tf-policy-evaluations",
+      "operationId": "listRunTfPolicyEvaluations"
+    },
+    {
+      "verb": "POST",
+      "path": "/search/no-code-query",
+      "operationId": "createNoCodeQuery"
+    },
+    {
+      "verb": "GET",
+      "path": "/search/no-code-query/{id}",
+      "operationId": "getNoCodeQuery"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ssh-keys/{ssh_key_id}",
+      "operationId": "deleteSshKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/ssh-keys/{ssh_key_id}",
+      "operationId": "getSshKey"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ssh-keys/{ssh_key_id}",
+      "operationId": "updateSshKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-approvals/{stack_approval_id}",
+      "operationId": "getStackApproval"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}",
+      "operationId": "getStackConfigurations"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-deployment-group-summaries",
+      "operationId": "listStackDeploymentGroupSummaries"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-deployment-groups",
+      "operationId": "listStackConfigurationDeploymentGroups"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-deployment-groups/{stack_deployment_group_name}",
+      "operationId": "getStackDeploymentGroupByName"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-deployment-runs",
+      "operationId": "getStackConfigurationDeploymentRunsCollection"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-diagnostics",
+      "operationId": "listStackConfigurationDiagnostics"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/stack-published-outputs",
+      "operationId": "listStackConfigurationPublishedOutputs"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-configurations/{stack_configuration_id}/upload-url",
+      "operationId": "getStackConfigurationUploadUrl"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}",
+      "operationId": "getStackDeploymentGroupById"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}/approve-all-plans",
+      "operationId": "approveStackDeploymentGroup"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}/cancel",
+      "operationId": "cancelStackDeploymentGroup"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}/rerun",
+      "operationId": "rerunStackDeploymentInGroup"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}/stack-deployment-runs",
+      "operationId": "listStackDeploymentGroupRuns"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-groups/{stack_deployment_group_id}/start",
+      "operationId": "startStackDeploymentGroup"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-runs/{stack_deployment_run_id}",
+      "operationId": "getStackDeploymentRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-runs/{stack_deployment_run_id}/approve-all-plans",
+      "operationId": "approveStackDeploymentRun"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-runs/{stack_deployment_run_id}/cancel",
+      "operationId": "cancelStackDeploymentRun"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-runs/{stack_deployment_run_id}/stack-deployment-steps",
+      "operationId": "listStackDeploymentSteps"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-steps/{stack_deployment_step_id}",
+      "operationId": "getStackDeploymentStep"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-steps/{stack_deployment_step_id}/advance",
+      "operationId": "advanceStackDeploymentStep"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-steps/{stack_deployment_step_id}/artifacts",
+      "operationId": "getSpecificArtifact"
+    },
+    {
+      "verb": "POST",
+      "path": "/stack-deployment-steps/{stack_deployment_step_id}/fail",
+      "operationId": "failStackDeploymentStep"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-deployment-steps/{stack_deployment_step_id}/stack-diagnostics",
+      "operationId": "listStackDeploymentStepDiagnostics"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-diagnostics/{stack_diagnostic_id}",
+      "operationId": "getStackDiagnostic"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-policy-evaluations/{id}",
+      "operationId": "getStackPolicyEvaluation"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-policy-evaluations/{stack_policy_evaluation_id}/stack-policy-set-outcomes",
+      "operationId": "listStackPolicyEvaluationStackPolicySetOutcomes"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-states/{stack_state_id}",
+      "operationId": "getStackState"
+    },
+    {
+      "verb": "GET",
+      "path": "/stack-states/{stack_state_id}/description",
+      "operationId": "getStackStateDescription"
+    },
+    {
+      "verb": "POST",
+      "path": "/stacks",
+      "operationId": "createStack"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/stacks/{stack_id}",
+      "operationId": "deleteStack"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}",
+      "operationId": "getStack"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/stacks/{stack_id}",
+      "operationId": "updateStack"
+    },
+    {
+      "verb": "POST",
+      "path": "/stacks/{stack_id}/fetch-latest-from-vcs",
+      "operationId": "fetchLatestConfigurationFromVCS"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/latest-output-summary",
+      "operationId": "getStackLatestOutputSummary"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-configuration-summaries",
+      "operationId": "listStackConfigurationSummaries"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-configurations",
+      "operationId": "listStackConfigurations"
+    },
+    {
+      "verb": "POST",
+      "path": "/stacks/{stack_id}/stack-configurations",
+      "operationId": "createStackConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-deployments",
+      "operationId": "listStackDeployments"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-deployments/{deployment}/stack-deployment-runs",
+      "operationId": "listDeploymentRuns"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-output-consumers/downstream",
+      "operationId": "listStackOutputConsumersDownstream"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-output-consumers/upstream",
+      "operationId": "listStackOutputConsumersUpstream"
+    },
+    {
+      "verb": "GET",
+      "path": "/stacks/{stack_id}/stack-states",
+      "operationId": "listStackStates"
+    },
+    {
+      "verb": "GET",
+      "path": "/state-version-outputs/{state_version_output_id}",
+      "operationId": "getStateVersionOutput"
+    },
+    {
+      "verb": "GET",
+      "path": "/state-versions",
+      "operationId": "listStateVersions"
+    },
+    {
+      "verb": "GET",
+      "path": "/state-versions/{state_version_id}",
+      "operationId": "getStateVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/state-versions/{state_version_id}/actions/permanently_delete_backing_data",
+      "operationId": "permanentlyDeleteStateVersionBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/state-versions/{state_version_id}/actions/restore_backing_data",
+      "operationId": "restoreStateVersionBackingData"
+    },
+    {
+      "verb": "POST",
+      "path": "/state-versions/{state_version_id}/actions/soft_delete_backing_data",
+      "operationId": "softDeleteStateVersionBackingData"
+    },
+    {
+      "verb": "GET",
+      "path": "/state-versions/{state_version_id}/outputs",
+      "operationId": "listStateVersionOutputs"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/{id}",
+      "operationId": "showSubscription"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/task-configs/{external_id}",
+      "operationId": "deleteTaskConfig"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-configs/{external_id}",
+      "operationId": "getTaskConfig"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/task-configs/{external_id}",
+      "operationId": "updateTaskConfig"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-result-outcomes/{task_result_outcome_id}",
+      "operationId": "getTaskResultOutcome"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-results/{task_result_id}",
+      "operationId": "getTaskResult"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-results/{task_result_id}/body",
+      "operationId": "getTaskResultBody"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/task-results/{task_result_id}/callback",
+      "operationId": "callbackTaskResult"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-results/{task_result_id}/outcomes",
+      "operationId": "listTaskResultOutcomes"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-stages/{task_stage_id}",
+      "operationId": "getTaskStage"
+    },
+    {
+      "verb": "POST",
+      "path": "/task-stages/{task_stage_id}/actions/override",
+      "operationId": "overrideTaskStage"
+    },
+    {
+      "verb": "GET",
+      "path": "/task-stages/{task_stage_id}/policy-evaluations",
+      "operationId": "listTaskStagePolicyEvaluations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tasks/{id}",
+      "operationId": "deleteTask"
+    },
+    {
+      "verb": "GET",
+      "path": "/tasks/{id}",
+      "operationId": "getTask"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tasks/{id}",
+      "operationId": "updateTask"
+    },
+    {
+      "verb": "GET",
+      "path": "/tasks/{id}/relationships/workspace-tasks",
+      "operationId": "listTaskWorkspaceTasks"
+    },
+    {
+      "verb": "GET",
+      "path": "/tasks/integrations",
+      "operationId": "listTaskIntegrations"
+    },
+    {
+      "verb": "GET",
+      "path": "/team-projects",
+      "operationId": "listTeamProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/team-projects",
+      "operationId": "addProjectTeamAccess"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/team-projects/{team_project_id}",
+      "operationId": "removeProjectTeamAccess"
+    },
+    {
+      "verb": "GET",
+      "path": "/team-projects/{team_project_id}",
+      "operationId": "showProjectTeamAccess"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/team-projects/{team_project_id}",
+      "operationId": "updateProjectTeamAccess"
+    },
+    {
+      "verb": "GET",
+      "path": "/team-workspaces",
+      "operationId": "listTeamWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/team-workspaces",
+      "operationId": "addTeamAccess"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/team-workspaces/{team_workspace_id}",
+      "operationId": "removeTeamAccess"
+    },
+    {
+      "verb": "GET",
+      "path": "/team-workspaces/{team_workspace_id}",
+      "operationId": "showTeamAccess"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/team-workspaces/{team_workspace_id}",
+      "operationId": "updateTeamAccess"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/teams/{id}/authentication-token",
+      "operationId": "deleteTeamAuthenticationToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/teams/{id}/authentication-token",
+      "operationId": "getTeamAuthenticationToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/teams/{id}/authentication-token",
+      "operationId": "createTeamAuthenticationToken"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/teams/{team_id}",
+      "operationId": "deleteTeam"
+    },
+    {
+      "verb": "GET",
+      "path": "/teams/{team_id}",
+      "operationId": "getTeam"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/teams/{team_id}",
+      "operationId": "updateTeam"
+    },
+    {
+      "verb": "POST",
+      "path": "/teams/{team_id}/authentication-tokens",
+      "operationId": "createTeamToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/teams/{team_id}/notification-configurations",
+      "operationId": "listTeamNotificationConfigurations"
+    },
+    {
+      "verb": "POST",
+      "path": "/teams/{team_id}/notification-configurations",
+      "operationId": "createTeamNotificationConfiguration"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/teams/{team_id}/relationships/organization-memberships",
+      "operationId": "removeTeamMembersByOrgMembership"
+    },
+    {
+      "verb": "GET",
+      "path": "/teams/{team_id}/relationships/organization-memberships",
+      "operationId": "listTeamOrganizationMemberships"
+    },
+    {
+      "verb": "POST",
+      "path": "/teams/{team_id}/relationships/organization-memberships",
+      "operationId": "addTeamMembersByOrgMembership"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/teams/{team_id}/relationships/users",
+      "operationId": "removeTeamMembersByUsername"
+    },
+    {
+      "verb": "POST",
+      "path": "/teams/{team_id}/relationships/users",
+      "operationId": "addTeamMembersByUsername"
+    },
+    {
+      "verb": "GET",
+      "path": "/tf-policy-evaluations/{id}",
+      "operationId": "getTfPolicyEvaluation"
+    },
+    {
+      "verb": "POST",
+      "path": "/tf-policy-evaluations/{id}/actions/override",
+      "operationId": "overrideTfPolicyEvaluation"
+    },
+    {
+      "verb": "GET",
+      "path": "/tf-policy-evaluations/{tf_policy_evaluation_id}/tf-policy-set-outcomes",
+      "operationId": "listTfPolicyEvaluationTfPolicySetOutcomes"
+    },
+    {
+      "verb": "GET",
+      "path": "/tf-policy-set-outcomes/{id}",
+      "operationId": "getTfPolicySetOutcome"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}",
+      "operationId": "showUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/authentication-tokens",
+      "operationId": "listUserTokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{user_id}/authentication-tokens",
+      "operationId": "createUserToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{user_id}/github-app-oauth-tokens",
+      "operationId": "listUserGithubAppOauthTokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/varsets/{varset_id}",
+      "operationId": "deleteVarset"
+    },
+    {
+      "verb": "GET",
+      "path": "/varsets/{varset_id}",
+      "operationId": "showVarset"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/varsets/{varset_id}",
+      "operationId": "updateVarset"
+    },
+    {
+      "verb": "POST",
+      "path": "/varsets/{varset_id}",
+      "operationId": "updateVarsetPost"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/varsets/{varset_id}/relationships/projects",
+      "operationId": "removeVarsetFromProjects"
+    },
+    {
+      "verb": "POST",
+      "path": "/varsets/{varset_id}/relationships/projects",
+      "operationId": "applyVarsetToProjects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/varsets/{varset_id}/relationships/stacks",
+      "operationId": "removeVarsetFromStacks"
+    },
+    {
+      "verb": "POST",
+      "path": "/varsets/{varset_id}/relationships/stacks",
+      "operationId": "applyVarsetToStacks"
+    },
+    {
+      "verb": "GET",
+      "path": "/varsets/{varset_id}/relationships/vars",
+      "operationId": "listVarsetVars"
+    },
+    {
+      "verb": "POST",
+      "path": "/varsets/{varset_id}/relationships/vars",
+      "operationId": "addVarsetVar"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/varsets/{varset_id}/relationships/vars/{id}",
+      "operationId": "deleteVarsetVar"
+    },
+    {
+      "verb": "GET",
+      "path": "/varsets/{varset_id}/relationships/vars/{id}",
+      "operationId": "showVarsetVar"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/varsets/{varset_id}/relationships/vars/{id}",
+      "operationId": "updateVarsetVar"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/varsets/{varset_id}/relationships/workspaces",
+      "operationId": "removeVarsetFromWorkspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/varsets/{varset_id}/relationships/workspaces",
+      "operationId": "applyVarsetToWorkspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspace-transfers",
+      "operationId": "listWorkspaceTransfers"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspace-transfers",
+      "operationId": "createWorkspaceTransfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspace-transfers/{workspace_transfer_id}",
+      "operationId": "getWorkspaceTransfer"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspace-transfers/{workspace_transfer_id}/actions/cancel",
+      "operationId": "cancelWorkspaceTransfer"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspace-transfers/{workspace_transfer_id}/actions/resume",
+      "operationId": "resumeWorkspaceTransfer"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}",
+      "operationId": "deleteWorkspace"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}",
+      "operationId": "getWorkspace"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}",
+      "operationId": "updateWorkspace"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/actions/assess",
+      "operationId": "assessWorkspace"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/actions/force-unlock",
+      "operationId": "forceUnlockWorkspace"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/actions/lock",
+      "operationId": "lockWorkspace"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/actions/safe-delete",
+      "operationId": "safeDeleteWorkspace"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/actions/unlock",
+      "operationId": "unlockWorkspace"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/all-vars",
+      "operationId": "listAllVars"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/applicable-varsets",
+      "operationId": "listApplicableVarsets"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/assessment-results",
+      "operationId": "listWorkspaceAssessmentResults"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/change-requests",
+      "operationId": "listWorkspaceChangeRequests"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/configuration-versions",
+      "operationId": "listConfigurationVersions"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/configuration-versions",
+      "operationId": "createConfigurationVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/current-assessment-result",
+      "operationId": "getCurrentAssessmentResult"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/current-state-version",
+      "operationId": "getCurrentStateVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/current-state-version-outputs",
+      "operationId": "getCurrentStateVersionOutputs"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/effective-tag-bindings",
+      "operationId": "listWorkspaceEffectiveTagBindings"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/notification-configurations",
+      "operationId": "listWorkspaceNotificationConfigurations"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/notification-configurations",
+      "operationId": "createWorkspaceNotificationConfiguration"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/provider-sets",
+      "operationId": "getWorkspaceProviderSets"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/queries",
+      "operationId": "getWorkspaceQueries"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}/relationships/data-retention-policy",
+      "operationId": "deleteWorkspaceDataRetentionPolicy"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/relationships/data-retention-policy",
+      "operationId": "getWorkspaceDataRetentionPolicy"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/relationships/data-retention-policy",
+      "operationId": "setWorkspaceDataRetentionPolicy"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/relationships/data-retention-policy",
+      "operationId": "createOrUpdateWorkspaceDataRetentionPolicy"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}/relationships/remote-state-consumers",
+      "operationId": "removeWorkspaceRemoteStateConsumers"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/relationships/remote-state-consumers",
+      "operationId": "listWorkspaceRemoteStateConsumers"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/relationships/remote-state-consumers",
+      "operationId": "replaceWorkspaceRemoteStateConsumers"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/relationships/remote-state-consumers",
+      "operationId": "addWorkspaceRemoteStateConsumers"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/relationships/ssh-key",
+      "operationId": "assignWorkspaceSshKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/relationships/tag-bindings",
+      "operationId": "listWorkspaceTagBindings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/relationships/tag-bindings",
+      "operationId": "replaceWorkspaceTagBindings"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/relationships/tag-bindings",
+      "operationId": "addWorkspaceTagBindings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}/relationships/tags",
+      "operationId": "removeWorkspaceTags"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/relationships/tags",
+      "operationId": "listWorkspaceTags"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/relationships/tags",
+      "operationId": "addWorkspaceTags"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/relationships/vars",
+      "operationId": "updateWorkspaceVars"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/resources",
+      "operationId": "listWorkspaceResources"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/run-triggers",
+      "operationId": "listRunTriggers"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/run-triggers",
+      "operationId": "createRunTrigger"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/runs",
+      "operationId": "listWorkspaceRuns"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/state-versions",
+      "operationId": "rollbackStateVersion"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/state-versions",
+      "operationId": "createStateVersion"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/tasks",
+      "operationId": "listWorkspaceTasks"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/tasks",
+      "operationId": "createWorkspaceTask"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}/tasks/{id}",
+      "operationId": "deleteWorkspaceTask"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/tasks/{id}",
+      "operationId": "getWorkspaceTask"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/tasks/{id}",
+      "operationId": "updateWorkspaceTask"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/vars",
+      "operationId": "listWorkspaceVars"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace_id}/vars",
+      "operationId": "createWorkspaceVar"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace_id}/vars/{id}",
+      "operationId": "deleteWorkspaceVar"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/vars/{id}",
+      "operationId": "showWorkspaceVar"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/workspaces/{workspace_id}/vars/{id}",
+      "operationId": "updateWorkspaceVar"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/varsets",
+      "operationId": "listWorkspaceVarsets"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/varsets/{varset_id}/relationships/vars",
+      "operationId": "listWorkspaceVarsetVars"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace_id}/varsets/{varset_id}/relationships/vars/{id}",
+      "operationId": "showWorkspaceVarsetVar"
+    }
+  ]
+}

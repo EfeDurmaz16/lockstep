@@ -1,0 +1,428 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/dwolla__dwolla-php",
+  "level": "wire",
+  "tool": "read",
+  "source": "Dwolla/dwolla-php@48f6131c69cf06982910718f3437cb1bc7e0a461 .speakeasy/out.openapi.yaml: operations of the spec the SDK was generated from; 83 rows, 83 after dedupe by verb and route shape; skipped {\"ignored\":0,\"otherVerb\":0,\"externalRef\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "dwolla__dwolla-php",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/",
+      "operationId": "getRoot"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{id}",
+      "operationId": "getAccount"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{id}/funding-sources",
+      "operationId": "listFundingSources"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{id}/mass-payments",
+      "operationId": "listMassPayments"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{id}/transfers",
+      "operationId": "listAndSearchTransfers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/beneficial-owners/{id}",
+      "operationId": "deleteBeneficialOwner"
+    },
+    {
+      "verb": "GET",
+      "path": "/beneficial-owners/{id}",
+      "operationId": "retrieveBeneficialOwner"
+    },
+    {
+      "verb": "POST",
+      "path": "/beneficial-owners/{id}",
+      "operationId": "updateBeneficialOwner"
+    },
+    {
+      "verb": "GET",
+      "path": "/beneficial-owners/{id}/documents",
+      "operationId": "listBeneficialOwnerDocuments"
+    },
+    {
+      "verb": "POST",
+      "path": "/beneficial-owners/{id}/documents",
+      "operationId": "createBeneficialOwnerDocument"
+    },
+    {
+      "verb": "GET",
+      "path": "/business-classifications",
+      "operationId": "listBusinessClassifications"
+    },
+    {
+      "verb": "GET",
+      "path": "/business-classifications/{id}",
+      "operationId": "retrieveBusinessClassification"
+    },
+    {
+      "verb": "POST",
+      "path": "/client-tokens",
+      "operationId": "createClientToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers",
+      "operationId": "listAndSearchCustomers"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers",
+      "operationId": "createCustomer"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}",
+      "operationId": "getCustomer"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}",
+      "operationId": "update"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/available-exchange-connections",
+      "operationId": "listAvailableExchangeConnections"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/beneficial-owners",
+      "operationId": "listBeneficialOwnersForCustomer"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/beneficial-owners",
+      "operationId": "createBeneficialOwnerForCustomer"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/beneficial-ownership",
+      "operationId": "getBeneficialOwnershipStatusForCustomer"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/beneficial-ownership",
+      "operationId": "certifyBeneficialOwnershipForCustomer"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/documents",
+      "operationId": "listCustomerDocuments"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/documents",
+      "operationId": "createCustomerDocument"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/exchange-sessions",
+      "operationId": "createCustomerExchangeSession"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/exchanges",
+      "operationId": "listCustomerExchanges"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/exchanges",
+      "operationId": "createCustomerExchange"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/funding-sources",
+      "operationId": "listCustomerFundingSources"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/funding-sources",
+      "operationId": "createCustomerFundingSource"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/kba",
+      "operationId": "initiateKbaForCustomer"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/labels",
+      "operationId": "listCustomerLabels"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{id}/labels",
+      "operationId": "createCustomerLabel"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/mass-payments",
+      "operationId": "listCustomerMassPayments"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{id}/transfers",
+      "operationId": "listCustomerTransfers"
+    },
+    {
+      "verb": "GET",
+      "path": "/documents/{id}",
+      "operationId": "retrieveDocument"
+    },
+    {
+      "verb": "GET",
+      "path": "/events",
+      "operationId": "listEvents"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/{id}",
+      "operationId": "getEvent"
+    },
+    {
+      "verb": "GET",
+      "path": "/exchange-partners",
+      "operationId": "listExchangePartners"
+    },
+    {
+      "verb": "GET",
+      "path": "/exchange-partners/{id}",
+      "operationId": "getExchangePartner"
+    },
+    {
+      "verb": "GET",
+      "path": "/exchange-sessions/{id}",
+      "operationId": "retrieveCustomerExchangeSession"
+    },
+    {
+      "verb": "GET",
+      "path": "/exchanges",
+      "operationId": "listAccountExchanges"
+    },
+    {
+      "verb": "POST",
+      "path": "/exchanges",
+      "operationId": "createAccountExchange"
+    },
+    {
+      "verb": "GET",
+      "path": "/exchanges/{id}",
+      "operationId": "getExchange"
+    },
+    {
+      "verb": "POST",
+      "path": "/exchanges/{id}/exchange-sessions",
+      "operationId": "createReAuthExchangeSession"
+    },
+    {
+      "verb": "POST",
+      "path": "/funding-sources",
+      "operationId": "createFundingSource"
+    },
+    {
+      "verb": "GET",
+      "path": "/funding-sources/{id}",
+      "operationId": "getFundingSource"
+    },
+    {
+      "verb": "POST",
+      "path": "/funding-sources/{id}",
+      "operationId": "updateOrRemoveFundingSource"
+    },
+    {
+      "verb": "GET",
+      "path": "/funding-sources/{id}/ach-routing",
+      "operationId": "getVanRouting"
+    },
+    {
+      "verb": "GET",
+      "path": "/funding-sources/{id}/balance",
+      "operationId": "getFundingSourceBalance"
+    },
+    {
+      "verb": "GET",
+      "path": "/funding-sources/{id}/micro-deposits",
+      "operationId": "getMicroDeposits"
+    },
+    {
+      "verb": "POST",
+      "path": "/funding-sources/{id}/micro-deposits#initiate",
+      "operationId": "initiateMicroDeposits"
+    },
+    {
+      "verb": "POST",
+      "path": "/funding-sources/{id}/micro-deposits#verify",
+      "operationId": "verifyMicroDeposits"
+    },
+    {
+      "verb": "GET",
+      "path": "/kba/{id}",
+      "operationId": "getKbaQuestions"
+    },
+    {
+      "verb": "POST",
+      "path": "/kba/{id}",
+      "operationId": "verifyKbaQuestions"
+    },
+    {
+      "verb": "POST",
+      "path": "/label-reallocations",
+      "operationId": "createLabelReallocation"
+    },
+    {
+      "verb": "GET",
+      "path": "/label-reallocations/{reallocationId}",
+      "operationId": "retrieveLabelReallocation"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/labels/{id}",
+      "operationId": "removeLabel"
+    },
+    {
+      "verb": "GET",
+      "path": "/labels/{id}",
+      "operationId": "getLabel"
+    },
+    {
+      "verb": "GET",
+      "path": "/labels/{id}/ledger-entries",
+      "operationId": "listLabelLedgerEntries"
+    },
+    {
+      "verb": "POST",
+      "path": "/labels/{id}/ledger-entries",
+      "operationId": "createLabelLedgerEntry"
+    },
+    {
+      "verb": "GET",
+      "path": "/ledger-entries/{ledgerEntryId}",
+      "operationId": "getLabelLedgerEntry"
+    },
+    {
+      "verb": "GET",
+      "path": "/mass-payment-items/{itemId}",
+      "operationId": "getMassPaymentItem"
+    },
+    {
+      "verb": "POST",
+      "path": "/mass-payments",
+      "operationId": "initiateMassPayment"
+    },
+    {
+      "verb": "GET",
+      "path": "/mass-payments/{id}",
+      "operationId": "getMassPayment"
+    },
+    {
+      "verb": "POST",
+      "path": "/mass-payments/{id}",
+      "operationId": "updateMassPayment"
+    },
+    {
+      "verb": "GET",
+      "path": "/mass-payments/{id}/items",
+      "operationId": "listMassPaymentItems"
+    },
+    {
+      "verb": "POST",
+      "path": "/on-demand-authorizations",
+      "operationId": "createOnDemandTransferAuthorization"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox-simulations",
+      "operationId": "simulateBankTransferProcessing"
+    },
+    {
+      "verb": "POST",
+      "path": "/token",
+      "operationId": "createApplicationAccessToken"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfers",
+      "operationId": "initiateTransfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/transfers/{id}",
+      "operationId": "getTransfer"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfers/{id}",
+      "operationId": "cancelTransfer"
+    },
+    {
+      "verb": "GET",
+      "path": "/transfers/{id}/failure",
+      "operationId": "getTransferFailureReason"
+    },
+    {
+      "verb": "GET",
+      "path": "/transfers/{id}/fees",
+      "operationId": "listTransferFees"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhook-subscriptions",
+      "operationId": "listWebhookSubscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook-subscriptions",
+      "operationId": "createWebhookSubscription"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhook-subscriptions/{id}",
+      "operationId": "delete"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhook-subscriptions/{id}",
+      "operationId": "getWebhookSubscription"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook-subscriptions/{id}",
+      "operationId": "updateWebhookSubscription"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhook-subscriptions/{id}/webhooks",
+      "operationId": "listWebhooks"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks/{id}",
+      "operationId": "getWebhook"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks/{id}/retries",
+      "operationId": "listWebhookRetries"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks/{id}/retries",
+      "operationId": "retryWebhook"
+    }
+  ]
+}

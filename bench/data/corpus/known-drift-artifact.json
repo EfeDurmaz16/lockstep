@@ -1,0 +1,682 @@
+{
+ "schema": "bench.known-drift-artifact/v1",
+ "note": "The subset of the frozen known-drift list whose evidence is a generator artifact or a registry fact (plus the Jotform probe item), with the fact kind a correct org report shows and what that fact must name. Read by G2-07 (design-pr2.md 8.2). Written by the PR 2 labeling agent on 2026-11-18 without reading src/org.",
+ "labels": "bench/data/labels/wire/fleet/known-drift.json",
+ "labelsSha256": "26ee5802a93d2afded8e524cc8855f62d8f33b6188c346efd760c096b28520f6",
+ "match": "An item is recalled when a shown fact of factKind (or of an alsoAccept kind) for the item's org names, for every inner list of mustName, at least one of its strings: a case-insensitive substring of the fact's evidence file or link fields, or of its operationKey for endpoint-deprecated-live. mustName never holds a commit sha, so a snapshot taken at another commit still matches. values and links are for the human checking the fact; they are not matched.",
+ "labeledAt": "2026-11-18",
+ "counts": {
+  "items": 23,
+  "byFactKind": {
+   "endpoint-deprecated-live": 1,
+   "manifest-endpoint-gap": 3,
+   "api-version-lag": 4,
+   "generator-input-lag": 3,
+   "dead-package-pointer": 1,
+   "surface-pins-old-sdk": 2,
+   "deprecated-or-archived-still-installable": 4,
+   "release-lag": 4,
+   "registry-vs-repo-mismatch": 1
+  },
+  "byEvidenceClass": {
+   "executed-wire": 1,
+   "artifact-diff": 9,
+   "registry-fact": 11,
+   "declared": 2
+  },
+  "knownDriftItems": 76,
+  "notIncluded": 53
+ },
+ "notIncluded": {
+  "rule": "the evidence is source code (call sites, constants read by hand), a spec-versus-SDK comparison with no sibling artifact, or no fact kind of design-pr2.md 4.6 fits",
+  "ids": [
+   "regrade-brevo-whatsapp-typo",
+   "regrade-jotform-labels-missing",
+   "regrade-jotform-go-post-for-get",
+   "regrade-jotform-node-history-verb",
+   "regrade-jotform-go-dead-route",
+   "regrade-resend-audiences",
+   "corpus-ai-02",
+   "corpus-content-commerce-02",
+   "corpus-content-commerce-03",
+   "corpus-content-commerce-04",
+   "corpus-content-commerce-05",
+   "corpus-content-commerce-06",
+   "corpus-content-commerce-07",
+   "corpus-identity-03",
+   "corpus-identity-04",
+   "corpus-identity-05",
+   "corpus-identity-06",
+   "corpus-identity-08",
+   "corpus-infra-01",
+   "corpus-infra-02",
+   "corpus-infra-03",
+   "corpus-infra-04",
+   "corpus-infra-06",
+   "corpus-infra-07",
+   "corpus-messaging-01",
+   "corpus-messaging-02",
+   "corpus-messaging-04",
+   "corpus-messaging-05",
+   "corpus-messaging-06",
+   "corpus-messaging-07",
+   "corpus-observability-01",
+   "corpus-observability-04",
+   "corpus-observability-05",
+   "corpus-observability-06",
+   "corpus-observability-07",
+   "corpus-observability-08",
+   "corpus-payments-02",
+   "corpus-payments-03",
+   "corpus-payments-05",
+   "corpus-payments-06",
+   "corpus-payments-07",
+   "corpus-saas-01",
+   "corpus-saas-02",
+   "corpus-saas-03",
+   "corpus-saas-04",
+   "corpus-saas-05",
+   "corpus-saas-06",
+   "corpus-saas-07",
+   "corpus-saas-09",
+   "corpus-saas-11",
+   "corpus-saas-12",
+   "corpus-forms-finance-01",
+   "corpus-forms-finance-04"
+  ]
+ },
+ "items": [
+  {
+   "id": "regrade-jotform-folders-deprecated",
+   "org": "jotform",
+   "factKind": "endpoint-deprecated-live",
+   "evidenceClass": "executed-wire",
+   "mustName": [
+    [
+     "/user/folders",
+     "/folder/{id}",
+     "/folder/{folderid}",
+     "/folder/1"
+    ]
+   ],
+   "values": {
+    "status": 400,
+    "text": "This endpoint is deprecated. Please refer to the Label feature endpoints"
+   },
+   "links": [
+    "bench/data/labels/wire/org/jotform-probe.json"
+   ],
+   "note": "a live probe fact, not an artifact; listed because the PR 2 fact list has this kind (G2-08 scores the probe on its own)",
+   "title": "folder endpoints are deprecated (live 400) and still called by 10 of 11 clients"
+  },
+  {
+   "id": "corpus-ai-01",
+   "org": "openai",
+   "factKind": "manifest-endpoint-gap",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "openai/openai-go"
+    ],
+    [
+     "api.md"
+    ]
+   ],
+   "values": {
+    "lacks": "openai-go",
+    "has": "openai-python and openai-node",
+    "missing": "the Evals API"
+   },
+   "links": [
+    "https://github.com/openai/openai-go/blob/30e06c74cd98e828c895bb1731f0b85180da677d/api.md",
+    "https://github.com/openai/openai-python/blob/f56a67f1f0c844135261ece304a90d2ec2571d4b/api.md"
+   ],
+   "title": "openai-go lacks the Evals API (12 endpoints) that the public spec, openai-python and openai-node have. Removed one day after it was added, in \"chore: workaro..."
+  },
+  {
+   "id": "corpus-ai-03",
+   "org": "pinecone-io",
+   "factKind": "api-version-lag",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "pinecone-io/pinecone-java-client"
+    ],
+    [
+     "ApiClient.java",
+     "build-oas.sh",
+     "codegen/apis"
+    ]
+   ],
+   "values": {
+    "pinecone-java-client": "2025-10",
+    "pinecone-ts-client": "2026-07"
+   },
+   "links": [
+    "https://github.com/pinecone-io/pinecone-java-client/blob/b28e8bd9b308af2d1cb684bd355f5d5ed2977963/src/main/java/org/openapitools/db_control/client/ApiClient.java",
+    "https://github.com/pinecone-io/pinecone-ts-client/blob/67cbaf68a6464ce5bd9998abb80bbfbca07fd635/src/pinecone-generated-ts-fetch/db_control/runtime.ts"
+   ],
+   "title": "pinecone-java-client is generated from API 2025-10; python, TS and Go target 2026-07. Java lacks the documents API, namespace aliases, backup schedules and c..."
+  },
+  {
+   "id": "corpus-ai-04",
+   "org": "elevenlabs",
+   "factKind": "manifest-endpoint-gap",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "elevenlabs/elevenlabs-ruby"
+    ],
+    [
+     "reference.md"
+    ]
+   ],
+   "values": {
+    "lacks": "elevenlabs-ruby 1.0.0",
+    "has": "elevenlabs-python 2.79.0",
+    "missing": "107 of 543, 75 under /v1/reception"
+   },
+   "links": [
+    "https://github.com/elevenlabs/elevenlabs-ruby/blob/418cae086f29c6623e50b688820d438ae0e95e97/reference.md",
+    "https://github.com/elevenlabs/elevenlabs-python/blob/bc814005e4319298b3c9ae5c301c7d326f630dbd/reference.md"
+   ],
+   "note": "answer key: the reference.md each Fern SDK ships; the counts are the corpus report's (not recounted here)",
+   "title": "elevenlabs-ruby 1.0.0 (RubyGems, 2026-11-13) lacks 107 of the 543 endpoints in elevenlabs-python 2.79.0: 75 under `/v1/reception`, 14 `/v1/dubbing`, 12 `/v1/..."
+  },
+  {
+   "id": "corpus-ai-05",
+   "org": "togethercomputer",
+   "factKind": "generator-input-lag",
+   "field": "endpointCount",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "togethercomputer/together-typescript",
+     "togethercomputer/together-go"
+    ],
+    [
+     ".stats.yml"
+    ]
+   ],
+   "values": {
+    "together-py": "179",
+    "together-typescript": "144",
+    "together-go": "145"
+   },
+   "links": [
+    "https://github.com/togethercomputer/together-py/blob/31da6a44f6b22bd655586977e894387cbd1cab89/.stats.yml",
+    "https://github.com/togethercomputer/together-typescript/blob/f6afe87499a6183e74c571d1c958889515313996/.stats.yml",
+    "https://github.com/togethercomputer/together-go/blob/501ef0bb10afced81289f3107b9c5c0659ab2733/.stats.yml"
+   ],
+   "title": "together-py has 36 post-training endpoints (`/v1/rl/*`, `/v1/shaping/*`) that together-typescript and together-go do not. `.stats.yml`: 179 vs 144 vs 145. Ma..."
+  },
+  {
+   "id": "corpus-ai-06",
+   "org": "replicate",
+   "factKind": "dead-package-pointer",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "pypi.org/pypi/replicate",
+     "pypi.org/project/replicate",
+     "registry.npmjs.org/replicate",
+     "npmjs.com/package/replicate"
+    ],
+    [
+     "replicate-python-beta",
+     "replicate-typescript-stainless"
+    ]
+   ],
+   "alsoAccept": [
+    {
+     "factKind": "surface-pins-old-sdk",
+     "mustName": [
+      [
+       "replicate/cli"
+      ],
+      [
+       "go.mod"
+      ]
+     ]
+    }
+   ],
+   "values": {
+    "pypi replicate 2.0.0b4": "github.com/replicate/replicate-python-beta (404)",
+    "npm replicate 2.0.0-alpha.74": "replicate-typescript-stainless (404)"
+   },
+   "links": [
+    "https://pypi.org/pypi/replicate/2.0.0b4/json",
+    "https://registry.npmjs.org/replicate/2.0.0-alpha.74"
+   ],
+   "note": "the dead pointers are on prerelease versions; the default versions (PyPI 1.0.7, npm 1.4.0) point at live repos. The same item names replicate/cli pinning replicate-go v0.21.0 (cli go.mod:16), a surface-pins-old-sdk fact that also counts",
+   "title": "Three published packages point to repos that 404: PyPI `replicate` 2.0.0b4 (2025-12-18) to `github.com/replicate/replicate-python-beta`; npm `replicate` 2.0...."
+  },
+  {
+   "id": "corpus-content-commerce-01",
+   "org": "docusign",
+   "factKind": "api-version-lag",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "docusign/docusign-esign-php-client"
+    ],
+    [
+     "CHANGELOG.md"
+    ]
+   ],
+   "values": {
+    "php 10.0.0": "eSignature API v2.1-26.2.01.01",
+    "node 10.1.0": "eSignature API v2.1-26.3.01.02"
+   },
+   "links": [
+    "https://github.com/docusign/docusign-esign-php-client/blob/b31ffbbb6e956bc7beb4955625def62e5e6bae60/CHANGELOG.md",
+    "https://github.com/docusign/docusign-esign-node-client/blob/8db7fc506611053011e0193d03f7e551e19e4a31/CHANGELOG.md"
+   ],
+   "title": "The PHP SDK v10.0.0 (Packagist, 2026-10-29) lacks 12 eSignature operations that Node 10.1.0, Java 6.9.0 and Python 8.0.0 have, e.g. `POST /v2.1/accounts/{acc..."
+  },
+  {
+   "id": "corpus-identity-01",
+   "org": "okta",
+   "factKind": "manifest-endpoint-gap",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "okta/okta-sdk-python"
+    ],
+    [
+     "okta/okta-sdk-golang",
+     "okta/okta-sdk-nodejs"
+    ]
+   ],
+   "values": {
+    "lacks": "okta-sdk-python 3.4.7",
+    "has": "go and node",
+    "missing": "Custom Telephony Provider API (/api/v1/telephony-providers)"
+   },
+   "links": [
+    "https://github.com/okta/okta-sdk-golang/blob/3926996023472119e0aa9a3ca33151a511709fed/okta/docs/CustomTelephonyProviderAPI.md",
+    "https://github.com/okta/okta-sdk-nodejs/blob/f4794e3e2d61da08c37c8c348bdb2fc698e90e4a/src/generated/apis/CustomTelephonyProviderApi.js"
+   ],
+   "note": "answer key: the API docs and files OpenAPI Generator writes per SDK",
+   "title": "`okta-sdk-python` 3.4.7 (PyPI 2026-10-27) has no Custom Telephony Provider API. The public spec has it (`okta-management-openapi-spec/dist/current/management..."
+  },
+  {
+   "id": "corpus-identity-02",
+   "org": "ory",
+   "factKind": "api-version-lag",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "@ory/client"
+    ],
+    [
+     "ory_client",
+     "ory-client",
+     "ory/client-go",
+     "sh.ory"
+    ]
+   ],
+   "values": {
+    "npm @ory/client": "1.22.66 (2026-07-28)",
+    "PyPI ory-client, Go client-go, Maven ory-client": "1.22.94 (2026-11-16)"
+   },
+   "links": [
+    "https://registry.npmjs.org/@ory/client",
+    "https://pypi.org/pypi/ory_client/json"
+   ],
+   "note": "Ory's package versions are the spec versions; ory/client-js holds only a README",
+   "title": "npm `@ory/client` and `@ory/client-fetch` latest is 1.22.66 (2026-07-28). PyPI `ory-client`, Go `client-go` and Maven `ory-client` are 1.22.94 (2026-11-16). ..."
+  },
+  {
+   "id": "corpus-identity-07",
+   "org": "auth0",
+   "factKind": "surface-pins-old-sdk",
+   "evidenceClass": "declared",
+   "mustName": [
+    [
+     "auth0/auth0-mcp-server"
+    ],
+    [
+     "package.json"
+    ]
+   ],
+   "values": {
+    "pinned": "^4.37.0 (npm tag legacy-v4)",
+    "latest": "7.8.0"
+   },
+   "links": [
+    "https://github.com/auth0/auth0-mcp-server/blob/HEAD/package.json#L62",
+    "https://registry.npmjs.org/auth0"
+   ],
+   "note": "auth0/auth0-mcp-server is not a fleets.lock source; the org command has to discover it. Read at HEAD on 2026-11-18 (line 62)",
+   "title": "Management SDKs are in step (section 3a). `auth0-mcp-server` `package.json:62` depends on `\"auth0\": \"^4.37.0\"`, which npm tags `legacy-v4`; latest is 7.8.0 (..."
+  },
+  {
+   "id": "corpus-infra-05",
+   "org": "digitalocean",
+   "factKind": "deprecated-or-archived-still-installable",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "digitalocean/droplet_kit"
+    ],
+    [
+     "rubygems.org"
+    ]
+   ],
+   "values": {
+    "state": "deprecated (README line 3)",
+    "installable": "droplet_kit 3.22.0 (2025-02-26)"
+   },
+   "links": [
+    "https://github.com/digitalocean/droplet_kit/blob/6825e707f4bebbb08921c9353fc3d00a5df22f62/README.md#L3",
+    "https://rubygems.org/api/v1/gems/droplet_kit.json"
+   ],
+   "title": "droplet_kit calls `GET /v2/droplet_upgrades`, which is in neither DigitalOcean's public spec nor godo nor pydo. Separately, the deprecation notice is committ..."
+  },
+  {
+   "id": "corpus-infra-08",
+   "org": "planetscale",
+   "factKind": "release-lag",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "planetscale-go"
+    ],
+    [
+     "proxy.golang.org",
+     "pkg.go.dev"
+    ]
+   ],
+   "values": {
+    "release": "v0.178.0 (2026-07-09)",
+    "head": "9f93a8f48a82674c39254b036345184b8fe0d0a6 committed 2026-10-29"
+   },
+   "links": [
+    "https://proxy.golang.org/github.com/planetscale/planetscale-go/@latest",
+    "https://github.com/planetscale/planetscale-go/compare/v0.178.0...main"
+   ],
+   "title": "planetscale-go's last tag is v0.178.0 (2026-07-09). main is 81 commits ahead, including \"Sync API client from planetscale/cli@...\" merges up to 2026-10-21, s..."
+  },
+  {
+   "id": "corpus-infra-09",
+   "org": "hashicorp",
+   "factKind": "release-lag",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "vault-client-go"
+    ],
+    [
+     "proxy.golang.org",
+     "pkg.go.dev"
+    ]
+   ],
+   "values": {
+    "release": "v0.4.3 (2023-12-18)",
+    "head": "a0f17ccb92501f7b7ad1bf5188b404383f08a45f committed 2026-04-14"
+   },
+   "links": [
+    "https://proxy.golang.org/github.com/hashicorp/vault-client-go/@latest",
+    "https://github.com/hashicorp/vault-client-go"
+   ],
+   "title": "vault-client-go, the generated Go client, is still \"BETA\". Its last release is v0.4.3 (2023-12-18) and its committed spec is Vault 1.15.0, while the hand-wri..."
+  },
+  {
+   "id": "corpus-messaging-03",
+   "org": "mailchimp",
+   "factKind": "registry-vs-repo-mismatch",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "mailchimp/mailchimp-marketing-python-sdk",
+     "mailchimp/mailchimp-marketing-typescript-sdk"
+    ],
+    [
+     "pypi.org",
+     "registry.npmjs.org",
+     "npmjs.com"
+    ]
+   ],
+   "values": {
+    "mailchimp-marketing-python-sdk": "declares mailchimp-marketing 1.0.3; PyPI has 3.0.80 (2022-11-02) from the old repository",
+    "mailchimp-marketing-typescript-sdk": "declares @mailchimp/mailchimp-marketing 1.0.3; npm answers 404"
+   },
+   "links": [
+    "https://github.com/mailchimp/mailchimp-marketing-python-sdk/blob/82774c9e146a1f8198530713ba14190984c68688/pyproject.toml",
+    "https://pypi.org/pypi/mailchimp-marketing/json",
+    "https://github.com/mailchimp/mailchimp-marketing-typescript-sdk/blob/a7f78251cd1e8ee8c97c20491299274d802ccfef/package.json",
+    "https://registry.npmjs.org/@mailchimp%2Fmailchimp-marketing"
+   ],
+   "title": "The only published Marketing SDKs are from 2022-11-02 (npm `@mailchimp/mailchimp_marketing` 3.0.80, PyPI `mailchimp-marketing` 3.0.80). The current public sp..."
+  },
+  {
+   "id": "corpus-observability-02",
+   "org": "datadog",
+   "factKind": "release-lag",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "datadog-api-client"
+    ],
+    [
+     "pypi.org"
+    ]
+   ],
+   "values": {
+    "release": "2.62.0 (2026-10-13)",
+    "head": "100+ Regenerate client commits after the tag"
+   },
+   "links": [
+    "https://pypi.org/pypi/datadog-api-client/json",
+    "https://github.com/DataDog/datadog-api-client-python/compare/2.62.0...fa5d22a539284357f42a929a6259407f5fccb5c7"
+   ],
+   "title": "PyPI `datadog-api-client` 2.62.0 (2026-10-13) is 5 weeks and at least 100 \"Regenerate client\" commits behind `master`. The v2 spec on `master` has 187 operat..."
+  },
+  {
+   "id": "corpus-observability-03",
+   "org": "pagerduty",
+   "factKind": "release-lag",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "PagerDuty/go-pagerduty",
+     "github.com/pagerduty/go-pagerduty"
+    ],
+    [
+     "proxy.golang.org",
+     "pkg.go.dev"
+    ]
+   ],
+   "values": {
+    "release": "v1.8.0 (2024-01-09)",
+    "head": "53 commits after the tag (corpus report)"
+   },
+   "links": [
+    "https://proxy.golang.org/github.com/!pager!duty/go-pagerduty/@latest",
+    "https://github.com/PagerDuty/go-pagerduty/compare/v1.8.0...e4de2e38c6fadfa0d52269f8171e68773ca3e74a"
+   ],
+   "title": "`go-pagerduty` still exposes 6 Response Play methods (`ListResponsePlays` ... `RunResponsePlay`, `response_play.go:60-118`, no deprecation marker); the curre..."
+  },
+  {
+   "id": "corpus-payments-01",
+   "org": "adyen",
+   "factKind": "api-version-lag",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "Adyen/adyen-go-api-library"
+    ],
+    [
+     "src/checkout/",
+     "sdk-generation-log"
+    ]
+   ],
+   "values": {
+    "adyen-go-api-library": "Checkout API v71 (src/checkout/api_payments.go: API version: 71)",
+    "others": "v72"
+   },
+   "links": [
+    "https://github.com/Adyen/adyen-go-api-library/blob/12a458cae6524bde564e5e868a0a695af9edef7a/src/checkout/api_payments.go",
+    "https://github.com/Adyen/adyen-node-api-library/blob/1c3c3bfeaf83bbbeb0c58e6dab03fc75f62439ec/sdk-generation-log/checkout.json"
+   ],
+   "title": "Go SDK is on Checkout API v71, the other SDKs on v72; `adyen-openapi` has `CheckoutService-v72.json`. Go has no `checkout` entry in its `sdk-generation-log/`..."
+  },
+  {
+   "id": "corpus-payments-04",
+   "org": "plaid",
+   "factKind": "generator-input-lag",
+   "field": "specVersion",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "plaid/plaid-ruby"
+    ],
+    [
+     "lib/plaid/api_client.rb",
+     "lib/plaid/configuration.rb",
+     "lib/plaid/version.rb",
+     ".openapi-generator"
+    ]
+   ],
+   "values": {
+    "plaid-ruby": "2020-09-14_1.778.0",
+    "plaid-python": "2020-09-14_1.822.2 at the pinned sha"
+   },
+   "links": [
+    "https://github.com/plaid/plaid-ruby/blob/e7fd63864d3af328883ae4489776ecc190e2ef74/lib/plaid/api_client.rb",
+    "https://github.com/plaid/plaid-python/blob/a7deb7b5298a4154c17cef39769450a68eb14351/plaid/api_client.py"
+   ],
+   "note": "at the pinned sha plaid-python reads 1.822.2, so only Ruby (and Java, not a lock source) still lag; node and go are Fern now and carry no OAS version in .fern/metadata.json",
+   "title": "Python 46.0.0, Ruby 53.0.0 and Java 47.0.0 are built from OAS `2020-09-14_1.778.0`; Node 51.0.0 and Go v50 from `1.799.0`; the spec repo is at `1.822.2`. `/u..."
+  },
+  {
+   "id": "corpus-saas-08",
+   "org": "asana",
+   "factKind": "deprecated-or-archived-still-installable",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "Asana/ruby-asana",
+     "Asana/php-asana",
+     "Asana/java-asana"
+    ],
+    [
+     "rubygems.org",
+     "packagist.org",
+     "repo1.maven.org",
+     "central.sonatype.com"
+    ]
+   ],
+   "values": {
+    "state": "README: no longer supported",
+    "installable": "rubygems asana 2.0.3 (2023-04-03), packagist asana/asana, maven com.asana:asana 1.0.0 (2022-09-09)"
+   },
+   "links": [
+    "https://github.com/Asana/ruby-asana/blob/018b3f6b02f3db180948c95eddecce783f4e4d65/README.md#L8",
+    "https://rubygems.org/api/v1/gems/asana.json",
+    "https://repo.packagist.org/p2/asana/asana.json",
+    "https://repo1.maven.org/maven2/com/asana/asana/maven-metadata.xml"
+   ],
+   "title": "ruby-asana `update_team` and php-asana `updateTeam` send `PUT /teams`; the spec only has `PUT /teams/{team_gid}`. Ruby/PHP/Java also miss `/tables`, `/worksp..."
+  },
+  {
+   "id": "corpus-saas-10",
+   "org": "shopify",
+   "factKind": "deprecated-or-archived-still-installable",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "Shopify/shopify_python_api"
+    ],
+    [
+     "pypi.org"
+    ]
+   ],
+   "values": {
+    "state": "archived on Oct 6, 2026 (repository banner, read 2026-11-18)",
+    "installable": "PyPI ShopifyAPI 12.7.0"
+   },
+   "links": [
+    "https://github.com/Shopify/shopify_python_api",
+    "https://pypi.org/pypi/ShopifyAPI/json"
+   ],
+   "note": "Shopify/shopify_python_api is not a fleets.lock source; the org command has to discover it",
+   "title": "shopify_python_api's newest API version is `2024-10` (`shopify/api_version.py:45`); shopify-api-ruby ships `2026_07` resources. Python is archived and marked..."
+  },
+  {
+   "id": "corpus-forms-finance-02",
+   "org": "typeform",
+   "factKind": "deprecated-or-archived-still-installable",
+   "evidenceClass": "registry-fact",
+   "mustName": [
+    [
+     "Typeform/typeform-python-sdk"
+    ],
+    [
+     "pypi.org"
+    ]
+   ],
+   "values": {
+    "state": "archived on Jul 3, 2023",
+    "installable": "PyPI typeform 1.1.0 (2019-06-29)"
+   },
+   "links": [
+    "https://github.com/Typeform/typeform-python-sdk",
+    "https://pypi.org/pypi/typeform/json"
+   ],
+   "title": "`pip install typeform` installs 1.1.0 from 2019; the code is archived and lacks workspaces, webhooks, insights, theme delete and image delete that the TS cli..."
+  },
+  {
+   "id": "corpus-forms-finance-03",
+   "org": "xeroapi",
+   "factKind": "surface-pins-old-sdk",
+   "evidenceClass": "declared",
+   "mustName": [
+    [
+     "XeroAPI/xero-command-line"
+    ],
+    [
+     "package.json",
+     "package-lock.json"
+    ]
+   ],
+   "values": {
+    "pinned": "xero-node ^13 (lockfile 13.4.0)",
+    "latest": "20.3.0 (2026-11-15)"
+   },
+   "links": [
+    "https://github.com/XeroAPI/xero-command-line/blob/ae346db7406b41c455d786c5f1a2b1ca6e62bd6c/package.json",
+    "https://registry.npmjs.org/xero-node"
+   ],
+   "title": "the official CLI `@xeroapi/xero-command-line` declares `\"xero-node\": \"^13\"` (`package.json:138`) and its lockfile resolves 13.4.0 (`package-lock.json:6327`);..."
+  },
+  {
+   "id": "corpus-forms-finance-05",
+   "org": "modern-treasury",
+   "factKind": "generator-input-lag",
+   "field": "endpointCount",
+   "evidenceClass": "artifact-diff",
+   "mustName": [
+    [
+     "Modern-Treasury/modern-treasury-python",
+     "Modern-Treasury/modern-treasury-go"
+    ],
+    [
+     ".stats.yml"
+    ]
+   ],
+   "values": {
+    "modern-treasury-node": "183",
+    "modern-treasury-java": "183",
+    "modern-treasury-python": "182",
+    "modern-treasury-go": "182"
+   },
+   "links": [
+    "https://github.com/Modern-Treasury/modern-treasury-node/blob/a2b06ff433335d188eb2136dd6c182619123b18d/.stats.yml",
+    "https://github.com/Modern-Treasury/modern-treasury-python/blob/871b520c8bbe3ac6a0c40416cea5afe9e001c429/.stats.yml"
+   ],
+   "title": "`GET /api/documents/{id}/download` (`mt_openapi_spec_v1.yaml:1660`, not deprecated) is in none of node, python, go or java. The deprecated `POST /api/interna..."
+  }
+ ]
+}
