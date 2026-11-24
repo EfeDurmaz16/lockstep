@@ -431,6 +431,19 @@ namespace Acme.Server
     expect(model.requests).toEqual([]);
     expect(model.unread.map((site) => site.reason)).toEqual(["name-guess-only"]);
   });
+
+  it("an overloaded self-call binds the overload whose parameters fit the arguments (jotform-api-csharp)", async () => {
+    // Before arity resolution, Write(id, body) bound the first Send by name and read GET /form/{id}.
+    const facts = await readSnippet(
+      "csharp",
+      CLIENT(`
+        private Task<HttpResponseMessage> Send(string path) => _http.GetAsync(path);
+        private Task<HttpResponseMessage> Send(string path, HttpContent body) => _http.PutAsync(path, body);
+        public Task<HttpResponseMessage> Read(string id) => Send("/v1/form/" + id);
+        public Task<HttpResponseMessage> Write(string id, HttpContent body) => Send("/form/" + id, body);`),
+    );
+    expect(routes(facts)).toEqual(["GET /v1/form/{id}", "PUT /form/{id}"]);
+  });
 });
 
 describe("C# lowering limits", () => {

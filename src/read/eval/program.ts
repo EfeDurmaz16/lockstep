@@ -3,7 +3,7 @@
 // name defined once in the package), members through base classes, import specifiers resolved to
 // files of the package, and the dotted text of a callee. Built once per ProgramFacts and cached.
 import { posix } from "node:path";
-import type { ClassIR, EnumIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
+import type { Arg, ClassIR, EnumIR, Expr, FnIR, ImportIR, ProgramFacts } from "../facts.js";
 import { clip } from "../text.js";
 
 /** Names a body uses for its own instance when the frontend did not set FnIR.selfName. */
@@ -26,7 +26,11 @@ export interface ProgramIndex {
   classByName(name: string, fromFile: string): ClassIR | undefined;
   enumByName(name: string, fromFile: string): EnumIR | undefined;
   /** A method of the class or of a base class. */
-  methodOf(cls: ClassIR, name: string): FnIR | undefined;
+  /**
+   * A method of the class or a base by name. With `args`, the overload whose parameters accept them (C# and
+   * Java overloads share a name: executeHttpRequest(path, params, method) and executeHttpRequest(path, body)).
+   */
+  methodOf(cls: ClassIR, name: string, args?: readonly Arg[]): FnIR | undefined;
   fieldOf(cls: ClassIR, name: string): { cls: ClassIR; field: ClassIR["fields"][number] } | undefined;
   constantOf(cls: ClassIR, name: string): { cls: ClassIR; expr: Expr } | undefined;
   getterOf(cls: ClassIR, name: string): { cls: ClassIR; getter: ClassIR["getters"][number] } | undefined;
@@ -123,6 +127,25 @@ export function isClassSelfExpr(expr: Expr, fn: FnIR): boolean {
 /** True for `super`, whose methods are looked up in the base classes only. */
 export function isSuperExpr(expr: Expr): boolean {
   return (expr.k === "var" || expr.k === "param") && (expr.name === "super" || expr.name === "parent");
+}
+
+/**
+ * The overload of a name that accepts the arguments: as many positional arguments as it has parameters (or
+ * a variadic one), every parameter without a default given, and a parameter for every named argument. The
+ * first candidate when none accepts them, or when no arguments are known.
+ */
+export function overloadFor(candidates: readonly FnIR[], args: readonly Arg[] | undefined): FnIR | undefined {
+  if (candidates.length <= 1 || !args || args.some((arg) => arg.spread)) return candidates[0];
+  const positional = args.filter((arg) => arg.name === undefined).length;
+  const names = args.flatMap((arg) => (arg.name === undefined ? [] : [arg.name]));
+  const accepts = (fn: FnIR): boolean => {
+    const variadic = fn.params.some((param) => param.variadic);
+    if (positional > fn.params.length && !variadic) return false;
+    if (!names.every((name) => fn.params.some((param) => param.name === name))) return false;
+    return fn.params.every((param, at) => at < positional || param.default !== undefined || param.variadic || names.includes(param.name));
+  };
+  const fits = candidates.filter(accepts);
+  return fits.find((fn) => fn.params.length === positional + names.length) ?? fits[0] ?? candidates[0];
 }
 
 /** True when an ImportIR's specifier is `want`, `node:want` or a subpath of it. */
@@ -523,7 +546,7 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     classOf,
     classByName: (name, fromFile) => qualifiedClass(name, fromFile),
     enumByName: (name, fromFile) => enumByName(name, fromFile),
-    methodOf: (cls, name) => inHierarchy(cls, (one) => ownMethods(one).find((fn) => fn.name === name)),
+    methodOf: (cls, name, args) => inHierarchy(cls, (one) => overloadFor(ownMethods(one).filter((fn) => fn.name === name), args)),
     fieldOf: (cls, name) => inHierarchy(cls, (one) => {
       const field = one.fields.find((item) => item.name === name);
       return field ? { cls: one, field } : undefined;

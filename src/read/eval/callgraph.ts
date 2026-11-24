@@ -538,8 +538,8 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
 }
 
 /** A method of the class or its bases, as a binding. */
-function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionRule, index: ProgramIndex): CallBinding | undefined {
-  const method = cls ? index.methodOf(cls, name) : undefined;
+function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionRule, index: ProgramIndex, args?: readonly Arg[]): CallBinding | undefined {
+  const method = cls ? index.methodOf(cls, name, args) : undefined;
   return method ? { target: { fn: method.id }, rule } : undefined;
 }
 
@@ -599,26 +599,26 @@ function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
       const name = callee.name;
       if (isSelfExpr(obj, fn)) {
         const cls = index.classOf(fn);
-        return methodBinding(cls, name, "self-call", index) ?? (cls ? subclassMethod(cls, name, index) : undefined);
+        return methodBinding(cls, name, "self-call", index, call.args) ?? (cls ? subclassMethod(cls, name, index) : undefined);
       }
       if (isSuperExpr(obj)) {
         const cls = index.classOf(fn);
         for (const base of cls ? index.basesOf(cls) : []) {
-          const found = methodBinding(base, name, "self-call", index);
+          const found = methodBinding(base, name, "self-call", index, call.args);
           if (found) return found;
         }
         return undefined;
       }
-      if (isClassSelfExpr(obj, fn)) return methodBinding(index.classOf(fn), name, "same-class", index);
+      if (isClassSelfExpr(obj, fn)) return methodBinding(index.classOf(fn), name, "same-class", index, call.args);
       const viaField = receiverClass(obj, fn, index);
-      if (viaField) return methodBinding(viaField.cls, name, viaField.rule, index);
+      if (viaField) return methodBinding(viaField.cls, name, viaField.rule, index, call.args);
       if (obj.k === "var" && !locallyBound(obj.name, fn)) {
         const member = index.namespaceMember(fn.file, obj.name, name);
         if (member?.fn) return { target: { fn: member.fn.id }, rule: "import" };
-        if (member?.cls) return methodBinding(member.cls, name, "import", index);
+        if (member?.cls) return methodBinding(member.cls, name, "import", index, call.args);
         // A static call on a class the file defines or imports: Utils.encode(...).
         const cls = index.classByName(obj.name, fn.file);
-        if (cls && cls.name === obj.name && (cls.file === fn.file || index.importOf(fn.file, obj.name))) return methodBinding(cls, name, "import", index);
+        if (cls && cls.name === obj.name && (cls.file === fn.file || index.importOf(fn.file, obj.name))) return methodBinding(cls, name, "import", index, call.args);
       }
       return undefined; // never by unique name
     }
@@ -626,7 +626,7 @@ function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
     const name = callee.name;
     if (locallyBound(name, fn)) return undefined;
     if (fn.owner !== undefined && RECEIVERLESS_SELF.has(facts.language)) {
-      const self = methodBinding(index.classOf(fn), name, "self-call", index);
+      const self = methodBinding(index.classOf(fn), name, "self-call", index, call.args);
       if (self) return self;
     }
     // The import rule covers a name bound in the file's own module scope as well as one an import binds.
