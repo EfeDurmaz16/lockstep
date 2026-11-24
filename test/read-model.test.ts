@@ -136,6 +136,17 @@ describe("assemble", () => {
     expect(assemble(identity, [dialect, twice], context).unread).toHaveLength(2);
   });
 
+  it("drops a table rule's dynamic-path record inside a call another producer read through, and nothing else", () => {
+    // Fern Go: c.caller.Call(ctx, &core.CallParams{URL: endpointURL, ...}) at line 40, the record at line 43.
+    const evaluator: ProducerOutput = { producer: "evaluator", requests: [fact({ impl: "List", site: { file: "client.go", line: 60 }, via: [{ at: { file: "client.go", line: 40 }, rule: "go/fern" }] })], unread: [] };
+    const table: ProducerOutput = {
+      producer: "table",
+      requests: [],
+      unread: [unread({ impl: "ctx", site: { file: "client.go", line: 43 } }), unread({ impl: "ctx", site: { file: "client.go", line: 80 } }), unread({ impl: "ctx", reason: "verb-unknown", site: { file: "client.go", line: 44 } })],
+    };
+    expect(assemble(identity, [evaluator, table], context).unread.map((site) => `${site.site.line} ${site.reason}`)).toEqual(["80 dynamic-path", "44 verb-unknown"]);
+  });
+
   it("never merges a name-guessed request into a read one, and keeps two sites of one producer apart", () => {
     const guessed: ProducerOutput = { producer: "dialect", requests: [fact({ provenance: { verb: "name-guess", path: "literal" } })], unread: [] };
     const legacy: ProducerOutput = { producer: "legacy-extractor", requests: [fact({}), fact({ site: { file: "src/users.js", line: 7 } })], unread: [] };
