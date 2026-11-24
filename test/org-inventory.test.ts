@@ -66,6 +66,12 @@ beforeAll(async () => {
   makeBareRepo(srv, "acme/acme-swift", [{ files: { "README.md": "# Acme Swift SDK\n", "Sources/Acme/Client.swift": "public struct Client {}\n" } }]);
   makeBareRepo(srv, "acme/acme-kotlin", [{ files: { "README.md": "# Acme Kotlin SDK\n", "src/Client.kt": "class Client\n" } }]);
   makeBareRepo(srv, "acme/acme-ios", [{ files: { "README.md": "# Acme iOS SDK\n", "Package.swift": "// swift-tools-version:5.9\n", "Sources/Acme/Client.swift": "public struct Client {}\n" } }]);
+  // A manifest whose name no registry lists (review of 2026-11-25). knocklabs/knock-php: composer.json says
+  // knocklabs/knockphp, Packagist lists knocklabs/knock-php from this repository. ably/ably-chat-swift: a Swift package
+  // whose package.json only holds dev tooling. acme-ruby is the one that is really not published.
+  makeBareRepo(srv, "acme/acme-php", [{ files: { "composer.json": JSON.stringify({ name: "acme/acmephp", description: "Acme PHP SDK" }), "README.md": "# Acme PHP SDK\n", "src/Client.php": "<?php\n" } }]);
+  makeBareRepo(srv, "acme/acme-chat-swift", [{ files: { "Package.swift": "// swift-tools-version:5.9\n", "package.json": JSON.stringify({ name: "acme-chat-swift-dev-tooling", devDependencies: { prettier: "^3.0.0" } }), "README.md": "# Acme Chat Swift SDK\n", "Sources/AcmeChat/Client.swift": "public struct Client {}\n" } }]);
+  makeBareRepo(srv, "acme/acme-ruby", [{ files: { "acme-ruby.gemspec": 'Gem::Specification.new do |spec|\n  spec.name = "acme-ruby"\n  spec.version = "0.1.0"\nend\n', "README.md": "# Acme Ruby SDK\n", "lib/acme.rb": "module Acme; end\n" } }]);
   git = await startGitHttpServer(srv, { smart: true });
   api = await serve(github([BROKEN, ODD, ...GOOD]));
   raw = await serve({ steps: [], fallback: { status: 429, body: { text: "Too Many Requests" } } });
@@ -73,6 +79,7 @@ beforeAll(async () => {
     steps: [
       { match: { method: "GET", path: "/acme" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { name: "acme", "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { repository: { type: "git", url: "git+https://github.com/acme/acme-node.git" } } }, time: { "1.0.0": "2026-10-01T00:00:00.000Z" } } } }] },
       { match: { method: "GET", path: "/pypi/acme/json" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { info: { version: "1.0.0", project_urls: { Source: "https://github.com/acme/acme-python" } }, releases: { "1.0.0": [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] }, urls: [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] } } }] },
+      { match: { method: "GET", path: "/p2/acme/acme-php.json" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { minified: "composer/2.0", packages: { "acme/acme-php": [{ name: "acme/acme-php", version: "v0.3.0", version_normalized: "0.3.0.0", source: { url: "https://github.com/acme/acme-php.git", type: "git", reference: "1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6" }, time: "2026-09-30T00:00:00+00:00" }] } } } }] },
       // deps.dev gives no answer about the Kotlin repository; about every other one it answers 404, the fallback.
       { match: { method: "GET", path: "/v3/projects/github.com%2Facme%2Facme-kotlin:packageversions" }, respond: [{ status: 503, body: { text: "unavailable" } }] },
     ],
@@ -243,6 +250,18 @@ describe("org inventory: a surface with no package manifest", () => {
     expect(surfaces.get("acme/acme-swift")?.package).toBeUndefined();
     expect(surfaces.get("acme/acme-swift")?.release).toEqual({ state: "not-published", why: "no package manifest in acme/acme-swift, and deps.dev ties no package to github.com/acme/acme-swift" });
     expect(surfaces.get("acme/acme-kotlin")?.release).toEqual({ state: "unknown", why: "no package manifest in acme/acme-kotlin, and deps.dev gave no answer about the packages of github.com/acme/acme-kotlin" });
+  }, 60_000);
+});
+
+describe("org inventory: a manifest that names a package no registry lists", () => {
+  it("is not published only when nothing else says the repository's code is published", async () => {
+    api.load(github([listing("acme-php", "2026-10-01T00:00:00Z"), listing("acme-chat-swift", "2026-10-01T00:00:00Z"), listing("acme-ruby", "2026-10-01T00:00:00Z")]));
+    const inventory = await buildInventory({ kind: "org", login: "acme" }, context(), { depth: "facts", store: memoryFactStore(() => NOW) });
+    const surfaces = new Map(inventory.apis.flatMap((family) => family.surfaces).map((surface) => [surface.id, surface]));
+    expect([...surfaces.keys()].sort()).toEqual(["acme/acme-chat-swift", "acme/acme-php", "acme/acme-ruby"]);
+    expect(surfaces.get("acme/acme-php")?.release).toEqual({ state: "unknown", why: "packagist:acme/acmephp (composer.json) is not on the registry, but packagist:acme/acme-php is published and names acme/acme-php as its source" });
+    expect(surfaces.get("acme/acme-chat-swift")?.release).toEqual({ state: "unknown", why: "npm:acme-chat-swift-dev-tooling (package.json) is not on the registry, and Package.swift names a package for a registry Lockstep does not read" });
+    expect(surfaces.get("acme/acme-ruby")?.release).toEqual({ state: "not-published", why: "rubygems:acme-ruby (acme-ruby.gemspec) is not on the registry: every source answered not found, and deps.dev ties no package to github.com/acme/acme-ruby" });
   }, 60_000);
 });
 

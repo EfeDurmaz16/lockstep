@@ -22,7 +22,7 @@ import { discoverRepos, discoveryBudget, runLimits, type Candidate, type Discove
 import { familyStem, groupFamilies, orgTokensOf } from "./family.js";
 import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
 import { resolveLogins } from "./input.js";
-import { manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
+import { backPointerOf, manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
 import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
 import { FileTooLarge, readCapped, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
@@ -323,7 +323,7 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
       // is published; "not published" would then not be true of the surface.
       const below = publishedBelow(hits, pick.facts, shape.dir);
       if (missing && below) surface.release = { state: "unknown", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry, and ${below.system}:${below.name} (${below.path}) below it is published` };
-      else if (missing) surface.release = { state: "not-published", why: `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry: every source answered not found` };
+      else if (missing) surface.release = await missingRelease(missing, ref, entries.filter((entry) => entry.type === "blob" && own(entry.path)), registry);
       else if (unresolved) surface.release = { state: "unknown", why: unresolved.unresolved ?? `${unresolved.path} names no package` };
       else if (below) surface.release = { state: "unknown", why: `no package manifest in ${surfaceId} names a published package, and ${below.system}:${below.name} (${below.path}) in a folder of it is published` };
       else if (!hits.some((hit) => own(hit.path))) surface.release = await noManifestRelease(surfaceId, ref, entries.filter((entry) => entry.type === "blob" && own(entry.path)), registry);
@@ -333,6 +333,40 @@ async function readCandidate(candidate: Candidate, logins: readonly string[], or
     surfaces.push(surface);
   }
   return { surfaces, hits: byId };
+}
+
+/** The package name a registry would give a repository of this name: Packagist names it owner/repo. */
+function repositoryPackageName(system: PackageRef["system"], repo: OrgSurface["repo"]): string | undefined {
+  if (system === "packagist") return `${repo.owner}/${repo.name}`.toLowerCase();
+  if (system === "npm" || system === "pypi" || system === "rubygems" || system === "nuget") return repo.name;
+  return undefined;
+}
+
+/**
+ * The release state of a surface whose own manifest names a package that no registry lists. "Not published" is a
+ * statement about the repository, not about one name: it is made only when nothing else says the code is published.
+ * The state stays unknown when the folder holds a manifest of a registry Lockstep does not read (a Swift package
+ * with a package.json for its dev tooling), when the manifest is only dev tooling, when the registry lists a package
+ * under the repository's own name that names this repository as its source (knocklabs/knock-php on Packagist, while
+ * composer.json says knocklabs/knockphp), and when deps.dev ties a package to the repository or gives no answer.
+ */
+async function missingRelease(missing: ManifestHit & { ref: PackageRef }, repo: OrgSurface["repo"], files: ReadonlyArray<{ path: string }>, registry: RegistryClient): Promise<ReleaseState> {
+  const named = `${missing.ref.system}:${missing.ref.name} (${missing.path}) is not on the registry`;
+  const unread = files.find((file) => UNREAD_MANIFEST.test(file.path));
+  if (unread) return { state: "unknown", why: `${named}, and ${unread.path} names a package for a registry Lockstep does not read` };
+  if (missing.tooling) return { state: "unknown", why: `${named}, and ${missing.path} has no entry point and no runtime dependency: it reads as dev tooling, not the package` };
+  const project = `${repo.host}/${repo.owner}/${repo.name}`;
+  const alias = repositoryPackageName(missing.ref.system, repo);
+  if (alias && alias.toLowerCase() !== missing.ref.name.toLowerCase()) {
+    const aliasRef: PackageRef = { system: missing.ref.system, name: alias };
+    const fact = await registry.lookupPackage(aliasRef);
+    if (fact.status === "unknown") return { state: "unknown", why: `${named}, and the registry gave no answer for ${aliasRef.system}:${alias}` };
+    if (fact.status === "published" && backPointerOf(fact, aliasRef, repo) === "match") return { state: "unknown", why: `${named}, but ${aliasRef.system}:${alias} is published and names ${repo.owner}/${repo.name} as its source` };
+  }
+  const tied = await registry.packagesOfRepo(repo);
+  if (tied === undefined) return { state: "unknown", why: `${named}, and deps.dev gave no answer about the packages of ${project}` };
+  if (tied.length) return { state: "unknown", why: `${named}, but deps.dev ties ${tied.slice(0, 3).map((row) => `${row.system}:${row.name}`).join(", ")}${tied.length > 3 ? ` and ${tied.length - 3} more` : ""} to ${project}` };
+  return { state: "not-published", why: `${named}: every source answered not found, and deps.dev ties no package to ${project}` };
 }
 
 /** A published package whose manifest sits in `dir` or below it, other than at `dir` itself. */

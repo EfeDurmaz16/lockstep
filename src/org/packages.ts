@@ -20,6 +20,11 @@ export interface ManifestHit {
   /** The file the version was read from, when it is not `path` (a Gradle build reads it from gradle.properties). */
   versionFile?: string;
   private?: boolean;
+  /**
+   * A package.json with no entry point (main, module, exports, types, bin, files) and no runtime dependencies: a
+   * manifest for dev tooling (ably-chat-swift-dev-tooling holds only prettier), not the package a repository ships.
+   */
+  tooling?: true;
   bin?: string[];
   dependencies: Array<{ system: PackageSystem; name: string; range: string }>;
   /** Why the name or the coordinates could not be read statically. A hit with this set is never "not published". */
@@ -132,7 +137,9 @@ function fromPackageJson(path: string, text: string): ManifestHit | undefined {
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     for (const [dependency, range] of Object.entries(recordOf(body[field]))) if (typeof range === "string") dependencies.push({ system: "npm", name: dependency, range });
   }
-  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(bin.length ? { bin } : {}), dependencies };
+  const entry = ["main", "module", "exports", "types", "typings", "bin", "files", "browser"].some((field) => body[field] !== undefined);
+  const tooling = !entry && !dependencies.length;
+  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(tooling ? { tooling: true as const } : {}), ...(bin.length ? { bin } : {}), dependencies };
 }
 
 function fromPyproject(path: string, text: string): ManifestHit | undefined {
@@ -493,7 +500,7 @@ function manifestDepth(path: string): number {
 }
 
 /** The back pointer of a registry answer: does its source repository name this repository? */
-function backPointerOf(fact: RegistryFact, ref: PackageRef, repo: RepoRef): "match" | "other-repo" | "none" | "unknown" {
+export function backPointerOf(fact: RegistryFact, ref: PackageRef, repo: RepoRef): "match" | "other-repo" | "none" | "unknown" {
   if (fact.status === "unknown") return "unknown";
   const stated = githubRepoOf(fact.sourceRepo?.url) ?? (ref.system === "go" ? githubRepoOf(`https://${ref.name}`) : undefined);
   if (!stated) return fact.sourceRepo ? "other-repo" : "none";
