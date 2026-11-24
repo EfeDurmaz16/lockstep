@@ -29,7 +29,7 @@ import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
 import type { ReferenceModel } from "./reference.js";
 import { sinkRowsOf } from "./sinks/index.js";
-import { readTables, TABLE_RULES } from "./tables.js";
+import { readAnnotationRoutes, readTables, TABLE_RULES } from "./tables.js";
 import { SNIPPET_MAX } from "./text.js";
 
 export interface ReadOptions {
@@ -188,8 +188,10 @@ async function readProgram(
   generator: GeneratorInfo | undefined,
   dual: boolean,
   kind: SdkModel["kind"],
-): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[] }> {
+): Promise<{ output: ProducerOutput; annotations: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[] }> {
   const { facts, skipped, missing } = await lowerProgram(program);
+  // The annotation-route table rule reads the lowered annotations (design 3.2): a client declared as an interface.
+  const annotations = readAnnotationRoutes(facts);
   const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
   const graph = resolveCalls(facts, rows);
@@ -209,6 +211,7 @@ async function readProgram(
   }
   return {
     output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
+    annotations,
     skipped,
     passThrough: sent.passThrough,
     dispatchRead: readDispatch(facts),
@@ -293,6 +296,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       const output = dual && legacyOutput && legacySaw(legacyOutput, program.languages) ? { ...read.output, unread: [] } : read.output;
       if (output !== read.output && read.output.unread.length) notes.push(`${program.languages.join(", ")}: ${read.output.unread.length} unread site(s) of the evaluator not counted while the old extractors read the language`);
       outputs.push(output);
+      if (read.annotations.requests.length || read.annotations.unread.length) outputs.push(read.annotations);
       // A file the frontend could not read is skipped only when no old extractor reads it either.
       if (!dual) skipped.push(...read.skipped);
       passThrough.push(...read.passThrough);

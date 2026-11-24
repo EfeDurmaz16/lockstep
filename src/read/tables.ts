@@ -14,6 +14,7 @@ import { globRegex, type SourceFile } from "./files.js";
 import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 import { fileStem, LineIndex, SNIPPET_MAX } from "./text.js";
+import type { Expr, FnIR, ProgramFacts } from "./facts.js";
 
 export interface TableRule {
   /** "route-string", "record-method-path", "go-swagger-operation", "mcp-tool-table". */
@@ -24,9 +25,10 @@ export interface TableRule {
   /**
    * record: an object or struct literal that holds both keys (or, with `callee`, a constructor call with keyword
    * arguments). route-string: a string "VERB /path" used as a key or an element. route-tuple: a pair ("GET", "/x")
-   * or ["GET", "/x"] held by a list or a dict, never a call's arguments.
+   * or ["GET", "/x"] held by a list or a dict, never a call's arguments. annotation: the one ANNOTATION_ROUTE
+   * rule, read from FnIR.annotations by readAnnotationRoutes, never by the lexical pass.
    */
-  shape: "record" | "route-string" | "route-tuple";
+  shape: "record" | "route-string" | "route-tuple" | "annotation";
   /** RegExp source for the key name: "^(HTTPMethod|Method|method|verb)$". */
   verbKey?: string;
   /** RegExp source: "^(Path|PathPattern|path|url|endpoint)$". */
@@ -53,7 +55,7 @@ const ALL: LanguageId[] = ["ts", "js", "python", "go", "java", "php", "ruby", "c
 
 /**
  * First match wins for a record, so the specific rules come first. annotation-route (Retrofit @GET("x"),
- * [HttpGet("x")]) reads FnIR.annotations and lands with the landing B frontends; it is not a rule here.
+ * Refit [Get("x")]) reads FnIR.annotations through readAnnotationRoutes; it is ANNOTATION_ROUTE, not a rule here.
  */
 export const TABLE_RULES: readonly TableRule[] = [
   // go-swagger: &runtime.ClientOperation{ID: "createSnapshot", Method: "POST", PathPattern: "/snapshots"}, one per client
@@ -705,7 +707,7 @@ function lineAt(s: Structure, offset: number): number {
   return index.lineAt(offset);
 }
 
-function factOrUnread(row: Row, file: SourceFile): { fact?: RequestFact; unread?: UnreadSite } {
+function factOrUnread(row: Row, file: Pick<SourceFile, "rel" | "language">): { fact?: RequestFact; unread?: UnreadSite } {
   const site = { file: file.rel, line: row.line };
   const unread = (reason: UnreadSite["reason"]): { unread: UnreadSite } => ({
     unread: { site, callee: row.rule.id, impl: row.impl, reason, snippet: row.snippet, language: file.language, region: `file:${file.rel}` },
@@ -1254,4 +1256,128 @@ export function commandMethodTable(): {
     },
     nodes: () => [...byPath.values()],
   };
+}
+
+// ---------------------------------------------------------------------------
+// annotation-route (design 3.2, landing B): a client declared as an interface whose methods carry the request in
+// annotations, read from FnIR.annotations the Java and C# frontends lower. Retrofit @GET("users/{id}") and
+// @HTTP(method = "DELETE", path = "x"); Feign @RequestLine("GET /users/{id}"); JudoNetworking (GetResponse's
+// Android kit) @Rest("contacts/{0}") with @HttpMethod("DELETE"); Refit [Get("/users/{id}")]. Only a method with no
+// body counts, in a file that imports the framework: a body is code that runs, and a server's routing annotation
+// (Spring @GetMapping, JAX-RS @GET on a resource class, ASP.NET [HttpGet] or [Route] on a controller) names a
+// route the source answers, never one it sends. Those frameworks have no row here.
+
+export const ANNOTATION_ROUTE: TableRule = { id: "annotation-route", languages: ["java", "csharp"], shape: "annotation" };
+
+interface AnnotationFramework {
+  id: string;
+  language: LanguageId;
+  /** RegExp over ImportIR.from of the method's file: the framework is imported there. */
+  imports: RegExp;
+  /** Annotations whose first argument is the path and whose name is the verb, written in this case: GET (upper), Get (pascal). */
+  verbs?: "upper" | "pascal";
+  /** An annotation with the verb and the path as named arguments (Retrofit @HTTP). */
+  named?: { name: string; method: string; path: string };
+  /** An annotation holding "VERB /path" in one string (Feign @RequestLine). */
+  line?: string;
+  /** A path annotation whose verb is another annotation, or POST when a parameter carries the body, else GET. */
+  split?: { path: string; verb: string; body: readonly string[]; fallback: HttpVerb };
+}
+
+/** The verb an annotation's name is, in the framework's case: Retrofit GET, Refit Get. */
+function verbNamed(name: string, style: AnnotationFramework["verbs"]): HttpVerb | undefined {
+  const verb = style ? asVerb(name) : undefined;
+  if (!verb) return undefined;
+  const written = style === "upper" ? verb : verb[0] + verb.slice(1).toLowerCase();
+  return name === written ? verb : undefined;
+}
+
+const ANNOTATION_FRAMEWORKS: readonly AnnotationFramework[] = [
+  // square/retrofit retrofit/src/main/java/retrofit2/http/{GET,POST,HTTP}.java; Retrofit 1 used package retrofit.http.
+  { id: "retrofit", language: "java", imports: /^retrofit2?(?:[./]http)?(?:[./]|$)/, verbs: "upper", named: { name: "HTTP", method: "method", path: "path" } },
+  // OpenFeign feign-core feign/RequestLine.java: "GET /repos/{owner}/{repo}".
+  { id: "feign", language: "java", imports: /^feign(?:[./]|$)/, line: "RequestLine" },
+  // kubatatami/JudoNetworking RawRestController.Rest and HttpTransportLayer.HttpMethod (GetResponse Android-Developer-Kit).
+  { id: "judonetworking", language: "java", imports: /^com[./]github[./]kubatatami[./]judonetworking(?:[./]|$)/, split: { path: "Rest", verb: "HttpMethod", body: ["Post", "JsonPost"], fallback: "GET" } },
+  // reactiveui/refit Refit/Attributes.cs: GetAttribute, PostAttribute, ... (the map strips the Attribute suffix).
+  { id: "refit", language: "csharp", imports: /^Refit(?:[./]|$)/, verbs: "pascal" },
+];
+
+const LINE_ROUTE = /^\s*([A-Za-z]+)\s+(\S+)/;
+
+function literalOf(expr: Expr | undefined): string | undefined {
+  return expr?.k === "lit" ? expr.v : undefined;
+}
+
+/** The row of one body-less method under one framework, or undefined when its annotations name no request. */
+function annotationRow(fn: FnIR, framework: AnnotationFramework): Row | undefined {
+  const impl = fn.owner ? `${fn.owner}.${fn.name}` : fn.name;
+  const base = { rule: ANNOTATION_ROUTE, impl, snippet: `${framework.id} ${impl}`.slice(0, SNIPPET_MAX) };
+  for (const annotation of fn.annotations) {
+    const first = annotation.args.find((arg) => arg.name === undefined || arg.name === "value");
+    const verb = verbNamed(annotation.name, framework.verbs);
+    if (verb) {
+      const path = literalOf(first?.value);
+      return { ...base, line: annotation.at.line, verb: { verb, provenance: "literal" }, ...(path !== undefined ? { path: { text: path, line: annotation.at.line } } : {}) };
+    }
+    if (framework.named && annotation.name === framework.named.name) {
+      const method = literalOf(annotation.args.find((arg) => arg.name === framework.named!.method)?.value);
+      const path = literalOf(annotation.args.find((arg) => arg.name === framework.named!.path)?.value);
+      const named = method !== undefined ? asVerb(method.toUpperCase()) : undefined;
+      return { ...base, line: annotation.at.line, ...(named ? { verb: { verb: named, provenance: "literal" as const } } : {}), ...(path !== undefined ? { path: { text: path, line: annotation.at.line } } : {}) };
+    }
+    if (framework.line && annotation.name === framework.line) {
+      const text = literalOf(first?.value);
+      const parts = text !== undefined ? LINE_ROUTE.exec(text) : null;
+      const named = parts ? asVerb(parts[1]!.toUpperCase()) : undefined;
+      return { ...base, line: annotation.at.line, ...(named ? { verb: { verb: named, provenance: "literal" as const } } : {}), ...(parts ? { path: { text: parts[2]!, line: annotation.at.line } } : {}) };
+    }
+  }
+  const split = framework.split;
+  const pathAnnotation = split ? fn.annotations.find((annotation) => annotation.name === split.path) : undefined;
+  if (!split || !pathAnnotation) return undefined;
+  const path = literalOf(pathAnnotation.args[0]?.value);
+  const verbAnnotation = fn.annotations.find((annotation) => annotation.name === split.verb);
+  const written = literalOf(verbAnnotation?.args[0]?.value);
+  const verb: Row["verb"] = verbAnnotation
+    ? written !== undefined && asVerb(written.toUpperCase())
+      ? { verb: asVerb(written.toUpperCase())!, provenance: "literal" }
+      : undefined
+    : fn.annotations.some((annotation) => split.body.includes(annotation.name))
+      ? { verb: "POST", provenance: "constant" }
+      : { verb: split.fallback, provenance: "constant" };
+  return { ...base, line: pathAnnotation.at.line, ...(verb ? { verb } : {}), ...(path !== undefined ? { path: { text: path, line: pathAnnotation.at.line } } : {}) };
+}
+
+/** True for a method that declares a request and runs nothing: no call, assignment or return in its body. */
+function bodyless(fn: FnIR): boolean {
+  return fn.calls.length === 0 && fn.assigns.length === 0 && fn.returns.length === 0;
+}
+
+/**
+ * The annotation-route rows of one program: one request fact per annotated body-less method of a file that
+ * imports the framework (provenance literal for verb and path, one ViaStep with the rule id), an unread site
+ * when the annotation's verb or path is not a literal.
+ */
+export function readAnnotationRoutes(facts: ProgramFacts): ProducerOutput {
+  const requests: RequestFact[] = [];
+  const unread: UnreadSite[] = [];
+  const frameworks = ANNOTATION_FRAMEWORKS.filter((framework) => framework.language === facts.language);
+  if (!frameworks.length) return { producer: "table", requests, unread };
+  const importsOf = new Map<string, string[]>();
+  for (const item of facts.imports) importsOf.set(item.file, [...(importsOf.get(item.file) ?? []), item.from]);
+  for (const fn of facts.fns) {
+    if (!fn.annotations.length || !bodyless(fn)) continue;
+    const imported = importsOf.get(fn.file) ?? [];
+    for (const framework of frameworks) {
+      if (!imported.some((from) => framework.imports.test(from))) continue;
+      const row = annotationRow(fn, framework);
+      if (!row) continue;
+      const out = factOrUnread(row, { rel: fn.file, language: facts.language });
+      if (out.fact) requests.push({ ...out.fact, via: [{ at: out.fact.site, symbol: row.impl, rule: `${ANNOTATION_ROUTE.id}:${framework.id}` }] });
+      if (out.unread) unread.push({ ...out.unread, callee: `${ANNOTATION_ROUTE.id}:${framework.id}` });
+      break;
+    }
+  }
+  return { producer: "table", requests, unread };
 }
