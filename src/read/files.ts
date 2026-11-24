@@ -51,8 +51,14 @@ const SKIP_DIRS = new Set([
 
 /** True for a folder name the walk does not enter (tests, examples, vendored code, tool caches). */
 export function isSkippedDir(name: string): boolean {
-  return SKIP_DIRS.has(name.toLowerCase());
+  return SKIP_DIRS.has(name.toLowerCase()) || DOTNET_NON_SDK_PROJECT.test(name) || DOTNET_BUILD_DIRS.has(name);
 }
+
+/** A .NET test, sample or benchmark project folder (Contentful.Core.Tests, EasyPost.Tests, Xero.NetStandard.OAuth2.Test). */
+const DOTNET_NON_SDK_PROJECT = /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)*\.(Tests?|UnitTests?|IntegrationTests?|FunctionalTests?|AcceptanceTests?|Specs|Benchmarks?|Samples?|Examples?|Demo)$/;
+
+/** .NET build output folders (dotnet build writes bin/ and obj/ next to each project). */
+const DOTNET_BUILD_DIRS = new Set(["bin", "obj"]);
 
 /**
  * Skipped names that an API may also give a resource ("tests", "samples", "docs"): a generated client keeps
@@ -143,7 +149,7 @@ const VENDORED_LIBRARIES = /(^|\/)(org\/json|com\/google\/gson|org\/apache\/comm
 
 /** Test files, declarations, minified bundles and configuration scripts: never an SDK's request code. */
 export function isTestFile(name: string): boolean {
-  return /(\.|_)(test|spec)\.[a-z]+$/i.test(name) || /_test\.(go|py|rb)$/.test(name) || /Test\.(java|php)$/.test(name) || /^test_.*\.py$/.test(name) || /\.d\.[cm]?ts$/.test(name) || /\.min\.js$/.test(name) || /^(setup|conftest)\.py$/.test(name) || /\.(config|conf)\.[cm]?[jt]s$/.test(name);
+  return /(\.|_)(test|spec)\.[a-z]+$/i.test(name) || /_test\.(go|py|rb)$/.test(name) || /Test\.(java|php)$/.test(name) || /Tests?\.cs$/.test(name) || /^test_.*\.py$/.test(name) || /\.d\.[cm]?ts$/.test(name) || /\.min\.js$/.test(name) || /^(setup|conftest)\.py$/.test(name) || /\.(config|conf)\.[cm]?[jt]s$/.test(name);
 }
 
 const HEAD_BYTES = 512;
