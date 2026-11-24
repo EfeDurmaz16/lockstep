@@ -1310,3 +1310,9 @@ Why: 60 unauthenticated REST calls an hour do not list the trees of even one lar
 What it costs, as measured without a token: G2-10 p95 73.3 s against a 30 s gate (17 of 17 sampled runs cloned, 38 to 59 partial clones per org); FR-11 had 4 of 10 orgs over 60 s; git must be on PATH for the facts tier.
 
 Open for the founder, nothing decided here: accept partial clones and reword design 4.8, G2-10 and decision 4 to the measured cost (and measure G2-10 with a token, as the design asked), or bring back the REST and raw path for trees and keep git for tags and commit walks only.
+
+## src/org/packages.ts is the one package-manifest reader (2026-11-25)
+
+Two readers name packages today: src/org/packages.ts (manifestsIn, used by `lockstep org`) and src/routes/extract.ts packageIdentity (used by `lockstep fleet`). They read the same seven manifest kinds with different rules (module constants, Gradle version files, example folders, the not-published rule), so the two commands can name a different package and release state for one SDK; FR-08 v1 failed on exactly that.
+
+Rule: packages.ts is the reader. New manifest rules go there only. routes/extract.ts packageIdentity is deleted with fleet (PR 10), or delegates to manifestsIn over a localRepoView before then; it gets no new rule of its own.
