@@ -2,7 +2,7 @@
 # Clean-container check of a Lockstep tarball and of the local image: the install lines of
 # docs/install.md, then `lockstep --version`, which must print the version the tarball carries.
 #
-#   release/smoke.sh --tarball <lockstep-X.Y.Z.tgz> [--image <name:tag>] [--tag <vX.Y.Z>] [--json <file>]
+#   release/smoke.sh --tarball <lockstep-X.Y.Z.tgz> [--image <name:tag>] [--tag <vX.Y.Z>] [--commit <sha>] [--json <file>]
 #
 # Tarball: a fresh node:22 container and a fresh node:26-slim container each get the tarball copied
 # into an empty /smoke folder (no bind mount: nothing of this checkout is visible) and run the lines
@@ -10,8 +10,10 @@
 # `<!-- release/smoke.sh: image -->` marker runs here, against the image (default lockstep:<version>).
 # In every line the version written in the doc is replaced by the version under test.
 #
-# --json <file> writes { tag, tarball: { version, exit, ... }, image: { version, exit, ... } }, the
-# record gate G2-13 reads. Exit 0 when both pass, 1 when one fails, 2 on a usage error.
+# --json <file> writes { tag, commit, tarball: { version, sha256, exit, ... }, image: { version, exit, ... } },
+# the record gate G2-13 reads. commit is the source the tarball was packed from (--commit, default the HEAD of
+# this checkout, whose docs/install.md the lines come from); the gate refuses a record whose commit is not the
+# build it gates. Exit 0 when both pass, 1 when one fails, 2 on a usage error.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,20 +21,21 @@ docs="$(dirname "$here")/docs/install.md"
 containers="node:22 node:26-slim"
 
 usage() {
-  echo "usage: release/smoke.sh --tarball <lockstep-X.Y.Z.tgz> [--image <name:tag>] [--tag <vX.Y.Z>] [--json <file>]" >&2
+  echo "usage: release/smoke.sh --tarball <lockstep-X.Y.Z.tgz> [--image <name:tag>] [--tag <vX.Y.Z>] [--commit <sha>] [--json <file>]" >&2
   exit 2
 }
 
-tarball="" image="" tag="" json=""
+tarball="" image="" tag="" json="" commit=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --tarball | --image | --tag | --json)
+    --tarball | --image | --tag | --json | --commit)
       [ $# -ge 2 ] || usage
       case "$1" in
         --tarball) tarball=$2 ;;
         --image) image=$2 ;;
         --tag) tag=$2 ;;
         --json) json=$2 ;;
+        --commit) commit=$2 ;;
       esac
       shift 2
       ;;
@@ -41,6 +44,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$tarball" ] || usage
+[ -n "$commit" ] || commit=$(git -C "$here" rev-parse --verify --quiet HEAD 2>/dev/null || true)
+[ -z "$commit" ] || [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "--commit must be a 40-hex commit sha" >&2; exit 2; }
 [ -f "$tarball" ] || { echo "$tarball does not exist" >&2; exit 2; }
 command -v docker >/dev/null || { echo "docker is not on PATH" >&2; exit 2; }
 docker info >/dev/null 2>&1 || { echo "docker is not running" >&2; exit 2; }
@@ -148,7 +153,7 @@ if [ -n "$json" ]; then
   ok=false
   [ "$tarball_exit" -eq 0 ] && [ "$image_exit" -eq 0 ] && ok=true
   {
-    printf '{\n  "schema": "lockstep.release-smoke/v1",\n  "tag": "%s",\n  "expected": "%s",\n  "ok": %s,\n' "$tag" "$version" "$ok"
+    printf '{\n  "schema": "lockstep.release-smoke/v1",\n  "tag": "%s",\n  "commit": %s,\n  "expected": "%s",\n  "ok": %s,\n' "$tag" "$(str "$commit")" "$version" "$ok"
     printf '  "tarball": { "file": "%s", "sha256": "%s", "version": %s, "exit": %s, "containers": [%s] },\n' "$file" "$sha" "$(str "$tarball_version")" "$tarball_exit" "$rows"
     printf '  "image": { "name": "%s", "id": %s, "version": %s, "exit": %s }\n}\n' "$image" "$(str "$image_id")" "$(str "$image_version")" "$image_exit"
   } >"$json"
