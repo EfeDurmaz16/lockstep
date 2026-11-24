@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_DISCOVERY_BUDGET, discoverRepos, discoveryBudget, runLimits, scoreListing } from "../src/org/discover.js";
-import { createGitHubReader, RateLimited } from "../src/org/github.js";
+import { createGitHubReader, RateLimited, type GitHubReader } from "../src/org/github.js";
 import { memoryFactStore } from "../src/org/store.js";
 import { BudgetSpent, createRunMeter } from "../src/org/types.js";
 import type { RuntimeContext } from "../src/runtime/index.js";
@@ -168,6 +168,24 @@ describe("org discovery over the recorded GitHub listings", () => {
     await expect(reader.profile("one-more")).rejects.toBeInstanceOf(RateLimited);
     await expect(reader.profile("one-more")).rejects.toMatchObject({ resetAt: RESET });
     expect(server.exchanges()).toHaveLength(61);
+  });
+
+  // Review of 2026-11-25: discovery read every error as stoppedBy "network", a reader bug included. Stops are now
+  // classified once (src/org/stops.ts), and a fault in the code is thrown.
+  it("reads a failed listing as a network stop, and throws a fault in the code", async () => {
+    const failing = (error: Error): GitHubReader => ({
+      authenticated: false,
+      listRepos: () => Promise.reject(error),
+      repo: () => Promise.reject(new Error("not used")),
+      tree: () => Promise.reject(new Error("not used")),
+      compare: () => Promise.resolve(undefined),
+      profile: () => Promise.resolve(undefined),
+      limits: () => ({ calls: 0 }),
+      budgetLeft: () => 1,
+    });
+    const network = await discoverRepos(["acme"], failing(new Error("GitHub answered 502 to /orgs/acme/repos")), discoveryBudget(false), { now: NOW });
+    expect(network).toMatchObject({ stoppedBy: "network", detail: "GitHub answered 502 to /orgs/acme/repos" });
+    await expect(discoverRepos(["acme"], failing(new TypeError("cannot read properties of undefined")), discoveryBudget(false), { now: NOW })).rejects.toBeInstanceOf(TypeError);
   });
 
   it("stops at its own REST budget before GitHub's, and says so", async () => {

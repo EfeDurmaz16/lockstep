@@ -20,14 +20,15 @@ import { NetRefused, type RuntimeContext } from "../runtime/index.js";
 import { classifyRepo, generatorProvenance, type Classification } from "./classify.js";
 import { discoverRepos, discoveryBudget, runLimits, type Candidate, type Discovery, type DiscoveryBudget } from "./discover.js";
 import { familyStem, groupFamilies, orgTokensOf } from "./family.js";
-import { createGitHubReader, RateLimited, type GitHubReader } from "./github.js";
+import { createGitHubReader, type GitHubReader } from "./github.js";
+import { stopOf } from "./stops.js";
 import { resolveLogins } from "./input.js";
 import { backPointerOf, manifestsIn, pickPrimaryPackages, type ManifestHit, type PackagePick } from "./packages.js";
 import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUrl, type RegistryClient, type RegistryFact } from "./registry.js";
 import { FileTooLarge, readCapped, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
 import { rangeFloor } from "./versions.js";
-import { BudgetSpent, createRunMeter, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
+import { createRunMeter, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
 
 export interface OrgRunOptions {
   /** Extra logins. */
@@ -449,10 +450,10 @@ function recordedRun(store: FactStore, key: StoreKey): RecordedRun | undefined {
   }
 }
 
-function stopOf(error: unknown): StopState | undefined {
-  if (error instanceof RateLimited) return { stoppedBy: "rate-limit", detail: `${error.message}${error.resetAt ? ` (resets ${error.resetAt})` : ""}` };
-  if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
-  return undefined;
+/** The stop as the run's limits state it: the reset time, when GitHub gave one, is part of the detail. */
+function runStop(error: unknown): StopState | undefined {
+  const stop = stopOf(error);
+  return stop ? { stoppedBy: stop.stoppedBy, detail: `${stop.detail}${stop.resetAt ? ` (resets ${stop.resetAt})` : ""}` } : undefined;
 }
 
 export async function buildInventory(input: OrgInput, ctx: RuntimeContext, options: OrgRunOptions): Promise<OrgInventory> {
@@ -516,7 +517,7 @@ export async function buildInventory(input: OrgInput, ctx: RuntimeContext, optio
         if (read.skipped) skipped.push(read.skipped);
       } catch (error) {
         if (error instanceof OfflineMiss) throw error;
-        const stopped = stopOf(error);
+        const stopped = runStop(error);
         if (stopped) {
           if (!stop.stoppedBy) Object.assign(stop, stopped);
           leave({ repo: id, reason: "budget", detail: `not read: ${stopped.detail}` });

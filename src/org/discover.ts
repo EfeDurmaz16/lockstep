@@ -8,9 +8,10 @@
  * A rate limit or a spent budget while listing ends discovery early: what was listed is ranked, and the
  * run says it is not complete.
  */
-import { RateLimited, type GitHubReader } from "./github.js";
+import type { GitHubReader } from "./github.js";
 import { OfflineMiss } from "./store.js";
-import { BudgetSpent, ORG_LANGUAGES, type ClassEvidence, type RepoListing, type RunLimits, type RunMeter, type Skipped } from "./types.js";
+import { isCodeFault, stopOf } from "./stops.js";
+import { ORG_LANGUAGES, type ClassEvidence, type RepoListing, type RunLimits, type RunMeter, type Skipped } from "./types.js";
 
 export interface DiscoveryBudget {
   /** Default 55 without a token, 600 with one. */
@@ -134,10 +135,10 @@ export function scoreListing(listing: RepoListing, now: Date, options: ScoreOpti
   return { score, hints };
 }
 
-function stopOf(error: unknown): { stoppedBy: "rate-limit" | "budget" | "network"; resetAt?: string; detail: string } {
-  if (error instanceof RateLimited) return { stoppedBy: "rate-limit", ...(error.resetAt ? { resetAt: error.resetAt } : {}), detail: error.message };
-  if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
-  return { stoppedBy: "network", detail: error instanceof Error ? error.message : String(error) };
+/** A listing that failed: a rate limit or a budget, else a network error. A fault in the code is not caught. */
+function listingStop(error: unknown): { stoppedBy: "rate-limit" | "budget" | "network"; resetAt?: string; detail: string } {
+  if (isCodeFault(error)) throw error;
+  return stopOf(error) ?? { stoppedBy: "network", detail: error instanceof Error ? error.message : String(error) };
 }
 
 /**
@@ -148,7 +149,7 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
   const now = options.now ?? new Date();
   const listed: RepoListing[] = [];
   const skipped: Skipped[] = [];
-  let stop: ReturnType<typeof stopOf> | undefined;
+  let stop: ReturnType<typeof listingStop> | undefined;
   for (const login of logins) {
     try {
       const repos = await github.listRepos(login);
@@ -162,7 +163,7 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
       listed.push(...repos.slice(0, budget.maxListed));
     } catch (error) {
       if (error instanceof OfflineMiss) throw error;
-      stop = stopOf(error);
+      stop = listingStop(error);
       break;
     }
   }
