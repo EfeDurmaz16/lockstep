@@ -938,18 +938,25 @@ function resolveExport(file: string, name: string, defined: Defined, imports: Im
 
 /** Calls to a class of the package become constructor calls. */
 function markConstructors(facts: ProgramFacts, defined: Defined, imports: Imports): void {
+  const classCount = new Map<string, number>();
+  for (const cls of facts.classes) classCount.set(cls.name, (classCount.get(cls.name) ?? 0) + 1);
   for (const fn of facts.fns) {
     for (const { expr } of fn.calls) {
       if (expr.k !== "call") continue;
       const callee = expr.callee;
       let found: ClassIR | undefined;
+      let type: string | undefined;
       if (callee.k === "var") {
         found = resolveExport(fn.file, callee.name, defined, imports)?.cls;
+        type = found?.name;
       } else if (callee.k === "field" && callee.obj.k === "var") {
         const module = imports.get(fn.file)?.get(callee.obj.name);
         if (module?.target !== undefined && module.imported === "*") found = resolveExport(module.target, callee.name, defined, imports)?.cls;
+        // The module stays in the type (rest.RESTClientObject) when packages of the SDK repeat the class name
+        // (hubspot-api-python: one RESTClientObject per API package); a unique name stays bare.
+        type = found ? ((classCount.get(found.name) ?? 0) > 1 ? `${callee.obj.name}.${found.name}` : found.name) : undefined;
       }
-      if (found) callToNew(expr, found.name);
+      if (found && type) callToNew(expr, type);
     }
   }
 }

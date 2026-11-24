@@ -18,7 +18,7 @@ import { requestId, weakestProvenance, type ParamRef, type Provenance, type Requ
 import type { SinkRow, ValueSource } from "../sinks/types.js";
 import { clip, SNIPPET_MAX } from "../text.js";
 import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
-import { CTOR_NAMES, callResolver, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
+import { CTOR_NAMES, callResolver, locallyBound, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
 import { dottedText, exprText, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
 import {
   BUDGET,
@@ -907,6 +907,15 @@ class Engine {
       const runs: Array<{ target: Target; result: BodyResult }> = [];
       if (target) {
         if (!this.isQuiet(target.fn) || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
+        // A function the callee keeps and runs later (stripe-go GetIter(params, func(...) { c.B.CallRaw(...) })
+        // stores the query in an Iter that its next() calls): when the callee's own sends never went through the
+        // lambda, the lambda's sends are this function's, with the closure it was written in.
+        for (const callback of this.callbacksOf(expr, here)) {
+          if (this.isQuiet(callback.fn)) continue;
+          const symbol = implOf(callback.fn);
+          if (runs.some((run) => run.result.sends.some((send) => send.via.some((step) => step.symbol === symbol)))) continue;
+          runs.push({ target: callback, result: this.instantiateWith(callback.fn, this.bindValues(callback.fn, this.callbackArgs(expr, here, callback.fn)), here, callback.closure) });
+        }
       } else {
         // Functions handed to a call the reader cannot follow (new Promise(executor), list.forEach(cb),
         // promise.then(cb)) run as part of this function, with the closure they were written in.
@@ -976,6 +985,9 @@ class Engine {
     // urllib.request.Request(url): a library object is built, nothing is sent (its sink is urlopen).
     if (libraryClassOf(call, env) !== undefined) return undefined;
     const callee = call.callee;
+    // Go `T(x)` with T a type of the package is a conversion, never a call (Fern Go UnmarshalJSON:
+    // FulfilledAdHocExecutePromptEvent(unmarshaler.embed)); a class name read as a transport made each one unread.
+    if (this.facts.language === "go" && callee.k === "var" && call.args.length === 1 && !locallyBound(callee.name, fn) && this.index.classByName(callee.name, fn.file)?.name === callee.name) return undefined;
     const verbNamed = (callee.k === "field" || callee.k === "var") && isBareVerb(callee.name) && !(callee.k === "field" && this.holdsData(callee.obj, fn));
     const undefinedMember = !verbNamed && this.callsUndefinedMember(callee, env);
     if (!verbNamed && !undefinedMember && !looksLikeTransport(call, fn)) return undefined;

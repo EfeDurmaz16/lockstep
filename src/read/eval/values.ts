@@ -8,7 +8,7 @@ import type { Arg, ClassIR, EnumIR, Expr, FnIR, ProgramFacts } from "../facts.js
 import { weakestProvenance, type ParamRef, type Provenance, type ViaStep } from "../model.js";
 import { clip } from "../text.js";
 import { dottedText, isClassSelfExpr, isSelfExpr, isSuperExpr, programIndex } from "./program.js";
-import { fieldClass } from "./callgraph.js";
+import { ctorArgSites, fieldClass } from "./callgraph.js";
 import type { Summary } from "./summaries.js";
 
 export type Part = { lit: string } | { hole: string; param?: ParamRef } | { unknown: string };
@@ -712,7 +712,7 @@ function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: str
  */
 function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = false): Value {
   const template = toStr(evaluate(expr.template, env));
-  const { positional, named } = splitArgs(expr.args, env);
+  const { positional, named, rest } = splitArgs(expr.args, env);
   const alts: Part[][] = [];
   let open = template.open;
   const froms: Provenance[] = [template.from];
@@ -736,6 +736,8 @@ function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = fa
         return byOrder ? toStr(byOrder) : makeStr([[{ hole: piece.slot || "param" }]], false, "literal");
       }
       const value = typeof piece.arg === "number" ? positional[piece.arg] : named.get(piece.arg);
+      if (!value && rest && typeof piece.arg === "number" && rest.from !== undefined && piece.arg >= rest.from) return makeStr([[{ hole: rest.name }]], false, "literal");
+      if (!value && rest?.keywords && typeof piece.arg === "string" && piece.arg !== "") return makeStr([[{ hole: piece.arg }]], false, "literal");
       return value ? toStr(value) : makeStr([[{ unknown: `format argument ${String(piece.arg)}` }]], false, "literal");
     });
     const joined = concatAll(strs);
@@ -747,15 +749,26 @@ function evalFmt(expr: Extract<Expr, { k: "fmt" }>, env: EvalEnv, slotHoles = fa
   return strValue(makeStr(alts, open, weakestProvenance(froms), chain));
 }
 
-/** Positional and keyword argument values; a lone tuple or dict argument is spread (Python `%`). */
-function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; named: Map<string, Value> } {
+/**
+ * Positional and keyword argument values; a lone tuple or dict argument is spread (Python `%`). `rest`: the
+ * last positional argument is a spread of a list the reader cannot expand (Go `fmt.Sprintf(format, args...)`
+ * in stripe-go FormatURLPath): each placeholder from there on takes one of its elements, a value the caller
+ * supplies, so it reads as a hole named after the list instead of an unknown part. The same for a Python
+ * `**mapping` the reader cannot expand (stytch-python `url.format(**encoded_data)`, a dict comprehension of
+ * the caller's data): each named placeholder it does not fill otherwise is a hole named after the placeholder.
+ */
+type RestArgs = { from?: number; name: string; keywords?: boolean };
+function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; named: Map<string, Value>; rest?: RestArgs } {
   const positional: Value[] = [];
   const named = new Map<string, Value>();
-  for (const arg of args) {
+  let rest: RestArgs | undefined;
+  for (const [i, arg] of args.entries()) {
     const value = evaluate(arg.value, env);
     if (arg.spread) {
       if (value.t === "arr") positional.push(...value.items);
       else if (value.t === "obj") for (const [key, entry] of Object.entries(value.entries)) named.set(key, entry);
+      else if (arg.name === "**" && (arg.value.k === "var" || arg.value.k === "param")) rest = { ...rest, name: arg.value.name, keywords: true };
+      else if (i === args.length - 1 && (arg.value.k === "var" || arg.value.k === "param")) rest = { ...rest, from: positional.length, name: arg.value.name };
       else positional.push(unknown("spread argument"));
     } else if (arg.name !== undefined) {
       named.set(arg.name, value);
@@ -768,7 +781,7 @@ function splitArgs(args: readonly Arg[], env: EvalEnv): { positional: Value[]; n
     if (only.t === "arr") return { positional: [...only.items], named };
     if (only.t === "obj") return { positional: [], named: new Map(Object.entries(only.entries)) };
   }
-  return { positional, named };
+  return rest ? { positional, named, rest } : { positional, named };
 }
 
 // ---------------------------------------------------------------------------
@@ -1399,6 +1412,8 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
         // this._client = client from the constructor: the class the package's `new` sites pass, or the declared one.
         const held = fieldClass(cls, name, index);
         if (held) return { t: "instance", cls: held.cls.id };
+        const passed = passedValue(field.cls, field.field.value, env);
+        if (passed) return passed;
         return settle(value, name);
       }
       const typed = field.field.type ? index.classByName(field.field.type, field.cls.file) : undefined;
@@ -1412,6 +1427,39 @@ function memberOf(cls: ClassIR, name: string, env: EvalEnv, at: { file: string; 
   const method = index.methodOf(cls, name);
   if (method) return { t: "fn", fn: method.id };
   return strValue(makeStr([[{ hole: name }]], false, "literal"));
+}
+
+/**
+ * What the package's own `new` sites pass for the constructor parameter a field is stored from, when that is
+ * an object of functions or a function (typeform js-api-client: `const http = clientConstructor(args)` then
+ * `new Forms(http)`, where clientConstructor returns `{ request: (args) => axios(...) }`). A local argument is
+ * read through its last assignment before the site. Every site must give the same function members; a class
+ * instance is fieldClass's case, and anything else (a string, an unknown) leaves the field as it was.
+ */
+function passedValue(cls: ClassIR, value: Expr, env: EvalEnv): Value | undefined {
+  if (value.k !== "param" && value.k !== "var") return undefined;
+  const index = programIndex(env.facts);
+  const sites = ctorArgSites(cls, value.name, index);
+  if (!sites.length || sites.length > 8) return undefined;
+  let found: Value | undefined;
+  let key: string | undefined;
+  for (const site of sites) {
+    const siteEnv: EvalEnv = { ...staticEnv(env, site.fn.file, site.fn.owner), fn: site.fn };
+    let expr = site.expr;
+    if (expr.k === "var" && !isSelfExpr(expr, site.fn)) {
+      const name = expr.name;
+      const assigns = site.fn.assigns.filter((assign) => assign.target === name);
+      const last = assigns[assigns.length - 1];
+      if (last) expr = last.value;
+    }
+    const read = evaluate(expr, siteEnv);
+    if (read.t !== "fn" && read.t !== "obj") return undefined;
+    const shape = read.t === "fn" ? `fn:${read.fn}` : Object.entries(read.entries).filter(([, entry]) => entry.t === "fn").map(([member, entry]) => `${member}=${(entry as FnValue).fn}`).sort().join(",");
+    if (!shape || (key !== undefined && key !== shape)) return undefined;
+    key = shape;
+    found ??= read;
+  }
+  return found;
 }
 
 /**

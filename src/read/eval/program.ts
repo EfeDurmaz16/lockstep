@@ -13,6 +13,7 @@ const CLASS_SELF_NAMES = new Set(["static", "cls"]);
 const SOURCE_EXTENSION = /\.(d\.ts|tsx?|mts|cts|jsx?|mjs|cjs|py|go|rb|php|java|cs)$/;
 const MAX_REEXPORT_HOPS = 4;
 const MAX_BASE_HOPS = 8;
+const MAX_BASES = 512;
 
 export interface ProgramIndex {
   readonly facts: ProgramFacts;
@@ -325,6 +326,16 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     const all = byName.get(name) ?? [];
     const own = all.find((item) => fileOf(item) === fromFile);
     if (own) return own;
+    // A Go package is its folder: a bare type name means the one declaration in the file's own folder
+    // (stripe-go event_notification.go's `client *Client` is stripe_client.go's Client, not account.Client).
+    if (facts.language === "go" && !name.includes(".")) {
+      const dir = fromFile.includes("/") ? fromFile.slice(0, fromFile.lastIndexOf("/")) : "";
+      const local = all.filter((item) => {
+        const file = fileOf(item);
+        return (file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : "") === dir;
+      });
+      if (local.length === 1) return local[0];
+    }
     const imp = importOf(fromFile, name);
     if (imp && imp.imported !== "*" && hops <= MAX_REEXPORT_HOPS) {
       for (const target of moduleFiles(fromFile, imp.from)) {
@@ -347,6 +358,11 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
   const classByName = (raw: string, fromFile: string, hops = 0): ClassIR | undefined => {
     const name = typeName(raw);
     if (!name) return undefined;
+    // A module-qualified name (rest.RESTClientObject) names the class of that module, even when packages of the
+    // same SDK each define one (hubspot-api-python: one RESTClientObject per API package).
+    const dotted = hops === 0 ? /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(raw.trim()) : null;
+    const member = dotted ? namespaceMember(fromFile, dotted[1]!, dotted[2]!)?.cls : undefined;
+    if (member) return member;
     return uniqueByName(classesByName, name, (cls) => cls.file, fromFile, hops, (target, imported, next) => {
       const there = (classesByName.get(imported) ?? []).find((cls) => cls.file === target);
       return there ?? classByName(imported, target, next);
@@ -365,14 +381,16 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
   const basesOf = (cls: ClassIR): ClassIR[] => {
     const out: ClassIR[] = [];
     const seen = new Set<string>([cls.id]);
-    const queue = [...cls.bases.map((base) => ({ base, file: cls.file }))];
-    while (queue.length && out.length < MAX_BASE_HOPS) {
+    // MAX_BASE_HOPS bounds the depth of the chain, MAX_BASES its breadth: okta-python's Client mixes in 116
+    // API classes, and a cap on the count alone dropped every mixin after the eighth.
+    const queue = [...cls.bases.map((base) => ({ base, file: cls.file, hop: 1 }))];
+    while (queue.length && out.length < MAX_BASES) {
       const next = queue.shift()!;
       const found = qualifiedClass(next.base, next.file);
       if (!found || seen.has(found.id)) continue;
       seen.add(found.id);
       out.push(found);
-      for (const base of found.bases) queue.push({ base, file: found.file });
+      if (next.hop < MAX_BASE_HOPS) for (const base of found.bases) queue.push({ base, file: found.file, hop: next.hop + 1 });
     }
     return out;
   };
@@ -443,10 +461,14 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
 
   const namespaceMember = (file: string, local: string, member: string): Member | undefined => {
     const imp = importOf(file, local);
-    if (!imp || (imp.imported !== "*" && imp.imported !== "default")) return undefined;
-    for (const target of moduleFiles(file, imp.from)) {
-      const found = moduleMember(target, member, 0);
-      if (found) return found;
+    if (!imp) return undefined;
+    // Python `from hubspot.crm.contacts import rest`: the name is the module hubspot.crm.contacts.rest itself.
+    const modules = imp.imported === "*" || imp.imported === "default" ? [imp.from] : facts.language === "python" ? [`${imp.from}.${imp.imported}`] : [];
+    for (const module of modules) {
+      for (const target of moduleFiles(file, module)) {
+        const found = moduleMember(target, member, 0);
+        if (found) return found;
+      }
     }
     return undefined;
   };

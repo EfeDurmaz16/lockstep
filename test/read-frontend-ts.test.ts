@@ -8,6 +8,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { Expr, FnIR, ProgramFacts } from "../src/read/facts.js";
 import { listSourceFiles, type SourceFile } from "../src/read/files.js";
 import { jsFrontend, lowerTypeScript, MAX_EXPR_DEPTH, tsFrontend } from "../src/read/frontends/ts.js";
+import { judgedRequests } from "../src/read/model.js";
+import { readSnippetModel } from "./helpers/read.js";
 
 const FIXTURES = resolve("test/fixtures/read/ts");
 const cache = new Map<string, ProgramFacts>();
@@ -380,5 +382,59 @@ describe("TypeScript frontend: lowerings the evaluator reads (stage g2)", () => 
     const facts = lower("export class C { client!: any; init(o) { this.client = o.fetch ?? ((input, init) => fetch(input, init)); } }");
     const field = facts.classes.find((item) => item.name === "C")!.fields.find((item) => item.name === "client")!;
     expect(field.value && render(field.value, facts)).toBe("(@o.fetch | fn:<lambda@1>)");
+  });
+});
+
+// Landing B recall stage: hand-written TypeScript that read nothing. A trimmed copy of Typeform/js-api-client@f972095a
+// (MIT): src/index.ts createClient(), src/create-client.ts clientConstructor() and src/forms.ts Forms.
+describe("TypeScript recall causes (landing B)", () => {
+  it("reads resources a factory builds on an object of functions, the factory being the entry", async () => {
+    const model = await readSnippetModel("ts", {
+      "package.json": JSON.stringify({ name: "@typeform/api-client", main: "src/index.ts" }),
+      "src/create-client.ts": [
+        "import axios from 'axios'",
+        "",
+        "export const clientConstructor = ({ token }: { token: string }) => {",
+        "  return {",
+        "    request: (args: { url: string; method: string; data?: unknown }) => {",
+        "      const { url, method, data } = args",
+        "      return axios({ method, url: `https://api.typeform.com${url}`, data, headers: { Authorization: `bearer ${token}` } })",
+        "    },",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+      "src/forms.ts": [
+        "export interface HTTPClient { request: (args: { url: string; method: string; data?: unknown }) => Promise<unknown> }",
+        "",
+        "export class Forms {",
+        "  constructor(private _http: HTTPClient) {}",
+        "",
+        "  public get({ uid }: { uid: string }) {",
+        "    return this._http.request({ method: 'get', url: `/forms/${uid}` })",
+        "  }",
+        "",
+        "  public create({ data }: { data: unknown }) {",
+        "    return this._http.request({ method: 'post', url: `/forms`, data })",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+      "src/index.ts": [
+        "import { clientConstructor } from './create-client'",
+        "import { Forms } from './forms'",
+        "",
+        "export const createClient = (args = { token: '' }) => {",
+        "  const http = clientConstructor(args)",
+        "  return {",
+        "    forms: new Forms(http),",
+        "    copies: new Forms(http),",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["GET /forms/{uid}", "POST /forms"]);
+    expect(model.methods?.map((method) => method.callPath).sort()).toEqual(expect.arrayContaining(["createClient.forms.get", "createClient.forms.create"]));
   });
 });
