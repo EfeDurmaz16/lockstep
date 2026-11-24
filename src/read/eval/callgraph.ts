@@ -515,6 +515,11 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
       if (index.moduleFn(fn.file, name)) continue;
       return row;
     }
+    // Ruby: a receiverless call inside a class is a call on self (`get "/items"` in a class that includes HTTParty).
+    if (fn.owner !== undefined && index.facts.language === "ruby") {
+      const onSelf: CallExpr = { ...call, callee: { k: "field", obj: { k: "var", name: "self", at: callee.at }, name, at: callee.at } };
+      return matchSink(fn, onSelf, rows, index);
+    }
     return undefined;
   }
   if (callee.k !== "field") return undefined;
@@ -547,9 +552,19 @@ function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionR
  * An abstract method the class calls on itself (`this.initHttpClient()` declared without a body) bound to
  * the one subclass that defines it. Two subclasses that both define it leave the call unbound.
  */
-function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex): CallBinding | undefined {
-  const found = (tablesOf(index).descendants.get(cls.id) ?? []).map((sub) => (sub.methods.map((id) => index.fnById.get(id)).find((fn) => fn?.name === name))).filter((fn): fn is FnIR => fn !== undefined);
-  return found.length === 1 ? { target: { fn: found[0]!.id }, rule: "self-call" } : undefined;
+/**
+ * The one method `name` of the class's descendants: their own methods, or with `inherited` also what each
+ * descendant inherits from its other bases (a Ruby mixin module calling `get`, which Octokit::Connection
+ * defines and Octokit::Client, the one includer, inherits). Descendants that resolve it differently leave
+ * the call unbound.
+ */
+function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex, inherited = false): CallBinding | undefined {
+  const found = new Set<string>();
+  for (const sub of tablesOf(index).descendants.get(cls.id) ?? []) {
+    const method = inherited ? index.methodOf(sub, name) : sub.methods.map((id) => index.fnById.get(id)).find((fn) => fn?.name === name);
+    if (method) found.add(method.id);
+  }
+  return found.size === 1 ? { target: { fn: [...found][0]! }, rule: "self-call" } : undefined;
 }
 
 /** A resolver shared by resolveCalls and the summaries: the same rules in the same order everywhere. */
@@ -626,7 +641,8 @@ function byRules(facts: ProgramFacts, index: ProgramIndex): CallResolver {
     const name = callee.name;
     if (locallyBound(name, fn)) return undefined;
     if (fn.owner !== undefined && RECEIVERLESS_SELF.has(facts.language)) {
-      const self = methodBinding(index.classOf(fn), name, "self-call", index, call.args);
+      const cls = index.classOf(fn);
+      const self = methodBinding(cls, name, "self-call", index, call.args) ?? (cls && facts.language === "ruby" ? subclassMethod(cls, name, index, true) : undefined);
       if (self) return self;
     }
     // The import rule covers a name bound in the file's own module scope as well as one an import binds.

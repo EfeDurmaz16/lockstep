@@ -218,6 +218,24 @@ describe("Ruby frontend: generated SDK runtimes (fixtures)", () => {
   });
 });
 
+describe("Ruby frontend: receiverless calls", () => {
+  it("a receiverless `get` in a class that includes HTTParty is a call on self", async () => {
+    const model = await read({
+      "lib/items.rb": lines("require 'httparty'", "class Items", "  include HTTParty", "  def self.all", "    get('/items')", "  end", "end"),
+    });
+    expect(shapes(model)).toEqual(["GET /items"]);
+  });
+
+  it("a mixin module's receiverless `get` binds the one includer's inherited method (octokit Client::Repositories and Connection)", async () => {
+    const model = await read({
+      "lib/kit/connection.rb": lines("require 'faraday'", "module Kit", "  module Connection", "    def get(url)", "      @conn = Faraday.new(url: 'https://api.example.com')", "      @conn.get(url)", "    end", "  end", "end"),
+      "lib/kit/repositories.rb": lines("module Kit", "  module Repositories", "    def repo(name)", '      get("repos/#{name}")', "    end", "  end", "end"),
+      "lib/kit/client.rb": lines("require_relative 'connection'", "require_relative 'repositories'", "module Kit", "  class Client", "    include Kit::Connection", "    include Kit::Repositories", "  end", "end"),
+    });
+    expect(shapes(model)).toContain("GET /repos/{name}");
+  });
+});
+
 describe("Ruby frontend: Speakeasy runtime helpers", () => {
   it("reads Utils.template_url as the base URL and Utils.generate_url's template (clerk-sdk-ruby@be1817ef, MIT, emailsmstemplates.rb 56-105, trimmed)", async () => {
     // Before these helpers, every clerk URL went through regex bodies the evaluator cannot follow: 0 of 252.
