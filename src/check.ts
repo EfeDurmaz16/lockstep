@@ -512,7 +512,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const run = await executeScenario(
         ir,
         scenario,
-        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan },
+        // The kit is fixed for the whole check: its Python modules compile once into the check's own folder
+        // (Stripe's sdk.py is 19 MB, about 3 s to compile on each of the two Python runs per scenario).
+        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan, pythonCacheDir: join(dir, ".pycache") },
         clients,
       );
       findings += run.report.mismatches.length;

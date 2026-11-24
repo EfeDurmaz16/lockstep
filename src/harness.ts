@@ -79,6 +79,12 @@ export interface RunOptions {
   pythonRuntime?: string;
   pythonPath?: string;
   pythonIsolated?: boolean;
+  /**
+   * A folder the generated Python clients may write their bytecode into (PYTHONPYCACHEPREFIX), so the second
+   * and later runs of one kit import it instead of compiling it again. The caller owns the folder and removes it;
+   * left out, no bytecode is written. Published clients never write bytecode.
+   */
+  pythonCacheDir?: string;
   target?: "adapter" | "generated-semantic";
   surfacePlan?: SurfacePlan;
 }
@@ -1126,7 +1132,8 @@ print(json.dumps(out, default=as_jsonable))
       ? { ...isolatedPythonEnv({ pythonPath: options.pythonPath, token: options.token }), LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY }
       : {
           ...process.env,
-          PYTHONDONTWRITEBYTECODE: "1",
+          // An empty value turns the setting off; Python reads only a non-empty one.
+          ...(options.pythonCacheDir ? { PYTHONDONTWRITEBYTECODE: "", PYTHONPYCACHEPREFIX: options.pythonCacheDir } : { PYTHONDONTWRITEBYTECODE: "1" }),
           LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
           LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
           ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
