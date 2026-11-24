@@ -204,12 +204,17 @@ describe("Ruby frontend: generated SDK runtimes (fixtures)", () => {
     expect(fetch?.routes?.map((route) => route.path)).toEqual(["/v1/{entity_name}/{id}"]);
   });
 
-  it("reads HTTParty.send(@verb.to_sym, url) through a Request object (resend-ruby); the base URL from ENV[...] || default waits for ENV.fetch in the evaluator", async () => {
+  it("reads HTTParty.send(@verb.to_sym, url) through a Request object (resend-ruby), with the base URL from ENV[...] || default", async () => {
     const model = await fixture("resend");
-    // ENV["RESEND_BASE_URL"] || "https://api.resend.com/" lowers to ENV.fetch(name, default), which the evaluator
-    // does not fold yet (change request 1): the verb is read and the path is dynamic.
-    expect(facts(model)).toEqual([]);
-    expect(unread(model)).toEqual(["dynamic-path - Emails.send", "dynamic-path - Emails.get", "dynamic-path - Emails.update", "dynamic-path - Request.perform"]);
+    // ENV["RESEND_BASE_URL"] || "https://api.resend.com/" lowers to ENV.fetch(name, default), the env builtin.
+    expect(facts(model)).toEqual([
+      "POST /emails Emails.send summary/summary",
+      "GET /emails/{email_id} Emails.get summary/summary",
+      "GET /emails Emails.get summary/summary",
+      "PATCH /emails/{email_id} Emails.update summary/summary",
+    ]);
+    // Request.perform is public and takes its path as a parameter, so its own site stays dynamic.
+    expect(unread(model)).toEqual(["dynamic-path - Request.perform"]);
   });
 });
 
@@ -462,17 +467,18 @@ describe("Ruby frontend: size", () => {
 });
 
 describe("Ruby frontend: the Ruby cases of the routes tests, on the new path", () => {
-  it("OLD 9 routes from test/fixtures/fleet/ruby; NEW URI.parse is not folded yet (change request 1), so the seven Net::HTTP sites are dynamic-path, and the two verbs on the untyped @conn are name-guess-only", async () => {
+  it("OLD 9 routes from test/fixtures/fleet/ruby; NEW the seven Net::HTTP sites through URI.parse (createFormWebhook is GET: the fixture sends get_response for every type), and the two verbs on the untyped @conn are name-guess-only", async () => {
     const model = await read(fixtureFiles(resolve("test/fixtures/fleet/ruby")));
-    expect(facts(model)).toEqual([]);
+    expect(facts(model)).toEqual([
+      "GET /user Formo.getUser summary/summary",
+      "GET /user/forms Formo.getForms summary/summary",
+      "GET /user/history Formo.getHistory summary/summary",
+      "GET /user/logout Formo.logoutUser summary/summary",
+      "GET /form/{formID} Formo.getForm summary/summary",
+      "GET /form/{formID}/questions Formo.getFormQuestions summary/summary",
+      "GET /form/{formID}/webhooks Formo.createFormWebhook summary/summary",
+    ]);
     expect(unread(model)).toEqual([
-      "dynamic-path - Formo.getUser",
-      "dynamic-path - Formo.getForms",
-      "dynamic-path - Formo.getHistory",
-      "dynamic-path - Formo.logoutUser",
-      "dynamic-path - Formo.getForm",
-      "dynamic-path - Formo.getFormQuestions",
-      "dynamic-path - Formo.createFormWebhook",
       "name-guess-only /form Formo.deleteForm",
       "name-guess-only /form Formo.renameForm",
     ]);

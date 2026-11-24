@@ -820,6 +820,8 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["environ.get", "env"],
   ["os.getenv", "env"],
   ["os.Getenv", "env"],
+  // Ruby: ENV.fetch("NAME", default) (the Ruby frontend writes ENV["NAME"] || default the same way).
+  ["ENV.fetch", "env"],
   ["strings.ToUpper", "upper"],
   ["strings.ToLower", "lower"],
   ["strings.TrimSpace", "trim"],
@@ -849,6 +851,13 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   ["QueryHelpers.AddQueryString", "identity"],
   ["URLEncoder.encode", "identity"],
   ["CGI.escape", "identity"],
+  // Ruby: URI.parse(s) and URI(s) are the URI s; URI.join(base, path) resolves path against base.
+  ["URI.parse", "identity"],
+  ["URI.join", "url-join"],
+  ["URI.encode_www_form_component", "identity"],
+  ["URI.encode_uri_component", "identity"],
+  ["ERB::Util.url_encode", "identity"],
+  ["Addressable::URI.parse", "identity"],
 ]);
 
 /** Receiverless functions. */
@@ -869,6 +878,9 @@ const FREE_BUILTINS = new Map<string, Builtin>([
   ["implode", "join-php"],
   ["urljoin", "url-join"],
   ["cast", "second"],
+  // Ruby: Kernel#URI(s), and ERB::Util#url_encode in a class that includes ERB::Util.
+  ["URI", "identity"],
+  ["url_encode", "identity"],
 ]);
 
 /**
