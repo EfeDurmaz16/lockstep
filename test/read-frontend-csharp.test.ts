@@ -446,6 +446,17 @@ namespace Acme.Server
   });
 });
 
+describe("C# judgment through the landing B lever", () => {
+  it("a C# source read by the tree-sitter frontend is judged, never unsupported-language", async () => {
+    // judge.ts read src/lang.ts alone, where C# has no frontend yet, so every C# read abstained.
+    const model = await readSnippetModel("csharp", CLIENT(`
+        public Task<HttpResponseMessage> A(string id) => _http.GetAsync("/v1/a/" + id);
+        public Task<HttpResponseMessage> B() => _http.DeleteAsync("/v1/b");`));
+    expect(model.abstain?.code).not.toBe("unsupported-language");
+    expect(model.abstain).toBeUndefined();
+  });
+});
+
 describe("C# URI helpers", () => {
   it("new Uri(baseUri, relative) puts the base first; TrimStart('/') and QueryHelpers.AddQueryString keep the path", async () => {
     // postmark-dotnet: baseUri + apiPath.TrimStart('/'); checkout-sdk-net: new Uri(base, rel); resend-dotnet: AddQueryString.
