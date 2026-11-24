@@ -60,65 +60,61 @@ interface OrgFlags {
   record?: string;
 }
 
-class UsageError extends Error {}
+export class UsageError extends Error {}
 
-function parseFlags(argv: readonly string[]): OrgFlags {
-  const flags: OrgFlags = { also: [], depth: "facts", json: false, probe: false, offline: false };
-  const flagArg = (i: number, name: string): string => {
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith("--")) throw new UsageError(`${name} needs a value`);
-    return next;
-  };
+/**
+ * The flags as ORG_FLAGS lists them: the help page and the parser read one list, so a flag cannot be listed and
+ * refused, or accepted and unlisted. Only the values are checked here (--depth, --max-repos); the cross-checks
+ * between flags (--depth artifacts needs --probe, --store with --record) are in runOrg.
+ */
+export function parseOrgFlags(argv: readonly string[]): OrgFlags {
+  const values = new Map<string, string[]>();
+  const booleans = new Set<string>();
+  let input: string | undefined;
   for (let i = 0; i < argv.length; i += 1) {
     const item = argv[i]!;
-    switch (item) {
-      case "--json":
-        flags.json = true;
-        break;
-      case "--probe":
-        flags.probe = true;
-        break;
-      case "--offline":
-        flags.offline = true;
-        break;
-      case "--also":
-        flags.also.push(flagArg(i, item));
-        i += 1;
-        break;
-      case "--depth": {
-        const depth = flagArg(i, item);
-        if (depth !== "facts" && depth !== "artifacts") throw new UsageError("--depth is facts or artifacts");
-        flags.depth = depth;
-        i += 1;
-        break;
-      }
-      case "--max-repos": {
-        const count = Number(flagArg(i, item));
-        if (!Number.isInteger(count) || count <= 0) throw new UsageError("--max-repos must be a positive integer");
-        flags.maxRepos = count;
-        i += 1;
-        break;
-      }
-      case "--out":
-      case "--api-base-url":
-      case "--docs":
-      case "--probe-contact":
-      case "--github-token-env":
-      case "--store":
-      case "--record": {
-        const text = flagArg(i, item);
-        const key = { "--out": "out", "--api-base-url": "apiBaseUrl", "--docs": "docs", "--probe-contact": "probeContact", "--github-token-env": "githubTokenEnv", "--store": "store", "--record": "record" }[item] as "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record";
-        flags[key] = text;
-        i += 1;
-        break;
-      }
-      default:
-        if (item.startsWith("-")) throw new UsageError(`unknown flag ${item} for lockstep org`);
-        if (flags.input !== undefined) throw new UsageError(`lockstep org takes one input; got ${flags.input} and ${item}`);
-        flags.input = item;
+    if (!item.startsWith("-")) {
+      if (input !== undefined) throw new UsageError(`lockstep org takes one input; got ${input} and ${item}`);
+      input = item;
+      continue;
     }
+    const spec = ORG_FLAGS.find((row) => row.name === item);
+    if (!spec) throw new UsageError(`unknown flag ${item} for lockstep org`);
+    if (spec.kind === "boolean") {
+      booleans.add(item);
+      continue;
+    }
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith("--")) throw new UsageError(`${item} needs a value`);
+    values.set(item, [...(values.get(item) ?? []), next]);
+    i += 1;
   }
-  return flags;
+  const last = (name: string): string | undefined => values.get(name)?.at(-1);
+  const depth = last("--depth") ?? "facts";
+  if (depth !== "facts" && depth !== "artifacts") throw new UsageError("--depth is facts or artifacts");
+  const maxRepos = last("--max-repos");
+  const count = maxRepos === undefined ? undefined : Number(maxRepos);
+  if (count !== undefined && (!Number.isInteger(count) || count <= 0)) throw new UsageError("--max-repos must be a positive integer");
+  const pick = (name: string, key: "out" | "apiBaseUrl" | "docs" | "probeContact" | "githubTokenEnv" | "store" | "record"): Partial<OrgFlags> => {
+    const value = last(name);
+    return value === undefined ? {} : { [key]: value };
+  };
+  return {
+    ...(input !== undefined ? { input } : {}),
+    also: values.get("--also") ?? [],
+    depth,
+    json: booleans.has("--json"),
+    probe: booleans.has("--probe"),
+    offline: booleans.has("--offline"),
+    ...(count !== undefined ? { maxRepos: count } : {}),
+    ...pick("--out", "out"),
+    ...pick("--api-base-url", "apiBaseUrl"),
+    ...pick("--docs", "docs"),
+    ...pick("--probe-contact", "probeContact"),
+    ...pick("--github-token-env", "githubTokenEnv"),
+    ...pick("--store", "store"),
+    ...pick("--record", "record"),
+  };
 }
 
 function snapshotTime(snapshot: unknown): Date | undefined {
@@ -131,7 +127,7 @@ function snapshotTime(snapshot: unknown): Date | undefined {
 export async function runOrg(argv: readonly string[], runtime: RuntimeContext, io: OrgIo, seams: OrgSeams = {}): Promise<number> {
   let flags: OrgFlags;
   try {
-    flags = parseFlags(argv);
+    flags = parseOrgFlags(argv);
     if (!flags.input) throw new UsageError("lockstep org needs an input");
     // artifacts clones SDKs only to read the GET routes the probe may send; without --probe it would read nothing more.
     if (flags.depth === "artifacts" && !flags.probe) throw new UsageError("--depth artifacts clones SDKs only to read GET routes for the probe; it does nothing without --probe");

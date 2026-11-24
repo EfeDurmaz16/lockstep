@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ORG_FLAGS, runOrg } from "../src/commands/org.js";
+import { ORG_FLAGS, parseOrgFlags, runOrg, UsageError } from "../src/commands/org.js";
 import type { OrgFactsReport } from "../src/org/report/facts.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/index.js";
 import { type RecordingServer, type Script } from "../src/wirekit/index.js";
@@ -240,6 +240,18 @@ describe("lockstep org", () => {
     expect((await org(["acme", "--bogus"])).code).toBe(2);
     expect((await org(["acme", "--probe-contact", "a b"])).code).toBe(2);
     expect((await org(["not a name"])).code).toBe(2);
+  });
+
+  // One list for the help page and the parser (review of 2026-11-25: the parser was a switch of its own).
+  it("parses every flag ORG_FLAGS lists, and only those", () => {
+    for (const spec of ORG_FLAGS) {
+      const value = spec.name === "--depth" ? "facts" : spec.name === "--max-repos" ? "5" : "x";
+      expect(() => parseOrgFlags(["acme", spec.name, ...(spec.kind === "value" ? [value] : [])]), spec.name).not.toThrow();
+    }
+    expect(parseOrgFlags(["acme", "--also", "a", "--also", "b", "--json", "--max-repos", "3"])).toMatchObject({ input: "acme", also: ["a", "b"], json: true, maxRepos: 3, depth: "facts" });
+    expect(() => parseOrgFlags(["acme", "--bogus"])).toThrow(UsageError);
+    expect(() => parseOrgFlags(["acme", "--out"])).toThrow(/--out needs a value/);
+    expect(() => parseOrgFlags(["acme", "--max-repos", "0"])).toThrow(/positive integer/);
   });
 
   it("refuses --depth artifacts without --probe, before any request, because it would read nothing more", async () => {
