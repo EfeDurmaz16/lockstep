@@ -1,9 +1,7 @@
 // The Java frontend (src/read/frontends/maps/java.ts) and the Java sink rows (src/read/sinks/java.ts):
 // the lowering of each Java idiom into ProgramFacts, and the requests readSnippet reads through the
 // one reader. Fixtures under test/fixtures/read/java are excerpts of public pinned SDKs, each headed
-// with its repository, commit and license. Idioms the evaluator cannot read yet (builder chains,
-// request objects whose class names the verb) are pinned as what they are today: no request fact and
-// an unread site, never a guessed one.
+// with its repository, commit and license.
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -355,51 +353,64 @@ describe("Java sinks: libraries", () => {
   });
 });
 
-describe("Java idioms the evaluator cannot read yet (change requests of the Java stage)", () => {
-  // Each case is read today as no request and an unread site. The Java stage's change request for a
-  // builder ValueSource (requests/1.diff) turns each into a read; until then a guess would be a phantom.
-  const okhttp = [
-    "import okhttp3.HttpUrl;",
-    "import okhttp3.OkHttpClient;",
-    "import okhttp3.Request;",
-    "import okhttp3.Response;",
-    "public class Calls {",
-    "  private final OkHttpClient client = new OkHttpClient();",
-    '  private final String base = "https://api.example.test";',
-    "  public Response show(String callId) throws Exception {",
-    '    HttpUrl url = HttpUrl.parse(base).newBuilder().addPathSegments("v1/calls").addPathSegment(callId).build();',
-    '    Request request = new Request.Builder().url(url).method("GET", null).build();',
-    "    return client.newCall(request).execute();",
-    "  }",
-    "}",
-    "",
-  ].join("\n");
-
-  it("OkHttp Request.Builder and HttpUrl segments (Fern Java): no request yet", async () => {
-    const model = await readSnippetModel("java", { "Calls.java": okhttp });
-    expect(judgedRequests(model)).toEqual([]);
-  });
-
-  it("Apache HttpClient new HttpGet(url) sent through client.execute: no request yet, an unread site", async () => {
-    const model = await readSnippetModel("java", {
-      "Api.java": [
-        "import org.apache.http.client.methods.HttpGet;",
-        "import org.apache.http.impl.client.DefaultHttpClient;",
-        "public class Api {",
-        "  public Object user() throws Exception {",
-        "    DefaultHttpClient client = new DefaultHttpClient();",
-        '    return client.execute(new HttpGet("https://api.example.test/v1/user"));',
+describe("Java sinks: request builders and request classes (ValueSource built)", () => {
+  it("reads OkHttp Request.Builder with HttpUrl segments (Fern Java) and a verb set by .delete()", async () => {
+    const facts = await readSnippet("java", {
+      "Calls.java": [
+        "import okhttp3.HttpUrl;",
+        "import okhttp3.OkHttpClient;",
+        "import okhttp3.Request;",
+        "import okhttp3.Response;",
+        "public class Calls {",
+        "  private final OkHttpClient client = new OkHttpClient();",
+        '  private final String base = "https://api.example.test";',
+        "  public Response show(String callId) throws Exception {",
+        '    HttpUrl url = HttpUrl.parse(base).newBuilder().addPathSegments("v1/calls").addPathSegment(callId).build();',
+        '    Request.Builder builder = new Request.Builder().url(url).method("GET", null).addHeader("Accept", "application/json");',
+        "    Request request = builder.build();",
+        "    return client.newCall(request).execute();",
         "  }",
+        '  public Response remove(String id) throws Exception { return client.newCall(new Request.Builder().url(base + "/v1/calls/" + id).delete().build()).execute(); }',
         "}",
         "",
       ].join("\n"),
     });
-    expect(judgedRequests(model)).toEqual([]);
-    expect(unreadOf(model)).toEqual(["unresolved-callee client.execute"]);
+    expect(requests(facts).sort()).toEqual(["DELETE /v1/calls/{id} java/okhttp.newCall constant/literal", "GET /v1/calls/{callId} java/okhttp.newCall local/local"]);
   });
 
-  it("java.net.http HttpRequest.newBuilder().uri(URI.create(x)).GET(): no request yet", async () => {
-    const model = await readSnippetModel("java", {
+  it("reads Apache HttpClient new HttpGet(url) sent through client.execute, the verb chosen by the caller's literal (jotform-api-java)", async () => {
+    const facts = await readSnippet("java", {
+      "JotForm.java": [
+        "import org.apache.http.client.methods.HttpDelete;",
+        "import org.apache.http.client.methods.HttpGet;",
+        "import org.apache.http.client.methods.HttpPost;",
+        "import org.apache.http.client.methods.HttpUriRequest;",
+        "import org.apache.http.impl.client.DefaultHttpClient;",
+        "public class JotForm {",
+        '  private static String baseUrl = "https://api.example.test/";',
+        '  private static String version = "v1";',
+        "  private Object executeHttpRequest(String path, Object params, String method) {",
+        "    DefaultHttpClient client = new DefaultHttpClient();",
+        "    HttpUriRequest req;",
+        '    if (method.equals("GET")) { req = new HttpGet(JotForm.baseUrl + JotForm.version + path); }',
+        '    else if (method.equals("POST")) { req = new HttpPost(JotForm.baseUrl + JotForm.version + path); }',
+        '    else if (method.equals("DELETE")) { req = new HttpDelete(JotForm.baseUrl + JotForm.version + path); }',
+        "    else { req = null; }",
+        "    return client.execute(req);",
+        "  }",
+        '  private Object executeGetRequest(String path, Object params) { return executeHttpRequest(path, params, "GET"); }',
+        '  private Object executeDeleteRequest(String path, Object params) { return executeHttpRequest(path, params, "DELETE"); }',
+        '  public Object getUser() { return executeGetRequest("/user", null); }',
+        '  public Object deleteForm(long formID) { return executeDeleteRequest("/form/" + String.valueOf(formID), null); }',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`).sort()).toEqual(["DELETE /v1/form/{formID} JotForm.deleteForm", "GET /v1/user JotForm.getUser"]);
+  });
+
+  it("reads java.net.http HttpRequest.newBuilder().uri(URI.create(x)).GET() and newBuilder(uri).method(\"PATCH\", body)", async () => {
+    const facts = await readSnippet("java", {
       "Api.java": [
         "import java.net.URI;",
         "import java.net.http.HttpClient;",
@@ -411,11 +422,56 @@ describe("Java idioms the evaluator cannot read yet (change requests of the Java
         '    HttpRequest request = HttpRequest.newBuilder().uri(URI.create("https://api.example.test/users/" + id)).GET().build();',
         "    return http.send(request, HttpResponse.BodyHandlers.ofString());",
         "  }",
+        '  public Object rename(String id) throws Exception { return http.send(HttpRequest.newBuilder(URI.create("https://api.example.test/users/" + id)).method("PATCH", null).build(), null); }',
         "}",
         "",
       ].join("\n"),
     });
-    expect(judgedRequests(model)).toEqual([]);
+    expect(requests(facts).sort()).toEqual(["GET /users/{id} java/java-net-http.send constant/local", "PATCH /users/{id} java/java-net-http.send literal/literal"]);
+  });
+
+  it("reads a Request.Builder local set by statements in verb-guarded arms (firecrawl-java-sdk HttpUtils.buildRequest)", async () => {
+    const facts = await readSnippet("java", {
+      "Http.java": [
+        "import okhttp3.OkHttpClient;",
+        "import okhttp3.Request;",
+        "import okhttp3.RequestBody;",
+        "public class Http {",
+        "  private final OkHttpClient client = new OkHttpClient();",
+        '  private final String apiUrl = "https://api.example.test";',
+        "  private Request buildRequest(String path, RequestBody body, String method) {",
+        "    Request.Builder builder = new Request.Builder().url(apiUrl + path);",
+        '    builder.header("Accept", "application/json");',
+        '    if ("GET".equalsIgnoreCase(method)) { builder.get(); }',
+        '    else if ("DELETE".equalsIgnoreCase(method)) { builder.delete(body); }',
+        "    else { builder.method(method, body); }",
+        "    return builder.build();",
+        "  }",
+        "  private Object execute(Request request) throws Exception { return client.newCall(request).execute(); }",
+        '  public Object status(String id) throws Exception { return execute(buildRequest("/v2/crawl/" + id, null, "GET")); }',
+        '  public Object cancel(String id) throws Exception { return execute(buildRequest("/v2/crawl/" + id, null, "DELETE")); }',
+        '  public Object start(RequestBody body) throws Exception { return execute(buildRequest("/v2/crawl", body, "POST")); }',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`).sort()).toEqual(["DELETE /v2/crawl/{id} Http.cancel", "GET /v2/crawl/{id} Http.status", "POST /v2/crawl Http.start"]);
+  });
+
+  it("does not take a package's own Builder class for OkHttp's Request.Builder", async () => {
+    const facts = await readSnippet("java", {
+      "Calls.java": [
+        "import okhttp3.OkHttpClient;",
+        "import okhttp3.Request;",
+        "public class Calls {",
+        "  private final OkHttpClient client = new OkHttpClient();",
+        '  public Object show() throws Exception { return client.newCall(new Request.Builder().url("https://api.example.test/v1/me").get().build()).execute(); }',
+        "  public static class Builder { public Builder url(String u) { return this; } }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(requests(facts)).toEqual(["GET /v1/me java/okhttp.newCall constant/literal"]);
   });
 });
 
@@ -433,9 +489,10 @@ describe("Java frontend: the routes test cases on the one reader", () => {
 
   // test/routes-real-styles.test.ts "does not report the transport's own body or a verb comparison as unparsed":
   // GET /user through executeGetRequest("user") -> executeHttpRequest(path, params, "GET") -> new HttpGet(...)
-  // under `if (method.equals("GET"))`. The guard is lowered (it selects the GET arm for the caller's literal);
-  // the request object's verb is its class, which needs the builder ValueSource change request.
-  it("OLD GET /user through a verb-guarded new HttpGet; NEW the guard is lowered, the HttpGet object is not read yet", async () => {
+  // under `if (method.equals("GET"))`. The guard is lowered (it selects the GET arm for the caller's literal),
+  // but the request goes to run(req), a function the snippet neither defines nor imports: nothing is sent
+  // that a row knows. With the HttpClient import and client.execute(req) the same shape reads (the jotform case).
+  it("OLD GET /user through a verb-guarded new HttpGet; NEW the guard is lowered, run(req) is no known send", async () => {
     const files = {
       "x.java": [
         "public class Api {",

@@ -386,6 +386,11 @@ function buildIndex(facts: ProgramFacts): ProgramIndex {
     const dotted = hops === 0 ? /^([A-Za-z_$][\w$]*)\.([A-Za-z_$][\w$]*)$/.exec(raw.trim()) : null;
     const member = dotted ? namespaceMember(fromFile, dotted[1]!, dotted[2]!)?.cls : undefined;
     if (member) return member;
+    // A nested class of a library class (Java `Request.Builder` with okhttp3.Request imported) is the library's,
+    // never a package class that shares its last name (a generated SDK's many nested Builder classes).
+    const head = /^([A-Za-z_$][\w$]*)\.[A-Za-z_$]/.exec(raw.trim())?.[1];
+    const headImport = head !== undefined ? importOf(fromFile, head) : undefined;
+    if (headImport && !isRelative(headImport.from) && moduleFiles(fromFile, headImport.from).length === 0) return undefined;
     return uniqueByName(classesByName, name, (cls) => cls.file, fromFile, hops, (target, imported, next) => {
       const there = (classesByName.get(imported) ?? []).find((cls) => cls.file === target);
       return there ?? classByName(imported, target, next);

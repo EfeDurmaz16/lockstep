@@ -87,5 +87,38 @@ row({
   body: { arg: 2 },
 });
 
+// Request objects built step by step or named by their class (ValueSource `built`, sinks/types.ts).
+const VERB_CALLS = { get: "GET", head: "HEAD", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE" } as const;
+
+// OkHttp 3 and 4: client.newCall(request) with request = new Request.Builder().url(u).method("GET", body)
+// or .get(), .post(body), .put(body), .patch(body), .delete(), .head() (okhttp3.Request.Builder). Fern Java
+// builds its requests this way. The client is an OkHttpClient by type or by its usual names.
+row({
+  id: "java/okhttp.newCall",
+  receiver: "^(OkHttpClient|client|httpClient|okHttpClient|okhttpClient|http)$",
+  method: "newCall",
+  requiresImport: "okhttp3",
+  verb: { built: { arg: 0, keys: ["method"], calls: VERB_CALLS } },
+  url: { built: { arg: 0, keys: ["url"] } },
+});
+
+// java.net.http (Java 11): client.send(request, handler) and client.sendAsync(request, handler) with
+// request = HttpRequest.newBuilder(uri).GET() or .uri(uri).method("PATCH", body), .POST(b), .PUT(b), .DELETE().
+row({
+  id: "java/java-net-http.send",
+  receiver: "^(HttpClient|client|httpClient|http)$",
+  method: "send|sendAsync",
+  requiresImport: "java.net.http",
+  verb: { built: { arg: 0, keys: ["method"], calls: { GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE", HEAD: "HEAD" } } },
+  url: { built: { arg: 0, keys: ["uri", "$0"] } },
+});
+
+// Apache HttpClient 4 (org.apache.http.client.methods) and 5 (org.apache.hc.client5.http.classic.methods):
+// client.execute(new HttpGet(uri)): the class names the verb, the constructor's first argument is the uri.
+const APACHE_TYPES = { HttpGet: "GET", HttpPost: "POST", HttpPut: "PUT", HttpPatch: "PATCH", HttpDelete: "DELETE", HttpHead: "HEAD", HttpOptions: "OPTIONS", HttpTrace: "TRACE" } as const;
+for (const [id, pkg] of [["java/httpclient4.execute", "org.apache.http.client.methods"], ["java/httpclient5.execute", "org.apache.hc.client5.http.classic.methods"]] as const) {
+  row({ id, receiver: "^(HttpClient|CloseableHttpClient|DefaultHttpClient|client|httpClient|httpclient|http)$", method: "execute", requiresImport: pkg, verb: { built: { arg: 0, types: APACHE_TYPES } }, url: { built: { arg: 0, keys: ["$0"] } } });
+}
+
 /** The Java sink rows, SDK runtimes before the libraries they wrap: the first row that binds wins. */
 export const JAVA_SINKS: readonly SinkRow[] = [...rows.filter((entry) => entry.generator !== undefined), ...rows.filter((entry) => entry.generator === undefined)];

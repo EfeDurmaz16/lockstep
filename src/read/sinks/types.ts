@@ -24,7 +24,17 @@ export type ValueSource =
    * the function the code assigned to `override` returns (`req.get_method = lambda: "DELETE"`); else
    * `withData` when the `data` argument is given and not None, `withoutData` when it is not.
    */
-  | { ctorVerb: { arg: number; keyword: string; override?: string; data?: { arg: number; keyword: string }; withData: string; withoutData: string } };
+  | { ctorVerb: { arg: number; keyword: string; override?: string; data?: { arg: number; keyword: string }; withData: string; withoutData: string } }
+  /**
+   * A request object a library builds step by step (OkHttp `new Request.Builder().url(u).method("GET", b)`,
+   * java.net.http `HttpRequest.newBuilder().uri(u).GET()`) or whose class names the verb (Apache `new
+   * HttpGet(url)`), read from argument `arg` (absent: the call's receiver). The evaluator records each
+   * builder call on a library object as an entry named after the method (its first argument; `name$1` the
+   * second), the constructor's arguments as $0, $1 and the class as $type. `keys`: the entries that hold the
+   * value, the one set last wins. `calls`: builder methods that set the verb by their own name ({ get: "GET" }),
+   * when called after the last `keys` entry. `types`: the verb by the class's last name ({ HttpGet: "GET" }).
+   */
+  | { built: { arg?: number; keys?: readonly string[]; calls?: Readonly<Record<string, string>>; types?: Readonly<Record<string, string>> } };
 
 export interface SinkRow {
   /** "ts/axios.request", "go/net-http.NewRequest", "ts/stainless.client" */

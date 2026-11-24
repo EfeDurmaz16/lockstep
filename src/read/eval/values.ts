@@ -850,6 +850,10 @@ const MODULE_BUILTINS = new Map<string, Builtin>([
   // ASP.NET QueryHelpers.AddQueryString(uri, query): the URI with a query string appended; the path is the URI.
   ["QueryHelpers.AddQueryString", "identity"],
   ["URLEncoder.encode", "identity"],
+  // Java: OkHttp HttpUrl.parse(s) and HttpUrl.get(s) are the URL s; java.net URI.create(s) is s.
+  ["HttpUrl.parse", "identity"],
+  ["HttpUrl.get", "identity"],
+  ["URI.create", "identity"],
   ["CGI.escape", "identity"],
   // Ruby: URI.parse(s) and URI(s) are the URI s; URI.join(base, path) resolves path against base.
   ["URI.parse", "identity"],
@@ -936,7 +940,22 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["concat", "concat-method"],
   // Go: u.String() on a URL value is its text.
   ["String", "receiver"],
+  // OkHttp HttpUrl: url.newBuilder().addPathSegments("v1/calls").addPathSegment(id).build() on a URL value
+  // is that URL with the segments joined by "/". Only on a string value (STRING_ONLY_METHODS).
+  ["newBuilder", "receiver"],
+  ["build", "receiver"],
+  ["addPathSegment", "path-join"],
+  ["addPathSegments", "path-join"],
+  ["addEncodedPathSegment", "path-join"],
+  ["addEncodedPathSegments", "path-join"],
+  // A query parameter added to a URL value is not part of its path template.
+  ["addQueryParameter", "receiver"],
+  ["addEncodedQueryParameter", "receiver"],
+  ["setQueryParameter", "receiver"],
 ]);
+
+/** Method builtins that apply to a string receiver only: on anything else they are a library's own method. */
+const STRING_ONLY_METHODS = new Set(["newBuilder", "build", "addPathSegment", "addPathSegments", "addEncodedPathSegment", "addEncodedPathSegments", "addQueryParameter", "addEncodedQueryParameter", "setQueryParameter"]);
 
 /** Methods whose receiver must be a value in scope (a local, a parameter, a field), never a module name. */
 const VALUE_METHOD_BUILTINS = new Map<string, "url-join">([
@@ -1326,6 +1345,7 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
   if (!method) return undefined;
   const receiver = evaluate(callee.obj, env);
   if (receiver.t !== "str" && receiver.t !== "param" && receiver.t !== "arr") return undefined;
+  if (STRING_ONLY_METHODS.has(callee.name) && (receiver.t !== "str" || !headIsValue(callee.obj, env))) return undefined;
   const args = argValues(call, env);
   switch (method) {
     case "receiver":
@@ -1704,6 +1724,50 @@ function libraryConstructed(call: CallExpr, env: EvalEnv): Value | undefined {
   return { t: "obj", entries, open: true };
 }
 
+/** Static factories that start a library builder: java.net.http HttpRequest.newBuilder(uri), X.builder(). */
+const BUILDER_FACTORIES = new Set(["newBuilder", "builder"]);
+
+/**
+ * `HttpRequest.newBuilder(uri)` where the file imports HttpRequest from a library: a library object with the
+ * factory's arguments as $0, $1, like `new T(...)`, so the builder calls after it are recorded (builderStep).
+ */
+function libraryFactory(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || call.callee.k !== "field" || call.callee.obj.k !== "var" || !BUILDER_FACTORIES.has(call.callee.name)) return undefined;
+  const head = call.callee.obj.name;
+  if (env.bindings.has(head) || !/^[A-Z]/.test(head)) return undefined;
+  const index = programIndex(env.facts);
+  const imp = index.importOf(env.fn.file, head);
+  if (!imp || index.isPackageImport(imp)) return undefined;
+  const entries = record<Value>();
+  entries.$type = strValue(litStr(head));
+  argValues(call, env).forEach((value, at) => {
+    entries[`$${at}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
+/**
+ * A method called on a library object (a value with $type that no rule of the package binds): the object with
+ * the call recorded as an entry named after the method, its first argument the value (`name$1` the second, an
+ * empty string when there is none). Entries are copied in call order, the new one last, so a sink row's `built`
+ * source can tell which was set last. `.build()` and `.headers(h)` add an entry and change nothing a row reads.
+ */
+function builderStep(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || call.callee.k !== "field") return undefined;
+  const receiver = evaluate(call.callee.obj, env);
+  if (receiver.t !== "obj" || own(receiver.entries, "$type") === undefined) return undefined;
+  const name = call.callee.name;
+  const values = argValues(call, env);
+  const replaced = (key: string): boolean => key === name || key.startsWith(`${name}$`);
+  const entries = record<Value>();
+  for (const [key, value] of Object.entries(receiver.entries)) if (!replaced(key)) entries[key] = value;
+  entries[name] = values[0] ?? strValue(litStr(""));
+  values.slice(1).forEach((value, at) => {
+    entries[`${name}$${at + 1}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
 function evalCall(expr: CallExpr, env: EvalEnv): Value {
   const helper = runtimeHelper(expr, env);
   if (helper) return helper;
@@ -1735,8 +1799,10 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
   }
   const folded = builtin(expr, env);
   if (folded) return folded;
-  const libraryObject = libraryConstructed(expr, env);
+  const libraryObject = libraryConstructed(expr, env) ?? libraryFactory(expr, env);
   if (libraryObject) return libraryObject;
+  const step = builderStep(expr, env);
+  if (step) return step;
   // An options helper this package does not define, handed a lambda that returns an object literal
   // (openai resolveResourceRequestOptions(options, (o) => ({ method: 'post' }))): the call's value is that
   // object merged with the object arguments, open because the helper may add more.

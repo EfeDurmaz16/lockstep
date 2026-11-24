@@ -731,6 +731,12 @@ class Engine {
       if ("receiverCtor" in source) return own(target.entries, `$${source.receiverCtor}`) ?? (source.keyword === undefined ? undefined : own(target.entries, source.keyword)) ?? absent();
       return ctorVerbOf(source.ctorVerb, target, env);
     }
+    if ("built" in source) {
+      const spec = source.built;
+      const target = spec.arg !== undefined ? argOf(call, spec.arg, env) : call.k === "call" && call.callee.k === "field" ? evaluate(call.callee.obj, env) : absent();
+      if (target.t !== "obj") return { t: "unknown", why: "request built elsewhere" };
+      return builtValue(spec, target.entries);
+    }
     if ("arg" in source) {
       // The same argument by position or by keyword, then the row's default.
       let value = argOf(call, source.arg, env);
@@ -1165,6 +1171,37 @@ class Engine {
     this.current = -1;
     return this.summaries;
   }
+}
+
+/**
+ * The value a `built` source names in a library request object (sinks/types.ts): the verb its class names,
+ * else the entry of `keys` or the verb of a `calls` method, whichever the builder set last.
+ */
+function builtValue(spec: Extract<ValueSource, { built: unknown }>["built"], entries: Readonly<Record<string, Value>>): Value {
+  if (spec.types) {
+    const type = own(entries, "$type");
+    const text = type?.t === "str" && type.v.alts.length === 1 && type.v.alts[0]!.length === 1 && "lit" in type.v.alts[0]![0]! ? type.v.alts[0]![0]!.lit : undefined;
+    const verb = text === undefined ? undefined : own(spec.types, text.split(".").pop() ?? text);
+    if (verb !== undefined) return { t: "str", v: litStr(verb, "constant") };
+  }
+  const order = Object.keys(entries);
+  let at = -1;
+  let found: Value | undefined;
+  for (const key of spec.keys ?? []) {
+    const index = order.indexOf(key);
+    if (index > at) {
+      at = index;
+      found = entries[key];
+    }
+  }
+  for (const [name, verb] of Object.entries(spec.calls ?? {})) {
+    const index = order.indexOf(name);
+    if (index > at) {
+      at = index;
+      found = { t: "str", v: litStr(verb, "constant") };
+    }
+  }
+  return found ?? absent();
 }
 
 /** The verb of a library request object, by the rule its sink row states (ValueSource ctorVerb). */
