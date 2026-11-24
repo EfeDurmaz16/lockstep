@@ -12,24 +12,24 @@
       "applicable": 49,
       "pass": 13,
       "partial": 17,
-      "fail": 15,
-      "unknown": 4,
+      "fail": 16,
+      "unknown": 3,
       "belowPass": 36,
       "unruled": 0,
       "stale": 0,
       "open": 0,
-      "instrumentGaps": 4,
-      "instrumentGapShare": 0.0816,
+      "instrumentGaps": 3,
+      "instrumentGapShare": 0.0612,
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -54,13 +54,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -85,13 +85,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -116,13 +116,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -147,13 +147,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -178,13 +178,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -209,13 +209,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     },
@@ -240,13 +240,13 @@
       "control": "pass",
       "reasons": [],
       "measured": {
-        "commit": "8b26bec7d0ce1e863139e3da8c86e37a0b5026b0",
+        "commit": "5f03c535c9ecb8bc9f9e1c85269beda243424615",
         "dirty": false,
-        "at": "2026-11-23T03:02:53.107Z",
+        "at": "2026-11-24T21:18:46.956Z",
         "tier": "merge",
-        "criteria": "a29ed952d74d725f97ef7ced36ba2af47d7a396763b2008eda6a0ac4c8e48dcc",
+        "criteria": "9cdbe5054114469fb893ff5e31f7f8f1206ce2fe4e5acfb1f3d43bdff7aef13d",
         "rubrics": "332d179c6fae411bba4da0943094f5a5fe21c811b13086e2dd522989d9407b2c",
-        "settlements": "69a95344f47ce0496980d44b87eccbacc08dc12409f84991a199f8936cfbf0cd",
+        "settlements": "b13e77d2b5a6c0df1fd7db54871e78bc5185cb1278d46bd92e6f277c09e2689f",
         "exemplarsLock": "d11d7203224b7d43032ec803dcc20a154d55ca37f0b210a00e856ee3a8ec29a1"
       }
     }
