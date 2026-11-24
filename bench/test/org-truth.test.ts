@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 // The PR 2 org scorers (bench/truth/tools/org.ts) on small hand-made label files and reports. Each
 // scorer is shown right on a clean case, and a planted fault lowers its score: a missed source
 // (G2-01), a wrong provenance (G2-02), a wrong default version (G2-04), a false fact (G2-05, G2-06)
@@ -28,6 +29,7 @@ import {
   scoreDiscovery,
   scoreFactPrecision,
   scoreInstall,
+  smokeStale,
   scoreKnownDrift,
   scoreProbe,
   scoreRegistry,
@@ -410,14 +412,59 @@ describe("canaries, speed, crashes and install", () => {
 
   it("install needs both the tarball and the image to print the version the tag names", () => {
     const dir = scratch("org-truth-smoke-");
+    const repo = smokeRepo(dir);
     const path = join(dir, "smoke.json");
-    expect(() => scoreInstall(undefined)).toThrow(CannotScore);
-    writeFileSync(path, JSON.stringify({ schema: "lockstep.release-smoke/v1", tag: "v0.3.0-rc.0", expected: "0.3.0-rc.0", tarball: { exit: 0, version: "0.3.0-rc.0" }, image: { exit: 0, version: "0.3.0-rc.0" } }));
-    expect(scoreInstall(path).value).toBe(2);
-    writeFileSync(path, JSON.stringify({ schema: "lockstep.release-smoke/v1", tag: "v0.3.0-rc.0", expected: "0.3.0-rc.0", tarball: { exit: 0, version: "0.3.0-rc.0" }, image: { exit: 125, version: null } }));
-    expect(scoreInstall(path).value).toBe(1);
+    expect(() => scoreInstall(undefined, repo.root)).toThrow(CannotScore);
+    writeFileSync(path, JSON.stringify({ schema: "lockstep.release-smoke/v1", tag: "v0.3.0-rc.0", commit: repo.head, expected: "0.3.0-rc.0", tarball: { exit: 0, version: "0.3.0-rc.0" }, image: { exit: 0, version: "0.3.0-rc.0" } }));
+    expect(scoreInstall(path, repo.root).value).toBe(2);
+    writeFileSync(path, JSON.stringify({ schema: "lockstep.release-smoke/v1", tag: "v0.3.0-rc.0", commit: repo.head, expected: "0.3.0-rc.0", tarball: { exit: 0, version: "0.3.0-rc.0" }, image: { exit: 125, version: null } }));
+    expect(scoreInstall(path, repo.root).value).toBe(1);
   });
+
+  // Review of 2026-11-25: G2-13 was met from a record in /tmp written before the last commits, with no commit in it.
+  it("install refuses a record that names no commit, or a commit whose release files changed since", () => {
+    const dir = scratch("org-truth-smoke-stale-");
+    const repo = smokeRepo(dir);
+    const path = join(dir, "smoke.json");
+    const record = (commit: unknown) => JSON.stringify({ schema: "lockstep.release-smoke/v1", tag: "v0.3.0", ...(commit !== undefined ? { commit } : {}), expected: "0.3.0", tarball: { exit: 0, version: "0.3.0" }, image: { exit: 0, version: "0.3.0" } });
+    writeFileSync(path, record(undefined));
+    expect(() => scoreInstall(path, repo.root)).toThrow(/names no source commit/);
+    writeFileSync(path, record("0".repeat(40)));
+    expect(() => scoreInstall(path, repo.root)).toThrow(/is not in/);
+    const first = repo.head;
+    repo.commit({ "src/x.ts": "export {};\n" });
+    writeFileSync(path, record(first));
+    expect(scoreInstall(path, repo.root).value).toBe(2);
+    repo.commit({ "release/smoke.sh": "#!/bin/sh\necho changed\n" });
+    expect(() => scoreInstall(path, repo.root)).toThrow(/changed between/);
+    expect(smokeStale(repo.head, repo.root)).toBeUndefined();
+  });
+
 });
+
+/** A git repository with release/ and package.json, for the smoke record's commit check. */
+function smokeRepo(dir: string): { root: string; head: string; commit(files: Record<string, string>): void } {
+  const root = join(dir, "repo");
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.test", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.test", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+  const git = (...args: string[]): string => execFileSync("git", ["-C", root, ...args], { env, encoding: "utf8" }).trim();
+  mkdirSync(root, { recursive: true });
+  git("init", "-q", "-b", "main");
+  const out = {
+    root,
+    head: "",
+    commit(files: Record<string, string>): void {
+      for (const [path, text] of Object.entries(files)) {
+        mkdirSync(join(root, path, ".."), { recursive: true });
+        writeFileSync(join(root, path), text);
+      }
+      git("add", "-A");
+      git("commit", "-q", "-m", "x");
+      out.head = git("rev-parse", "HEAD");
+    },
+  };
+  out.commit({ "package.json": "{}\n", "release/smoke.sh": "#!/bin/sh\n" });
+  return out;
+}
 
 describe("replays and the fact sample", () => {
   it("a replay drops the recording's own flags and keeps --also", () => {

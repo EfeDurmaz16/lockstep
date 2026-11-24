@@ -5,6 +5,7 @@
 // (bench/data/corpus/org-store) through the CLI under test. Measuring code imports from src only
 // the kernel, so the parts of the org report that are read here are restated as local types and
 // read defensively: a field the report does not carry counts as not there, never as right.
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -986,11 +987,30 @@ export function scoreCrashes(index: OrgStoreIndex, replays: readonly OrgReplay[]
 }
 
 /** G2-13: the tarball and the image each print the tag-derived version in a clean container (release/smoke.sh --json). */
-export function scoreInstall(smokeFile: string | undefined): OrgMeasure {
+/** Paths whose change since the smoke run changes what the smoke run measured: the install lines, the packing, the version. */
+export const SMOKE_INPUTS = ["release", "package.json", "docs/install.md", "bin"] as const;
+
+/**
+ * Why a smoke record does not describe the build at `repoRoot`'s HEAD, or undefined when it does: its commit is
+ * HEAD, or an ancestor of HEAD with no change to SMOKE_INPUTS since (review of 2026-11-25: a record of an earlier
+ * build, in /tmp, met G2-13).
+ */
+export function smokeStale(commit: unknown, repoRoot: string): string | undefined {
+  if (typeof commit !== "string" || !/^[0-9a-f]{40}$/.test(commit)) return "the record names no source commit (release/smoke.sh --commit, or run it from a checkout)";
+  const git = (args: string[]): number | null => spawnSync("git", ["-C", repoRoot, ...args], { stdio: "ignore" }).status;
+  if (git(["cat-file", "-e", `${commit}^{commit}`]) !== 0) return `commit ${commit} is not in ${repoRoot}`;
+  if (git(["merge-base", "--is-ancestor", commit, "HEAD"]) !== 0) return `commit ${commit} is not an ancestor of HEAD`;
+  if (git(["diff", "--quiet", commit, "HEAD", "--", ...SMOKE_INPUTS]) !== 0) return `${SMOKE_INPUTS.join(", ")} changed between ${commit.slice(0, 12)} and HEAD`;
+  return undefined;
+}
+
+export function scoreInstall(smokeFile: string | undefined, repoRoot: string): OrgMeasure {
   if (!smokeFile) throw new CannotScore("no --smoke <file> (release/smoke.sh --json writes it)");
   if (!existsSync(smokeFile)) throw new CannotScore(`${smokeFile} is not on disk`);
-  const doc = JSON.parse(readFileSync(smokeFile, "utf8")) as { schema?: string; tag?: string; expected?: string; tarball?: { exit?: number; version?: string | null }; image?: { exit?: number; version?: string | null } };
+  const doc = JSON.parse(readFileSync(smokeFile, "utf8")) as { schema?: string; tag?: string; commit?: unknown; expected?: string; tarball?: { exit?: number; version?: string | null }; image?: { exit?: number; version?: string | null } };
   if (doc.schema !== "lockstep.release-smoke/v1") throw new CannotScore(`${smokeFile}: not a lockstep.release-smoke/v1 record`);
+  const stale = smokeStale(doc.commit, repoRoot);
+  if (stale) throw new CannotScore(`${smokeFile} does not describe this build: ${stale}`);
   const fromTag = typeof doc.expected === "string" && doc.tag === `v${doc.expected}`;
   const lines = (["tarball", "image"] as const).map((part) => {
     const row = doc[part];
@@ -998,7 +1018,7 @@ export function scoreInstall(smokeFile: string | undefined): OrgMeasure {
     return { key: part, successes: ok ? 1 : 0, n: 1, detail: `exit ${row?.exit ?? "?"}, printed ${row?.version ?? "nothing"}, expected ${doc.expected ?? "?"} from tag ${doc.tag ?? "?"}` };
   });
   const passed = lines.reduce((sum, line) => sum + (line.successes ?? 0), 0);
-  return { value: passed, successes: passed, n: 2, unit: "count", lines, notes: [`read ${smokeFile}`] };
+  return { value: passed, successes: passed, n: 2, unit: "count", lines, notes: [`read ${smokeFile}, packed from ${String(doc.commit).slice(0, 12)}`] };
 }
 
 // ---- the fact sample for hand checking (G2-05 input) ---------------------------------------------

@@ -187,7 +187,7 @@ export const SCORERS: Record<string, Scorer> = {
   "speed-facts": async (ctx) => scoreSpeed(ctx.inputs.dataDir, "facts", ctx.indexOrUndefined()),
   "speed-artifacts": async (ctx) => scoreSpeed(ctx.inputs.dataDir, "artifacts", ctx.indexOrUndefined()),
   crashes: async (ctx) => scoreCrashes(ctx.index(), await ctx.replays()),
-  install: async (ctx) => scoreInstall(ctx.inputs.smoke),
+  install: async (ctx) => scoreInstall(ctx.inputs.smoke, ctx.inputs.repoRoot),
 };
 
 export function compare(op: GateOp, measured: number, value: number): boolean {
