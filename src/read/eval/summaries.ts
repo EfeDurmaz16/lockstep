@@ -1368,8 +1368,16 @@ function originAsUrl(text: string): string {
   return text.replace(/^\{[^}]*\}\/\//, "https://");
 }
 
+/**
+ * A relative reference's "./" segments name the same path (RFC 3986 5.2.4): swagger-codegen and openapi-generator
+ * C# write `localVarPath = "./account"`, which RestSharp resolves against the base URL as /account.
+ */
+function withoutDotSegments(text: string): string {
+  return text.replace(/^\.\//, "/").replace(/\/(?:\.\/)+/g, "/");
+}
+
 function templateOf(alt: readonly Part[]): Template | undefined {
-  const cleaned = cleanPath(unifyHoles(originAsUrl(renderAlt(alt))));
+  const cleaned = cleanPath(unifyHoles(withoutDotSegments(originAsUrl(renderAlt(alt)))));
   if (!cleaned) return undefined;
   const holeParts = alt.filter((part): part is { hole: string; param?: ParamRef } => "hole" in part);
   const used = new Set<number>();

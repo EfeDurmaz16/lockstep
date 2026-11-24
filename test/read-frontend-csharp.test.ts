@@ -96,15 +96,15 @@ describe("C# fixtures from public SDKs", () => {
 
   it("brevo-csharp: new RestRequest(path, method) sent by RestClient.Execute, with Method.GET from RestSharp", async () => {
     const facts = await readSnippet("csharp", fixtureFiles(join(FIXTURES, "brevo")));
-    // swagger-codegen writes "./account"; dropping the dot segment is the kernel's (cleanPath, src/match/route.ts).
-    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate.replace(/^\/\.\//, "/")}`)).toEqual(["GET /account"]);
+    // swagger-codegen writes "./account": a dot segment of a relative reference, the same path as /account.
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /account"]);
     expect(lastRule(facts[0]!)).toBe("csharp/RestSharp.Execute");
     expect(facts[0]!.impl).toBe("AccountApi.GetAccountWithHttpInfo");
   });
 
   it("brevo-csharp: with the swagger-codegen marker, the runtime row reads ApiClient.CallApi(path, Method)", async () => {
     const facts = await readSnippet("csharp", { ...fixtureFiles(join(FIXTURES, "brevo")), ".swagger-codegen/VERSION": "2.4.9\n" });
-    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate.replace(/^\/\.\//, "/")}`)).toEqual(["GET /account"]);
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /account"]);
     expect(lastRule(facts[0]!)).toBe("csharp/openapi-generator.ApiClient.CallApi");
   });
 
