@@ -430,12 +430,26 @@ export function guardsOf(node: Node | null | undefined, cx: LowerCx, parts: (nod
  * earlier arm whose condition was one comparison (an `else` arm has only those). `conditions` holds one
  * entry per arm, null for a closing else.
  */
-export function armGuards(conditions: ReadonlyArray<Node | null>, cx: LowerCx, parts: (node: Node) => GuardParts): CallGuard[][] {
+export function armGuards(
+  conditions: ReadonlyArray<Node | null>,
+  cx: LowerCx,
+  parts: (node: Node) => GuardParts,
+  options: {
+    /** The guards of one condition, when the language reads more than guardsOf (PHP `!$x`). */
+    guards?: (condition: Node) => CallGuard[] | undefined;
+    /**
+     * True when a condition's guards are the whole condition, so negating them for later arms is sound:
+     * `if ($data && $verb == "GET")` guards its arm by the verb, but its else arm runs for a GET without data.
+     * Default: always.
+     */
+    whole?: (condition: Node) => boolean;
+  } = {},
+): CallGuard[][] {
   const earlier: CallGuard[] = [];
   return conditions.map((condition) => {
-    const own = condition ? guardsOf(condition, cx, parts) : undefined;
+    const own = condition ? (options.guards ? options.guards(condition) : guardsOf(condition, cx, parts)) : undefined;
     const arm = [...earlier, ...(own ?? [])];
-    if (own && own.length === 1) earlier.push({ ...own[0]!, ...(own[0]!.negate ? { negate: undefined } : { negate: true }) });
+    if (condition && own && own.length === 1 && (options.whole?.(condition) ?? true)) earlier.push({ ...own[0]!, ...(own[0]!.negate ? { negate: undefined } : { negate: true }) });
     return arm.map((guard) => (guard.negate ? guard : { test: guard.test, eq: guard.eq }));
   });
 }

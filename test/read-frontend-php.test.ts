@@ -327,6 +327,18 @@ describe("PHP lowering", () => {
     expect(plain(join?.value)).toEqual(plain({ k: "loopJoin", seed: local("p"), each: local("s"), over: { k: "param", index: 1, name: "segs" }, sep: "/" }));
   });
 
+  it("an else arm is not guarded by the negation of a condition its guards are only part of", async () => {
+    // `$data && $verb == 'GET'` is false for a GET without data too, so the else arm takes no `$verb != 'GET'`.
+    const facts = await lowerSnippet({
+      "a.php": ["<?php", "function f($verb, $data) {", "  if ($data && $verb == 'GET') { $x = 1; } else { $x = 2; }", "  if ($verb == 'GET') { $y = 1; } else { $y = 2; }", "}"].join("\n"),
+    });
+    const f = fn(facts, "#f");
+    const guards = (target: string) => f.assigns.filter((entry) => entry.target === target).map((entry) => entry.guard ?? []);
+    const verb = { k: "param", index: 0, name: "verb" };
+    expect(plain(guards("x"))).toEqual([[{ test: verb, eq: ["GET"] }], []]);
+    expect(plain(guards("y"))).toEqual([[{ test: verb, eq: ["GET"] }], [{ test: verb, eq: ["GET"], negate: true }]]);
+  });
+
   it("closures, arrow functions, the string forms and PHP 8 attributes", async () => {
     const facts = await lowerSnippet({
       "a.php": [

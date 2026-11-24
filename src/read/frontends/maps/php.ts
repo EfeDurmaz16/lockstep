@@ -37,6 +37,7 @@ import type { Arg, CallGuard, Expr, FnIR, ParamIR } from "../../facts.js";
 import type { ExprRule, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
 import {
   annotationOf,
+  armGuards,
   guardsOf,
   joinConcat,
   lastSegment,
@@ -472,20 +473,6 @@ function conditionGuards(condition: Node, cx: LowerCx): CallGuard[] | undefined 
   return own.length > 0 ? own : undefined;
 }
 
-/**
- * kit.ts armGuards, except that an earlier arm's condition is negated for the later arms only when its guard
- * is the whole condition: `if ($data && $verb == "GET")` guards its own arm by $verb == "GET", but its else
- * arm runs for a GET without data too. (Change request: a `whole` predicate on kit.ts armGuards.)
- */
-function phpArmGuards(conditions: ReadonlyArray<Node | null>, cx: LowerCx): CallGuard[][] {
-  const earlier: CallGuard[] = [];
-  return conditions.map((condition) => {
-    const own = condition ? conditionGuards(condition, cx) : undefined;
-    const arm = [...earlier, ...(own ?? [])];
-    if (condition && own && own.length === 1 && wholeGuard(condition)) earlier.push({ ...own[0]!, ...(own[0]!.negate ? { negate: undefined } : { negate: true }) });
-    return arm.map((guard) => (guard.negate ? guard : { test: guard.test, eq: guard.eq }));
-  });
-}
 
 /**
  * A PHP condition split for kit.ts guardsOf: `$m == 'GET'`, `$m !== "POST"`, `$m == 'A' || $m == 'B'`,
@@ -524,7 +511,7 @@ const ifStatement: StmtRule = (node, cx) => {
   const alternatives = node.childrenForFieldName("alternative");
   const conditions: Array<Node | null> = [node.childForFieldName("condition")];
   for (const alternative of alternatives) conditions.push(alternative.type === "else_if_clause" ? alternative.childForFieldName("condition") : null);
-  const guards = phpArmGuards(conditions, cx);
+  const guards = armGuards(conditions, cx, phpGuardParts, { guards: (condition) => conditionGuards(condition, cx), whole: wholeGuard });
   cx.expr(node.childForFieldName("condition"));
   cx.visit(node.childForFieldName("body"), { arm: { branch, arm: 0 }, guards: guards[0] ?? [] });
   alternatives.forEach((alternative, index) => {
