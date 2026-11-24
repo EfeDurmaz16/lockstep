@@ -559,10 +559,10 @@
     {
       "row": "cli/CFG-1",
       "exemplar": "gh",
-      "status": "unknown",
-      "ruling": "instrument-gap",
-      "why": "Not measured: v2 drives precedence only through a base URL variable and gh has none (bench reaches it through HTTP_PROXY). The chain can be driven on other settings gh documents in help environment (GH_PAGER against gh config set pager, GH_PROMPT_DISABLED against prompt, GH_EDITOR against editor, GH_REPO against the git remote), and gh probably fails the row there (no flag layer for these settings). Bench does not drive those yet.",
-      "note": "the CLI names no base URL variable of its own that bench can point at the recording server (bench reaches it through HTTP_PROXY), so the precedence chain cannot be driven"
+      "status": "fail",
+      "ruling": "exemplar-fails",
+      "why": "Measured with gh 2.105.0 (bench, criterion v3) on the pager, the setting gh documents in help environment with a config key. GH_PAGER beats the user config's pager (internal/ghcmd/cmd.go:401-409: GH_PAGER, then config pager, then PAGER), so the env and user-config layers hold. The rest of the rule fails: there is no flag layer (no --pager, and no flag for any other setting the chain covers), no project-file layer, GH_DEBUG does not name the winning source, and an explicit invalid GH_PAGER falls back: StartPager's error is printed and the command runs on (pkg/cmd/cache/list/list.go:114-117, pkg/iostreams/iostreams.go:217-244), exit 0 with the request sent.",
+      "note": "driven on the pager (GH_PAGER), the CLI having no base URL variable of its own: no flag layer: --pager is not an option; an invalid GH_PAGER falls back: the command still runs (exit 0, 1 requests) instead of failing; --debug does not name the winning source; no project-file layer"
     },
     {
       "row": "cli/DOC-1",
