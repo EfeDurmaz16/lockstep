@@ -4,6 +4,12 @@
 import type { LanguageId } from "../../lang.js";
 import type { GeneratorId } from "../inputs.js";
 
+/**
+ * Library methods named after the verb they send (axios.get, Faraday conn.get, OkHttp builder .post(body)):
+ * the method name to the verb. Rows that also read `options` add it.
+ */
+export const VERB_NAMES = { get: "GET", head: "HEAD", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE" } as const;
+
 export type ValueSource =
   /**
    * A positional index or keyword name. Where an argument may arrive either way (Python), `keyword` names the

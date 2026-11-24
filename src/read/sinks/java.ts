@@ -8,7 +8,7 @@
 // and request objects whose verb is their class (Apache new HttpGet(url) sent through
 // client.execute) need ValueSources the evaluator does not have yet; they are change requests of the
 // Java stage, not rows.
-import type { SinkRow } from "./types.js";
+import { VERB_NAMES, type SinkRow } from "./types.js";
 
 const rows: SinkRow[] = [];
 
@@ -88,7 +88,6 @@ row({
 });
 
 // Request objects built step by step or named by their class (ValueSource `built`, sinks/types.ts).
-const VERB_CALLS = { get: "GET", head: "HEAD", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE" } as const;
 
 // OkHttp 3 and 4: client.newCall(request) with request = new Request.Builder().url(u).method("GET", body)
 // or .get(), .post(body), .put(body), .patch(body), .delete(), .head() (okhttp3.Request.Builder). Fern Java
@@ -98,7 +97,7 @@ row({
   receiver: "^(OkHttpClient|client|httpClient|okHttpClient|okhttpClient|http)$",
   method: "newCall",
   requiresImport: "okhttp3",
-  verb: { built: { arg: 0, keys: ["method"], calls: VERB_CALLS } },
+  verb: { built: { arg: 0, keys: ["method"], calls: VERB_NAMES } },
   url: { built: { arg: 0, keys: ["url"] } },
 });
 
