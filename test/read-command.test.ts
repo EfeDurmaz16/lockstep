@@ -153,6 +153,15 @@ describe("lockstep read, TEMPORARY build levers", () => {
     expect(doc.model.unread.map((site) => `${site.callee} ${site.reason}`)).toEqual(["self.client.send unresolved-callee"]);
   });
 
+  it("--lang cs with --syntax-frontend csharp reads and judges a C# source", async () => {
+    const CS = sdk({ "Client.cs": "using System.Net.Http;\nnamespace Acme {\n  public class Client {\n    private readonly HttpClient _http;\n    public Task<HttpResponseMessage> A(string id) => _http.GetAsync(\"/v1/a/\" + id);\n  }\n}\n" });
+    const result = await runRead(args(CS, { languages: ["cs"], syntaxFrontends: ["csharp"] }));
+    const doc = JSON.parse(result.stdout) as { model: { languages: string[]; requests: Array<{ shape: string }>; abstain?: unknown } };
+    expect(doc.model.languages).toEqual(["csharp"]);
+    expect(doc.model.requests.map((request) => request.shape)).toEqual(["GET /v1/a/{}"]);
+    expect(doc.model.abstain).toBeUndefined();
+  });
+
   it("--legacy off turns the old extractors off for a language that has a syntax frontend; dual keeps both", async () => {
     expect(await producers(GO, {})).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));
     expect(await producers(GO, { legacy: "dual" })).toEqual(expect.arrayContaining(["evaluator", "legacy-extractor"]));

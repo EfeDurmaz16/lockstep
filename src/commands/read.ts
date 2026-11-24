@@ -12,7 +12,6 @@ import { claimToFinding, notJudgedFinding, sourceLines } from "../read/claims/fi
 import { judgedBasis } from "../read/judge.js";
 import type { ReadResult } from "../read/index.js";
 import type { AnswerKey } from "../read/inputs.js";
-import type { IsolatedReadOptions } from "../read/isolate.js";
 import { hasNameGuess, isJudged, type SdkModel } from "../read/model.js";
 import { referenceFromDocs, referenceFromSpec, type ReferenceModel } from "../read/reference.js";
 import { loadSpecView } from "../read/spec-view.js";
@@ -128,30 +127,6 @@ export function formatReadText(output: ReadOutput): string {
   return `${lines.join("\n")}\n`;
 }
 
-/**
- * TEMPORARY (removed with ReadOptions.syntaxFrontends): routes/command.ts readSource passes a fixed set of
- * read options, so a read with --syntax-frontend or --legacy resolves the source and reads it here, the way
- * readSource does, with every option handed to the reader.
- */
-async function readWithLevers<T>(
-  source: string,
-  options: IsolatedReadOptions & { fetch?: FetchLike; runtime?: RuntimeContext },
-  inspect: (root: string, read: { read: ReadResult; answerKeys: AnswerKey[] }) => T,
-): Promise<{ read: ReadResult; inspected?: T }> {
-  const { fetch, runtime, ...readOptions } = options;
-  const [{ resolveSource }, { readSdkIsolated }, { answerKeysOf, generatorOf }] = await Promise.all([import("../routes/source.js"), import("../read/isolate.js"), import("../read/inputs.js")]);
-  const resolved = await resolveSource(source, { ...(fetch ? { fetch } : {}), ...(runtime ? { runtime } : {}) });
-  try {
-    const read = await readSdkIsolated(resolved.root, readOptions);
-    read.model.source = source;
-    if (resolved.package) read.model.package = resolved.package;
-    const answerKeys = read.model.answerKey ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
-    return { read, inspected: inspect(resolved.root, { read, answerKeys }) };
-  } finally {
-    resolved.cleanup();
-  }
-}
-
 /** Parse, read, claim. Never throws for a source that cannot be resolved or read: that is exit 2. */
 export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
   if (args.specs.length && args.docs) return usageError("--spec and --docs are two references; give one of them");
@@ -197,7 +172,7 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
       const claims = claimsFor(sourceRead.read, reference, { answerKeys: sourceRead.answerKeys });
       return { claims, findings: findingsOf(claims, sourceRead.read.model, reference, root) };
     };
-    const result = Object.keys(levers).length ? await readWithLevers(args.source, { ...options, ...levers }, inspect) : await readSource(args.source, options, inspect);
+    const result = await readSource(args.source, { ...options, ...levers }, inspect);
     output = { schema: "lockstep.read/v1", model: result.read.model, ...(result.inspected ?? {}) };
     for (const sibling of siblings) {
       if (!isJudged(sibling)) output.model.notes.push(`sibling ${sibling.label} is not judged (${sibling.abstain!.code}): a call on it is copied only where it read the method, else it stays unresolved`);
