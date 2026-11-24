@@ -1300,3 +1300,13 @@ Labeled held-out orgs (ably, cloudinary, greipio, huggingface, loops-so, message
 Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
 
 What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
+
+## The org facts tier lists trees through blobless partial clones (2026-11-25). This reverses design-pr2 decision 4 ("the facts tier makes no clone"), pending the founder
+
+What is built: with no GitHub token, or with the REST budget spent, or with a tree GitHub truncates, every repository's tree is listed and its files are read through a blobless partial clone (`clone --filter=blob:none --depth 1`, src/org/repo-view.ts remoteRepoView). Tags, the commit walk since a release (src/runtime/workspace.ts commitsSince) and the dead-pointer check use git in every case. `--depth artifacts` adds only full clones of SDKs for the probe's routes, and is refused without `--probe`. The help page and docs/org.md say "no full clone"; until 2026-11-23 they said "no clone", which was not true of the code.
+
+Why: 60 unauthenticated REST calls an hour do not list the trees of even one large org, and raw.githubusercontent.com answers 429 under load, so the REST and raw path alone stopped most orgs before their surfaces were read. A blobless clone lists a tree in one fetch and needs no REST call.
+
+What it costs, as measured without a token: G2-10 p95 73.3 s against a 30 s gate (17 of 17 sampled runs cloned, 38 to 59 partial clones per org); FR-11 had 4 of 10 orgs over 60 s; git must be on PATH for the facts tier.
+
+Open for the founder, nothing decided here: accept partial clones and reword design 4.8, G2-10 and decision 4 to the measured cost (and measure G2-10 with a token, as the design asked), or bring back the REST and raw path for trees and keep git for tags and commit walks only.
