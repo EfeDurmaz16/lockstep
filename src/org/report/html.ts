@@ -3,6 +3,7 @@
  * script, no remote asset, no image, no animation. The only URLs in the file are evidence links (https only).
  * Tables scroll inside their own box, so the page holds at 375 px.
  */
+import { escapeHtml } from "../../html-escape.js";
 import type { OrgFactsReport } from "./facts.js";
 import { LABELS, SECTION_TITLES } from "./wording.js";
 import { reportView, type Cell } from "./view.js";
@@ -43,10 +44,6 @@ footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--seam);font-si
 footer dl.meta{font-size:13px}
 @media (max-width:480px){main{padding:24px 16px 48px}h1{font-size:24px}dl.meta{grid-template-columns:1fr;gap:0}dl.meta dd{margin-bottom:8px}}
 `.trim();
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 
 function linked(value: Cell): string {
   return value.link ? `<a href="${escapeHtml(value.link)}" rel="noreferrer">${escapeHtml(value.text)}</a>` : escapeHtml(value.text);
