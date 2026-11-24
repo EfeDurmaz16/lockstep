@@ -1,0 +1,240 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/greipio-node",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 15 cases re-derived blind (seed skeptic-2026-11-18:greipio-node), see each case's skeptic field",
+  "labeledAt": "2026-11-18",
+  "sdk": {
+    "id": "greipio-node",
+    "org": "greipio",
+    "repo": "Greipio/node",
+    "sha": "c61be2df81da0798cbc3d088eededecf2dbc76c6",
+    "language": "ts",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://greip.io/OpenAPI.json (Greip API 2.0.0, fetched 2026-11-18, sha256 5ef5b288383abb8d21f90f016c8ca0fe6f7cad8ac1c7e1bd96b7633bb9879587)"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/greipio-node",
+  "cases": [
+    {
+      "id": "greipio-node/01",
+      "operationKey": "DELETE /account/users",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no account or data-deletion call, and has no generic request method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": false,
+        "note": "No account/users route in src/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/02",
+      "operationKey": "GET /geo/ip",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no caller-IP geolocation call; its lookup method always sends GET /lookup/ip/{ip}."
+      }
+    },
+    {
+      "id": "greipio-node/03",
+      "operationKey": "GET /geo/ip/bulk",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 232
+      },
+      "note": "BulkLookup; sent by makeHttpRquest (axios.get, src/common.ts:68)."
+    },
+    {
+      "id": "greipio-node/04",
+      "operationKey": "GET /ip",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no call that returns the caller IP."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": false,
+        "note": "The SDK sends lookup/ip/{ip} and geo/ip/bulk; no bare /ip route.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/05",
+      "operationKey": "GET /lookup/ip/{ip}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 91
+      },
+      "note": "Lookup; sent by makeHttpRquest (axios.get, src/common.ts:68)."
+    },
+    {
+      "id": "greipio-node/06",
+      "operationKey": "GET /lookup/countries/{country_code}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 320
+      },
+      "note": "Country; sent by makeHttpRquest.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 320,
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/07",
+      "operationKey": "GET /lookup/iban/{iban}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 582
+      },
+      "note": "IBANValidation; sent by makeHttpRquest.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 582,
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/08",
+      "operationKey": "GET /lookup/domains/{domain}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no domain lookup call."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": false,
+        "note": "No lookup/domains route in src/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/09",
+      "operationKey": "GET /lookup/asn/{asn}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 427
+      },
+      "note": "ASN; sent by makeHttpRquest.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 427,
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/10",
+      "operationKey": "GET /lookup/bin/{bin}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the SDK has no card BIN lookup call."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": false,
+        "note": "No lookup/bin route in src/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/11",
+      "operationKey": "POST /score/text",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 387
+      },
+      "note": "Profanity; sent by makePostRquest (axios.post, src/common.ts:102)."
+    },
+    {
+      "id": "greipio-node/12",
+      "operationKey": "GET /score/phone/{phone}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 544
+      },
+      "note": "PhoneValidation; sent by makeHttpRquest.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 544,
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/13",
+      "operationKey": "GET /score/email/{email}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 464
+      },
+      "note": "EmailValidation; sent by makeHttpRquest."
+    },
+    {
+      "id": "greipio-node/14",
+      "operationKey": "POST /score/payments",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 501
+      },
+      "note": "PaymentFraud; sent by makePostRquest (axios.post, src/common.ts:102).",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 501,
+        "agrees": true
+      }
+    },
+    {
+      "id": "greipio-node/15",
+      "operationKey": "GET /score/ip/{ip}",
+      "expect": {
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 142
+      },
+      "note": "Threats; sent by makeHttpRquest.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:greipio-node",
+        "sends": true,
+        "file": "src/index.mjs.ts",
+        "line": 142,
+        "agrees": true
+      }
+    }
+  ]
+}

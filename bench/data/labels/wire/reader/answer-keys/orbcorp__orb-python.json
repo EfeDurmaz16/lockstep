@@ -1,0 +1,710 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/orbcorp__orb-python",
+  "level": "wire",
+  "tool": "read",
+  "source": "orbcorp/orb-python@af15d76467ce867cd9af81f42dbf6b77ae4c37d3 api.md: route titles of the generated method reference, configured_endpoints 174; 174 rows, 174 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "orbcorp__orb-python",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/alerts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/alerts/{alert_configuration_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/alerts/{alert_configuration_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/{alert_configuration_id}/disable"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/{alert_configuration_id}/enable"
+    },
+    {
+      "verb": "GET",
+      "path": "/alerts/{alert_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/customer_id/{customer_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/external_customer_id/{external_customer_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/plan_id/{plan_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/alerts/subscription_id/{subscription_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/coupons"
+    },
+    {
+      "verb": "POST",
+      "path": "/coupons"
+    },
+    {
+      "verb": "GET",
+      "path": "/coupons/{coupon_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/coupons/{coupon_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/coupons/{coupon_id}/subscriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/credit_blocks/{block_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit_blocks/{block_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/credit_blocks/{block_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit_blocks/{block_id}/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit_notes"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit_notes"
+    },
+    {
+      "verb": "GET",
+      "path": "/credit_notes/{credit_note_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customers/{customer_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/customers/{customer_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/balance_transactions"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{customer_id}/balance_transactions"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/costs"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/credits"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/credits/balance"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/credits/ledger"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{customer_id}/credits/ledger_entry"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/{customer_id}/credits/top_ups"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{customer_id}/credits/top_ups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customers/{customer_id}/credits/top_ups/{top_up_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{customer_id}/portal_sessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/{customer_id}/sync_payment_methods_from_gateway"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/customers/external_customer_id/{external_customer_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}/costs"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/balance"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/ledger"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/ledger_entry"
+    },
+    {
+      "verb": "GET",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/top_ups"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/top_ups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customers/external_customer_id/{external_customer_id}/credits/top_ups/{top_up_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/external_customer_id/{external_customer_id}/portal_sessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/customers/external_customer_id/{external_customer_id}/sync_payment_methods_from_gateway"
+    },
+    {
+      "verb": "GET",
+      "path": "/dimensional_price_groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/dimensional_price_groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/dimensional_price_groups/{dimensional_price_group_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/dimensional_price_groups/{dimensional_price_group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/dimensional_price_groups/{dimensional_price_group_id}/prices"
+    },
+    {
+      "verb": "POST",
+      "path": "/dimensional_price_groups/{dimensional_price_group_id}/prices"
+    },
+    {
+      "verb": "GET",
+      "path": "/dimensional_price_groups/external_dimensional_price_group_id/{external_dimensional_price_group_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/dimensional_price_groups/external_dimensional_price_group_id/{external_dimensional_price_group_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/events/{event_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/events/{event_id}/deprecate"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/backfills"
+    },
+    {
+      "verb": "POST",
+      "path": "/events/backfills"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/backfills/{backfill_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/events/backfills/{backfill_id}/close"
+    },
+    {
+      "verb": "POST",
+      "path": "/events/backfills/{backfill_id}/revert"
+    },
+    {
+      "verb": "POST",
+      "path": "/events/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/volume"
+    },
+    {
+      "verb": "POST",
+      "path": "/ingest"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoice_line_items"
+    },
+    {
+      "verb": "GET",
+      "path": "/invoices"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/invoices/{invoice_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/invoices/{invoice_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/invoices/{invoice_id}/invoice_line_items/{line_item_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/issue"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/mark_paid"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/pay"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/regenerate_invoice_pdf"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/regenerate_receipt_pdf"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/{invoice_id}/void"
+    },
+    {
+      "verb": "GET",
+      "path": "/invoices/summary"
+    },
+    {
+      "verb": "POST",
+      "path": "/invoices/summary/{invoice_id}/issue"
+    },
+    {
+      "verb": "GET",
+      "path": "/invoices/upcoming"
+    },
+    {
+      "verb": "GET",
+      "path": "/items"
+    },
+    {
+      "verb": "POST",
+      "path": "/items"
+    },
+    {
+      "verb": "GET",
+      "path": "/items/{item_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/items/{item_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/items/{item_id}/archive"
+    },
+    {
+      "verb": "GET",
+      "path": "/license_types"
+    },
+    {
+      "verb": "POST",
+      "path": "/license_types"
+    },
+    {
+      "verb": "GET",
+      "path": "/license_types/{license_type_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses"
+    },
+    {
+      "verb": "POST",
+      "path": "/licenses"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses/{license_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/licenses/{license_id}/deactivate"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses/{license_id}/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses/external_license_id/{external_license_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses/external_licenses/{external_license_id}/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/licenses/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics"
+    },
+    {
+      "verb": "POST",
+      "path": "/metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/{metric_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/metrics/{metric_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/metrics/{metric_id}/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/metrics/{metric_id}/publish"
+    },
+    {
+      "verb": "POST",
+      "path": "/metrics/{metric_id}/unarchive"
+    },
+    {
+      "verb": "GET",
+      "path": "/migrations"
+    },
+    {
+      "verb": "POST",
+      "path": "/migrations"
+    },
+    {
+      "verb": "GET",
+      "path": "/migrations/{migration_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/migrations/{migration_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/migrations/{migration_id}/subscriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/ping"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{plan_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/plans/{plan_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/plans/{plan_id}/draft"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{plan_id}/draft"
+    },
+    {
+      "verb": "PUT",
+      "path": "/plans/{plan_id}/draft"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{plan_id}/draft/publish"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{plan_id}/migrations"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{plan_id}/migrations/{migration_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{plan_id}/migrations/{migration_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{plan_id}/set_default_version"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/{plan_id}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/{plan_id}/versions/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/external_plan_id/{external_plan_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/plans/external_plan_id/{external_plan_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/plans/external_plan_id/{external_plan_id}/draft"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/external_plan_id/{external_plan_id}/draft"
+    },
+    {
+      "verb": "PUT",
+      "path": "/plans/external_plan_id/{external_plan_id}/draft"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/external_plan_id/{external_plan_id}/draft/publish"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/external_plan_id/{external_plan_id}/set_default_version"
+    },
+    {
+      "verb": "POST",
+      "path": "/plans/external_plan_id/{external_plan_id}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/plans/external_plan_id/{external_plan_id}/versions/{version}"
+    },
+    {
+      "verb": "GET",
+      "path": "/prices"
+    },
+    {
+      "verb": "POST",
+      "path": "/prices"
+    },
+    {
+      "verb": "GET",
+      "path": "/prices/{price_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/prices/{price_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/prices/{price_id}/evaluate"
+    },
+    {
+      "verb": "POST",
+      "path": "/prices/evaluate"
+    },
+    {
+      "verb": "POST",
+      "path": "/prices/evaluate_preview_events"
+    },
+    {
+      "verb": "GET",
+      "path": "/prices/external_price_id/{external_price_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/prices/external_price_id/{external_price_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscription_changes"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscription_changes/{subscription_change_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscription_changes/{subscription_change_id}/apply"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscription_changes/{subscription_change_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/subscriptions/{subscription_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/{subscription_id}/costs"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/price_intervals"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/redeem_coupon"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/{subscription_id}/schedule"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/schedule_plan_change"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/trigger_phase"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/unschedule_cancellation"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/unschedule_fixed_fee_quantity_updates"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/unschedule_pending_plan_changes"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/update_fixed_fee_quantity"
+    },
+    {
+      "verb": "POST",
+      "path": "/subscriptions/{subscription_id}/update_trial"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/{subscription_id}/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/subscriptions/summary"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhook_endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook_endpoints"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}/disable"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook_endpoints/{webhook_endpoint_id}/enable"
+    }
+  ],
+  "endpointCount": 174
+}

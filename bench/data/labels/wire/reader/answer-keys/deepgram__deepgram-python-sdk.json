@@ -1,0 +1,213 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/deepgram__deepgram-python-sdk",
+  "level": "wire",
+  "tool": "read",
+  "source": "deepgram/deepgram-python-sdk@7bb602334316f6fa5ee02a4771ca77dc0e96514a wiremock/wiremock-mappings.json: rows of the generated endpoint table; 50 rows, 50 after dedupe by verb and route shape; skipped {\"unreadable\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "deepgram__deepgram-python-sdk",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/v1/agent/settings/think/models"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/auth/grant"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/listen"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/projects/{project_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/agent-variables"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/projects/{project_id}/agent-variables"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/agent-variables/{variable_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/agent-variables/{variable_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/projects/{project_id}/agent-variables/{variable_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/agents"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/projects/{project_id}/agents"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/agents/{agent_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/agents/{agent_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/projects/{project_id}/agents/{agent_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/balances"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/balances/{balance_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/billing/breakdown"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/billing/fields"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/invites"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/projects/{project_id}/invites"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/invites/{email}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/projects/{project_id}/keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/keys/{key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/keys/{key_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/leave"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/members/{member_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/members/{member_id}/scopes"
+    },
+    {
+      "verb": "PUT",
+      "path": "/v1/projects/{project_id}/members/{member_id}/scopes"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/models/{model_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/purchases"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/requests/{request_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/self-hosted/distribution/credentials"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/projects/{project_id}/self-hosted/distribution/credentials"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/projects/{project_id}/self-hosted/distribution/credentials/{distribution_credentials_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/self-hosted/distribution/credentials/{distribution_credentials_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/usage/breakdown"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/projects/{project_id}/usage/fields"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/read"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/speak"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/speak"
+    }
+  ]
+}
