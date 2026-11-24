@@ -72,6 +72,14 @@ beforeAll(async () => {
   makeBareRepo(srv, "acme/acme-php", [{ files: { "composer.json": JSON.stringify({ name: "acme/acmephp", description: "Acme PHP SDK" }), "README.md": "# Acme PHP SDK\n", "src/Client.php": "<?php\n" } }]);
   makeBareRepo(srv, "acme/acme-chat-swift", [{ files: { "Package.swift": "// swift-tools-version:5.9\n", "package.json": JSON.stringify({ name: "acme-chat-swift-dev-tooling", devDependencies: { prettier: "^3.0.0" } }), "README.md": "# Acme Chat Swift SDK\n", "Sources/AcmeChat/Client.swift": "public struct Client {}\n" } }]);
   makeBareRepo(srv, "acme/acme-ruby", [{ files: { "acme-ruby.gemspec": 'Gem::Specification.new do |spec|\n  spec.name = "acme-ruby"\n  spec.version = "0.1.0"\nend\n', "README.md": "# Acme Ruby SDK\n", "lib/acme.rb": "module Acme; end\n" } }]);
+  // After the release tag: a README commit, an image commit, a changelog commit and one code commit.
+  makeBareRepo(srv, "acme/acme-js", [
+    { files: { "package.json": JSON.stringify({ name: "acme-js", version: "1.0.0", main: "src/index.js" }), "README.md": "# Acme JS SDK\n", "src/index.js": "export {};\n" }, tag: "v1.0.0" },
+    { files: { "README.md": "# Acme JS SDK\n\nInstall with npm.\n" }, message: "docs: install line" },
+    { files: { "assets/logo.png": "not really a png\n", "docs/guide.md": "# Guide\n" }, message: "docs: a logo" },
+    { files: { "CHANGELOG.md": "## 1.0.0\n" }, message: "chore: changelog" },
+    { files: { "src/index.js": "export const version = '1.0.1';\n" }, message: "feat: version" },
+  ]);
   git = await startGitHttpServer(srv, { smart: true });
   api = await serve(github([BROKEN, ODD, ...GOOD]));
   raw = await serve({ steps: [], fallback: { status: 429, body: { text: "Too Many Requests" } } });
@@ -80,6 +88,7 @@ beforeAll(async () => {
       { match: { method: "GET", path: "/acme" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { name: "acme", "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { repository: { type: "git", url: "git+https://github.com/acme/acme-node.git" } } }, time: { "1.0.0": "2026-10-01T00:00:00.000Z" } } } }] },
       { match: { method: "GET", path: "/pypi/acme/json" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { info: { version: "1.0.0", project_urls: { Source: "https://github.com/acme/acme-python" } }, releases: { "1.0.0": [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] }, urls: [{ upload_time_iso_8601: "2026-10-01T00:00:00Z" }] } } }] },
       { match: { method: "GET", path: "/p2/acme/acme-php.json" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { minified: "composer/2.0", packages: { "acme/acme-php": [{ name: "acme/acme-php", version: "v0.3.0", version_normalized: "0.3.0.0", source: { url: "https://github.com/acme/acme-php.git", type: "git", reference: "1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6" }, time: "2026-09-30T00:00:00+00:00" }] } } } }] },
+      { match: { method: "GET", path: "/acme-js" }, respond: [{ status: 200, headers: { "content-type": "application/json" }, body: { json: { name: "acme-js", "dist-tags": { latest: "1.0.0" }, versions: { "1.0.0": { repository: { type: "git", url: "git+https://github.com/acme/acme-js.git" } } }, time: { "1.0.0": "2026-10-01T00:00:00.000Z" } } } }] },
       // deps.dev gives no answer about the Kotlin repository; about every other one it answers 404, the fallback.
       { match: { method: "GET", path: "/v3/projects/github.com%2Facme%2Facme-kotlin:packageversions" }, respond: [{ status: 503, body: { text: "unavailable" } }] },
     ],
@@ -250,6 +259,17 @@ describe("org inventory: a surface with no package manifest", () => {
     expect(surfaces.get("acme/acme-swift")?.package).toBeUndefined();
     expect(surfaces.get("acme/acme-swift")?.release).toEqual({ state: "not-published", why: "no package manifest in acme/acme-swift, and deps.dev ties no package to github.com/acme/acme-swift" });
     expect(surfaces.get("acme/acme-kotlin")?.release).toEqual({ state: "unknown", why: "no package manifest in acme/acme-kotlin, and deps.dev gave no answer about the packages of github.com/acme/acme-kotlin" });
+  }, 60_000);
+});
+
+// Labelers ruled 10 of the 33 false facts of 2026-11-22 wrong on the commit count, and the rule that tells a code
+// commit from a docs commit (inventory.ts NOT_CODE) had no test of its own: the fact tests pass in counted commits.
+describe("org inventory: which commits after a release change code", () => {
+  it("counts README, image, docs and changelog commits as docs, and the rest as code", async () => {
+    api.load(github([listing("acme-js", "2026-10-01T00:00:00Z")]));
+    const inventory = await buildInventory({ kind: "org", login: "acme" }, context(), { depth: "facts", store: memoryFactStore(() => NOW) });
+    const surface = inventory.apis.flatMap((family) => family.surfaces).find((row) => row.id === "acme/acme-js");
+    expect(surface?.release).toMatchObject({ state: "unreleased-code-changes", tag: "v1.0.0", codeCommitsSince: 1, docOnlyCommitsSince: 3 });
   }, 60_000);
 });
 
