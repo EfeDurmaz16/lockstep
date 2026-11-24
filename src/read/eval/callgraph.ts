@@ -525,6 +525,7 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
   if (callee.k !== "field") return undefined;
   const text = dottedText(callee);
   let candidates: string[] | undefined;
+  let ownMethod: boolean | undefined;
   for (const row of rows) {
     if (row.requiresImport && !imports.some((item) => fromMatches(item.from, row.requiresImport!))) continue;
     if (row.callee !== undefined) {
@@ -535,11 +536,25 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
     // A row's method names whole methods, in every language: unanchored, "_get" bound _get_page_items and
     // "NewRequest" bound NewRequestWithContext.
     if (!cachedRegex(`^(?:${row.method})$`).test(callee.name)) continue;
+    // A package class that defines the method is read through its body, never a library row by its name
+    // (firecrawl-php's own FirecrawlHttpClient held in $this->http, next to a GuzzleHttp import). A row for an
+    // SDK's own runtime (stripe-python's _APIRequestor.request, imported from the package) binds it on purpose.
+    if (row.generator === undefined && row.requiresImport !== undefined && !imports.some((item) => fromMatches(item.from, row.requiresImport!) && index.isPackageImport(item))) {
+      ownMethod ??= packageDefines(callee, fn, index);
+      if (ownMethod) continue;
+    }
     candidates ??= receiverCandidates(callee.obj, fn, index);
     const re = cachedRegex(row.receiver);
     if (candidates.some((name) => re.test(name))) return row;
   }
   return undefined;
+}
+
+/** True when the receiver is an instance of a package class (not self) that defines the called method. */
+function packageDefines(callee: Extract<Expr, { k: "field" }>, fn: FnIR, index: ProgramIndex): boolean {
+  if (isSelfExpr(callee.obj, fn)) return false;
+  const own = receiverClass(callee.obj, fn, index)?.cls;
+  return own !== undefined && index.methodOf(own, callee.name) !== undefined;
 }
 
 /** A method of the class or its bases, as a binding. */
@@ -550,11 +565,7 @@ function methodBinding(cls: ClassIR | undefined, name: string, rule: ResolutionR
 
 /**
  * An abstract method the class calls on itself (`this.initHttpClient()` declared without a body) bound to
- * the one subclass that defines it. Two subclasses that both define it leave the call unbound.
- */
-/**
- * The one method `name` of the class's descendants: their own methods, or with `inherited` also what each
- * descendant inherits from its other bases (a Ruby mixin module calling `get`, which Octokit::Connection
+ * the one subclass that defines it, or with `inherited` the one method each descendant inherits from its other bases (a Ruby mixin module calling `get`, which Octokit::Connection
  * defines and Octokit::Client, the one includer, inherits). Descendants that resolve it differently leave
  * the call unbound.
  */

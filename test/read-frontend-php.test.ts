@@ -259,6 +259,17 @@ describe("PHP library idioms", () => {
   });
 });
 
+describe("PHP package classes and library rows", () => {
+  it("a package class held under a library receiver name is read through its own method, never the Guzzle row", async () => {
+    // Before, $this->client->post('/v1/x') bound php/guzzle by the name `client` and read POST, not the PUT it sends.
+    const facts = await readSnippet("php", {
+      "src/Http.php": ["<?php", "namespace Acme;", "use GuzzleHttp\\Client;", "class Http {", "  private Client $guzzle;", "  public function __construct(Client $guzzle) { $this->guzzle = $guzzle; }", "  public function post(string $path) { return $this->guzzle->request('PUT', $path); }", "}"].join("\n"),
+      "src/Api.php": ["<?php", "namespace Acme;", "use GuzzleHttp\\Client;", "class Api {", "  private Http $client;", "  public function __construct(Http $client) { $this->client = $client; }", "  public function create() { return $this->client->post('/v1/x'); }", "}"].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["PUT /v1/x"]);
+  });
+});
+
 describe("PHP SDK runtime helpers", () => {
   it("Speakeasy 1.x Utils::generateUrl($baseUrl, '/addresses/{AddressId}', ...) is its template (shippo-php-sdk shape)", async () => {
     // Before this helper, generateUrl's body was not foldable and every such send was dynamic-path.
