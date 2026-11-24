@@ -39,6 +39,11 @@ describe("listSourceFiles", () => {
     expect(listed.artifacts.declarations).toBe(1);
   });
 
+  it("skips IntelliJ's out/production compile output, which copies every class (shippo-php-sdk)", () => {
+    const root = tree({ "src/Shippo.php": "<?php\n", "out/production/shippo-php-sdk/src/Shippo.php": "<?php\n", "src/out/production/Keep.php": "<?php\n" });
+    expect(listSourceFiles(root).files.map((file) => file.rel).sort()).toEqual(["src/Shippo.php", "src/out/production/Keep.php"].sort());
+  });
+
   it("skips .NET test, sample and benchmark projects, bin and obj output, and *Tests.cs files", () => {
     // contentful.net read 371 dynamic-path sites from Contentful.Core.Tests before this rule.
     const root = tree({

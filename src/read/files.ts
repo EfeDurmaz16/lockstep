@@ -135,6 +135,9 @@ function landsIn(dir: string, targets: { relative: readonly string[]; absolute: 
 
 const BUILD_DIRS = new Set(["dist", "build", "out", "lib-cjs", "esm", "cjs", "umd"]);
 
+/** Top-level folders an IDE writes its compile output to: never the SDK's source. */
+const IDE_OUTPUT_DIRS = new Set(["out/production", "out/test"]);
+
 /** Folder names that hold a build of the same source in some module format. */
 const FORMAT_DIRS = new Set(["dist", "build", "out", "lib-cjs", "lib-esm", "esm", "cjs", "umd", "es", "es6", "module", "commonjs", "mjs"]);
 
@@ -307,6 +310,8 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
           // A Java or Go source tree may legitimately contain a package named "example"; only the
           // conventional top-level noise is skipped by name everywhere, unless the package imports it.
           const folder = { dir: full, rel, built: built || BUILD_DIRS.has(entry.name) };
+          // IntelliJ's compile output (out/production/<module>) holds a second copy of every class (shippo-php-sdk).
+          if (IDE_OUTPUT_DIRS.has(rel)) continue;
           if (isSkippedDir(entry.name)) {
             // A top-level tests/, docs/ or examples/ folder is the repository's own; never reopened.
             if (dirRel && REOPENABLE_DIRS.has(entry.name.toLowerCase())) closed.push(folder);
