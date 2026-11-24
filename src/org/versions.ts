@@ -4,9 +4,10 @@
  *
  * Nothing here guesses: a pair that does not compare returns undefined, and the caller says "not compared".
  */
-import { isPrereleaseVersion } from "./registry.js";
-
-export { isPrereleaseVersion } from "./registry.js";
+/** A prerelease by its version text: "-alpha", "-beta.2", "rc1", "1.0.0.dev3", "dev-master". */
+export function isPrereleaseVersion(version: string): boolean {
+  return /-|(^|[.\d])(a|b|rc|alpha|beta|pre|preview|dev)\d*$/i.test(version.replace(/^v/, "")) || /^dev-/.test(version);
+}
 
 interface LooseVersion {
   numbers: number[];
@@ -36,7 +37,8 @@ export function compareReleaseVersions(a: string, b: string): number | undefined
   if (left.pre === right.pre) return 0;
   if (!left.pre) return 1;
   if (!right.pre) return -1;
-  return left.pre < right.pre ? -1 : 1;
+  // Prerelease identifiers in order, numbers as numbers: "dev.13" after "dev.3" (it compared as text before).
+  return compareVersionsByParts(a, b) ?? (left.pre < right.pre ? -1 : 1);
 }
 
 /** The leading number of a version ("v13.4.0" -> 13); undefined when there is none. */

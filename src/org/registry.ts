@@ -15,6 +15,9 @@
 import { DEFAULT_ENDPOINTS, type Endpoints, type PolicyFetch, type RuntimeContext } from "../runtime/index.js";
 import type { FactStore, StoreKey } from "./store.js";
 import { recordOf, stringOf, type PackageRef, type PackageSystem, type RepoRef, type RunMeter } from "./types.js";
+import { isPrereleaseVersion } from "./versions.js";
+
+export { isPrereleaseVersion } from "./versions.js";
 
 export interface RegistryVersion {
   version: string;
@@ -93,11 +96,6 @@ function isoInstant(value: unknown): string | undefined {
 /** Go module paths escape capitals as "!" plus the lowercase letter. */
 export function escapeGoModule(module: string): string {
   return module.replace(/[A-Z]/g, (letter) => `!${letter.toLowerCase()}`);
-}
-
-/** A prerelease by its version text: "-alpha", "-beta.2", "rc1", "1.0.0.dev3", "dev-master". */
-export function isPrereleaseVersion(version: string): boolean {
-  return /-|(^|[.\d])(a|b|rc|alpha|beta|pre|preview|dev)\d*$/i.test(version.replace(/^v/, "")) || /^dev-/.test(version);
 }
 
 /** The key name for the store and for deps.dev: NuGet and Packagist ids are case-insensitive, PyPI names normalize. */
