@@ -305,7 +305,36 @@ export interface FactLabel {
   ruling?: FactRuling;
   settledBy?: string;
   note?: string;
+  /** The sentence the labeler judged (the fact's finding.claim when the sample was drawn). */
+  sentence?: string;
 }
+
+/**
+ * A claim with the one scan-relative number taken out: "published on 2025-07-14, 495 days before this scan" and
+ * "..., 496 days before this scan" state the same thing a day apart. Anything else that moved (a commit count, a
+ * quote, a path) is a different sentence.
+ */
+export function claimKey(sentence: string): string {
+  return sentence.replace(/\b\d+ days? before this scan\b/g, "N days before this scan").trim();
+}
+
+/**
+ * True when a label judged this fact's sentence. A fingerprint holds when counts and wording change, so a label
+ * whose sentence differs from the claim a replay shows now judged another sentence: it is unjudged, never true or
+ * false. A label with no sentence matches by fingerprint alone.
+ */
+export function labelJudges(label: FactLabel, fact: { finding: { claim?: string } }): boolean {
+  if (label.sentence === undefined) return true;
+  return fact.finding.claim !== undefined && claimKey(fact.finding.claim) === claimKey(label.sentence);
+}
+
+/**
+ * How much of the label sample must still describe the build for G2-05 to be scored: the share of labels that
+ * match a shown fact with the sentence they judged, and the share of shown facts that carry such a label. Below
+ * either, the score would rest on a sample the build has moved away from, and a fault that makes new false facts
+ * would not move it (review of 2026-11-25: two planted faults moved G2-05 by 0.005 at most).
+ */
+export const FACT_SAMPLE_FLOOR = { labelsMatched: 0.9, shownJudged: 0.2 } as const;
 
 const FACT_RULINGS: ReadonlySet<string> = new Set<FactRuling>(["true", "false", "unverifiable"]);
 
@@ -670,11 +699,17 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
   const counts = { all: { successes: 0, n: 0 }, held: { successes: 0, n: 0 } };
   let notShown = 0;
   let unverifiable = 0;
+  let changed = 0;
   const judged = new Set<string>();
   for (const label of labels.facts) {
     const key = `${label.org}\0${label.fingerprint}`;
-    if (!shown.has(key)) {
+    const row = shown.get(key);
+    if (!row) {
       notShown += 1;
+      continue;
+    }
+    if (!labelJudges(label, row.fact)) {
+      changed += 1;
       continue;
     }
     judged.add(key);
@@ -686,6 +721,15 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
   }
   const successes = counts.all.successes + counts.held.successes;
   const n = counts.all.n + counts.held.n;
+  const labelsMatched = labels.facts.length ? judged.size / labels.facts.length : 0;
+  const shownJudged = shown.size ? judged.size / shown.size : 0;
+  if (labelsMatched < FACT_SAMPLE_FLOOR.labelsMatched || shownJudged < FACT_SAMPLE_FLOOR.shownJudged) {
+    throw new CannotScore(
+      `the label sample no longer describes this build: ${judged.size} of ${labels.facts.length} labels match a shown fact with the sentence they judged (needs ${FACT_SAMPLE_FLOOR.labelsMatched}), ` +
+        `and ${judged.size} of ${shown.size} shown facts carry one (needs ${FACT_SAMPLE_FLOOR.shownJudged}); ${changed} labels judged a sentence that changed, ${notShown} judged a fact no replay shows now. ` +
+        `Draw a new sample with sample-facts and label it as a new file (on this build: ${n ? `${successes} of ${n} still-matching labels are true` : "no label matches"})`,
+    );
+  }
   return {
     value: n ? successes / n : 0,
     successes,
@@ -695,10 +739,11 @@ export function scoreFactPrecision(labels: OrgLabels, replays: readonly OrgRepla
       { key: "tuning orgs", ...counts.all, stratum: true },
       { key: "held-out", ...counts.held, stratum: true },
       { key: "unverifiable (counted, never as true)", n: unverifiable },
+      { key: "labeled facts whose sentence changed since labeling (unjudged, not counted)", n: changed },
       { key: "labeled facts no replay shows now (not counted)", n: notShown },
       { key: "shown facts with no label (unjudged, never counted as true)", n: shown.size - judged.size },
     ],
-    notes: ["a label matches a shown fact by org and finding fingerprint"],
+    notes: ["a label matches a shown fact by org, finding fingerprint and the sentence it judged (the scan-relative day count aside)"],
   };
 }
 
@@ -718,7 +763,7 @@ function sourceOfSurface(labels: OrgLabels, org: string, surfaceId: string): Inv
 function contradiction(labels: OrgLabels, row: ShownFact, registry: ReadonlyMap<string, RegistryLabel>): string | undefined {
   const { fact, org, doc } = row;
   const detail = fact.detail ?? {};
-  const label = labels.facts?.find((candidate) => candidate.org === org && candidate.fingerprint === fact.finding.fingerprint);
+  const label = labels.facts?.find((candidate) => candidate.org === org && candidate.fingerprint === fact.finding.fingerprint && labelJudges(candidate, fact));
   if (label && factRuling(label) === "false") return `${fact.kind} ${fact.finding.fingerprint} is labeled false${label.settledBy ? ` (${label.settledBy})` : ""}`;
   const ref = factPackage(detail);
   const key = ref ? packageKey(ref.system, ref.name) : undefined;

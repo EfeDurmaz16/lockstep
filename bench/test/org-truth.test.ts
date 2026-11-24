@@ -293,6 +293,34 @@ describe("fact precision (G2-05) and contradicted orgs (G2-06)", () => {
     expect(() => loadOrgLabels(labelDir({ facts: none }))).toThrow(/label lsf_a1 needs one ruling/);
   });
 
+  // Review of 2026-11-25: a label matched by fingerprint alone judged every later sentence of that fact. A planted
+  // fault (README commits counted as code) changed the sentences and the score did not move.
+  it("treats a label whose sentence changed as unjudged, the scan-relative day count aside", () => {
+    const judged = (claims: Record<string, string>): FactLabel[] => verdicts("lsf_a2").map((label) => ({ ...label, sentence: claims[label.fingerprint] ?? `${label.fingerprint === "lsf_i1" ? "deprecated-or-archived-still-installable" : label.fingerprint === "lsf_a1" ? "release-lag" : "api-version-lag"} claim` }));
+    const replays = withFacts();
+    expect(scoreFactPrecision(loadOrgLabels(labelDir({ facts: judged({}) })), replays)).toMatchObject({ successes: 2, n: 3 });
+    expect(scoreContradictedOrgs(loadOrgLabels(labelDir({ facts: judged({}) })), replays).value).toBe(1);
+    // The false fact's sentence was corrected: its label no longer judges it, so it is neither false nor true.
+    replays[0]!.doc!.facts[1]!.finding.claim = "api-version-lag claim, corrected";
+    const corrected = loadOrgLabels(labelDir({ facts: judged({}) }));
+    expect(() => scoreFactPrecision(corrected, replays)).toThrow(/2 of 3 labels match a shown fact with the sentence they judged/);
+    expect(scoreContradictedOrgs(corrected, replays).value).toBe(0);
+    // A day later the same claim says one more day: still the sentence the label judged.
+    const day = withFacts();
+    day[0]!.doc!.facts[0]!.finding.claim = "acme 2.1.0 on PyPI was published on 2026-10-01, 48 days before this scan.";
+    const dated = loadOrgLabels(labelDir({ facts: judged({ lsf_a1: "acme 2.1.0 on PyPI was published on 2026-10-01, 47 days before this scan." }) }));
+    expect(scoreFactPrecision(dated, day)).toMatchObject({ successes: 2, n: 3 });
+  });
+
+  it("cannot score a sample that most shown facts lie outside of", () => {
+    const replays = withFacts();
+    const many = Array.from({ length: 13 }, (_, i) => fact("release-lag", `lsf_new${i}`, { surface: "acme/acme-python" }));
+    replays[0]!.doc!.facts.push(...many);
+    expect(() => scoreFactPrecision(loadOrgLabels(labelDir({ facts: verdicts() })), replays)).toThrow(/3 of 16 shown facts carry one \(needs 0\.2\)/);
+    replays[0]!.doc!.facts.splice(-1);
+    expect(scoreFactPrecision(loadOrgLabels(labelDir({ facts: verdicts() })), replays)).toMatchObject({ successes: 3, n: 3 });
+  });
+
   it("counts an org whose fact or not-published state the inventory or registry labels contradict", () => {
     const labels = loadOrgLabels(labelDir({ facts: verdicts() }));
     const replays = withFacts();
