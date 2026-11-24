@@ -484,3 +484,107 @@ describe("Go read: the Go cases of the routes tests", () => {
     expect(unreadOf(model)).toContain("unresolved-callee newHTTPRequest x.go:4");
   });
 });
+
+// Landing B recall stage: one case per cause that kept the Go frontend below the old extractors, each a trimmed
+// copy of the named files of a non-held-out clone (the shapes kept, the bodies cut).
+describe("Go recall causes with the old extractors off (landing B)", () => {
+  // stripe/stripe-go@2e403fa4 (MIT): stripe.go (Backend, BackendImplementation, UsageBackend, FormatURLPath),
+  // iter.go (GetIter keeps the query and calls it from Next), account/client.go (Client.Del, Client.List).
+  const stripe: SnippetFiles = {
+    "go.mod": "module github.com/stripe/stripe-go/v87\n",
+    "stripe.go": [
+      "package stripe",
+      "",
+      'import (\n\t"fmt"\n\t"net/http"\n\t"net/url"\n)',
+      "",
+      "type Backend interface {\n\tCall(method, path, key string) error\n}",
+      "",
+      "type BackendImplementation struct {\n\tURL string\n}",
+      "",
+      "func (s *BackendImplementation) Call(method, path, key string) error {\n\t_, err := http.NewRequest(method, s.URL+path, nil)\n\treturn err\n}",
+      "",
+      "// UsageBackend forwards to the Backend it holds: a decorator, not the implementation.",
+      "type UsageBackend struct {\n\tB Backend\n}",
+      "",
+      "func (u *UsageBackend) Call(method, path, key string) error {\n\treturn u.B.Call(method, path, key)\n}",
+      "",
+      "func FormatURLPath(format string, params ...string) string {\n\tuntypedParams := make([]interface{}, len(params))\n\tfor i, param := range params {\n\t\tuntypedParams[i] = interface{}(url.PathEscape(param))\n\t}\n\treturn fmt.Sprintf(format, untypedParams...)\n}",
+      "",
+      "type Query func() error",
+      "",
+      "type Iter struct {\n\tquery Query\n}",
+      "",
+      "func GetIter(query Query) *Iter {\n\treturn &Iter{query: query}\n}",
+      "",
+      "func (it *Iter) Next() error {\n\treturn it.query()\n}",
+      "",
+    ].join("\n"),
+    // The form import names the module path the frontend resolves stripe-go/v87 against (it does not read go.mod).
+    "form/form.go": "package form\n\ntype Values struct{}\n",
+    "account/client.go": [
+      "package account",
+      "",
+      'import (\n\t"net/http"\n\n\tstripe "github.com/stripe/stripe-go/v87"\n\t"github.com/stripe/stripe-go/v87/form"\n)',
+      "",
+      "type Client struct {\n\tB   stripe.Backend\n\tKey string\n}",
+      "",
+      'func (c Client) Del(id string) error {\n\tpath := stripe.FormatURLPath("/v1/accounts/%s", id)\n\t_ = form.Values{}\n\treturn c.B.Call(http.MethodDelete, path, c.Key)\n}',
+      "",
+      'func (c Client) List() *stripe.Iter {\n\treturn stripe.GetIter(func() error {\n\t\treturn c.B.Call(http.MethodGet, "/v1/accounts", c.Key)\n\t})\n}',
+      "",
+    ].join("\n"),
+  };
+
+  it("reads stripe-go through the one Backend implementation, a printf spread of the caller's ids, and the query GetIter keeps", async () => {
+    const model = await readSnippetModel("go", stripe);
+    expect(shapesOf(model)).toEqual(["DELETE /v1/accounts/{untypedParams}", "GET /v1/accounts"]);
+  });
+
+  it("reads coinbase core-go's HttpGet and HttpPost helpers by their reviewed sink rows (coinbase/prime-sdk-go@2800954f, Apache-2.0)", async () => {
+    // client/http.go forwards to github.com/coinbase/core-go; activities/get_activity.go calls client.HttpGet(ctx, s.client, path, ...).
+    const model = await readSnippetModel("go", {
+      "go.mod": "module github.com/coinbase/prime-sdk-go\n",
+      "client/http.go": [
+        "package client",
+        "",
+        'import (\n\t"context"\n\n\t"github.com/coinbase/core-go"\n)',
+        "",
+        "func HttpGet(ctx context.Context, cl core.RestClient, path, query string, response interface{}) error {\n\treturn core.HttpGet(ctx, cl, path, query, nil, nil, response, nil, nil)\n}",
+        "",
+        "func HttpPost(ctx context.Context, cl core.RestClient, path, query string, request, response interface{}) error {\n\treturn core.HttpPost(ctx, cl, path, query, nil, request, response, nil, nil)\n}",
+        "",
+      ].join("\n"),
+      "activities/get_activity.go": [
+        "package activities",
+        "",
+        'import (\n\t"context"\n\t"fmt"\n\n\t"github.com/coinbase/prime-sdk-go/client"\n\t"github.com/coinbase/core-go"\n)',
+        "",
+        "type Service struct {\n\tclient core.RestClient\n}",
+        "",
+        'func (s *Service) GetActivity(ctx context.Context, portfolioID, id string) error {\n\tpath := fmt.Sprintf("/portfolios/%s/activities/%s", portfolioID, id)\n\treturn client.HttpGet(ctx, s.client, path, "", nil)\n}',
+        "",
+        'func (s *Service) CreateOrder(ctx context.Context, portfolioID string, body interface{}) error {\n\tpath := fmt.Sprintf("/portfolios/%s/order", portfolioID)\n\treturn client.HttpPost(ctx, s.client, path, "", body, nil)\n}',
+        "",
+      ].join("\n"),
+    });
+    expect(shapesOf(model)).toEqual(["GET /portfolios/{portfolioID}/activities/{id}", "POST /portfolios/{portfolioID}/order"]);
+  });
+
+  it("does not take a conversion to a package type for an unread call (vellum-ai/vellum-client-go@7b5a98b8, MIT, Fern)", async () => {
+    // ad_hoc.go UnmarshalJSON: `*f = FulfilledAdHocExecutePromptEvent(unmarshaler.embed)` converts, it calls nothing.
+    const model = await readSnippetModel("go", {
+      "go.mod": "module github.com/vellum-ai/vellum-client-go\n",
+      "ad_hoc.go": [
+        "package vellumclientgo",
+        "",
+        'import "encoding/json"',
+        "",
+        "type FulfilledAdHocExecutePromptEvent struct {\n\tExecutionId string\n}",
+        "",
+        "func (f *FulfilledAdHocExecutePromptEvent) UnmarshalJSON(data []byte) error {\n\ttype embed FulfilledAdHocExecutePromptEvent\n\tvar unmarshaler = struct {\n\t\tembed\n\t}{embed: embed(*f)}\n\tif err := json.Unmarshal(data, &unmarshaler); err != nil {\n\t\treturn err\n\t}\n\t*f = FulfilledAdHocExecutePromptEvent(unmarshaler.embed)\n\treturn nil\n}",
+        "",
+      ].join("\n"),
+    });
+    expect(unreadOf(model).filter((site) => site.includes("FulfilledAdHocExecutePromptEvent"))).toEqual([]);
+  });
+});

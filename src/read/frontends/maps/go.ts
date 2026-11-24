@@ -800,8 +800,8 @@ function isDouble(cls: ClassIR): boolean {
 /**
  * Each interface gets as its base the one struct whose methods include every method the interface
  * declares (stytch-go: the field `C stytch.Client` reaches DefaultClient.NewRequest). Test doubles are left
- * out first; with two or more candidates left the interface keeps no base, since a call through it could
- * reach any of them.
+ * out first, then decorators that hold the interface in a field; with two or more candidates left the
+ * interface keeps no base, since a call through it could reach any of them.
  */
 function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, readonly string[]>): void {
   if (interfaces.size === 0) return;
@@ -823,7 +823,10 @@ function implementers(facts: ProgramFacts, interfaces: ReadonlyMap<string, reado
     const rarest = sets.reduce<Set<string> | undefined>((best, set) => (!best || set.size < best.size ? set : best), undefined) ?? new Set<string>();
     const all = [...rarest].filter((cls) => wanted.every((name) => methodsOf.get(cls)?.has(name))).map((cls) => byId.get(cls)!).filter(Boolean);
     const real = all.filter((cls) => !isDouble(cls));
-    const only = real.length === 1 ? real[0] : undefined;
+    // A decorator holds the interface itself and forwards to it (stripe-go UsageBackend{B Backend} next to
+    // BackendImplementation): a call through the interface ends at the one implementation that does not.
+    const terminal = real.length > 1 ? real.filter((cls) => !cls.fields.some((field) => field.type !== undefined && field.type.replace(/^\*/, "").split(".").pop() === iface.name)) : real;
+    const only = terminal.length === 1 ? terminal[0] : undefined;
     if (only) iface.bases = [only.name];
   }
 }
