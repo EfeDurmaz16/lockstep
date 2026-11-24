@@ -533,7 +533,7 @@ describe("Ruby frontend: the Ruby cases of the routes tests, on the new path", (
   });
 
   it("OLD the routes view kept the old extractor's coverage (8 public methods, 8 reached) and its two wrappers; NEW the client graph counts the public methods and names no wrapper", async () => {
-    const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"), { languages: ["ruby"], legacy: "off", syntaxFrontends: ["ruby"] })).model);
+    const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"), { languages: ["ruby"], legacy: "off" })).model);
     expect(view.coverage).toMatchObject({ publicMethods: 10 });
     expect(view.wrappers).toEqual([]);
   });

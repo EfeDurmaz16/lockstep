@@ -2,7 +2,7 @@
 // (section 4.1 of the design), replacing the public-method ratio and the fleet median: a source
 // is judged when its own answer key is read at 0.9 or more, or when at least 0.8 of the sites that
 // look like requests were read. A source with nothing read always ends with a reason.
-import { languageInfo, type LanguageId, type LanguageInfo } from "../lang.js";
+import { languageInfo } from "../lang.js";
 import type { SourceArtifacts, SourceFile } from "./files.js";
 import type { AbstainReason, SdkModel, SourceRef } from "./model.js";
 import { plural } from "./text.js";
@@ -37,12 +37,6 @@ export interface JudgeContext {
   /** What the folder holds besides readable source (files.ts). */
   artifacts?: SourceArtifacts;
   signals?: JudgeSignals;
-  /** The frontend that reads each language in this read (default src/lang.ts); TEMPORARY, for ReadOptions.syntaxFrontends. */
-  frontendOf?: (language: LanguageId) => LanguageInfo["frontend"];
-}
-
-function frontendIn(context: JudgeContext, language: LanguageId): LanguageInfo["frontend"] {
-  return context.frontendOf ? context.frontendOf(language) : languageInfo(language).frontend;
 }
 
 function where(refs: readonly SourceRef[]): string {
@@ -79,7 +73,7 @@ function abstain(code: AbstainReason["code"], detail: string, evidence: readonly
 function nothingReadable(context: JudgeContext): Judgment {
   const others = Object.entries(context.otherLanguages).filter(([, count]) => count > 0);
   const missing = new Set(context.grammarMissing ?? []);
-  const unread = context.files.filter((file) => frontendIn(context, file.language) === "none" || missing.has(file.rel));
+  const unread = context.files.filter((file) => languageInfo(file.language).frontend === "none" || missing.has(file.rel));
   const byLanguage = new Map<string, number>();
   const nameOf = (file: SourceFile): string => (missing.has(file.rel) ? `${languageInfo(file.language).name}, grammar missing` : languageInfo(file.language).name);
   for (const file of unread) byLanguage.set(nameOf(file), (byLanguage.get(nameOf(file)) ?? 0) + 1);
@@ -127,7 +121,7 @@ function publicPassThrough(signals: JudgeSignals | undefined): SourceRef[] {
 export function judge(model: Omit<SdkModel, "abstain">, context: JudgeContext): Judgment {
   const signals = context.signals;
   const missing = new Set(context.grammarMissing ?? []);
-  const readable = context.files.filter((file) => frontendIn(context, file.language) !== "none" && !missing.has(file.rel));
+  const readable = context.files.filter((file) => languageInfo(file.language).frontend !== "none" && !missing.has(file.rel));
   if (readable.length === 0) return nothingReadable(context);
   if (keyJudges(model)) return { judged: true, basis: judgedBasis(model) };
   const passThrough = publicPassThrough(signals);

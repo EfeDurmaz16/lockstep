@@ -67,7 +67,9 @@ describe("fleet: injected drift across six SDKs and docs", async () => {
 
   it("separates undocumented routes in several SDKs from a route only one SDK has", () => {
     expect(find("undocumented").map((finding) => finding.title)).toEqual(["PUT /form/{formID}/title called by php and ruby, not in the docs"]);
-    expect(find("sdk-only").map((finding) => finding.title)).toEqual(["GET /status only in java", "GET /user/report/{reportID} only in go"]);
+    // OLD two SDK-only routes. NEW the Ruby frontend reads GET /form/{formID}/webhooks, which the ruby fixture sends
+    // (Net::HTTP.get_response in every wrapper), next to the old extractor's POST from the wrapper's name.
+    expect(find("sdk-only").map((finding) => finding.title)).toEqual(["GET /form/{formID}/webhooks only in ruby", "GET /status only in java", "GET /user/report/{reportID} only in go"]);
   });
 
   // OLD node's query list (offset, limit, orderby, direction) was read from the PaginationParameters interface
@@ -91,7 +93,8 @@ describe("fleet: injected drift across six SDKs and docs", async () => {
   it("orders findings high first and says the verdict", () => {
     const order = report.findings.map((finding) => finding.severity);
     expect(order).toEqual([...order].sort((a, b) => ["high", "medium", "low", "info"].indexOf(a) - ["high", "medium", "low", "info"].indexOf(b)));
-    expect(report.summary).toMatchObject({ verdict: "drift", operations: 17, inEverySurface: 5 });
+    // OLD 17 operations; NEW 18 with ruby's GET /form/{formID}/webhooks.
+    expect(report.summary).toMatchObject({ verdict: "drift", operations: 18, inEverySurface: 5 });
     expect(report.reference).toBe("docs");
   });
 

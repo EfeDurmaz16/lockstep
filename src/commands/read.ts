@@ -6,7 +6,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { EXIT } from "../exit-policy.js";
 import type { Finding } from "../findings/types.js";
-import type { LanguageId } from "../lang.js";
 import { claimsFor, type ClaimSet, type RequestClaim } from "../read/claims/claim.js";
 import { claimToFinding, notJudgedFinding, sourceLines } from "../read/claims/findings.js";
 import { judgedBasis } from "../read/judge.js";
@@ -40,8 +39,6 @@ export interface ReadArgs {
   fetch?: FetchLike;
   /** Fetched sources go through its workspace (quota, caps, cache). */
   runtime?: RuntimeContext;
-  /** TEMPORARY build lever (ReadOptions.syntaxFrontends): languages read by the tree-sitter frontend, old extractors off for them. */
-  syntaxFrontends?: string[];
   /** TEMPORARY build lever (ReadOptions.legacy): "off" or "dual". */
   legacy?: string;
 }
@@ -63,10 +60,7 @@ export interface ReadCommandResult {
 const KINDS = new Set<SdkModel["kind"]>(["sdk", "cli", "mcp"]);
 
 export const USAGE =
-  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]... [--deadline <seconds>] [--json] [--out <file>] [--syntax-frontend <lang>]... [--legacy off|dual] (the last two are TEMPORARY build levers)";
-
-/** The languages --syntax-frontend takes (TEMPORARY): every language with a tree-sitter NodeMap. */
-const SYNTAX_FRONTEND_LANGUAGES: ReadonlySet<LanguageId> = new Set<LanguageId>(["python", "go", "java", "php", "ruby", "csharp"]);
+  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]... [--deadline <seconds>] [--json] [--out <file>] [--legacy off|dual] (the last is a TEMPORARY build lever)";
 
 function usageError(message: string): ReadCommandResult {
   return { exitCode: EXIT.cannotJudge, stdout: "", stderr: `lockstep read: ${message}\nUsage: ${USAGE}\n` };
@@ -137,10 +131,7 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
   // Only a CLI or an MCP server delegates; a sibling given for an SDK would be read and never used.
   if (args.siblings?.length && args.kind !== "cli" && args.kind !== "mcp") return usageError("--sibling needs --kind cli or --kind mcp");
   if (args.legacy !== undefined && args.legacy !== "off" && args.legacy !== "dual") return usageError(`--legacy ${args.legacy}: expected off or dual`);
-  const unknownFrontend = (args.syntaxFrontends ?? []).find((language) => !SYNTAX_FRONTEND_LANGUAGES.has(language as LanguageId));
-  if (unknownFrontend !== undefined) return usageError(`--syntax-frontend ${unknownFrontend}: expected one of ${[...SYNTAX_FRONTEND_LANGUAGES].join(", ")}`);
   const levers = {
-    ...(args.syntaxFrontends?.length ? { syntaxFrontends: args.syntaxFrontends as LanguageId[] } : {}),
     ...(args.legacy !== undefined ? { legacy: args.legacy as "off" | "dual" } : {}),
   };
 
@@ -201,14 +192,13 @@ export async function runRead(args: ReadArgs): Promise<ReadCommandResult> {
 }
 
 /** The flags parseReadArgs takes a value for; the command table's row for read must list each of them. */
-export const READ_VALUE_FLAGS: ReadonlySet<string> = new Set(["--spec", "--docs", "--lang", "--kind", "--sibling", "--deadline", "--out", "--syntax-frontend", "--legacy"]);
+export const READ_VALUE_FLAGS: ReadonlySet<string> = new Set(["--spec", "--docs", "--lang", "--kind", "--sibling", "--deadline", "--out", "--legacy"]);
 
-/** argv to ReadArgs: repeated --spec, --lang, --sibling and --syntax-frontend collect; the first word that is not a flag or a flag's value is the source. */
+/** argv to ReadArgs: repeated --spec, --lang and --sibling collect; the first word that is not a flag or a flag's value is the source. */
 export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: string } {
   const specs: string[] = [];
   const languages: string[] = [];
   const siblings: string[] = [];
-  const syntaxFrontends: string[] = [];
   const values: Record<string, string> = {};
   const positionals: string[] = [];
   for (let index = 0; index < argv.length; index += 1) {
@@ -220,7 +210,6 @@ export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: stri
       if (word === "--spec") specs.push(value);
       else if (word === "--lang") languages.push(value);
       else if (word === "--sibling") siblings.push(value);
-      else if (word === "--syntax-frontend") syntaxFrontends.push(value);
       else values[word] = value;
       continue;
     }
@@ -239,7 +228,6 @@ export function parseReadArgs(argv: readonly string[]): ReadArgs | { error: stri
     ...(values["--deadline"] ? { deadline: values["--deadline"] } : {}),
     json: argv.includes("--json"),
     ...(values["--out"] ? { out: values["--out"] } : {}),
-    ...(syntaxFrontends.length ? { syntaxFrontends } : {}),
     ...(values["--legacy"] ? { legacy: values["--legacy"] } : {}),
   };
 }

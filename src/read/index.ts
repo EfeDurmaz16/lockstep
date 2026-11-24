@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { languageInfo, languageOfFile, type LanguageId, type LanguageInfo } from "../lang.js";
+import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
 import { detectPackage, extractLegacy, type LegacyExtraction } from "../routes/extract.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
 import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
@@ -19,7 +19,7 @@ import { resolveCalls } from "./eval/callgraph.js";
 import { sendsOf, summarize } from "./eval/summaries.js";
 import type { ProgramFacts } from "./facts.js";
 import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
-import { lowerTree, nodeMapFor } from "./frontends/treesitter.js";
+import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
 import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
 import { declaredSurface, entryOf } from "./graph/entry.js";
@@ -47,18 +47,10 @@ export interface ReadOptions {
   /**
    * TEMPORARY measurement lever (removed once no language with a syntax frontend stays on the
    * old extractors). "dual" (default): the old extractors read every language whose LANGUAGES row says
-   * legacy (python and go), next to the syntax frontends. "off": they read no language that has a syntax
-   * frontend; java, php and ruby still go through them. TypeScript and JavaScript are off in both modes.
+   * legacy, next to the syntax frontends. "off": they read no language that has a syntax frontend.
+   * TypeScript, JavaScript and C# are off in both modes.
    */
   legacy?: "dual" | "off";
-  /**
-   * TEMPORARY build lever (design 4.7, landing B; removed when src/lang.ts gives these languages the
-   * tree-sitter frontend). The listed languages are read by the tree-sitter frontend in this read, and the
-   * old extractors are off for them whatever `legacy` says, even while src/lang.ts still has them
-   * legacy-lexical or none. A language with no tree-sitter NodeMap is ignored. Judgment is unchanged: a
-   * language whose LANGUAGES row says frontend "none" (csharp) still abstains unsupported-language.
-   */
-  syntaxFrontends?: LanguageId[];
 }
 
 export interface ReadResult {
@@ -88,24 +80,15 @@ function legacySaw(output: ProducerOutput, languages: readonly LanguageId[]): bo
   });
 }
 
-/** Which frontend reads each language in one read: src/lang.ts, with the languages ReadOptions.syntaxFrontends moves onto tree-sitter. */
-type FrontendOf = (language: LanguageId) => LanguageInfo["frontend"];
-
-function frontendsOf(options: Pick<ReadOptions, "syntaxFrontends">): FrontendOf {
-  const moved = new Set((options.syntaxFrontends ?? []).filter((language) => nodeMapFor(language) !== undefined));
-  return (language) => (moved.has(language) ? "tree-sitter" : languageInfo(language).frontend);
-}
-
 /** True when a syntax frontend (the TypeScript compiler or tree-sitter) reads the language. */
-function hasSyntaxFrontend(language: LanguageId, frontendOf: FrontendOf): boolean {
-  const frontend = frontendOf(language);
+function hasSyntaxFrontend(language: LanguageId): boolean {
+  const frontend = languageInfo(language).frontend;
   return frontend === "ts-compiler" || frontend === "tree-sitter";
 }
 
-/** True when the old extractors read the language in this run. A language moved by syntaxFrontends never is. */
-function legacyReads(language: LanguageId, mode: NonNullable<ReadOptions["legacy"]>, frontendOf: FrontendOf): boolean {
-  if (frontendOf(language) !== languageInfo(language).frontend) return false;
-  return languageInfo(language).legacy && !(mode === "off" && hasSyntaxFrontend(language, frontendOf));
+/** True when the old extractors read the language in this run. */
+function legacyReads(language: LanguageId, mode: NonNullable<ReadOptions["legacy"]>): boolean {
+  return languageInfo(language).legacy && !(mode === "off" && hasSyntaxFrontend(language));
 }
 
 /**
@@ -147,12 +130,12 @@ interface Program {
   files: SourceFile[];
 }
 
-function programsOf(files: readonly SourceFile[], languages: readonly LanguageId[], frontendOf: FrontendOf): Program[] {
+function programsOf(files: readonly SourceFile[], languages: readonly LanguageId[]): Program[] {
   const out: Program[] = [];
-  const compiler = languages.filter((language) => frontendOf(language) === "ts-compiler");
+  const compiler = languages.filter((language) => languageInfo(language).frontend === "ts-compiler");
   if (compiler.length) out.push({ languages: compiler, files: files.filter((file) => compiler.includes(file.language)) });
   for (const language of languages) {
-    if (frontendOf(language) === "tree-sitter") out.push({ languages: [language], files: files.filter((file) => file.language === language) });
+    if (languageInfo(language).frontend === "tree-sitter") out.push({ languages: [language], files: files.filter((file) => file.language === language) });
   }
   return out;
 }
@@ -246,10 +229,9 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const { otherLanguages, artifacts } = listed;
   const skipped = [...listed.skipped];
   const legacyMode = options.legacy ?? "dual";
-  const frontendOf = frontendsOf(options);
   const notes: string[] = [];
   const files = listed.files;
-  const repeated = new Set([...repeatedFiles(files, (language) => hasSyntaxFrontend(language, frontendOf) && !legacyReads(language, legacyMode, frontendOf))].map((file) => file.rel));
+  const repeated = new Set([...repeatedFiles(files, (language) => hasSyntaxFrontend(language) && !legacyReads(language, legacyMode))].map((file) => file.rel));
   if (repeated.size) {
     const names = [...repeated].sort();
     notes.push(`${names.length} file(s) repeat another file's content exactly (a second copy of the same module) and were not counted: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", ..." : ""}.`);
@@ -289,7 +271,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   }
 
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
-  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode, frontendOf));
+  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
   let legacy: LegacyExtraction | undefined;
   let legacyOutput: ProducerOutput | undefined;
   if (legacyLanguages.length) {
@@ -301,8 +283,8 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
   // A language whose old reader did not run (python3 missing or stopped) is read as with the frontend alone.
   const notRead = new Set(legacy?.notRead ?? []);
-  for (const program of programsOf(files, present, frontendOf)) {
-    const dual = program.languages.every((language) => legacyReads(language, legacyMode, frontendOf) && !notRead.has(language));
+  for (const program of programsOf(files, present)) {
+    const dual = program.languages.every((language) => legacyReads(language, legacyMode) && !notRead.has(language));
     try {
       const read = await readProgram(absolute, program, generator, dual, kind);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
@@ -345,12 +327,12 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0, unreached });
   const dynamicDispatch = signals.dynamicDispatch.filter((at) => !dispatchRead.has(`${at.file}:${at.line}`));
   const grammarMissing = skipped.filter((file) => file.reason === "grammar-missing").map((file) => file.file);
-  const judgment = judge(assembled, { files, otherLanguages, artifacts, frontendOf, ...(grammarMissing.length ? { grammarMissing } : {}), signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
+  const judgment = judge(assembled, { files, otherLanguages, artifacts, ...(grammarMissing.length ? { grammarMissing } : {}), signals: { graphql: signals.graphql, dynamicDispatch, passThrough } });
   const model: SdkModel = {
     ...assembled,
     notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],
     // The languages only the old extractors read keep their coverage and wrappers in the routes view.
-    ...(legacy && legacyLanguages.some((language) => !hasSyntaxFrontend(language, frontendOf))
+    ...(legacy && legacyLanguages.some((language) => !hasSyntaxFrontend(language))
       ? { legacyView: { wrappers: [...legacy.wrappers], coverage: { publicMethods: legacy.coverage.publicMethods, reached: legacy.coverage.reached, unreached: [...legacy.coverage.unreached], silentFiles: [...legacy.coverage.silentFiles] } } }
       : {}),
     stats: { ...assembled.stats, ms: Math.round(performance.now() - started) },

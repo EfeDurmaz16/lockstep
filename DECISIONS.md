@@ -1486,3 +1486,27 @@ declares a native install script (`node-gyp-build`) for an addon Lockstep never 
 the latest on npm today, and each loaded on the pinned runtime on Node 26.7.0 and Node 22.23.2
 (`test/read-grammars.test.ts` parses one file per language on both). A grammar that goes missing or
 changes is the typed `grammar-missing` skip and the `unsupported-language` abstain, as before.
+
+## Java, PHP, Ruby and C# are read by their tree-sitter frontends; the old extractors stay next to Java, PHP and Ruby (2026-11-25)
+
+`src/lang.ts` gives Java, PHP, Ruby and C# the tree-sitter frontend. The temporary `syntaxFrontends`
+lever and `lockstep read --syntax-frontend` are gone; `--legacy off|dual` stays until the last old
+extractor is deleted.
+
+C# has no old reader, so it reads with the frontend alone (`legacy: false`). Java, PHP and Ruby keep
+`legacy: true`: the old extractors still read next to the frontend and assemble merges the facts.
+The rule for turning one off is the same as for Python and Go: the frontend alone reads at least
+what the old extractor read on the pinned non-held-out sources. Measured on 116 Java, PHP and Ruby
+sources in the clone cache (old build default read against this build with `--legacy off`, real
+routes only, name guesses left out), none of the three meets it:
+
+- Java loses real routes on 9 of 40 sources, among them EasyPost 115, TrueLayer 33 (read again by the
+  annotation-route rule), ShipEngine 9 and firebase-admin 8.
+- PHP loses on 17 of 37, among them mailgun 131, Asana 94, razorpay 37, EasyPost 28 and plivo 21.
+- Ruby loses on 19 of 39, among them Asana 176, mailgun 113, EasyPost 103, vault 91 and octokit 45.
+
+The cost of dual reading is the old extractor's phantoms where it read a path the code does not send
+(Shopify PHP's 48 `$PATHS` rows, bench row PA-15): they stay until PHP's old reader is turned off.
+
+What would flip it, per language: the frontend alone reading at least as much as the old extractor on
+the same sources, measured the same way.

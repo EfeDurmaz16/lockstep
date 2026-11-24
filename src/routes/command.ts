@@ -61,8 +61,7 @@ export interface ReadSourceOptions {
   reference?: ReferenceModel;
   /** Sibling SDK models a CLI or MCP source delegates to (lockstep read --sibling). */
   siblings?: readonly SdkModel[];
-  /** TEMPORARY landing B levers (ReadOptions.syntaxFrontends and legacy), passed to the reader as given. */
-  syntaxFrontends?: LanguageId[];
+  /** TEMPORARY landing B lever (ReadOptions.legacy), passed to the reader as given. */
   legacy?: "off" | "dual";
 }
 
@@ -87,7 +86,6 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
       ...(options.reference ? { reference: options.reference } : {}),
       ...(options.siblings?.length ? { siblings: options.siblings } : {}),
-      ...(options.syntaxFrontends?.length ? { syntaxFrontends: options.syntaxFrontends } : {}),
       ...(options.legacy ? { legacy: options.legacy } : {}),
     });
     const model = read.model;
