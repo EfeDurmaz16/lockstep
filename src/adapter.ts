@@ -1,5 +1,6 @@
 import type { ApiIR, Omission, Operation, Resource } from "./ir.js";
 import { jsIdent, pyIdent } from "./ident.js";
+import { operationIdIdent } from "./client/names/legacy.js";
 import { nameSurfaceOperation } from "./client/names/overlay.js";
 import { formatOmissionRows } from "./graph/diagnostics.js";
 
@@ -31,12 +32,7 @@ export interface AdapterCall {
 function uniqueKind(resource: Resource, op: Operation): string {
   const same = resource.operations.filter((item) => item.kind === op.kind);
   if (op.kind !== "action" && same.length === 1) return op.kind;
-  return jsIdent(op.id);
-}
-
-function camelTail(id: string): string {
-  const tail = id.includes(":") ? (id.split(":").at(-1) ?? id) : id;
-  return tail.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return operationIdIdent(op.id, "ts");
 }
 
 export function routesFromIr(api: ApiIR): AdapterRoute[] {
@@ -60,9 +56,9 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
       // named the resource, and the field is the method (mirrors surfaceNs).
       const named = op.graphql ? { resource: resource.name, method: jsIdent(op.graphql.field) } : nameSurfaceOperation(op);
       const method = named.method;
-      const tail = camelTail(op.id);
+      const tail = operationIdIdent(op.id, "tail");
       const alts = [
-        ...new Set([legacyMethod, tail, jsIdent(op.id), pyIdent(op.id)].filter((name) => name && name !== method)),
+        ...new Set([legacyMethod, tail, operationIdIdent(op.id, "ts"), operationIdIdent(op.id, "python")].filter((name) => name && name !== method)),
       ];
       return {
         operationId: op.id,
@@ -71,8 +67,8 @@ export function routesFromIr(api: ApiIR): AdapterRoute[] {
         altResources: legacyResource === named.resource ? [] : [legacyResource],
         method,
         directMethods: {
-          ts: unique(jsIdent(op.id), usedTs),
-          py: unique(pyIdent(op.id), usedPy),
+          ts: unique(operationIdIdent(op.id, "ts"), usedTs),
+          py: unique(operationIdIdent(op.id, "python"), usedPy),
         },
         altMethods: alts,
         pathParams: op.pathParams.map((param) => param.name),
@@ -107,7 +103,7 @@ export function unwrapPublished(value: unknown): unknown {
 
 export function pickFunction(client: Record<string, unknown>, route: AdapterRoute): ((...args: unknown[]) => unknown) | undefined {
   for (const root of clientRoots(client)) {
-    for (const name of [route.directMethods?.ts, route.operationId, jsIdent(route.operationId)]) {
+    for (const name of [route.directMethods?.ts, route.operationId, operationIdIdent(route.operationId, "ts")]) {
       if (!name) continue;
       const direct = root[name];
       if (typeof direct === "function") return (direct as (...args: unknown[]) => unknown).bind(root);

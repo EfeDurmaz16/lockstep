@@ -12,6 +12,8 @@
  *   resourceClassNames surfaceResourceClassNames: the class each flat
  *                      namespace is emitted under
  *   rawPathParamNames  uniqueParamNames on the raw methods' path parameters
+ *   operationIdIdent   an operation id as an identifier, for the raw methods
+ *                      and the `lockstep adapt` files that call a vendor SDK
  *
  * TEMPORARY, like the ladders in collisions.ts: deleted with the legacy
  * emitters (PR 6 and PR 7), which are the only readers.
@@ -47,6 +49,21 @@ function namespaceIn(model: ClientModel, key: OperationKey, target: MemberTarget
  * `sanitize: false` keeps the authored id as written (generate's sanitizeIds
  * option, which the demo and a few tests turn off).
  */
+/**
+ * An operation id spelled as an identifier on one target: the raw method rule
+ * (`list-widgets` is `listWidgets` in TypeScript, `list_widgets` in Python).
+ * `tail` reads only the part after the last `:` and lifts `_x` to `X`, the
+ * spelling vendor SDKs use for namespaced ids (`files:upload_session` is
+ * `uploadSession`); the adapter tries it as an alternative method name.
+ */
+export function operationIdIdent(id: string, target: MemberTarget | "tail"): string {
+  if (target === "tail") {
+    const tail = id.includes(":") ? (id.split(":").at(-1) ?? id) : id;
+    return tail.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  }
+  return target === "ts" ? jsIdent(id) : pyIdent(id);
+}
+
 export function rawMethodIds(model: ClientModel, target: MemberTarget, sanitize = true): Map<OperationKey, string> {
   const used = new Set<string>(target === "ts" ? JS_CLIENT_MEMBERS : PY_CLIENT_MEMBERS);
   for (const key of model.operations.keys()) {
@@ -57,7 +74,7 @@ export function rawMethodIds(model: ClientModel, target: MemberTarget, sanitize 
   const out = new Map<OperationKey, string>();
   for (const [key, contract] of model.operations) {
     const id = contract.operationId ?? key;
-    out.set(key, takeCounted(!sanitize ? id : target === "ts" ? jsIdent(id) : pyIdent(id), used));
+    out.set(key, takeCounted(!sanitize ? id : operationIdIdent(id, target), used));
   }
   return out;
 }
