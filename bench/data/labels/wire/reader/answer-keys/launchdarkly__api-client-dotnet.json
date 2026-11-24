@@ -1,0 +1,433 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/launchdarkly__api-client-dotnet",
+  "level": "wire",
+  "tool": "read",
+  "source": "launchdarkly/api-client-dotnet@07d41f64affe5b29b77cff30e13c48052965e68d README.md: rows of the generated endpoint table; 105 rows, 105 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-25",
+  "sdk": "launchdarkly__api-client-dotnet",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/relay-auto-configs"
+    },
+    {
+      "verb": "POST",
+      "path": "/account/relay-auto-configs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/account/relay-auto-configs/{id}/reset"
+    },
+    {
+      "verb": "GET",
+      "path": "/auditlog"
+    },
+    {
+      "verb": "GET",
+      "path": "/auditlog/{resourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/destinations"
+    },
+    {
+      "verb": "POST",
+      "path": "/destinations/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/destinations/{projectKey}/{environmentKey}/{destinationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/destinations/{projectKey}/{environmentKey}/{destinationId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/destinations/{projectKey}/{environmentKey}/{destinationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flag-status/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flag-statuses/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flag-statuses/{projectKey}/{environmentKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flags/{projectKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/flags/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flags/{projectKey}/{environmentKey}/{featureFlagKey}/dependent-flags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/flags/{projectKey}/{featureFlagKey}/copy"
+    },
+    {
+      "verb": "GET",
+      "path": "/flags/{projectKey}/{featureFlagKey}/dependent-flags"
+    },
+    {
+      "verb": "GET",
+      "path": "/flags/{projectKey}/{featureFlagKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/flags/{projectKey}/{featureFlagKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/integrations"
+    },
+    {
+      "verb": "GET",
+      "path": "/integrations/{integrationKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/integrations/{integrationKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/integrations/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/integrations/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/integrations/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/members"
+    },
+    {
+      "verb": "POST",
+      "path": "/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/members/{memberId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/members/{memberId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/members/{memberId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/members/me"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{projectKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/environments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/environments/{environmentKey}/apiKey"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/environments/{environmentKey}/mobileKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{approvalRequestId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{approvalRequestId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{approvalRequestId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{approvalRequestId}/apply"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{approvalRequestId}/review"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes-conflicts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{scheduledChangeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{scheduledChangeId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{scheduledChangeId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/roles"
+    },
+    {
+      "verb": "POST",
+      "path": "/roles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/roles/{customRoleKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/roles/{customRoleKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/roles/{customRoleKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/segments/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/segments/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/segments/{projectKey}/{environmentKey}/{userSegmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/segments/{projectKey}/{environmentKey}/{userSegmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/segments/{projectKey}/{environmentKey}/{userSegmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/segments/{projectKey}/{environmentKey}/{userSegmentKey}/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/segments/{projectKey}/{userSegmentKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/segments/{projectKey}/{userSegmentKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tokens/{tokenId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tokens/{tokenId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tokens/{tokenId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/tokens/{tokenId}/reset"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/evaluations/{envId}/{flagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/events/{type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/mau"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/mau/bycategory"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/streams"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/streams/{source}"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/streams/{source}/bysdkversion"
+    },
+    {
+      "verb": "GET",
+      "path": "/usage/streams/{source}/sdkversions"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-search/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{projectKey}/{environmentKey}/{userKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{projectKey}/{environmentKey}/{userKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{projectKey}/{environmentKey}/{userKey}/flags"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{projectKey}/{environmentKey}/{userKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/users/{projectKey}/{environmentKey}/{userKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{projectKey}/{userKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/users/{projectKey}/{userKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhooks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/webhooks/{resourceId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/webhooks/{resourceId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/webhooks/{resourceId}"
+    }
+  ]
+}

@@ -9,37 +9,38 @@
     "answerKey": "embedded-spec: every get, put, post, patch, delete and head operation of the spec the repository names as the generator input (Speakeasy out.openapi.yaml or workflow source output, hey-api config input, go-swagger Makefile spec, Kiota lock description, Stone route specs of the pinned spec submodule), minus x-speakeasy-ignore and x-fern-ignore; endpoint-table: rows of the form | **VERB** /path | in README.md (file README.md), else in the per-API docs pages (file docs), or Fern wiremock mappings (a lower bound: Fern writes no mapping for an endpoint its wire tests skip); method-reference: <code title=\"verb /path\"> lines of api.md, or of every api.md when the reference is split per resource folder (file **/api.md); stats-file: an endpoint count only. Paths as the key writes them (no server base path added), query stripped, deduped on the kernel's route shape (pathShape). endpointCount is the generator's configured_endpoints, which counts methods, so it can exceed the number of distinct routes"
   },
   "counts": {
-    "sdks": 52,
-    "heldOut": 15,
-    "tuning": 37,
+    "sdks": 66,
+    "heldOut": 18,
+    "tuning": 48,
     "generator": {
       "castiron": 3,
-      "fern": 8,
+      "fern": 9,
       "go-swagger": 1,
       "hey-api": 1,
       "kiota": 1,
-      "openapi-generator": 12,
-      "speakeasy": 3,
+      "openapi-generator": 22,
+      "speakeasy": 4,
       "stainless": 17,
       "stone": 3,
-      "swagger-codegen": 3
+      "swagger-codegen": 5
     },
     "language": {
+      "csharp": 5,
       "go": 21,
-      "java": 2,
+      "java": 6,
       "js": 1,
-      "php": 3,
+      "php": 4,
       "python": 14,
-      "ruby": 1,
+      "ruby": 5,
       "ts": 10
     },
     "answerKey": {
-      "embedded-spec": 9,
-      "endpoint-table": 23,
+      "embedded-spec": 10,
+      "endpoint-table": 36,
       "method-reference": 20
     },
-    "operations": 15662,
-    "leftOut": 35
+    "operations": 18265,
+    "leftOut": 57
   },
   "sdks": [
     {
@@ -106,6 +107,36 @@
         "kind": "endpoint-table",
         "file": "wiremock/wiremock-mappings.json"
       }
+    },
+    {
+      "id": "bandwidth__csharp-sdk",
+      "org": "bandwidth",
+      "repo": "Bandwidth/csharp-sdk",
+      "sha": "0c8786a68addb41fd8b96b23f8718ce84a7dde80",
+      "language": "csharp",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.7.0",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      },
+      "note": "held-out control pin added by PR 4b c0-pins under design-pr4b 12 Q4, so the PA-13 held-out headline covers csharp; builders never open this row. Drawn with src/stats stratifiedSample (stratum language, perStratum 1, items sorted by repo) seed generated-sdks-2026-11-25-pr4b-c0-heldout from the csharp candidates whose answer key has at least 10 operations: Bandwidth/csharp-sdk, OneSignal/onesignal-dotnet-api, openfga/dotnet-sdk. Pin: HEAD resolved with git ls-remote on 2026-11-25; heldOut by the lock rule for an org held out in or absent from fleets.lock.json"
+    },
+    {
+      "id": "clerk__clerk-sdk-ruby",
+      "org": "clerk",
+      "repo": "clerk/clerk-sdk-ruby",
+      "sha": "be1817ef189bc544644d0494136aa090075bfd96",
+      "language": "ruby",
+      "generator": "speakeasy",
+      "generatorVersion": "1.800.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "embedded-spec",
+        "file": ".speakeasy/out.openapi.yaml"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: the fleets.lock.json sha. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
     },
     {
       "id": "cloudflare__cloudflare-go",
@@ -240,6 +271,21 @@
         "kind": "method-reference",
         "file": "api.md"
       }
+    },
+    {
+      "id": "getbrevo__brevo-csharp",
+      "org": "brevo",
+      "repo": "getbrevo/brevo-csharp",
+      "sha": "75d54c2f829c1f225db37b9c430ce2e971d5b6ca",
+      "language": "csharp",
+      "generator": "swagger-codegen",
+      "generatorVersion": "2.4.9",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: the fleets.lock.json sha. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
     },
     {
       "id": "getbrevo__brevo-go",
@@ -377,6 +423,21 @@
       }
     },
     {
+      "id": "launchdarkly__api-client-dotnet",
+      "org": "launchdarkly",
+      "repo": "launchdarkly/api-client-dotnet",
+      "sha": "07d41f64affe5b29b77cff30e13c48052965e68d",
+      "language": "csharp",
+      "generator": "swagger-codegen",
+      "generatorVersion": "2.4.17",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
       "id": "launchdarkly__api-client-go",
       "org": "launchdarkly",
       "repo": "launchdarkly/api-client-go",
@@ -389,6 +450,36 @@
         "kind": "endpoint-table",
         "file": "README.md"
       }
+    },
+    {
+      "id": "launchdarkly__api-client-java",
+      "org": "launchdarkly",
+      "repo": "launchdarkly/api-client-java",
+      "sha": "32890655b5ef56430fa6aab0a5a9dede4a57e143",
+      "language": "java",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.18.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
+      "id": "launchdarkly__api-client-php",
+      "org": "launchdarkly",
+      "repo": "launchdarkly/api-client-php",
+      "sha": "c2a98ef20c59d8953248263716181caa071a6cfb",
+      "language": "php",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.16.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "README.md"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
     },
     {
       "id": "launchdarkly__api-client-typescript",
@@ -431,6 +522,35 @@
       }
     },
     {
+      "id": "lob__lob-dotnet",
+      "org": "lob",
+      "repo": "lob/lob-dotnet",
+      "sha": "8bd4e43927fb0468a37f73b721398083868d5b1e",
+      "language": "csharp",
+      "generator": "openapi-generator",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
+      "id": "lob__lob-java",
+      "org": "lob",
+      "repo": "lob/lob-java",
+      "sha": "3fbb5295f9033925ebc6366474e567a1e22c0cef",
+      "language": "java",
+      "generator": "openapi-generator",
+      "generatorVersion": "5.3.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
       "id": "lob__lob-python",
       "org": "lob",
       "repo": "lob/lob-python",
@@ -443,6 +563,21 @@
         "kind": "endpoint-table",
         "file": "docs"
       }
+    },
+    {
+      "id": "lob__lob-ruby",
+      "org": "lob",
+      "repo": "lob/lob-ruby",
+      "sha": "75ea680fb38896ab36075d975dc344c9b2365d4b",
+      "language": "ruby",
+      "generator": "openapi-generator",
+      "generatorVersion": "5.2.1",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: the fleets.lock.json sha. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
     },
     {
       "id": "mercurytechnologies__mercury-go",
@@ -538,6 +673,20 @@
       }
     },
     {
+      "id": "onesignal__onesignal-java-api",
+      "org": "onesignal",
+      "repo": "OneSignal/onesignal-java-api",
+      "sha": "9997e7cb0327e0e941cb7e7b35ac463179377852",
+      "language": "java",
+      "generator": "openapi-generator",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "held-out control pin added by PR 4b c0-pins under design-pr4b 12 Q4, so the PA-13 held-out headline covers java; builders never open this row. Drawn with src/stats stratifiedSample (stratum language, perStratum 1, items sorted by repo) seed generated-sdks-2026-11-25-pr4b-c0-heldout from the java candidates whose answer key has at least 10 operations: ionos-cloud/sdk-java, OneSignal/onesignal-java-api, openfga/java-sdk. Pin: HEAD resolved with git ls-remote on 2026-11-25; heldOut by the lock rule for an org held out in or absent from fleets.lock.json"
+    },
+    {
       "id": "onesignal__onesignal-python-api",
       "org": "onesignal",
       "repo": "OneSignal/onesignal-python-api",
@@ -603,6 +752,21 @@
       }
     },
     {
+      "id": "ory__client-dotnet",
+      "org": "ory",
+      "repo": "ory/client-dotnet",
+      "sha": "a6fdac72259b2240997e38e8d8b5caa6f6ad583d",
+      "language": "csharp",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.22.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
       "id": "ory__client-go",
       "org": "ory",
       "repo": "ory/client-go",
@@ -659,6 +823,21 @@
       }
     },
     {
+      "id": "ory__client-ruby",
+      "org": "ory",
+      "repo": "ory/client-ruby",
+      "sha": "a607b4ac8b1b2c2f242457310ee022b4c292d699",
+      "language": "ruby",
+      "generator": "openapi-generator",
+      "generatorVersion": "7.17.0",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: HEAD resolved with git ls-remote on 2026-11-25. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
       "id": "plaid__plaid-go",
       "org": "plaid",
       "repo": "plaid/plaid-go",
@@ -673,6 +852,20 @@
       }
     },
     {
+      "id": "segmentio__public-api-sdk-java",
+      "org": "segmentio",
+      "repo": "segmentio/public-api-sdk-java",
+      "sha": "9336f6fd19c994c7643086021aed0080050a773f",
+      "language": "java",
+      "generator": "openapi-generator",
+      "heldOut": false,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "docs"
+      },
+      "note": "tuning-only pin added by PR 4b c0-pins under design-pr4b 12 Q4 (PA-16 data: Java, Ruby, C# and PHP pins). Pin: the fleets.lock.json sha. Chosen as fleets.lock.json pins first, then the order of the c0-pins candidate list; answer key derived by the import script's readers from the repository at the pin"
+    },
+    {
       "id": "square__square-go-sdk",
       "org": "square",
       "repo": "square/square-go-sdk",
@@ -685,6 +878,21 @@
         "kind": "endpoint-table",
         "file": "wiremock/wiremock-mappings.json"
       }
+    },
+    {
+      "id": "square__square-ruby-sdk",
+      "org": "square",
+      "repo": "square/square-ruby-sdk",
+      "sha": "45dea256470b24b9c6789673cfcca2a41a78d0b6",
+      "language": "ruby",
+      "generator": "fern",
+      "generatorVersion": "1.40.0",
+      "heldOut": true,
+      "answerKey": {
+        "kind": "endpoint-table",
+        "file": "wiremock/wiremock-mappings.json"
+      },
+      "note": "held-out control pin added by PR 4b c0-pins under design-pr4b 12 Q4, so the PA-13 held-out headline covers ruby; builders never open this row. Drawn with src/stats stratifiedSample (stratum language, perStratum 1, items sorted by repo) seed generated-sdks-2026-11-25-pr4b-c0-heldout from the ruby candidates whose answer key has at least 10 operations: fastly/fastly-ruby, ionos-cloud/sdk-ruby, OneSignal/onesignal-ruby-api, square/square-ruby-sdk. Pin: the fleets.lock.json sha; heldOut by the lock rule for an org held out in or absent from fleets.lock.json"
     },
     {
       "id": "togethercomputer__together-go",
@@ -742,10 +950,34 @@
   ],
   "leftOut": [
     {
+      "repo": "auth0/auth0.net",
+      "generator": "fern",
+      "language": "csharp",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
       "repo": "auth0/node-auth0",
       "generator": "fern",
       "language": "ts",
       "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "clerk/clerk-sdk-csharp",
+      "generator": "speakeasy",
+      "language": "csharp",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://raw.githubusercontent.com/clerk/openapi-specs/refs/heads/main/bapi/2026-05-12.yml)"
+    },
+    {
+      "repo": "clerk/clerk-sdk-java",
+      "generator": "speakeasy",
+      "language": "java",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://raw.githubusercontent.com/clerk/openapi-specs/refs/heads/main/bapi/2026-05-12.yml)"
+    },
+    {
+      "repo": "clerk/clerk-sdk-php",
+      "generator": "speakeasy",
+      "language": "php",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://raw.githubusercontent.com/clerk/openapi-specs/refs/heads/main/bapi/2026-05-12.yml)"
     },
     {
       "repo": "clerk/clerk-sdk-python",
@@ -784,10 +1016,40 @@
       "reason": "no generator manifest and no embedded OpenAPI file in the repository"
     },
     {
+      "repo": "docusign/docusign-esign-csharp-client",
+      "generator": "swagger-codegen",
+      "language": "csharp",
+      "reason": "no swagger-codegen marker (marker file)"
+    },
+    {
+      "repo": "docusign/docusign-esign-java-client",
+      "generator": "swagger-codegen",
+      "language": "java",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
       "repo": "docusign/docusign-esign-node-client",
       "generator": "swagger-codegen",
       "language": "js",
       "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "docusign/docusign-esign-php-client",
+      "generator": "swagger-codegen",
+      "language": "php",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "docusign/docusign-esign-ruby-client",
+      "generator": "swagger-codegen",
+      "language": "ruby",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "elevenlabs/elevenlabs-dotnet",
+      "generator": "fern",
+      "language": "csharp",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
     },
     {
       "repo": "elevenlabs/elevenlabs-js",
@@ -820,6 +1082,12 @@
       "reason": "api/v2.0/swagger.yaml does not parse: Missing closing 'quote at line 7304, column 148:"
     },
     {
+      "repo": "goshippo/shippo-java-sdk",
+      "generator": "speakeasy",
+      "language": "java",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://docs.goshippo.com/spec/shippoapi/public-api.yaml)"
+    },
+    {
       "repo": "goshippo/shippo-javascript-sdk",
       "generator": "speakeasy",
       "language": "ts",
@@ -850,6 +1118,12 @@
       "reason": "no generator manifest and no embedded OpenAPI file in the repository"
     },
     {
+      "repo": "kinde-oss/kinde-java-sdk",
+      "generator": "openapi-generator",
+      "language": "java",
+      "reason": "no openapi-generator marker (marker file)"
+    },
+    {
       "repo": "mailchimp/mailchimp-marketing-python",
       "generator": "swagger-codegen",
       "language": "python",
@@ -865,6 +1139,12 @@
       "repo": "mailchimp/mailchimp-marketing-typescript-sdk",
       "generator": "fern",
       "language": "ts",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "merge-api/merge-java-client",
+      "generator": "fern",
+      "language": "java",
       "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
     },
     {
@@ -892,10 +1172,22 @@
       "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (registry.speakeasyapi.dev/mistral-dev/mistral-dev/mistral-openapi:v2, output .speakeasy/main.out.openapi.yaml not in the repository)"
     },
     {
+      "repo": "mollie/mollie-api-java",
+      "generator": "speakeasy",
+      "language": "java",
+      "reason": "no .speakeasy/out.openapi.yaml; the workflow source is not committed (https://raw.githubusercontent.com/mollie/openapi-specs/main/specs.yaml)"
+    },
+    {
       "repo": "octokit/go-sdk",
       "generator": "kiota",
       "language": "go",
       "reason": "pkg/github/kiota-lock.json descriptionLocation ../../../../../schemas/api.github.com.json is outside the repository"
+    },
+    {
+      "repo": "openai/openai-ruby",
+      "generator": "castiron",
+      "language": "ruby",
+      "reason": "api.md has no route titles and the stats file states no configured_endpoints"
     },
     {
       "repo": "paypal/PayPal-Python-Server-SDK",
@@ -916,6 +1208,12 @@
       "reason": "no generator manifest and no embedded OpenAPI file in the repository"
     },
     {
+      "repo": "plaid/plaid-java",
+      "generator": "openapi-generator",
+      "language": "java",
+      "reason": "no openapi-generator marker (marker file)"
+    },
+    {
       "repo": "plaid/plaid-node",
       "generator": "fern",
       "language": "ts",
@@ -926,6 +1224,30 @@
       "generator": "openapi-generator",
       "language": "python",
       "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "plaid/plaid-ruby",
+      "generator": "openapi-generator",
+      "language": "ruby",
+      "reason": "no endpoint table in README.md or docs, and no generator manifest and no embedded OpenAPI file in the repository"
+    },
+    {
+      "repo": "segmentio/public-api-sdk-csharp",
+      "generator": "openapi-generator",
+      "language": "csharp",
+      "reason": "no openapi-generator marker (marker file)"
+    },
+    {
+      "repo": "square/square-dotnet-sdk",
+      "generator": "fern",
+      "language": "csharp",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
+    },
+    {
+      "repo": "square/square-java-sdk",
+      "generator": "fern",
+      "language": "java",
+      "reason": "no wiremock/wiremock-mappings.json (Fern writes it only with wire tests on); reference.md lists methods without routes"
     },
     {
       "repo": "square/square-nodejs-sdk",
@@ -944,6 +1266,24 @@
       "generator": "fern",
       "language": "go",
       "reason": "wiremock/wiremock-mappings.json lists no operation"
+    },
+    {
+      "repo": "XeroAPI/Xero-Java",
+      "generator": "openapi-generator",
+      "language": "java",
+      "reason": "no openapi-generator marker (marker file)"
+    },
+    {
+      "repo": "XeroAPI/Xero-NetStandard",
+      "generator": "openapi-generator",
+      "language": "csharp",
+      "reason": "no openapi-generator marker (marker file)"
+    },
+    {
+      "repo": "XeroAPI/xero-php-oauth2",
+      "generator": "openapi-generator",
+      "language": "php",
+      "reason": "no openapi-generator marker (marker file)"
     },
     {
       "repo": "XeroAPI/xero-python",

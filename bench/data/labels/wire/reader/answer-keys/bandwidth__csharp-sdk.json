@@ -1,0 +1,233 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/bandwidth__csharp-sdk",
+  "level": "wire",
+  "tool": "read",
+  "source": "Bandwidth/csharp-sdk@0c8786a68addb41fd8b96b23f8718ce84a7dde80 README.md: rows of the generated endpoint table; 55 rows, 55 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-25",
+  "sdk": "bandwidth__csharp-sdk",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/calls"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/calls/{callId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/calls/{callId}/bxml"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/calls/{callId}/recording"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}/media"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}/media"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}/transcription"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}/transcription"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/calls/{callId}/recordings/{recordingId}/transcription"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/transcriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/calls/{callId}/transcriptions/{transcriptionId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/calls/{callId}/transcriptions/{transcriptionId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/code/messaging"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/code/verify"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/code/voice"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/bxml"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/members/{memberId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/members/{memberId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/recordings"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/recordings/{recordingId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/conferences/{conferenceId}/recordings/{recordingId}/media"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/endpoints"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/endpoints/{endpointId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/endpoints/{endpointId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/endpoints/{endpointId}/bxml"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/phoneNumberLookup"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/phoneNumberLookup/bulk"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/phoneNumberLookup/bulk/{requestId}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/phoneNumbers/{phoneNumber}/tollFreeVerification"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/phoneNumbers/{phoneNumber}/tollFreeVerification"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/phoneNumbers/{phoneNumber}/tollFreeVerification"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/recordings"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/statistics"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/tollFreeVerification"
+    },
+    {
+      "verb": "GET",
+      "path": "/accounts/{accountId}/tollFreeVerification/webhooks/subscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/{accountId}/tollFreeVerification/webhooks/subscriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/accounts/{accountId}/tollFreeVerification/webhooks/subscriptions/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/accounts/{accountId}/tollFreeVerification/webhooks/subscriptions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tollFreeVerification/useCases"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{accountId}/media"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/users/{accountId}/media/{mediaId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{accountId}/media/{mediaId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/users/{accountId}/media/{mediaId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/users/{accountId}/messages"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{accountId}/messages"
+    },
+    {
+      "verb": "POST",
+      "path": "/users/{accountId}/messages/multiChannel"
+    }
+  ]
+}
