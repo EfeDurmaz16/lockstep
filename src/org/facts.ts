@@ -16,7 +16,7 @@ import { DESCRIPTION_DEPRECATED, deprecationPhrase } from "./classify.js";
 import { githubRepoOf, nativeRegistryUrl, registryPageUrl } from "./registry.js";
 import { repoLink } from "./repo-view.js";
 import { detailSentence, networkLine } from "./report/wording.js";
-import type { ApiFamily, OrgInventory, OrgSurface, PackageRef, ProbeResult } from "./types.js";
+import { githubPage, type ApiFamily, type OrgInventory, type OrgSurface, type PackageRef, type ProbeResult } from "./types.js";
 import { apiVersionForm, compareApiVersions, comparePep440, compareReleaseVersions, compareVersionsByParts, daysBetween, isGoPseudoVersion, isPlaceholderVersion, isPrereleaseVersion, majorOf, rangeAdmits, rangeFloor } from "./versions.js";
 
 export type FactKind =
@@ -167,7 +167,7 @@ function manifestLink(manifest: Manifest, field?: string): string {
 
 /** A person's link to the surface's repository at the scanned commit. */
 function treeLink(surface: OrgSurface): string {
-  const base = `https://github.com/${surface.repo.owner}/${surface.repo.name}`;
+  const base = githubPage(surface.repo.owner, surface.repo.name);
   if (!surface.repo.sha) return base;
   return `${base}/tree/${surface.repo.sha}${surface.dir ? `/${surface.dir}` : ""}`;
 }
@@ -800,10 +800,10 @@ function deadPackagePointer(inventory: OrgInventory): Derived {
           evidenceClass: "registry-fact",
           sides: [
             { source: `registry:${pointer.package.system}`, link: pointer.registryLink, excerpt: `${pointer.version} names ${pointer.url}` },
-            { source: "github", link: `https://github.com/${pointer.repo}`, excerpt: `HTTP ${pointer.pageStatus}` },
+            { source: "github", link: githubPage(pointer.repo), excerpt: `HTTP ${pointer.pageStatus}` },
           ],
-          anchors: [packageAnchor(pointer.package), `target:https://github.com/${pointer.repo.toLowerCase()}`],
-          curl: `curl -sSI 'https://github.com/${pointer.repo}'`,
+          anchors: [packageAnchor(pointer.package), `target:${githubPage(pointer.repo.toLowerCase())}`],
+          curl: `curl -sSI '${githubPage(pointer.repo)}'`,
           shown: true,
         }),
       );

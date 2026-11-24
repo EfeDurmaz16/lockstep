@@ -9,7 +9,7 @@ import { languageLibraryName, orgTokensOf } from "./family.js";
 import { manifestsIn, type ManifestHit } from "./packages.js";
 import type { RegistryFact } from "./registry.js";
 import { FileTooLarge, readCapped, type RepoView } from "./repo-view.js";
-import { parentDir, type ClassEvidence, type PackageRef, type PackageSystem, type Provenance, type RepoKind, type RepoListing, type SurfaceKind, type TreeEntry } from "./types.js";
+import { githubPage, parentDir, type ClassEvidence, type PackageRef, type PackageSystem, type Provenance, type RepoKind, type RepoListing, type SurfaceKind, type TreeEntry } from "./types.js";
 
 export interface Classification {
   kind: RepoKind;
@@ -233,7 +233,7 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   else if (!showsHow && named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
   else if (!showsHow && !named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
     // No package manifest (an SDK copied in by hand, or built by Gradle or Xcode): the listing calls it a client and it holds source code.
-    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: `https://github.com/${listing.owner}/${listing.name}`, text: `${(listing.description || listing.name).slice(0, 120)}; ${sources} source files` });
+    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: githubPage(listing.owner, listing.name), text: `${(listing.description || listing.name).slice(0, 120)}; ${sources} source files` });
   }
 
   // cli
@@ -277,7 +277,7 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
       const bin = hits.find((candidate) => candidate.bin?.length && !candidate.path.includes("/")) ?? hits.find((candidate) => candidate.name && !candidate.private && candidate.bin?.some((name) => orgTokens.includes(name.toLowerCase())));
       const main = goMod ? (entries.find((entry) => entry.path === "main.go") ?? entries.find((entry) => /^cmd\/[^/]+\/main\.go$/.test(entry.path))) : undefined;
       const evidence = bin ? { rule: "kind:cli-bin", file: bin.path, text: `bin ${bin.bin!.join(", ")}` } : main ? { rule: "kind:cli-go-main", file: main.path, text: main.path === "main.go" ? (goMod?.name?.split("/").pop() ?? "main.go") : main.path.split("/")[1]! } : undefined;
-      if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: `https://github.com/${listing.owner}/${listing.name}`, text: (listing.description || listing.name).slice(0, 160) }];
+      if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: githubPage(listing.owner, listing.name), text: (listing.description || listing.name).slice(0, 160) }];
     }
     if (cli) {
       if (!repoTokens.has("cli") && sdkEvidence.length) {
@@ -358,10 +358,10 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const deprecatedPackage = (extra.registry ?? []).find((fact) => fact.status === "published" && fact.deprecated);
   if (listing.archived) {
     provenance = "archived";
-    because.push({ rule: "provenance:archived", file: `https://github.com/${listing.owner}/${listing.name}`, text: "GitHub marks the repository archived" });
+    because.push({ rule: "provenance:archived", file: githubPage(listing.owner, listing.name), text: "GitHub marks the repository archived" });
   } else if (DESCRIPTION_DEPRECATED.test(listing.description)) {
     provenance = "deprecated";
-    because.push({ rule: "provenance:deprecated-description", file: `https://github.com/${listing.owner}/${listing.name}`, text: listing.description.slice(0, 200) });
+    because.push({ rule: "provenance:deprecated-description", file: githubPage(listing.owner, listing.name), text: listing.description.slice(0, 200) });
   } else if (deprecatedLine >= 0 && readmeEntry) {
     provenance = "deprecated";
     because.push({ rule: "provenance:deprecated-readme", file: readmeEntry.path, line: deprecatedLine + 1, text: readme[deprecatedLine]!.trim().slice(0, 200) });

@@ -5,7 +5,7 @@
 import { evidenceLink, isHttpsLink } from "../facts.js";
 import { repoLink } from "../repo-view.js";
 import { registryPageUrl } from "../registry.js";
-import type { OrgSurface } from "../types.js";
+import { githubPage, type OrgSurface } from "../types.js";
 import type { OrgFactsReport } from "./facts.js";
 import {
   completeLine,
@@ -62,7 +62,7 @@ function viewCell(text: string, link?: string): Cell {
 }
 
 function surfaceRow(surface: OrgSurface): Cell[] {
-  const repoUrl = `https://github.com/${surface.repo.owner}/${surface.repo.name}`;
+  const repoUrl = githubPage(surface.repo.owner, surface.repo.name);
   const at = surface.repo.sha ? `${repoUrl}/tree/${surface.repo.sha}${surface.dir ? `/${surface.dir}` : ""}` : repoUrl;
   const registry = surface.registry;
   const pkg = surface.package;
@@ -108,7 +108,7 @@ export function reportView(report: OrgFactsReport): ReportView {
       { label: LABELS.input, value: typed },
       { label: LABELS.version, value: report.tool.version },
     ],
-    logins: (inventory.via?.length ? inventory.via : inventory.logins.map((login): { login: string; how: string; url?: string } => ({ login, how: "" }))).map((row) => viewCell(loginLine(row), row.url ?? `https://github.com/${row.login}`)),
+    logins: (inventory.via?.length ? inventory.via : inventory.logins.map((login): { login: string; how: string; url?: string } => ({ login, how: "" }))).map((row) => viewCell(loginLine(row), row.url ?? githubPage(row.login))),
     status: [completeLine(inventory.limits.complete, inventory.limits.stoppedBy, inventory.limits.networkErrors), probeLine(report.probe)],
     families: families.filter((family) => family.rows.length || family.specs.length),
     ...(families.some((family) => family.rows.length) ? {} : { emptyFound: LABELS.noSurfaces }),

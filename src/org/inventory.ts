@@ -28,7 +28,7 @@ import { createRegistryClient, githubRepoOf, isPrereleaseVersion, registryPageUr
 import { FileTooLarge, readCapped, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, type RepoView } from "./repo-view.js";
 import { OfflineMiss, type FactStore, type StoreKey } from "./store.js";
 import { rangeFloor } from "./versions.js";
-import { createRunMeter, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
+import { createRunMeter, githubPage, parentDir, recordOf, stringOf, type ClassEvidence, type OrgInput, type OrgInventory, type OrgSurface, type PackagePointer, type PackageRef, type ProbeBudget, type Provenance, type ReleaseState, type RunLimits, type RunMeter, type Skipped, type SpecRef, type SurfaceDependency, type SurfaceKind } from "./types.js";
 
 export interface OrgRunOptions {
   /** Extra logins. */
@@ -185,7 +185,7 @@ async function releaseState(surface: OrgSurface, registry: RegistryFact | undefi
     docOnlyCommitsSince: inScope.length - code.length,
     ...(oldest ? { oldestCodeCommitAt: new Date(oldest).toISOString() } : {}),
     ...(since.truncated ? { commitsListed: since.commits.length } : {}),
-    compareLink: `https://github.com/${surface.repo.owner}/${surface.repo.name}/compare/${encodeURIComponent(tag)}...${surface.repo.sha}`,
+    compareLink: `${githubPage(surface.repo.owner, surface.repo.name)}/compare/${encodeURIComponent(tag)}...${surface.repo.sha}`,
     why: code.length ? `${code.length} code commits after ${tag}` : `no code commit after ${tag}`,
   };
 }

@@ -301,3 +301,11 @@ export interface TreeEntry {
   type: "blob" | "tree" | "commit";
   size?: number;
 }
+
+/**
+ * The github.com page of a repository ("owner/name", or owner and name) or of a login. Links and store keys name
+ * github.com whatever endpoint the run reads from, so a replay and a report read the same address.
+ */
+export function githubPage(ownerOrSlug: string, name?: string): string {
+  return `https://github.com/${name === undefined ? ownerOrSlug : `${ownerOrSlug}/${name}`}`;
+}

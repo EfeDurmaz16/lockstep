@@ -16,7 +16,7 @@ import { basename, join, resolve, sep } from "node:path";
 import { NetRefused, QuotaExceeded, type Checkout, type PartialClone, type RuntimeContext } from "../runtime/index.js";
 import type { GitHubReader } from "./github.js";
 import type { FactStore, StoreKey } from "./store.js";
-import { BudgetSpent, type RepoListing, type RepoRef, type RunMeter, type TreeEntry } from "./types.js";
+import { BudgetSpent, githubPage, type RepoListing, type RepoRef, type RunMeter, type TreeEntry } from "./types.js";
 
 export interface RepoView {
   readonly repo: RepoRef;
@@ -115,7 +115,7 @@ export function cloneUrl(ctx: RuntimeContext, repo: Pick<RepoRef, "owner" | "nam
 export async function resolveRepo(listing: RepoListing, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<RepoRef | undefined> {
   const url = cloneUrl(ctx, listing);
   // Keyed by the repository's github.com address, not the endpoint, so a snapshot replays under any endpoints.
-  const key: StoreKey = { kind: "http", url: `https://github.com/${listing.owner}/${listing.name}.git#${listing.defaultBranch}` };
+  const key: StoreKey = { kind: "http", url: `${githubPage(listing.owner, listing.name)}.git#${listing.defaultBranch}` };
   const known = store.get<{ sha: string } | { missing: true }>(key);
   let sha: string | undefined;
   if (known && (known.fresh || store.offline)) sha = "sha" in known.value ? known.value.sha : undefined;
@@ -402,7 +402,7 @@ async function publicPage(url: string, ctx: RuntimeContext, store: FactStore, ke
  */
 export async function repoCanonical(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<{ owner: string; name: string } | undefined> {
   const web = ctx.endpoints.githubWeb.replace(/\/+$/, "");
-  const page = await publicPage(`${web}/${repo.owner}/${repo.name}`, ctx, store, `https://github.com/${repo.owner}/${repo.name}`);
+  const page = await publicPage(`${web}/${repo.owner}/${repo.name}`, ctx, store, githubPage(repo.owner, repo.name));
   if (page.status !== 200) return undefined;
   if (!page.finalUrl) return { owner: repo.owner, name: repo.name };
   const [owner, name] = new URL(page.finalUrl).pathname.split("/").filter(Boolean);
@@ -415,7 +415,7 @@ export async function repoCanonical(repo: { owner: string; name: string }, ctx: 
  */
 export function repoPageStatus(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<number> {
   const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
-  return publicPageStatus(page, ctx, store, `https://github.com/${repo.owner}/${repo.name}`);
+  return publicPageStatus(page, ctx, store, githubPage(repo.owner, repo.name));
 }
 
 /**
@@ -423,7 +423,7 @@ export function repoPageStatus(repo: { owner: string; name: string }, ctx: Runti
  * github.com address, so a replay runs no git. A failure counts as not found and is kept only for a replay.
  */
 export async function repoResolves(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<boolean> {
-  const key: StoreKey = { kind: "http", url: `https://github.com/${repo.owner}/${repo.name}.git#HEAD` };
+  const key: StoreKey = { kind: "http", url: `${githubPage(repo.owner, repo.name)}.git#HEAD` };
   const known = store.get<{ sha: string } | { missing: true }>(key);
   if (known && (known.fresh || store.offline)) return "sha" in known.value;
   if (meter) meter.gitFetches += 1;
