@@ -88,6 +88,38 @@ describe("PHP fixtures from public SDKs", () => {
     expect(routes(facts).some((route) => /\/(true|false)$/.test(route))).toBe(false);
   });
 
+  it("checkout-sdk-php: $this->baseUri . $path with a path that has no leading slash reads the path, never {baseUri}payments", async () => {
+    // OLD (93b3233a): GET /{baseUri}ideal-external and 35 more shapes no spec path can match.
+    const facts = await readSnippet("php", {
+      "lib/ApiClient.php": [
+        "<?php",
+        "namespace Checkout;",
+        "use GuzzleHttp\\Client;",
+        "class ApiClient {",
+        "  private Client $client;",
+        "  private $baseUri;",
+        "  public function __construct($configuration, ?string $baseUri = null) {",
+        "    $this->client = new Client();",
+        "    $this->baseUri = $baseUri !== null ? $baseUri : $configuration->getEnvironment()->getBaseUri();",
+        "  }",
+        "  public function get(string $path) { return $this->client->request('GET', $this->getRequestUrl($path)); }",
+        "  private function getRequestUrl(string $path): string { return $this->baseUri . $path; }",
+        "}",
+      ].join("\n"),
+      "lib/IdealClient.php": [
+        "<?php",
+        "namespace Checkout;",
+        "class IdealClient {",
+        '  const IDEAL_EXTERNAL_PATH = "ideal-external";',
+        "  private ApiClient $apiClient;",
+        "  public function __construct(ApiClient $apiClient) { $this->apiClient = $apiClient; }",
+        "  public function getInfo() { return $this->apiClient->get(self::IDEAL_EXTERNAL_PATH); }",
+        "}",
+      ].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["GET /ideal-external"]);
+  });
+
   it("intercom-php (Fern): RawClient::encodePathParam($id) is the segment's value, never its is_bool branch's 'true' or 'false'", async () => {
     // OLD (93b3233a): the evaluator followed encodePathParam's body, so GET /calls/true and /calls/false were read
     // next to the call (113 phantom shapes on intercom-php), and the dialect pack read GET /calls without the id.

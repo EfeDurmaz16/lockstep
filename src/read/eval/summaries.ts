@@ -271,9 +271,16 @@ export function hostCut(alt: readonly Part[]): readonly Part[] {
  */
 export function originCut(alt: readonly Part[]): readonly Part[] {
   const [first, second] = alt;
-  if (!first || !("unknown" in first) || !second || !("lit" in second) || !second.lit.startsWith("/") || second.lit.startsWith("//")) return alt;
+  if (!first || !second || !("lit" in second)) return alt;
+  // `$this->baseUri . $path` with baseUri "https://api.checkout.com/" and path "payments" (checkout-sdk-php): a
+  // base-URL hole glued to a segment with no "/" between is the origin, and the segment starts the path.
+  if ("hole" in first && BASE_URL_NAME.test(first.hole) && /^[A-Za-z0-9_~-]/.test(second.lit)) return [first, { lit: `/${second.lit}` }, ...alt.slice(2)];
+  if (!("unknown" in first) || !second.lit.startsWith("/") || second.lit.startsWith("//")) return alt;
   return [{ hole: "origin" }, ...alt.slice(1)];
 }
+
+/** A hole named for a base URL or host (baseUri, base_url, apiBase, host, serverUrl, endpoint). */
+const BASE_URL_NAME = /^(?:_*)(?:api_?)?(?:base_?(?:ur[il]|path)?|host(?:_?name)?|origin|server_?ur[il]|endpoint|root_?ur[il])$/i;
 
 function cutQueries(path: StrVal): StrVal {
   const cut = (alt: readonly Part[]): readonly Part[] => queryCut(hostCut(originCut(alt)));
