@@ -9,7 +9,8 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const ir = loadProjectApi(argv);
   const portRaw = arg("--port", argv);
   const server = await startReferenceServer(ir, portRaw ? Number(portRaw) : 0);
-  process.stdout.write(formatServeBanner(ir, server.url, server.token, clientConfigOf(projectOf(argv)).identity));
+  const config = clientConfigOf(projectOf(argv));
+  process.stdout.write(formatServeBanner(ir, server.url, server.token, config.identity, config.auth));
   await new Promise(() => {
     /* run until SIGINT */
   });
