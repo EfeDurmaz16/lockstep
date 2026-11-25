@@ -215,6 +215,30 @@ describe("stage 4, query", () => {
   });
 });
 
+describe("stage 4, path values against the input", () => {
+  const get = async (sent: string, asked: unknown) => {
+    const exchange = await server.record({ method: "GET", url: `/v1/orders/${sent}`, headers: [BEARER] }, json(200, { ...ORDER, id: sent }));
+    return judgeExchange(exchange, shop, ctxOf(shop, { operationKey: "GET /orders/{id}", input: { path: { id: asked }, query: {}, headers: {}, cookies: {} } }));
+  };
+
+  it("another record's id in the path: LS-REQ-PATH-VALUE with both sides, although the value passes its schema", async () => {
+    expect((await get("ord_2", "ord_1")).issues).toMatchObject([
+      { code: "LS-REQ-PATH-VALUE", kind: "path-value", stage: "query", at: { in: "path", name: "id", pointer: "/path/id" }, expected: 'id = "ord_1"', observed: 'id = "ord_2"', wireEqualsInput: false },
+    ]);
+  });
+
+  it("the id the call was given, also percent-encoded or typed as a number, raises nothing", async () => {
+    expect((await get("ord_1", "ord_1")).issues).toEqual([]);
+    expect((await get("ord%201", "ord 1")).issues).toEqual([]);
+    expect((await get("42", 42)).issues).toEqual([]);
+  });
+
+  it("a call that names no path value (a docs fence) is not judged for it", async () => {
+    const exchange = await server.record({ method: "GET", url: "/v1/orders/ord_2", headers: [BEARER] }, json(200, ORDER));
+    expect(judgeExchange(exchange, shop, ctxOf(shop, { operationKey: "GET /orders/{id}", input: { path: {}, query: {}, headers: {}, cookies: {} } })).issues).toEqual([]);
+  });
+});
+
 describe("stage 5, body", () => {
   const body = { total: 1200, currency: "usd", note: "gift", customer: { email: "a@b.test", name: "Ada" } };
   const input = { path: {}, query: {}, headers: {}, cookies: {}, body };

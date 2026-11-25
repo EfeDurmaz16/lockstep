@@ -87,6 +87,11 @@ const ROWS: Array<[string, CodeInfo]> = [
     "SDK, CLI, MCP or docs: send the value in the declared type. Input: the value the caller gave is not valid for the spec.",
   ),
   row(
+    "LS-REQ-PATH-VALUE", "path-value", "Path names another value than the call's input gives", "high", "gating",
+    `A path parameter on the wire is valid for its schema and is not the value the call was given: the request addresses another record. ${WIRE} Usual causes: the client puts another argument into the path (an account id where the order id belongs), reuses the id of an earlier call, or rewrites the id on the way.`,
+    "SDK, CLI, MCP or docs: put the value the caller gave for this parameter into the path, unchanged.",
+  ),
+  row(
     "LS-REQ-QUERY-VALUE", "query-value", "Query differs from what the call's input gives under the spec's styles", "high", "gating",
     `The query pairs on the wire are not the pairs the spec's styles produce for the input of the call: a value was changed, sent twice, or sent under a name the case forbids. ${WIRE} Usual causes: a default the client adds on its own, a value changed on the way (a cursor, a limit), a parameter sent in two styles at once.`,
     "SDK, CLI, MCP or docs: send exactly the values the caller gave, once, in the declared style.",

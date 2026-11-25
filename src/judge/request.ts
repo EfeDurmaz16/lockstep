@@ -319,6 +319,20 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
         wireEqualsInput: given.found && mine.found === theirs.found && (!mine.found || sameValue(mine.value, theirs.value)),
       });
     }
+    // Intent: a path value that passes its schema and is not the one the call was given addresses
+    // another record. Only scalars are compared (an id), and only when the call names this operation.
+    const scalar = (value: unknown): boolean => typeof value === "string" || typeof value === "number" || typeof value === "boolean";
+    if (location === "path" && !flagged.has(key) && given.found && asked?.key === op.key && scalar(given.value) && scalar(decoded.value) && !sameValue(decoded.value, given.value)) {
+      flagged.add(key);
+      push(stage, {
+        code: "LS-REQ-PATH-VALUE",
+        kind: "path-value",
+        at: { in: "path", name: wire, pointer },
+        schemaPointer: param.decl.pointer,
+        ...pair(`${wire} = ${short(String(given.value), 80)}`, `${wire} = ${short(String(decoded.value), 80)}`),
+        wireEqualsInput: false,
+      });
+    }
   };
 
   /* ---- 3 headers */
