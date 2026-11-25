@@ -618,6 +618,8 @@ function lambdaValue(fnId: string, env: EvalEnv): FnValue {
 type FmtPiece = { lit: string } | { arg: number | string } | { slot: string };
 
 const PRINTF = /^%(?:\[(\d+)\])?[-+# 0]*(?:\d+|\*)?(?:\.(?:\d+|\*))?([a-zA-Z])/;
+/** Ruby's named references in a printf format: `%<name>s` (formatted) and `%{name}`, filled from keyword arguments. */
+const PRINTF_NAMED = /^%(?:<(\w+)>[-+# 0]*(?:\d+)?(?:\.\d+)?[a-zA-Z]|\{(\w+)\})/;
 const PERCENT_NAMED = /^%\(([A-Za-z_][A-Za-z0-9_]*)\)[-+# 0]*\d*(?:\.\d+)?[a-zA-Z]/;
 
 /** Split a format template into literal pieces and argument references. */
@@ -643,6 +645,13 @@ function fmtPieces(style: "printf" | "brace" | "percent" | "template", text: str
         flush();
         pieces.push({ arg: named[1]! });
         i += named[0].length;
+        continue;
+      }
+      const byName = style === "printf" ? PRINTF_NAMED.exec(rest) : null;
+      if (byName) {
+        flush();
+        pieces.push({ arg: (byName[1] ?? byName[2])! });
+        i += byName[0].length;
         continue;
       }
       const match = PRINTF.exec(rest);

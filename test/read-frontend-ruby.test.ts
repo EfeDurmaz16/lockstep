@@ -296,10 +296,18 @@ describe("Ruby frontend: strings, control flow and declarations", () => {
         "  def f",
         "    conn.get('/it\\'s')",
         "  end",
+        // PostHog/posthog-ruby emails.rb: STATUS_PATH = '/api/.../emails/%<message_id>s/' and format(STATUS_PATH, message_id: id).
+        "  STATUS = '/g/%<message_id>s/'",
+        "  def g(id)",
+        "    conn.get(format(STATUS, message_id: id))",
+        "  end",
+        "  def h(id)",
+        "    conn.get(format('/k/%{key}', key: id))",
+        "  end",
         "end",
       ),
     });
-    expect(shapes(model)).toEqual(["GET /h/{id}/x", "GET /q/{id}/r", "GET /c/{id}", "GET /d/{id}", "GET /v1/e/{id}", "GET /it's"]);
+    expect(shapes(model)).toEqual(["GET /h/{id}/x", "GET /q/{id}/r", "GET /c/{id}", "GET /d/{id}", "GET /v1/e/{id}", "GET /it's", "GET /g/{id}", "GET /k/{id}"]);
   });
 
   it("reads if/elsif/else, case/when, unless, a ternary, begin/rescue and a block", async () => {
