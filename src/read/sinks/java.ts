@@ -8,7 +8,7 @@
 // and request objects whose verb is their class (Apache new HttpGet(url) sent through
 // client.execute) need ValueSources the evaluator does not have yet; they are change requests of the
 // Java stage, not rows.
-import { VERB_NAMES, type SinkRow } from "./types.js";
+import { OPTIONS_VERB_NAMES, VERB_NAMES, type SinkRow } from "./types.js";
 
 const rows: SinkRow[] = [];
 
@@ -59,8 +59,8 @@ for (const helper of REST_HELPERS) {
 // org.apache.hc.client5.http.fluent.Request.get(uri) (5.x); HttpClient 5 request builders
 // ClassicRequestBuilder.get(uri) (org.apache.hc.core5.http.io.support) and SimpleRequestBuilder.get(uri)
 // (org.apache.hc.client5.http.async.methods). The static method names the verb; the uri is the first argument.
-const FLUENT4 = ["Get", "Post", "Put", "Patch", "Delete", "Head", "Options", "Trace"];
-const LOWER = ["get", "post", "put", "patch", "delete", "head", "options", "trace"];
+const LOWER = [...Object.keys(OPTIONS_VERB_NAMES), "trace"];
+const FLUENT4 = LOWER.map((name) => name[0]!.toUpperCase() + name.slice(1));
 row({ id: "java/httpclient4.fluent.Request", receiver: "^Request$", method: FLUENT4.join("|"), requiresImport: "org.apache.http.client.fluent", verb: { name: verbs(FLUENT4) }, url: { arg: 0 } });
 row({ id: "java/httpclient5.fluent.Request", receiver: "^Request$", method: LOWER.join("|"), requiresImport: "org.apache.hc.client5.http.fluent", verb: { name: verbs(LOWER) }, url: { arg: 0 } });
 row({ id: "java/httpclient5.ClassicRequestBuilder", receiver: "^ClassicRequestBuilder$", method: LOWER.join("|"), requiresImport: "org.apache.hc.core5.http.io.support", verb: { name: verbs(LOWER) }, url: { arg: 0 } });
@@ -68,7 +68,7 @@ row({ id: "java/httpclient5.SimpleRequestBuilder", receiver: "^SimpleRequestBuil
 
 // Unirest for Java: Unirest.get(url), Unirest.post(url), ... (kong.unirest 3.x, kong.unirest.core 4.x,
 // com.mashape.unirest.http 1.x).
-const UNIREST = ["get", "post", "put", "patch", "delete", "head", "options"];
+const UNIREST = Object.keys(OPTIONS_VERB_NAMES);
 for (const [id, pkg] of [["java/unirest", "kong.unirest"], ["java/unirest-core", "kong.unirest.core"], ["java/unirest-mashape", "com.mashape.unirest.http"]] as const) {
   row({ id, receiver: "^Unirest$", method: UNIREST.join("|"), requiresImport: pkg, verb: { name: verbs(UNIREST) }, url: { arg: 0 } });
 }

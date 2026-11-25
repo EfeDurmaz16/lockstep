@@ -10,6 +10,15 @@ import type { GeneratorId } from "../inputs.js";
  */
 export const VERB_NAMES = { get: "GET", head: "HEAD", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE" } as const;
 
+/** VERB_NAMES plus options: the verb methods of Faraday, Guzzle, Unirest and the PHP and Ruby clients. */
+export const OPTIONS_VERB_NAMES = { ...VERB_NAMES, options: "OPTIONS" } as const;
+
+/**
+ * Every verb an HTTP method enum or a method-named builder may name (Spring HttpMethod.TRACE, .NET
+ * HttpMethod.Connect and Query, Apache Request.Trace): OPTIONS_VERB_NAMES plus trace, connect and query.
+ */
+export const ENUM_VERB_NAMES = { ...OPTIONS_VERB_NAMES, trace: "TRACE", connect: "CONNECT", query: "QUERY" } as const;
+
 export type ValueSource =
   /**
    * A positional index or keyword name. Where an argument may arrive either way (Python), `keyword` names the

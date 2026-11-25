@@ -29,6 +29,7 @@
 // - `using X;` is an ImportIR { local: "*", from: "X", imported: "*" } (it binds no name); `using A = X;` binds A.
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
+import { ENUM_VERB_NAMES } from "../../sinks/types.js";
 import type { ExprRule, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
 import {
   annotationOf,
@@ -578,7 +579,7 @@ const invocation: ExprRule = {
   },
 };
 
-const HTTP_VERBS: Readonly<Record<string, string>> = { get: "GET", post: "POST", put: "PUT", patch: "PATCH", delete: "DELETE", head: "HEAD", options: "OPTIONS", trace: "TRACE", connect: "CONNECT", query: "QUERY" };
+const HTTP_VERBS: Readonly<Record<string, string>> = ENUM_VERB_NAMES;
 
 /** The object initializer of a `new`: `{ Method = HttpMethod.Post, RequestUri = u }` as named arguments; a collection initializer adds none. */
 function initializerArgs(node: Node): Array<{ name: string; node: Node | null }> {

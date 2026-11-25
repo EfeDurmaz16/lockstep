@@ -44,6 +44,7 @@
 // - A text block is its value with the first line break and the incidental indentation removed.
 import type { Node } from "web-tree-sitter";
 import type { Arg, Expr, FnIR, ParamIR } from "../../facts.js";
+import { ENUM_VERB_NAMES } from "../../sinks/types.js";
 import type { ClassSpec, ExprRule, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
 import {
   annotationOf,
@@ -573,7 +574,7 @@ function argsOf(kids: readonly Expr[]): Arg[] {
   return kids.map((value) => ({ value }));
 }
 
-const HTTP_VERBS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]);
+const HTTP_VERBS = new Set<string>(Object.values(ENUM_VERB_NAMES));
 /** Packages whose HTTP method enum may be written out in full (the header). */
 const METHOD_ENUM_PACKAGES = new Set(["org.springframework.http", "org.apache.hc.core5.http"]);
 const METHOD_ENUM_NAME = /^(?:HttpMethod|Method)$/;

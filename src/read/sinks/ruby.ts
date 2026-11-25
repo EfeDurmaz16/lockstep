@@ -11,7 +11,7 @@
 // named argument. Rows that know a receiver only by its usual variable name (conn, http) are `fallback`:
 // they apply only where no rule binds the call to a function of the package.
 import type { GeneratorId } from "../inputs.js";
-import { VERB_NAMES, type SinkRow, type ValueSource } from "./types.js";
+import { OPTIONS_VERB_NAMES, type SinkRow, type ValueSource } from "./types.js";
 
 const rows: SinkRow[] = [];
 
@@ -19,7 +19,7 @@ function row(entry: Omit<SinkRow, "language" | "provenance">): void {
   rows.push({ ...entry, language: "ruby", provenance: "manual" });
 }
 
-const VERB_OF: Readonly<Record<string, string>> = { ...VERB_NAMES, options: "OPTIONS" };
+const VERB_OF: Readonly<Record<string, string>> = OPTIONS_VERB_NAMES;
 const VERBS = Object.keys(VERB_OF);
 /** The verb a library method's own name states, as a declared `name` source (Faraday conn.get sends GET). */
 const BY_NAME: ValueSource = { name: VERB_OF };

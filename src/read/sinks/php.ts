@@ -9,7 +9,7 @@
 // Not a row: file_get_contents with a stream context. Its verb is the context's http.method only when the
 // third argument is given, and a row cannot ask for that; without it every file read would be a request.
 import type { GeneratorId } from "../inputs.js";
-import { VERB_NAMES, type SinkRow, type ValueSource } from "./types.js";
+import { OPTIONS_VERB_NAMES, type SinkRow, type ValueSource } from "./types.js";
 
 const rows: SinkRow[] = [];
 
@@ -41,7 +41,7 @@ const guzzleBody = (arg: number): ValueSource => ({ option: { arg, key: "json" }
 row({ id: "php/guzzle.request", receiver: GUZZLE_CLIENT, method: "request|requestAsync", requiresImport: GUZZLE, verb: { arg: 0 }, url: { arg: 1 }, query: guzzleQuery(2), body: guzzleBody(2) });
 
 // $client->get($uri, $options) and the other magic verb methods of GuzzleHttp\Client, with their Async forms.
-const VERBS: Readonly<Record<string, string>> = { ...VERB_NAMES, options: "OPTIONS" };
+const VERBS: Readonly<Record<string, string>> = OPTIONS_VERB_NAMES;
 const verbNames: Record<string, string> = {};
 for (const [name, verb] of Object.entries(VERBS)) {
   verbNames[name] = verb;
