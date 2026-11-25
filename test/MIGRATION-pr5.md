@@ -207,3 +207,26 @@ Total: 73 tests in 22 files, measured with `vitest run` on the files of this tab
 `test/propose.test.ts` (19 tests) still passes: it tests `src/propose.ts`, which the command no longer uses. `test/propose-command.test.ts` is the test of `lockstep propose`. Delete the first with the module.
 
 Tests that run the built CLI were not exercised with these changes (this stage may not build). After the next build, expect `check --legacy`, `serve` and `diff --observe` cases in `test/loud-cli.test.ts`, `test/corpus-launcher.test.ts`, `test/check-coverage.test.ts`, `test/oracle-check.test.ts` and `test/cold-start-probe.test.ts` to show the same breaks.
+
+## Integration after audit, trust, self-test and the stand-in (stage integrate-g7)
+
+### Ported in this stage
+
+| File | What changed |
+| --- | --- |
+| `test/loud-cli.test.ts` | eight audit and trust cases read the engine's output. The exit-2 messages of the old HTTP observation rows ("no GET returned a 2xx response", "every GET was redirected", "0 findings, N scenarios") are gone: an API that answers 404 or 302 to a declared route is now a finding (`LS-API-ROUTE-MISSING`, `LS-RES-STATUS-UNDECLARED`) and exit 1; a missing credential, unreadable scenarios and omitted operations are exit 2 with the engine's reason. Kept as exit 2: an audit that passes with no client configured |
+| `test/security-canaries.test.ts` | C1 gives trust its own `LOCKSTEP_TOKEN`: without a credential trust sends nothing for a spec that declares one, and the canary needs requests on the wire |
+| `test/selftest.test.ts`, `test/selftest-command.test.ts` | the two pinned gaps are closed (a request to another id, result lies on mcp), so the tests pin that no planted lie is missed on Harbor |
+| `test/harbor.test.ts`, `test/redact.test.ts`, `test/adapt-v2.test.ts`, `test/adapt-v2-review.test.ts`, `test/check.test.ts` | see their rows in the first table |
+
+### New in this stage
+
+| File | What it pins |
+| --- | --- |
+| `test/engine-project-kit.test.ts` | check in a project judges the kit at generate.out; a kit generated for another route fails on that route (bound by operationId); `--gen` judges a fresh kit |
+
+### Still red, with the stage that owns it
+
+| File | Tests | Why |
+| --- | --- | --- |
+| `test/loud-cli.test.ts` | 1 (`check --legacy` on a webhooks-only spec) | the old engine starts the reference server, which is the stand-in now and has no stand-in for a document with no operation. Goes with `check --legacy` (G.6) |
