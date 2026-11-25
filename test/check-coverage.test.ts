@@ -364,7 +364,7 @@ describe("flags that only the local check reads", () => {
   });
 
   it("exits 2 from the command line instead of ignoring the flag", () => {
-    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", NOTES, "--against", "http://127.0.0.1:1", "--max-omitted", "50%"], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", NOTES, "--legacy", "--against", "http://127.0.0.1:1", "--max-omitted", "50%"], { encoding: "utf8" });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("--max-omitted applies to the local check only");
   }, 60_000);

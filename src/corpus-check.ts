@@ -182,7 +182,7 @@ function checkOne(
       cache: join(isolationRoot, "cache"),
     };
     for (const directory of Object.values(isolation)) mkdirSync(directory, { recursive: true });
-    const child = spawn(process.execPath, [cliPath, "check", file, "--json"], {
+    const child = spawn(process.execPath, [cliPath, "check", file, "--legacy", "--json"], {
       stdio: ["ignore", "pipe", "pipe"],
       env: credentialFreeCorpusEnv(process.env, isolation),
       cwd,

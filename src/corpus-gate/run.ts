@@ -324,7 +324,7 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
   // The kit can be hundreds of megabytes on a huge spec; check regenerates its own surfaces.
   if (!options.keep) rmSync(kit, { recursive: true, force: true });
 
-  const check = await runChild(node, [toolchain.cli, "check", specPath, "--limit", String(options.checkLimit)], { cwd: dir, env, timeoutMs: timeout("check") });
+  const check = await runChild(node, [toolchain.cli, "check", specPath, "--legacy", "--limit", String(options.checkLimit)], { cwd: dir, env, timeoutMs: timeout("check") });
   if (check.timedOut) stages.check = timedOut("check", check);
   else if (check.code === 0 && /Result: PASS/.test(check.stdout)) stages.check = { status: "pass", seconds: check.seconds };
   else {

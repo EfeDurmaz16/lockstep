@@ -112,6 +112,7 @@ describe("corpus evidence launcher", () => {
     expect(Buffer.byteLength(result.stdout)).toBeGreaterThan(64 * 1024);
   }, 30_000);
 
+  // The corpus harness reads lockstep.check/v2, so its child is `check --legacy` until the harness is ported (test/MIGRATION-pr5.md).
   it("drains a check child verdict larger than 64 KiB through the pipe the corpus harness reads", () => {
     execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.build.json"], { stdio: "ignore" });
     const root = mkdtempSync(join(tmpdir(), "corpus-child-drain-"));
@@ -124,7 +125,7 @@ describe("corpus evidence launcher", () => {
     const spec = join(root, "spec.json");
     writeFileSync(spec, JSON.stringify({ openapi: "3.0.0", info: { title: "Drain", version: "1" }, paths }));
 
-    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--json"], {
+    const result = spawnSync(process.execPath, [resolve("dist/src/cli.js"), "check", spec, "--legacy", "--json"], {
       stdio: ["ignore", "pipe", "pipe"],
       encoding: "utf8",
       maxBuffer: 8 * 1024 * 1024,

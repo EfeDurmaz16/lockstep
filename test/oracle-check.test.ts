@@ -729,7 +729,7 @@ describe("oracle conformance mode", () => {
     try {
       const result = spawnSync(
         process.execPath,
-        [join(process.cwd(), "dist/src/cli.js"), "check", spec, "--emulate", "github"],
+        [join(process.cwd(), "dist/src/cli.js"), "check", spec, "--legacy", "--emulate", "github"],
         { cwd: dir, encoding: "utf8" },
       );
       expect(result.status).toBe(1);
