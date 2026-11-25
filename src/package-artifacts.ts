@@ -29,6 +29,12 @@ export interface PackageArtifactSources {
   webhooksPy?: string;
   /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
   sdkModules?: Record<string, string>;
+  /**
+   * A language whose SDK comes from its native pack (src/emit): the pack's package files (emitPackage), kit paths
+   * as written. For `ts` they replace package.json and the compiled SDK module tree; for `python` they replace
+   * pyproject.toml and the Python package under src/. This file renders neither for that language.
+   */
+  native?: { readonly ts?: Readonly<Record<string, string>>; readonly python?: Readonly<Record<string, string>> };
 }
 
 export interface PackageArtifactOptions {
@@ -287,13 +293,22 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   for (let index = 1; index < segments.length; index += 1) {
     packageParents[`src/${segments.slice(0, index).join("/")}/__init__.py`] = "";
   }
+  const nativeTs = sources.native?.ts;
+  const nativePython = sources.native?.python;
   return {
     ...compiled,
-    ...(sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)),
-    "pyproject.toml": pyproject(names, options),
+    ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
+    ...(nativeTs ? nativeTs : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
+    ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
     [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
+    ...(nativePython ? nativePython : pythonPackageFiles(sources, packageDir, packageParents)),
+  };
+}
+
+/** The Python package under src/ when the legacy emitter wrote the SDK. */
+function pythonPackageFiles(sources: PackageArtifactSources, packageDir: string, packageParents: Record<string, string>): Record<string, string> {
+  return {
     ...packageParents,
     ...(sources.pyModules
       ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))

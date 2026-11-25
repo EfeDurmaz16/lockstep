@@ -14,7 +14,7 @@
  *
  * The kit-root lockstep.yaml is the user's file once it exists: it is output
  * only when the inputs say the kit dir has none, and writeKit never writes over
- * one. CHANGELOG.md is rendered from the release state the inputs carry
+ * one. A file with ownership "user" (a hooks stub) is handled the same way. CHANGELOG.md is rendered from the release state the inputs carry
  * (src/kit/release.ts); generateKit never reads the file.
  */
 import { createHash } from "node:crypto";
@@ -41,6 +41,11 @@ import { MCP_CLASSIC_MAX } from "./options.js";
 export interface KitFile {
   readonly path: string;
   text(): string;
+  /**
+   * "user": the file is the user's once it exists (a hooks stub). writeKit writes it only when absent and the
+   * artifact manifest does not list it, the way lockstep.yaml is handled.
+   */
+  readonly ownership?: "user";
 }
 
 export interface GeneratedKit {
@@ -112,7 +117,8 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     const omitted = strictFailures(model.ledger);
     if (omitted.length) throw new StrictError(omitted);
   }
-  const lock = lockFrom(model, indexGraph(graph), inputs.lock);
+  const index = indexGraph(graph);
+  const lock = lockFrom(model, index, inputs.lock);
   const sanitize = inputs.options.sanitizeIds;
   const planned = legacyNamesOf(view, graph, model, sanitize);
   if (inputs.previousSpec && !loaded.previous) throw new Error("generateKit: inputs.previousSpec needs its loaded view");
@@ -129,6 +135,8 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     writeProjectFile: inputs.options.writeProjectFile,
     ...(inputs.options.projectFileText !== undefined ? { projectFileText: inputs.options.projectFileText } : {}),
     generator: inputs.generator,
+    index,
+    inputs,
   }, MCP_CLASSIC_MAX);
   return {
     model,
@@ -141,10 +149,11 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
     files: function* (): Iterable<KitFile> {
       const seen = new Set<string>();
       for (const emitter of groups) {
+        const owned = new Set(emitter.userOwned?.() ?? []);
         for (const [path, text] of Object.entries(emitter.files())) {
           if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
           seen.add(path);
-          yield { path, text: () => text };
+          yield owned.has(path) ? { path, text: () => text, ownership: "user" } : { path, text: () => text };
         }
       }
     },
@@ -197,7 +206,12 @@ const RETIRED_FILES = ["ir.json", "ir.skipped.txt"] as const;
  * does not keep a stale IR its manifest no longer lists. Returns the paths written, left and removed.
  */
 export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]; skipped: string[]; removed: string[] } {
-  const files = kitFiles(kit);
+  const files: Record<string, string> = {};
+  const userOwned = new Set<string>();
+  for (const file of kit.files()) {
+    files[file.path] = file.text();
+    if (file.ownership === "user") userOwned.add(file.path);
+  }
   ensureSafeDirectory(outDir);
   const retired = files["graph.ndjson"] !== undefined ? retiredFiles(outDir) : [];
   const written: string[] = [];
@@ -210,7 +224,7 @@ export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]
       // Absent, or not a regular file: atomicWriteGenerated decides whether it may be replaced.
       existing = undefined;
     }
-    if (path === PROJECT_FILE && existing !== undefined) {
+    if ((path === PROJECT_FILE || userOwned.has(path)) && existing !== undefined) {
       skipped.push(path);
       continue;
     }
