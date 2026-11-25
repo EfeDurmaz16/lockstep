@@ -322,6 +322,7 @@ describe("Java sinks: libraries", () => {
         "public class Users {",
         "  private final RestTemplate restTemplate = new RestTemplate();",
         '  public User get(String id) { return restTemplate.exchange("/users/{id}", HttpMethod.GET, null, User.class, id).getBody(); }',
+        '  public void drop(String id) { restTemplate.exchange("/users/{id}/sessions", HttpMethod.DELETE, null, Void.class, id); }',
         '  public User create(User user) { return restTemplate.postForObject("/users", user, User.class); }',
         '  public void remove(String id) { restTemplate.delete("/users/{id}", id); }',
         "}",
@@ -330,6 +331,8 @@ describe("Java sinks: libraries", () => {
     });
     expect(requests(facts).sort()).toEqual([
       "DELETE /users/{id} java/spring.RestTemplate.delete constant/literal",
+      // An imported HttpMethod.DELETE is DELETE, not the first constant of the enum.
+      "DELETE /users/{id}/sessions java/spring.RestTemplate.exchange literal/literal",
       "GET /users/{id} java/spring.RestTemplate.exchange literal/literal",
       "POST /users java/spring.RestTemplate.postForObject constant/literal",
     ]);
