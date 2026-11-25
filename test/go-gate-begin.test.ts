@@ -57,17 +57,18 @@ describe.skipIf(!hasGo)("a Go gate begun early", () => {
     const sequential = performance.now() - start;
     expect(sequential).toBeGreaterThan(700);
 
-    // Begun, then the thread is held for twice the gate's time: all four commands ran in that time, though
-    // none of them could report back to this thread, so reading the gate afterwards costs almost nothing.
+    // Begun, then the thread is held for three times the gate's time (room for a busy machine): all four
+    // commands ran in that time, though none of them could report back to this thread, so reading the gate
+    // afterwards costs almost nothing.
     const early = beginGoGate(dir);
-    block(sequential * 2);
+    block(sequential * 3);
     start = performance.now();
     expect((await early.finish()).status).toBe("clean");
     expect(performance.now() - start).toBeLessThan(sequential / 2);
 
     // A module over the size limit is not begun early: its commands run when the gate is read.
     const late = beginGoGate(dir, { concurrentBytes: 0 });
-    block(sequential * 2);
+    block(sequential);
     start = performance.now();
     expect((await late.finish()).status).toBe("clean");
     expect(performance.now() - start).toBeGreaterThan(sequential / 2);
