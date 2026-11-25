@@ -131,7 +131,7 @@ export function takeCounted(base: string, used: Set<string>): string {
 }
 
 /** reserveClientMember (src/legacy-emit/shared.ts). */
-function clearOfMembers(name: string, reserved: ReadonlySet<string>): string {
+export function clearOfMembers(name: string, reserved: ReadonlySet<string>): string {
   if (!reserved.has(name)) return name;
   let n = 2;
   let out = `${name}_${n}`;
@@ -882,7 +882,9 @@ export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: Readon
     if (authored !== undefined && profile.id === "ts") return jsIdent(authoredStem(authored));
     if (authored !== undefined && profile.id === "python") return `${typePascalOf(authoredStem(authored))}Type`;
     const raw = authored ?? decl.doc?.title;
-    const list = raw !== undefined ? words(authoredStem(raw)) : [...decl.hint.words, decl.hint.role ?? "type"];
+    // Hint words carry the authored property and parameter spellings ("api-overview", "service_ids[]"); split them
+    // again so every target gets an identifier from the same words.
+    const list = raw !== undefined ? words(authoredStem(raw)) : [...decl.hint.words.flatMap((word) => words(word)), decl.hint.role ?? "type"];
     const base = profile.id === "go" ? profile.spell(list, "type") : pascal(list) || "Type";
     const safe = /^[A-Za-z_]/.test(base) ? base : `T${base}`;
     return profile.id === "python" ? `${safe}Type` : safe;

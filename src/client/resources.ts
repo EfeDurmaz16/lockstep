@@ -22,7 +22,8 @@ import type { OperationKey } from "../match/key.js";
 import type { PartialSymbols, ResourceClasses, ResourceNode, TargetSymbol } from "./model.js";
 import { flatIdent, type CanonicalPlan, type NameNode, type NameRule } from "./names/solve.js";
 import { goExported, pascal, words } from "./names/words.js";
-import { TARGETS, type PROFILES, type TargetId, type TargetProfile } from "./targets/registry.js";
+import { JS_CLIENT_MEMBERS, PY_CLIENT_MEMBERS, TARGETS, type PROFILES, type TargetId, type TargetProfile } from "./targets/registry.js";
+import { clearOfMembers } from "./names/collisions.js";
 
 /** Rules a person wrote down: a node they named is pinned. */
 const PINNED_RULES: ReadonlySet<NameRule> = new Set(["lockfile", "config", "config.legacy", "extension"]);
@@ -40,6 +41,10 @@ function accessorOf(profile: TargetProfile, path: readonly string[], rule: NameR
   const pinned = PINNED_RULES.has(rule);
   if (profile.capabilities.nestedResources) {
     const spelled = path.map((segment) => profile.spell(words(segment), "accessor"));
+    // A top-level accessor is a member of the client class: it keeps clear of the runtime client's own members the
+    // way the operations' paths do (namespaceOf), so the node and its operations agree (`constants_2`).
+    const members = profile.id === "ts" ? JS_CLIENT_MEMBERS : profile.id === "python" ? PY_CLIENT_MEMBERS : undefined;
+    if (members && spelled.length) spelled[0] = clearOfMembers(spelled[0]!, members);
     return Object.freeze({
       name: spelled.at(-1)!,
       path: Object.freeze(spelled),

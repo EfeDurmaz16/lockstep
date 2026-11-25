@@ -182,13 +182,25 @@ export const STDLIB_IMPORTS = new Set([
 export const RESERVED_LOCALS = new Set(["ctx", "opts", "params", "body", "out", "err", "r", "s", "q", "h", "res", "req"]);
 
 /** Instance members the emitted JS client owns. A resource accessor may not shadow one. Moved from src/legacy-emit/shared.ts. */
-export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator"]);
+/**
+ * Members the native TypeScript runtime's BaseClient declares (runtime/ts/src/client.ts), public, protected and
+ * private alike: a TypeScript `private` member still clashes with a subclass member of the same name, so no root
+ * resource or root operation may take one.
+ */
+export const TS_RUNTIME_CLIENT_MEMBERS: readonly string[] = Object.freeze([
+  "constructor", "baseUrl", "options", "constants", "extras", "shared", "credentials", "logger", "init", "withOptions", "call", "stream",
+  "callOrStream", "list", "request", "warnOnce", "flagOn", "prepare", "handle", "handleOf", "decode", "reopen", "timeoutOf", "fetchOnce",
+  "buildUrl", "baseHeaders", "send", "noticeDeprecation", "attempt", "follow",
+]);
+export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator", ...TS_RUNTIME_CLIENT_MEMBERS]);
 /**
  * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
  * A resource named like one takes a suffix: an instance attribute would shadow the method.
  * Moved from src/legacy-emit/shared.ts.
  */
-export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
+/** Members the native Python runtime client declares itself (runtime/python/lockstep_runtime/_async/_client.py). */
+export const PY_RUNTIME_OWN_MEMBERS: readonly string[] = Object.freeze(["constants", "call", "list", "stream", "request", "warn_renamed", "error_classes"]);
+export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id", ...PY_RUNTIME_OWN_MEMBERS]);
 /**
  * The client members the PR 6 runtimes own (design-pr6 A7), beside what the legacy emitters own: the Python
  * runtime adds `with_streaming_response` and `request`, the Go runtime `WithOptions`. The TypeScript runtime's
@@ -202,6 +214,7 @@ export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "
 /** Parameter names a generated Python method owns. Moved from src/legacy-emit/shared.ts. */
 export const PY_OPERATION_CONTROL_NAMES = new Set([
   "self", "body", "query", "headers", "cookies", "extra_body", "max_retries", "timeout", "idempotency_key", "last_event_id", "with_response",
+  "extra_headers", "extra_query", "page_token",
 ]);
 /** Members a pydantic model owns; a generated field may not take one. Moved from src/legacy-emit/shared.ts. */
 export const PYDANTIC_MODEL_RESERVED = new Set([

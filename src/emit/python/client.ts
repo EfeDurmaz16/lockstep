@@ -11,7 +11,7 @@ import { code, indent, join, kitFile, lines, SourceFile, type Part } from "../..
 import { Scope } from "../../codegen/scope.js";
 import { sym, type Sym } from "../../codegen/sym.js";
 import { pyString, pyWriter } from "../../codegen/writers/py.js";
-import { PROFILES } from "../../client/targets/registry.js";
+import { PROFILES, PY_RUNTIME_OWN_MEMBERS } from "../../client/targets/registry.js";
 import type { KitFile } from "../../kit/generate.js";
 import type { JsonValue } from "../../source/json.js";
 import type { EmitContext } from "../pack.js";
@@ -31,12 +31,10 @@ function errorNames(ctx: EmitContext): string[] {
 }
 
 /**
- * Public members of the runtime's SyncAPIClient and AsyncAPIClient that the profile's runtimeNames.client does not
- * list yet (read from runtime/python/lockstep_runtime/_async/_client.py). A resource accessor may not shadow one: the
- * runtime reads `self.constants` itself. A clash throws CodegenCollision (change request: add them to
- * PY_RUNTIME_CLIENT_MEMBERS so the model never plans one).
+ * Public members of the runtime's SyncAPIClient and AsyncAPIClient. The planner reserves the same list
+ * (PY_CLIENT_MEMBERS), so a resource never takes one; the scope here still throws CodegenCollision if one does.
  */
-export const RUNTIME_CLIENT_MEMBERS: readonly string[] = ["constants", "call", "list", "stream", "warn_renamed", "error_classes"];
+export const RUNTIME_CLIENT_MEMBERS: readonly string[] = PY_RUNTIME_OWN_MEMBERS;
 
 /**
  * The client keyword of a scheme id, the runtime's own rule (`_auth.option_name`): a break before an upper-case

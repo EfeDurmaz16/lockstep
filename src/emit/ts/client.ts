@@ -11,6 +11,7 @@
  */
 import { posix } from "node:path";
 import { code, indent, join, kitFile, lines, SourceFile, type Part } from "../../codegen/file.js";
+import { TS_RUNTIME_CLIENT_MEMBERS } from "../../client/targets/registry.js";
 import { Scope } from "../../codegen/scope.js";
 import { sym } from "../../codegen/sym.js";
 import type { KitFile } from "../../kit/generate.js";
@@ -30,11 +31,7 @@ const HOOKS_MODULE = "sdk/lib/hooks";
  * Members of the runtime's BaseClient (runtime/ts/src/client.ts), public, protected and private: a root
  * operation or a top-level resource with one of these names would shadow it. A clash is a CodegenCollision.
  */
-export const BASE_CLIENT_MEMBERS: readonly string[] = [
-  "constructor", "baseUrl", "options", "constants", "extras", "shared", "credentials", "logger", "init", "withOptions", "call", "stream",
-  "callOrStream", "list", "request", "warnOnce", "flagOn", "prepare", "handle", "handleOf", "decode", "reopen", "timeoutOf", "fetchOnce",
-  "buildUrl", "baseHeaders", "send", "noticeDeprecation", "attempt", "follow",
-];
+export const BASE_CLIENT_MEMBERS: readonly string[] = TS_RUNTIME_CLIENT_MEMBERS;
 
 /** Runtime exports the package entry re-exports by name (design 4.12). Error classes come from the contract. */
 const CORE_VALUE_EXPORTS = ["APIPromise", "Page", "PagePromise", "Stream", "toFile", "fileFromStream", "isUploadable", "verifyWebhook", "WebhookVerificationError"];
