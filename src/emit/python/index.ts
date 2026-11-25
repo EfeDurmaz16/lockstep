@@ -33,7 +33,8 @@ import { bindingOf, emitResources, resourceBases, type PyResources } from "./res
 import { emitTests } from "./tests.js";
 import { pyTyping } from "./typing.js";
 
-export { emitApiMd } from "./apimd.js";
+import { emitApiMd } from "./apimd.js";
+export { emitApiMd };
 
 /** The `runtime` subject host: speaks the wirekit worker protocol, bindings of kind "adapter". */
 export const PYTHON_VECTOR_HOST = "runtime/python/tests/vector_host.py";
@@ -84,6 +85,9 @@ export function emitPython(ctx: EmitContext): PythonEmit {
     emitted,
     stamp: vendored.stamp,
     packageFiles: emitPackage(ctx, layout),
+    get apiMd(): string {
+      return emitApiMd(ctx, resources.methods);
+    },
     resources,
     layout,
     unspellable: models.unspellable,

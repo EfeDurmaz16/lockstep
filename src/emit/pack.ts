@@ -52,6 +52,8 @@ export interface EmitResult {
    * packages group takes them in place of its own rendering for this language. Absent: the pack has none.
    */
   readonly packageFiles?: readonly KitFile[];
+  /** This language's section of the kit's api.md (one Stainless line per method), joined by the docs group. */
+  readonly apiMd?: string;
 }
 export interface PackGate {
   /** "tsc-strict", "pyright", "py-import", "gofmt", "go-vet", "go-build". */

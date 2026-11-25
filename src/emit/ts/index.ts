@@ -87,6 +87,9 @@ function emit(ctx: EmitContext): EmitResult {
       return (stats ??= statsOf(files, plan.methods.length));
     },
     packageFiles: emitPackage(ctx, files),
+    get apiMd(): string {
+      return emitApiMd(ctx, [...client.methods, ...resources.methods]);
+    },
   };
 }
 
@@ -121,7 +124,8 @@ export const tsPack: LanguagePack = {
   },
 };
 
-export { emitApiMd } from "./apimd.js";
+import { emitApiMd } from "./apimd.js";
+export { emitApiMd };
 export { emitModels } from "./models.js";
 export { emitResources, type EmittedMethod } from "./resources.js";
 export { emitClient } from "./client.js";

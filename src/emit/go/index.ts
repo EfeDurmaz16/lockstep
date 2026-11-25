@@ -81,10 +81,11 @@ function build(ctx: EmitContext): GoEmit {
   }
   const stats: EmitStats = { operations: resources.methods.length, resourceLines, modelLines, files: files.length, largestFile: largest };
   const emitted: EmittedSymbols = { target: "go", operations: resources.methods.map((method) => method.emitted) };
+  const apiMd = emitApiMd(resources.methods);
   const out: GoEmit = {
-    result: { files, emitted, stamp: runtime.stamp, stats },
+    result: { files, emitted, stamp: runtime.stamp, stats, apiMd },
     methods: new Map(resources.methods.map((method) => [method.key, method] as const)),
-    apiMd: emitApiMd(resources.methods),
+    apiMd,
     declared: models.declaredMembers(),
   };
   EMITS.set(ctx, out);
