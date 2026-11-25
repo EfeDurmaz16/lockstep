@@ -1,0 +1,43 @@
+{
+  "id": "security/path-upper-case-encoded-dot-dot-refused",
+  "area": "security",
+  "title": "A path value of '%2E.' (a mixed encoded '..') is refused before any request is sent.",
+  "spec": "security",
+  "opKey": "GET /v1/files/{id}",
+  "call": {
+    "args": {
+      "path": {
+        "id": "%2E."
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "pathPattern": "^/v1/files/"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 0,
+    "error": {
+      "kind": "validation"
+    }
+  },
+  "covers": [
+    "ts-sdk/A4"
+  ]
+}

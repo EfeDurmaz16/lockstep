@@ -1,0 +1,61 @@
+{
+  "id": "security/cross-origin-redirect-refused-for-json",
+  "area": "security",
+  "title": "A JSON call redirected to another origin fails with redirect-refused and nothing reaches that origin.",
+  "spec": "security",
+  "opKey": "GET /v1/report",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/report"
+        },
+        "respond": [
+          {
+            "status": 302,
+            "headers": {
+              "location": "{{second}}/v1/report"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "secondScript": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/report"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "secondOriginRequests": 0,
+    "error": {
+      "kind": "redirect-refused"
+    }
+  },
+  "covers": [
+    "security/SEC-04",
+    "ts-sdk/A4",
+    "py-sdk/A2"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "id": "options/null-deletes-default-header",
+  "area": "options",
+  "title": "A header set to null on one call removes the client's default header from that call.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "client": {
+    "options": {
+      "defaultHeaders": {
+        "x-team": "core"
+      }
+    }
+  },
+  "call": {
+    "args": {},
+    "options": {
+      "headers": {
+        "x-team": null
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-team": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1"
+  ]
+}

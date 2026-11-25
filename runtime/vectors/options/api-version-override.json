@@ -1,0 +1,55 @@
+{
+  "id": "options/api-version-override",
+  "area": "options",
+  "title": "The apiVersion client option replaces the pinned API version on every call.",
+  "spec": "options",
+  "opKey": "POST /v1/widgets",
+  "client": {
+    "options": {
+      "apiVersion": "2025-01-01"
+    }
+  },
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-vopts-version": "2025-01-01"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/V2",
+    "py-sdk/V3",
+    "go-sdk/V2"
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "options/with-options-does-not-change-original",
+  "area": "options",
+  "title": "A client derived with withOptions sends its new default header, and the original client still does not.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "client": {
+    "derive": {
+      "defaultHeaders": {
+        "x-derived": "yes"
+      }
+    }
+  },
+  "call": {
+    "args": {},
+    "via": "derived",
+    "then": [
+      {
+        "via": "client"
+      }
+    ]
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "headers": {
+          "x-derived": "yes"
+        }
+      },
+      {
+        "headers": {
+          "x-derived": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/C1",
+    "py-sdk/C3",
+    "go-sdk/C4"
+  ]
+}

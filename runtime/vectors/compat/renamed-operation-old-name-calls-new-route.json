@@ -1,0 +1,53 @@
+{
+  "id": "compat/renamed-operation-old-name-calls-new-route",
+  "area": "compat",
+  "title": "The old flat name of a nested operation still calls the same route.",
+  "spec": "compat",
+  "opKey": "GET /v1/accounts/{account_id}/gadgets",
+  "call": {
+    "args": {
+      "path": {
+        "account_id": "acc_1"
+      }
+    },
+    "via": "alias"
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acc_1/gadgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "g_1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/accounts/acc_1/gadgets"
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "g_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T6",
+    "ts-sdk/N4"
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "id": "options/no-shared-last-response-under-concurrency",
+  "area": "options",
+  "title": "Two concurrent calls each get their own request id; nothing is shared through the client.",
+  "spec": "options",
+  "opKey": "GET /v1/widgets",
+  "call": {
+    "args": {},
+    "concurrent": 2
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "x-request-id": "req_a"
+            },
+            "body": {
+              "json": {
+                "id": "w_a"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "headers": {
+              "x-request-id": "req_b"
+            },
+            "body": {
+              "json": {
+                "id": "w_b"
+              }
+            }
+          }
+        ],
+        "delayMs": 200
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "requestIds": [
+        "req_a",
+        "req_b"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/O5",
+    "go-sdk/C4",
+    "py-sdk/C3"
+  ]
+}
