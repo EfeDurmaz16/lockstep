@@ -1707,3 +1707,35 @@ and surface check IDs unchanged.
 What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
+
+## The reader's worker starts at the CLI entry, and the evaluator keeps results that used a summary (2026-11-25)
+
+Two things run differently in `routes`, `fleet`, `read` and `adapt`. Neither changes what is read:
+`routes --json` is byte-identical before and after on 501 pinned clones, timing fields aside.
+
+First, the CLI entry starts the reader's worker before it loads the runtime and the command (a command
+row says so with `readsSource`). The worker used to start when the command reached its read. It is now
+started before the environment is cut down to the allowlist, so it shares the main thread's environment
+(`SHARE_ENV`) instead of copying it at start: what it reads, and what a child it starts (python3)
+inherits, is the environment the main thread holds when the read is asked for. The reader writes to no
+environment variable. The python3 reader is started as soon as the files are listed, before the witness
+scan and the dialect packs, and collected where it was. What would flip it: a reader that must write to
+its environment; the worker then goes back to a copy and is started after the cut.
+
+Second, `memo` in `src/read/eval/summaries.ts` never kept a body result that used a summary or that the
+depth cap cut, so every caller of a helper that calls itself (a token getter and its refresh fallback)
+read the helper's bodies again: openai-node read 95,139 bodies for 1,825 functions, livekit 58,656. Such a
+result is now kept (`closed`) when reading the body again must give the same result, and reused only then:
+
+- every cycle it met closed at or below its own frame, on a summary that is settled or not there yet;
+- no function it reached is on the stack now, and no component it reached has been iterated since;
+- it read no class member or module constant that was still being computed;
+- a result the depth cap cut is reused at the depth it was read at only; another needs the cap to be as
+  far away as its reading went;
+- everything kept is dropped when a key read once with such a result enters `memo`, or when a member the
+  cap once cut is later read whole. A body being read while that happens is not kept.
+
+`auditReuse` is the test seam: with `again` every reusable result is read again and compared. Across
+the 501 clones that is millions of reuses with no difference. openai-node now reads 8,730 bodies and
+livekit 3,210. What would flip it: one audited difference on any source; the rule that let it through
+goes, not the audit.
