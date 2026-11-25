@@ -1,0 +1,323 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/ably-pubsub-python",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json (continuation 2026-11-22). No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage g2-labels-handwritten labeling agent (Claude Opus 5.5), reading the SDK source by hand; skeptic pass: 10 of 22 cases re-derived blind (seed skeptic-2026-11-22:ably-pubsub-python, seededShuffle over the case ids), the verdict agrees on 10 of 10 and verdict and file agree on 10 of 10, see each case's skeptic field",
+  "labeledAt": "2026-11-22",
+  "heldOut": true,
+  "sdk": {
+    "id": "ably-pubsub-python",
+    "org": "ably",
+    "repo": "ably/ably-pubsub-python",
+    "sha": "d4e3e5dd6190b4d311ac22bcf7058d9e09e72a5c",
+    "language": "python",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://raw.githubusercontent.com/ably/open-specs/98111bb20075c1beba3b66412d0c7791cbd0f168/definitions/platform-v1.yaml (sha256 d9cf7e90bb58306f3abff6affba595cf3e8c13608740a0d09342d3445ad39288)"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/ably-pubsub-python",
+  "cases": [
+    {
+      "id": "ably-pubsub-python/01",
+      "operationKey": "GET /channels",
+      "expect": {
+        "sends": false,
+        "ruling": "No method enumerates channels: the REST client has no channel list call; the route is reachable only through the generic request(method, path, version) method (ably/pubsub/http/http.py:195)."
+      }
+    },
+    {
+      "id": "ably-pubsub-python/02",
+      "operationKey": "GET /channels/{channel_id}/messages",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/channel.py",
+        "line": 50
+      },
+      "note": "Channel.history(); base path /channels/{name}/ (line 41); GET through PaginatedResult.paginated_query (line 53, method defaults to GET).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/channel.py",
+        "line": 50,
+        "note": "Channel.history builds base_path + 'messages' + params and calls PaginatedResult.paginated_query (channel.py:53), which defaults to method='GET'.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/03",
+      "operationKey": "POST /channels/{channel_id}/messages",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/channel.py",
+        "line": 113
+      },
+      "note": "Channel.publish() through publish_messages; POST on line 117.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/channel.py",
+        "line": 113,
+        "note": "Channel.publish_messages (reached from publish, publish_message and publish_name_data) builds base_path + 'messages' and sends it with self.ably.http.post (channel.py:117).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/04",
+      "operationKey": "GET /channels/{channel_id}/presence",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/types/presence.py",
+        "line": 236
+      },
+      "note": "channel.presence.get(); base path is the channel's /channels/{name}/ (line 219); GET through paginated_query (line 239).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/types/presence.py",
+        "line": 236,
+        "note": "Presence.get adds 'presence' to the channel base_path '/channels/{name}/' (set at ably/pubsub/http/channel.py:41). It sends through PaginatedResult.paginated_query with the default method='GET'.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/05",
+      "operationKey": "GET /channels/{channel_id}",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/channel.py",
+        "line": 161
+      },
+      "note": "Channel.status(); GET on line 162."
+    },
+    {
+      "id": "ably-pubsub-python/06",
+      "operationKey": "GET /channels/{channel_id}/presence/history",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/types/presence.py",
+        "line": 258
+      },
+      "note": "channel.presence.history(); GET through paginated_query (line 261)."
+    },
+    {
+      "id": "ably-pubsub-python/07",
+      "operationKey": "POST /keys/{keyName}/requestToken",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/auth.py",
+        "line": 264
+      },
+      "note": "auth.request_token(); POST on line 266."
+    },
+    {
+      "id": "ably-pubsub-python/08",
+      "operationKey": "GET /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 146
+      },
+      "note": "push.admin.channel_subscriptions.list(); GET through paginated_query (line 147).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 146,
+        "note": "PushChannelSubscriptions.list builds '/push/channelSubscriptions' + params and calls PaginatedResult.paginated_query, which defaults to method='GET'.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/09",
+      "operationKey": "GET /push/channels",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 157
+      },
+      "note": "push.admin.channel_subscriptions.list_channels(); GET through paginated_query (line 158).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 157,
+        "note": "PushChannelSubscriptions.list_channels builds '/push/channels' + params and calls PaginatedResult.paginated_query (push.py:158). That call uses its default method='GET' (ably/pubsub/request/paginatedresult.py:106).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/10",
+      "operationKey": "POST /push/publish",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 62
+      },
+      "note": "push.admin.publish()."
+    },
+    {
+      "id": "ably-pubsub-python/11",
+      "operationKey": "DELETE /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 117
+      },
+      "note": "push.admin.device_registrations.remove(); DELETE on line 118."
+    },
+    {
+      "id": "ably-pubsub-python/12",
+      "operationKey": "DELETE /push/deviceRegistrations",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 126
+      },
+      "note": "push.admin.device_registrations.remove_where(); DELETE on line 127."
+    },
+    {
+      "id": "ably-pubsub-python/13",
+      "operationKey": "POST /push/deviceRegistrations",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: the library has no push activation that registers the local device; device_registrations.save() sends PUT /push/deviceRegistrations/{id} (ably/pubsub/http/push.py:105 to 107). Reachable only through the generic request() method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": false,
+        "note": "No code POSTs to /push/deviceRegistrations. PushDeviceRegistrations.save sends PUT /push/deviceRegistrations/{id} instead (push.py:105-107). The only push POSTs go to /push/publish (push.py:62) and /push/channelSubscriptions (push.py:169-171).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/14",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}/resetUpdateToken",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no code requests resetUpdateToken; reachable only through the generic request() method."
+      }
+    },
+    {
+      "id": "ably-pubsub-python/15",
+      "operationKey": "GET /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 81
+      },
+      "note": "push.admin.device_registrations.get(); GET on line 82."
+    },
+    {
+      "id": "ably-pubsub-python/16",
+      "operationKey": "GET /push/deviceRegistrations",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 93
+      },
+      "note": "push.admin.device_registrations.list(); GET through paginated_query (line 94).",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 93,
+        "note": "PushDeviceRegistrations.list builds '/push/deviceRegistrations' + params and calls PaginatedResult.paginated_query, which defaults to method='GET'. remove_where uses DELETE on the same path (push.py:126-127).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/17",
+      "operationKey": "POST /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 169
+      },
+      "note": "push.admin.channel_subscriptions.save(); POST on line 171."
+    },
+    {
+      "id": "ably-pubsub-python/18",
+      "operationKey": "PUT /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 105
+      },
+      "note": "push.admin.device_registrations.save(); PUT on line 107.",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 105,
+        "note": "PushDeviceRegistrations.save builds f'/push/deviceRegistrations/{device_details.id}' and sends it with self.ably.http.put (push.py:107), which is make_request('PUT', ...) (request/http.py:287).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/19",
+      "operationKey": "DELETE /push/channelSubscriptions",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/push.py",
+        "line": 191
+      },
+      "note": "push.admin.channel_subscriptions.remove() and remove_where(); DELETE on line 192."
+    },
+    {
+      "id": "ably-pubsub-python/20",
+      "operationKey": "PATCH /push/deviceRegistrations/{device_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no code PATCHes a device registration (the only http.patch is the message update in ably/pubsub/http/channel.py:221); reachable only through the generic request() method."
+      },
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": false,
+        "note": "No push method sends PATCH. On /push/deviceRegistrations/{device_id} the SDK sends GET (get, push.py:81-82), PUT (save, push.py:105-107) and DELETE (remove, push.py:117-118). Http.patch is used only for channel message updates, at /channels/{name}/messages/{serial} (channel.py:215-221).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "ably-pubsub-python/21",
+      "operationKey": "GET /stats",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/http.py",
+        "line": 102
+      },
+      "note": "AblyRest.stats(); GET through paginated_query (line 103)."
+    },
+    {
+      "id": "ably-pubsub-python/22",
+      "operationKey": "GET /time",
+      "expect": {
+        "sends": true,
+        "file": "ably/pubsub/http/http.py",
+        "line": 109
+      },
+      "note": "AblyRest.time().",
+      "skeptic": {
+        "by": "PR 4 stage g2-labels-handwritten skeptic: a separate Claude Opus 5.5 process (claude -p, read-only Read, Grep and Glob tools, working folder the extracted SDK) re-derived it from the SDK source at the pinned sha without seeing this case's expect or note",
+        "seed": "skeptic-2026-11-22:ably-pubsub-python",
+        "sends": true,
+        "file": "ably/pubsub/http/http.py",
+        "line": 109,
+        "note": "DefaultPubSubHttpClient.time calls self.http.get('/time', skip_auth=True). Http.get is make_request('GET', ...) (request/http.py:272).",
+        "agrees": true
+      }
+    }
+  ]
+}

@@ -6,12 +6,12 @@ import { WirekitError, startRecordingServer, type Exchange } from "../../../src/
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
-import { readIr } from "../../core/roles.js";
+import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { credentialCandidates } from "../../facts/credential-env.js";
 import { ref } from "./refs.js";
-import { brandPrefix, NO_ARGS, pyBinding, pyPackage, pyWorker, readText, runProbe } from "./support.js";
+import { brandPrefix, NO_ARGS, pyBinding, pyPackage, pyWorker, rawSpecOperation, readText, runProbe, specDeref } from "./support.js";
 
 /** Local proxies that refuse, so a request that ignores the scripted base URL never leaves the machine. */
 export const NO_EGRESS: Record<string, string> = {
@@ -258,20 +258,47 @@ export const a2 = defineCriterion({
   ],
 });
 
-/** The credential kinds of the API's declared schemes, from the kit's model (undefined for an exemplar). */
-function declaredSchemes(root: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
-  const ir = readIr(root) as unknown as { authSchemes?: Record<string, { kind: string; in?: string; name?: string }> } | undefined;
-  if (!ir?.authSchemes) return undefined;
-  return Object.entries(ir.authSchemes).map(([name, scheme]) => ({ name, kind: scheme.kind, ...(scheme.in ? { in: scheme.in } : {}), ...(scheme.name ? { wire: scheme.name } : {}) }));
+type Json = Record<string, unknown>;
+const isJson = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/** The spec's declared security schemes, refs resolved (OpenAPI 3 components or Swagger 2 securityDefinitions). */
+function securitySchemes(ctx: Pick<RunContext, "spec">): Record<string, Json> | undefined {
+  const root = ctx.spec()?.root;
+  if (!isJson(root)) return undefined;
+  const declared = isJson(root.components) && isJson(root.components.securitySchemes) ? root.components.securitySchemes : isJson(root.securityDefinitions) ? root.securityDefinitions : {};
+  return Object.fromEntries(Object.entries(declared).flatMap(([name, raw]) => {
+    const scheme = specDeref(root, raw);
+    return isJson(scheme) ? [[name, scheme] as const] : [];
+  }));
+}
+
+/**
+ * The credential kinds of the API's declared schemes, from the spec (v2: bench's own reading of the
+ * spec file, never the kit's ir.json; undefined when no spec is pinned). The scheme the role's operation
+ * requires comes first. An OAuth2 or OpenID Connect access token goes out as a bearer token (RFC 6750).
+ */
+function declaredSchemes(ctx: Pick<RunContext, "spec">, role?: RoleBinding): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
+  const schemes = securitySchemes(ctx);
+  if (!schemes) return undefined;
+  const out: Array<{ name: string; kind: string; in?: string; wire?: string }> = [];
+  for (const name of Object.keys(schemes).sort()) {
+    const scheme = schemes[name]!;
+    const type = String(scheme.type ?? "").toLowerCase();
+    const http = String(scheme.scheme ?? "").toLowerCase();
+    if ((type === "http" && http === "bearer") || type === "oauth2" || type === "openidconnect") out.push({ name, kind: "bearer" });
+    else if ((type === "http" && http === "basic") || type === "basic") out.push({ name, kind: "basic" });
+    else if (type === "apikey" && typeof scheme.name === "string") out.push({ name, kind: "apiKey", in: scheme.in === "query" || scheme.in === "cookie" ? scheme.in : "header", wire: scheme.name });
+  }
+  const root = ctx.spec()!.root as Json;
+  const op = rawSpecOperation(ctx, role);
+  const requirements = Array.isArray(op?.security) ? op!.security : Array.isArray(root.security) ? root.security : [];
+  const required = requirements.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : [])).find((name) => out.some((scheme) => scheme.name === name));
+  return required ? [...out.filter((scheme) => scheme.name === required), ...out.filter((scheme) => scheme.name !== required)] : out;
 }
 
 /** The spec declares an OAuth2 client-credentials flow. */
-function declaresClientCredentials(root: string): boolean {
-  for (const name of ["openapi.yaml", "openapi.yml", "openapi.json"]) {
-    const text = readText(`${root}/${name}`);
-    if (text) return /\btype:\s*["']?oauth2\b|"type"\s*:\s*"oauth2"/.test(text) && /clientCredentials/.test(text);
-  }
-  return false;
+function declaresClientCredentials(ctx: Pick<RunContext, "spec">): boolean {
+  return Object.values(securitySchemes(ctx) ?? {}).some((scheme) => String(scheme.type ?? "").toLowerCase() === "oauth2" && ((isJson(scheme.flows) && isJson(scheme.flows.clientCredentials)) || scheme.flow === "application"));
 }
 
 /** Credential options and return shapes bench tries for a rotating credential, most common first. */
@@ -285,7 +312,8 @@ const CALLABLE_FORMS: Array<{ kwarg: string; shape: "str" | "credential" }> = [
 export const a3 = defineCriterion({
   id: "py-sdk/A3",
   area: "py-sdk",
-  version: 1,
+  // v2: the declared schemes are read from the spec (the operation's own requirement first), not the kit's ir.json.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -298,7 +326,7 @@ export const a3 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("python")) return { na: "the subject has no Python SDK" };
     if (!ctx.role("get") && !ctx.role("list")) return { na: "the API has no get or list operation to call" };
-    const schemes = declaredSchemes(ctx.subject.root);
+    const schemes = declaredSchemes(ctx, ctx.role("get") ?? ctx.role("list"));
     if (schemes && schemes.length === 0) return { na: "the API declares no security scheme" };
     return true;
   },
@@ -308,7 +336,7 @@ export const a3 = defineCriterion({
     const pkg = pyPackage(ctx.subject);
     if (!binding || !pkg?.clientClass) return ctx.unknown("no python binding or client class to construct");
     const evidence: EvidenceRef[] = [];
-    const schemes = declaredSchemes(ctx.subject.root);
+    const schemes = declaredSchemes(ctx, role);
     const kind = schemes?.[0]?.kind ?? "bearer";
     const probes = { "probe:call": { kind: "call" as const, binding } };
 
@@ -344,7 +372,7 @@ export const a3 = defineCriterion({
       break;
     }
 
-    const oauth = declaresClientCredentials(ctx.subject.root);
+    const oauth = declaresClientCredentials(ctx);
     if (oauth) evidence.push({ kind: "text", summary: "the spec declares an OAuth2 client-credentials flow; bench cannot route its absolute tokenUrl, so token fetch and refresh are not exercised" });
     if (placement === false) return ctx.fail("the credential does not reach the wire in the place the declared scheme names", evidence);
     if (!rotation) return ctx.fail(`no credential option takes a function (tried ${CALLABLE_FORMS.map((form) => form.kwarg).join(", ")})`, evidence);
@@ -352,7 +380,7 @@ export const a3 = defineCriterion({
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
     if (oauth) gaps.push("OAuth2 client credentials (token fetch, refresh) not exercised");
-    if (placement === undefined) gaps.push("the scheme placement could not be read (no model of the API's schemes)");
+    if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (no request reached the server)" : "the scheme placement could not be read (no pinned spec declares the API's schemes)");
     if (gaps.length) return ctx.partial(`${rotation.form} works; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
   },

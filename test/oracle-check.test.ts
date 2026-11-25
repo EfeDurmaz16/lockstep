@@ -618,7 +618,7 @@ describe("oracle conformance mode", () => {
 
     const withUserinfo = "http://agent:se%63ret@127.0.0.1:1?api_key=querySecret#fragmentSecret";
     await expect(runOracleCheck(ir, withUserinfo, { limit: 8 })).rejects.toThrow(
-      "oracle URL must not include userinfo; pass credentials with --token or --header",
+      "oracle URL must not include userinfo; pass credentials with --token-env, --token-stdin or --header",
     );
     try {
       await runOracleCheck(ir, withUserinfo, { limit: 8 });

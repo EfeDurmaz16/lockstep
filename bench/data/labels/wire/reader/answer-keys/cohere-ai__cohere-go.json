@@ -1,0 +1,181 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/cohere-ai__cohere-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "cohere-ai/cohere-go@63f3b3809b9772ad1421b0fc445a01016af3b879 wiremock/wiremock-mappings.json: rows of the generated endpoint table; 45 rows, 42 after dedupe by verb and route shape; skipped {\"unreadable\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "cohere-ai__cohere-go",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/v1/chat"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/check-api-key"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/classify"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/connectors"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/connectors"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/connectors/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/connectors/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/connectors/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/connectors/{id}/oauth/authorize"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/datasets"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/datasets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/datasets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/datasets/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/datasets/usage"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/detokenize"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/embed"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/embed-jobs"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/embed-jobs"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/embed-jobs/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/embed-jobs/{id}/cancel"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/finetuning/finetuned-models"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/finetuning/finetuned-models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/finetuning/finetuned-models/{finetuned_model_id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/finetuning/finetuned-models/{finetuned_model_id}/training-step-metrics"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v1/finetuning/finetuned-models/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/finetuning/finetuned-models/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v1/finetuning/finetuned-models/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/generate"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/models/{model}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/rerank"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/summarize"
+    },
+    {
+      "verb": "POST",
+      "path": "/v1/tokenize"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/audio/transcriptions"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/batches"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/batches"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2/batches/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/batches/{id}:cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/chat"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/embed"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/parse"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2/rerank"
+    }
+  ]
+}

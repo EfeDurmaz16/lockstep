@@ -12,7 +12,7 @@ import type { EvidenceRef, Subject } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { tsBinding } from "./probe.js";
 import { ref } from "./refs.js";
-import { packageRootOf, tsPackage } from "./support.js";
+import { constructPrelude, CONSTRUCT_EXPORT, optionDialect, packageRootOf, resolveConditions, rootExport, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
@@ -33,13 +33,14 @@ function adapterFile(scratch: string, name: string, source: string): string {
   return path;
 }
 
-const C1_SOURCE = (clientExport: string, binding: unknown) => `// bench ts-sdk/C1
+const C1_SOURCE = (subject: Subject, binding: unknown) => `// bench ts-sdk/C1
+${constructPrelude(subject)}
 const BINDING = ${JSON.stringify(binding)};
-let settings; let Client;
+const RETRIES = ${JSON.stringify(optionDialect(subject).retries)};
+let saved;
 export function construct(ctx) {
-  Client = ctx.module[${JSON.stringify(clientExport)}];
-  settings = { baseUrl: ctx.baseUrl, ...ctx.credentials, ...(ctx.options ?? {}) };
-  return new Client(settings);
+  saved = ctx;
+  return benchConstruct(ctx);
 }
 async function call(client, args, opts) {
   let owner; let fn = client;
@@ -57,7 +58,7 @@ export async function invoke(ctx) {
     out.original = await call(ctx.client, ctx.args);
   }
   out.perRequest = await call(ctx.client, ctx.args, { headers: { "x-bench-request": "1" }, query: { bench_q: "1" } });
-  try { new Client({ ...settings, maxRetries: -1 }); out.validated = false; } catch { out.validated = true; }
+  try { benchConstruct(saved, { [RETRIES]: -1 }); out.validated = false; } catch { out.validated = true; }
   return out;
 }
 `;
@@ -65,7 +66,9 @@ export async function invoke(ctx) {
 export const c1 = defineCriterion({
   id: "ts-sdk/C1",
   area: "ts-sdk",
-  version: 1,
+  // v2: constructs as the subject is built (constructPrelude) and tries an invalid value of the SDK's own
+  // retry-count option (optionDialect), not new Client({ baseUrl, maxRetries: -1 }) on every SDK.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -83,7 +86,7 @@ export const c1 = defineCriterion({
     const role = callRole(ctx)!;
     const binding = tsBinding(ctx.subject, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${role.opKey}`);
-    const adapter = adapterFile(ctx.scratch, "c1-adapter.mjs", C1_SOURCE(tsPackage(ctx.subject)!.clientExport, binding));
+    const adapter = adapterFile(ctx.scratch, "c1-adapter.mjs", C1_SOURCE(ctx.subject, binding));
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:c1": { kind: "adapter" } } });
     const result = await worker.call("probe:c1", role.args, "call", { script: { steps: [{ match: role.match, respond: [role.ok()] }] } });
     if (result.outcome.kind !== "value") return ctx.unknown(`the probe failed: ${result.outcome.error.message.slice(0, 200)}`);
@@ -91,7 +94,7 @@ export const c1 = defineCriterion({
     const derivedHeader = result.wire.filter((exchange) => requestHeader(exchange, "x-bench-derived") === "1").length;
     const perHeader = result.wire.some((exchange) => requestHeader(exchange, "x-bench-request") === "1");
     const perQuery = result.wire.some((exchange) => new URLSearchParams(exchange.request.query).get("bench_q") === "1");
-    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `withOptions ${report.withOptions ? `derived client sent x-bench-derived on ${derivedHeader} request(s), the original on none` : "absent"}; per-request header ${perHeader ? "sent" : "not sent"}, query ${perQuery ? "sent" : "not sent"}; maxRetries -1 ${report.validated ? "refused at construction" : "accepted"}` }];
+    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `withOptions ${report.withOptions ? `derived client sent x-bench-derived on ${derivedHeader} request(s), the original on none` : "absent"}; per-request header ${perHeader ? "sent" : "not sent"}, query ${perQuery ? "sent" : "not sent"}; ${optionDialect(ctx.subject).retries} -1 ${report.validated ? "refused at construction" : "accepted"}` }];
     const gaps: string[] = [];
     if (!report.withOptions || !report.derivedDiffers || derivedHeader !== 1) gaps.push("no withOptions() that derives a client and leaves the original alone");
     if (!perHeader) gaps.push("per-request headers are not sent");
@@ -119,14 +122,19 @@ export const c1 = defineCriterion({
   ],
 });
 
-const C2_SOURCE = `// bench ts-sdk/C2: an undeclared path through the client's generic method
+const C2_SOURCE = (subject: Subject) => `// bench ts-sdk/C2: an undeclared path through the client's generic method
+${constructPrelude(subject)}${CONSTRUCT_EXPORT}
 const PATH = "/bench/undocumented";
 export async function invoke(ctx) {
   const client = ctx.client;
+  // The generic method under the names and calling conventions the exemplars document:
+  // call(method, path, params), get(path, { query }), request({ method, path, query }),
+  // rawRequest(method, path) (stripe-node, which takes a GET's query in the path).
   const tries = [
     ["call", () => client.call("GET", PATH, { query: { a: "1" } })],
     ["get", () => client.get(PATH, { query: { a: "1" } })],
     ["request", () => client.request({ method: "get", path: PATH, query: { a: "1" } })],
+    ["rawRequest", () => client.rawRequest("GET", PATH + "?a=1")],
   ];
   for (const [name, run] of tries) {
     if (typeof client[name] !== "function") continue;
@@ -140,7 +148,9 @@ export async function invoke(ctx) {
 export const c2 = defineCriterion({
   id: "ts-sdk/C2",
   area: "ts-sdk",
-  version: 1,
+  // v2: also tries rawRequest(method, path, params), the name stripe-node documents for the escape hatch
+  // (the gold control caught v1 looking for its own method names only), and constructs as the subject is built.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -151,7 +161,7 @@ export const c2 = defineCriterion({
     return ctx.has("ts") ? true : { na: "the subject has no TypeScript SDK" };
   },
   async run(ctx) {
-    const adapter = adapterFile(ctx.scratch, "c2-adapter.mjs", C2_SOURCE);
+    const adapter = adapterFile(ctx.scratch, "c2-adapter.mjs", C2_SOURCE(ctx.subject));
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:c2": { kind: "adapter" } } });
     const respond = (status: number) => ({ status, headers: { "content-type": "application/json", ...(status >= 500 ? { "retry-after": "0", connection: "close" } : {}) }, body: { json: status >= 500 ? { error: "busy" } : { ok: true } } });
     const result = await worker.call("probe:c2", { path: {}, query: {}, headers: {}, cookies: {} }, "call", { script: { steps: [{ match: { pathPattern: "/bench/undocumented$" }, respond: [respond(503), respond(200)] }] } });
@@ -185,7 +195,7 @@ export const c2 = defineCriterion({
 export const c3 = defineCriterion({
   id: "ts-sdk/C3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -203,11 +213,15 @@ export const c3 = defineCriterion({
   async run(ctx) {
     const { dir, json } = packageJson(ctx.subject)!;
     const evidence: EvidenceRef[] = [];
-    const exportsRoot = (json.exports as Record<string, unknown> | undefined)?.["."];
-    const typesFirst = (target: unknown): boolean => Boolean(target) && typeof target === "object" && Object.keys(target as object)[0] === "types";
-    const conditions = exportsRoot && typeof exportsRoot === "object" ? Object.values(exportsRoot as Record<string, unknown>) : [];
-    const exportsOk = conditions.length > 0 && conditions.every((target) => typeof target !== "object" || typesFirst(target));
-    if (!exportsOk) return ctx.fail('package.json has no "exports" map with "types" first for every condition', [{ kind: "file", summary: JSON.stringify(exportsRoot ?? null).slice(0, 200) }]);
+    // v2: the "." entry is exports["."] or, when exports' keys are conditions, exports itself
+    // (stripe-node); "types first" is read the way TypeScript resolves: with the types condition on,
+    // the ESM (import) and the CJS (require) paths must each reach a declaration file before a JS file.
+    const exportsRoot = rootExport(json.exports);
+    const isDeclaration = (file: string | undefined): boolean => Boolean(file && /\.d\.[cm]?ts$/.test(file));
+    const esmTypes = resolveConditions(exportsRoot, ["types", "import", "node"]);
+    const cjsTypes = resolveConditions(exportsRoot, ["types", "require", "node"]);
+    const exportsOk = exportsRoot !== undefined && isDeclaration(esmTypes) && isDeclaration(cjsTypes);
+    if (!exportsOk) return ctx.fail(`package.json "exports" does not reach a declaration file first for both ESM and CJS (import: ${esmTypes ?? "none"}, require: ${cjsTypes ?? "none"})`, [{ kind: "file", summary: JSON.stringify(exportsRoot ?? null).slice(0, 200) }]);
     const issues: string[] = [];
     for (const field of ["license", "repository", "homepage"]) if (!json[field]) issues.push(`no ${field}`);
     const deps = Object.keys((json.dependencies as Record<string, string> | undefined) ?? {});
@@ -254,10 +268,22 @@ export const c3 = defineCriterion({
   ],
 });
 
+/** What a key of a JSON platform header reports, by name. */
+const PLATFORM_KINDS: Array<[string, RegExp]> = [
+  ["language", /^(lang|language)$/],
+  ["package-version", /^(bindings_version|package_version|sdk_version|version)$/],
+  ["os", /^(os|platform|uname)$/],
+  ["arch", /^(arch|platform|uname)$/],
+  ["runtime", /^(runtime|engine)$/],
+  ["runtime-version", /^(runtime_version|lang_version|node_version)$/],
+];
+
 export const o1 = defineCriterion({
   id: "ts-sdk/O1",
   area: "ts-sdk",
-  version: 1,
+  // v2: counts platform data sent as keys of one JSON header (the gold control caught v1 reading only
+  // x-*-lang style header names, which stripe-node's X-Stripe-Client-User-Agent does not use).
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -279,6 +305,21 @@ export const o1 = defineCriterion({
     const name = String(json.name ?? "").replace(/^@/, "");
     const version = String(json.version ?? "");
     const platform = request.request.headers.map(([key]) => key).filter((key) => /^x-[a-z0-9-]*-(lang|os|arch|runtime|runtime-version|package-version)$/.test(key));
+    // v2: platform data may travel as one JSON header (stripe-node's X-Stripe-Client-User-Agent:
+    // {"lang":"node","platform":...}); its keys count by what they say, not by the header's name.
+    for (const [key, value] of request.request.headers) {
+      if (platform.includes(key) || !value.trim().startsWith("{")) continue;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        continue;
+      }
+      if (!parsed || typeof parsed !== "object") continue;
+      const keys = Object.keys(parsed as object).map((name) => name.toLowerCase());
+      const kinds = PLATFORM_KINDS.filter(([, pattern]) => keys.some((name) => pattern.test(name))).map(([kind]) => kind);
+      if (kinds.length >= 3) platform.push(...kinds.map((kind) => `${key}.${kind}`));
+    }
     const evidence: EvidenceRef[] = [{ kind: "wire", summary: `user-agent ${JSON.stringify(agent)}; platform headers: ${platform.join(", ") || "none"}` }];
     const named = agent.toLowerCase().includes(name.toLowerCase().split("/").pop()!) && agent.includes(version);
     if (!named) return ctx.fail(`the user agent ${JSON.stringify(agent)} does not name the package ${json.name} and its version ${version}`, evidence);
@@ -297,7 +338,8 @@ export const o1 = defineCriterion({
   ],
 });
 
-const O5_SOURCE = (binding: unknown) => `// bench ts-sdk/O5: request ids on success, two concurrent calls
+const O5_SOURCE = (subject: Subject, binding: unknown) => `// bench ts-sdk/O5: request ids on success, two concurrent calls
+${constructPrelude(subject)}${CONSTRUCT_EXPORT}
 const BINDING = ${JSON.stringify(binding)};
 function start(client, args) {
   let owner; let fn = client;
@@ -308,6 +350,8 @@ function start(client, args) {
 function onValue(value) {
   if (!value || typeof value !== "object") return null;
   for (const key of ["_request_id", "requestId", "_requestId", "request_id"]) { try { if (typeof value[key] === "string") return value[key]; } catch {} }
+  // The response metadata attached to the returned object itself (stripe-node's lastResponse on the result).
+  try { if (value.lastResponse && typeof value.lastResponse.requestId === "string") return value.lastResponse.requestId; } catch {}
   return null;
 }
 export async function invoke(ctx) {
@@ -327,7 +371,9 @@ export async function invoke(ctx) {
 export const o5 = defineCriterion({
   id: "ts-sdk/O5",
   area: "ts-sdk",
-  version: 1,
+  // v2: constructs as the subject is built, and reads the id from response metadata on the result
+  // object (stripe-node's result.lastResponse.requestId), which the rule's exemplar names.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -342,7 +388,7 @@ export const o5 = defineCriterion({
     const get = ctx.role("get")!;
     const binding = tsBinding(ctx.subject, get.opKey);
     if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${get.opKey}`);
-    const adapter = adapterFile(ctx.scratch, "o5-adapter.mjs", O5_SOURCE(binding));
+    const adapter = adapterFile(ctx.scratch, "o5-adapter.mjs", O5_SOURCE(ctx.subject, binding));
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:o5": { kind: "adapter" } } });
     const ok = get.ok();
     const slow = { ...ok, delayMs: 400, headers: { ...(ok.headers ?? {}), "x-request-id": "req_slow", "request-id": "req_slow" } };
@@ -376,7 +422,7 @@ export const o5 = defineCriterion({
 export const v2 = defineCriterion({
   id: "ts-sdk/V2",
   area: "ts-sdk",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -392,11 +438,13 @@ export const v2 = defineCriterion({
     const pkg = tsPackage(ctx.subject)!;
     // v2: VERSION may live on the main entry or on the package's own `version` subpath beside it
     // (openai-node exports it from openai/version; the gold control caught v1 reading the main entry only).
+    // v3: or as a static version constant on the client class (stripe-node's Stripe.PACKAGE_VERSION): the
+    // rule is that the SDK knows its own version; the exported name VERSION was openai-node's.
     const entryUrl = new URL(`file://${pkg.entry}`).href;
     const adapter = adapterFile(
       ctx.scratch,
       "v2-adapter.mjs",
-      `export async function invoke() { const mod = await import(${JSON.stringify(entryUrl)}); let v = mod.VERSION ?? mod.version ?? null; if (v === null) { for (const sub of ["./version.mjs", "./version.js"]) { try { const m = await import(new URL(sub, ${JSON.stringify(entryUrl)}).href); v = m.VERSION ?? m.version ?? null; if (v !== null) break; } catch {} } } return { VERSION: v }; }\n`,
+      `${constructPrelude(ctx.subject)}${CONSTRUCT_EXPORT}export async function invoke() { const mod = await import(${JSON.stringify(entryUrl)}); let v = mod.VERSION ?? mod.version ?? null; if (v === null) { for (const sub of ["./version.mjs", "./version.js"]) { try { const m = await import(new URL(sub, ${JSON.stringify(entryUrl)}).href); v = m.VERSION ?? m.version ?? null; if (v !== null) break; } catch {} } } if (v === null) { const C = benchClientClass(mod); for (const key of ["VERSION", "PACKAGE_VERSION", "version"]) { if (C && typeof C[key] === "string") { v = C[key]; break; } } } return { VERSION: v }; }\n`,
     );
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:v2": { kind: "adapter" } } });
     const result = await worker.call("probe:v2", { path: {}, query: {}, headers: {}, cookies: {} }, "call");

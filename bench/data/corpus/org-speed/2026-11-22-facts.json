@@ -1,0 +1,262 @@
+{
+  "schema": "lockstep.org-speed/v1",
+  "token": false,
+  "seed": "live-gates-2026-11-22",
+  "sample": {
+    "seed": "live-gates-2026-11-22",
+    "total": 20,
+    "from": "bench/data/corpus/fleets.lock.json, orgs not held out",
+    "picker": "stratifiedSample (src/stats) by stratum",
+    "strata": [
+      {
+        "key": "buyer",
+        "population": 29,
+        "sampled": 6
+      },
+      {
+        "key": "well-known",
+        "population": 63,
+        "sampled": 14
+      }
+    ]
+  },
+  "machine": "one Apple silicon Mac (arm64, 18 cores), Node 26.7.0, cold cache: a fresh XDG_CACHE_HOME per live run",
+  "waits": "rate-limit waits happen between runs and are not counted; wallMs is spawn to exit of the node process, peakRssMb is the maximum resident set size from /usr/bin/time -l in MiB",
+  "depth": "facts",
+  "measuredWith": {
+    "index": "4f072e50a752e3f57eb7c391bf255c1ae267adc3",
+    "live": "53e08c900cdaf8cb3b83574f6c3d13c6bf87a025"
+  },
+  "notes": [
+    "source index: the cold, no-token recording time and peak RSS of the org's name-only snapshot in bench/data/corpus/org-store/index.json (recorded with 4f072e50a752e3f57eb7c391bf255c1ae267adc3); these orgs were not run again",
+    "source live: an org with no snapshot, run live with build 53e08c900cdaf8cb3b83574f6c3d13c6bf87a025 (org <name> --json)",
+    "3 of 20 sampled orgs have no row: xeroapi, zoom, workos have no snapshot, and their live runs could not start after the /tmp cleanup of 2026-11-22T21:00Z removed the worktree node_modules"
+  ],
+  "rows": [
+    {
+      "org": "brevo",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 16324,
+      "peakRssMb": 301.2,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 3,
+      "clones": 10,
+      "source": "index",
+      "measuredAt": "2026-11-22T13:40:36.406Z"
+    },
+    {
+      "org": "checkout",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 26206,
+      "peakRssMb": 259.1,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 27,
+      "source": "index",
+      "measuredAt": "2026-11-22T13:44:06.938Z"
+    },
+    {
+      "org": "jotform",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 14559,
+      "peakRssMb": 226.8,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 15,
+      "source": "index",
+      "measuredAt": "2026-11-22T13:41:40.176Z"
+    },
+    {
+      "org": "sanity-io",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 58472,
+      "peakRssMb": 476.6,
+      "exit": 2,
+      "complete": false,
+      "restCalls": 5,
+      "clones": 46,
+      "source": "index",
+      "measuredAt": "2026-11-22T18:07:36.206Z",
+      "stoppedBy": "budget"
+    },
+    {
+      "org": "customerio",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 34165,
+      "peakRssMb": 300.9,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 3,
+      "clones": 32,
+      "source": "index",
+      "measuredAt": "2026-11-22T14:12:10.877Z"
+    },
+    {
+      "org": "getresponse",
+      "stratum": "buyer",
+      "depth": "facts",
+      "wallMs": 15371,
+      "peakRssMb": 197.8,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 16,
+      "source": "index",
+      "measuredAt": "2026-11-22T13:41:24.020Z"
+    },
+    {
+      "org": "launchdarkly",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 73300,
+      "peakRssMb": 440.6,
+      "exit": 2,
+      "complete": false,
+      "restCalls": 5,
+      "clones": 53,
+      "source": "index",
+      "measuredAt": "2026-11-22T16:16:33.669Z",
+      "stoppedBy": "budget"
+    },
+    {
+      "org": "stytchauth",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 55084,
+      "peakRssMb": 307.7,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 49,
+      "source": "index",
+      "measuredAt": "2026-11-22T19:14:46.856Z"
+    },
+    {
+      "org": "groq",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 20173,
+      "peakRssMb": 208.2,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 18,
+      "source": "index",
+      "measuredAt": "2026-11-22T16:09:59.108Z"
+    },
+    {
+      "org": "netlify",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 58128,
+      "peakRssMb": 367.7,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 5,
+      "clones": 59,
+      "source": "index",
+      "measuredAt": "2026-11-22T17:15:51.599Z"
+    },
+    {
+      "org": "getsentry",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 70092,
+      "peakRssMb": 485.1,
+      "exit": 2,
+      "complete": false,
+      "restCalls": 10,
+      "clones": 38,
+      "source": "index",
+      "measuredAt": "2026-11-22T15:13:06.196Z",
+      "stoppedBy": "budget"
+    },
+    {
+      "org": "pagerduty",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 17146,
+      "peakRssMb": 174.9,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 3,
+      "clones": 16,
+      "source": "index",
+      "measuredAt": "2026-11-22T18:12:51.198Z"
+    },
+    {
+      "org": "discord",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 35800,
+      "peakRssMb": 300.2,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 5,
+      "clones": 26,
+      "source": "index",
+      "measuredAt": "2026-11-22T14:13:49.522Z"
+    },
+    {
+      "org": "intercom",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 19617,
+      "peakRssMb": 304.7,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 21,
+      "source": "index",
+      "measuredAt": "2026-11-22T16:13:48.798Z"
+    },
+    {
+      "org": "stripe",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 68450,
+      "peakRssMb": 1194.6,
+      "exit": 2,
+      "complete": false,
+      "restCalls": 3,
+      "clones": 53,
+      "source": "index",
+      "measuredAt": "2026-11-22T19:13:06.827Z",
+      "stoppedBy": "budget"
+    },
+    {
+      "org": "planetscale",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 41933,
+      "peakRssMb": 246,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 3,
+      "clones": 48,
+      "source": "index",
+      "measuredAt": "2026-11-22T18:16:29.504Z"
+    },
+    {
+      "org": "mistralai",
+      "stratum": "well-known",
+      "depth": "facts",
+      "wallMs": 16252,
+      "peakRssMb": 325.1,
+      "exit": 0,
+      "complete": true,
+      "restCalls": 2,
+      "clones": 13,
+      "source": "index",
+      "measuredAt": "2026-11-22T17:12:07.705Z"
+    }
+  ]
+}

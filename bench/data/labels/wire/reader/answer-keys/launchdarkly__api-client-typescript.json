@@ -1,0 +1,1633 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/launchdarkly__api-client-typescript",
+  "level": "wire",
+  "tool": "read",
+  "source": "launchdarkly/api-client-typescript@3fa05e779180f4d79f3d9cd865f0b91d723a93bf README.md: rows of the generated endpoint table; 405 rows, 405 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "launchdarkly__api-client-typescript",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/api/v2"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/account/ip-allowlist"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/account/ip-allowlist"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/account/ip-allowlist"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/account/ip-allowlist/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/account/ip-allowlist/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/account/relay-auto-configs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/account/relay-auto-configs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/account/relay-auto-configs/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/account/relay-auto-configs/{id}/reset"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/announcements"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/announcements"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/announcements/{announcementId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/announcements/{announcementId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/applications"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/applications/{applicationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/applications/{applicationKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/applications/{applicationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/applications/{applicationKey}/versions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/applications/{applicationKey}/versions/{versionKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/applications/{applicationKey}/versions/{versionKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/approval-requests"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/approval-requests"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/approval-requests/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/approval-requests/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/approval-requests/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/approval-requests/{id}/apply"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/approval-requests/{id}/reviews"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/approval-requests/projects/{projectKey}/settings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/approval-requests/projects/{projectKey}/settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/auditlog"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/auditlog"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/auditlog/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/auditlog/counts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/caller-identity"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/extinctions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/repositories"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/code-refs/repositories"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/code-refs/repositories/{repo}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/repositories/{repo}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/code-refs/repositories/{repo}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/code-refs/repositories/{repo}/branch-delete-tasks"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/repositories/{repo}/branches"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/repositories/{repo}/branches/{branch}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/code-refs/repositories/{repo}/branches/{branch}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/code-refs/repositories/{repo}/branches/{branch}/extinction-events"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/statistics"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/code-refs/statistics/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/destinations"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/destinations/{projectKey}/{environmentKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/destinations/{projectKey}/{environmentKey}/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/destinations/{projectKey}/{environmentKey}/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/generate-warehouse-destination-key-pair"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/projects/{projKey}/environments/{envKey}/generate-trust-policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/projects/{projKey}/environments/{envKey}/generate-warehouse-destination-key-pair"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/projects/{projKey}/environments/{envKey}/kinds/{kind}/complete-setup"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/destinations/projects/{projKey}/environments/{envKey}/kinds/{kind}/setup"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/charts/deployments/frequency"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/charts/flags/stale"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/charts/flags/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/charts/lead-time"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/charts/releases/frequency"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/engineering-insights/deployment-events"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/deployments"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/deployments/{deploymentID}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/engineering-insights/deployments/{deploymentID}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/flag-events"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/engineering-insights/insights/group"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/insights/groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/engineering-insights/insights/groups/{insightGroupKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/insights/groups/{insightGroupKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/engineering-insights/insights/groups/{insightGroupKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/insights/scores"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/pull-requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/engineering-insights/repositories"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/engineering-insights/repositories/{repositoryKey}/projects/{projectKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/engineering-insights/repositories/projects"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flag-links/projects/{projectKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/flag-links/projects/{projectKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/flag-links/projects/{projectKey}/flags/{featureFlagKey}/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flag-links/projects/{projectKey}/flags/{featureFlagKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flag-status/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flag-statuses/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flag-statuses/{projectKey}/{environmentKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/flags/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{environmentKey}/{featureFlagKey}/dependent-flags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/copy"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/dependent-flags"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/expiring-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/expiring-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/triggers/{environmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/triggers/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/triggers/{environmentKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/triggers/{environmentKey}/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flags/{projectKey}/{featureFlagKey}/triggers/{environmentKey}/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/flags/{projectKey}/{flagKey}/release"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/flags/{projectKey}/{flagKey}/release"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/flags/{projectKey}/{flagKey}/release"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/big-segment-store"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-capabilities/big-segment-store/{projectKey}/{environmentKey}/{integrationKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/integration-capabilities/big-segment-store/{projectKey}/{environmentKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/big-segment-store/{projectKey}/{environmentKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/integration-capabilities/big-segment-store/{projectKey}/{environmentKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/featureStore"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-capabilities/featureStore/{projectKey}/{environmentKey}/{integrationKey}/{id}/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/flag-import"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-capabilities/flag-import/{projectKey}/{integrationKey}/{integrationId}/trigger"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/integration-configurations/{integrationConfigurationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-configurations/{integrationConfigurationId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/integration-configurations/{integrationConfigurationId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integration-configurations/keys/{integrationKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integration-configurations/keys/{integrationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integrations/{integrationKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/integrations/{integrationKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/integrations/{integrationKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/integrations/{integrationKey}/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/integrations/{integrationKey}/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/members"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/members"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/members/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/members/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/members/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/members/{id}/teams"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/metrics/{projectKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/metrics/{projectKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/metrics/{projectKey}/{metricKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/metrics/{projectKey}/{metricKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/metrics/{projectKey}/{metricKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/oauth/clients"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/oauth/clients"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/oauth/clients/{clientId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/oauth/clients/{clientId}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/oauth/clients/{clientId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/openapi.json"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-graphs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/agent-graphs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/agent-graphs/{graphKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-graphs/{graphKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/agent-graphs/{graphKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/all-results"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/results"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/results"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/results/{resultId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/runs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/runs/{runId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/agent-optimizations/{optimizationKey}/runs/{runId}/results"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/metrics-by-variation"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/targeting"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/targeting"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/variations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/{configKey}/variations/{variationKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/{modelConfigKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/{modelConfigKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/{modelConfigKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/{modelConfigKey}/versions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/restricted"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/model-configs/restricted"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets/{snippetKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets/{snippetKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets/{snippetKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets/{snippetKey}/references"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/prompt-snippets/{snippetKey}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/quick-stats"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills/{skillKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills/{skillKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills/{skillKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills/{skillKey}/references"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-configs/skills/{skillKey}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-tools"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/ai-tools"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/ai-tools/{toolKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-tools/{toolKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/ai-tools/{toolKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-tools/{toolKey}/references"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/ai-tools/{toolKey}/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/context-kinds"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/context-kinds/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers/{triggerID}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers/{triggerID}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers/{triggerID}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers/{triggerID}/disable"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/adaptive-triggers/{triggerID}/enable"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/apiKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/context-attributes"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/context-attributes/{attributeName}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/contexts/{contextKind}/{contextKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/contexts/{kind}/{key}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/contexts/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/experiments"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/experiments"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/experiments/{experimentKey}/iterations"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/flags/evaluate"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/followers"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts/{holdoutKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts/{holdoutKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/holdouts/id/{holdoutId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/mobileKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/sdk-keys/{sdkKeyKey}/views"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/environments/{environmentKey}/segments/evaluate"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/experimentation-settings"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/experimentation-settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/experiments"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flag-defaults"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/flag-defaults"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/flag-defaults"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests-flag-copy"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{id}/apply"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/approval-requests/{id}/reviews"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/followers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/followers/{memberId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/followers/{memberId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/scheduled-changes/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/workflows"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/workflows"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/workflows/{workflowId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{featureFlagKey}/environments/{environmentKey}/workflows/{workflowId}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/environments/{environmentKey}/migration-safety-issues"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/environments/{environmentKey}/releases"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/environments/{environmentKey}/releases"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/environments/{environmentKey}/releases/{releaseId}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/environments/{environmentKey}/releases/{releaseId}/stop"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/release"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/flags/{flagKey}/release/phases/{phaseId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/layers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/layers"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/layers/{layerKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/metric-groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/metric-groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/metric-groups/{metricGroupKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/metric-groups/{metricGroupKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/metric-groups/{metricGroupKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines/{pipelineKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines/{pipelineKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines/{pipelineKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/release-pipelines/{pipelineKey}/releases"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/release-policies"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/release-policies"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/release-policies/{policyKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/release-policies/{policyKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/projects/{projectKey}/release-policies/{policyKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/release-policies/order"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/sdk-keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/view-associations/{resourceType}/{resourceKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/views"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/views"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}/link/{resourceType}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}/link/{resourceType}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/projects/{projectKey}/views/{viewKey}/linked/{resourceType}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/public-ip-list"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/roles"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/roles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/roles/{customRoleKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/roles/{customRoleKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/roles/{customRoleKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/contexts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/contexts/{contextKey}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/exports"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/exports/{exportID}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/imports"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/imports/{importID}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{environmentKey}/{segmentKey}/users/{userKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{segmentKey}/expiring-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/segments/{projectKey}/{segmentKey}/expiring-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/segments/{projectKey}/{segmentKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/segments/{projectKey}/{segmentKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/tags"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/teams"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/teams"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/teams"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/teams/{teamKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/teams/{teamKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/teams/{teamKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/teams/{teamKey}/maintainers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/teams/{teamKey}/members"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/teams/{teamKey}/roles"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/templates"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/templates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/templates/{templateKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/tokens/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/tokens/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/tokens/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/tokens/{id}/reset"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/ai-runs"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/clientside-contexts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/clientside-mau"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/data-export-events"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/data-export-events/projects/ranking"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/evaluations/{projectKey}/{environmentKey}/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/events/{type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/experimentation-events"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/experimentation-keys"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/mau"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/mau/bycategory"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/mau/sdks"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/observability/errors"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/observability/logs"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/observability/metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/observability/sessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/observability/traces"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/sdk-versions/all"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/sdk-versions/details"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/serverside-contexts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/service-connections"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/streams/{source}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/streams/{source}/bysdkversion"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/streams/{source}/sdkversions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/total-contexts"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/total-mau"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/vega-ai"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/usage/warehouse-export"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/user-search/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/users/{projectKey}/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/users/{projectKey}/{environmentKey}/{userKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/users/{projectKey}/{environmentKey}/{userKey}/flags"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/users/{projectKey}/{environmentKey}/{userKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v2/users/{projectKey}/{environmentKey}/{userKey}/flags/{featureFlagKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/users/{projectKey}/{userKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/users/{projectKey}/{userKey}/expiring-user-targets/{environmentKey}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/versions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/webhooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v2/webhooks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v2/webhooks/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v2/webhooks/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v2/webhooks/{id}"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: Filebox
+  version: "2026-11-01"
+  description: A small file store with a multipart upload and a binary download, for go-sdk/S2.
+servers:
+  - url: https://api.filebox.example/v1
+security:
+  - bearer: []
+paths:
+  /files:
+    get:
+      operationId: listFiles
+      summary: List files.
+      responses:
+        "200":
+          description: The files.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/File" }
+    post:
+      operationId: uploadFile
+      summary: Upload a file.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                purpose:
+                  type: string
+      responses:
+        "201":
+          description: The stored file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/File" }
+  /files/{file_id}:
+    get:
+      operationId: getFile
+      summary: Get a file's metadata.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The file.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/File" }
+  /files/{file_id}/content:
+    get:
+      operationId: downloadFile
+      summary: Download a file's bytes.
+      parameters:
+        - name: file_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    File:
+      type: object
+      required: [id, bytes, filename]
+      properties:
+        id: { type: string }
+        bytes: { type: integer, format: int64 }
+        filename: { type: string }

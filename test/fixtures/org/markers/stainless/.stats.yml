@@ -1,0 +1,4 @@
+configured_endpoints: 12
+openapi_spec_url: https://storage.example.test/acme%2Facme-0123abcd.yml
+openapi_spec_hash: 0123456789abcdef0123456789abcdef
+config_hash: fedcba9876543210

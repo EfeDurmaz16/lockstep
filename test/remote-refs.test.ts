@@ -160,8 +160,8 @@ describe("remote $ref", () => {
     expect(result.docs).toEqual({});
     expect(result.failures.map((row) => row.reason)).toEqual([
       "not fetched: redirected to http://127.0.0.1:8080/admin: redirect to a loopback host",
-      "not fetched: redirected to https://metadata.internal.test/latest: host metadata.internal.test resolves to a link-local address (169.254.169.254); pass allowPrivateHosts to read it",
-      "not fetched: host intranet.example.test resolves to a private address (10.0.0.7); pass allowPrivateHosts to read it",
+      "not fetched: redirected to https://metadata.internal.test/latest: host metadata.internal.test resolves to a metadata address (169.254.169.254), not a public host; pass allowPrivateHosts to read it",
+      "not fetched: host intranet.example.test resolves to a private address (10.0.0.7), not a public host; pass allowPrivateHosts to read it",
     ]);
   });
 
@@ -215,5 +215,34 @@ describe("remote $ref", () => {
     });
     expect(ir.degraded).toBeUndefined();
     expect(operationsOf(ir)[0]?.success).toMatchObject({ kind: "object", required: ["v2"] });
+  });
+  // security/SEC-05: the forms a naive host check misses. The address classes are the runtime's, so an
+  // IPv4-mapped IPv6 address is judged by the IPv4 address it carries, and the reason says it is refused.
+  it("refuses IPv4-mapped loopback and metadata addresses and 0.0.0.0, with a refusal in the reason, sending nothing", async () => {
+    let hits = 0;
+    const server = createServer((_req, res) => {
+      hits += 1;
+      res.end("X: { type: string }\n");
+    });
+    const port = await new Promise<number>((done) => server.listen(0, "127.0.0.1", () => done((server.address() as AddressInfo).port)));
+    try {
+      const doc = { components: { schemas: {
+        Mapped: { $ref: `http://[::ffff:127.0.0.1]:${port}/m.yaml#/X` },
+        Zero: { $ref: `http://0.0.0.0:${port}/z.yaml#/X` },
+        Meta: { $ref: "https://[::ffff:169.254.169.254]/latest.yaml#/X" },
+        Hex: { $ref: "https://[::ffff:a9fe:a9fe]/hex.yaml#/X" },
+      } } };
+      const result = await fetchRemoteRefs(doc);
+      expect(hits).toBe(0);
+      expect(result.docs).toEqual({});
+      expect(result.failures.map((row) => row.reason)).toEqual([
+        "not fetched: plain http is only fetched from loopback",
+        "not fetched: plain http is only fetched from loopback",
+        "not fetched: host ::ffff:a9fe:a9fe resolves to a metadata address (::ffff:a9fe:a9fe), not a public host; pass allowPrivateHosts to read it",
+        "not fetched: host ::ffff:a9fe:a9fe resolves to a metadata address (::ffff:a9fe:a9fe), not a public host; pass allowPrivateHosts to read it",
+      ]);
+    } finally {
+      server.close();
+    }
   });
 });

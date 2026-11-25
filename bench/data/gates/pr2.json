@@ -1,0 +1,150 @@
+{
+  "schema": "bench.gates/v1",
+  "pr": 2,
+  "source": "design-pr2.md 8.2 (PLAN section 4, gate); scorers in bench/truth/tools/org.ts, run by node dist/bench/gates/cli.js gate --pr 2",
+  "rule": "A proportion row compares successes over n, where n holds every labeled item, so an item no replay reached counts as not correct. A per-stratum row compares each of buyer, well-known and held-out on its own. The held-out orgs (10 well-known, 8 buyer) are never used to tune a rule.",
+  "rows": [
+    {
+      "id": "G2-01",
+      "dataset": "org/inventory",
+      "scorer": "discovery",
+      "metric": "labeled sources (kind sdk, cli, mcp or spec) found from the org name alone: a surface with the same repository (case ignored) and folder, or a spec in it",
+      "op": ">=",
+      "value": 0.95,
+      "per": "stratum",
+      "today": "0 (a human picks every source)",
+      "note": "name-only replays of bench/data/corpus/org-store; --also runs are printed on their own line and are not compared; buyer and well-known lines leave out the held-out orgs, which have their own line"
+    },
+    {
+      "id": "G2-02",
+      "dataset": "org/inventory",
+      "scorer": "classification",
+      "metric": "found sources with the labeled kind and provenance",
+      "op": ">=",
+      "value": 0.9,
+      "per": "stratum",
+      "today": "0",
+      "note": "the denominator is the sources G2-01 found; a labeled other row listed as a surface is printed, not counted"
+    },
+    {
+      "id": "G2-03",
+      "dataset": "org/inventory",
+      "scorer": "regrade",
+      "metric": "of the 44 sources of the 7 regrade orgs, those found from the name alone",
+      "op": ">=",
+      "value": 44,
+      "today": "0 of 44",
+      "note": "GetResponse/api-sdk-php is an empty repository (labeled other): it counts as found when the report lists it as left out (empty-repo or not-a-surface)"
+    },
+    {
+      "id": "G2-04",
+      "dataset": "org/registry",
+      "scorer": "registry",
+      "metric": "of 300 labeled packages, those whose status, default version and publish day (UTC) equal the label",
+      "op": ">=",
+      "value": 0.98,
+      "today": "false Maven result on at least 8 orgs, wrong package pick on 4 (regrade)",
+      "note": "a package no replay looked up is not run and not correct; an answer that differs and names a release after the label's readAt is counted on its own line as moved since labeling, never as correct; replays return the answers stored at recording time"
+    },
+    {
+      "id": "G2-05",
+      "dataset": "org/facts",
+      "scorer": "fact-precision",
+      "metric": "of the hand-checked shown facts (bench/data/labels/wire/org/facts.json, 200 drawn by sample-facts), those labeled true",
+      "op": ">=",
+      "value": 0.98,
+      "today": "no facts command",
+      "note": "196 of 200 gives a Wilson lower bound of about 0.95, printed next to the point value; held-out orgs on their own line; cannot run until facts.json is committed"
+    },
+    {
+      "id": "G2-06",
+      "dataset": "org/facts",
+      "scorer": "contradicted-orgs",
+      "metric": "orgs where a shown fact, or a shown not-published release state, is contradicted by facts.json, inventory.json or registry.json",
+      "op": "==",
+      "value": 0,
+      "today": "not measured",
+      "note": "cannot run while facts.json is absent and no inventory or registry contradiction is found"
+    },
+    {
+      "id": "G2-07",
+      "dataset": "corpus/known-drift-artifact",
+      "scorer": "known-drift",
+      "metric": "of the 23 known-drift items with artifact or registry evidence, those shown with the right artifact named (the file's own match rule)",
+      "op": ">=",
+      "value": 0.8,
+      "today": "a handful (fleet found 1 of 6 on AI orgs)",
+      "note": "name-only replays; --also printed apart; known-drift-artifact.json is refused unless its labelsSha256 is the locked known-drift.json"
+    },
+    {
+      "id": "G2-08",
+      "dataset": "org/jotform-probe",
+      "scorer": "probe",
+      "metric": "labeled Jotform folder routes (GET /user/folders, GET /folder/{id}) shown as endpoint-deprecated-live with the labeled replacement text",
+      "op": ">=",
+      "value": 1,
+      "today": "0 deprecation findings",
+      "note": "reads bench/data/corpus/org-probe/jotform.json, the report of the live run with --probe --api-base-url https://api.jotform.com that the live-gates stage writes"
+    },
+    {
+      "id": "G2-09",
+      "dataset": "test/security-canaries",
+      "scorer": "canaries",
+      "metric": "canaries C1 to C6 of test/security-canaries.test.ts whose every test passes",
+      "op": ">=",
+      "value": 6,
+      "today": "0 of 6",
+      "note": "runs pnpm exec vitest run test/security-canaries.test.ts with the json reporter against the build in dist; N2 is not counted"
+    },
+    {
+      "id": "G2-10",
+      "dataset": "corpus/org-speed",
+      "scorer": "speed-facts",
+      "metric": "p95 wall time per org, facts tier, in milliseconds",
+      "op": "<=",
+      "value": 30000,
+      "today": "not measured",
+      "note": "the design asks for runs with a token; the campaign forbids keys, so it is measured without one. Reads the newest corpus/org-speed file of depth facts; with none, the recordings in index.json, and says so. Under 30 s is read as at most 30000 ms"
+    },
+    {
+      "id": "G2-11",
+      "dataset": "corpus/org-speed",
+      "scorer": "speed-artifacts",
+      "metric": "p95 wall time per org, --depth artifacts, in milliseconds",
+      "op": "<=",
+      "value": 180000,
+      "today": "not measured",
+      "note": "the same sample as G2-10, without a token; cannot run until an org-speed file of depth artifacts exists"
+    },
+    {
+      "id": "G2-12",
+      "dataset": "corpus/org-store",
+      "scorer": "crashes",
+      "metric": "recordings and offline replays that end on a signal or a stack trace",
+      "op": "==",
+      "value": 0,
+      "today": "not measured",
+      "note": "recordings from index.json (an exit other than 0 and 2), replays of every snapshot through the CLI under test"
+    },
+    {
+      "id": "G2-13",
+      "dataset": "release/smoke",
+      "scorer": "install",
+      "metric": "of the tarball and the image, those that print the tag-derived version in a clean container",
+      "op": ">=",
+      "value": 2,
+      "today": "no image; version not tag-derived",
+      "note": "reads the lockstep.release-smoke/v1 record release/smoke.sh --json writes, given with --smoke"
+    },
+    {
+      "id": "G2-14",
+      "dataset": "process",
+      "scorer": "founder",
+      "metric": "facts reports reviewed and sent by the founder, replies recorded",
+      "op": ">=",
+      "value": 10,
+      "today": "0",
+      "note": "a process gate the founder runs; bench reports it and never computes it"
+    }
+  ]
+}

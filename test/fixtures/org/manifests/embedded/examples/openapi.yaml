@@ -1,0 +1,7 @@
+openapi: 3.0.0
+info:
+  title: An example, not the SDK
+  version: 0.0.1
+paths:
+  /example:
+    get: {}

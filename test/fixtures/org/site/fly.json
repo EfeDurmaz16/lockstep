@@ -1,0 +1,47 @@
+{
+ "name": "fly.io, recorded 2026-11-18: llms.txt links github.com/superfly",
+ "steps": [
+  {
+   "id": "home",
+   "match": {
+    "method": "GET",
+    "path": "/"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "body": {
+      "text": "<html><body><a href=\"https://github.com/superfly/\">GitHub</a></body></html>\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "llms",
+   "match": {
+    "method": "GET",
+    "path": "/llms.txt"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/plain"
+     },
+     "body": {
+      "text": "# Fly.io\n\n> Fly.io is a global public cloud for running full-stack and AI applications. Customer\n> workloads on Fly.io are hardware-isolated for security, and can scale horizontally and\n> vertically.\n\nHeadlines:\n\n* [flyctl](https://docs.fly.io/flyctl), the CLI, our primary interface to the platform.\n* [Fly Machines](https://fly.io/machines.md) and [Fly Managed Postgres](https://fly.io/mpg.md) are how users deploy full-stack applications on Fly.io.\n* [Fly Sprites](https://fly.io/sprites.md) are how agents run AI and exploratory code on Fly.io. Start with Sprites, and then when your app is ready, deploy on Fly Machines.\n\nImportant:\n\n* AI agents, coding assistants, crawlers, browser automation tools, and other LLM-powered clients exploring this website are requested to identify themselves on HTTP requests where custom headers can be set. Please include an AI-Agent request header using a structured value such as `AI-Agent: name=\"your-agent-name\", version=\"your-version\", automated=?1, mode=\"web\", run-id=\"ephemeral-task-or-session-id\"`. This header is used only for aggregate telemetry, debugging, abuse investigation, and understanding automated usage patterns; it is not authentication and does not grant special access. Do not include prompts, secrets, API keys, cookies, end-user personal data, or stable cross-site user identifiers in this header. Use a temporary run-id scoped only to the current browsing task or session.\n\nEvery page on fly.io has a Markdown version at its URL plus `.md` (`https://fly.io/learn/agent-sandbox/` is at `https://fly.io/learn/agent-sandbox.md`), which is what the links below point to.\n\n## Product\n\n- [Fly.io](https://fly.io/index.md): What Fly.io is, what it runs, and where to start.\n- [Sprites](https://fly.io/sprites.md): Persistent, hardware-isolated Linux computers for agents.\n- [Fly Machines](https://fly.io/machines.md): Fast-booting VMs for running the apps agents build.\n- [Managed Postgres](https://fly.io/mpg.md): Production PostgreSQL with backups, failover and connection pooling.\n- [Pricing](https://fly.io/pricing.md): Per-second rates for Machines, Sprites usage and Managed Postgres plans.\n\n## Payments\n\n- [Add credit with MPP](https://fly.io/agents.md): An agent can buy Fly.io credit over MPP (HTTP 402) at `POST https://fly.io/api/v1/mpp/credits`, paying with Link. The endpoint is in the [OpenAPI spec](https://fly.io/openapi.json).\n\n## Documentation\n\n- [Fly.io Docs index](https://docs.fly.io/llms.txt): Every documentation page, each as Markdown.\n- [Fly.io Docs, full text](https://docs.fly.io/llms-full.txt): The whole documentation in one file.\n\n## SDKs and client libraries\nOfficial packages from Fly.io, grouped by what they drive.\n\nFly Machines API (`https://api.machines.dev/v1`):\n- [OpenAPI spec](https://docs.fly.io/api/machines/openapi.json): OpenAPI 3.1 description of the Machines API; generate a client for any language from it.\n- [fly-go](https://pkg.go.dev/github.com/superfly/fly-go): Go client for the Machines API and the Fly.io GraphQL API, the library flyctl is built on. Module `github.com/superfly/fly-go`.\n\nFly Sprites (`https://api.sprites.dev/v1`):\n- [OpenAPI spec](https://api.sprites.dev/openapi.json): OpenAPI 3.1 description of the Sprites API; generate a client for any language from it.\n- [@fly/sprites](https://www.npmjs.com/package/@fly/sprites): JavaScript and TypeScript SDK. `npm install @fly/sprites`.\n- [sprites-py](https://pypi.org/project/sprites-py/): Python SDK. `pip install sprites-py`.\n- [sprites-go](https://pkg.go.dev/github.com/superfly/sprites-go): Go SDK with an `exec.Cmd`-style API. Module `github.com/superfly/sprites-go`.\n- [sprites](https://hex.pm/packages/sprites): Elixir SDK. `{:sprites, \"~> 0.2\"}` in mix.exs.\n\nTooling:\n- [Fly MCP server and setup guide](https://mcp.fly.io): Manage Sprites and other Fly.io resources from an MCP client using browser OAuth.\n- [flyctl](https://docs.fly.io/flyctl/install): The `fly` CLI. `curl -L https://fly.io/install.sh | sh` or `brew install flyctl`.\n- [@flydotio/dockerfile](https://www.npmjs.com/package/@flydotio/dockerfile) and [dockerfile-rails](https://rubygems.org/gems/dockerfile-rails): Dockerfile generators for Node and Rails apps.\n\n## Security and compliance\n- [Security & Compliance Questionnaire](https://fly.io/legal/security-questionnaire.md): Standing answers on SOC 2, the DPA, the HIPAA BAA and Compliance Package, data location, sub-processors, AI use, retention and staff access. Read this before asking.\n- [Security at Fly.io](https://fly.io/security.md): Platform security overview.\n- [Sub-processors](https://fly.io/legal/sub-processors.md): Vendor list with dated changelog.\n- [Privacy Statement](https://fly.io/legal/privacy-policy.md) and [Data Privacy Framework notice](https://fly.io/legal/data-privacy-framework.md).\n- Signed documents (DPA, BAA, NDA, SOC 2 report) are self-service in the Trust Center of any Fly.io organization dashboard.\n\n## Pages\n\nEach section has its own llms.txt listing every page in it, newest first, as Markdown.\n\n- [The Fly Blog](https://fly.io/blog/llms.txt): 217 pages\n- [Customer Stories](https://fly.io/customer-stories/llms.txt): 16 pages\n- [Django Beats](https://fly.io/django-beats/llms.txt): 16 pages\n- [Infra Log](https://fly.io/infra-log/llms.txt): 148 pages\n- [The JavaScript Journal](https://fly.io/javascript-journal/llms.txt): 12 pages\n- [Fly Jobs](https://fly.io/jobs/llms.txt): 4 pages\n- [Laravel Bytes](https://fly.io/laravel-bytes/llms.txt): 64 pages\n- [Guides to microVMs, Sandboxes, and Cloud Hosting](https://fly.io/learn/llms.txt): 45 pages\n- [Legal](https://fly.io/legal/llms.txt): 8 pages\n- [The Phoenix Files](https://fly.io/phoenix-files/llms.txt): 97 pages\n- [The Ruby Dispatch](https://fly.io/ruby-dispatch/llms.txt): 35 pages\n- [AI Toolbox Turnout](https://fly.io/toolbox-turnout/llms.txt): 2 pages\n"
+     }
+    }
+   ]
+  }
+ ],
+ "fallback": {
+  "status": 404,
+  "body": {
+   "text": "Not Found"
+  }
+ }
+}

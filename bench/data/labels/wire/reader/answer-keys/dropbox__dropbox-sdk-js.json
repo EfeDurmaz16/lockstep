@@ -1,0 +1,1433 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/dropbox__dropbox-sdk-js",
+  "level": "wire",
+  "tool": "read",
+  "source": "dropbox/dropbox-sdk-js@a4e59c12eb2c26fd0d2bf5675307a56d39ef7744 generator/dropbox-api-spec/*.stone (submodule dropbox/dropbox-api-spec@8cf131c768c41271a1c4a92a3e2cd13783615345): operations of the spec the SDK was generated from; 284 rows, 284 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "dropbox__dropbox-sdk-js",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/2/account/delete_profile_photo",
+      "operationId": "account/delete_profile_photo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/account/get_photo",
+      "operationId": "account/get_photo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/account/set_profile_photo",
+      "operationId": "account/set_profile_photo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/auth/token/from_oauth1",
+      "operationId": "auth/token/from_oauth1"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/auth/token/revoke",
+      "operationId": "auth/token/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/check/app",
+      "operationId": "check/app"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/check/user",
+      "operationId": "check/user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/contacts/delete_manual_contacts",
+      "operationId": "contacts/delete_manual_contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/contacts/delete_manual_contacts_batch",
+      "operationId": "contacts/delete_manual_contacts_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/add",
+      "operationId": "file_properties/properties/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/overwrite",
+      "operationId": "file_properties/properties/overwrite"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/remove",
+      "operationId": "file_properties/properties/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/search",
+      "operationId": "file_properties/properties/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/search/continue",
+      "operationId": "file_properties/properties/search/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/properties/update",
+      "operationId": "file_properties/properties/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/add_for_team",
+      "operationId": "file_properties/templates/add_for_team"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/add_for_user",
+      "operationId": "file_properties/templates/add_for_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/get_for_team",
+      "operationId": "file_properties/templates/get_for_team"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/get_for_user",
+      "operationId": "file_properties/templates/get_for_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/list_for_team",
+      "operationId": "file_properties/templates/list_for_team"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/list_for_user",
+      "operationId": "file_properties/templates/list_for_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/remove_for_team",
+      "operationId": "file_properties/templates/remove_for_team"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/remove_for_user",
+      "operationId": "file_properties/templates/remove_for_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/update_for_team",
+      "operationId": "file_properties/templates/update_for_team"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_properties/templates/update_for_user",
+      "operationId": "file_properties/templates/update_for_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/count",
+      "operationId": "file_requests/count"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/create",
+      "operationId": "file_requests/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/delete",
+      "operationId": "file_requests/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/delete_all_closed",
+      "operationId": "file_requests/delete_all_closed"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/get",
+      "operationId": "file_requests/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/list",
+      "operationId": "file_requests/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/list_v2",
+      "operationId": "file_requests/list:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/list/continue",
+      "operationId": "file_requests/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/file_requests/update",
+      "operationId": "file_requests/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/alpha/get_metadata",
+      "operationId": "files/alpha/get_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/alpha/upload",
+      "operationId": "files/alpha/upload"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy",
+      "operationId": "files/copy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_batch",
+      "operationId": "files/copy_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_batch_v2",
+      "operationId": "files/copy_batch:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_batch/check",
+      "operationId": "files/copy_batch/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_batch/check_v2",
+      "operationId": "files/copy_batch/check:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_reference/get",
+      "operationId": "files/copy_reference/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_reference/save",
+      "operationId": "files/copy_reference/save"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/copy_v2",
+      "operationId": "files/copy:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/create_folder",
+      "operationId": "files/create_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/create_folder_batch",
+      "operationId": "files/create_folder_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/create_folder_batch/check",
+      "operationId": "files/create_folder_batch/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/create_folder_v2",
+      "operationId": "files/create_folder:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/delete",
+      "operationId": "files/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/delete_batch",
+      "operationId": "files/delete_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/delete_batch/check",
+      "operationId": "files/delete_batch/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/delete_v2",
+      "operationId": "files/delete:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/download",
+      "operationId": "files/download"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/download_zip",
+      "operationId": "files/download_zip"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/export",
+      "operationId": "files/export"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_file_lock_batch",
+      "operationId": "files/get_file_lock_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_metadata",
+      "operationId": "files/get_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_preview",
+      "operationId": "files/get_preview"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_temporary_link",
+      "operationId": "files/get_temporary_link"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_temporary_upload_link",
+      "operationId": "files/get_temporary_upload_link"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_thumbnail",
+      "operationId": "files/get_thumbnail"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_thumbnail_batch",
+      "operationId": "files/get_thumbnail_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/get_thumbnail_v2",
+      "operationId": "files/get_thumbnail:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/list_folder",
+      "operationId": "files/list_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/list_folder/continue",
+      "operationId": "files/list_folder/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/list_folder/get_latest_cursor",
+      "operationId": "files/list_folder/get_latest_cursor"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/list_folder/longpoll",
+      "operationId": "files/list_folder/longpoll"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/list_revisions",
+      "operationId": "files/list_revisions"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/lock_file_batch",
+      "operationId": "files/lock_file_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move",
+      "operationId": "files/move"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move_batch",
+      "operationId": "files/move_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move_batch_v2",
+      "operationId": "files/move_batch:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move_batch/check",
+      "operationId": "files/move_batch/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move_batch/check_v2",
+      "operationId": "files/move_batch/check:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/move_v2",
+      "operationId": "files/move:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/paper/create",
+      "operationId": "files/paper/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/paper/update",
+      "operationId": "files/paper/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/permanently_delete",
+      "operationId": "files/permanently_delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/properties/add",
+      "operationId": "files/properties/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/properties/overwrite",
+      "operationId": "files/properties/overwrite"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/properties/update",
+      "operationId": "files/properties/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/restore",
+      "operationId": "files/restore"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/save_url",
+      "operationId": "files/save_url"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/save_url/check_job_status",
+      "operationId": "files/save_url/check_job_status"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/search",
+      "operationId": "files/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/search_v2",
+      "operationId": "files/search:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/search/continue_v2",
+      "operationId": "files/search/continue:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/tags/add",
+      "operationId": "files/tags/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/tags/get",
+      "operationId": "files/tags/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/tags/remove",
+      "operationId": "files/tags/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/unlock_file_batch",
+      "operationId": "files/unlock_file_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload",
+      "operationId": "files/upload"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/append",
+      "operationId": "files/upload_session/append"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/append_batch",
+      "operationId": "files/upload_session/append_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/append_v2",
+      "operationId": "files/upload_session/append:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/finish",
+      "operationId": "files/upload_session/finish"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/finish_batch",
+      "operationId": "files/upload_session/finish_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/finish_batch_v2",
+      "operationId": "files/upload_session/finish_batch:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/finish_batch/check",
+      "operationId": "files/upload_session/finish_batch/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/start",
+      "operationId": "files/upload_session/start"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/files/upload_session/start_batch",
+      "operationId": "files/upload_session/start_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/openid/userinfo",
+      "operationId": "openid/userinfo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/archive",
+      "operationId": "paper/docs/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/create",
+      "operationId": "paper/docs/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/download",
+      "operationId": "paper/docs/download"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/folder_users/list",
+      "operationId": "paper/docs/folder_users/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/folder_users/list/continue",
+      "operationId": "paper/docs/folder_users/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/get_folder_info",
+      "operationId": "paper/docs/get_folder_info"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/get_metadata",
+      "operationId": "paper/docs/get_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/list",
+      "operationId": "paper/docs/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/list/continue",
+      "operationId": "paper/docs/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/permanently_delete",
+      "operationId": "paper/docs/permanently_delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/sharing_policy/get",
+      "operationId": "paper/docs/sharing_policy/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/sharing_policy/set",
+      "operationId": "paper/docs/sharing_policy/set"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/update",
+      "operationId": "paper/docs/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/users/add",
+      "operationId": "paper/docs/users/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/users/list",
+      "operationId": "paper/docs/users/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/users/list/continue",
+      "operationId": "paper/docs/users/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/docs/users/remove",
+      "operationId": "paper/docs/users/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/paper/folders/create",
+      "operationId": "paper/folders/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/download_transform_output",
+      "operationId": "riviera/download_transform_output"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/extract_async",
+      "operationId": "riviera/extract_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/extract_async/check",
+      "operationId": "riviera/extract_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_keyframes_async",
+      "operationId": "riviera/get_keyframes_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_keyframes_async/check",
+      "operationId": "riviera/get_keyframes_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_markdown_async",
+      "operationId": "riviera/get_markdown_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_markdown_async/check",
+      "operationId": "riviera/get_markdown_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_metadata_async",
+      "operationId": "riviera/get_metadata_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_metadata_async/check",
+      "operationId": "riviera/get_metadata_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_ocr_async",
+      "operationId": "riviera/get_ocr_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_ocr_async/check",
+      "operationId": "riviera/get_ocr_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_text_async",
+      "operationId": "riviera/get_text_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_text_async/check",
+      "operationId": "riviera/get_text_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_transcript_async",
+      "operationId": "riviera/get_transcript_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_transcript_async/check",
+      "operationId": "riviera/get_transcript_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_transform_async",
+      "operationId": "riviera/get_transform_async"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/riviera/get_transform_async/check",
+      "operationId": "riviera/get_transform_async/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/add_file_member",
+      "operationId": "sharing/add_file_member"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/add_folder_member",
+      "operationId": "sharing/add_folder_member"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/check_job_status",
+      "operationId": "sharing/check_job_status"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/check_remove_member_job_status",
+      "operationId": "sharing/check_remove_member_job_status"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/check_share_job_status",
+      "operationId": "sharing/check_share_job_status"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/create_shared_link",
+      "operationId": "sharing/create_shared_link"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/create_shared_link_with_settings",
+      "operationId": "sharing/create_shared_link_with_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_file_metadata",
+      "operationId": "sharing/get_file_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_file_metadata/batch",
+      "operationId": "sharing/get_file_metadata/batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_folder_metadata",
+      "operationId": "sharing/get_folder_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_shared_link_file",
+      "operationId": "sharing/get_shared_link_file"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_shared_link_metadata",
+      "operationId": "sharing/get_shared_link_metadata"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/get_shared_links",
+      "operationId": "sharing/get_shared_links"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_file_members",
+      "operationId": "sharing/list_file_members"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_file_members/batch",
+      "operationId": "sharing/list_file_members/batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_file_members/continue",
+      "operationId": "sharing/list_file_members/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_folder_members",
+      "operationId": "sharing/list_folder_members"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_folder_members/continue",
+      "operationId": "sharing/list_folder_members/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_folders",
+      "operationId": "sharing/list_folders"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_folders/continue",
+      "operationId": "sharing/list_folders/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_mountable_folders",
+      "operationId": "sharing/list_mountable_folders"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_mountable_folders/continue",
+      "operationId": "sharing/list_mountable_folders/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_received_files",
+      "operationId": "sharing/list_received_files"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_received_files/continue",
+      "operationId": "sharing/list_received_files/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/list_shared_links",
+      "operationId": "sharing/list_shared_links"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/modify_shared_link_settings",
+      "operationId": "sharing/modify_shared_link_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/mount_folder",
+      "operationId": "sharing/mount_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/relinquish_access",
+      "operationId": "sharing/relinquish_access"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/relinquish_file_membership",
+      "operationId": "sharing/relinquish_file_membership"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/relinquish_folder_membership",
+      "operationId": "sharing/relinquish_folder_membership"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/remove_file_member_2",
+      "operationId": "sharing/remove_file_member_2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/remove_folder_member",
+      "operationId": "sharing/remove_folder_member"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/revoke_shared_link",
+      "operationId": "sharing/revoke_shared_link"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/set_access_inheritance",
+      "operationId": "sharing/set_access_inheritance"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/share_folder",
+      "operationId": "sharing/share_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/transfer_folder",
+      "operationId": "sharing/transfer_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/unmount_folder",
+      "operationId": "sharing/unmount_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/unshare_file",
+      "operationId": "sharing/unshare_file"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/unshare_folder",
+      "operationId": "sharing/unshare_folder"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/update_file_member",
+      "operationId": "sharing/update_file_member"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/update_file_policy",
+      "operationId": "sharing/update_file_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/update_folder_member",
+      "operationId": "sharing/update_folder_member"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/sharing/update_folder_policy",
+      "operationId": "sharing/update_folder_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team_log/get_events",
+      "operationId": "team_log/get_events"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team_log/get_events/continue",
+      "operationId": "team_log/get_events/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/devices/list_member_devices",
+      "operationId": "team/devices/list_member_devices"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/devices/list_members_devices",
+      "operationId": "team/devices/list_members_devices"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/devices/list_team_devices",
+      "operationId": "team/devices/list_team_devices"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/devices/revoke_device_session",
+      "operationId": "team/devices/revoke_device_session"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/devices/revoke_device_session_batch",
+      "operationId": "team/devices/revoke_device_session_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/features/get_values",
+      "operationId": "team/features/get_values"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/get_info",
+      "operationId": "team/get_info"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/create",
+      "operationId": "team/groups/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/delete",
+      "operationId": "team/groups/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/get_info",
+      "operationId": "team/groups/get_info"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/job_status/get",
+      "operationId": "team/groups/job_status/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/list",
+      "operationId": "team/groups/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/list/continue",
+      "operationId": "team/groups/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/members/add",
+      "operationId": "team/groups/members/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/members/list",
+      "operationId": "team/groups/members/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/members/list/continue",
+      "operationId": "team/groups/members/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/members/remove",
+      "operationId": "team/groups/members/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/members/set_access_type",
+      "operationId": "team/groups/members/set_access_type"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/groups/update",
+      "operationId": "team/groups/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/create_policy",
+      "operationId": "team/legal_holds/create_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/get_policy",
+      "operationId": "team/legal_holds/get_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/list_held_revisions",
+      "operationId": "team/legal_holds/list_held_revisions"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/list_held_revisions_continue",
+      "operationId": "team/legal_holds/list_held_revisions_continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/list_policies",
+      "operationId": "team/legal_holds/list_policies"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/release_policy",
+      "operationId": "team/legal_holds/release_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/legal_holds/update_policy",
+      "operationId": "team/legal_holds/update_policy"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/linked_apps/list_member_linked_apps",
+      "operationId": "team/linked_apps/list_member_linked_apps"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/linked_apps/list_members_linked_apps",
+      "operationId": "team/linked_apps/list_members_linked_apps"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/linked_apps/list_team_linked_apps",
+      "operationId": "team/linked_apps/list_team_linked_apps"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/linked_apps/revoke_linked_app",
+      "operationId": "team/linked_apps/revoke_linked_app"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/linked_apps/revoke_linked_app_batch",
+      "operationId": "team/linked_apps/revoke_linked_app_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/excluded_users/add",
+      "operationId": "team/member_space_limits/excluded_users/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/excluded_users/list",
+      "operationId": "team/member_space_limits/excluded_users/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/excluded_users/list/continue",
+      "operationId": "team/member_space_limits/excluded_users/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/excluded_users/remove",
+      "operationId": "team/member_space_limits/excluded_users/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/get_custom_quota",
+      "operationId": "team/member_space_limits/get_custom_quota"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/remove_custom_quota",
+      "operationId": "team/member_space_limits/remove_custom_quota"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/member_space_limits/set_custom_quota",
+      "operationId": "team/member_space_limits/set_custom_quota"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/add",
+      "operationId": "team/members/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/add_v2",
+      "operationId": "team/members/add:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/add/job_status/get",
+      "operationId": "team/members/add/job_status/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/add/job_status/get_v2",
+      "operationId": "team/members/add/job_status/get:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/delete_former_member_files",
+      "operationId": "team/members/delete_former_member_files"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/delete_profile_photo",
+      "operationId": "team/members/delete_profile_photo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/delete_profile_photo_v2",
+      "operationId": "team/members/delete_profile_photo:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/get_available_team_member_roles",
+      "operationId": "team/members/get_available_team_member_roles"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/get_info",
+      "operationId": "team/members/get_info"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/get_info_v2",
+      "operationId": "team/members/get_info:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/list",
+      "operationId": "team/members/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/list_v2",
+      "operationId": "team/members/list:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/list/continue",
+      "operationId": "team/members/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/list/continue_v2",
+      "operationId": "team/members/list/continue:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/move_former_member_files",
+      "operationId": "team/members/move_former_member_files"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/move_former_member_files/job_status/check",
+      "operationId": "team/members/move_former_member_files/job_status/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/recover",
+      "operationId": "team/members/recover"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/remove",
+      "operationId": "team/members/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/remove/job_status/get",
+      "operationId": "team/members/remove/job_status/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/secondary_emails/add",
+      "operationId": "team/members/secondary_emails/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/secondary_emails/delete",
+      "operationId": "team/members/secondary_emails/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/secondary_emails/resend_verification_emails",
+      "operationId": "team/members/secondary_emails/resend_verification_emails"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/send_welcome_email",
+      "operationId": "team/members/send_welcome_email"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_admin_permissions",
+      "operationId": "team/members/set_admin_permissions"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_admin_permissions_v2",
+      "operationId": "team/members/set_admin_permissions:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_profile",
+      "operationId": "team/members/set_profile"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_profile_photo",
+      "operationId": "team/members/set_profile_photo"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_profile_photo_v2",
+      "operationId": "team/members/set_profile_photo:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/set_profile_v2",
+      "operationId": "team/members/set_profile:2"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/suspend",
+      "operationId": "team/members/suspend"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/suspend_batch",
+      "operationId": "team/members/suspend_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/suspend_batch/job_status/check",
+      "operationId": "team/members/suspend_batch/job_status/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/members/unsuspend",
+      "operationId": "team/members/unsuspend"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/namespaces/list",
+      "operationId": "team/namespaces/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/namespaces/list/continue",
+      "operationId": "team/namespaces/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/properties/template/add",
+      "operationId": "team/properties/template/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/properties/template/get",
+      "operationId": "team/properties/template/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/reports/get_activity",
+      "operationId": "team/reports/get_activity"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/reports/get_devices",
+      "operationId": "team/reports/get_devices"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/reports/get_membership",
+      "operationId": "team/reports/get_membership"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/reports/get_storage",
+      "operationId": "team/reports/get_storage"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/sharing_allowlist/add",
+      "operationId": "team/sharing_allowlist/add"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/sharing_allowlist/list",
+      "operationId": "team/sharing_allowlist/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/sharing_allowlist/list/continue",
+      "operationId": "team/sharing_allowlist/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/sharing_allowlist/remove",
+      "operationId": "team/sharing_allowlist/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/activate",
+      "operationId": "team/team_folder/activate"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/archive",
+      "operationId": "team/team_folder/archive"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/archive/check",
+      "operationId": "team/team_folder/archive/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/create",
+      "operationId": "team/team_folder/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/get_info",
+      "operationId": "team/team_folder/get_info"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/list",
+      "operationId": "team/team_folder/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/list/continue",
+      "operationId": "team/team_folder/list/continue"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/permanently_delete",
+      "operationId": "team/team_folder/permanently_delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/rename",
+      "operationId": "team/team_folder/rename"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/restore",
+      "operationId": "team/team_folder/restore"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/space_limit/get",
+      "operationId": "team/team_folder/space_limit/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/space_limit/set",
+      "operationId": "team/team_folder/space_limit/set"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/team_folder/update_sync_settings",
+      "operationId": "team/team_folder/update_sync_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/team/token/get_authenticated_admin",
+      "operationId": "team/token/get_authenticated_admin"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/users/features/get_values",
+      "operationId": "users/features/get_values"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/users/get_account",
+      "operationId": "users/get_account"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/users/get_account_batch",
+      "operationId": "users/get_account_batch"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/users/get_current_account",
+      "operationId": "users/get_current_account"
+    },
+    {
+      "verb": "POST",
+      "path": "/2/users/get_space_usage",
+      "operationId": "users/get_space_usage"
+    }
+  ]
+}

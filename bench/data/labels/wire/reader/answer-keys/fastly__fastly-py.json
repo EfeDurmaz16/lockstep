@@ -1,0 +1,2777 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/fastly__fastly-py",
+  "level": "wire",
+  "tool": "read",
+  "source": "fastly/fastly-py@0f08ec29bca2b9428e85cec1b0f77308201177ee docs: rows of the generated endpoint table; 691 rows, 691 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "fastly__fastly-py",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/ai-runtime-control/v1/keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ai-runtime-control/v1/keys/{key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/keys/{key_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ai-runtime-control/v1/keys/{key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/keys/{key_id}/failover"
+    },
+    {
+      "verb": "PUT",
+      "path": "/ai-runtime-control/v1/keys/{key_id}/failover"
+    },
+    {
+      "verb": "POST",
+      "path": "/ai-runtime-control/v1/keys/{key_id}/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/provider-connections"
+    },
+    {
+      "verb": "POST",
+      "path": "/ai-runtime-control/v1/provider-connections"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/ai-runtime-control/v1/provider-connections/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/provider-connections/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ai-runtime-control/v1/provider-connections/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/providers"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/providers/{provider_id}/models"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/providers/bedrock/setup"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/sessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/usage-metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/ai-runtime-control/v1/usage-metrics/export"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/apex-redirects/{apex_redirect_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/apex-redirects/{apex_redirect_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/apex-redirects/{apex_redirect_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api-security/v1/services/{service_id}/discovered-operations"
+    },
+    {
+      "verb": "GET",
+      "path": "/api-security/v1/services/{service_id}/operations"
+    },
+    {
+      "verb": "POST",
+      "path": "/api-security/v1/services/{service_id}/operations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api-security/v1/services/{service_id}/operations-bulk"
+    },
+    {
+      "verb": "POST",
+      "path": "/api-security/v1/services/{service_id}/operations-bulk"
+    },
+    {
+      "verb": "POST",
+      "path": "/api-security/v1/services/{service_id}/operations-bulk-tags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api-security/v1/services/{service_id}/operations/{operation_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api-security/v1/services/{service_id}/operations/{operation_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api-security/v1/services/{service_id}/operations/{operation_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api-security/v1/services/{service_id}/tags"
+    },
+    {
+      "verb": "POST",
+      "path": "/api-security/v1/services/{service_id}/tags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api-security/v1/services/{service_id}/tags/{tag_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/api-security/v1/services/{service_id}/tags/{tag_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api-security/v1/services/{service_id}/tags/{tag_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/automation-tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/automation-tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/automation-tokens/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/automation-tokens/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/automation-tokens/{id}/services"
+    },
+    {
+      "verb": "GET",
+      "path": "/automation-tokens/{id}/workspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/customer-addresses"
+    },
+    {
+      "verb": "POST",
+      "path": "/billing/v3/customer-addresses"
+    },
+    {
+      "verb": "PUT",
+      "path": "/billing/v3/customer-addresses/{type}"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/invoices"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/invoices/{invoice_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/invoices/month-to-date"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/service-usage-metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/billing/v3/usage-metrics"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/bot-management/v1/workspaces/{workspace_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/bots"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories/{category_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories/{category_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories/{category_id}/bots"
+    },
+    {
+      "verb": "GET",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories/{category_id}/bots/{bot_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/bot-management/v1/workspaces/{workspace_id}/policy/categories/{category_id}/bots/{bot_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages"
+    },
+    {
+      "verb": "POST",
+      "path": "/client-side-protection/v1/pages"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/client-side-protection/v1/pages/{page_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/client-side-protection/v1/pages/{page_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/headers"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/policies"
+    },
+    {
+      "verb": "POST",
+      "path": "/client-side-protection/v1/pages/{page_id}/policies"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/policies/{policy_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/client-side-protection/v1/pages/{page_id}/policies/{policy_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/policies/{policy_id}/reports"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/scripts"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/pages/{page_id}/scripts/{script_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/client-side-protection/v1/pages/{page_id}/scripts/{script_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/websites"
+    },
+    {
+      "verb": "POST",
+      "path": "/client-side-protection/v1/websites"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/client-side-protection/v1/websites/{website_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/client-side-protection/v1/websites/{website_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/client-side-protection/v1/websites/{website_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/content/edge_check"
+    },
+    {
+      "verb": "GET",
+      "path": "/current_customer"
+    },
+    {
+      "verb": "GET",
+      "path": "/current_user"
+    },
+    {
+      "verb": "POST",
+      "path": "/current_user/password"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customer/{customer_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customer/{customer_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/customer/{customer_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customer/{customer_id}/billing_address"
+    },
+    {
+      "verb": "GET",
+      "path": "/customer/{customer_id}/billing_address"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/customer/{customer_id}/billing_address"
+    },
+    {
+      "verb": "POST",
+      "path": "/customer/{customer_id}/billing_address"
+    },
+    {
+      "verb": "GET",
+      "path": "/customer/{customer_id}/contacts"
+    },
+    {
+      "verb": "POST",
+      "path": "/customer/{customer_id}/contacts"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/customer/{customer_id}/contacts/{contact_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/customer/{customer_id}/tokens"
+    },
+    {
+      "verb": "GET",
+      "path": "/customer/{customer_id}/users"
+    },
+    {
+      "verb": "GET",
+      "path": "/datacenters"
+    },
+    {
+      "verb": "GET",
+      "path": "/ddos-protection/v1/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/ddos-protection/v1/events/{event_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ddos-protection/v1/events/{event_id}/rules"
+    },
+    {
+      "verb": "GET",
+      "path": "/ddos-protection/v1/events/{event_id}/rules/{rule_id}/traffic-stats"
+    },
+    {
+      "verb": "GET",
+      "path": "/ddos-protection/v1/rules/{rule_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/ddos-protection/v1/rules/{rule_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/domains"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/domains"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/domains/{domain_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/domains/{domain_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/domain-management/v1/domains/{domain_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/routing-configs/{config_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs/{config_id}/activate"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs/{config_id}/deactivate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/routing-configs/{config_id}/draft"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/domain-management/v1/routing-configs/{config_id}/draft"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/draft/diff"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}/rules"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}/rules"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}/rules/{rule_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}/rules/{rule_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/domain-management/v1/routing-configs/{config_id}/paths/{path_id}/rules/{rule_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/routing-configs/{config_id}/versions"
+    },
+    {
+      "verb": "POST",
+      "path": "/domain-management/v1/routing-configs/{config_id}/versions/{version_id}/activate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/domain-management/v1/routing-configs/{config_id}/versions/inactive"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/tools/status"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-management/v1/tools/suggest"
+    },
+    {
+      "verb": "GET",
+      "path": "/domain-ownerships"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/ai_accelerator"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ai_accelerator"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/ai_accelerator"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/ai_runtime_control"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ai_runtime_control"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/ai_runtime_control"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/api_discovery/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/api_discovery/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/api_discovery/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/api_discovery/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/bot_management/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/bot_management/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/bot_management/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/bot_management/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/bot_management/services/{service_id}/configuration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/enabled-products/v1/bot_management/services/{service_id}/configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/brotli_compression/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/brotli_compression/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/brotli_compression/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/brotli_compression/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ddos_protection/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/ddos_protection/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ddos_protection/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/ddos_protection/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ddos_protection/services/{service_id}/configuration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/enabled-products/v1/ddos_protection/services/{service_id}/configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/domain_inspector/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/domain_inspector/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/domain_inspector/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/domain_inspector/services/{service_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/domain_research"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/domain_research"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/domain_research"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/fanout/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/fanout/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/fanout/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/fanout/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/image_optimizer/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/image_optimizer/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/image_optimizer/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/image_optimizer/services/{service_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/kv_store"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/kv_store"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/kv_store"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/log_explorer_insights/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/log_explorer_insights/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/log_explorer_insights/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/log_explorer_insights/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ngwaf/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/ngwaf/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ngwaf/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/ngwaf/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/ngwaf/services/{service_id}/configuration"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/enabled-products/v1/ngwaf/services/{service_id}/configuration"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/object_storage"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/object_storage"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/object_storage"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/origin_inspector/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/origin_inspector/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/origin_inspector/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/origin_inspector/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/websockets/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/enabled-products/v1/websockets/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/enabled-products/v1/websockets/services/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/enabled-products/v1/websockets/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/events"
+    },
+    {
+      "verb": "GET",
+      "path": "/events/{event_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/iam/v1/roles"
+    },
+    {
+      "verb": "GET",
+      "path": "/iam/v1/roles/{role_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/invitations"
+    },
+    {
+      "verb": "POST",
+      "path": "/invitations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/invitations/{invitation_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/bots/entities/{service_id}/{granularity}"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/domains/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/origins/services/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/platform/ddos"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/v2/platform/aggregate/{granularity}"
+    },
+    {
+      "verb": "GET",
+      "path": "/metrics/v2/platform/entities/{entity_id}/{granularity}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/endpoints"
+    },
+    {
+      "verb": "POST",
+      "path": "/network-protect/v1/endpoints"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/network-protect/v1/endpoints/{endpoint_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/endpoints/{endpoint_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/network-protect/v1/endpoints/{endpoint_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/networks"
+    },
+    {
+      "verb": "POST",
+      "path": "/network-protect/v1/networks"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/network-protect/v1/networks/{network_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/networks/{network_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/network-protect/v1/networks/{network_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/prefix-lists"
+    },
+    {
+      "verb": "POST",
+      "path": "/network-protect/v1/prefix-lists"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/network-protect/v1/prefix-lists/{prefix_list_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/prefix-lists/{prefix_list_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/network-protect/v1/prefix-lists/{prefix_list_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/rule-sets"
+    },
+    {
+      "verb": "POST",
+      "path": "/network-protect/v1/rule-sets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/network-protect/v1/rule-sets/{rule_set_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/network-protect/v1/rule-sets/{rule_set_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/network-protect/v1/rule-sets/{rule_set_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/ngwaf/v1/reports/attacks"
+    },
+    {
+      "verb": "GET",
+      "path": "/ngwaf/v1/reports/signals"
+    },
+    {
+      "verb": "GET",
+      "path": "/ngwaf/v1/workspaces/{workspace_id}/agent-keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/ngwaf/v1/workspaces/{workspace_id}/simulate"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/aggregations"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/dashboards"
+    },
+    {
+      "verb": "POST",
+      "path": "/observability/dashboards"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/observability/dashboards/{dashboard_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/dashboards/{dashboard_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/observability/dashboards/{dashboard_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/log-explorer"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/log-insights"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/service/{service_id}/logging/errors"
+    },
+    {
+      "verb": "GET",
+      "path": "/observability/timeseries"
+    },
+    {
+      "verb": "GET",
+      "path": "/permissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/public-ip-list"
+    },
+    {
+      "verb": "POST",
+      "path": "/purge/{cached_url}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/rate-limiters/{rate_limiter_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/rate-limiters/{rate_limiter_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/rate-limiters/{rate_limiter_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/acls"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/acls"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/acls/{acl_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/acls/{acl_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/acls/{acl_id}/entries"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/resources/acls/{acl_id}/entries"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/acls/{acl_id}/entry/{acl_ip}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/object-storage/access-keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/object-storage/access-keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/object-storage/access-keys/{access_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/object-storage/access-keys/{access_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/config"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/config/{config_store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config/{config_store_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/resources/stores/config/{config_store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config/{config_store_id}/info"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/config/{config_store_id}/item"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/config/{config_store_id}/item/{config_store_item_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config/{config_store_id}/item/{config_store_item_key}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/resources/stores/config/{config_store_id}/item/{config_store_item_key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/resources/stores/config/{config_store_id}/item/{config_store_item_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config/{config_store_id}/items"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/resources/stores/config/{config_store_id}/items"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/config/{config_store_id}/services"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/kv"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/kv"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/kv/{store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/kv/{store_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/resources/stores/kv/{store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/kv/{store_id}/keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/kv/{store_id}/keys/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/kv/{store_id}/keys/{key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/resources/stores/kv/{store_id}/keys/{key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/secret"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/secret"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/secret/{store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/secret/{store_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/secret/{store_id}/secrets"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/resources/stores/secret/{store_id}/secrets"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/secret/{store_id}/secrets"
+    },
+    {
+      "verb": "PUT",
+      "path": "/resources/stores/secret/{store_id}/secrets"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/resources/stores/secret/{store_id}/secrets/{secret_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/secret/{store_id}/secrets/{secret_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/resources/stores/secret/client-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/resources/stores/secret/signing-key"
+    },
+    {
+      "verb": "GET",
+      "path": "/service"
+    },
+    {
+      "verb": "POST",
+      "path": "/service"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service-authorizations"
+    },
+    {
+      "verb": "GET",
+      "path": "/service-authorizations"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service-authorizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/service-authorizations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service-authorizations/{service_authorization_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service-authorizations/{service_authorization_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service-authorizations/{service_authorization_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service-groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/service-groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service-groups/{service_group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service-groups/{service_group_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service-groups/{service_group_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service-groups/{service_group_id}/services"
+    },
+    {
+      "verb": "GET",
+      "path": "/service-groups/{service_group_id}/services"
+    },
+    {
+      "verb": "POST",
+      "path": "/service-groups/{service_group_id}/services"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/acl/{acl_id}/entries"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service/{service_id}/acl/{acl_id}/entries"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/acl/{acl_id}/entry"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/acl/{acl_id}/entry/{acl_entry_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/acl/{acl_id}/entry/{acl_entry_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service/{service_id}/acl/{acl_id}/entry/{acl_entry_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/details"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/item"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/item/{dictionary_item_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/item/{dictionary_item_key}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/item/{dictionary_item_key}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/item/{dictionary_item_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/items"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service/{service_id}/dictionary/{dictionary_id}/items"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/diff/from/{from_version_id}/to/{to_version_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/domain"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/lint"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/pool/{pool_id}/server"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/pool/{pool_id}/server/{server_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/pool/{pool_id}/server/{server_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/pool/{pool_id}/server/{server_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/pool/{pool_id}/servers"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/publish/"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/purge"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/purge_all"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/purge/{surrogate_key}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/snippet/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/snippet/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/stats/summary"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/vcl/diff/from/{from_version_id}/to/{to_version_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/acl"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/acl"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/acl/{acl_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/acl/{acl_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/acl/{acl_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/activate"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/activate/{environment_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/apex-redirects"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/apex-redirects"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/backend"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/backend"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/backend/{backend_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/backend/{backend_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/backend/{backend_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/boilerplate"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/cache_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/cache_settings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/cache_settings/{cache_settings_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/cache_settings/{cache_settings_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/cache_settings/{cache_settings_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/clone"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/condition"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/condition"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/condition/{condition_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/condition/{condition_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/condition/{condition_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/deactivate"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/deactivate/{environment_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/dictionary"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/dictionary"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/dictionary/{dictionary_id}/info"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/dictionary/{dictionary_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/dictionary/{dictionary_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/dictionary/{dictionary_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/director"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/director"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}/backend/{backend_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}/backend/{backend_name}"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/director/{director_name}/backend/{backend_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/domain"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/domain"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/domain/{domain_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/domain/{domain_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/domain/{domain_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/domain/{domain_name}/check"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/domain/check_all"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/generated_vcl"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/generated_vcl/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/gzip"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/gzip"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/gzip/{gzip_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/gzip/{gzip_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/gzip/{gzip_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/header"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/header"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/header/{header_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/header/{header_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/header/{header_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/healthcheck"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/healthcheck"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/healthcheck/{healthcheck_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/healthcheck/{healthcheck_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/healthcheck/{healthcheck_name}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/http3"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/http3"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/http3"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/image_optimizer_default_settings"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/service/{service_id}/version/{version_id}/image_optimizer_default_settings"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/lock"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/azureblob"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/azureblob"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/azureblob/{logging_azureblob_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/azureblob/{logging_azureblob_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/azureblob/{logging_azureblob_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/bigquery"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/bigquery"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/bigquery/{logging_bigquery_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/bigquery/{logging_bigquery_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/bigquery/{logging_bigquery_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/cloudfiles"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/cloudfiles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/cloudfiles/{logging_cloudfiles_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/cloudfiles/{logging_cloudfiles_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/cloudfiles/{logging_cloudfiles_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/datadog"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/datadog"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/datadog/{logging_datadog_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/datadog/{logging_datadog_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/datadog/{logging_datadog_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/digitalocean"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/digitalocean"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/digitalocean/{logging_digitalocean_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/digitalocean/{logging_digitalocean_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/digitalocean/{logging_digitalocean_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/elasticsearch"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/elasticsearch"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/elasticsearch/{logging_elasticsearch_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/elasticsearch/{logging_elasticsearch_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/elasticsearch/{logging_elasticsearch_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/ftp"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/ftp"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/ftp/{logging_ftp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/ftp/{logging_ftp_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/ftp/{logging_ftp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/gcs"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/gcs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/gcs/{logging_gcs_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/gcs/{logging_gcs_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/gcs/{logging_gcs_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/grafanacloudlogs"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/grafanacloudlogs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/grafanacloudlogs/{logging_grafanacloudlogs_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/grafanacloudlogs/{logging_grafanacloudlogs_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/grafanacloudlogs/{logging_grafanacloudlogs_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/heroku"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/heroku"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/heroku/{logging_heroku_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/heroku/{logging_heroku_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/heroku/{logging_heroku_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/honeycomb"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/honeycomb"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/honeycomb/{logging_honeycomb_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/honeycomb/{logging_honeycomb_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/honeycomb/{logging_honeycomb_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/https"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/https"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/https/{logging_https_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/https/{logging_https_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/https/{logging_https_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/kafka"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/kafka"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/kafka/{logging_kafka_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/kafka/{logging_kafka_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/kafka/{logging_kafka_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/kinesis"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/kinesis"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/kinesis/{logging_kinesis_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/kinesis/{logging_kinesis_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/kinesis/{logging_kinesis_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/logentries"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/logentries"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/logentries/{logging_logentries_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/logentries/{logging_logentries_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/logentries/{logging_logentries_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/loggly"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/loggly"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/loggly/{logging_loggly_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/loggly/{logging_loggly_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/loggly/{logging_loggly_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/logshuttle"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/logshuttle"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/logshuttle/{logging_logshuttle_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/logshuttle/{logging_logshuttle_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/logshuttle/{logging_logshuttle_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelic"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelic"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelic/{logging_newrelic_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelic/{logging_newrelic_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelic/{logging_newrelic_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelicotlp"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelicotlp"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelicotlp/{logging_newrelicotlp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelicotlp/{logging_newrelicotlp_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/newrelicotlp/{logging_newrelicotlp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/openstack"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/openstack"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/openstack/{logging_openstack_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/openstack/{logging_openstack_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/openstack/{logging_openstack_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/papertrail"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/papertrail"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/papertrail/{logging_papertrail_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/papertrail/{logging_papertrail_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/papertrail/{logging_papertrail_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/pubsub"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/pubsub"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/pubsub/{logging_google_pubsub_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/pubsub/{logging_google_pubsub_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/pubsub/{logging_google_pubsub_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/s3"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/s3"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/s3/{logging_s3_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/s3/{logging_s3_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/s3/{logging_s3_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/scalyr"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/scalyr"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/scalyr/{logging_scalyr_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/scalyr/{logging_scalyr_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/scalyr/{logging_scalyr_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/sftp"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/sftp"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/sftp/{logging_sftp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/sftp/{logging_sftp_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/sftp/{logging_sftp_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/splunk"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/splunk"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/splunk/{logging_splunk_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/splunk/{logging_splunk_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/splunk/{logging_splunk_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/sumologic"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/sumologic"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/sumologic/{logging_sumologic_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/sumologic/{logging_sumologic_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/sumologic/{logging_sumologic_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/syslog"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/logging/syslog"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/logging/syslog/{logging_syslog_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/logging/syslog/{logging_syslog_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/logging/syslog/{logging_syslog_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/package"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/package"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/pool"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/pool"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/pool/{pool_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/pool/{pool_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/pool/{pool_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/rate-limiters"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/rate-limiters"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/request_settings"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/request_settings"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/request_settings/{request_settings_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/request_settings/{request_settings_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/request_settings/{request_settings_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/resource"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/resource"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/resource/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/resource/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/resource/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/response_object"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/response_object"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/response_object/{response_object_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/response_object/{response_object_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/response_object/{response_object_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/settings"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/snippet"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/snippet"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/snippet/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/snippet/{name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/snippet/{name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/vcl"
+    },
+    {
+      "verb": "POST",
+      "path": "/service/{service_id}/version/{version_id}/vcl"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}/download"
+    },
+    {
+      "verb": "PUT",
+      "path": "/service/{service_id}/version/{version_id}/vcl/{vcl_name}/main"
+    },
+    {
+      "verb": "GET",
+      "path": "/service/search"
+    },
+    {
+      "verb": "GET",
+      "path": "/stars"
+    },
+    {
+      "verb": "POST",
+      "path": "/stars"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/stars/{star_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/stars/{star_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/aggregate"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/field/{field}"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/regions"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/service/{service_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/service/{service_id}/field/{field}"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/usage"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/usage_by_month"
+    },
+    {
+      "verb": "GET",
+      "path": "/stats/usage_by_service"
+    },
+    {
+      "verb": "POST",
+      "path": "/sudo"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/activations"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/activations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/activations/{tls_activation_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/activations/{tls_activation_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/activations/{tls_activation_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/bulk/certificates"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/bulk/certificates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/bulk/certificates/{certificate_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/bulk/certificates/{certificate_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/bulk/certificates/{certificate_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/certificate_signing_requests"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/certificates"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/certificates"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/certificates/{tls_certificate_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/certificates/{tls_certificate_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/certificates/{tls_certificate_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/certificates/{tls_certificate_id}/blob"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/configurations"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/configurations/{tls_configuration_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/configurations/{tls_configuration_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/domains"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/mutual_authentications"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/mutual_authentications"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/mutual_authentications/{mutual_authentication_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/mutual_authentications/{mutual_authentication_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/mutual_authentications/{mutual_authentication_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/private_keys"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/private_keys"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/private_keys/{tls_private_key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/private_keys/{tls_private_key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/subscriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/subscriptions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/subscriptions/{tls_subscription_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tls/subscriptions/{tls_subscription_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/tls/subscriptions/{tls_subscription_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/tls/subscriptions/{tls_subscription_id}/authorizations/{tls_authorization_id}/globalsign_email_challenges"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tls/subscriptions/{tls_subscription_id}/authorizations/{tls_authorization_id}/globalsign_email_challenges/{globalsign_email_challenge_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tokens"
+    },
+    {
+      "verb": "GET",
+      "path": "/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tokens/{token_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/tokens/{token_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/tokens/self"
+    },
+    {
+      "verb": "GET",
+      "path": "/tokens/self"
+    },
+    {
+      "verb": "POST",
+      "path": "/user"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/user-groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/user-groups/{user_group_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-groups/{user_group_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/user-groups/{user_group_id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/user-groups/{user_group_id}/members"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-groups/{user_group_id}/members"
+    },
+    {
+      "verb": "POST",
+      "path": "/user-groups/{user_group_id}/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/user-groups/{user_group_id}/roles"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-groups/{user_group_id}/roles"
+    },
+    {
+      "verb": "POST",
+      "path": "/user-groups/{user_group_id}/roles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/user-groups/{user_group_id}/service-groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/user-groups/{user_group_id}/service-groups"
+    },
+    {
+      "verb": "POST",
+      "path": "/user-groups/{user_group_id}/service-groups"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/user/{user_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/user/{user_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/user/{user_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/{user_login}/password/request_reset"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/channel/{service_id}/ts/{timestamp_in_seconds}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/channel/{service_id}/ts/h"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/channel/{service_id}/ts/h/limit/{max_entries}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/domains/{service_id}/ts/{start_timestamp}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/domains/{service_id}/ts/h"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/domains/{service_id}/ts/h/limit/{max_entries}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/origins/{service_id}/ts/{start_timestamp}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/origins/{service_id}/ts/h"
+    },
+    {
+      "verb": "GET",
+      "path": "/v1/origins/{service_id}/ts/h/limit/{max_entries}"
+    },
+    {
+      "verb": "POST",
+      "path": "/vcl_lint"
+    }
+  ]
+}

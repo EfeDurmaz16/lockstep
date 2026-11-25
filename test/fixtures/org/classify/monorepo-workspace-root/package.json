@@ -1,0 +1,5 @@
+{
+  "name": "acme-workspace",
+  "version": "0.0.1",
+  "workspaces": ["packages/*"]
+}

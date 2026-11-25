@@ -1,0 +1,8 @@
+openapi: 3.1.0
+info:
+  title: Acme API
+  version: 2026-01-01
+paths:
+  /forms:
+    get:
+      operationId: listForms

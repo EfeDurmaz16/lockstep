@@ -3,8 +3,10 @@
 // typed verification error.
 //
 // How it reads the subject, blind to who made it:
-// - "the API sends webhooks" is the subject's model (ir.json, or the model bench wrote beside a kit
-//   that omits it). No model: unknown.
+// - "the API sends webhooks" is the spec, read by bench: OpenAPI 3.1 webhooks or x-webhooks (v2; v1
+//   read the subject's ir.json). No spec pinned: unknown. The signature scheme is not part of OpenAPI:
+//   it is a hint from the subject's model (its webhooks.signature) used only to sign a delivery; a
+//   test signer the SDK ships is used when there is no hint.
 // - The TypeScript verifier is a module the package exports under a subpath that names webhooks; its
 //   exported functions are listed by importing it. A verifier is a function named verify*, construct*
 //   or unwrap*; a test signer is sign* or generate*(Test|Header|Signature)*; a typed error is an
@@ -22,6 +24,7 @@ import { editJson, replaceInFile, replaceInFiles } from "../../core/mutation.js"
 import { listFiles, repoRoot } from "../../core/paths.js";
 import { runProcess } from "../../core/proc.js";
 import { readIr } from "../../core/roles.js";
+import type { SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
 
@@ -42,9 +45,23 @@ interface Webhooks {
   signature?: Signature;
 }
 
-function webhooksOf(root: string): Webhooks | undefined {
-  const ir = readIr(root) as unknown as { webhooks?: Webhooks } | undefined;
-  return ir ? (ir.webhooks ?? {}) : undefined;
+/** Webhook events the spec declares (OpenAPI 3.1 webhooks, or x-webhooks). */
+function specEvents(model: SpecModel): string[] {
+  const root = model.root as Record<string, unknown>;
+  const out: string[] = [];
+  for (const key of ["webhooks", "x-webhooks"]) {
+    const value = root[key];
+    if (value && typeof value === "object" && !Array.isArray(value)) out.push(...Object.keys(value));
+  }
+  return out;
+}
+
+/** The webhooks the spec declares, with the signature scheme hint from the subject's model. */
+function webhooksOf(ctx: { spec(): SpecModel | undefined; subject: { root: string } }): Webhooks | undefined {
+  const model = ctx.spec();
+  if (!model) return undefined;
+  const ir = readIr(ctx.subject.root) as unknown as { webhooks?: Webhooks } | undefined;
+  return { events: specEvents(model), ...(ir?.webhooks?.signature ? { signature: ir.webhooks.signature } : {}) };
 }
 
 /** Module files the TypeScript package exports under a subpath that names webhooks. */
@@ -150,7 +167,7 @@ function rawBodyGuidance(root: string): string | undefined {
 export const a2 = defineCriterion({
   id: "docs/A2",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -158,15 +175,15 @@ export const a2 = defineCriterion({
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.stripe("README.md", 413, "constructEvent verifies a raw body; generateTestHeaderString signs a test payload")],
   applies(ctx) {
-    const webhooks = webhooksOf(ctx.subject.root);
+    const webhooks = webhooksOf(ctx);
     if (!webhooks) return true;
-    return webhooks.events?.length ? true : { na: "the API declares no webhooks" };
+    return webhooks.events?.length ? true : { na: "the spec declares no webhooks" };
   },
   async run(ctx) {
-    const webhooks = webhooksOf(ctx.subject.root);
-    if (!webhooks) return ctx.unknown("the subject carries no API model, so bench cannot tell whether the API sends webhooks");
+    const webhooks = webhooksOf(ctx);
+    if (!webhooks) return ctx.unknown("no spec is pinned for this subject, so bench cannot tell whether the API sends webhooks");
     const events = webhooks.events?.length ?? 0;
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `the API declares ${events} webhook event(s)${webhooks.signature ? ` and a ${webhooks.signature.algorithm ?? "?"} signature scheme` : " and no signature scheme"}` }];
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `the spec declares ${events} webhook event(s)${webhooks.signature ? `; the subject's model names a ${webhooks.signature.algorithm ?? "?"} signature scheme` : "; the subject's model names no signature scheme"}` }];
     const now = Math.floor(Date.now() / 1000);
     const body = JSON.stringify({ id: "evt_bench_1", type: "bench.event", data: { n: 1 } });
     const tampered = body.replace('"n":1', '"n":2');
@@ -194,7 +211,7 @@ export const a2 = defineCriterion({
     const pySigner = /^def (sign|generate_\w*(test|header|signature))\w*\(/m.exec(pyText)?.[0];
     evidence.push({ kind: "file", summary: `Python webhook modules: ${pyModules.length}; verifier ${pyVerifier ? pyVerifier.slice(4, -1) : "none"}; test signer ${pySigner ? pySigner.slice(4, -1) : "none"}` });
 
-    if (!ts?.verifier && !pyVerifier) return ctx.fail(`the API declares ${events} webhook event(s) and no SDK ships a signature verifier`, evidence);
+    if (!ts?.verifier && !pyVerifier) return ctx.fail(`the spec declares ${events} webhook event(s) and no SDK ships a signature verifier`, evidence);
 
     const broken: string[] = [];
     const parts: string[] = [];

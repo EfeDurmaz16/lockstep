@@ -1,0 +1,11 @@
+{
+  "name": "@acme/mcp-server",
+  "version": "0.1.0",
+  "bin": {
+    "acme-mcp": "dist/index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.0.0"
+  }
+}

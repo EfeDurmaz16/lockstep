@@ -1,0 +1,6 @@
+{
+  "name": "@acme/react",
+  "version": "4.1.0",
+  "main": "dist/index.js",
+  "dependencies": { "@acme/sdk": "workspace:*" }
+}

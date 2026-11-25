@@ -1,0 +1,130 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "GitHub v3 REST API",
+    "version": "1.1.4",
+    "baseUrl": "https://api.github.com"
+  },
+  "env": {
+    "cli": {
+      "credential": "GH_TOKEN"
+    }
+  },
+  "packages": {
+    "cli": {
+      "bin": "gh",
+      "entry": "gh_2.105.0_macOS_arm64/bin/gh"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /repos/{owner}/{repo}/actions/caches",
+      "operationId": "actions/get-actions-cache-list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "cache",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "per_page": "--limit",
+          "key": "--key",
+          "ref": "--ref",
+          "sort": "--sort",
+          "direction": "--order"
+        }
+      }
+    },
+    {
+      "key": "GET /repos/{owner}/{repo}/actions/variables/{name}",
+      "operationId": "actions/get-repo-variable",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "variable",
+          "get"
+        ],
+        "positionals": [
+          "name"
+        ],
+        "flags": {}
+      }
+    },
+    {
+      "key": "POST /repos/{owner}/{repo}/labels",
+      "operationId": "issues/create-label",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "label",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyPositionals": [
+          "name"
+        ],
+        "bodyFlags": {
+          "color": "--color",
+          "description": "--description"
+        }
+      }
+    },
+    {
+      "key": "PATCH /repos/{owner}/{repo}/labels/{name}",
+      "operationId": "issues/update-label",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "label",
+          "edit"
+        ],
+        "positionals": [
+          "name"
+        ],
+        "flags": {},
+        "bodyFlags": {
+          "new_name": "--name",
+          "color": "--color",
+          "description": "--description"
+        }
+      }
+    },
+    {
+      "key": "DELETE /repos/{owner}/{repo}/labels/{name}",
+      "operationId": "issues/delete-label",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "label",
+          "delete"
+        ],
+        "positionals": [
+          "name"
+        ],
+        "flags": {}
+      }
+    }
+  ]
+}

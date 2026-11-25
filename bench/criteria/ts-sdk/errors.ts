@@ -1,15 +1,15 @@
 // ts-sdk error rows beyond E1: E2 the error payload is complete and machine-usable (status and server
 // text in the message, the request id from the header the API uses, a retryable flag, a JSON form);
 // E3 error identity survives two copies of the SDK (the CJS build next to the ESM one).
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OpBinding } from "../../../src/wirekit/index.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
-import type { EvidenceRef } from "../../core/types.js";
+import type { EvidenceRef, Subject } from "../../core/types.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
-import { packageRootOf, tsPackage } from "./support.js";
+import { constructPrelude, packageBuilds, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
@@ -94,29 +94,34 @@ export const e2 = defineCriterion({
   ],
 });
 
-/** The CJS build of the package: package.json exports["."].require, else main ending in .cjs. */
-function cjsEntry(entry: string): string | undefined {
-  const dir = packageRootOf(entry);
-  if (!dir) return undefined;
-  const path = join(dir, "package.json");
-  const pkg = JSON.parse(readFileSync(path, "utf8")) as { main?: string; exports?: Record<string, unknown> };
-  const root = pkg.exports?.["."] as { require?: string | { default?: string } } | string | undefined;
-  const required = typeof root === "object" && root ? (typeof root.require === "string" ? root.require : root.require?.default) : undefined;
-  const file = required ?? (pkg.main?.endsWith(".cjs") ? pkg.main : undefined);
-  return file ? join(dir, file) : undefined;
+/**
+ * The build of the package the host does not load: the CJS build when the host loads the ESM entry
+ * (openai-node, Lockstep kits), the ESM build when it loads the CJS one (stripe-node). v2: read from
+ * the exports conditions (exports["."] or exports itself), not from exports["."].require alone.
+ */
+function otherBuild(subject: Subject): { path: string; kind: "cjs" | "esm" } | undefined {
+  const pkg = tsPackage(subject);
+  const builds = packageBuilds(subject);
+  if (!pkg || !builds?.esm || !builds.cjs) return undefined;
+  const loaded = realpathSync(pkg.entry);
+  if (existsSync(builds.cjs) && realpathSync(builds.cjs) !== loaded && existsSync(builds.esm) && realpathSync(builds.esm) === loaded) return { path: builds.cjs, kind: "cjs" };
+  if (existsSync(builds.esm) && realpathSync(builds.esm) !== loaded && existsSync(builds.cjs) && realpathSync(builds.cjs) === loaded) return { path: builds.esm, kind: "esm" };
+  return undefined;
 }
 
-function dualAdapter(scratch: string, cjs: string, clientExport: string, binding: OpBinding): string {
+function dualAdapter(scratch: string, other: { path: string; kind: "cjs" | "esm" }, subject: Subject, binding: OpBinding): string {
   const path = join(scratch, "dual-adapter.mjs");
   writeFileSync(
     path,
-    `// bench ts-sdk/E3: one call through the ESM client, one through the CJS client, compared by class
+    `// bench ts-sdk/E3: one call through the client the host loads, one through the package's other build, compared by class
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
+${constructPrelude(subject)}
 const BINDING = ${JSON.stringify(binding)};
-let settings;
+let saved;
 export function construct(ctx) {
-  settings = { baseUrl: ctx.baseUrl, ...ctx.credentials, ...(ctx.options ?? {}) };
-  return new ctx.module[${JSON.stringify(clientExport)}](settings);
+  saved = ctx;
+  return benchConstruct(ctx);
 }
 async function failure(client, args) {
   let owner; let fn = client;
@@ -131,10 +136,10 @@ function sdkClasses(error) {
   return out;
 }
 export async function invoke(ctx) {
-  const cjs = createRequire(import.meta.url)(${JSON.stringify(cjs)});
-  const cjsClient = new cjs[${JSON.stringify(clientExport)}](settings);
+  const otherModule = ${JSON.stringify(other.kind)} === "cjs" ? createRequire(import.meta.url)(${JSON.stringify(other.path)}) : await import(pathToFileURL(${JSON.stringify(other.path)}).href);
+  const otherClient = benchConstruct({ ...saved, module: otherModule });
   const fromEsm = await failure(ctx.client, ctx.args);
-  const fromCjs = await failure(cjsClient, ctx.args);
+  const fromCjs = await failure(otherClient, ctx.args);
   if (!fromEsm || !fromCjs) return { ran: false };
   const classes = sdkClasses(fromEsm);
   const base = classes[classes.length - 1];
@@ -158,7 +163,10 @@ export async function invoke(ctx) {
 export const e3 = defineCriterion({
   id: "ts-sdk/E3",
   area: "ts-sdk",
-  version: 1,
+  // v2: the second copy is whichever build the host does not load, read from the exports conditions
+  // (stripe-node's exports have no "." key and the host loads its CJS build), and both clients are built
+  // as the subject is built (constructPrelude). v1 said not-applicable on stripe-node.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -171,16 +179,14 @@ export const e3 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
     if (!callRole(ctx)) return { na: "the API has no get or list operation to call" };
-    const pkg = tsPackage(ctx.subject);
-    return pkg && cjsEntry(pkg.entry) ? true : { na: "the package ships no CommonJS build, so there is no second copy" };
+    return otherBuild(ctx.subject) ? true : { na: "the package ships one module format only, so there is no second copy" };
   },
   async run(ctx) {
     const role = callRole(ctx)!;
     const binding = tsBinding(ctx.subject, role.opKey);
-    const pkg = tsPackage(ctx.subject)!;
-    const cjs = cjsEntry(pkg.entry)!;
+    const other = otherBuild(ctx.subject)!;
     if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${role.opKey}`);
-    const adapter = dualAdapter(ctx.scratch, cjs, pkg.clientExport, binding);
+    const adapter = dualAdapter(ctx.scratch, other, ctx.subject, binding);
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:dual": { kind: "adapter" } } });
     const result = await worker.call("probe:dual", role.args, "call", { script: { steps: [{ match: role.match, respond: [role.error(404, { requestId: "req_e3" })] }] } });
     if (result.outcome.kind !== "value") return ctx.unknown(`the dual-package probe failed: ${result.outcome.error.message.slice(0, 200)}`);

@@ -1,0 +1,1554 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/claims-checked",
+  "level": "wire",
+  "tool": "read",
+  "source": "the design-pr4.md 8.1 reviewer hand check: 60 findings of lockstep read --claims --json (dist at be446312) on the held-out fleets.lock sources whose org has a pinned spec (ably, elevenlabs, plaid, square, zendesk; 21 sources, 6 judged), drawn with src/stats stratifiedSample; each ruled by reading the pinned SDK source and the reference; written by /tmp/lockstep-c2/scratch-pr4/g4-hand-check/bin/build.mjs",
+  "provenance": "hand-checked",
+  "labeledBy": "g4-hand-check agent (design 8.1 reviewer hand check; not a builder of PR 4)",
+  "labeledAt": "2026-11-22",
+  "heldOut": true,
+  "rule": "verdict is a LabelClass. defect: the finding holds and the owner should act. true-not-defect: the finding holds, benignly (here mostly the pinned 2026-10-04 spec is older than the 2026-11-16 SDK and the live spec agrees with the SDK; or the company keeps the operation out of its SDKs). false: the finding does not hold (the SDK does not send what it says, or it pairs two different operations). The live spec is read only to tell defect from true-not-defect, never to decide false.",
+  "sample": {
+    "seed": "g4-hand-check-2026-11-22",
+    "method": "population: every finding of kind missing-in-sdk, verb-drift, path-drift, prefix-drift, param-drift, undocumented or sdk-only in the 21 reads (not-judged lines left out), sorted by (source, kind, operationKey, fingerprint); stratifiedSample(items, kind, { seed, total: 60 }) from dist/src/stats (largest remainder, at least 1 per stratum)",
+    "population": 182,
+    "strata": {
+      "missing-in-sdk": {
+        "population": 20,
+        "drawn": 6
+      },
+      "param-drift": {
+        "population": 14,
+        "drawn": 5
+      },
+      "path-drift": {
+        "population": 14,
+        "drawn": 4
+      },
+      "sdk-only": {
+        "population": 132,
+        "drawn": 43
+      },
+      "verb-drift": {
+        "population": 2,
+        "drawn": 2
+      }
+    },
+    "sources": {
+      "elevenlabs/elevenlabs-python@bc814005e431": 173,
+      "plaid/plaid-python@a7deb7b5298a": 3,
+      "square/square-python-sdk@42a14b077c20": 3,
+      "square/square-ruby-sdk@45dea256470b": 3
+    },
+    "notJudged": "15 of the 21 held-out sources were not judged and show only a not-judged line; plaid-go and plaid-ruby are judged and show nothing",
+    "rows": [
+      {
+        "index": 0,
+        "kind": "missing-in-sdk",
+        "verdict": "false",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/POST /v1/voices/pvc/{voice_id}/samples"
+      },
+      {
+        "index": 1,
+        "kind": "missing-in-sdk",
+        "verdict": "false",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/POST /v1/convai/agent-testing/bulk-move"
+      },
+      {
+        "index": 2,
+        "kind": "missing-in-sdk",
+        "verdict": "false",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/DELETE /v1/voices/pvc/{voice_id}/samples/{sample_id}"
+      },
+      {
+        "index": 3,
+        "kind": "missing-in-sdk",
+        "verdict": "defect",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/POST /v1/speech-engine/{speech_engine_id}/duplicate"
+      },
+      {
+        "index": 4,
+        "kind": "missing-in-sdk",
+        "verdict": "false",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/POST /v1/convai/test-invocations/{test_invocation_id}/resubmit"
+      },
+      {
+        "index": 5,
+        "kind": "missing-in-sdk",
+        "verdict": "false",
+        "file": "wire/reader/missing.json",
+        "id": "hand/elevenlabs/python/GET /v1/voices/pvc/{voice_id}/samples/{sample_id}/waveform"
+      },
+      {
+        "index": 6,
+        "kind": "param-drift",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/param-drift/6"
+      },
+      {
+        "index": 7,
+        "kind": "param-drift",
+        "verdict": "defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/param-drift/7"
+      },
+      {
+        "index": 8,
+        "kind": "param-drift",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/param-drift/8"
+      },
+      {
+        "index": 9,
+        "kind": "param-drift",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/param-drift/9"
+      },
+      {
+        "index": 10,
+        "kind": "param-drift",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/param-drift/10"
+      },
+      {
+        "index": 11,
+        "kind": "path-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/path-drift/11"
+      },
+      {
+        "index": 12,
+        "kind": "path-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/path-drift/12"
+      },
+      {
+        "index": 13,
+        "kind": "path-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/path-drift/13"
+      },
+      {
+        "index": 14,
+        "kind": "path-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/path-drift/14"
+      },
+      {
+        "index": 15,
+        "kind": "sdk-only",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/plaid/plaid-python/sdk-only/15"
+      },
+      {
+        "index": 16,
+        "kind": "sdk-only",
+        "verdict": "defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/square/square-python-sdk/sdk-only/16"
+      },
+      {
+        "index": 17,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/17"
+      },
+      {
+        "index": 18,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/18"
+      },
+      {
+        "index": 19,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/19"
+      },
+      {
+        "index": 20,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/20"
+      },
+      {
+        "index": 21,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/21"
+      },
+      {
+        "index": 22,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/22"
+      },
+      {
+        "index": 23,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/23"
+      },
+      {
+        "index": 24,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/24"
+      },
+      {
+        "index": 25,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/25"
+      },
+      {
+        "index": 26,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/26"
+      },
+      {
+        "index": 27,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/27"
+      },
+      {
+        "index": 28,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/28"
+      },
+      {
+        "index": 29,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/29"
+      },
+      {
+        "index": 30,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/30"
+      },
+      {
+        "index": 31,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/31"
+      },
+      {
+        "index": 32,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/32"
+      },
+      {
+        "index": 33,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/33"
+      },
+      {
+        "index": 34,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/34"
+      },
+      {
+        "index": 35,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/35"
+      },
+      {
+        "index": 36,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/36"
+      },
+      {
+        "index": 37,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/37"
+      },
+      {
+        "index": 38,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/38"
+      },
+      {
+        "index": 39,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/39"
+      },
+      {
+        "index": 40,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/40"
+      },
+      {
+        "index": 41,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/41"
+      },
+      {
+        "index": 42,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/42"
+      },
+      {
+        "index": 43,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/43"
+      },
+      {
+        "index": 44,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/44"
+      },
+      {
+        "index": 45,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/45"
+      },
+      {
+        "index": 46,
+        "kind": "sdk-only",
+        "verdict": "defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/square/square-python-sdk/sdk-only/46"
+      },
+      {
+        "index": 47,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/47"
+      },
+      {
+        "index": 48,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/48"
+      },
+      {
+        "index": 49,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/49"
+      },
+      {
+        "index": 50,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/50"
+      },
+      {
+        "index": 51,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/51"
+      },
+      {
+        "index": 52,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/52"
+      },
+      {
+        "index": 53,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/53"
+      },
+      {
+        "index": 54,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/54"
+      },
+      {
+        "index": 55,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/55"
+      },
+      {
+        "index": 56,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/56"
+      },
+      {
+        "index": 57,
+        "kind": "sdk-only",
+        "verdict": "true-not-defect",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/sdk-only/57"
+      },
+      {
+        "index": 58,
+        "kind": "verb-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/verb-drift/58"
+      },
+      {
+        "index": 59,
+        "kind": "verb-drift",
+        "verdict": "false",
+        "file": "wire/reader/claims-checked.json",
+        "id": "hand/elevenlabs/elevenlabs-python/verb-drift/59"
+      }
+    ],
+    "note": "the 6 drawn missing-in-sdk findings are cases of wire/reader/missing.json (rows name their ids); the other 54 are the cases of this file"
+  },
+  "counts": {
+    "cases": 54,
+    "byKind": {
+      "param-drift": 5,
+      "path-drift": 4,
+      "sdk-only": 43,
+      "verb-drift": 2
+    },
+    "byVerdict": {
+      "true-not-defect": 44,
+      "defect": 3,
+      "false": 7
+    },
+    "sampleByVerdict": {
+      "false": 12,
+      "defect": 4,
+      "true-not-defect": 44
+    }
+  },
+  "precision": {
+    "missing-in-sdk": {
+      "n": 6,
+      "defect": 1,
+      "trueNotDefect": 0,
+      "false": 5,
+      "precisionTrue": {
+        "ok": 1,
+        "n": 6,
+        "share": 0.167,
+        "wilson95": {
+          "lower": 0.03,
+          "upper": 0.564
+        }
+      },
+      "precisionDefect": {
+        "ok": 1,
+        "n": 6,
+        "share": 0.167,
+        "wilson95": {
+          "lower": 0.03,
+          "upper": 0.564
+        }
+      }
+    },
+    "param-drift": {
+      "n": 5,
+      "defect": 1,
+      "trueNotDefect": 4,
+      "false": 0,
+      "precisionTrue": {
+        "ok": 5,
+        "n": 5,
+        "share": 1,
+        "wilson95": {
+          "lower": 0.566,
+          "upper": 1
+        }
+      },
+      "precisionDefect": {
+        "ok": 1,
+        "n": 5,
+        "share": 0.2,
+        "wilson95": {
+          "lower": 0.036,
+          "upper": 0.624
+        }
+      }
+    },
+    "path-drift": {
+      "n": 4,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 4,
+      "precisionTrue": {
+        "ok": 0,
+        "n": 4,
+        "share": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.49
+        }
+      },
+      "precisionDefect": {
+        "ok": 0,
+        "n": 4,
+        "share": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.49
+        }
+      }
+    },
+    "sdk-only": {
+      "n": 43,
+      "defect": 2,
+      "trueNotDefect": 40,
+      "false": 1,
+      "precisionTrue": {
+        "ok": 42,
+        "n": 43,
+        "share": 0.977,
+        "wilson95": {
+          "lower": 0.879,
+          "upper": 0.996
+        }
+      },
+      "precisionDefect": {
+        "ok": 2,
+        "n": 43,
+        "share": 0.047,
+        "wilson95": {
+          "lower": 0.013,
+          "upper": 0.155
+        }
+      }
+    },
+    "verb-drift": {
+      "n": 2,
+      "defect": 0,
+      "trueNotDefect": 0,
+      "false": 2,
+      "precisionTrue": {
+        "ok": 0,
+        "n": 2,
+        "share": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.658
+        }
+      },
+      "precisionDefect": {
+        "ok": 0,
+        "n": 2,
+        "share": 0,
+        "wilson95": {
+          "lower": 0,
+          "upper": 0.658
+        }
+      }
+    },
+    "all": {
+      "n": 60,
+      "defect": 4,
+      "trueNotDefect": 44,
+      "false": 12,
+      "precisionTrue": {
+        "ok": 48,
+        "n": 60,
+        "share": 0.8,
+        "wilson95": {
+          "lower": 0.682,
+          "upper": 0.882
+        }
+      },
+      "precisionDefect": {
+        "ok": 4,
+        "n": 60,
+        "share": 0.067,
+        "wilson95": {
+          "lower": 0.026,
+          "upper": 0.159
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/param-drift/6",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/text-to-dialogue",
+      "kind": "param-drift",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/text_to_dialogue/raw_client.py:136 (RawTextToDialogueClient.convert)",
+        "the SDK sends body audio_effects (text_to_dialogue/raw_client.py:164 in convert's json, sent at raw_client.py:135); the pinned spec's body has no audio_effects; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends body parameter audio_effects on POST /v1/text-to-dialogue, which the spec does not declare.",
+      "fingerprint": "lsf_b19dd8711d0d68db",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#6"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/param-drift/7",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/speech-engine",
+      "kind": "param-drift",
+      "verdict": "defect",
+      "evidence": [
+        "shown at src/elevenlabs/speech_engine/raw_client.py:175 (RawSpeechEngineClient.create)",
+        "both parts hold. The SDK sends body auth (speech_engine/raw_client.py:201), which the pinned spec lacks and the live spec declares (reference age). It never sends cascade_timeout_seconds or vad: create's json (raw_client.py:178 to 209) has name, speech_engine, asr, tts, turn, conversation, privacy, call_limits, auth, language, tags and overrides, while the pinned and the live spec both declare cascade_timeout_seconds and vad. That half is a real SDK gap."
+      ],
+      "claim": "elevenlabs sends body parameter auth on POST /v1/speech-engine, which the spec does not declare; it never sends cascade_timeout_seconds, vad.",
+      "fingerprint": "lsf_dd3c1886d7f7a3bb",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#7"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/param-drift/8",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/music/detailed/stream",
+      "kind": "param-drift",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/music/raw_client.py:519 (RawMusicClient.compose_detailed_stream)",
+        "the SDK sends query enable_logging (music/raw_client.py:524 params of compose_detailed_stream, sent at raw_client.py:519); the pinned spec declares only output_format; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends query parameter enable_logging on POST /v1/music/detailed/stream, which the spec does not declare.",
+      "fingerprint": "lsf_a6b39b5aa22b8726",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#8"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/param-drift/9",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/music",
+      "kind": "param-drift",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/music/raw_client.py:243 (RawMusicClient.compose)",
+        "the SDK sends query enable_logging (music/raw_client.py:248 params of compose, sent at raw_client.py:243); the pinned spec declares only output_format; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends query parameter enable_logging on POST /v1/music, which the spec does not declare.",
+      "fingerprint": "lsf_68c615fe51d69be3",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#9"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/param-drift/10",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/text-to-dialogue/stream",
+      "kind": "param-drift",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/text_to_dialogue/raw_client.py:293 (RawTextToDialogueClient.stream)",
+        "the SDK sends body audio_effects (text_to_dialogue/raw_client.py:321 in stream's json, sent at raw_client.py:293); the pinned spec's body has no audio_effects; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends body parameter audio_effects on POST /v1/text-to-dialogue/stream, which the spec does not declare.",
+      "fingerprint": "lsf_c74efe86485b7b1b",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#10"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/path-drift/11",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/convai/agent-testing/{test_id}",
+      "kind": "path-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/analysis_items/raw_client.py:283 (RawAnalysisItemsClient.get)",
+        "two different operations paired by shape. The SDK sends the spec's operation itself at src/elevenlabs/conversational_ai/tests/raw_client.py:185 (a tests/ folder the reader skips, src/read/files.ts SKIP_DIRS), and GET /v1/convai/analysis-items/{analysis_item_id} (conversational_ai/analysis_items/raw_client.py:283) is a separate operation, absent from the pinned spec and present in the live spec of 2026-11-22."
+      ],
+      "claim": "elevenlabs sends GET /v1/convai/analysis-items/{analysis_item_id} where the spec declares GET /v1/convai/agent-testing/{test_id} (one path segment differs).",
+      "fingerprint": "lsf_33739d6b46f4892f",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#11"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/path-drift/12",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/convai/agent-testing/{test_id}",
+      "kind": "path-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/analysis_items/raw_client.py:344 (RawAnalysisItemsClient.delete)",
+        "two different operations paired by shape. The SDK sends the spec's operation itself at src/elevenlabs/conversational_ai/tests/raw_client.py:302 (a tests/ folder the reader skips, src/read/files.ts SKIP_DIRS), and DELETE /v1/convai/analysis-items/{analysis_item_id} (conversational_ai/analysis_items/raw_client.py:344) is a separate operation, absent from the pinned spec and present in the live spec of 2026-11-22."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/convai/analysis-items/{analysis_item_id} where the spec declares DELETE /v1/convai/agent-testing/{test_id} (one path segment differs).",
+      "fingerprint": "lsf_3a6a920e061fc56f",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#12"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/path-drift/13",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/convai/agent-testing/{test_id}",
+      "kind": "path-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/outbound_campaigns/attention/raw_client.py:60 (RawAttentionClient.list)",
+        "two different operations paired by shape. The SDK sends the spec's operation itself at src/elevenlabs/conversational_ai/tests/raw_client.py:185 (a tests/ folder the reader skips, src/read/files.ts SKIP_DIRS), and GET /v1/convai/outbound-campaigns/attention (conversational_ai/outbound_campaigns/attention/raw_client.py:60) is a separate operation, absent from the pinned spec and present in the live spec of 2026-11-22."
+      ],
+      "claim": "elevenlabs sends GET /v1/convai/outbound-campaigns/attention where the spec declares GET /v1/convai/agent-testing/{test_id} (one path segment differs).",
+      "fingerprint": "lsf_47503110f9d5916e",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#13"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/path-drift/14",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/convai/agent-testing/{test_id}",
+      "kind": "path-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/outbound_campaigns/config/raw_client.py:40 (RawConfigClient.get)",
+        "two different operations paired by shape. The SDK sends the spec's operation itself at src/elevenlabs/conversational_ai/tests/raw_client.py:185 (a tests/ folder the reader skips, src/read/files.ts SKIP_DIRS), and GET /v1/convai/outbound-campaigns/config (conversational_ai/outbound_campaigns/config/raw_client.py:40) is a separate operation, absent from the pinned spec and present in the live spec of 2026-11-22."
+      ],
+      "claim": "elevenlabs sends GET /v1/convai/outbound-campaigns/config where the spec declares GET /v1/convai/agent-testing/{test_id} (one path segment differs).",
+      "fingerprint": "lsf_4361f6548f62c41a",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#14"
+    },
+    {
+      "id": "hand/plaid/plaid-python/sdk-only/15",
+      "source": "plaid/plaid-python@a7deb7b5298a",
+      "operationKey": "GET /clientId",
+      "kind": "sdk-only",
+      "verdict": "false",
+      "evidence": [
+        "shown at plaid/configuration.py:402 (Configuration.auth_settings)",
+        "no request. plaid/configuration.py:402 is auth_settings building the PLAID-CLIENT-ID header value: 'value': self.get_api_key_with_prefix('clientId'). The reader took the method name get_... and its string argument for a GET /clientId request."
+      ],
+      "claim": "plaid-python sends GET /clientId, which the spec does not declare.",
+      "fingerprint": "lsf_65d8b7709ba51287",
+      "evidenceClass": "static-resolved",
+      "spec": "plaid",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#15"
+    },
+    {
+      "id": "hand/square/square-python-sdk/sdk-only/16",
+      "source": "square/square-python-sdk@42a14b077c20",
+      "operationKey": "POST /reporting/v1/load",
+      "kind": "sdk-only",
+      "verdict": "defect",
+      "evidence": [
+        "shown at src/square/reporting/raw_client.py:88 (RawReportingClient.load)",
+        "the SDK sends POST reporting/v1/load (src/square/reporting/raw_client.py:88, method POST) to connect.squareup.com; the pinned spec lacks it and so does api.json on master of square/connect-api-specification (fetched 2026-11-22; the repo holds no other spec). The official SDK sends an operation the public spec does not declare."
+      ],
+      "claim": "squareup sends POST /reporting/v1/load, which the spec does not declare.",
+      "fingerprint": "lsf_25297c83abf62a72",
+      "evidenceClass": "static-resolved",
+      "spec": "square",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#16"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/17",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/reseller/tier-ladder",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/tiers/raw_client.py:37 (RawTiersClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/tiers/raw_client.py:37, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/reseller/tier-ladder, which the spec does not declare.",
+      "fingerprint": "lsf_9b8b3ec6f5887657",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#17"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/18",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/reseller/workspaces",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/workspaces/raw_client.py:136 (RawWorkspacesClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/workspaces/raw_client.py:136, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/reseller/workspaces, which the spec does not declare.",
+      "fingerprint": "lsf_4b1b2875e665bb94",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#18"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/19",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/products",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/products/raw_client.py:61 (RawProductsClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/products/raw_client.py:61, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/products, which the spec does not declare.",
+      "fingerprint": "lsf_fdbd035162e2af61",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#19"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/20",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PUT /v1/reception/assets/{asset_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/assets/raw_client.py:321 (RawAssetsClient.update)",
+        "the SDK sends it (src/elevenlabs/reception/assets/raw_client.py:321, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PUT /v1/reception/assets/{asset_id}, which the spec does not declare.",
+      "fingerprint": "lsf_1ecf62ab85aa19d6",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#20"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/21",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/locations",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/locations/raw_client.py:47 (RawLocationsClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/locations/raw_client.py:47, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/locations, which the spec does not declare.",
+      "fingerprint": "lsf_c0e7b2387d50a161",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#21"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/22",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PATCH /v1/reception/phone-numbers/assignments/{phone_assignment_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/phone_numbers/raw_client.py:249 (RawPhoneNumbersClient.update)",
+        "the SDK sends it (src/elevenlabs/reception/phone_numbers/raw_client.py:249, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PATCH /v1/reception/phone-numbers/assignments/{phone_assignment_id}, which the spec does not declare.",
+      "fingerprint": "lsf_009a2a38c8759dfb",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#22"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/23",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/customer-facing-agents/{agent_id}/rules",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/rules/raw_client.py:65 (RawRulesClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/rules/raw_client.py:65, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/customer-facing-agents/{agent_id}/rules, which the spec does not declare.",
+      "fingerprint": "lsf_e6112ef3019d57d7",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#23"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/24",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/convai/realtime/conversations/{conversation_id}/conversation-group",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/realtime/raw_client.py:440 (RawRealtimeClient.clear_conversation_group)",
+        "the SDK sends it (src/elevenlabs/conversational_ai/realtime/raw_client.py:440, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/convai/realtime/conversations/{conversation_id}/conversation-group, which the spec does not declare.",
+      "fingerprint": "lsf_29de59ec346d156e",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#24"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/25",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/convai/realtime/client_secrets",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/realtime/raw_client.py:498 (RawRealtimeClient.create_client_secret)",
+        "the SDK sends it (src/elevenlabs/conversational_ai/realtime/raw_client.py:498, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/convai/realtime/client_secrets, which the spec does not declare.",
+      "fingerprint": "lsf_dc395b64098d39d4",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#25"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/26",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/voice-changer/{voice_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/speech_to_speech/raw_client.py:96 (RawSpeechToSpeechClient.convert)",
+        "the SDK sends it (src/elevenlabs/speech_to_speech/raw_client.py:96, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/voice-changer/{voice_id}, which the spec does not declare.",
+      "fingerprint": "lsf_5887595a73ddfd87",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#26"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/27",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PATCH /v1/voices/collections/{collection_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/voices/collections/raw_client.py:285 (RawCollectionsClient.update)",
+        "the SDK sends it (src/elevenlabs/voices/collections/raw_client.py:285, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PATCH /v1/voices/collections/{collection_id}, which the spec does not declare.",
+      "fingerprint": "lsf_813452a341f27980",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#27"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/28",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/convai/outbound-campaigns/campaigns/pause-all",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:145 (RawOutboundCampaignsClient.pause_all)",
+        "the SDK sends it (src/elevenlabs/conversational_ai/outbound_campaigns/raw_client.py:145, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/convai/outbound-campaigns/campaigns/pause-all, which the spec does not declare.",
+      "fingerprint": "lsf_17db944c52dc84a7",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#28"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/29",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/reception/products/{product_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/products/raw_client.py:445 (RawProductsClient.delete)",
+        "the SDK sends it (src/elevenlabs/reception/products/raw_client.py:445, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/reception/products/{product_id}, which the spec does not declare.",
+      "fingerprint": "lsf_b60967aaac20980d",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#29"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/30",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/workspace/webhooks/{webhook_id}/test",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/webhooks/raw_client.py:322 (RawWebhooksClient.test)",
+        "the SDK sends it (src/elevenlabs/webhooks/raw_client.py:322, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/workspace/webhooks/{webhook_id}/test, which the spec does not declare.",
+      "fingerprint": "lsf_db4463d09ade590e",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#30"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/31",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/services",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/services/raw_client.py:236 (RawServicesClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/services/raw_client.py:236, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/services, which the spec does not declare.",
+      "fingerprint": "lsf_102a9cdcf42a7ce7",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#31"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/32",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/reception/locations/{location_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/locations/raw_client.py:373 (RawLocationsClient.delete)",
+        "the SDK sends it (src/elevenlabs/reception/locations/raw_client.py:373, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/reception/locations/{location_id}, which the spec does not declare.",
+      "fingerprint": "lsf_44c16a228d623593",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#32"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/33",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PUT /v1/reception/customer-facing-agents/{agent_id}/rules/{rule_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/rules/raw_client.py:152 (RawRulesClient.update)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/rules/raw_client.py:152, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PUT /v1/reception/customer-facing-agents/{agent_id}/rules/{rule_id}, which the spec does not declare.",
+      "fingerprint": "lsf_1b85fd3deda511af",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#33"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/34",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/service-accounts/{service_account_user_id}/api-keys/{api_key_id}/disable",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/service_accounts/api_keys/raw_client.py:468 (RawApiKeysClient.disable)",
+        "the SDK sends it (src/elevenlabs/service_accounts/api_keys/raw_client.py:468, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/service-accounts/{service_account_user_id}/api-keys/{api_key_id}/disable, which the spec does not declare.",
+      "fingerprint": "lsf_8866300a2c4d6628",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#34"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/35",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/services",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/services/raw_client.py:74 (RawServicesClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/services/raw_client.py:74, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/services, which the spec does not declare.",
+      "fingerprint": "lsf_75ce6b83f87b77c6",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#35"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/36",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/products",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/products/raw_client.py:173 (RawProductsClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/products/raw_client.py:173, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/products, which the spec does not declare.",
+      "fingerprint": "lsf_d7b70460b852b326",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#36"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/37",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/reseller/billing/upcoming",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/billing/raw_client.py:159 (RawBillingClient.list_upcoming_payments)",
+        "the SDK sends it (src/elevenlabs/reception/billing/raw_client.py:159, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/reseller/billing/upcoming, which the spec does not declare.",
+      "fingerprint": "lsf_05718d0a1f95417b",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#37"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/38",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/voices/collections/{collection_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/voices/collections/raw_client.py:220 (RawCollectionsClient.delete)",
+        "the SDK sends it (src/elevenlabs/voices/collections/raw_client.py:220, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/voices/collections/{collection_id}, which the spec does not declare.",
+      "fingerprint": "lsf_1a8f31492a215748",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#38"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/39",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/customer-facing-agents",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/raw_client.py:47 (RawReceptionistsClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/raw_client.py:47, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/customer-facing-agents, which the spec does not declare.",
+      "fingerprint": "lsf_a095cc5fb7f836d8",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#39"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/40",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/reception/customer-facing-agents/{agent_id}/transfer-rules/{rule_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/transfer_rules/raw_client.py:237 (RawTransferRulesClient.delete)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/transfer_rules/raw_client.py:237, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/reception/customer-facing-agents/{agent_id}/transfer-rules/{rule_id}, which the spec does not declare.",
+      "fingerprint": "lsf_552976dfd1529a67",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#40"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/41",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/customer-facing-agents/{agent_id}/procedures",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/procedures/raw_client.py:125 (RawProceduresClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/procedures/raw_client.py:125, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/customer-facing-agents/{agent_id}/procedures, which the spec does not declare.",
+      "fingerprint": "lsf_a8d1b941ffd5d1fe",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#41"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/42",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/audio-effects/catalog",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/audio_effects/raw_client.py:37 (RawAudioEffectsClient.get_catalog)",
+        "the SDK sends it (src/elevenlabs/audio_effects/raw_client.py:37, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/audio-effects/catalog, which the spec does not declare.",
+      "fingerprint": "lsf_084a7154ca12d49e",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#42"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/43",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/staff/{staff_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/staff/raw_client.py:242 (RawStaffClient.get)",
+        "the SDK sends it (src/elevenlabs/reception/staff/raw_client.py:242, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/staff/{staff_id}, which the spec does not declare.",
+      "fingerprint": "lsf_c15d3330d32a94ee",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#43"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/44",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/reception/customer-facing-agents/{agent_id}/procedures/{procedure_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/receptionists/procedures/raw_client.py:287 (RawProceduresClient.delete)",
+        "the SDK sends it (src/elevenlabs/reception/receptionists/procedures/raw_client.py:287, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/reception/customer-facing-agents/{agent_id}/procedures/{procedure_id}, which the spec does not declare.",
+      "fingerprint": "lsf_cb67e7bbcb67a8b0",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#44"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/45",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/locations/{location_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/locations/raw_client.py:208 (RawLocationsClient.get)",
+        "the SDK sends it (src/elevenlabs/reception/locations/raw_client.py:208, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/locations/{location_id}, which the spec does not declare.",
+      "fingerprint": "lsf_0536faf53a1c30e0",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#45"
+    },
+    {
+      "id": "hand/square/square-python-sdk/sdk-only/46",
+      "source": "square/square-python-sdk@42a14b077c20",
+      "operationKey": "GET /reporting/v1/meta",
+      "kind": "sdk-only",
+      "verdict": "defect",
+      "evidence": [
+        "shown at src/square/reporting/raw_client.py:41 (RawReportingClient.get_metadata)",
+        "the SDK sends GET reporting/v1/meta (src/square/reporting/raw_client.py:41, method GET); the pinned spec lacks it and so does api.json on master of square/connect-api-specification (fetched 2026-11-22). The official SDK sends an operation the public spec does not declare."
+      ],
+      "claim": "squareup sends GET /reporting/v1/meta, which the spec does not declare.",
+      "fingerprint": "lsf_8898e986c4f9fb82",
+      "evidenceClass": "static-resolved",
+      "spec": "square",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#46"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/47",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/convai/realtime/conversation-groups/{conversation_group_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/realtime/raw_client.py:187 (RawRealtimeClient.get_conversation_group)",
+        "the SDK sends it (src/elevenlabs/conversational_ai/realtime/raw_client.py:187, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/convai/realtime/conversation-groups/{conversation_group_id}, which the spec does not declare.",
+      "fingerprint": "lsf_6dc9b05357728366",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#47"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/48",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/staff",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/staff/raw_client.py:161 (RawStaffClient.create)",
+        "the SDK sends it (src/elevenlabs/reception/staff/raw_client.py:161, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/staff, which the spec does not declare.",
+      "fingerprint": "lsf_28eacd7bf1968375",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#48"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/49",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/knowledge-sources",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/knowledge_sources/raw_client.py:45 (RawKnowledgeSourcesClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/knowledge_sources/raw_client.py:45, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/knowledge-sources, which the spec does not declare.",
+      "fingerprint": "lsf_def12cf493aaae92",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#49"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/50",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/convai/environment-variables/{env_var_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/environment_variables/raw_client.py:285 (RawEnvironmentVariablesClient.delete)",
+        "the SDK sends it (src/elevenlabs/environment_variables/raw_client.py:285, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/convai/environment-variables/{env_var_id}, which the spec does not declare.",
+      "fingerprint": "lsf_f44e789ad9fc64fe",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#50"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/51",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/team/invites",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/team/invites/raw_client.py:44 (RawInvitesClient.list)",
+        "the SDK sends it (src/elevenlabs/reception/team/invites/raw_client.py:44, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/team/invites, which the spec does not declare.",
+      "fingerprint": "lsf_e81def872fb67a9c",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#51"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/52",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/reception/holidays/{holiday_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/holidays/raw_client.py:433 (RawHolidaysClient.delete)",
+        "the SDK sends it (src/elevenlabs/reception/holidays/raw_client.py:433, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/reception/holidays/{holiday_id}, which the spec does not declare.",
+      "fingerprint": "lsf_dce5cb4177c1e11f",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#52"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/53",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "POST /v1/reception/reseller/workspaces/{workspace_id}/subscription/cancel-downgrade",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/subscriptions/raw_client.py:305 (RawSubscriptionsClient.cancel_pending_downgrade)",
+        "the SDK sends it (src/elevenlabs/reception/subscriptions/raw_client.py:305, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/reception/reseller/workspaces/{workspace_id}/subscription/cancel-downgrade, which the spec does not declare.",
+      "fingerprint": "lsf_a393c27c703297b5",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#53"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/54",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/reception/holidays/{holiday_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/holidays/raw_client.py:254 (RawHolidaysClient.get)",
+        "the SDK sends it (src/elevenlabs/reception/holidays/raw_client.py:254, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends GET /v1/reception/holidays/{holiday_id}, which the spec does not declare.",
+      "fingerprint": "lsf_52a90671f78f518c",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#54"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/55",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "DELETE /v1/convai/outbound-campaigns/campaigns/{campaign_id}/leads/{lead_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/conversational_ai/outbound_campaigns/leads/raw_client.py:184 (RawLeadsClient.delete)",
+        "the SDK sends it (src/elevenlabs/conversational_ai/outbound_campaigns/leads/raw_client.py:184, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/convai/outbound-campaigns/campaigns/{campaign_id}/leads/{lead_id}, which the spec does not declare.",
+      "fingerprint": "lsf_841c23ecee4cb994",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#55"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/56",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PUT /v1/reception/products/{product_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/products/raw_client.py:365 (RawProductsClient.update)",
+        "the SDK sends it (src/elevenlabs/reception/products/raw_client.py:365, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PUT /v1/reception/products/{product_id}, which the spec does not declare.",
+      "fingerprint": "lsf_d8569284adb03793",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#56"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/sdk-only/57",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "PUT /v1/reception/staff/{staff_id}",
+      "kind": "sdk-only",
+      "verdict": "true-not-defect",
+      "evidence": [
+        "shown at src/elevenlabs/reception/staff/raw_client.py:358 (RawStaffClient.update)",
+        "the SDK sends it (src/elevenlabs/reception/staff/raw_client.py:358, httpx_client call with this path and method); the pinned spec has no such operation; the pinned spec is the 2026-10-04 snapshot and the SDK the 2026-11-16 regeneration; the live spec (https://api.elevenlabs.io/openapi.json, fetched 2026-11-22) declares it, so the difference is the reference's age, not a gap in the company's spec."
+      ],
+      "claim": "elevenlabs sends PUT /v1/reception/staff/{staff_id}, which the spec does not declare.",
+      "fingerprint": "lsf_ab1251512918d5aa",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#57"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/verb-drift/58",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/voices/{voice_id}/samples/{sample_id}/audio",
+      "kind": "verb-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/voices/collections/raw_client.py:350 (RawCollectionsClient.add_voice)",
+        "two different operations paired because holes on both sides match literals. The SDK sends the spec's GET /v1/voices/{voice_id}/samples/{sample_id}/audio at src/elevenlabs/voices/samples/audio/raw_client.py:45 (a samples/ folder the reader skips), and POST /v1/voices/collections/{collection_id}/voice/{voice_id} (voices/collections/raw_client.py:350) is a separate operation (voices collections), absent from the pinned spec and present in the live spec."
+      ],
+      "claim": "elevenlabs sends POST /v1/voices/collections/{collection_id}/voice/{voice_id} where the spec declares GET (GET /v1/voices/{voice_id}/samples/{sample_id}/audio).",
+      "fingerprint": "lsf_c3e8aa3ecd4b764b",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#58"
+    },
+    {
+      "id": "hand/elevenlabs/elevenlabs-python/verb-drift/59",
+      "source": "elevenlabs/elevenlabs-python@bc814005e431",
+      "operationKey": "GET /v1/voices/{voice_id}/samples/{sample_id}/audio",
+      "kind": "verb-drift",
+      "verdict": "false",
+      "evidence": [
+        "shown at src/elevenlabs/voices/collections/raw_client.py:407 (RawCollectionsClient.remove_voice)",
+        "two different operations paired because holes on both sides match literals. The SDK sends the spec's GET /v1/voices/{voice_id}/samples/{sample_id}/audio at src/elevenlabs/voices/samples/audio/raw_client.py:45 (a samples/ folder the reader skips), and DELETE /v1/voices/collections/{collection_id}/voice/{voice_id} (voices/collections/raw_client.py:407) is a separate operation (voices collections), absent from the pinned spec and present in the live spec."
+      ],
+      "claim": "elevenlabs sends DELETE /v1/voices/collections/{collection_id}/voice/{voice_id} where the spec declares GET (GET /v1/voices/{voice_id}/samples/{sample_id}/audio).",
+      "fingerprint": "lsf_66347c026aaa3821",
+      "evidenceClass": "static-resolved",
+      "spec": "elevenlabs",
+      "heldOut": true,
+      "sample": "g4-hand-check-2026-11-22#59"
+    }
+  ]
+}

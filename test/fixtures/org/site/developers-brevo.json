@@ -1,0 +1,62 @@
+{
+ "name": "developers.brevo.com, recorded 2026-11-18: the home redirect, the getting-started links that name an SDK, the GitHub links of API clients",
+ "steps": [
+  {
+   "id": "home",
+   "match": {
+    "method": "GET",
+    "path": "/"
+   },
+   "respond": [
+    {
+     "status": 302,
+     "headers": {
+      "location": "/docs/getting-started"
+     }
+    }
+   ]
+  },
+  {
+   "id": "getting-started",
+   "match": {
+    "method": "GET",
+    "path": "/docs/getting-started"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "body": {
+      "text": "<html><body>\n<a data-astro-prefetch=\"viewport\" class=\"fern-mdx-link\" href=\"/docs/sdks-libraries/node-client\">Node.js SDK documentation →</a>\n<a data-astro-prefetch=\"viewport\" class=\"fern-card interactive not-prose rounded-3 relative block border text-base p-6\" href=\"/docs/api-clients\"></a>\n<a href=\"/docs/api-clients\" tabindex=\"-1\">Overview</a>\n<a href=\"/docs/api-clients\">API clients and SDK libraries</a>\n</body></html>\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "api-clients",
+   "match": {
+    "method": "GET",
+    "path": "/docs/api-clients"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/html"
+     },
+     "body": {
+      "text": "<html><body>\n<a href=\"https://github.com/getbrevo/brevo-csharp\">https://github.com/getbrevo/brevo-csharp</a>\n<a href=\"https://github.com/getbrevo/brevo-csharp\">https://github.com/getbrevo/brevo-csharp</a>\n<a href=\"https://github.com/getbrevo/brevo-go\">https://github.com/getbrevo/brevo-go</a>\n<a href=\"https://github.com/getbrevo/brevo-go\">https://github.com/getbrevo/brevo-go</a>\n<a href=\"https://github.com/getbrevo/brevo-java\">https://github.com/getbrevo/brevo-java</a>\n<a href=\"https://github.com/getbrevo/brevo-java\">https://github.com/getbrevo/brevo-java</a>\n<a href=\"https://github.com/getbrevo/brevo-node\">https://github.com/getbrevo/brevo-node</a>\n<a href=\"https://github.com/getbrevo/brevo-node\">https://github.com/getbrevo/brevo-node</a>\n<a href=\"https://github.com/getbrevo/brevo-php\">https://github.com/getbrevo/brevo-php</a>\n<a href=\"https://github.com/getbrevo/brevo-php\">https://github.com/getbrevo/brevo-php</a>\n<a href=\"https://github.com/getbrevo/brevo-python\">https://github.com/getbrevo/brevo-python</a>\n<a href=\"https://github.com/getbrevo/brevo-python\">https://github.com/getbrevo/brevo-python</a>\n<a href=\"https://github.com/getbrevo/brevo-ruby\">https://github.com/getbrevo/brevo-ruby</a>\n<a href=\"https://github.com/getbrevo/brevo-ruby\">https://github.com/getbrevo/brevo-ruby</a>\n<a href=\"https://github.com/swagger-api/swagger-codegen\">https://github.com/swagger-api/swagger-codegen</a>\n<a href=\"https://github.com/swagger-api/swagger-codegen\">https://github.com/swagger-api/swagger-codegen</a>\n</body></html>\n"
+     }
+    }
+   ]
+  }
+ ],
+ "fallback": {
+  "status": 404,
+  "body": {
+   "text": "Not Found"
+  }
+ }
+}

@@ -1,16 +1,29 @@
 // mcp section 4.6, pagination and large results: P1 (cursor plus bounded page size, a stable next
 // cursor, guidance in the description), P2 (a size budget that truncates with valid JSON, a marker,
 // the total and how to narrow), P3 (a fields selector or response_format).
-import { defineCriterion, type ApplyContext } from "../../core/criterion.js";
+import { defineCriterion, type ApplyContext, type RunContext, type VerdictDraft } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { arraysIn, findValue, operationSurface, readPath, resultJson, resultText, routeFor, withMcp, type McpTool } from "./support.js";
+import { arraysIn, findValue, operationSurface, readPath, resultJson, resultText, routeFor, unboundNote, withMcp, type McpTool } from "./support.js";
 
 export const pageable = (ctx: ApplyContext): true | { na: string } => {
   if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
   return ctx.role("list")?.pagination ? true : { na: "the API has no pageable list operation" };
 };
+
+/**
+ * v2 of P1 and P2: an exemplar's roles.json may bind its list without pagination although the API
+ * pages. Not-applicable would claim the API has no pageable list; the row is unknown instead.
+ */
+const pageableOrExemplar = (ctx: ApplyContext): true | { na: string } => (ctx.has("mcp") && ctx.subject.kind === "exemplar" ? true : pageable(ctx));
+
+/** The unknown verdict for an exemplar with no pageable list bound, naming the listed tools that take a cursor. */
+async function unboundPaging(ctx: RunContext): Promise<VerdictDraft> {
+  const tools = await withMcp(ctx, {}, (session) => session.tools()).catch(() => [] as McpTool[]);
+  const paged = tools.filter((tool) => Object.keys(tool.inputSchema?.properties ?? {}).some((name) => /^(cursor|after|page_?token|next_?token|starting_after|page)$/i.test(name))).map((tool) => tool.name);
+  return ctx.unknown(unboundNote(ctx, "pageable list", paged.length ? `the server lists ${paged.length} tools that take a cursor (${paged.slice(0, 4).join(", ")}), and bench has no page shape for them` : undefined), [{ kind: "result", summary: `${tools.length} tools listed, ${paged.length} take a cursor argument` }]);
+}
 
 /** Item ids collected from a result ("item-<page>-<index>"). */
 function itemIds(value: unknown): string[] {
@@ -29,15 +42,16 @@ function itemIds(value: unknown): string[] {
 export const p1 = defineCriterion({
   id: "mcp/P1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
   tier: "stage",
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.github("pkg/github/__toolsnaps__/list_issues.snap", 7, "use endCursor in after; perPage 1 to 100"), ref.spec("docs/specification/2026-07-28/server/utilities/pagination.mdx", 102, "opaque cursors")],
-  applies: pageable,
+  applies: pageableOrExemplar,
   async run(ctx) {
+    if (!ctx.role("list")?.pagination) return unboundPaging(ctx);
     const list = ctx.role("list")!;
     const pagination = list.pagination!;
     const evidence: EvidenceRef[] = [];
@@ -110,15 +124,16 @@ const TOKEN_CEILING = 25_000;
 export const p2 = defineCriterion({
   id: "mcp/P2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
   tier: "stage",
   subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.cloudflare("src/truncate.ts", 1, "MAX_TOKENS = 6000, --- TRUNCATED ---, truncate: false")],
-  applies: pageable,
+  applies: pageableOrExemplar,
   async run(ctx) {
+    if (!ctx.role("list")?.pagination) return unboundPaging(ctx);
     const list = ctx.role("list")!;
     const rows = 4000;
     const script = { steps: list.pagesScript!(1, rows) };

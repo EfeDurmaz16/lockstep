@@ -1,0 +1,206 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/finch-api__finch-api-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "Finch-API/finch-api-go@0fa15124c5d8d1c75f6cffe25109a025659808ea api.md: route titles of the generated method reference, configured_endpoints 48; 48 rows, 48 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "finch-api__finch-api-go",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/auth/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/connect/sessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/connect/sessions/reauthenticate"
+    },
+    {
+      "verb": "POST",
+      "path": "/disconnect"
+    },
+    {
+      "verb": "POST",
+      "path": "/disconnect-entity"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/benefits"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/benefits"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/benefits/{benefit_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/benefits/{benefit_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/benefits/{benefit_id}/enrolled"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/employer/benefits/{benefit_id}/individuals"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/benefits/{benefit_id}/individuals"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/benefits/{benefit_id}/individuals"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/benefits/meta"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/benefits/register"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/company"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/directory"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/documents"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/documents/{document_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/employment"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/individual"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/pay-groups"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/pay-groups/{pay_group_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/pay-statement"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/pay-statement-item"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/pay-statement-item/rule"
+    },
+    {
+      "verb": "POST",
+      "path": "/employer/pay-statement-item/rule"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/employer/pay-statement-item/rule/{rule_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/employer/pay-statement-item/rule/{rule_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/employer/payment"
+    },
+    {
+      "verb": "POST",
+      "path": "/forward"
+    },
+    {
+      "verb": "GET",
+      "path": "/introspect"
+    },
+    {
+      "verb": "GET",
+      "path": "/jobs/automated"
+    },
+    {
+      "verb": "POST",
+      "path": "/jobs/automated"
+    },
+    {
+      "verb": "GET",
+      "path": "/jobs/automated/{job_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/jobs/manual/{job_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/providers"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sandbox/company"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/connections"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/connections/accounts"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sandbox/connections/accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/directory"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sandbox/employment/{individual_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sandbox/individual/{individual_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/jobs"
+    },
+    {
+      "verb": "GET",
+      "path": "/sandbox/jobs/configuration"
+    },
+    {
+      "verb": "PUT",
+      "path": "/sandbox/jobs/configuration"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/payment"
+    }
+  ],
+  "endpointCount": 48
+}

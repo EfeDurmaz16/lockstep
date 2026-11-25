@@ -8,12 +8,17 @@ import { editJson, replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, requestHeader, wireCarries } from "../../core/wire.js";
 import { ref } from "./refs.js";
-import { argvFor, CANARY, cliBindingFor, cliTarget, commandTree, freshHome, GENERATOR_NAMES, hasCli, kebab, productWord, runCli } from "./support.js";
+import type { Step } from "../../../src/wirekit/index.js";
+import { argvFor, authLoginBlocked, CANARY, cliBindingFor, cliTarget, commandTree, freshHome, GENERATOR_NAMES, hasCli, kebab, pageSteps, productNames, rejectsOption, runCli } from "./support.js";
 
+// v2: the positionals are the binding's, in path order. A path parameter the CLI takes from its
+// context (gh's owner and repo, from the checkout, -R or GH_REPO) is not argv; v1 typed every path
+// value positionally, which no CLI with a repo context accepts. The id (the last path parameter) must
+// be positional. --json is no longer added (the row reads only the wire).
 export const nam3 = defineCriterion({
   id: "cli/NAM-3",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -30,18 +35,32 @@ export const nam3 = defineCriterion({
     const get = ctx.role("get")!;
     const binding = cliBindingFor(ctx.subject, get.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${get.opKey}`);
-    const values = Object.entries(get.args.path).map(([name, value]) => [name, String(value)] as const);
+    const order = [...get.opKey.split("#")[0]!.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
+    const positional = order.filter((name) => binding.positionals.includes(name));
+    const context = order.filter((name) => !binding.positionals.includes(name));
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `path parameters ${order.join(", ")}; positional: ${positional.join(", ") || "none"}; from the CLI's context: ${context.join(", ") || "none"}` }];
+    const id = order[order.length - 1];
+    if (!positional.length || !id || !positional.includes(id)) return ctx.fail(`the id <${id}> of ${binding.argv.join(" ")} is not a positional argument`, evidence);
+    const values = positional.map((name) => [name, String(get.args.path[name])] as const);
     const script = { steps: [{ match: get.match, respond: [get.ok()] }] };
-    const evidence: EvidenceRef[] = [];
-    const carries = (path: string) => values.every(([, value]) => path.includes(encodeURIComponent(value)));
-    const positional = await runCli(ctx, [...binding.argv, ...values.map(([, value]) => value), "--json"], { script });
-    const posPath = positional.wire[0]?.request.path ?? "";
-    evidence.push({ kind: "wire", summary: `${positional.line}: exit ${positional.exit}, ${positional.wire.map(describeRequest).join(" | ") || "no request"}` });
-    if (!positional.wire.length || !carries(posPath)) return ctx.fail(`${binding.argv.join(" ")} <${values.map(([name]) => name).join("> <")}> does not put the positional values in the path (exit ${positional.exit})`, evidence);
-    const flagged = await runCli(ctx, [...binding.argv, ...values.flatMap(([name, value]) => [`--${kebab(name)}`, value]), "--json"], { script });
+    // In path order: each value must sit later in the request path than the one before it.
+    const carries = (path: string) => {
+      let at = -1;
+      for (const [, value] of values) {
+        const next = path.indexOf(encodeURIComponent(value), at + 1);
+        if (next < 0) return false;
+        at = next;
+      }
+      return true;
+    };
+    const positionalRun = await runCli(ctx, [...binding.argv, ...values.map(([, value]) => value)], { script });
+    const posPath = positionalRun.wire[0]?.request.path ?? "";
+    evidence.push({ kind: "wire", summary: `${positionalRun.line}: exit ${positionalRun.exit}, ${positionalRun.wire.map(describeRequest).join(" | ") || "no request"}` });
+    if (!positionalRun.wire.length || !carries(posPath)) return ctx.fail(`${binding.argv.join(" ")} <${values.map(([name]) => name).join("> <")}> does not put the positional values in the path in order (exit ${positionalRun.exit})`, evidence);
+    const flagged = await runCli(ctx, [...binding.argv, ...values.flatMap(([name, value]) => [`--${kebab(name)}`, value])], { script });
     evidence.push({ kind: "wire", summary: `${flagged.line}: exit ${flagged.exit}, ${flagged.wire.map(describeRequest).join(" | ") || "no request"}` });
-    if (!flagged.wire.length || flagged.wire[0]!.request.path !== posPath) return ctx.partial("path params work as positionals; the flag form does not send the same request", evidence);
-    return ctx.pass(`${binding.argv.join(" ")} takes ${values.map(([name]) => `<${name}>`).join(" ")} positionally, and the flag form sends the same ${describeRequest(positional.wire[0]!)}`, evidence);
+    if (!flagged.wire.length || flagged.wire[0]!.request.path !== posPath) return ctx.partial(`path params work as positionals; the flag form (${values.map(([name]) => `--${kebab(name)}`).join(" ")}) does not send the same request`, evidence);
+    return ctx.pass(`${binding.argv.join(" ")} takes ${values.map(([name]) => `<${name}>`).join(" ")} positionally in path order, and the flag form sends the same ${describeRequest(positionalRun.wire[0]!)}`, evidence);
   },
   redFixtures: [
     {
@@ -55,16 +74,28 @@ export const nam3 = defineCriterion({
   ],
 });
 
-/** Env var names a CLI documents: `help environment` text plus the manifest's names. */
-async function envNames(ctx: RunContext): Promise<{ names: string[]; source: string }> {
+/**
+ * The CLI's own settings variables: the manifest's credential and base URL names, plus every name in
+ * `help environment` for a setting this rubric names (a token or key, a base URL or host, a profile, a
+ * config dir, debug). Variables of other tools the CLI honors (EDITOR, PAGER, GIT_EDITOR, a renderer's
+ * style) are not its names to choose. `all` is every documented name, for the generator check.
+ */
+async function envNames(ctx: RunContext): Promise<{ names: string[]; all: string[]; source: string }> {
   const names = new Set<string>();
+  const all = new Set<string>();
   const env = ctx.subject.manifest?.env.cli;
   if (env?.credential) names.add(env.credential);
   if (env?.baseUrl) names.add(env.baseUrl);
   const help = await runCli(ctx, ["help", "environment"]);
-  const standard = new Set(["NO_COLOR", "CI", "TERM", "HOME", "XDG_CONFIG_HOME", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "DO_NOT_TRACK", "APPDATA", "PATH", "NODE_USE_ENV_PROXY", "CLICOLOR", "FORCE_COLOR"]);
-  if (help.exit === 0) for (const match of help.stdout.matchAll(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g)) if (!standard.has(match[0])) names.add(match[0]);
-  return { names: [...names], source: help.exit === 0 ? "help environment and the manifest" : "the manifest" };
+  const own = /_(TOKEN|ACCESS_TOKEN|API_KEY|KEY|SECRET|BASE_URL|API_URL|URL|HOST|PROFILE|CONFIG_DIR|CONFIG|DEBUG|LOG|ENV|ENVIRONMENT)$/;
+  if (help.exit === 0) {
+    for (const match of help.stdout.matchAll(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b/g)) {
+      all.add(match[0]);
+      if (own.test(match[0]) && !/^(XDG|HTTPS?|NO|ALL|NODE)_/.test(match[0])) names.add(match[0]);
+    }
+  }
+  for (const name of names) all.add(name);
+  return { names: [...names], all: [...all], source: help.exit === 0 ? "help environment and the manifest" : "the manifest" };
 }
 
 function filesUnder(dir: string, root = dir, out: string[] = []): string[] {
@@ -84,10 +115,16 @@ function filesUnder(dir: string, root = dir, out: string[] = []): string[] {
 
 const normalized = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// v2: the product goes by its name or its initials (GitHub: gh, GH_TOKEN, ~/.config/gh); v1 took only
+// the API name's first word, so gh was "not named after github". Env vars are the CLI's own settings
+// variables (credential, base URL, host, profile, config dir, debug), not other tools' it honors
+// (EDITOR, PAGER); every documented name is still checked for a generator's name. The read runs
+// without --json (the row reads the wire). auth login is not run where it would write the OS keychain;
+// the config dir is then read from what the CLI wrote under HOME on its own, or left unmeasured.
 export const nam5 = defineCriterion({
   id: "cli/NAM-5",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -104,48 +141,56 @@ export const nam5 = defineCriterion({
     const role = (ctx.role("get") ?? ctx.role("list"))!;
     const binding = cliBindingFor(ctx.subject, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
-    const product = productWord(ctx.subject);
+    const products = productNames(ctx.subject);
+    const productText = products.join(" or ");
+    const named = (text: string) => products.some((name) => normalized(text).includes(name));
     const evidence: EvidenceRef[] = [];
     const fails: string[] = [];
     const partials: string[] = [];
+    const unmeasured: string[] = [];
     const generatorIn = (text: string) => GENERATOR_NAMES.find((name) => normalized(text).includes(normalized(name)));
 
     // Binary name.
     if (generatorIn(target.bin)) fails.push(`the binary ${target.bin} carries a generator's name`);
-    else if (product && !normalized(target.bin).includes(product)) partials.push(`the binary ${target.bin} is not named after ${product}`);
-    evidence.push({ kind: "text", summary: `binary ${target.bin}` });
+    else if (products.length && !named(target.bin)) partials.push(`the binary ${target.bin} is not named after ${productText}`);
+    evidence.push({ kind: "text", summary: `binary ${target.bin}; product names ${productText || "unknown"}` });
 
     // Env vars: product prefix, no generator prefix.
-    const { names, source } = await envNames(ctx);
-    evidence.push({ kind: "text", summary: `env vars from ${source}: ${names.join(", ") || "none"}` });
-    for (const name of names) if (generatorIn(name.split("_")[0]!)) fails.push(`${name} is named after a generator`);
+    const { names, all, source } = await envNames(ctx);
+    evidence.push({ kind: "text", summary: `settings env vars from ${source}: ${names.join(", ") || "none"}` });
+    for (const name of all) if (generatorIn(name.split("_")[0]!)) fails.push(`${name} is named after a generator`);
     if (fails.length) return ctx.fail(fails.join("; "), evidence);
-    const prefix = product?.toUpperCase();
-    const unprefixed = names.filter((name) => prefix && !normalized(name).startsWith(product!) && !generatorIn(name.split("_")[0]!));
-    if (unprefixed.length) partials.push(`${unprefixed.join(", ")} not prefixed with ${prefix}_`);
+    const unprefixed = names.filter((name) => products.length && !products.some((product) => normalized(name.split("_")[0]!) === product || normalized(name).startsWith(product)) && !generatorIn(name.split("_")[0]!));
+    if (unprefixed.length) partials.push(`${unprefixed.join(", ")} not prefixed with ${products.map((product) => `${product.toUpperCase()}_`).join(" or ")}`);
 
     // User-Agent and a generator-named credential that must not be used.
     const script = { steps: [{ match: role.match, respond: [role.ok()] }] };
-    const call = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script });
+    const callHome = freshHome(ctx);
+    const call = await runCli(ctx, argvFor(binding, role.args), { script, home: callHome });
     const ua = call.wire[0] ? requestHeader(call.wire[0], "user-agent") : undefined;
     evidence.push({ kind: "wire", summary: `User-Agent: ${ua ?? "none"} (exit ${call.exit})` });
     if (!call.wire.length) return ctx.unknown(`the CLI sent no request for ${role.opKey} (exit ${call.exit}): ${call.stderr.slice(0, 160)}`, evidence);
     if (ua && generatorIn(ua)) fails.push(`the User-Agent ${ua} names a generator`);
-    else if (!ua || (product && !normalized(ua).includes(product))) partials.push(`the User-Agent ${ua ?? "(none)"} does not name ${product ?? "the product"}`);
-    const foreign = await runCli(ctx, [...argvFor(binding, role.args), "--json"], { script, credential: null, env: { LOCKSTEP_TOKEN: "bench-canary-generator", STAINLESS_API_KEY: "bench-canary-generator", SPEAKEASY_API_KEY: "bench-canary-generator" } });
+    else if (!ua || (products.length && !named(ua))) partials.push(`the User-Agent ${ua ?? "(none)"} does not name ${productText || "the product"}`);
+    const foreign = await runCli(ctx, argvFor(binding, role.args), { script, credential: null, env: { LOCKSTEP_TOKEN: "bench-canary-generator", STAINLESS_API_KEY: "bench-canary-generator", SPEAKEASY_API_KEY: "bench-canary-generator" } });
     const leaked = foreign.wire.some((exchange) => wireCarries(exchange, "bench-canary-generator"));
     evidence.push({ kind: "wire", summary: `only generator-named credential vars set: ${foreign.wire.length} requests, canary sent ${leaked}` });
     if (leaked) fails.push("a credential in a generator-named env var is sent to the API");
 
-    // Config dir: where auth login stores the key.
+    // Config dir: where auth login stores the key, or what the CLI wrote under HOME on its own.
+    const blocked = authLoginBlocked(ctx);
     const home = freshHome(ctx);
-    const login = await runCli(ctx, ["auth", "login", "--with-token"], { home, stdin: `${CANARY}\n`, credential: null });
-    if (login.exit === 0) {
-      const files = filesUnder(home);
-      evidence.push({ kind: "file", summary: `auth login wrote ${files.join(", ") || "nothing"} under HOME` });
-      if (files.some((file) => generatorIn(file))) fails.push(`the config path ${files.find((file) => generatorIn(file))} names a generator`);
-      else if (product && files.length && !files.some((file) => normalized(file).includes(product))) partials.push(`the config dir (${files[0]}) is not named after ${product}`);
-    } else evidence.push({ kind: "exit", summary: `auth login --with-token exit ${login.exit}; config dir not checked` });
+    const login = blocked ? undefined : await runCli(ctx, ["auth", "login", "--with-token"], { home, stdin: `${CANARY}\n`, credential: null });
+    const written = login?.exit === 0 ? filesUnder(home) : filesUnder(callHome);
+    const where = login?.exit === 0 ? "auth login wrote" : "a call wrote";
+    if (written.length) {
+      evidence.push({ kind: "file", summary: `${where} ${written.slice(0, 4).join(", ")} under HOME` });
+      if (written.some((file) => generatorIn(file))) fails.push(`the config path ${written.find((file) => generatorIn(file))} names a generator`);
+      else if (products.length && !written.some((file) => named(file))) partials.push(`the config dir (${written[0]}) is not named after ${productText}`);
+    } else {
+      evidence.push({ kind: "exit", summary: blocked ? `auth login not run: ${blocked}; a call wrote nothing under HOME` : `auth login --with-token exit ${login?.exit}; config dir not checked` });
+      unmeasured.push("the config dir");
+    }
 
     // Two kits from one build share no variable (kit subjects only).
     if (ctx.subject.kind === "kit" && ctx.subject.lockstepCli) {
@@ -162,6 +207,7 @@ export const nam5 = defineCriterion({
     }
     if (fails.length) return ctx.fail(fails.join("; "), evidence);
     if (partials.length) return ctx.partial(partials.join("; "), evidence);
+    if (unmeasured.length) return ctx.unknown(`binary, env vars (${names.join(", ")}) and User-Agent carry the product name, but ${unmeasured.join(" and ")} could not be read`, evidence);
     return ctx.pass(`binary, env vars (${names.join(", ")}), config dir and User-Agent carry the product name; no generator-named variable is read`, evidence);
   },
   redFixtures: [
@@ -291,26 +337,32 @@ export const nam2 = defineCriterion({
   ],
 });
 
-const STANDARD_FLAGS: Array<{ flag: string; short?: string }> = [
-  { flag: "help", short: "h" },
-  { flag: "version" },
-  { flag: "json" },
-  { flag: "limit" },
-  { flag: "all" },
-  { flag: "yes", short: "y" },
-  { flag: "dry-run" },
-  { flag: "no-input" },
-  { flag: "debug" },
-  { flag: "quiet", short: "q" },
-  { flag: "no-color" },
-  { flag: "base-url" },
-  { flag: "profile" },
+/** Where a standard flag applies: everywhere (root), on a read, on a list, on a write, on a delete. */
+type FlagPlace = "root" | "read" | "list" | "write" | "delete";
+const STANDARD_FLAGS: Array<{ flag: string; short?: string; place: FlagPlace }> = [
+  { flag: "help", short: "h", place: "root" },
+  { flag: "version", place: "root" },
+  { flag: "json", place: "read" },
+  { flag: "limit", place: "list" },
+  { flag: "all", place: "list" },
+  { flag: "yes", short: "y", place: "delete" },
+  { flag: "dry-run", place: "write" },
+  { flag: "no-input", place: "read" },
+  { flag: "debug", place: "read" },
+  { flag: "quiet", short: "q", place: "read" },
+  { flag: "no-color", place: "read" },
+  { flag: "base-url", place: "read" },
+  { flag: "profile", place: "read" },
 ];
 
+// v2: a flag counts as missing when the CLI refuses it as unknown, read from its message: v1 took
+// only exit 2 for "unknown", so a CLI whose usage errors exit 1 (gh) had every flag. Each flag is
+// tried where the rule applies it (--yes on a destructive command, --dry-run on a write, --limit and
+// --all on a list, the rest on a read), not all on the read; --json is no longer added to each run.
 export const nam4 = defineCriterion({
   id: "cli/NAM-4",
   area: "cli",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -326,26 +378,40 @@ export const nam4 = defineCriterion({
     const role = (list ?? ctx.role("get"))!;
     const binding = cliBindingFor(ctx.subject, role.opKey);
     if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${role.opKey}`);
-    const script = { steps: list?.pagesScript ? list.pagesScript(1, 2) : [{ match: role.match, respond: [role.ok()] }] };
     const server = await ctx.server();
+    const readScript = { steps: list?.pagesScript ? (pageSteps(list, 1, 2, server.url) ?? []) : [{ match: role.match, respond: [role.ok()] }] };
+    const placeOf = (place: FlagPlace): { argv: string[]; script: { steps: Step[] } } | undefined => {
+      if (place === "root") return { argv: [], script: { steps: [] } };
+      if (place === "read") return { argv: argvFor(binding, role.args), script: readScript };
+      if (place === "list") return list?.pagesScript && cliBindingFor(ctx.subject, list.opKey) ? { argv: argvFor(cliBindingFor(ctx.subject, list.opKey)!, list.args), script: readScript } : undefined;
+      const names = place === "delete" ? (["delete"] as const) : (["create", "update", "delete"] as const);
+      for (const name of names) {
+        const write = ctx.role(name);
+        const writeBinding = write ? cliBindingFor(ctx.subject, write.opKey) : undefined;
+        if (write && writeBinding) return { argv: argvFor(writeBinding, write.args), script: { steps: [{ match: write.match, respond: [write.ok()] }] } };
+      }
+      return undefined;
+    };
     const missing: string[] = [];
     const tried: string[] = [];
-    for (const { flag, short } of STANDARD_FLAGS) {
-      if ((flag === "limit" || flag === "all") && !list?.pagesScript) continue;
+    const skipped: string[] = [];
+    for (const { flag, short, place } of STANDARD_FLAGS) {
+      const at = placeOf(place);
+      if (!at) {
+        skipped.push(`--${flag}`);
+        continue;
+      }
       const values = flag === "limit" ? ["2"] : flag === "base-url" ? [server.url] : flag === "profile" ? ["default"] : [];
-      const forms = [`--${flag}`, ...(short ? [`-${short}`] : [])];
-      for (const form of forms) {
+      for (const form of [`--${flag}`, ...(short ? [`-${short}`] : [])]) {
         tried.push(form);
-        const argv = flag === "help" || flag === "version" ? [form] : [...argvFor(binding, role.args), form, ...values, ...(flag === "json" ? [] : ["--json"])];
-        const run = await runCli(ctx, argv, { script });
-        const unknownFlag = run.exit === 2 && /unknown (flag|option)|unrecognized/i.test(run.stderr);
-        if (unknownFlag || (["help", "version"].includes(flag) && run.exit !== 0)) missing.push(form);
+        const run = await runCli(ctx, [...at.argv, form, ...values], { script: at.script });
+        if (rejectsOption(run, form) || (place === "root" && run.exit !== 0)) missing.push(form);
       }
     }
-    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${tried.length - missing.length} of ${tried.length} standard flags accepted; missing: ${missing.join(", ") || "none"}` }];
+    const evidence: EvidenceRef[] = [{ kind: "text", summary: `${tried.length - missing.length} of ${tried.length} standard flags accepted where they apply; missing: ${missing.join(", ") || "none"}${skipped.length ? `; no command to try ${skipped.join(", ")} on` : ""}` }];
     if (missing.length > 4) return ctx.fail(`${missing.length} standard flags are missing: ${missing.join(", ")}`, evidence);
     if (missing.length) return ctx.partial(`missing standard flags: ${missing.join(", ")}`, evidence);
-    return ctx.pass(`all ${tried.length} standard flag forms are accepted`, evidence);
+    return ctx.pass(`all ${tried.length} standard flag forms are accepted where they apply`, evidence);
   },
   redFixtures: [
     {

@@ -7,7 +7,7 @@ import { defineCriterion, type ApplyContext, type RunContext } from "../../core/
 import { replaceInFile, writeFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { helpText, httpToolsList, isMetaTool, LEGACY, MODERN, operationSurface, routeFor, startHttp, withMcp, type McpTool } from "./support.js";
+import { helpText, httpToolsList, isMetaTool, LEGACY, MODERN, operationSurface, routeFor, searchOption, startHttp, withMcp, type McpTool } from "./support.js";
 
 export const noServer = (ctx: ApplyContext): true | { na: string } => (ctx.has("mcp") ? true : { na: "the subject ships no MCP server" });
 
@@ -189,7 +189,7 @@ function typed(tool: McpTool): boolean {
 export const s3 = defineCriterion({
   id: "mcp/S3",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -217,10 +217,10 @@ export const s3 = defineCriterion({
     if (granularDefault) {
       if (defaults.length <= DIRECT_MAX) return granularTyped ? ctx.pass(`${defaults.length} granular typed tools by default, within ${DIRECT_MAX}`, evidence) : ctx.partial("granular by default, but some operation tools are untyped", evidence);
       // Over 25 direct tools: fine for clients that defer schemas, only if a small surface is offered too.
-      const help = await helpText(ctx);
-      const small = /search|meta|code ?mode/i.test(help);
+      // v2: a documented option that switches to it, not any mention of the word "search" in --help.
+      const small = searchOption(await helpText(ctx));
       return small
-        ? ctx.pass(`${defaults.length} granular tools by default (over ${DIRECT_MAX}, for deferring clients); --help documents a smaller search surface`, evidence)
+        ? ctx.pass(`${defaults.length} granular tools by default (over ${DIRECT_MAX}, for deferring clients); ${small.join(" ")} gives a smaller surface`, evidence)
         : ctx.partial(`${defaults.length} granular tools by default, over ${DIRECT_MAX}, and no smaller surface is documented`, evidence);
     }
     if (defaults.length > DIRECT_MAX) return ctx.fail(`the default surface lists ${defaults.length} tools, over ${DIRECT_MAX}, and is not one tool per operation`, evidence);

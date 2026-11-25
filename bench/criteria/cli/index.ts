@@ -13,5 +13,6 @@ import { criteria as naming } from "./naming.js";
 import { criteria as output } from "./output.js";
 import { criteria as pagination } from "./pagination.js";
 import { criteria as retries } from "./retries.js";
+import { criteria as versioning } from "./versioning.js";
 
-export const criteria: Criterion[] = [...naming, ...input, ...help, ...output, ...errors, ...pagination, ...retries, ...auth, ...config, ...agent, ...docs];
+export const criteria: Criterion[] = [...naming, ...input, ...help, ...output, ...errors, ...pagination, ...retries, ...auth, ...config, ...agent, ...docs, ...versioning];

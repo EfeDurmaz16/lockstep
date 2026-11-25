@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectModel, run } from "../src/commands/inspect.js";
 import { graphDigest } from "../src/graph/hash.js";
 import { lowerApi } from "../src/graph/lower.js";
+import { defaultRuntime } from "../src/runtime/bootstrap.js";
 import { writeGraph } from "../src/graph/serialize.js";
 import { loadApi } from "../src/source/load.js";
 import { formatInspect } from "../src/adapter.js";
@@ -25,7 +26,7 @@ async function inspect(argv: string[]): Promise<string> {
     return true;
   });
   try {
-    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr });
+    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr, runtime: defaultRuntime() });
   } finally {
     write.mockRestore();
   }
