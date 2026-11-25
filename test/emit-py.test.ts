@@ -1,0 +1,209 @@
+/**
+ * The native Python pack (design-pr6 6.4 E.1 and E.2), called directly while the switch stays legacy: kits for
+ * Harbor, Resend and every runtime/vectors/specs fixture pass the full gates (compileall, import, pyright strict
+ * at the pinned 1.1.411, pytest of the emitted tests against the runtime's loopback server), bind is green on the
+ * pack's EmittedSymbols, the lines-per-operation budget holds, and no file passes the Python file limit.
+ */
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, describe, expect, test } from "vitest";
+import { bind } from "../src/client/bind.js";
+import { planClient } from "../src/client/plan.js";
+import { CodegenCollision } from "../src/codegen/scope.js";
+import { indexGraph } from "../src/graph/index.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
+import { descriptorConstName } from "../src/emit/descriptor.js";
+import { emitContextOf } from "../src/emit/registry.js";
+import { emitApiMd, emitPython, pythonPack, type PythonEmit } from "../src/emit/python/index.js";
+import { modelAttribute, stronglyConnected } from "../src/emit/python/models.js";
+import { lineCount } from "../src/emit/stats.js";
+import type { EmitContext } from "../src/emit/pack.js";
+import { inputsOf } from "../src/kit/inputs.js";
+import { runAsync } from "./helpers/run-async.js";
+import { apimdReader } from "../src/read/manifests/apimd.js";
+
+const ROOT = join(import.meta.dirname, "..");
+const SPECS = join(ROOT, "runtime/vectors/specs");
+/** The Resend spec the bench pins, when its cache is on this machine; the repo's corpus copy is always there. */
+const PINNED_RESEND = process.env.BENCH_CACHE ? join(process.env.BENCH_CACHE, "specs/e706637116ab3cf6b3ca99854c4cab4933a193c607b2b18b9d79c0cb16c68dd8.yaml") : undefined;
+const HAS_UV = spawnSync("uv", ["--version"], { encoding: "utf8" }).status === 0;
+const LINES_PER_OPERATION = 70;
+const PY_FILE_LIMIT = 5_000;
+
+const scratch = mkdtempSync(join(tmpdir(), "lockstep-emit-py-"));
+afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+
+function contextOf(spec: string): EmitContext {
+  const text = readFileSync(spec, "utf8");
+  const inputs = inputsOf({}, { cwd: ROOT, project: null, specOverride: spec, specText: text });
+  const graph = graphOfView(legacyApi(spec, { text }));
+  const model = planClient(graph, inputs.client, inputs.lock);
+  return emitContextOf(model, graph, indexGraph(graph), inputs, "python");
+}
+
+function writeKit(name: string, result: PythonEmit): string {
+  const dir = join(scratch, name);
+  for (const file of [...result.files, ...(result.packageFiles ?? [])]) {
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true });
+    writeFileSync(join(dir, file.path), file.text());
+  }
+  return dir;
+}
+
+async function runGates(dir: string, ctx: EmitContext): Promise<void> {
+  for (const gate of pythonPack.gates(dir, ctx.model.identity)) {
+    const run = await runAsync(gate.command, gate.args, { cwd: gate.cwd, timeoutMs: gate.timeoutMs });
+    if (run.status !== 0) throw new Error(`${gate.id} failed (${run.status}):\n${run.stdout.slice(-4000)}\n${run.stderr.slice(-4000)}`);
+  }
+}
+
+/** The model's unspellable Python type names per kit today (all header-parameter enums). Empty for the rest. */
+const UNSPELLABLE: Readonly<Record<string, readonly string[]>> = { "vectors-options": ["X-Vopts-VersionParamType"] };
+
+const KITS: readonly { name: string; spec: string }[] = [
+  { name: "harbor", spec: join(ROOT, "examples/harbor/openapi.yaml") },
+  { name: "resend", spec: join(ROOT, "test/fixtures/audit-corpus/resend.yaml") },
+  ...(PINNED_RESEND && existsSync(PINNED_RESEND) ? [{ name: "resend-pinned", spec: PINNED_RESEND }] : []),
+  ...readdirSync(SPECS).filter((file) => file.endsWith(".yaml") && file !== "request.yaml").sort()
+    .map((file) => ({ name: `vectors-${file.slice(0, -".yaml".length)}`, spec: join(SPECS, file) })),
+];
+
+describe("the native Python pack on real specs", () => {
+  for (const kit of KITS) {
+    test.skipIf(!HAS_UV)(`${kit.name}: bind, budget, file limit, then compileall, import, pyright strict and the emitted tests`, async () => {
+      const ctx = contextOf(kit.spec);
+      const result = emitPython(ctx);
+      bind(ctx.model, [result.emitted]);
+      // A planned name Python cannot spell is a model bug (header-parameter enums spelled from the wire name, change
+      // request to PR 3's planner). The pack writes such a use out instead of declaring it; only those may appear.
+      expect(result.unspellable.map((row) => row.name)).toEqual(UNSPELLABLE[kit.name] ?? []);
+      const stats = result.stats;
+      expect(stats.operations).toBe([...ctx.model.operations.values()].filter((contract) => contract.names.python).length);
+      expect(stats.resourceLines / stats.operations).toBeLessThanOrEqual(LINES_PER_OPERATION);
+      for (const file of [...result.files, ...(result.packageFiles ?? [])]) expect(lineCount(file.text()), file.path).toBeLessThanOrEqual(PY_FILE_LIMIT);
+      // Each reported binding is the kernel host's call shape: the planned Python path, no separate pager.
+      for (const symbol of result.emitted.operations) {
+        expect(symbol.binding?.kind).toBe("python");
+        expect(symbol.binding && "path" in symbol.binding ? symbol.binding.path : []).toEqual(symbol.path);
+      }
+      await runGates(writeKit(kit.name, result), ctx);
+    }, 600_000);
+  }
+
+  test("a resource the model names like a runtime client member is a CodegenCollision, never a rename", () => {
+    // request.yaml plans a top-level resource `constants`, which the runtime client owns (its KitConstants). Until
+    // PY_RUNTIME_CLIENT_MEMBERS lists the runtime's members (change request), the model plans it and the pack refuses.
+    const ctx = contextOf(join(SPECS, "request.yaml"));
+    let caught: unknown;
+    try {
+      emitPython(ctx);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeInstanceOf(CodegenCollision);
+    expect((caught as CodegenCollision).name).toBe("constants");
+  });
+});
+
+describe("the native Python kit layout", () => {
+  const ctx = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
+  const result = emitPython(ctx);
+  const files = new Map([...result.files, ...(result.packageFiles ?? [])].map((file) => [file.path, file] as const));
+
+  test("vendored runtime byte for byte, a generated constants module, a user-owned hooks file and the sdk.py re-export", () => {
+    for (const file of ctx.runtime.files.filter((one) => one.role !== "otel")) {
+      expect(files.get(`src/harbor/_runtime/${file.to}`)?.text(), file.from).toBe(file.text);
+    }
+    expect(files.get("src/harbor/_runtime/_constants.py")?.text()).toContain("CONSTANTS = kit_constants(CONSTANTS_DATA)");
+    expect(result.stamp.rewrites).toEqual([]);
+    expect(files.get("src/harbor/lib/hooks.py")?.ownership).toBe("user");
+    const sdk = files.get("sdk.py")!.text();
+    expect(sdk).toContain("from harbor import *");
+    expect(files.get("pyproject.toml")!.text()).toContain(`requires = ["hatchling==1.27.0"]`);
+  });
+
+  test("each method is one runtime call with its module-private descriptor, sync and async from one tree", () => {
+    const orders = files.get("src/harbor/resources/orders/__init__.py")!.text();
+    expect(orders).toContain("_OP_ORDERS_GET: OperationDescriptor = {");
+    expect(orders).toContain("    def get(self, id: str, **request_options: Unpack[RequestOptionsArgs]) -> OrderType:");
+    expect(orders).toContain("    async def get(");
+    expect(orders).toContain("return await self._client.call(");
+    // A list is lazy in both classes: a plain def that returns the runtime's paginator.
+    expect(orders).toContain(") -> SyncPaginator[OrderType]:");
+    expect(orders).toContain(") -> AsyncPaginator[OrderType]:");
+    expect(orders).toContain("    paginate = list");
+    // Renamed operations keep their old name and warn once.
+    expect(orders).toContain(`self._client.warn_renamed("orders.list_items", "orders.items.list")`);
+  });
+
+  test("importing the package imports no resource and no type module; a resource imports on first use", async () => {
+    const dir = writeKit("harbor-lazy", result);
+    const probe = [
+      "import sys",
+      "sys.path.insert(0, 'src')",
+      "import harbor",
+      "loaded = lambda: sorted(m for m in sys.modules if m.startswith(('harbor.types.', 'harbor.resources.')))",
+      "assert loaded() == [], loaded()",
+      "client = harbor.HarborClient(api_key='k')",
+      "client.orders",
+      "assert 'harbor.resources.orders' in sys.modules and 'harbor.resources.customers' not in sys.modules, loaded()",
+      "from harbor.types import OrderType",
+      "assert OrderType.__module__ == 'harbor.types.orders'",
+    ].join("\n");
+    const python = pythonPack.gates(dir, ctx.model.identity).find((gate) => gate.id === "py-import")!;
+    const run = await runAsync(python.command, [...python.args.slice(0, -2), "-c", probe], { cwd: dir, timeoutMs: 120_000 });
+    expect(run.status, run.stderr).toBe(0);
+  }, 120_000);
+
+  test("the api.md section is read back by the api.md manifest reader", async () => {
+    const text = emitApiMd(ctx, result.resources.methods);
+    const manifest = await apimdReader.read({ read: async () => text, link: () => "", list: async () => [] } as never, "api.md");
+    expect(manifest?.operations?.length).toBe(result.emitted.operations.length);
+    expect(manifest?.operations?.[0]).toMatchObject({ verb: "GET", path: "/v1/customers", operationId: "customers.list" });
+  });
+
+  test("example and binding", () => {
+    expect(pythonPack.example(ctx, "GET /v1/orders/{id}" as never)).toMatch(/^client\.orders\.get\(/);
+    expect(pythonPack.binding(ctx, "POST /v1/orders" as never)).toMatchObject({
+      kind: "python",
+      path: ["orders", "create"],
+      kwargs: { body: { mode: "fields", fields: [{ wire: "customer_id", name: "customer_id" }, { wire: "status", name: "status" }] } },
+    });
+  });
+});
+
+describe("Python emitter helpers", () => {
+  test("model attributes keep a usable wire name and spell the rest mechanically with an alias", () => {
+    expect(modelAttribute("customer_id")).toBe("customer_id");
+    expect(modelAttribute("type")).toBe("type_");
+    expect(modelAttribute("from")).toBe("from_");
+    expect(modelAttribute("json")).toBe("json_");
+    expect(modelAttribute("x-request-id")).toBe("x_request_id_");
+    expect(modelAttribute("+1")).toBe("plus_1_");
+    expect(modelAttribute("-1")).toBe("minus_1_");
+    expect(modelAttribute("_links")).toBe("links_");
+    expect(modelAttribute("model_name")).toBe("model_name_");
+  });
+
+  test("descriptor constant names", () => {
+    expect(descriptorConstName("orders.items.list")).toBe("_OP_ORDERS_ITEMS_LIST");
+    expect(descriptorConstName("terminalReaders.create")).toBe("_OP_TERMINAL_READERS_CREATE");
+  });
+
+  test("strongly connected modules share a component; others do not", () => {
+    const graph: Record<string, string[]> = { a: ["b"], b: ["a", "c"], c: [] };
+    const component = stronglyConnected(Object.keys(graph), (node) => graph[node] ?? []);
+    expect(component.get("a")).toBe(component.get("b"));
+    expect(component.get("c")).not.toBe(component.get("a"));
+  });
+
+  test("no file of the pack edits emitted text (decision 0.5)", () => {
+    const dir = join(ROOT, "src/emit/python");
+    for (const name of readdirSync(dir)) {
+      const text = readFileSync(join(dir, name), "utf8");
+      expect(text, name).not.toMatch(/\.replace(All)?\(|\.split\(|new RegExp\(/);
+    }
+  });
+});
