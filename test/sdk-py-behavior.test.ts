@@ -1,3 +1,10 @@
+/**
+ * Behavior of the generated Python client that no shared vector pins, run over real sockets (design-pr6 6.8).
+ * Rewritten for the native pack: the status-to-class mapping, Retry-After, the idempotency key, timeouts, the
+ * credential variable and path encoding moved to runtime/vectors (errors/, retry/, idempotency/, timeout/,
+ * auth/, request/); `last_response` is gone by design (no per-call state on the client), replaced by the request
+ * id on results and with_raw_response. The classification list is in the flip-py stage report.
+ */
 import { createServer } from "node:http";
 import { spawnPython } from "../src/python-floor.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -79,17 +86,25 @@ function listen(handler: (req: import("node:http").IncomingMessage, res: import(
 }
 
 describe("generated Python client behavior", () => {
-  it("ships sync as the default import and an async client that shares types (PY-02)", () => {
-    const py = generateSurfaces(ir).files["sdk.py"] ?? "";
-    expect(py).toContain(`class ${className}`);
-    expect(py).toContain(`class Async${className}`);
-    expect(py).toMatch(/async def /);
-    expect(py).toContain("Sync is the default import");
-    expect(py.indexOf(`class ${className}`)).toBeLessThan(py.indexOf(`class Async${className}`));
+  it("ships sync as the default import and an async client that shares types (PY-02)", async () => {
     expect(generateSurfaces(ir).files["pyproject.toml"]).toContain("httpx");
+    const result = await runPy(writeHarborPy(), `
+import inspect, typing
+sync = Client(base_url="http://127.0.0.1:1", api_key="t")
+aclient = sdk.Async${className}(base_url="http://127.0.0.1:1", api_key="t")
+sync_hints = typing.get_type_hints(type(sync.customers).get)
+async_hints = typing.get_type_hints(type(aclient.customers).get)
+print(json.dumps({
+    "sync_is_coroutine": inspect.iscoroutinefunction(sync.customers.get),
+    "async_is_coroutine": inspect.iscoroutinefunction(aclient.customers.get),
+    "same_return": sync_hints["return"] is async_hints["return"],
+}))
+`);
+    expect(result.stderr, result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toEqual({ sync_is_coroutine: false, async_is_coroutine: true, same_return: true });
   });
 
-  it("treats an explicit empty token as missing auth and fails before network (N01)", async () => {
+  it("treats an explicit empty key as missing and fails before the network, never reading LOCKSTEP_TOKEN (N01)", async () => {
     const dir = writeHarborPy();
     const seen: string[] = [];
     const token = "harbor_test_should_not_leak_xxxxxxxx";
@@ -102,17 +117,18 @@ describe("generated Python client behavior", () => {
       const result = await runPy(
         dir,
         `
-client = Client(${JSON.stringify(server.url)}, "")
+client = Client(base_url=${JSON.stringify(server.url)}, api_key="")
 try:
     client.customers.get("c1")
     raise SystemExit("expected missing auth")
-except sdk.AuthProviderError as error:
-    print(json.dumps({"type": error.type, "cause": error.__cause__ is not None}))
+except sdk.MissingCredentialError as error:
+    print(json.dumps({"names_env": "HARBOR_API_KEY" in str(error)}))
 `,
-        { LOCKSTEP_TOKEN: token },
+        { LOCKSTEP_TOKEN: token, HARBOR_API_KEY: "" },
       );
-      expect(result.stderr).not.toContain(token);
-      expect(JSON.parse(result.stdout)).toEqual({ type: "auth_provider_error", cause: false });
+      expect(result.stderr, result.stderr).toBe("");
+      expect(result.stdout).not.toContain(token);
+      expect(JSON.parse(result.stdout)).toEqual({ names_env: true });
       expect(seen).toEqual([]);
     } finally {
       await server.close();
@@ -134,7 +150,7 @@ except sdk.AuthProviderError as error:
       const result = await runPy(
         dir,
         `
-client = Client(${JSON.stringify(server.url)}, "SECRET")
+client = Client(base_url=${JSON.stringify(server.url)}, api_key="SECRET")
 client.token.get()
 `,
         {},
@@ -148,494 +164,55 @@ client.token.get()
     }
   });
 
-  it("throws NotFoundError on 404 against a real HTTP status", async () => {
+  it("hands back the raw response and the request id from a Harbor GET, sync and async (PY-07)", async () => {
     const dir = writeHarborPy();
-    const missing = await listen((_req, res) => {
-      res.writeHead(404, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "gone" }));
-    });
+    const server = await startReferenceServer(ir);
     try {
       const result = await runPy(dir, `
-client = Client(${JSON.stringify(missing.url)}, "t", max_retries=0)
-try:
-    client.customers.get("c1")
-    raise SystemExit("expected not found")
-except sdk.NotFoundError as err:
-    print(json.dumps({"ok": True, "status": err.status, "type": err.type}))
+import asyncio
+client = Client(base_url=${JSON.stringify(server.url)}, api_key=${JSON.stringify(server.token)})
+raw = client.customers.with_raw_response.get("customer_1")
+async def main():
+    aclient = sdk.Async${className}(base_url=${JSON.stringify(server.url)}, api_key=${JSON.stringify(server.token)})
+    araw = await aclient.customers.with_raw_response.get("customer_1")
+    return araw.status_code, araw.headers.get("content-type")
+astatus, atype = asyncio.run(main())
+print(json.dumps({"status": raw.status_code, "type": raw.headers.get("content-type"), "id": raw.parse().id, "astatus": astatus, "atype": atype}))
 `);
       expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout)).toEqual({ ok: true, status: 404, type: "not_found" });
-    } finally {
-      await missing.close();
-    }
-  });
-
-  it("throws AuthenticationError on 401 and RateLimitError on 429 (PY-02 errors)", async () => {
-    const dir = writeHarborPy();
-    const auth = await listen((_req, res) => {
-      res.writeHead(401, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "no" }));
-    });
-    let hits = 0;
-    const limited = await listen((_req, res) => {
-      hits += 1;
-      res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "slow" }));
-    });
-    try {
-      const denied = await runPy(dir, `
-client = Client(${JSON.stringify(auth.url)}, "t", max_retries=0)
-try:
-    client.customers.get("c1")
-    raise SystemExit("expected auth error")
-except sdk.AuthenticationError as err:
-    print(json.dumps({"ok": True, "status": err.status, "type": err.type}))
-`);
-      expect(denied.stderr, denied.stderr).toBe("");
-      expect(JSON.parse(denied.stdout)).toEqual({ ok: true, status: 401, type: "authentication_error" });
-      const rate = await runPy(dir, `
-client = Client(${JSON.stringify(limited.url)}, "t", max_retries=0)
-try:
-    client.customers.get("c1")
-    raise SystemExit("expected rate limit")
-except sdk.RateLimitError as err:
-    print(json.dumps({"ok": True, "status": err.status, "type": err.type, "retry_after": err.retry_after, "retry_after_ms": err.retry_after_ms}))
-`);
-      expect(rate.stderr, rate.stderr).toBe("");
-      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429, type: "rate_limit_error", retry_after: 0.02, retry_after_ms: 20 });
-      expect(hits).toBe(1);
-    } finally {
-      await auth.close();
-      await limited.close();
-    }
-  });
-
-  it("sleeps for Retry-After before the second GET (PY-04)", async () => {
-    const dir = writeHarborPy();
-    let hits = 0;
-    const server = await listen((_req, res) => {
-      hits += 1;
-      if (hits === 1) {
-        res.writeHead(429, { "retry-after-ms": "80", "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "slow" }));
-        return;
-      }
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A", created_at: "t", phone: null }));
-    });
-    try {
-      const result = await runPy(dir, `
-client = Client(${JSON.stringify(server.url)}, "t")
-started = time.time()
-row = client.customers.get("c1")
-print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.get("phone")}))
-`);
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { elapsed_ms: number; phone: null };
-      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
-      expect(body.phone).toBe(null);
-      expect(hits).toBe(2);
+      const body = JSON.parse(result.stdout) as { status: number; type: string; id: string; astatus: number; atype: string };
+      expect(body).toMatchObject({ status: 200, id: "customer_1", astatus: 200 });
+      expect(body.type).toMatch(/json/);
+      expect(body.atype).toMatch(/json/);
     } finally {
       await server.close();
     }
   });
 
-  it("carries the caller key across a retry and invents none without it", async () => {
-    const dir = writeHarborPy();
-    const keys: string[] = [];
-    const server = await listen((req, res) => {
-      keys.push(String(req.headers["idempotency-key"] ?? ""));
-      if (keys.length <= 2) {
-        res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "slow" }));
-        return;
-      }
-      res.writeHead(201, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: `c${keys.length}`, email: "a@b.c", name: "A", created_at: "t", phone: null }));
-    });
-    try {
-      const result = await runPy(dir, `
-client = Client(${JSON.stringify(server.url)}, "t")
-try:
-    client.customers.create(email="a@b.c", name="A")
-    raise SystemExit("keyless POST must not be replayed")
-except sdk.RateLimitError:
-    pass
-client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
-print(json.dumps({"ok": True}))
-`);
-      expect(result.stderr, result.stderr).toBe("");
-      expect(keys).toEqual(["", "evt-9", "evt-9"]);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("aborts a hung GET when timeout elapses", async () => {
+  it("stops a hung async GET when the caller cancels the task, before the client timeout", async () => {
     const dir = writeHarborPy();
     const server = await listen(() => undefined);
     try {
-      const result = await runPy(dir, `
-client = Client(${JSON.stringify(server.url)}, "t", timeout=0.08, max_retries=0)
-started = time.time()
-try:
-    client.customers.get("c1")
-    raise SystemExit("expected timeout")
-except sdk.TimeoutError as err:
-    print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "status": err.status}))
-`);
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { elapsed_ms: number; status: number };
-      expect(body.status).toBe(0);
-      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
-      expect(body.elapsed_ms).toBeLessThan(2000);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("exposes last_response after a Harbor GET (PY-07)", async () => {
-    const dir = writeHarborPy();
-    const server = await startReferenceServer(ir);
-    try {
-      const result = await runPy(dir, `
-client = Client(${JSON.stringify(server.url)}, ${JSON.stringify(server.token)})
-client.customers.get("customer_1")
-print(json.dumps(client.last_response))
-`);
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { status: number; headers: Record<string, string> };
-      expect(body.status).toBe(200);
-      expect(JSON.stringify(body.headers).toLowerCase()).toMatch(/json/);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("reads HARBOR_API_KEY when the constructor omits token (PY-08)", async () => {
-    const dir = writeHarborPy();
-    const server = await startReferenceServer(ir);
-    try {
-      const result = await runPy(
-        dir,
-        `
-client = Client(${JSON.stringify(server.url)})
-row = client.customers.get("customer_1")
-print(json.dumps({"id": row.get("id")}))
-`,
-        { HARBOR_API_KEY: server.token },
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout).id).toBe("customer_1");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("never reads the generator's LOCKSTEP_TOKEN, so another vendor's key stays home", async () => {
-    const dir = writeHarborPy();
-    const server = await startReferenceServer(ir);
-    try {
-      const result = await runPy(
-        dir,
-        `
-client = Client(${JSON.stringify(server.url)})
-try:
-    client.customers.get("customer_1")
-    raise SystemExit("expected missing auth")
-except sdk.AuthProviderError as error:
-    print(json.dumps({"message": str(error), "sent": client.last_request is not None and "authorization" in client.last_request["headers"]}))
-`,
-        { LOCKSTEP_TOKEN: server.token, HARBOR_API_KEY: "" },
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { message: string; sent: boolean };
-      expect(body.message).toContain("HARBOR_API_KEY");
-      expect(body.sent).toBe(false);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("encodes path params the same way TypeScript does", async () => {
-    const dir = writeHarborPy();
-    const server = await listen((_req, res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "ok" }));
-    });
-    try {
-      const result = await runPy(
-        dir,
-        `
-client = Client(${JSON.stringify(server.url)}, "t", max_retries=0)
-try:
-    client.customers.get("$pokemon_id")
-except Exception:
-    pass
-print(json.dumps(client.last_request["url"]))
-`,
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout)).toMatch(/\/customers\/%24pokemon_id/);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("throws the same named errors from the async client (PY-02 errors)", async () => {
-    const dir = writeHarborPy();
-    const auth = await listen((_req, res) => {
-      res.writeHead(401, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "no" }));
-    });
-    let hits = 0;
-    const limited = await listen((_req, res) => {
-      hits += 1;
-      res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
-      res.end(JSON.stringify({ error: "slow" }));
-    });
-    try {
-      const denied = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(auth.url)}, "t", max_retries=0)
-    try:
-        await client.customers.get("c1")
-        raise SystemExit("expected auth error")
-    except sdk.AuthenticationError as err:
-        print(json.dumps({"ok": True, "status": err.status}))
-asyncio.run(_main())
-`,
-      );
-      expect(denied.stderr, denied.stderr).toBe("");
-      expect(JSON.parse(denied.stdout)).toEqual({ ok: true, status: 401 });
-      const rate = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(limited.url)}, "t", max_retries=0)
-    try:
-        await client.customers.get("c1")
-        raise SystemExit("expected rate limit")
-    except sdk.RateLimitError as err:
-        print(json.dumps({"ok": True, "status": err.status}))
-asyncio.run(_main())
-`,
-      );
-      expect(rate.stderr, rate.stderr).toBe("");
-      expect(JSON.parse(rate.stdout)).toEqual({ ok: true, status: 429 });
-      expect(hits).toBe(1);
-    } finally {
-      await auth.close();
-      await limited.close();
-    }
-  });
-
-  it("sleeps for Retry-After on the async client before the second GET (PY-04)", async () => {
-    const dir = writeHarborPy();
-    let hits = 0;
-    const server = await listen((_req, res) => {
-      hits += 1;
-      if (hits === 1) {
-        res.writeHead(429, { "retry-after-ms": "80", "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "slow" }));
-        return;
-      }
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "c1", email: "a@b.c", name: "A", created_at: "t", phone: null }));
-    });
-    try {
-      const result = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t")
-    started = time.time()
-    row = await client.customers.get("c1")
-    print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "phone": row.get("phone")}))
-asyncio.run(_main())
-`,
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { elapsed_ms: number; phone: null };
-      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
-      expect(body.phone).toBe(null);
-      expect(hits).toBe(2);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("carries the caller key across an async retry and invents none without it", async () => {
-    const dir = writeHarborPy();
-    const keys: string[] = [];
-    const server = await listen((req, res) => {
-      keys.push(String(req.headers["idempotency-key"] ?? ""));
-      if (keys.length <= 2) {
-        res.writeHead(429, { "retry-after-ms": "20", "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "slow" }));
-        return;
-      }
-      res.writeHead(201, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: `c${keys.length}`, email: "a@b.c", name: "A", created_at: "t", phone: null }));
-    });
-    try {
-      const result = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t")
-    try:
-        await client.customers.create(email="a@b.c", name="A")
-        raise SystemExit("keyless POST must not be replayed")
-    except sdk.RateLimitError:
-        pass
-    await client.customers.create(email="b@c.d", name="B", idempotency_key="evt-9")
-    print(json.dumps({"ok": True}))
-asyncio.run(_main())
-`,
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      expect(keys).toEqual(["", "evt-9", "evt-9"]);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("aborts a hung async GET when timeout elapses and when the task is cancelled", async () => {
-    const dir = writeHarborPy();
-    const server = await listen(() => undefined);
-    try {
-      const timed = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=0.08, max_retries=0)
-    started = time.time()
-    try:
-        await client.customers.get("c1")
-        raise SystemExit("expected timeout")
-    except sdk.TimeoutError as err:
-        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "status": err.status}))
-asyncio.run(_main())
-`,
-      );
-      expect(timed.stderr, timed.stderr).toBe("");
-      const body = JSON.parse(timed.stdout) as { elapsed_ms: number; status: number };
-      expect(body.status).toBe(0);
-      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
-      expect(body.elapsed_ms).toBeLessThan(2000);
       const cancelled = await runPy(
         dir,
         `
 import asyncio
 AsyncClient = sdk.Async${className}
 async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t", timeout=5)
+    client = AsyncClient(base_url=${JSON.stringify(server.url)}, api_key="t", timeout=5)
     started = time.time()
     try:
         await asyncio.wait_for(client.customers.get("c1"), 0.08)
         raise SystemExit("expected cancel")
-    except sdk.RequestAbortedError as error:
-        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "cancelled": error.aborted, "type": error.type}))
+    except (asyncio.TimeoutError, sdk.RequestAbortedError) as error:
+        print(json.dumps({"elapsed_ms": int((time.time() - started) * 1000), "type": type(error).__name__}))
 asyncio.run(_main())
 `,
       );
       expect(cancelled.stderr, cancelled.stderr).toBe("");
-      const cancelBody = JSON.parse(cancelled.stdout) as { elapsed_ms: number; cancelled: boolean; type: string };
-      expect(cancelBody.cancelled).toBe(true);
-      expect(cancelBody.type).toBe("request_aborted");
-      expect(cancelBody.elapsed_ms).toBeGreaterThanOrEqual(80);
-      expect(cancelBody.elapsed_ms).toBeLessThan(2000);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("exposes last_response after an async Harbor GET (PY-07)", async () => {
-    const dir = writeHarborPy();
-    const server = await startReferenceServer(ir);
-    try {
-      const result = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, ${JSON.stringify(server.token)})
-    await client.customers.get("customer_1")
-    print(json.dumps(client.last_response))
-asyncio.run(_main())
-`,
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      const body = JSON.parse(result.stdout) as { status: number; headers: Record<string, string> };
-      expect(body.status).toBe(200);
-      expect(JSON.stringify(body.headers).toLowerCase()).toMatch(/json/);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("reads HARBOR_API_KEY on the async constructor (PY-08)", async () => {
-    const dir = writeHarborPy();
-    const server = await startReferenceServer(ir);
-    try {
-      const result = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)})
-    row = await client.customers.get("customer_1")
-    print(json.dumps({"id": row.get("id")}))
-asyncio.run(_main())
-`,
-        { HARBOR_API_KEY: server.token },
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout).id).toBe("customer_1");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("encodes async path params the same way TypeScript does", async () => {
-    const dir = writeHarborPy();
-    const server = await listen((_req, res) => {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify({ id: "ok" }));
-    });
-    try {
-      const result = await runPy(
-        dir,
-        `
-import asyncio
-AsyncClient = sdk.Async${className}
-async def _main():
-    client = AsyncClient(${JSON.stringify(server.url)}, "t", max_retries=0)
-    try:
-        await client.customers.get("$pokemon_id")
-    except Exception:
-        pass
-    print(json.dumps(client.last_request["url"]))
-asyncio.run(_main())
-`,
-      );
-      expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout)).toMatch(/\/customers\/%24pokemon_id/);
+      const body = JSON.parse(cancelled.stdout) as { elapsed_ms: number; type: string };
+      expect(body.elapsed_ms).toBeGreaterThanOrEqual(80);
+      expect(body.elapsed_ms).toBeLessThan(2000);
     } finally {
       await server.close();
     }

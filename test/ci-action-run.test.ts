@@ -81,7 +81,8 @@ describe("rendered workflows on a clean runner", () => {
     expect(step(result, "lockstep check").status).not.toBe("skipped");
     // The integrated Harbor kit has more files than main's 42; the count is not the point here.
     expect(result.summary).toMatch(/### Lockstep verify: \d+ of \d+ files drifted/);
-    expect(result.summary).toContain("| `sdk.py` | stale |");
+    // sdk.py re-exports the package (D4) and does not change with the spec; the package's type module does.
+    expect(result.summary).toMatch(/\| `src\/harbor\/types\/[a-z_]+\.py` \| stale \|/);
   }, 180_000);
 
   it("fails the job on a verify or check input that is not exactly true or false, instead of skipping the gate", async () => {
