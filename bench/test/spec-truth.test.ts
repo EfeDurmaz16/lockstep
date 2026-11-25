@@ -4,7 +4,7 @@
 // and replay the review's parser break (every PATCH read as PUT, every DELETE dropped) as a planted
 // build: the operation.set fact, W1 and a criterion that needs the delete role must all go red.
 // Real hosts on real sockets; run pnpm build first.
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ import { runCriterionOn } from "../core/runner.js";
 import { checkRequest, parseSpecModel, readSpecModel, specOperation } from "../core/spec.js";
 import { resolveSubject } from "../core/subject.js";
 import { operationSet } from "../facts/surfaces.js";
-import { plantCopy } from "../criteria/check-engine/support.js";
+import { plantCopy, type Plant } from "../criteria/check-engine/support.js";
 
 const root = repoRoot();
 const widget = readSpecModel(join(root, "examples/widget/openapi.yaml"))!;
@@ -66,17 +66,47 @@ describe("bench's own spec reader", () => {
   });
 });
 
+// The module that turns path items into operations moved when ApiGraph replaced src/parse.ts. Each
+// known site plants the same two breaks into the rows the operations are built from; a build with
+// none of them fails here, loudly, instead of replaying nothing.
+const PARSER_BREAK_SITES: ReadonlyArray<readonly Plant[]> = [
+  [
+    { file: "parse.js", find: "            method: item.method,\n            path: item.path,\n", replace: '            method: item.method === "patch" ? "put" : item.method,\n            path: item.path,\n', describe: "read every PATCH as PUT" },
+    { file: "parse.js", find: "            const op = item[method];\n            if (!isRecord(op))\n                continue;\n            const unsupportedSuccessRange", replace: '            const op = item[method];\n            if (!isRecord(op) || method === "delete")\n                continue;\n            const unsupportedSuccessRange', describe: "drop every DELETE" },
+  ],
+  [
+    { file: "graph/lower.js", find: "        path,\n        wirePath,\n        method,\n        owner,\n", replace: '        path,\n        wirePath,\n        method: method === "patch" ? "put" : method,\n        owner,\n', describe: "read every PATCH as PUT" },
+    { file: "graph/lower.js", find: "        const op = item[method];\n        if (!isRecord(op))\n            continue;\n        lowerOperation(", replace: '        const op = item[method];\n        if (!isRecord(op) || method === "delete")\n            continue;\n        lowerOperation(', describe: "drop every DELETE" },
+  ],
+];
+
+/** The one known site whose every plant point occurs exactly once in this build; throws when none or several do. */
+function parserBreakAt(distSrc: string): readonly Plant[] {
+  const once = (plant: Plant): boolean => {
+    const path = join(distSrc, plant.file);
+    return existsSync(path) && readFileSync(path, "utf8").split(plant.find).length === 2;
+  };
+  const sites = PARSER_BREAK_SITES.filter((site) => site.every(once));
+  if (sites.length !== 1) {
+    const tried = PARSER_BREAK_SITES.map((site) => site[0]!.file).join(", ");
+    throw new Error(`${sites.length} parser-break sites match the build in ${distSrc} (tried ${tried}); the module that turns path items into operations moved: add its site here`);
+  }
+  return sites[0]!;
+}
+
 describe("the review's parser break, replayed", () => {
   const scratch = mkdtempSync(join(tmpdir(), "bench-spec-truth-"));
   const env = { ...benchEnv({ cacheDir: join(scratch, "cache") }) };
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
   const built = existsSync(join(root, "dist", "src", "cli.js"));
 
+  it("finds the parser-break site in this build, and refuses a build that has none", () => {
+    if (built) expect(parserBreakAt(join(root, "dist", "src")).map((plant) => plant.describe)).toEqual(["read every PATCH as PUT", "drop every DELETE"]);
+    expect(() => parserBreakAt(join(scratch, "no-build"))).toThrow(/0 parser-break sites match .* add its site here/);
+  });
+
   it.skipIf(!built)("a build that reads PATCH as PUT and drops DELETE fails operation.set, W1 and cli/SAF-1", async () => {
-    const planted = plantCopy(join(root, "dist", "src", "cli.js"), scratch, [
-      { file: "parse.js", find: "            method: item.method,\n            path: item.path,\n", replace: '            method: item.method === "patch" ? "put" : item.method,\n            path: item.path,\n', describe: "read every PATCH as PUT" },
-      { file: "parse.js", find: "            const op = item[method];\n            if (!isRecord(op))\n                continue;\n            const unsupportedSuccessRange", replace: '            const op = item[method];\n            if (!isRecord(op) || method === "delete")\n                continue;\n            const unsupportedSuccessRange', describe: "drop every DELETE" },
-    ]);
+    const planted = plantCopy(join(root, "dist", "src", "cli.js"), scratch, parserBreakAt(join(root, "dist", "src")));
     expect(planted.ok).toBe(true);
     if (!planted.ok) return;
     const subject = await resolveSubject({ kind: "kit", specId: "widget", lockstepCli: planted.cli }, env);
