@@ -1,0 +1,16 @@
+{
+  "schema": "bench.blind-key/v1",
+  "commit": "a8cf1ffb0b526ea0fd4d11de35749ca55239c8f6",
+  "builtAt": "2026-11-22T22:14:12.739Z",
+  "bundles": [
+    {
+      "id": "cold-start-cs-10-192e930e",
+      "row": "cold-start/CS-10",
+      "dir": "bundles/cold-start-cs-10-192e930e",
+      "sha256": "26d05bd9c7c09fc117aa17dc0d6ade30ad2d1e9bc903a0bbce87b5a1921f89a2",
+      "a": "exemplar",
+      "subject": "kit harbor (synthetic test fixture)",
+      "exemplar": "exemplar harbor-node@0.0.0 (synthetic test fixture)"
+    }
+  ]
+}

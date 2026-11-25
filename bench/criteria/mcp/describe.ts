@@ -12,8 +12,9 @@ import type { EvidenceRef } from "../../core/types.js";
 import { camelWords } from "./naming.js";
 import { kitSpec } from "./regen.js";
 import { ref } from "./refs.js";
+import { packageInfo, repoScopeGap, repoTree, serverDocs } from "./scope.js";
 import { noServer } from "./shape.js";
-import { operationSurface, withMcp, type JsonSchema, type McpTool } from "./support.js";
+import { isMetaTool, operationSurface, withMcp, type JsonSchema, type McpTool } from "./support.js";
 
 export function singular(word: string): string {
   const lower = word.toLowerCase();
@@ -55,7 +56,8 @@ function lintDescription(tool: McpTool, opKey: string, apiNouns: Set<string>, sp
   const own = nouns.flat();
   if (own.length && !own.some((noun) => head.includes(noun) || head.includes(noun.slice(0, Math.max(4, noun.length - 1))))) problems.push(`no resource noun (${own.join(", ")}) in the first 120 chars`);
   const props = Object.keys(tool.inputSchema?.properties ?? {}).filter((name) => name.length > 2 && !["body", "fields", "cursor", "limit"].includes(name));
-  const prose = text.split(/Example:/)[0]!;
+  // Examples are not prose: a field named in an example call is not a field list (v2: <examples> blocks and fences too).
+  const prose = text.split(/Examples?:|<examples>|```/i)[0]!;
   const listed = props.filter((name) => new RegExp(`\\b${name.replace(/[^A-Za-z0-9_]/g, "")}\\b`).test(prose));
   if (listed.length >= 4) problems.push(`lists ${listed.length} input fields`);
   if (specDescription) {
@@ -80,7 +82,7 @@ function lintDescription(tool: McpTool, opKey: string, apiNouns: Set<string>, sp
 export const d1 = defineCriterion({
   id: "mcp/D1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -101,10 +103,15 @@ export const d1 = defineCriterion({
       const description = op?.description && op.description !== op.summary ? op.description : undefined;
       lints.push(lintDescription(tool, key, apiNouns, description));
     }
+    // v2: the rule is about every tool. The tools of the same list that no binding names (an exemplar
+    // binds a few of its many) get the checks that need no operation: present, 512 chars, no route noise, no field list.
+    const bound = new Set([...surface.byKey.values()].map((tool) => tool.name));
+    const others = surface.tools.filter((tool) => !bound.has(tool.name) && !isMetaTool(tool));
+    for (const tool of others) lints.push(lintDescription(tool, "", new Set(), undefined));
     const broken = lints.filter((lint) => lint.problems.length);
     const wrong = lints.filter((lint) => lint.meaning.length);
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `${lints.length} operation tools${surface.args.length ? ` (with ${surface.args.join(" ")})` : ""}: ${broken.length} fail the lint, ${wrong.length} name another object` },
+      { kind: "result", summary: `${surface.byKey.size} operation tools${surface.args.length ? ` (with ${surface.args.join(" ")})` : ""} and ${others.length} other listed tools: ${broken.length} fail the lint, ${wrong.length} name another object` },
       ...broken.slice(0, 5).map((lint) => ({ kind: "text" as const, summary: `${lint.tool}: ${lint.problems.join("; ")}` })),
       ...wrong.slice(0, 5).map((lint) => ({ kind: "text" as const, summary: `${lint.tool}: ${lint.meaning[0]}` })),
     ];
@@ -133,12 +140,19 @@ interface PropertyCount {
   undescribed: string[];
 }
 
+/** A property's description: its own, else the one on its non-null anyOf or oneOf branch (how zod writes an optional nullable field). */
+function descriptionOf(schema: JsonSchema): string {
+  if (typeof schema.description === "string" && schema.description.trim()) return schema.description.trim();
+  for (const branch of [...(schema.anyOf ?? []), ...(schema.oneOf ?? [])]) if (branch.type !== "null" && typeof branch.description === "string" && branch.description.trim()) return branch.description.trim();
+  return "";
+}
+
 function countProperties(schema: JsonSchema | undefined, path: string, out: PropertyCount, depth = 0): PropertyCount {
   if (!schema || depth > 8) return out;
   for (const [name, child] of Object.entries(schema.properties ?? {})) {
     const where = path ? `${path}.${name}` : name;
     out.total += 1;
-    const description = typeof child.description === "string" ? child.description.trim() : "";
+    const description = descriptionOf(child);
     if (description) {
       out.described += 1;
       if (description.length > 256) out.long.push(where);
@@ -173,7 +187,7 @@ function specDescribed(root: string): number | undefined {
 export const d2 = defineCriterion({
   id: "mcp/D2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -185,10 +199,13 @@ export const d2 = defineCriterion({
     const surface = await operationSurface(ctx);
     if (!surface || !surface.byKey.size) return ctx.unknown("no per-operation tools were reached to read their schemas");
     const count: PropertyCount = { total: 0, described: 0, long: [], repeats: [], undescribed: [] };
-    for (const tool of surface.byKey.values()) countProperties(tool.inputSchema, tool.name, count);
+    // v2: every operation tool of the list, bound or not (an exemplar binds a few of its many tools).
+    const bound = new Set([...surface.byKey.values()].map((tool) => tool.name));
+    const tools = [...surface.byKey.values(), ...surface.tools.filter((tool) => !bound.has(tool.name) && !isMetaTool(tool))];
+    for (const tool of tools) countProperties(tool.inputSchema, tool.name, count);
     const spec = specDescribed(ctx.subject.root);
     const evidence: EvidenceRef[] = [
-      { kind: "result", summary: `${count.described} of ${count.total} input properties described (nested included); the spec describes ${spec ?? "?"} parameters and top-level body fields` },
+      { kind: "result", summary: `${count.described} of ${count.total} input properties of ${tools.length} tools described (nested included); the spec describes ${spec ?? "?"} parameters and top-level body fields` },
       ...(count.undescribed.length ? [{ kind: "text" as const, summary: `undescribed: ${count.undescribed.slice(0, 8).join(", ")}` }] : []),
     ];
     if (count.total === 0) return ctx.unknown("the operation tools declare no input properties", evidence);
@@ -289,7 +306,7 @@ function decodeDeeplinkConfig(link: string): unknown {
 export const d4 = defineCriterion({
   id: "mcp/D4",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -298,23 +315,26 @@ export const d4 = defineCriterion({
   exemplarRefs: [ref.github("README.md", undefined, "install per client"), ref.vercel("README.md", undefined, "npx add-mcp")],
   applies: noServer,
   async run(ctx) {
-    const docs = installDocs(ctx.subject.root);
+    // v2: the docs of the package that ships the server (a published artifact unpacks under its own
+    // folder), a generic config block in any client's shape, and the server named by bin or package.
+    const docs = serverDocs(ctx);
     if (!docs.length) return ctx.fail("no README or MCP doc at the package root");
     const all = docs.map((doc) => doc.text).join("\n");
     const bin = ctx.subject.manifest?.packages.mcp?.bin;
+    const pkgName = packageInfo(ctx)?.name;
     const clients: Record<string, boolean> = {
       "Claude Code": /claude mcp add\b/.test(all),
       Codex: /codex mcp add\b/.test(all),
       "Cursor deeplink": /cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install|cursor\.com\/install-mcp/.test(all),
       "VS Code deeplink": /vscode:mcp\/install|vscode-insiders:mcp\/install|vscode\.dev\/redirect\/mcp\/install/.test(all),
       "connector (Claude or ChatGPT)": /claude\.ai\/(settings\/)?connectors|chatgpt\.com\/.*connector|custom connector/i.test(all),
-      "generic config block": /"mcpServers"\s*:/.test(all),
+      "generic config block": /"(mcpServers|servers|mcp_servers)"\s*:/.test(all) || /\{\s*"command"\s*:\s*"[^"]+"\s*,\s*"args"\s*:/.test(all) || /\{\s*"type"\s*:\s*"(http|streamable-http)"\s*,\s*"url"\s*:/.test(all),
     };
     const links = [...all.matchAll(/(cursor:\/\/[^\s)"'`]+|vscode(?:-insiders)?:mcp\/install\?[^\s)"'`]+|https:\/\/[^\s)"'`]*vscode\.dev\/redirect\/mcp\/install\?[^\s)"'`]+)/g)].map((match) => match[1]!);
     const badLinks = links.filter((link) => decodeDeeplinkConfig(link) === undefined);
-    const namesServer = bin ? all.includes(bin) : true;
-    const readmeLinks = docs.find((doc) => /^readme/i.test(doc.file));
-    const readmeMentions = readmeLinks ? /claude mcp add|mcpServers|MCP\.md/i.test(readmeLinks.text) || (bin ? readmeLinks.text.includes(bin) : false) : false;
+    const namesServer = bin || pkgName ? Boolean((bin && all.includes(bin)) || (pkgName && all.includes(pkgName))) : true;
+    const readmeLinks = docs.find((doc) => /(^|\/)readme/i.test(doc.file));
+    const readmeMentions = readmeLinks ? /claude mcp add|mcpServers|MCP\.md|"command"\s*:/i.test(readmeLinks.text) || Boolean(bin && readmeLinks.text.includes(bin)) || Boolean(pkgName && readmeLinks.text.includes(pkgName)) : false;
     const missing = Object.entries(clients).filter(([, present]) => !present).map(([name]) => name);
     const evidence: EvidenceRef[] = [
       { kind: "file", summary: `read ${docs.map((doc) => doc.file).join(", ")}; present: ${Object.entries(clients).filter(([, p]) => p).map(([n]) => n).join(", ") || "none"}` },
@@ -351,14 +371,24 @@ export function frontmatter(text: string): Record<string, unknown> | undefined {
   }
 }
 
+/**
+ * The agent-tool config dirs of a repository (.claude, .agents, .codex, .cursor, .github, ...): skills
+ * there are for the agents that work on the repository, not skills the producer ships to its users.
+ */
+const CONTRIBUTOR_DIR = /(^|\/)\.(agents?|claude|codex|cursor|windsurf|gemini|opencode|github|vscode|devcontainer)\//;
+
+/**
+ * SKILL.md files the subject ships. v3 of D5: skills under a repository's own agent-tool config dirs
+ * are left out (a source tree read next to the package would otherwise pass on its contributor skills).
+ */
 export function skillFiles(root: string): string[] {
-  return listFiles(root).filter((file) => /(^|\/)SKILL\.md$/.test(file) && !file.startsWith("dist/"));
+  return listFiles(root).filter((file) => /(^|\/)SKILL\.md$/.test(file) && !file.startsWith("dist/") && !CONTRIBUTOR_DIR.test(file));
 }
 
 export const d5 = defineCriterion({
   id: "mcp/D5",
   area: "mcp",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -368,17 +398,31 @@ export const d5 = defineCriterion({
   applies: noServer,
   async run(ctx) {
     const files = skillFiles(ctx.subject.root);
-    if (!files.length) return ctx.fail("the kit ships no SKILL.md");
+    const listedSkills = await withMcp(ctx, {}, async (session) => {
+      const reply = await session.request("skills/list", {});
+      return reply?.result && !reply.error ? (((reply.result.skills as Array<Record<string, unknown>> | undefined) ?? []) as Array<Record<string, unknown>>) : undefined;
+    }).catch(() => undefined);
+    const served = listedSkills !== undefined;
+    if (!files.length) {
+      // v2: skills ship from the producer's repository or a plugin as often as in the package (the
+      // exemplars' own skills dirs are repo paths). A published package that carries no SKILL.md, no
+      // skills/list and no source tree says nothing either way: unknown, like the other repo-scope rows.
+      if (listedSkills?.length) {
+        const named = listedSkills.filter((skill) => typeof skill.name === "string" && skill.name && typeof skill.description === "string" && skill.description).length;
+        const evidence: EvidenceRef[] = [{ kind: "result", summary: `skills/list: ${listedSkills.length} skills, ${named} with name and description; no SKILL.md in the package` }];
+        if (named === listedSkills.length) return ctx.pass(`${named} skills served over skills/list with name and description`, evidence);
+        return named ? ctx.partial(`${listedSkills.length - named} of ${listedSkills.length} served skills lack name or description`, evidence) : ctx.fail("no served skill has a name and description", evidence);
+      }
+      const gap = repoScopeGap(ctx, repoTree(ctx), "the skills it ships");
+      if (gap) return ctx.unknown(`the package carries no SKILL.md and the server serves no skills over skills/list; ${gap}`);
+      return ctx.fail("the kit ships no SKILL.md");
+    }
     const bad: string[] = [];
     for (const file of files) {
       const meta = frontmatter(readFileSync(join(ctx.subject.root, file), "utf8"));
       if (!meta || typeof meta.name !== "string" || !meta.name || typeof meta.description !== "string" || !meta.description) bad.push(file);
     }
-    const served = await withMcp(ctx, {}, async (session) => {
-      const reply = await session.request("skills/list", {});
-      return Boolean(reply?.result && !reply.error);
-    }).catch(() => false);
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length - bad.length} of ${files.length} SKILL.md files have name and description frontmatter; skills/list ${served ? "served" : "not served (optional)"}` }];
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length - bad.length} of ${files.length} SKILL.md files have name and description frontmatter (${files.slice(0, 3).join(", ")}); skills/list ${served ? "served" : "not served (optional)"}` }];
     if (bad.length === files.length) return ctx.fail(`no SKILL.md has valid frontmatter (${bad.slice(0, 3).join(", ")})`, evidence);
     if (bad.length) return ctx.partial(`${bad.length} of ${files.length} skills lack name or description frontmatter`, evidence);
     return ctx.pass(`${files.length} skills with name and description frontmatter${served ? ", also served over skills/list" : ""}`, evidence);

@@ -1,0 +1,459 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/buyer/zendesk-api-client-php",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand labels: the SDK source read at the pinned sha (codeload tarball, never installed, built or run) against the truth named in sdk.truth. Operations drawn with stratifiedSample (src/stats/sample.ts), stratum = first static path segment after a leading api segment and version segments, total 40, seed below; method and population in handwritten/buyer/selection.json. No reader output was used to make a label.",
+  "provenance": "observed-live",
+  "labeledBy": "PR 4 stage c0-labels-handwritten-b labeling agent, reading the SDK source by hand; skeptic pass: 10 of 40 cases re-derived blind (seed skeptic-2026-11-18:zendesk-api-client-php), see each case's skeptic field",
+  "labeledAt": "2026-11-18",
+  "sdk": {
+    "id": "zendesk-api-client-php",
+    "org": "zendesk",
+    "repo": "zendesk/zendesk_api_client_php",
+    "sha": "707e238eb5e1fdf32195f5df050c022c57e563b9",
+    "language": "php",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "https://developer.zendesk.com/zendesk/oas.yaml (fetched 2026-11-18, sha256 47fc20e54aac923a514036e0a15677377e37960dad8b1c35633fc83399596bd9)"
+    }
+  },
+  "seed": "handwritten-buyer-2026-11-18/zendesk-api-client-php",
+  "cases": [
+    {
+      "id": "zendesk-api-client-php/01",
+      "operationKey": "PUT /api/v2/automations/{automation_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Automations.php",
+        "line": 15
+      },
+      "note": "Automations->update(): Update trait builds automations/{id}.json and sends PUT (src/Zendesk/API/Traits/Resource/Update.php:32 to 36). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/02",
+      "operationKey": "GET /api/v2/brands",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Brands.php",
+        "line": 17
+      },
+      "note": "Brands->findAll(): FindAll trait builds brands.json and sends GET (src/Zendesk/API/Traits/Resource/FindAll.php:31 to 35). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Brands.php",
+        "line": 17,
+        "note": "use Defaults gives findAll (GET brands.json).",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/03",
+      "operationKey": "GET /api/v2/channels/whatsapp_templates",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers WhatsApp templates; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/04",
+      "operationKey": "GET /api/v2/custom_objects",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers custom objects; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/05",
+      "operationKey": "GET /api/v2/custom_objects/{custom_object_key}/triggers",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers custom objects or their triggers; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/06",
+      "operationKey": "PATCH /api/v2/custom_objects/{custom_object_key}",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers custom objects, and no SDK method sends PATCH; the route is reachable only through the generic HttpClient methods (src/Zendesk/API/HttpClient.php), which have no patch helper either."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/07",
+      "operationKey": "GET /api/v2/custom_statuses/show_many",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers custom ticket statuses; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "No custom_statuses resource in src/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/08",
+      "operationKey": "GET /api/v2/dynamic_content/items/{dynamic_content_item_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/DynamicContentItems.php",
+        "line": 32
+      },
+      "note": "dynamicContent()->items()->find($id): Find trait builds dynamic_content/items/{id}.json and sends GET (src/Zendesk/API/Traits/Resource/Find.php:38 to 41). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/DynamicContentItems.php",
+        "line": 32,
+        "note": "resourceName dynamic_content/items; use Defaults (line 18) gives find.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/09",
+      "operationKey": "PUT /api/v2/end_users/{user_id}/identities/{user_identity_id}/request_verification",
+      "expect": {
+        "sends": false,
+        "ruling": "No code sends the end_users path: UserIdentities->requestVerification() sends PUT users/{userId}/identities/{id}/request_verification.json (src/Zendesk/API/Resources/Core/UserIdentities.php:36), the agent path, which the truth lists as a separate operation."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/10",
+      "operationKey": "POST /api/v2/group_memberships/create_many",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/GroupMemberships.php",
+        "line": 29
+      },
+      "note": "groupMemberships()->createMany(): getRoute has no createMany route, so the CreateMany trait builds group_memberships/create_many.json and sends POST (src/Zendesk/API/Traits/Resource/CreateMany.php:33 to 37). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/11",
+      "operationKey": "GET /api/v2/group_slas/policies",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers group SLA policies (SlaPolicies covers slas/policies only); the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "No group_slas resource; SlaPolicies is slas/policies.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/12",
+      "operationKey": "GET /api/v2/groups/{group_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Groups.php",
+        "line": 18
+      },
+      "note": "groups()->find($id): Groups::getRoute defers to the parent for find, so the Find trait builds groups/{id}.json and sends GET (Traits/Resource/Find.php:38 to 41). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/13",
+      "operationKey": "GET /api/v2/incremental/{incremental_resource}/sample",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends the sample route: Incremental has only tickets, ticket_events, organizations and users export routes (src/Zendesk/API/Resources/Core/Incremental.php:19 to 22)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "Incremental.php routes tickets, ticket_events, organizations and users only; no sample route.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/14",
+      "operationKey": "POST /api/v2/it_asset_management/assets",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers IT asset management; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/15",
+      "operationKey": "PATCH /api/v2/it_asset_management/statuses/{status_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers IT asset management, and the SDK has no PATCH helper."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/16",
+      "operationKey": "GET /api/v2/locales/current",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Locales.php",
+        "line": 25
+      },
+      "note": "locales()->findCurrent(): findAll with route findCurrent, sent by the FindAll trait as GET. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/17",
+      "operationKey": "GET /api/v2/macros/groups",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: Macros has only active, apply and applyToTicket routes besides the defaults (src/Zendesk/API/Resources/Core/Macros.php:23 to 27); the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/18",
+      "operationKey": "POST /oauth/tokens",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Utilities/OAuth.php",
+        "line": 28
+      },
+      "note": "OAuth::getAccessToken builds https://{subdomain}.{domain}/oauth/tokens and sends it as a POST Request (line 41) through the Guzzle client.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": true,
+        "file": "src/Zendesk/API/Utilities/OAuth.php",
+        "line": 28,
+        "note": "new Request('POST', $authUrl) on line 41.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/19",
+      "operationKey": "GET /api/v2/organizations/{organization_id}/users/count",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends a user count: Users and Organizations have no count route; users()->findAll() chained on an organization sends organizations/{id}/users.json, not /count."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "No users/count route under organizations.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/20",
+      "operationKey": "GET /api/v2/organizations/show_many",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Organizations.php",
+        "line": 29
+      },
+      "note": "organizations()->findMany(): Organizations::getRoute defers to the parent for findMany, so the FindMany trait builds organizations/show_many.json and sends GET (Traits/Resource/FindMany.php:32 to 42). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/21",
+      "operationKey": "GET /api/v2/queues/definitions",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers omnichannel routing queues; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "No queues resource in src/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/22",
+      "operationKey": "GET /api/v2/requests",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Requests.php",
+        "line": 18
+      },
+      "note": "requests()->findAll() with no chained user or organization: the FindAll trait builds requests.json and sends GET. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/23",
+      "operationKey": "GET /api/v2/routing/agents/{user_id}/instance_values",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers skills-based routing; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/24",
+      "operationKey": "DELETE /api/v2/slas/policies/{sla_policy_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/SlaPolicies.php",
+        "line": 21
+      },
+      "note": "slaPolicies()->delete($id): the Delete trait builds slas/policies/{id}.json and sends DELETE (Traits/Resource/Delete.php:38 to 42). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/25",
+      "operationKey": "DELETE /api/v2/suspended_tickets/{id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/SuspendedTickets.php",
+        "line": 21
+      },
+      "note": "suspendedTickets()->delete($id): the Delete trait builds suspended_tickets/{id}.json and sends DELETE (Traits/Resource/Delete.php:38 to 42). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/26",
+      "operationKey": "GET /api/v2/task_lists/{task_list_id}/task_items/{task_item_id}",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers task lists; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/27",
+      "operationKey": "DELETE /api/v2/ticket_fields/{ticket_field_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/TicketFields.php",
+        "line": 18
+      },
+      "note": "ticketFields()->delete($id): the Delete trait builds ticket_fields/{id}.json and sends DELETE. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/28",
+      "operationKey": "PUT /api/v2/ticket_forms/{ticket_form_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/TicketForms.php",
+        "line": 21
+      },
+      "note": "ticketForms()->update($id, ...): the Update trait builds ticket_forms/{id}.json and sends PUT. TicketForms is reached through tickets()->forms(). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/29",
+      "operationKey": "GET /api/v2/tickets",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Tickets.php",
+        "line": 29
+      },
+      "note": "tickets()->findAll(): no findAll route is declared, so the FindAll trait builds tickets.json and sends GET. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/30",
+      "operationKey": "POST /api/v2/tickets/{ticket_id}/task_items/{task_item_id}/subticket",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers task items or subtickets; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/31",
+      "operationKey": "GET /api/v2/tickets/{ticket_id}/incidents",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Tickets.php",
+        "line": 101
+      },
+      "note": "tickets()->incidents(): sendGetRequest (line 73) sends GET through Http::send. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Tickets.php",
+        "line": 101,
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/32",
+      "operationKey": "DELETE /api/v2/triggers/destroy_many",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: Triggers uses only the Defaults trait plus findActive (src/Zendesk/API/Resources/Core/Triggers.php:13 to 33), no DeleteMany; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:zendesk-api-client-php",
+        "sends": false,
+        "note": "Triggers.php uses Defaults only, not DeleteMany; no destroy_many for triggers.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/33",
+      "operationKey": "GET /api/v2/user_fields/show_many",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: UserFields uses only the Defaults trait plus reorder (src/Zendesk/API/Resources/Core/UserFields.php:14 to 37), no FindMany; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/34",
+      "operationKey": "POST /api/v2/users/{user_id}/organization_memberships",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/OrganizationMemberships.php",
+        "line": 74
+      },
+      "note": "users($id)->organizationMemberships()->create(): getRoute returns users/{id}/organization_memberships.json for a create chained on a user; the Create trait sends POST. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/35",
+      "operationKey": "GET /api/v2/users/{user_id}",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Users.php",
+        "line": 34
+      },
+      "note": "users()->find($id): the Find trait builds users/{id}.json and sends GET. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/36",
+      "operationKey": "GET /api/v2/users/{user_id}/password/requirements",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: Users has setPassword and changePassword on users/{id}/password.json (src/Zendesk/API/Resources/Core/Users.php:68 to 69) but no password requirements route."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/37",
+      "operationKey": "GET /api/v2/users/me/session/renew",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: Sessions has current, delete, deleteUserSessions, find and logout routes (src/Zendesk/API/Resources/Core/Sessions.php:31 to 35), no renew."
+      }
+    },
+    {
+      "id": "zendesk-api-client-php/38",
+      "operationKey": "GET /api/v2/users/me/oauth/clients",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/OAuthClients.php",
+        "line": 30
+      },
+      "note": "oauthClients()->findAllMine(): findAll with route findAllMine, sent as GET by the FindAll trait. The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/39",
+      "operationKey": "POST /api/v2/views/preview",
+      "expect": {
+        "sends": true,
+        "file": "src/Zendesk/API/Resources/Core/Views.php",
+        "line": 30
+      },
+      "note": "views()->preview(): $this->client->post (line 173). The SDK sends the path with a .json suffix (Zendesk accepts both forms); base path api/v2/ from ResourceAbstract."
+    },
+    {
+      "id": "zendesk-api-client-php/40",
+      "operationKey": "PUT /api/v2/workspaces/reorder",
+      "expect": {
+        "sends": false,
+        "ruling": "No resource class covers contextual workspaces; the route is reachable only through the generic HttpClient get, post, put or delete($endpoint) methods (src/Zendesk/API/HttpClient.php:480 to 555)."
+      }
+    }
+  ]
+}

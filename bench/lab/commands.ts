@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { arg, argsAll, positionals, rejectUnknownFlags } from "../../src/commands/flags.js";
 import { fetchRemoteDocsFor, loadOpenApi, loadProjectApi, mcpServerOf, prefetchSpecs, projectOf, specFrom, userFile } from "../../src/commands/shared.js";
 import { canonicalJson } from "../../src/corpus-registry.js";
-import { polarToken } from "../../src/env.js";
+import { polarToken } from "./polar-token.js";
 import { parseOpenApi } from "./compat.js";
 import { LAB_HELP } from "./help.js";
 

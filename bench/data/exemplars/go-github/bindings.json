@@ -19,7 +19,7 @@
       "key": "GET /orgs/{org}/repos",
       "operationId": "repos/list-for-org",
       "kind": "list",
-      "pageable": false,
+      "pageable": true,
       "streaming": false,
       "safe": true,
       "go": {
@@ -31,7 +31,12 @@
             "wire": "org",
             "scalar": "string"
           }
-        ]
+        ],
+        "pager": "ListByOrgIter",
+        "params": {
+          "type": "RepositoryListByOrgOptions",
+          "byValue": false
+        }
       }
     },
     {
@@ -76,6 +81,36 @@
         ],
         "body": {
           "type": "Repository"
+        }
+      }
+    },
+    {
+      "key": "PATCH /repos/{owner}/{repo}/issues/{issue_number}",
+      "operationId": "issues/update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "go": {
+        "kind": "go",
+        "service": "Issues",
+        "method": "Edit",
+        "pathArgs": [
+          {
+            "wire": "owner",
+            "scalar": "string"
+          },
+          {
+            "wire": "repo",
+            "scalar": "string"
+          },
+          {
+            "wire": "issue_number",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "IssueRequest"
         }
       }
     },

@@ -1,0 +1,22 @@
+{
+  "schema": "bench.exemplar-host/v1",
+  "target": "cli",
+  "client": {
+    "options": {
+      "baseUrlEnv": "HTTP_PROXY",
+      "credentialEnv": "GH_TOKEN",
+      "env": {
+        "GH_HOST": "github.localhost",
+        "GH_REPO": "bench-owner/bench-repo",
+        "HTTPS_PROXY": "http://127.0.0.1:9",
+        "ALL_PROXY": "http://127.0.0.1:9",
+        "NO_PROXY": "127.0.0.1,::1"
+      },
+      "authStore": "os-keychain"
+    }
+  },
+  "credentials": {
+    "apiKey": "bench-canary-0"
+  },
+  "note": "gh talks to http://api.github.localhost/ when GH_HOST is github.localhost (its own local-development host). Go's net/http sends that through HTTP_PROXY, so the recording server URL goes in HTTP_PROXY and every request reaches it in absolute form; any https request (github.com, update checks) goes to a dead proxy. NO_PROXY must not name localhost: Go treats it as a suffix and would bypass the proxy for api.github.localhost. GH_REPO gives the owner and repo path parameters, the way a user's checkout or -R does. GH_TOKEN is the credential. authStore os-keychain: gh auth login stores its token in the macOS keychain through /usr/bin/security (go-keyring). The keychain lookup follows HOME, so under a scratch HOME there is no default keychain and gh falls back to a plain file, which is not what a user gets; a faithful run needs a scratch keychain, which bench does not create, so the cli criteria do not run auth login on it."
+}

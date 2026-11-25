@@ -36,7 +36,9 @@ write criteria: what a criterion is, the helper API, how to run one area, and th
    the query values the caller passed), and a role the spec has but the subject lost is still handed
    out, with the spec's operation key. A mismatch, or a spec operation the subject does not serve,
    fails the criterion whatever it concluded. Adapter and probe bindings (`probe:call`) are bench's own
-   and are not checked. `ctx.spec()` gives the model; it is undefined for exemplars and fixtures.
+   and are not checked. `ctx.spec()` gives the model; it is undefined for fixtures and for an exemplar
+   whose lock pins no spec. Read what the API declares (schemes, webhooks, deprecations, enum and
+   nullable fields, paging parameters) from `ctx.spec()`, never from the subject's `ir.json`.
 
 ## Ids
 
@@ -203,7 +205,41 @@ The package scripts `pnpm bench:stage`, `pnpm bench:merge`, `pnpm bench:selftest
 `pnpm bench:grade --area <a>` build `dist/bench` first and then run the same commands.
 
 Exemplars. An exemplar subject comes from `bench/data/exemplars/exemplars.lock.json` (pinned
-registry version and integrity). Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
+registry version and integrity). `composite: true` also fetches the source repo at `source.sha` into
+the subject root next to the unpacked artifact (npm: `package/`), so a repo row reads the real repo; a
+package-only exemplar says unknown for repo rows (repo scope). `spec: "<gate id>"` pins the API's own
+spec, so `ctx.spec()` and every role's `spec` are defined on that exemplar too (the wire spec check of
+rule 10 stays a kit rule). `alsoAreas` runs the same subject as the gold exemplar of another area.
+A public repo at a pinned commit for a tool (fleet sources) comes from `core/sources.ts`
+(`pinnedSource`, fetched once into `<cache>/sources`): never pass `github:org/repo#<sha>`, which
+fleet's clone refuses. Its bindings are `bench/data/exemplars/<id>/bindings.json` in the
 surface manifest v2 shape and its roles are `roles.json` (`schema: "bench.roles/v1"`). A criterion
-that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or settle it in
-the ledger.
+that fails on a gold exemplar is wrong until shown otherwise: fix it (version bump) or rule it in
+writing. A settlement in `data/calibration/settlements.json` stores the bench note it rules on
+(`note`): it settles the verdict only while the note still says the same (numbers aside), so a ruling
+written for an earlier note shows as stale in `bench exemplars` and must be ruled again. An `open`
+ruling never settles.
+
+The exemplar control (founder decision, 2026-11-23). No exemplar has to score A: the rubric asks more
+than the best public SDKs deliver and stays that strict. `bench exemplars` passes for an exemplar when
+both hold, and exits 1 otherwise:
+
+- every row below pass (fail, partial, unknown) has a current ruling: 0 with no ruling, 0 stale, 0 open;
+- rows ruled `instrument-gap` are at most 10 percent of the exemplar's applicable rows
+  (`INSTRUMENT_GAP_CEILING` in `bench/calibrate/control.ts`).
+
+What this means when you write or change a criterion:
+
+- Never tune a criterion until an exemplar passes. Change it only when it is wrong about the rule (it
+  assumed a layout, a name or a Lockstep-only feature): version bump and a `criterion-change` entry.
+- If the exemplar really breaks the rule, the row stays failed. Rule it `exemplar-fails` and put the
+  evidence in `why`: the file and line in the exemplar.
+- `instrument-gap` means bench cannot read that SDK on this row (no host, no binding, a call that
+  cannot be run here). It is debt, capped at 10 percent per exemplar: close the gap in the driver or
+  the bindings instead of ruling one more row a gap. A row that cannot be run stays unknown.
+- A ruling is written against the verdict's note (`note` in the settlement). Change the note and the
+  ruling is stale until it is ruled again.
+- The exemplar's score is the area's reference line ("best public SDK scores X on this rubric"),
+  stored by `bench exemplars --write` in `bench/data/exemplars/reference.json` and printed by
+  `bench grade`. Rerun it after a criterion or a ruling changes; `reference.json` is a measuring file,
+  so its change needs a `stick-change` entry.

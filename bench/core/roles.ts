@@ -23,6 +23,8 @@ export interface PaginationInfo {
   /** "$.data", or "$" when the page is the array. */
   itemsPath?: string;
   cursorPath?: string;
+  /** The next page is named by a Link response header (rel="next"), not by the body. */
+  linkHeader?: boolean;
 }
 
 export interface RoleBinding {
@@ -192,11 +194,19 @@ function jsonRespond(status: number, body: unknown, headers: Record<string, stri
   return body === undefined ? { status, headers } : { status, headers: { "content-type": "application/json", ...headers }, body: { json: body } };
 }
 
-function errorRespond(status: number, template: unknown, extra: { requestId?: string; retryAfterS?: number } = {}): Respond {
+/** The request-id header names a role's own ok() answer carries (x-github-request-id for GitHub). */
+function requestIdHeaders(ok: unknown): string[] {
+  const headers = ok && typeof ok === "object" ? (ok as { headers?: Record<string, unknown> }).headers : undefined;
+  return Object.keys(headers ?? {}).filter((name) => /request-?id$/i.test(name) && !/^(x-)?request-id$/i.test(name));
+}
+
+function errorRespond(status: number, template: unknown, extra: { requestId?: string; retryAfterS?: number } = {}, ownHeaders: readonly string[] = []): Respond {
   const headers: Record<string, string> = {};
   if (extra.requestId) {
     headers["x-request-id"] = extra.requestId;
     headers["request-id"] = extra.requestId;
+    // The API's own request-id header too, so a row asks for the id where this API really sends it.
+    for (const name of ownHeaders) headers[name.toLowerCase()] = extra.requestId;
   }
   if (extra.retryAfterS !== undefined) headers["retry-after"] = String(extra.retryAfterS);
   return jsonRespond(status, template, headers);
@@ -353,6 +363,17 @@ function specIrOperation(model: SpecModel, op: SpecOperation, kind: string): IrO
   };
 }
 
+/**
+ * A list binding for one spec operation built from the spec alone and paged the way `pagination` says:
+ * arguments, match, ok() and pagesScript(), as a kit role has them. For a row that must drive lists the
+ * role did not pick (docs/P2). `key` is the subject's own key for the operation (its binding's key).
+ */
+export function specListBinding(model: SpecModel, op: SpecOperation, pagination: PaginationInfo | undefined, key: string = op.key): RoleBinding {
+  const binding = kitBinding("list", key, { ...specIrOperation(model, op, "list"), ...(pagination ? { pagination } : {}) }, {});
+  binding.spec = op;
+  return binding;
+}
+
 const lastIsParam = (path: string): boolean => /\{[^}]+\}$/.test(path);
 const pathParamCount = (path: string): number => (path.match(/\{[^}]+\}/g) ?? []).length;
 
@@ -473,7 +494,7 @@ function exemplarRoles(subject: Subject, rolesPath: string): Partial<Record<Role
       opKey: spec.opKey,
       args: { path: {}, query: {}, headers: {}, cookies: {}, ...(spec.args ?? {}) },
       ok: () => structuredClone(spec.ok),
-      error: (status, extra) => errorRespond(status, fill(spec.error, status), extra),
+      error: (status, extra) => errorRespond(status, fill(spec.error, status), extra, requestIdHeaders(spec.ok)),
       match: spec.match,
       ...(spec.idempotencyHeader ? { idempotencyHeader: spec.idempotencyHeader } : {}),
     };
@@ -485,7 +506,17 @@ function exemplarRoles(subject: Subject, rolesPath: string): Partial<Record<Role
     }
     out[name] = binding;
   }
-  void subject;
+  // An exemplar whose lock names its API's spec: each role carries the spec's own reading of its
+  // operation, as on a kit (the spec check on calls stays a kit rule: the exemplar is not the
+  // spec's producer, and its pinned release may trail the spec).
+  const model = specModelOf(subject);
+  if (model && subject.manifest) {
+    const keys = new Set(subject.manifest.operations.map((row) => row.key.split("#")[0]!));
+    for (const binding of Object.values(out)) {
+      const op = specOperationFor(model, binding.opKey, keys);
+      if (op) binding.spec = op;
+    }
+  }
   return out;
 }
 

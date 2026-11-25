@@ -11,6 +11,7 @@ import { runFact } from "./fact.js";
 import type { PerfResultLike, StickHashes, ToolScoreLike } from "./ledger.js";
 import { benchPath, dataPath, sha256, treeHash } from "./paths.js";
 import { loadPolicy } from "./policy.js";
+import { referencesFor, type AreaReference } from "./reference.js";
 import { allCriteria, criteriaFor } from "./registry.js";
 import { loadRubric } from "./rubric.js";
 import { scoreArea, type AreaScore } from "./scorecard.js";
@@ -69,6 +70,8 @@ export interface RunResult {
   unresolved: Array<{ spec: string; reason: string }>;
   /** New entries in the system temp dir after the run (AR-13 reads this). */
   tmpLeftovers: string[];
+  /** Per surface area in the run: what the best public SDK scores on the same rubric (core/reference.ts). */
+  references: AreaReference[];
 }
 
 /** The measuring code that is not a criterion (its hash is the run's `instrument`). */
@@ -331,6 +334,7 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
   const wallMs = Math.round(performance.now() - started);
   const subjects = [...new Map([...[...areaSubjects.values()].flat(), ...factSubjects].map((subject) => [subject.id, subject])).values()];
   const tmpAfter = tmpEntries();
+  const hashes = stickHashes(env.repoRoot);
   const result: RunResult = {
     commit: env.commit,
     dirty: env.dirty,
@@ -345,10 +349,11 @@ export async function runBench(plan: RunPlan, env: BenchEnv, options: RunOptions
     tools: [],
     perf: [],
     budget: { limitMs: config.budgetMs, ok: budgetOk(config, wallMs), slowest: timings.sort((a, b) => b.ms - a.ms).slice(0, 10) },
-    hashes: stickHashes(env.repoRoot),
+    hashes,
     subjects: subjects.map((subject) => ({ id: subject.id, label: subjectLabel(subject), kind: subject.kind, real: subject.real, ...(subject.specId ? { specId: subject.specId } : {}), ...(producerOf(subject) ? { producer: producerOf(subject)! } : {}) })),
     unresolved,
     tmpLeftovers: [...tmpAfter].filter((name) => !tmpBefore.has(name)).sort(),
+    references: referencesFor(areas, env.repoRoot, hashes),
   };
   mkdirSync(env.cacheDir, { recursive: true });
   writeFileSync(join(env.cacheDir, "last-run.json"), `${JSON.stringify(result, null, 2)}\n`);

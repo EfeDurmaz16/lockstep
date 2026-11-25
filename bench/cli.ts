@@ -5,13 +5,15 @@ import { dirname, join } from "node:path";
 import { loadEnv } from "../src/env.js";
 import { CannotJudgeError, EXIT } from "../src/exit-policy.js";
 import type { Tier } from "./core/criterion.js";
-import { guardDiff, stickChangesSince } from "./core/guard.js";
+import { criterionChangesSince, guardDiff, stickChangesSince } from "./core/guard.js";
+import { globMatch } from "./core/mutation.js";
 import { appendLedger, genesisLine, latestRun, ledgerPath, ratchet, readLedger, stageRegressions, type LedgerEntry } from "./core/ledger.js";
 import { kernelLint } from "./core/lint.js";
 import { benchEnv, prFromBranch } from "./core/paths.js";
 import { recordRefusal } from "./core/record.js";
 import { formatLint, formatScorecard, formatSelftest } from "./core/report.js";
-import { ledgerShapes, runBench, type RunPlan, type RunResult } from "./core/runner.js";
+import { ledgerShapes, runBench, type RunPlan, type RunResult, stickHashes } from "./core/runner.js";
+import { controlInputHashes } from "./core/reference.js";
 import { selftest } from "./core/selftest.js";
 import { loadTiers } from "./core/tiers.js";
 import { isArea, VERDICT_STATUSES, type Area, type CriterionId, type OwnerPr, type VerdictStatus } from "./core/types.js";
@@ -19,11 +21,13 @@ import { runLab } from "./lab/commands.js";
 import { toolScoreLike, truthCommand, TRUTH_USAGE } from "./truth/command.js";
 import { runTruth } from "./truth/run.js";
 import { compareRun, formatCalibration, allAreas, runFile, type CalibrationResult } from "./calibrate/compare.js";
-import { formatExemplars, runExemplars } from "./calibrate/exemplars.js";
+import { writeReference } from "./calibrate/control.js";
+import { controlPasses, formatExemplars, runExemplars } from "./calibrate/exemplars.js";
 import { loadSettlements, settlementFor } from "./calibrate/settle.js";
 import { JOURNEYS, journeyById } from "./journeys/defs.js";
 import { runJourneys } from "./journeys/run.js";
 import type { JourneyResult } from "./journeys/types.js";
+import { BLIND_USAGE, blindBuild, blindIngest } from "./blind/command.js";
 import { formatPerf, loadBudgets, runPerf } from "./perf/budget.js";
 import { buildCommit } from "./train/build.js";
 import { formatReplay, REPLAY_CASES, replay } from "./train/replay.js";
@@ -46,8 +50,12 @@ const USAGE = `pnpm bench <command>   (run pnpm build:bench first)
                                      reject a diff that changes the product and the stick
   lint                               kernel lint: one of each, imports, cli.ts size, lab in dist
   ledger verify|show|accept --row id --from s --to s --why text --by name
-  ledger stick-change --base <ref> --why text --by name
+  ledger stick-change --base <ref> --why text --by name [--path glob]...
                                      record the measuring files changed since <ref> (before and after sha256)
+  ledger criterion-change --base <ref> --why-file reasons.json --by name [--path glob]... [--commit sha]
+                                     one entry per criterion call changed since <ref> with a higher version
+                                     (reasons.json: {"<area>/<ROW>": "why"}; every changed row needs one)
+  ledger settle --file settlements.json   one settlement entry per {row, exemplar, ruling, why}
   ledger annotate --about seq --note text --by name
 ${TRUTH_USAGE}
   journey [--id J01]... [--lockstep path] [--keep] [--json]
@@ -58,8 +66,13 @@ ${TRUTH_USAGE}
                                      paired A/B time and memory against the stacked head and anchor fa44b9b
   calibrate [--area a]... [--tier merge|stage] [--run file] [--json] [--write]
                                      agreement of the last run with the 15 regrade reports
-  exemplars [--id x]... [--tier t] [--json]
-                                     the gold control: the same criteria on pinned published SDKs
+${BLIND_USAGE}
+  exemplars [--id x]... [--tier t] [--json] [--write]
+                                     the gold control: the same criteria on pinned published SDKs.
+                                     Exit 0 when, for every exemplar, each below-pass row has a current
+                                     ruling (none open, stale or unruled) and instrument-gap rows are at
+                                     most 10% of its applicable rows. --write stores the scores as the
+                                     reference lines of grade (bench/data/exemplars/reference.json)
   lab <command> [args]               lab instruments moved out of the lockstep CLI (pnpm bench lab help)
 
 Environment: BENCH_CACHE (default <repo>/.bench-cache).
@@ -80,7 +93,7 @@ function values(argv: readonly string[], flag: string): string[] {
 const value = (argv: readonly string[], flag: string): string | undefined => values(argv, flag).at(-1);
 const has = (argv: readonly string[], flag: string): boolean => argv.includes(flag);
 
-const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--kit", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run", "--about", "--note"]);
+const VALUE_FLAGS = new Set(["--tier", "--owner", "--area", "--id", "--kit", "--lockstep", "--jobs", "--base", "--head", "--pr", "--row", "--from", "--to", "--why", "--by", "--dataset", "--case", "--budget", "--anchor", "--rounds", "--run", "--about", "--note", "--path", "--why-file", "--commit", "--file", "--exemplar", "--out", "--result", "--key"]);
 function rejectUnknown(argv: readonly string[], allowed: readonly string[]): void {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
@@ -146,15 +159,18 @@ async function run(argv: readonly string[], tier?: Tier): Promise<number> {
   result.pr = pr;
   // Truth is part of the merge and nightly tiers: its scores go into the run, and from there into the
   // ledger entry when --record is given. Live mode: every data set whose input is on disk (or pinned
-  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit and the check
-  // mutants at merge; check on the false-red specs and fleet on the labeled orgs only at nightly
-  // (liveTiers). The rest are scored from the outputs recorded at 9338690 and say mode "recorded"
-  // (constants of the label files, which the ratchet skips).
+  // and fetched once) is re-run with the build under test: diff, bump, adapt, audit, the check
+  // mutants and fleet on the pinned orgs (findings, known drift, release state) at merge; the
+  // drift-matrix criteria DM-01, DM-02 and DM-04 to DM-09 re-measure their plants in this run and truth
+  // reads them (bench/truth/tools/plants.ts), and the reviewed hand-SDK audit re-runs; check on the
+  // false-red specs at merge but for the Whop spec (about 6 minutes), which is live at nightly. Recorded
+  // only (outputs of 9338690, mode "recorded", which the ratchet skips): the oasdiff reference scores
+  // and the published-against-generated plants.
   const extraStarted = performance.now();
   // Truth, journeys and perf run on full plans only: a --id, --owner, --area or --kit run is about criteria.
   const full = !result.plan.ids && result.plan.owner === undefined && !result.plan.areas && !result.plan.subjects;
   if (plan.tier !== "stage" && full) {
-    const truth = await runTruth("all", env, "live", plan.tier);
+    const truth = await runTruth("all", env, "live", plan.tier, { verdicts: result.verdicts });
     result.tools = truth.scores.map(toolScoreLike);
     const live = truth.scores.filter((score) => score.mode === "live").length;
     process.stderr.write(`truth: ${truth.scores.length} tool scores on corpus ${truth.corpusHash.slice(0, 12)} (${live} live, ${truth.scores.length - live} from recorded outputs)\n`);
@@ -247,6 +263,7 @@ function record(result: RunResult, env: { repoRoot: string; lockstepCli: string 
     kitSet: input.kitSet,
     facts: input.facts,
     journeys: input.journeys,
+    ...(result.references?.length ? { references: result.references.map((reference) => ({ area: reference.area, exemplar: reference.best.exemplar, version: reference.best.version, score: reference.best.score, control: reference.best.control })) } : {}),
   });
   process.stderr.write(`recorded run entry ${entry.seq} in ${ledgerPath()}\n`);
   return 0;
@@ -344,12 +361,20 @@ function writeAgreement(results: readonly CalibrationResult[], run: RunResult, p
 }
 
 async function exemplarsCommand(argv: readonly string[]): Promise<number> {
-  rejectUnknown(argv, ["--id", "--tier", "--json", "--jobs"]);
+  rejectUnknown(argv, ["--id", "--tier", "--json", "--jobs", "--write"]);
   const jobs = value(argv, "--jobs");
   const env = benchEnv(jobs ? { jobs: Number(jobs) } : {});
-  const runs = await runExemplars(env, { ids: values(argv, "--id"), tier: tierOf(value(argv, "--tier"), "merge"), log: (line) => process.stderr.write(`${line}\n`) });
+  const tier = tierOf(value(argv, "--tier"), "merge");
+  // The reference line is the score on the whole rubric: a stage run leaves the merge rows unknown.
+  if (has(argv, "--write") && tier === "stage") throw new UsageError("exemplars --write needs the merge or nightly tier: the reference line is the score on every row");
+  const runs = await runExemplars(env, { ids: values(argv, "--id"), tier, log: (line) => process.stderr.write(`${line}\n`) });
+  if (has(argv, "--write")) {
+    const hashes = stickHashes(env.repoRoot);
+    writeReference(runs, { commit: env.commit, dirty: env.dirty, at: new Date().toISOString(), tier, criteria: hashes.criteria, rubrics: hashes.rubrics, ...controlInputHashes(env.repoRoot) }, env.repoRoot);
+  }
   process.stdout.write(has(argv, "--json") ? `${JSON.stringify(runs, null, 2)}\n` : formatExemplars(runs));
-  return runs.every((run) => run.loaded && run.verdicts.every((verdict) => verdict.status === "pass" || verdict.status === "not-applicable" || verdict.settled)) ? 0 : 1;
+  // The control (calibrate/control.ts): every below-pass row ruled, instrument gaps within the ceiling.
+  return controlPasses(runs) ? 0 : 1;
 }
 
 function cacheResult(): RunResult {
@@ -424,13 +449,14 @@ function ledger(argv: readonly string[]): number {
     return 0;
   }
   if (sub === "stick-change") {
-    rejectUnknown(rest, ["--base", "--why", "--by"]);
+    rejectUnknown(rest, ["--base", "--why", "--by", "--path"]);
     const base = value(rest, "--base");
     const why = value(rest, "--why");
     const by = value(rest, "--by");
     if (!base || !why || !by) throw new UsageError("ledger stick-change needs --base, --why and --by");
     const root = benchEnv().repoRoot;
-    const files = stickChangesSince(root, base, (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined));
+    const globs = values(rest, "--path");
+    const files = stickChangesSince(root, base, (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), "utf8") : undefined)).filter((file) => !globs.length || globs.some((glob) => globMatch(glob, file.path)));
     if (files.length === 0) {
       process.stdout.write(`no measuring file changed since ${base} that needs a stick-change entry\n`);
       return 0;
@@ -439,6 +465,8 @@ function ledger(argv: readonly string[]): number {
     process.stdout.write(`${summarize(entry)}\n${files.map((file) => `  ${file.path}`).join("\n")}\n`);
     return 0;
   }
+  if (sub === "criterion-change") return criterionChangeEntries(rest);
+  if (sub === "settle") return settlementEntries(rest);
   if (sub === "annotate") {
     rejectUnknown(rest, ["--about", "--note", "--by"]);
     const about = Number(value(rest, "--about"));
@@ -450,7 +478,51 @@ function ledger(argv: readonly string[]): number {
     process.stdout.write(`${summarize(entry)}\n`);
     return 0;
   }
-  throw new UsageError("ledger takes verify, show, genesis, accept, stick-change or annotate");
+  throw new UsageError("ledger takes verify, show, genesis, accept, stick-change, criterion-change, settle or annotate");
+}
+
+/** G3's entries for the criterion calls changed since --base: each needs a higher version and a reason. */
+function criterionChangeEntries(argv: readonly string[]): number {
+  rejectUnknown(argv, ["--base", "--why-file", "--by", "--path", "--commit"]);
+  const base = value(argv, "--base");
+  const whyFile = value(argv, "--why-file");
+  const by = value(argv, "--by");
+  if (!base || !whyFile || !by) throw new UsageError("ledger criterion-change needs --base, --why-file and --by");
+  const reasons = JSON.parse(readFileSync(whyFile, "utf8")) as Record<string, string>;
+  const env = benchEnv();
+  const globs = values(argv, "--path");
+  const read = (path: string) => (existsSync(join(env.repoRoot, path)) ? readFileSync(join(env.repoRoot, path), "utf8") : undefined);
+  const changed = criterionChangesSince(env.repoRoot, base, read, (path) => !globs.length || globs.some((glob) => globMatch(glob, path))).filter((change) => change.fromVersion > 0);
+  const flat = changed.filter((change) => change.toVersion <= change.fromVersion);
+  if (flat.length) throw new UsageError(`changed with no version bump: ${flat.map((change) => `${change.row} (${change.fromVersion} to ${change.toVersion})`).join(", ")}`);
+  const unexplained = changed.filter((change) => !reasons[change.row]?.trim());
+  if (unexplained.length) throw new UsageError(`no reason in ${whyFile} for ${unexplained.map((change) => change.row).join(", ")}`);
+  const entries = readLedger();
+  const commit = value(argv, "--commit") ?? env.commit;
+  let added = 0;
+  for (const change of changed) {
+    if (entries.some((entry) => entry.kind === "criterion-change" && entry.row === change.row && entry.toVersion === change.toVersion)) continue;
+    const entry = appendLedger({ kind: "criterion-change", at: new Date().toISOString(), commit, row: change.row as CriterionId, fromVersion: change.fromVersion, toVersion: change.toVersion, why: reasons[change.row]!, by });
+    process.stdout.write(`${summarize(entry)} ${change.fromVersion} -> ${change.toVersion}\n`);
+    added += 1;
+  }
+  process.stdout.write(`${added} criterion-change entries appended (${changed.length - added} already in the ledger)\n`);
+  return 0;
+}
+
+/** Settlement entries for gold-exemplar rows: {row, exemplar, ruling, why}[] in --file. */
+function settlementEntries(argv: readonly string[]): number {
+  rejectUnknown(argv, ["--file", "--commit"]);
+  const file = value(argv, "--file");
+  if (!file) throw new UsageError("ledger settle needs --file");
+  const rows = JSON.parse(readFileSync(file, "utf8")) as Array<{ row: CriterionId; exemplar: string; ruling: "criterion-fixed" | "row-dropped" | "exemplar-fails" | "instrument-gap"; why: string }>;
+  const commit = value(argv, "--commit") ?? benchEnv().commit;
+  for (const row of rows) {
+    if (!["criterion-fixed", "row-dropped", "exemplar-fails", "instrument-gap"].includes(row.ruling) || !row.why?.trim() || !row.exemplar) throw new UsageError(`bad settlement for ${row.row}: ruling must be criterion-fixed, row-dropped, exemplar-fails or instrument-gap, with an exemplar and a why`);
+  }
+  for (const row of rows) appendLedger({ kind: "settlement", at: new Date().toISOString(), commit, row: row.row, exemplar: row.exemplar, ruling: row.ruling, why: row.why });
+  process.stdout.write(`${rows.length} settlement entries appended\n`);
+  return 0;
 }
 
 function summarize(entry: LedgerEntry): string {
@@ -519,6 +591,24 @@ async function main(): Promise<number> {
       return calibrateCommand(rest);
     case "exemplars":
       return exemplarsCommand(rest);
+    case "blind": {
+      const [sub, ...args] = rest;
+      if (sub === "build") {
+        rejectUnknown(args, ["--row", "--exemplar", "--kit", "--out"]);
+        const out = value(args, "--out");
+        const exemplar = value(args, "--exemplar");
+        const kit = value(args, "--kit");
+        return blindBuild({ rows: values(args, "--row") as CriterionId[], ...(exemplar ? { exemplar } : {}), ...(kit ? { kit } : {}), ...(out ? { out } : {}) }, benchEnv(), (text) => process.stdout.write(text));
+      }
+      if (sub === "ingest") {
+        rejectUnknown(args, ["--result", "--key", "--write"]);
+        const result = value(args, "--result");
+        const key = value(args, "--key");
+        if (!result || !key) throw new UsageError("blind ingest needs --result and --key");
+        return blindIngest({ result, key, write: has(args, "--write") }, benchEnv(), (text) => process.stdout.write(text));
+      }
+      throw new UsageError("blind takes build or ingest");
+    }
     case "truth": {
       rejectUnknown(rest, ["--dataset", "--live", "--export", "--json", "--lock", "--verify", "--lockstep"]);
       const lockstep = value(rest, "--lockstep");

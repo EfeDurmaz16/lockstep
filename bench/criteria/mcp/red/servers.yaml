@@ -1,0 +1,57 @@
+# Red-fixture spec for mcp/C2: the API declares a live server and a sandbox server, so a kit has a
+# safe default to choose. One list and one get give the kit its read roles.
+openapi: 3.0.3
+info:
+  title: Ledgerline
+  version: "2026-11"
+servers:
+  - url: https://api.ledgerline.example/v1
+    description: Live. Moves real money.
+  - url: https://sandbox.ledgerline.example/v1
+    description: Sandbox. Test data only.
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Account:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    AccountList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Account" }
+        next_cursor: { type: string, nullable: true }
+paths:
+  /accounts:
+    get:
+      operationId: listAccounts
+      summary: List accounts
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountList" }
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      summary: Get an account
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }

@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { readSurfaceManifest } from "../../src/surface/manifest.js";
-import { buildKit, isRealSpec, SpecNotPinned } from "./kits.js";
+import { buildKit, ensureSpec, isRealSpec, SpecNotPinned } from "./kits.js";
 import { loadExemplarFiles } from "./exemplars.js";
 import { sha256 } from "./paths.js";
 import type { BenchEnv, Producer, Subject, SubjectSpec } from "./types.js";
@@ -50,10 +50,21 @@ export class GenerateFailed extends SubjectUnavailable {
 
 export async function loadExemplar(id: string, cacheDir: string): Promise<Subject> {
   const loaded = await loadExemplarFiles(id, cacheDir);
+  // The API's own spec, when the lock names it: ctx.spec() and the roles read it as for a kit. A spec
+  // that cannot be fetched leaves the exemplar without one (those rows say unknown), never a guess.
+  let specFile: string | undefined;
+  if (loaded.entry.spec) {
+    try {
+      specFile = await ensureSpec(loaded.entry.spec, cacheDir);
+    } catch (error) {
+      if (!(error instanceof SpecNotPinned)) throw error;
+    }
+  }
   const subject: Subject = {
     id: subjectId(`exemplar\0${id}\0${loaded.entry.source.version}`),
     kind: "exemplar",
     root: loaded.dir,
+    ...(specFile ? { specFile } : {}),
     real: true,
     ...(loaded.manifest ? { manifest: loaded.manifest } : {}),
     hosts: loaded.hosts,
@@ -131,7 +142,7 @@ export async function resolveSubject(spec: SubjectSpec, env: BenchEnv): Promise<
 export function copySubject(subject: Subject, scratch: string): Subject {
   mkdirSync(scratch, { recursive: true });
   const dir = mkdtempSync(join(scratch, "copy-"));
-  cpSync(subject.root, dir, { recursive: true, dereference: false, filter: (source) => !source.includes(`${"/"}node_modules${"/"}.cache`) });
+  cpSync(subject.root, dir, { recursive: true, dereference: false, verbatimSymlinks: true, filter: (source) => !source.includes(`${"/"}node_modules${"/"}.cache`) });
   const producer = producerOf(subject) ?? { kind: "fixture", fixture: subject.root };
   const label = `${subjectLabel(subject)} (copy)`;
   if (subject.kind === "kit") {

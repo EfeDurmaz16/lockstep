@@ -95,6 +95,68 @@
           }
         ]
       }
+    },
+    {
+      "key": "POST /v1/files",
+      "operationId": "PostFiles",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /v1/quotes/{quote}/pdf",
+      "operationId": "GetQuotesQuotePdf",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "quotes",
+          "pdf"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "quote"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /v1/prices/{price}",
+      "operationId": "GetPricesPrice",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "prices",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "price"
+          }
+        ]
+      }
     }
   ]
 }

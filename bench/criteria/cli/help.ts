@@ -5,13 +5,12 @@
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { defineCriterion, type RunContext } from "../../core/criterion.js";
+import { defineCriterion } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
-import { readIr, synth, type IrOperation } from "../../core/roles.js";
+import { synth } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
-import { parseOperationKey } from "../../../src/match/key.js";
 import { ref } from "./refs.js";
-import { cliBindingFor, cliTarget, commandTree, freshHome, hasCli, kebab, runCli, stripAnsi } from "./support.js";
+import { BASH_COMPLETION_ENTRY, bodyFields, cliBindingFor, cliTarget, commandTree, freshHome, hasCli, kebab, opFacts, rejectsOption, runCli, stripAnsi, type CliRun } from "./support.js";
 
 /** Split a shell line on spaces, honoring single and double quotes. */
 export function shellWords(line: string): string[] {
@@ -36,19 +35,45 @@ export function shellWords(line: string): string[] {
   return out;
 }
 
-export function irOperation(subject: RunContext["subject"], opKey: string): IrOperation | undefined {
-  const ir = readIr(subject.root);
-  const [base, id] = opKey.split("#");
-  const parsed = parseOperationKey(base!);
-  return ir?.resources.flatMap((resource) => resource.operations).find((op) => op.method.toUpperCase() === parsed?.method && op.path === parsed?.path && (!id || op.id === id));
-}
-
 const TYPE_WORD = /\b(string|integer|int|number|float|boolean|bool|json|enum|array|list|uuid|date|url|email)\b|[a-z0-9_-]+\|[a-z0-9_-]+/i;
 
+/** A usage error (bad flag, command or argument count), read from the message whatever the exit code. */
+function usageError(run: CliRun): boolean {
+  return rejectsOption(run) || /unknown command|accepts \d+ arg|requires (at least|at most|exactly) \d+ arg|invalid argument|required flag|missing required|usage error/i.test(run.stderr);
+}
+
+// v2: the summary and enum values come from the spec (bench's reading), and with no spec the summary
+// part is not measured; usage counts any <placeholder> for a positional (gh: <variable-name> for the
+// spec's {name}); body fields count with the flag the binding gives them. An example parses under
+// --dry-run when the CLI has one; a CLI without --dry-run runs the example against the recording
+// server (every request answered with the command's own success) and it parses unless the CLI calls
+// it a usage error.
+const STOP = new Set(["a", "an", "the", "of", "for", "to", "in", "on", "by", "with", "and", "or", "from", "at", "its", "your", "all"]);
+const contentWords = (text: string): string[] => text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((word) => word && !STOP.has(word));
+
+/**
+ * Whether the leaf help shows the spec summary: its opening paragraph (before USAGE or the first blank
+ * line) starts with the summary's verb and holds at least half of the summary's content words. A
+ * generated CLI shows the summary word for word and passes; a hand-written one that words it its own
+ * way ("Create a new label" for the spec's "Create a label") passes too.
+ */
+function showsSummary(help: string, summary: string): boolean {
+  if (help.toLowerCase().includes(summary.toLowerCase().replace(/\.$/, ""))) return true;
+  const opening = help.trim().split(/\n\s*\n|\n\s*USAGE\b/i)[0] ?? "";
+  const want = contentWords(summary);
+  const have = new Set(contentWords(opening));
+  if (!want.length || !have.size) return false;
+  const first = contentWords(opening)[0];
+  return first === want[0] && want.filter((word) => have.has(word)).length * 2 >= want.length;
+}
+
+// v3: the spec summary counts as shown when the leaf help's opening line says it in substance
+// (showsSummary), not only word for word: v2 asked for the spec's exact words, which only a CLI
+// generated from that spec prints, and failed gh's "Create a new label" for the spec's "Create a label".
 export const hlp2 = defineCriterion({
   id: "cli/HLP-2",
   area: "cli",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -65,10 +90,12 @@ export const hlp2 = defineCriterion({
     const roles = (["list", "create", "get"] as const).map((name) => ctx.role(name)).filter((role): role is NonNullable<typeof role> => Boolean(role));
     const evidence: EvidenceRef[] = [];
     const gaps: string[] = [];
+    const unmeasured: string[] = [];
     let leafs = 0;
     let examplesTried = 0;
     let examplesOk = 0;
     let linked = 0;
+    let dryRun: boolean | undefined;
     for (const role of roles) {
       const binding = cliBindingFor(ctx.subject, role.opKey);
       if (!binding) continue;
@@ -79,31 +106,40 @@ export const hlp2 = defineCriterion({
         gaps.push(`${name} --help exits ${help.exit} with ${help.wire.length} requests`);
         continue;
       }
-      const op = irOperation(ctx.subject, role.opKey) as (IrOperation & { summary?: string }) | undefined;
+      const facts = opFacts(ctx, role);
+      const fields = bodyFields(binding);
       const flags = [...Object.values(binding.flags)];
       const body = role.args.body;
-      if (binding.bodyFlag && body && typeof body === "object" && !Array.isArray(body)) {
-        for (const [field, value] of Object.entries(body as Record<string, unknown>)) if (value === null || typeof value !== "object") flags.push(`--${kebab(field)}`);
+      if (body && typeof body === "object" && !Array.isArray(body)) {
+        for (const [field, value] of Object.entries(body as Record<string, unknown>)) {
+          if (fields.positionals.includes(field)) continue;
+          if (fields.flags[field]) flags.push(fields.flags[field]!);
+          else if (binding.bodyFlag && (value === null || typeof value !== "object")) flags.push(`--${kebab(field)}`);
+        }
       }
       const missingFlags = flags.filter((flag) => !text.includes(flag));
-      // Leaf help, not the resource's list: the command's own flags, or its own positional placeholders.
-      const showsUsage = binding.positionals.length ? binding.positionals.some((positional) => new RegExp(`<${positional}>|<${kebab(positional)}>`, "i").test(text)) : text.includes(`${target.bin} ${binding.argv.join(" ")}`);
+      const usageLines = text.split("\n").filter((line) => line.includes(`${target.bin} ${name}`));
+      const placeholders = (usageLines.join("\n").match(/<[^>\s]+>|\[<[^>\s]+>\]|\b[A-Z][A-Z0-9_-]+\b/g) ?? []).length;
+      const wantPositionals = binding.positionals.length + fields.positionals.length;
+      // Leaf help, not the resource's list: the command's own flags, or its own usage line.
+      const showsUsage = usageLines.length > 0 && (wantPositionals === 0 || placeholders >= wantPositionals);
       const own = flags.length ? missingFlags.length < flags.length : showsUsage;
       if (!own) {
         gaps.push(`${name} --help shows ${flags.length ? `none of its own flags (${flags.slice(0, 3).join(", ")})` : "no usage of its own"}: no leaf help`);
         continue;
       }
       leafs += 1;
-      if (op?.summary && !text.toLowerCase().includes(op.summary.toLowerCase().replace(/\.$/, ""))) gaps.push(`${name}: the spec summary "${op.summary}" is not shown`);
-      for (const positional of binding.positionals) if (!new RegExp(`<${positional}>|\\b${positional.toUpperCase()}\\b|<${kebab(positional)}>`, "i").test(text)) gaps.push(`${name}: usage does not show <${positional}>`);
+      if (!facts) unmeasured.push(`${name}: the spec summary (no spec is pinned)`);
+      else if (facts.summary && !showsSummary(text, facts.summary)) gaps.push(`${name}: the spec summary "${facts.summary}" is not shown`);
+      if (wantPositionals && placeholders < wantPositionals) gaps.push(`${name}: usage shows ${placeholders} of ${wantPositionals} positional placeholders`);
       if (missingFlags.length) gaps.push(`${name}: flags missing from help: ${missingFlags.join(", ")}`);
       const untyped = flags.filter((flag) => {
         const line = text.split("\n").find((candidate) => candidate.includes(flag));
         return line !== undefined && !TYPE_WORD.test(line.replace(flag, ""));
       });
       if (untyped.length) gaps.push(`${name}: flags without a type: ${untyped.join(", ")}`);
-      for (const param of op?.queryParams ?? []) {
-        if (param.schema.kind === "string" && param.schema.enum?.length && !param.schema.enum.every((value) => text.includes(value))) gaps.push(`${name}: enum values of ${param.name} are not listed`);
+      for (const param of facts?.query ?? []) {
+        if (param.enum?.length && binding.flags[param.name] && !param.enum.every((value) => text.includes(value))) gaps.push(`${name}: enum values of ${param.name} are not listed`);
       }
       const examples = text
         .split("\n")
@@ -116,17 +152,29 @@ export const hlp2 = defineCriterion({
         const words = shellWords(example).slice(1);
         const home = freshHome(ctx);
         for (const word of words) if (word.startsWith("@") && word.length > 1) writeFileSync(join(home, word.slice(1)), JSON.stringify(body ?? synth(undefined, {})));
-        const run = await runCli(ctx, [...words, ...(words.includes("--dry-run") ? [] : ["--dry-run"])], { home });
-        if (run.exit === 0 && run.wire.length === 0) examplesOk += 1;
-        else gaps.push(`${name}: example "${example}" exits ${run.exit} under --dry-run`);
+        const answer = { script: { steps: [{ match: role.match, respond: [role.ok()] }], fallback: role.ok() }, home };
+        let run = dryRun === false ? undefined : await runCli(ctx, [...words, ...(words.includes("--dry-run") ? [] : ["--dry-run"])], answer);
+        if (run && !words.includes("--dry-run") && rejectsOption(run, "--dry-run")) {
+          dryRun = false;
+          run = undefined;
+        } else if (run) dryRun = true;
+        if (run) {
+          if (run.exit === 0 && run.wire.length === 0) examplesOk += 1;
+          else gaps.push(`${name}: example "${example}" exits ${run.exit} under --dry-run`);
+        } else {
+          const live = await runCli(ctx, words, answer);
+          if (!usageError(live)) examplesOk += 1;
+          else gaps.push(`${name}: example "${example}" is a usage error (exit ${live.exit})`);
+        }
       }
       if (/https?:\/\/\S+/.test(text.replace(/https?:\/\/127\.0\.0\.1\S*/g, ""))) linked += 1;
     }
-    evidence.push({ kind: "text", summary: `${leafs} of ${roles.length} leaf commands have their own help; ${examplesOk} of ${examplesTried} examples parse under --dry-run; ${linked} carry a docs link` });
+    evidence.push({ kind: "text", summary: `${leafs} of ${roles.length} leaf commands have their own help; ${examplesOk} of ${examplesTried} examples parse${dryRun === false ? " (run against the recording server: the CLI has no --dry-run)" : " under --dry-run"}; ${linked} carry a docs link` });
     for (const gap of gaps.slice(0, 6)) evidence.push({ kind: "text", summary: gap });
     if (leafs === 0) return ctx.fail(`no leaf command has its own help: ${gaps[0] ?? "none of the role commands resolved"}`, evidence);
     if (linked < leafs) gaps.push(`${leafs - linked} leaf helps carry no docs link`);
     if (gaps.length) return ctx.partial(gaps.slice(0, 3).join("; "), evidence);
+    if (unmeasured.length) return ctx.unknown(`leaf helps show usage, typed flags, examples that parse and a docs link; not measured: ${unmeasured.join("; ")}`, evidence);
     return ctx.pass(`${leafs} leaf helps show the summary, usage, typed flags, examples that parse, and a docs link`, evidence);
   },
   redFixtures: [
@@ -278,10 +326,18 @@ export const hlp3 = defineCriterion({
   ],
 });
 
+// v2: enum values come from the spec (bench's reading); a completion script that needs a shell
+// library this machine lacks (cobra's bash script calls bash-completion's _get_comp_words_by_ref) is
+// unknown, not "completes nothing".
+// v3: the script runs with bash-completion's entry points present. v2 left the row unknown on a
+// machine without the bash-completion package (macOS), though the package is the script's documented
+// prerequisite and not the CLI's fault. Where the shell has no _get_comp_words_by_ref,
+// __ltrim_colon_completions or _filedir, bench defines them with the package's meaning
+// (support.ts BASH_COMPLETION_ENTRY) before sourcing the script. Another missing command is still unknown.
 export const hlp5 = defineCriterion({
   id: "cli/HLP-5",
   area: "cli",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -317,27 +373,34 @@ export const hlp5 = defineCriterion({
     if (!fn) return ctx.unknown("the bash script registers no completion function", evidence);
     const scriptFile = join(ctx.scratch, "completion.bash");
     writeFileSync(scriptFile, bashScript);
+    const entryFile = join(ctx.scratch, "bash-completion-entry.bash");
+    writeFileSync(entryFile, BASH_COMPLETION_ENTRY);
+    const missingLibrary: string[] = [];
     const complete = (words: string[]): string[] => {
-      const line = `source ${JSON.stringify(scriptFile)}; COMP_WORDS=(${[target.bin, ...words].map((word) => `'${word}'`).join(" ")}); COMP_CWORD=${words.length}; COMP_LINE='${[target.bin, ...words].join(" ")}'; COMP_POINT=\${#COMP_LINE}; ${fn} ${target.bin} '${words[words.length - 1] ?? ""}'; printf '%s\\n' "\${COMPREPLY[@]}"`;
+      const line = `source ${JSON.stringify(entryFile)}; source ${JSON.stringify(scriptFile)}; COMP_WORDS=(${[target.bin, ...words].map((word) => `'${word}'`).join(" ")}); COMP_CWORD=${words.length}; COMP_LINE='${[target.bin, ...words].join(" ")}'; COMP_POINT=\${#COMP_LINE}; ${fn} ${target.bin} '${words[words.length - 1] ?? ""}'; printf '%s\\n' "\${COMPREPLY[@]}"`;
       const result = spawnSync("bash", ["--norc", "--noprofile", "-c", line], { encoding: "utf8", env: { PATH: `${bin}:${process.env.PATH ?? ""}`, HOME: ctx.scratch }, timeout: 20_000 });
+      const missing = /(\S+): command not found/.exec(result.stderr ?? "")?.[1];
+      if (missing && !missingLibrary.includes(missing)) missingLibrary.push(missing);
       return result.stdout.split("\n").map((word) => word.trim()).filter(Boolean);
     };
     const [resource, verb] = binding.argv;
     const verbs = complete([resource!, ""]);
     const flag = Object.values(binding.flags)[0];
     const flags = flag ? complete([resource!, verb!, flag.slice(0, 4)]) : [];
-    const op = irOperation(ctx.subject, list.opKey);
-    const enumParam = op?.queryParams.find((param) => param.schema.kind === "string" && param.schema.enum?.length);
+    const enumParam = opFacts(ctx, list)?.query.find((param) => param.enum?.length && binding.flags[param.name]);
     const enumFlag = enumParam ? binding.flags[enumParam.name] : undefined;
     const values = enumFlag ? complete([resource!, verb!, enumFlag, ""]) : [];
     evidence.push({ kind: "text", summary: `bash: after "${resource} " -> ${verbs.slice(0, 5).join(" ")}; after "${flag?.slice(0, 4)}" -> ${flags.slice(0, 4).join(" ")}; after "${enumFlag ?? "-"} " -> ${values.slice(0, 4).join(" ")}` });
     const problems: string[] = [];
     if (!verbs.includes(verb!)) problems.push("verbs are not completed");
     if (flag && !flags.some((word) => word.startsWith(flag))) problems.push("flags are not completed");
-    const enumValues = enumParam?.schema.kind === "string" ? (enumParam.schema.enum ?? []) : [];
+    const enumValues = enumParam?.enum ?? [];
     if (enumValues.length && !enumValues.every((value) => values.includes(value))) problems.push("enum values are not completed");
     if (shells.length < 4) problems.push(`no completion for ${["bash", "zsh", "fish", "powershell"].filter((shell) => !shells.includes(shell)).join(", ")}`);
-    if (!verbs.includes(verb!) && (!flag || !flags.length)) return ctx.fail(`bash completion completes nothing: ${problems.join("; ")}`, evidence);
+    if (!verbs.includes(verb!) && (!flag || !flags.length)) {
+      if (missingLibrary.length) return ctx.unknown(`the bash completion script needs ${missingLibrary.join(", ")} (a shell library this machine does not have), so it completes nothing here`, evidence);
+      return ctx.fail(`bash completion completes nothing: ${problems.join("; ")}`, evidence);
+    }
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
     return ctx.pass("completion for bash, zsh, fish and PowerShell; bash completes verbs, flags and enum values", evidence);
   },

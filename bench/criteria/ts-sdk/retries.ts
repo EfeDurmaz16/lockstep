@@ -6,7 +6,9 @@
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
+import { optionsIndex } from "./decl.js";
 import { gapsMs, tsBinding, tsProbe, tsWorker } from "./probe.js";
+import { optionDialect } from "./support.js";
 import { ref } from "./refs.js";
 
 function safeRole(ctx: Pick<RunContext, "role">) {
@@ -19,10 +21,13 @@ function withHeaders(respond: Respond, headers: Record<string, string>): Respond
   return { ...respond, headers: { ...(respond.headers ?? {}), ...headers } };
 }
 
+// v3: "no jitter" is said only after eight equal first waits, not three: with a real 200 ms jitter range
+// three samples fell within 5 ms on a kit (889, 885, 887 ms), so the row flapped between partial and pass
+// from run to run. An SDK with a fixed wait still reads the same on all eight.
 export const r1 = defineCriterion({
   id: "ts-sdk/R1",
   area: "ts-sdk",
-  version: 1,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -43,7 +48,9 @@ export const r1 = defineCriterion({
     const worker = await ctx.worker("ts");
     // The waits are the timers the SDK sets (50 ms to 30 s), read unchanged: wire gaps also carry
     // connection effects of the scripted server (see the stage report), so they are evidence only.
-    const timed = await tsWorker(ctx, { probes: { "probe:timed": { binding, recordTimers: true } } });
+    // The per-request options go where the declarations take them (decl.ts optionsIndex).
+    const optionsAt = await optionsIndex(ctx, binding.path);
+    const timed = await tsWorker(ctx, { probes: { "probe:timed": { binding, recordTimers: true, ...(optionsAt !== undefined ? { optionsAt } : {}) } } });
     const evidence: EvidenceRef[] = [];
     // Connection: close on each error answer keeps a stale keep-alive socket from adding seconds to every retry.
     const script = (...responds: Respond[]) => ({ steps: [{ match: role.match, respond: [...responds.map((respond) => withHeaders(respond, { connection: "close" })), role.ok()] }] });
@@ -63,25 +70,37 @@ export const r1 = defineCriterion({
       const wait = again.report?.timers?.[0];
       if (wait !== undefined) firsts.push(wait);
     }
-    const spread = firsts.length ? Math.max(...firsts) - Math.min(...firsts) : 0;
+    const spreadOf = (values: number[]): number => (values.length ? Math.max(...values) - Math.min(...values) : 0);
+    // Three equal first waits can be chance (a 200 ms jitter range lands three samples within 5 ms about
+    // once in 500 runs, seen on a kit): only then five more are read before the row says "no jitter".
+    for (let run = 0; run < 5 && firsts.length >= 2 && spreadOf(firsts) < 5; run += 1) {
+      const again = await tsProbe(timed, "probe:timed", role.args, { script: script(bare503) });
+      const wait = again.report?.timers?.[0];
+      if (wait !== undefined) firsts.push(wait);
+    }
+    const spread = spreadOf(firsts);
     evidence.push({ kind: "timing", summary: `first wait over ${firsts.length} runs: ${firsts.join(", ")} ms (spread ${spread} ms)` });
     if (firsts.length >= 2 && spread < 5) gaps.push("the first wait is the same on every run (no jitter seen)");
 
-    const count = async (label: string, steps: Parameters<typeof worker.call>[3], expect: (n: number) => boolean, problem: string, client = worker) => {
-      const result = await client.call(role.opKey, role.args, "call", steps);
+    const count = async (label: string, steps: Parameters<typeof worker.call>[3], expect: (n: number) => boolean, problem: string, client = worker, key = role.opKey) => {
+      const result = await client.call(key, role.args, "call", steps);
       evidence.push({ kind: "wire", summary: `${label}: ${result.wire.length} requests` });
       if (!expect(result.wire.length)) gaps.push(problem);
     };
     await count("400", { script: script(role.error(400)) }, (n) => n === 1, "a 400 is retried");
     for (const status of [408, 409, 429]) await count(String(status), { script: script(role.error(status, { retryAfterS: 0 })) }, (n) => n >= 2, `a ${status} is not retried`);
-    await count("503 with per-request maxRetries 0", { script: script(bare503), options: { maxRetries: 0 } }, (n) => n === 1, "per-request maxRetries 0 does not disable retries");
+    // v2: per-request and client-level retry counts use the SDK's own option name (optionDialect:
+    // maxRetries, or stripe-node's maxNetworkRetries); the per-request one goes through the probe
+    // adapter, which passes it under that name, at the argument index the declarations take options at.
+    const retries = optionDialect(ctx.subject).retries;
+    await count(`503 with per-request ${retries} 0`, { script: script(bare503), options: { maxRetries: 0 } }, (n) => n === 1, `per-request ${retries} 0 does not disable retries`, timed, "probe:timed");
     await count("reset, then 200", { script: { steps: [{ match: role.match, fault: { kind: "reset" }, respond: [role.ok()] }] } }, (n) => n >= 2, "a reset connection is not retried");
     await count("timeout, then 200", { script: { steps: [{ match: role.match, fault: { kind: "hang", ms: 3_000 }, respond: [role.ok()] }] }, options: { timeoutMs: 300 } }, (n) => n >= 2, "a timed-out attempt is not retried");
 
     const pkg = ctx.subject.manifest?.packages.ts;
-    const capped = await ctx.worker("ts", { client: { ...(pkg ? { export: pkg.clientExport } : {}), options: { maxRetries: 0 } } }).catch(() => undefined);
-    if (capped) await count("client maxRetries 0, 503", { script: script(bare503) }, (n) => n === 1, "client-level maxRetries 0 does not disable retries", capped);
-    else gaps.push("the client does not take maxRetries");
+    const capped = await ctx.worker("ts", { client: { ...(pkg ? { export: pkg.clientExport } : {}), options: { [retries]: 0 } } }).catch(() => undefined);
+    if (capped) await count(`client ${retries} 0, 503`, { script: script(bare503) }, (n) => n === 1, `client-level ${retries} 0 does not disable retries`, capped);
+    else gaps.push(`the client does not take ${retries}`);
 
     if (gaps.length) return ctx.partial(`a GET is retried twice on 503; ${gaps.join("; ")}`, evidence);
     return ctx.pass("two retries by default on connection errors, timeouts, 408, 409, 429 and 5xx, growing jittered waits, maxRetries on the client and per request (the backoff cap is not measured)", evidence);
@@ -101,7 +120,7 @@ export const r1 = defineCriterion({
 export const r2 = defineCriterion({
   id: "ts-sdk/R2",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -133,12 +152,14 @@ export const r2 = defineCriterion({
       (result.wire.length >= 2 && wait !== undefined && wait >= low && wait <= high ? honored : ignored).push(label);
     };
 
-    const stop = await worker.call(role.opKey, role.args, "call", { script: twice(withHeaders(role.error(503, { retryAfterS: 0 }), { "x-should-retry": "false" })) });
-    evidence.push({ kind: "wire", summary: `503 with x-should-retry: false: ${stop.wire.length} requests` });
-    (stop.wire.length === 1 ? honored : ignored).push("x-should-retry: false");
-    const go = await worker.call(role.opKey, role.args, "call", { script: twice(withHeaders(role.error(400), { "x-should-retry": "true", "retry-after": "0" })) });
-    evidence.push({ kind: "wire", summary: `400 with x-should-retry: true: ${go.wire.length} requests` });
-    (go.wire.length >= 2 ? honored : ignored).push("x-should-retry: true");
+    // v2: the should-retry signal goes out under both names the exemplars read (x-should-retry,
+    // stripe-should-retry); an SDK honors the one its API sends. v1 sent x-should-retry only.
+    const stop = await worker.call(role.opKey, role.args, "call", { script: twice(withHeaders(role.error(503, { retryAfterS: 0 }), { "x-should-retry": "false", "stripe-should-retry": "false" })) });
+    evidence.push({ kind: "wire", summary: `503 with a should-retry header false: ${stop.wire.length} requests` });
+    (stop.wire.length === 1 ? honored : ignored).push("should-retry: false");
+    const go = await worker.call(role.opKey, role.args, "call", { script: twice(withHeaders(role.error(400), { "x-should-retry": "true", "stripe-should-retry": "true", "retry-after": "0" })) });
+    evidence.push({ kind: "wire", summary: `400 with a should-retry header true: ${go.wire.length} requests` });
+    (go.wire.length >= 2 ? honored : ignored).push("should-retry: true");
 
     await waitFor("Retry-After: 2", role.error(429, { retryAfterS: 2 }), 1_900, 2_600);
     await waitFor("Retry-After as an HTTP date 3 s ahead", withHeaders(role.error(429), { "retry-after": new Date(Date.now() + 3_000).toUTCString() }), 1_500, 3_200);

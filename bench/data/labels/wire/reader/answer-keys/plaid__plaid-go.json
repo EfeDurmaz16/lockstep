@@ -1,0 +1,1417 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/plaid__plaid-go",
+  "level": "wire",
+  "tool": "read",
+  "source": "plaid/plaid-go@bbde826c4d98d33fea1ed44c2c3a4a3f60eb8318 wiremock/wiremock-mappings.json: rows of the generated endpoint table; 351 rows, 351 after dedupe by verb and route shape; skipped {\"unreadable\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "plaid__plaid-go",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/accounts/balance/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/accounts/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/application/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/audit_copy/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/audit_copy/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/audit_copy/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/audit_copy/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/filter"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/asset_report/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/auth/verify"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/balance/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/event/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/event/sync"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/migrate_account"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/sweep/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/bank_transfer/sweep/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/account_risk/v1/evaluate"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/duplicate/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/report_syndication/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/report_syndication/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/report/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/report/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/account_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/history/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/review"
+    },
+    {
+      "verb": "POST",
+      "path": "/beacon/user/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/cash_advance/income_insights/v1/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/credit/v1/bank_employment/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/ewa_report/v1/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/issues/v1/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/issues/v1/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/issues/v1/match"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/issues/v1/subscribe"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/issues/v1/unsubscribe"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/partner/customer/v1/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/partner/customer/v1/enable"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/partner/customer/v1/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/partner/customer/v1/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/transactions/rules/v1/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/transactions/rules/v1/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/transactions/rules/v1/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/transactions/user_insights/v1/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/beta/webhook_events/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/business_verification/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/business_verification/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cashflow_report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cashflow_report/insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cashflow_report/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/cashflow_report/transactions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/categories/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/consent/events/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/consumer_report/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/base_report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/cashflow_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/income_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/lend_score/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/network_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/partner_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/verification/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/check_report/verification/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/credit_profile/report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/loans/applications/register"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/loans/register"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/loans/unregister"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/loans/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/monitoring_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/monitoring_insights/subscribe"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/monitoring_insights/unsubscribe"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/partner_insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/report/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/report/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/servicing/subscription/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/servicing/subscription/delete"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/servicing/subscription/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/servicing/subscription/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/cra/servicing/subscription/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/asset_report/freddie_mac/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/audit_copy_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/audit_copy_token/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/audit_copy_token/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/bank_income/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/bank_income/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/bank_income/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/bank_income/webhook/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/bank_statements/uploads/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/employment/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/freddie_mac/reports/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/payroll_income/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/payroll_income/parsing_config/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/payroll_income/precheck"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/payroll_income/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/payroll_income/risk_signals/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/relay/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/relay/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/relay/pdf/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/relay/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/relay/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/credit/sessions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/dashboard_user/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/dashboard_user/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/employers/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/employment/verification/get"
+    },
+    {
+      "verb": "GET",
+      "path": "/fdx/consents"
+    },
+    {
+      "verb": "GET",
+      "path": "/fdx/consents/{consentId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/fdx/consents/{consentId}/revocation"
+    },
+    {
+      "verb": "PUT",
+      "path": "/fdx/consents/{consentId}/revocation"
+    },
+    {
+      "verb": "POST",
+      "path": "/fdx/notifications"
+    },
+    {
+      "verb": "GET",
+      "path": "/fdx/recipient/{recipientId}"
+    },
+    {
+      "verb": "GET",
+      "path": "/fdx/recipients"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity_verification/autofill/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity_verification/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity_verification/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity_verification/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity_verification/retry"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/documents/uploads/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/match"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/match/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/identity/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/income/verification/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/income/verification/documents/download"
+    },
+    {
+      "verb": "POST",
+      "path": "/income/verification/paystubs/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/income/verification/precheck"
+    },
+    {
+      "verb": "POST",
+      "path": "/income/verification/taxforms/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/institutions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/institutions/get_by_id"
+    },
+    {
+      "verb": "POST",
+      "path": "/institutions/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/investments/auth/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/investments/holdings/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/investments/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/investments/transactions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/issues/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/issues/search"
+    },
+    {
+      "verb": "POST",
+      "path": "/issues/subscribe"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/access_token/invalidate"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/activity/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/application/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/application/scopes/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/application/unlink"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/import"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/products/terminate"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/public_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/public_token/exchange"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/item/webhook/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/liabilities/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/link/oauth/correlation_id/exchange"
+    },
+    {
+      "verb": "POST",
+      "path": "/link/token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/link/token/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/network/status/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth/introspect"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/partner/customer/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/partner/customer/enable"
+    },
+    {
+      "verb": "POST",
+      "path": "/partner/customer/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/partner/customer/oauth_institutions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/partner/customer/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/consent/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/consent/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/consent/payment/execute"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/consent/revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/payment/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/payment/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/payment/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/payment/reverse"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/payment/token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/recipient/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/recipient/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_initiation/recipient/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_profile/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_profile/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/payment_profile/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/account/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/apex/processor_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/auth/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/balance/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/bank_transfer/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/identity/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/identity/match"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/investments/auth/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/investments/holdings/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/investments/transactions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/liabilities/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/signal/decision/report"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/signal/evaluate"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/signal/prepare"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/signal/return/report"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/stripe/bank_account_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/token/permissions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/token/permissions/set"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/token/webhook/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/transactions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/transactions/recurring/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/transactions/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/processor/transactions/sync"
+    },
+    {
+      "verb": "POST",
+      "path": "/profile/network_status/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/cash_advance/decision/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/cash_advance/feedback/upload"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/cash_advance/repayment/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/compute"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/event/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/event/send"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/report/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/protect/user/insights/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/bank_income/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/bank_transfer/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/bank_transfer/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/cra/cashflow_updates/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/cra/servicing/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/fdx/consent/seed"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/income/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/item/application/seed"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/item/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/item/reset_login"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/item/set_verification_status"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/oauth/select_accounts"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/payment_profile/reset_login"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/payment/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/processor_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/public_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transactions/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/ledger/deposit/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/ledger/simulate_available"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/ledger/withdraw/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/refund/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/sweep/simulate"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/test_clock/advance"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/test_clock/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/test_clock/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/transfer/test_clock/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/user/fire_webhook"
+    },
+    {
+      "verb": "POST",
+      "path": "/sandbox/user/reset_login"
+    },
+    {
+      "verb": "POST",
+      "path": "/session/token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/signal/decision/report"
+    },
+    {
+      "verb": "POST",
+      "path": "/signal/evaluate"
+    },
+    {
+      "verb": "POST",
+      "path": "/signal/prepare"
+    },
+    {
+      "verb": "POST",
+      "path": "/signal/return/report"
+    },
+    {
+      "verb": "POST",
+      "path": "/signal/schedule"
+    },
+    {
+      "verb": "POST",
+      "path": "/statements/download"
+    },
+    {
+      "verb": "POST",
+      "path": "/statements/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/statements/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactions/enrich"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactions/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactions/recurring/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactions/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/transactions/sync"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/authorization/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/authorization/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/balance/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/capabilities/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/configuration/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/diligence/document/upload"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/diligence/submit"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/event/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/event/sync"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/intent/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/intent/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/ledger/deposit"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/ledger/distribute"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/ledger/event/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/ledger/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/ledger/withdraw"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/metrics/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/migrate_account"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/originator/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/originator/funding_account/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/originator/funding_account/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/originator/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/originator/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/platform/originator/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/platform/person/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/platform/requirement/submit"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/questionnaire/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/recurring/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/recurring/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/recurring/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/recurring/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/refund/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/refund/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/refund/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/repayment/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/repayment/return/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/return/recover"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/sweep/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/transfer/sweep/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/user_account/session/event/send"
+    },
+    {
+      "verb": "POST",
+      "path": "/user_account/session/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/financial_data/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/identity/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/items/associate"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/items/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/items/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/products/terminate"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/third_party_token/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/third_party_token/remove"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/transactions/refresh"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/transfer/limits/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/user/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/transaction/execute"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/transaction/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/wallet/transaction/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/history/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/hit/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/program/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/program/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/review/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/review/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/entity/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/history/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/hit/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/program/get"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/program/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/review/create"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/review/list"
+    },
+    {
+      "verb": "POST",
+      "path": "/watchlist_screening/individual/update"
+    },
+    {
+      "verb": "POST",
+      "path": "/webhook_verification_key/get"
+    }
+  ]
+}

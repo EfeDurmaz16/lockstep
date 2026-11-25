@@ -4,27 +4,79 @@
 // A4 a path parameter cannot change the route, secrets stay out of errors and debug state, and no
 // credential crosses origins on a redirect. All by behavior through the TS host.
 import { createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startRecordingServer, type OpBinding } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, writeFile } from "../../core/mutation.js";
-import { readIr } from "../../core/roles.js";
+import { roleWhere, type RoleBinding } from "../../core/roles.js";
+import { deref, specOperation, specWebhookEvents, type SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
 import { tsBinding, tsProbe, tsWorker } from "./probe.js";
 import { ref } from "./refs.js";
+import { namedRoleWhere } from "./specread.js";
 import { packageRootOf, tsPackage } from "./support.js";
 
 function callRole(ctx: Pick<RunContext, "role">) {
   return ctx.role("get") ?? ctx.role("list");
 }
 
-function declaredSchemes(root: string): Array<{ name: string; kind: string; in?: string; wire?: string }> | undefined {
-  const ir = readIr(root) as unknown as { authSchemes?: Record<string, { kind: string; in?: string; name?: string }> } | undefined;
-  if (!ir?.authSchemes) return undefined;
-  return Object.entries(ir.authSchemes).map(([name, scheme]) => ({ name, kind: scheme.kind, ...(scheme.in ? { in: scheme.in } : {}), ...(scheme.name ? { wire: scheme.name } : {}) }));
+type Json = Record<string, unknown>;
+const isJson = (value: unknown): value is Json => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The security schemes the spec declares (bench's own reading, AUTHORING rule 10), the ones the called
+ * operation requires first (its own security, else the document's), then the rest in declaration order.
+ * OpenAPI 3 components.securitySchemes or Swagger 2 securityDefinitions; undefined with no spec.
+ */
+function declaredSchemes(model: SpecModel | undefined, opKey?: string): Array<{ name: string; kind: string; in?: string; wire?: string; required?: boolean }> | undefined {
+  if (!model) return undefined;
+  const root = isJson(model.root) ? model.root : {};
+  const components = isJson(root.components) ? root.components : {};
+  const defs = isJson(components.securitySchemes) ? components.securitySchemes : isJson(root.securityDefinitions) ? root.securityDefinitions : {};
+  const op = opKey ? specOperation(model, opKey.split("#")[0]!) : undefined;
+  const raw = op && isJson(root.paths) && isJson(root.paths[op.path]) ? (root.paths[op.path] as Json)[op.method.toLowerCase()] : undefined;
+  const requirement = (isJson(raw) && Array.isArray(raw.security) ? raw.security : Array.isArray(root.security) ? root.security : []) as unknown[];
+  const required = requirement.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : []));
+  const names = [...new Set([...required.filter((name) => name in defs), ...Object.keys(defs)])];
+  return names.map((name) => ({ ...schemeOf(model, defs[name], name), ...(required.includes(name) ? { required: true } : {}) }));
+}
+
+function schemeOf(model: SpecModel, raw: unknown, name: string): { name: string; kind: string; in?: string; wire?: string } {
+  {
+    const scheme = (deref(model.root, raw) ?? {}) as Json;
+    const type = String(scheme.type ?? "").toLowerCase();
+    const httpScheme = String(scheme.scheme ?? "").toLowerCase();
+    if (type === "basic" || (type === "http" && httpScheme === "basic")) return { name, kind: "basic", in: "header", wire: "Authorization" };
+    if (type === "apikey") return { name, kind: "apiKey", ...(typeof scheme.in === "string" ? { in: scheme.in } : {}), ...(typeof scheme.name === "string" ? { wire: scheme.name } : {}) };
+    // http bearer (or another http scheme), oauth2 and openIdConnect all send Authorization: Bearer.
+    return { name, kind: "bearer", in: "header", wire: "Authorization" };
+  }
+}
+
+/** The scheme names an operation requires: its own security requirement, else the document's. */
+function requiredSchemes(model: SpecModel, opKey: string): string[] {
+  const root = isJson(model.root) ? model.root : {};
+  const op = specOperation(model, opKey.split("#")[0]!);
+  const raw = op && isJson(root.paths) && isJson(root.paths[op.path]) ? (root.paths[op.path] as Json)[op.method.toLowerCase()] : undefined;
+  const requirement = (isJson(raw) && Array.isArray(raw.security) ? raw.security : Array.isArray(root.security) ? root.security : []) as unknown[];
+  return requirement.flatMap((entry) => (isJson(entry) ? Object.keys(entry) : []));
+}
+
+/**
+ * A bound operation that requires the named scheme: on a kit a get or list found in its manifest
+ * (roleWhere); on an exemplar one of its usual roles, else the role its roles.json names for the scheme
+ * ("scheme:<name>", bench.roles/v1 keeps any role key). Undefined when no bound operation requires it.
+ */
+function roleRequiring(ctx: Pick<RunContext, "role" | "subject" | "spec">, model: SpecModel, name: string): RoleBinding | undefined {
+  const test = (opKey: string): boolean => requiredSchemes(model, opKey).includes(name);
+  for (const role of ["get", "list"] as const) {
+    const found = roleWhere(ctx, role, test);
+    if (found && test(found.opKey)) return found;
+  }
+  return namedRoleWhere<RoleBinding>(ctx, ["create", "delete", `scheme:${name}`], test);
 }
 
 /** Credential options and return shapes tried for a rotating credential, most common first. */
@@ -35,10 +87,23 @@ const CALLABLE_FORMS: Array<{ option: string; shape: "str" | "credential" }> = [
   { option: "auth", shape: "credential" },
 ];
 
+// v2: the declared schemes are the spec's (ctx.spec(), AUTHORING rule 10), the ones the called operation
+// requires first. v1 read the subject's ir.json, so on an exemplar (no ir.json, a pinned spec) the
+// placement half was never read. The default credential is placed right when it lands where any scheme
+// the operation's security requirement names puts it (OpenAPI lists alternatives: Stripe accepts basic
+// or bearer), not only the first declared one.
+// v3: every other declared scheme is exercised through a bound operation that requires it (roleRequiring).
+// v2 said partial whenever the API declared more schemes than the called operation accepts, which reported
+// a part that was never measured as a part that does not hold; a scheme that cannot be exercised is now
+// unknown, one that no operation requires is left out, and one that is exercised counts.
+// v4: a scheme counts as mapped only when the credential it carries is its own. Each configured
+// credential is a distinct canary (bench-canary-0, bench-canary-1, ...); the call that needs a second
+// scheme must carry a canary no other scheme carried. v3 only tested the Bearer prefix, so an SDK that
+// sent the first scheme's key on the second scheme's operations passed.
 export const a2 = defineCriterion({
   id: "ts-sdk/A2",
   area: "ts-sdk",
-  version: 1,
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -50,8 +115,9 @@ export const a2 = defineCriterion({
   ],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    if (!callRole(ctx)) return { na: "the API has no get or list operation to call" };
-    const schemes = declaredSchemes(ctx.subject.root);
+    const role = callRole(ctx);
+    if (!role) return { na: "the API has no get or list operation to call" };
+    const schemes = declaredSchemes(ctx.spec(), role.opKey);
     if (schemes && schemes.length === 0) return { na: "the API declares no security scheme" };
     return true;
   },
@@ -61,25 +127,78 @@ export const a2 = defineCriterion({
     const pkg = tsPackage(ctx.subject);
     if (!binding || !pkg) return ctx.unknown(`no TypeScript binding or package for ${role.opKey}`);
     const evidence: EvidenceRef[] = [];
-    const schemes = declaredSchemes(ctx.subject.root);
+    const schemes = declaredSchemes(ctx.spec(), role.opKey);
     const ok = { steps: [{ match: role.match, respond: [role.ok()] }] };
 
-    // The default credential lands where the declared scheme says.
+    // The default credential lands where a scheme the operation's requirement names says.
     let placement: boolean | undefined;
-    const scheme = schemes?.[0];
+    const exercised: string[] = [];
+    const unmeasured: string[] = [];
+    const misplaced: string[] = [];
+    // The canary each scheme carried, and the distinct canaries the subject is configured with.
+    const carried = new Map<string, string>();
+    const configured = new Set(Object.values((ctx as OwnedRunContext).loadSpec("ts", {}).credentials ?? {}).filter((value) => /^bench-canary-\d+$/.test(value)));
+    const canaryIn = (request: { headers: Array<[string, string]>; query: string } | undefined, entry: { kind: string; in?: string; wire?: string }): string | undefined => {
+      if (!request) return undefined;
+      const header = (name: string) => request.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
+      const text = entry.kind === "bearer" || entry.kind === "basic" ? header("authorization") : entry.in === "query" && entry.wire ? (new URLSearchParams(request.query).get(entry.wire) ?? "") : entry.in === "cookie" ? header("cookie") : entry.wire ? header(entry.wire) : "";
+      const plain = entry.kind === "basic" ? (() => { try { return Buffer.from(text.replace(/^Basic\s+/i, ""), "base64").toString("utf8"); } catch { return ""; } })() : text;
+      return /bench-canary-\d+/.exec(plain)?.[0];
+    };
+    const candidates = schemes?.some((entry) => entry.required) ? schemes.filter((entry) => entry.required) : schemes?.slice(0, 1) ?? [];
+    const scheme = candidates[0];
     if (scheme) {
       const worker = await ctx.worker("ts");
       const sent = await worker.call(role.opKey, role.args, "call", { script: ok });
       const request = sent.wire[0]?.request;
       const value = (name: string) => request?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
-      if (request) {
-        if (scheme.kind === "bearer") placement = /^Bearer bench-canary/.test(value("authorization"));
-        else if (scheme.kind === "basic") placement = /^Basic /.test(value("authorization"));
-        else if (scheme.in === "query" && scheme.wire) placement = new URLSearchParams(request.query).get(scheme.wire)?.startsWith("bench-canary") ?? false;
-        else if (scheme.in === "cookie" && scheme.wire) placement = value("cookie").includes(`${scheme.wire}=bench-canary`);
-        else if (scheme.wire) placement = value(scheme.wire).startsWith("bench-canary");
+      const placed = (entry: NonNullable<typeof scheme>): boolean => {
+        if (!request) return false;
+        if (entry.kind === "bearer") return /^Bearer bench-canary/.test(value("authorization"));
+        if (entry.kind === "basic") return /^Basic /.test(value("authorization"));
+        if (entry.in === "query" && entry.wire) return new URLSearchParams(request.query).get(entry.wire)?.startsWith("bench-canary") ?? false;
+        if (entry.in === "cookie" && entry.wire) return value("cookie").includes(`${entry.wire}=bench-canary`);
+        return entry.wire ? value(entry.wire).startsWith("bench-canary") : false;
+      };
+      const hit = request ? candidates.find(placed) : undefined;
+      if (request) placement = Boolean(hit);
+      const firstCanary = hit ? canaryIn(request, hit) : undefined;
+      if (hit && firstCanary) carried.set(hit.name, firstCanary);
+      evidence.push({ kind: "wire", summary: `the operation accepts ${candidates.map((entry) => `${entry.name} (${entry.kind}${entry.in ? ` in ${entry.in}` : ""})`).join(" or ")}: ${hit ? `the credential is where ${hit.name} puts it` : "the credential is where none of them puts it"}` });
+      // Every other declared scheme: a bound operation that requires it is called with the subject's
+      // configured credentials, and a credential must land where that scheme puts it. A scheme no
+      // operation of the spec requires has nothing to exercise. One that no bound operation requires, or
+      // whose credential the subject's configuration does not carry, is not measured (unknown, not partial).
+      const model = ctx.spec()!;
+      for (const other of schemes!.filter((entry) => !candidates.includes(entry))) {
+        if (!model.operations.some((op) => requiredSchemes(model, op.key).includes(other.name))) {
+          evidence.push({ kind: "text", summary: `${other.name}: declared, required by no operation of the spec` });
+          continue;
+        }
+        const bound = roleRequiring(ctx, model, other.name);
+        if (!bound || !tsBinding(ctx.subject, bound.opKey)) {
+          unmeasured.push(`${other.name} (no bound operation requires it)`);
+          continue;
+        }
+        const call = await worker.call(bound.opKey, bound.args, "call", { script: { steps: [{ match: bound.match, respond: [bound.ok()] }] } });
+        const sentRequest = call.wire[0]?.request;
+        const header = (name: string) => sentRequest?.headers.find(([key]) => key === name.toLowerCase())?.[1] ?? "";
+        const there = Boolean(sentRequest) && (other.kind === "bearer" ? /^Bearer bench-canary/.test(header("authorization")) : other.kind === "basic" ? /^Basic /.test(header("authorization")) : other.in === "query" && other.wire ? (new URLSearchParams(sentRequest!.query).get(other.wire)?.startsWith("bench-canary") ?? false) : other.in === "cookie" && other.wire ? header("cookie").includes(`${other.wire}=bench-canary`) : other.wire ? header(other.wire).startsWith("bench-canary") : false);
+        evidence.push({ kind: "wire", summary: `${other.name} (${other.kind}${other.in ? ` in ${other.in}` : ""}) on ${bound.opKey}: ${there ? "a configured credential is where the scheme puts it" : sentRequest ? "no configured credential is where the scheme puts it" : "the call sent no request"}` });
+        const own = there ? canaryIn(sentRequest, other) : undefined;
+        const holder = own ? [...carried].find(([, value]) => value === own)?.[0] : undefined;
+        if (there && own && !holder) {
+          carried.set(other.name, own);
+          exercised.push(other.name);
+        } else if (there && holder) {
+          // The credential is placed where this scheme puts it, but it is another scheme's.
+          const spare = [...configured].some((value) => ![...carried.values()].includes(value));
+          evidence.push({ kind: "wire", summary: `${other.name} on ${bound.opKey} carried ${own}, the credential ${holder} carried${spare ? "; a distinct credential was configured for it" : "; the configuration has no other credential"}` });
+          if (spare) misplaced.push(`${other.name} sends the ${holder} credential, not its own`);
+          else unmeasured.push(`${other.name} (only one credential is configured, so its own option could not be told apart)`);
+        } else if (there) exercised.push(other.name);
+        else unmeasured.push(`${other.name} (${bound.opKey} carried no configured credential where the scheme puts it; the subject's configuration names no option for it)`);
       }
-      evidence.push({ kind: "wire", summary: `scheme ${scheme.name} (${scheme.kind}${scheme.in ? ` in ${scheme.in}` : ""}): ${placement ? "the credential is where the spec puts it" : "the credential is not where the spec puts it"}` });
     }
 
     // A function credential is called again for every call and every attempt.
@@ -103,10 +222,11 @@ export const a2 = defineCriterion({
     if (!rotation.calls) return ctx.fail(`${rotation.form} is accepted but called only once, so the credential cannot refresh`, evidence);
     const gaps: string[] = [];
     if (!rotation.attempts) gaps.push("a retry reuses the first attempt's credential");
-    if (placement === undefined) gaps.push("the scheme placement could not be read (no model of the API's schemes)");
-    if ((schemes?.length ?? 0) > 1) gaps.push(`only the first of ${schemes!.length} declared schemes was exercised`);
+    if (placement === undefined) gaps.push(schemes ? "the scheme placement could not be read (the call sent no request)" : "the scheme placement could not be read (no spec is pinned for this subject)");
+    gaps.push(...misplaced);
     if (gaps.length) return ctx.partial(`${rotation.form} refreshes per call; ${gaps.join("; ")}`, evidence);
-    return ctx.pass(`the declared scheme is placed as the spec says and ${rotation.form} is called per call and per attempt`, evidence);
+    if (unmeasured.length) return ctx.unknown(`${rotation.form} refreshes per call and per attempt and the called operation's scheme is placed as the spec says; not measured: ${unmeasured.join("; ")}`, evidence);
+    return ctx.pass(`${exercised.length ? `all ${candidates.length + exercised.length} declared schemes that operations require are placed as the spec says (${[...candidates.map((entry) => entry.name), ...exercised].join(", ")})` : "the declared scheme is placed as the spec says"} and ${rotation.form} is called per call and per attempt`, evidence);
   },
   redFixtures: [
     {
@@ -120,13 +240,9 @@ export const a2 = defineCriterion({
   ],
 });
 
-/** The spec of the subject declares webhooks (OpenAPI 3.1 webhooks or x-webhooks). */
-function declaresWebhooks(root: string): boolean | undefined {
-  for (const name of ["openapi.yaml", "openapi.yml", "openapi.json"]) {
-    const path = join(root, name);
-    if (existsSync(path)) return /^(webhooks|x-webhooks):|"(webhooks|x-webhooks)"\s*:/m.test(readFileSync(path, "utf8"));
-  }
-  return undefined;
+/** Whether the spec declares webhooks (OpenAPI 3.1 webhooks or x-webhooks); undefined with no spec. */
+function declaresWebhooks(model: SpecModel | undefined): boolean | undefined {
+  return model ? specWebhookEvents(model).length > 0 : undefined;
 }
 
 /** Every module of the TS package that may hold a verifier: the entry and any subpath export named like webhooks. */
@@ -160,18 +276,28 @@ function verifiers(mod, client) {
   if (hook) for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(hook) ?? {})) if (name !== "constructor" && typeof hook[name] === "function" && NAME.test(name)) out.push(["client.webhooks." + name, hook[name], hook]);
   return out;
 }
-async function attempt(fn, self, delivery) {
-  const shapes = [
-    () => fn.call(self, delivery.body, delivery.headers, delivery.secret),
-    () => fn.call(self, { payload: delivery.body, body: delivery.body, headers: delivery.headers, secret: delivery.secret }),
-    () => fn.call(self, delivery.body, delivery.secret, delivery.headers),
-  ];
-  const errors = [];
-  for (const shape of shapes) {
-    try { const value = await shape(); return { ok: true, value: value === undefined ? null : typeof value }; }
-    catch (error) { errors.push({ name: error && error.constructor ? error.constructor.name : typeof error, message: String(error && error.message).slice(0, 160) }); }
+const SHAPES = [
+  (fn, self, delivery) => fn.call(self, delivery.body, delivery.headers, delivery.secret),
+  (fn, self, delivery) => fn.call(self, { payload: delivery.body, body: delivery.body, headers: delivery.headers, secret: delivery.secret }),
+  (fn, self, delivery) => fn.call(self, delivery.body, delivery.secret, delivery.headers),
+];
+// One call shape: whether the delivery was accepted, and the error class it was rejected with.
+async function tryShape(fn, self, delivery, index) {
+  try { const value = await SHAPES[index](fn, self, delivery); return { ok: true, shape: index, value: value === undefined ? null : typeof value }; }
+  catch (error) { return { ok: false, shape: index, errors: [{ name: error && error.constructor ? error.constructor.name : typeof error, message: String(error && error.message).slice(0, 160) }] }; }
+}
+// The valid delivery picks the call shape (the first that accepts it); every other delivery is tried in that
+// shape, so a rejection's class is the verifier's own answer and not a wrong-arguments error.
+async function deliveriesThrough(fn, self) {
+  const results = {};
+  let shape = -1;
+  for (let index = 0; index < SHAPES.length && shape < 0; index += 1) {
+    const valid = await tryShape(fn, self, DELIVERIES.valid, index);
+    if (valid.ok) { shape = index; results.valid = valid; }
   }
-  return { ok: false, errors };
+  if (shape < 0) { results.valid = await tryShape(fn, self, DELIVERIES.valid, 0); shape = 0; }
+  for (const [label, delivery] of Object.entries(DELIVERIES)) if (label !== "valid") results[label] = await tryShape(fn, self, delivery, shape);
+  return results;
 }
 export async function invoke(ctx) {
   const found = [];
@@ -181,11 +307,7 @@ export async function invoke(ctx) {
     for (const entry of verifiers(mod, ctx.client)) found.push(entry);
   }
   const report = { verifiers: found.map(([name]) => name), results: {} };
-  for (const [name, fn, self] of found) {
-    const results = {};
-    for (const [label, delivery] of Object.entries(DELIVERIES)) results[label] = await attempt(fn, self, delivery);
-    report.results[name] = results;
-  }
+  for (const [name, fn, self] of found) report.results[name] = await deliveriesThrough(fn, self);
   return report;
 }
 `,
@@ -209,10 +331,14 @@ function deliveries(): Record<string, { body: string; headers: Record<string, st
   };
 }
 
+// v2: whether the API sends webhooks is the spec bench reads (ctx.spec()), not an openapi file in the
+// subject's root: an exemplar with a pinned spec was unknown although the spec answers it. The tampered,
+// stale and unsigned deliveries go through the call shape that accepted the valid one, so a rejection's
+// error class is the verifier's own (v1 kept the last shape's error, a wrong-arguments error).
 export const a3 = defineCriterion({
   id: "ts-sdk/A3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -224,12 +350,12 @@ export const a3 = defineCriterion({
   ],
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
-    const declared = declaresWebhooks(ctx.subject.root);
+    const declared = declaresWebhooks(ctx.spec());
     if (declared === false) return { na: "the API declares no webhooks" };
     return tsPackage(ctx.subject) ? true : { na: "the manifest names no TypeScript entry" };
   },
   async run(ctx) {
-    if (declaresWebhooks(ctx.subject.root) === undefined) return ctx.unknown("the subject carries no spec, so whether the API sends webhooks is not known");
+    if (declaresWebhooks(ctx.spec()) === undefined) return ctx.unknown("no spec is pinned for this subject, so whether the API sends webhooks is not known");
     const pkg = tsPackage(ctx.subject)!;
     const adapter = webhookAdapter(ctx.scratch, verifierModules(pkg.entry), deliveries());
     const worker = await ctx.worker("ts", { adapter, bindings: { "probe:webhooks": { kind: "adapter" } as OpBinding } });

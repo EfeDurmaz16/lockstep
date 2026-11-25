@@ -34,8 +34,10 @@ export interface ExemplarSettlement {
   row: CriterionId;
   exemplar: string;
   status: VerdictStatus;
-  ruling: ExemplarRuling;
+  ruling: ExemplarRuling | "open";
   why: string;
+  /** The bench note the ruling was written against. A ruling settles a verdict only while its note still says the same. */
+  note?: string;
 }
 export interface SettlementsFile {
   schema: "bench.settlements/v1";
@@ -65,6 +67,36 @@ export function settlementFor(file: SettlementsFile): (disagreement: Disagreemen
   };
 }
 
-export function exemplarSettlementFor(file: SettlementsFile, row: CriterionId, exemplar: string, status: VerdictStatus): ExemplarSettlement | undefined {
-  return file.exemplars.find((entry) => entry.row === row && (entry.exemplar === exemplar || entry.exemplar === "*") && entry.status === status);
+/**
+ * A note as compared for staleness: numbers, temp paths and ports do not count (an import time of 0.16 s
+ * against 0.17 s is the same finding); words do. A bare 0 counts: "0 test cases" is not "3786 test cases",
+ * so a reader that broke and found nothing does not keep the ruling written against what it found.
+ */
+export function noteKey(note: string): string {
+  return note
+    .replace(/\/(?:private\/)?(?:tmp|var\/folders)\/\S*/g, "<path>")
+    .replace(/127\.0\.0\.1:\d+|localhost:\d+/g, "<host>")
+    .replace(/\d+(?:[.,]\d+)*/g, (number) => (/^0+$/.test(number) ? "<zero>" : "#"))
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+export interface ExemplarSettlementMatch {
+  entry: ExemplarSettlement;
+  /** settled: a ruling whose note still matches; open: not reviewed yet; stale: the verdict's note changed since the ruling. */
+  state: "settled" | "open" | "stale";
+}
+
+/**
+ * The ruling for one exemplar verdict. Only a written ruling (not "open") whose stored note matches the
+ * verdict's note settles it: a ruling written against another note (an earlier run, a changed criterion)
+ * is stale and must be re-derived, so a stale reason never settles a verdict it no longer describes.
+ */
+export function exemplarSettlementFor(file: SettlementsFile, row: CriterionId, exemplar: string, status: VerdictStatus, note: string): ExemplarSettlementMatch | undefined {
+  const entry = file.exemplars.find((candidate) => candidate.row === row && (candidate.exemplar === exemplar || candidate.exemplar === "*") && candidate.status === status);
+  if (!entry) return undefined;
+  if (entry.ruling === "open") return { entry, state: "open" };
+  if (entry.note === undefined || noteKey(entry.note) !== noteKey(note)) return { entry, state: "stale" };
+  return { entry, state: "settled" };
 }

@@ -11,7 +11,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { getOrList } from "./errors.js";
 import { ref } from "./refs.js";
-import { argsWithExtra, helpText, modelVisible, operationSurface, routeFor, withMcp, type McpSession } from "./support.js";
+import { anyRequestScript, argsWithExtra, genericOk, helpText, listedWrites, modelVisible, operationSurface, routeFor, unboundNote, withMcp, WRITE_METHODS, writesSent, type McpSession } from "./support.js";
 
 const IDEMPOTENCY = /idempotency/i;
 
@@ -48,10 +48,19 @@ const flaky = (match: KeyedWrite["match"], ok: unknown = { id: "bench_1" }): Scr
   steps: [{ match, respond: [{ status: 503, headers: { "retry-after": "0" } }, { status: 200, headers: { "content-type": "application/json" }, body: { json: ok } }] }],
 });
 
+/** A write tool the server lists, called once with 503 then 201 on every write: how many writes went out, and the result. */
+async function listedWriteAfter503(session: McpSession): Promise<{ tool: string; writes: number; keyed: boolean; text: string } | undefined> {
+  const target = listedWrites(await session.tools()).writes[0];
+  if (!target) return undefined;
+  const outcome = await session.call(target.tool.name, target.args, { script: anyRequestScript({ respond: [{ status: 503, headers: { "retry-after": "0" } }, genericOk(201)] }) });
+  const keyed = Object.keys(target.tool.inputSchema?.properties ?? {}).some((name) => IDEMPOTENCY.test(name));
+  return { tool: target.tool.name, writes: writesSent(outcome.wire).length, keyed, text: modelVisible(outcome).replace(/\s+/g, " ").slice(0, 120) };
+}
+
 export const r1 = defineCriterion({
   id: "mcp/R1",
   area: "mcp",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -60,10 +69,32 @@ export const r1 = defineCriterion({
   exemplarRefs: [ref.stripe("tools/typescript/src/shared/api.ts", undefined, "idempotency on writes"), ref.cloudflare("src/tools/execute.ts", 470, "replaySafe")],
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
-    return ctx.role("create") || ctx.role("update") ? true : { na: "the API has no write operation" };
+    // v2: an exemplar with no write role bound is judged on a write tool its server lists.
+    return ctx.role("create") || ctx.role("update") || ctx.subject.kind === "exemplar" ? true : { na: "the API has no write operation" };
   },
   async run(ctx) {
     const evidence: EvidenceRef[] = [];
+    if (!ctx.role("create") && !ctx.role("update")) {
+      // No spec and no write role: the unkeyed half can be measured on a listed write tool; whether the
+      // API has an idempotency key the tools leave out cannot be read without a pinned spec.
+      const seen = await withMcp(ctx, {}, listedWriteAfter503);
+      if (!seen) return ctx.unknown(unboundNote(ctx, "create or update", "the server lists no write tool bench can build a call for"));
+      evidence.push({ kind: "wire", summary: `${seen.tool} (listed as a write, no role bound), 503 then 201: ${seen.writes} writes sent; a tool takes an idempotency argument: ${seen.keyed}; result: ${seen.text}` });
+      if (!seen.writes) return ctx.unknown(`${seen.tool} sent no write with the arguments bench built, so the replay rule could not be observed`, evidence);
+      if (seen.writes > 1 && !seen.keyed) return ctx.fail(`${seen.tool} takes no idempotency key and its write was sent ${seen.writes} times after a 503`, evidence);
+      // v3: the lock may pin the API's spec (ctx.spec()). Then bench reads from it whether any write of the
+      // API declares an idempotency header, instead of saying no spec is pinned.
+      const model = ctx.spec();
+      if (!model) return ctx.unknown(`${seen.tool} sends an unkeyed write once after a 503; whether the API has an idempotency key the tools leave out needs a pinned spec (none for this exemplar)`, evidence);
+      const writes = model.operations.filter((op) => (WRITE_METHODS as readonly string[]).includes(op.method));
+      const keyedOps = writes.filter((op) => op.params.some((param) => param.in === "header" && IDEMPOTENCY.test(param.name)));
+      evidence.push({ kind: "file", summary: `the pinned spec declares ${writes.length} write operations; ${keyedOps.length} declare an idempotency header${keyedOps.length ? ` (${keyedOps.slice(0, 2).map((op) => op.key).join(", ")})` : ""}` });
+      if (!keyedOps.length) return ctx.pass(`the API's pinned spec declares no idempotency header on its ${writes.length} write operations; ${seen.tool} sends its unkeyed write once after a 503`, evidence);
+      const tools = await withMcp(ctx, {}, (session) => session.tools());
+      const taking = tools.filter((tool) => Object.keys(tool.inputSchema?.properties ?? {}).some((name) => IDEMPOTENCY.test(name)));
+      if (!taking.length) return ctx.fail(`the API declares an idempotency header on ${keyedOps.length} write operations (${keyedOps[0]!.key}) and no listed tool takes one`, evidence);
+      return ctx.unknown(`${taking.length} listed tools take an idempotency argument, but no write role is bound for this exemplar, so a keyed retry cannot be run on it`, evidence);
+    }
     const failures: string[] = [];
     const gaps: string[] = [];
     const keyed = keyedWrites(ctx);
@@ -123,7 +154,7 @@ function timeoutFlag(help: string): string | undefined {
 export const r2 = defineCriterion({
   id: "mcp/R2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -132,38 +163,62 @@ export const r2 = defineCriterion({
   exemplarRefs: [ref.cloudflare("src/tools/execute.ts", 53, "replaySafe only when every request was a read or refused"), ref.cloudflare("src/tools/execute.ts", 499, "do not auto-retry")],
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
-    return ctx.role("create") ? true : { na: "the API has no create operation" };
+    // v2: an exemplar with no create role bound is judged on a write tool its server lists.
+    return ctx.role("create") || ctx.subject.kind === "exemplar" ? true : { na: "the API has no create operation" };
   },
   async run(ctx) {
-    const create = ctx.role("create")!;
+    const create = ctx.role("create");
     const evidence: EvidenceRef[] = [];
     const unknownOutcome = /may have (been )?(applied|committed|succeeded|gone through)|outcome (is )?unknown|unknown outcome|"outcome":"unknown"|not know whether/i;
     const readFirst = /\bread\b.*\bbefore\b|\bcheck\b.*\bbefore\b|before retry/i;
-    const check = async (session: McpSession, label: string, script: Script, timeoutMs: number): Promise<boolean> => {
-      const route = await routeFor(ctx, session, create.opKey);
-      if (!route) return false;
-      const key = create.idempotencyHeader;
-      const args = key ? argsWithExtra(route, create.args, { [key]: "bench-idem-r2" }) : route.args(create.args);
-      const outcome = await session.call(route.tool, args, { script, timeoutMs, waitMs: 1_000 });
+    // The write to interrupt: the create role's tool, else (an exemplar) a write tool the server lists.
+    let listed: { tool: string; args: Record<string, unknown> } | undefined;
+    if (!create) {
+      listed = await withMcp(ctx, {}, async (session) => {
+        const target = listedWrites(await session.tools()).writes[0];
+        return target ? { tool: target.tool.name, args: target.args } : undefined;
+      });
+      if (!listed) return ctx.unknown(unboundNote(ctx, "create", "the server lists no write tool bench can build a call for"));
+      evidence.push({ kind: "result", summary: `no create role is bound; judged on ${listed.tool}, which the server lists as a write, with arguments from its inputSchema` });
+    }
+    const interrupted = (fault: NonNullable<Script["steps"][number]["fault"]>): Script =>
+      create ? { steps: [{ match: create.match, fault, faultOn: [0, 1, 2, 3, 4], respond: [create.ok()] }] } : anyRequestScript({ fault });
+    const check = async (session: McpSession, label: string, script: Script, timeoutMs: number): Promise<boolean | undefined> => {
+      let tool: string;
+      let args: Record<string, unknown>;
+      const key = create?.idempotencyHeader;
+      if (create) {
+        const route = await routeFor(ctx, session, create.opKey);
+        if (!route) return false;
+        tool = route.tool;
+        args = key ? argsWithExtra(route, create.args, { [key]: "bench-idem-r2" }) : route.args(create.args);
+      } else {
+        tool = listed!.tool;
+        args = listed!.args;
+      }
+      const outcome = await session.call(tool, args, { script, timeoutMs, waitMs: 1_000 });
       const text = modelVisible(outcome);
-      const sent = outcome.wire.length > 0;
+      const sent = create ? outcome.wire.length > 0 : writesSent(outcome.wire).length > 0;
       const said = unknownOutcome.test(text) && readFirst.test(text);
       const namesKey = key ? text.includes("bench-idem-r2") : true;
       evidence.push({ kind: "text", summary: `${label}: ${outcome.wire.length} attempts; ${said ? "says the write may have committed and to read first" : "does not flag an unknown outcome"}${key ? `; key ${namesKey ? "named" : "not named"}` : ""}: ${text.replace(/\s+/g, " ").slice(0, 200)}` });
+      // A listed tool that never sent its write was not interrupted: nothing was observed.
+      if (!create && !sent) return undefined;
       return sent && said && namesKey;
     };
     const help = await helpText(ctx);
     const flag = timeoutFlag(help);
     const results: Record<string, boolean | undefined> = {};
     await withMcp(ctx, {}, async (session) => {
-      results.dropped = await check(session, "connection dropped after the write arrived", { steps: [{ match: create.match, fault: { kind: "reset" }, faultOn: [0, 1, 2, 3, 4], respond: [create.ok()] }] }, 30_000);
+      results.dropped = await check(session, "connection dropped after the write arrived", interrupted({ kind: "reset" }), 30_000);
     });
     if (flag) {
       await withMcp(ctx, { args: [flag, "1500"] }, async (session) => {
-        results.timeout = await check(session, `timeout (${flag} 1500, upstream hangs)`, { steps: [{ match: create.match, fault: { kind: "hang", ms: 8_000 }, faultOn: [0, 1, 2, 3, 4], respond: [create.ok()] }] }, 20_000);
+        results.timeout = await check(session, `timeout (${flag} 1500, upstream hangs)`, interrupted({ kind: "hang", ms: 8_000 }), 20_000);
       });
     } else evidence.push({ kind: "result", summary: "no timeout option documented in --help; the timeout case was not run" });
     const ran = Object.values(results).filter((value) => value !== undefined);
+    if (!ran.length) return ctx.unknown(`${listed?.tool ?? "the write tool"} sent no write with the arguments bench built, so no interrupted write was observed`, evidence);
     const good = ran.filter(Boolean).length;
     if (good === 0) return ctx.fail("an interrupted write reads as a clean failure, not as an unknown outcome", evidence);
     if (good < ran.length || !flag) return ctx.partial(`${good} of ${ran.length} interrupted writes are reported as unknown outcomes${flag ? "" : "; the timeout case could not be run"}`, evidence);

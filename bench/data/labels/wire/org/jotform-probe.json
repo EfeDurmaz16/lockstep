@@ -1,0 +1,67 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/org/jotform-probe",
+  "level": "wire",
+  "tool": "org",
+  "source": "experiments/research/2026-11-17/internal/jotform-case.md line 27 (bottom line, row 3), line 119 (section 2a, folders row) and line 269 (verification table, row 3, re-probe of both routes and their /v1/ forms)",
+  "provenance": "observed-live",
+  "labeledBy": "PR 2 labeling agent (stage L0) from the Jotform case; the Jotform API was not called for this file",
+  "labeledAt": "2026-11-18",
+  "note": "Measured live on 2026-11-17 by the research run with keyless GETs (no API key, no account). G2-08 passes when at least one of these routes is reported as endpoint-deprecated-live with the replacement text, from a live run with --probe --api-base-url https://api.jotform.com or from the recorded exchange kept for the merge tier.",
+  "baseUrl": "https://api.jotform.com",
+  "answer": {
+    "status": 400,
+    "signal": "body-text",
+    "text": "This endpoint is deprecated. Please refer to the Label feature endpoints",
+    "replacement": "Label feature endpoints"
+  },
+  "routes": [
+    {
+      "id": "jotform-get-user-folders",
+      "operationKey": "GET /user/folders",
+      "path": "/user/folders",
+      "probed": [
+        "https://api.jotform.com/user/folders",
+        "https://api.jotform.com/v1/user/folders"
+      ],
+      "status": 400,
+      "signal": "body-text",
+      "text": "This endpoint is deprecated. Please refer to the Label feature endpoints",
+      "replacement": "Label feature endpoints",
+      "expectedFact": "endpoint-deprecated-live",
+      "sourceLine": "internal/jotform-case.md:27",
+      "calledBy": "the folders row of the coverage table (internal/jotform-case.md:105); jotform-api-ios calls /users/folders instead (JotForm.m:167), which answers 404",
+      "knownDrift": "regrade-jotform-folders-deprecated"
+    },
+    {
+      "id": "jotform-get-folder-by-id",
+      "operationKey": "GET /folder/{id}",
+      "path": "/folder/{id}",
+      "probed": [
+        "https://api.jotform.com/folder/1",
+        "https://api.jotform.com/v1/folder/1"
+      ],
+      "status": 400,
+      "signal": "body-text",
+      "text": "This endpoint is deprecated. Please refer to the Label feature endpoints",
+      "replacement": "Label feature endpoints",
+      "expectedFact": "endpoint-deprecated-live",
+      "sourceLine": "internal/jotform-case.md:27",
+      "calledBy": [
+        "jotform/jotform-api-python jotform.py:407",
+        "jotform/jotform-api-php JotForm.php:421",
+        "jotform/jotform-api-ruby JotForm.rb:123",
+        "jotform/jotform-api-go JotForm.go:396",
+        "jotform/jotform-api-go v2/JotForm.go:401",
+        "jotform/jotform-api-csharp APIClient.cs:508",
+        "jotform/jotform-api-java JotForm.java:552",
+        "jotform/jotform-api-scala JotForm.scala:436",
+        "jotform/jotform-api-android JotformAPIClient.java:363",
+        "jotform/jotform-api-ios JotForm.m:174",
+        "jotform/jotform-api-nodejs lib/folder.ts:18"
+      ],
+      "calledByFrom": "internal/jotform-case.md:269",
+      "knownDrift": "regrade-jotform-folders-deprecated"
+    }
+  ]
+}

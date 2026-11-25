@@ -6,7 +6,9 @@ import type { EvidenceRef } from "../../core/types.js";
 import { operationOf, regenerate } from "./regen.js";
 import { ref } from "./refs.js";
 import { noServer } from "./shape.js";
-import { operationSurface, routeFor, withMcp, type McpTool } from "./support.js";
+import { brandWords, readRoots } from "./scope.js";
+import { anyRequestScript, operationSurface, resultText, routeFor, synthToolArgs, withMcp, type McpTool } from "./support.js";
+import { committedDefinitions } from "./testing.js";
 
 const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
 
@@ -80,19 +82,10 @@ export const n1 = defineCriterion({
   ],
 });
 
-/** Slug words of the API brand: "Harbor" -> harbor; "Hetzner Cloud API" -> hetzner, cloud. */
-function brandWords(ctx: { subject: { manifest?: { api: { name: string }; packages: { ts?: { name: string }; mcp?: { bin: string } } } } }): string[] {
-  const names = [ctx.subject.manifest?.api.name, ctx.subject.manifest?.packages.ts?.name?.replace(/^@[^/]+\//, ""), ctx.subject.manifest?.packages.mcp?.bin]
-    .filter((name): name is string => Boolean(name))
-    .flatMap((name) => camelWords(name))
-    .filter((word) => !["api", "mcp", "sdk", "the", "rest", "v1", "v2", "v3", "server"].includes(word));
-  return [...new Set(names)];
-}
-
 export const n2 = defineCriterion({
   id: "mcp/N2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -103,19 +96,19 @@ export const n2 = defineCriterion({
   async run(ctx) {
     const tools = await withMcp(ctx, {}, (session) => session.tools());
     if (!tools.length) return ctx.fail("the server lists no tools");
-    const prefixes = new Map<string, string[]>();
-    for (const tool of tools) {
-      const prefix = tool.name.split(/[_.-]/)[0]!.toLowerCase();
-      prefixes.set(prefix, [...(prefixes.get(prefix) ?? []), tool.name]);
-    }
-    const [top, members] = [...prefixes].sort((a, b) => b[1].length - a[1].length)[0]!;
+    // v2: the prefix the rule asks for is the service's name (a brand word of the API, its package or its
+    // bin), not whatever first word most tools share: verb-first names (get_, find_) share a word too.
     const brand = brandWords(ctx);
-    const evidence: EvidenceRef[] = [{ kind: "result", summary: `prefixes: ${[...prefixes].map(([prefix, names]) => `${prefix} x${names.length}`).join(", ")}; brand words ${brand.join(", ")}` }];
-    const without = tools.filter((tool) => !tool.name.toLowerCase().startsWith(top)).map((tool) => tool.name);
-    if (without.length) return ctx.fail(`${without.length} of ${tools.length} tools lack the shared prefix ${top}_ (${without.slice(0, 4).join(", ")})`, evidence);
-    const branded = brand.some((word) => word.startsWith(top) || top.startsWith(word));
-    if (!branded) return ctx.partial(`every tool starts with ${top}_, which is not the API's name (${brand.join(", ")})`, evidence);
-    return ctx.pass(`all ${members.length} tools start with the service prefix ${top}_`, evidence);
+    const prefixOf = (name: string): string | undefined => brand.find((word) => new RegExp(`^${word}[_.-]`, "i").test(name));
+    const prefixed = tools.filter((tool) => prefixOf(tool.name));
+    const without = tools.filter((tool) => !prefixOf(tool.name)).map((tool) => tool.name);
+    const firstWords = new Map<string, number>();
+    for (const tool of tools) firstWords.set(tool.name.split(/[_.-]/)[0]!.toLowerCase(), (firstWords.get(tool.name.split(/[_.-]/)[0]!.toLowerCase()) ?? 0) + 1);
+    const evidence: EvidenceRef[] = [{ kind: "result", summary: `service words ${brand.join(", ") || "none"}; ${prefixed.length} of ${tools.length} tools start with one; first words: ${[...firstWords].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([word, count]) => `${word} x${count}`).join(", ")}` }];
+    if (!brand.length) return ctx.unknown("the subject names no service (API name, package or bin) to check the prefix against", evidence);
+    if (!prefixed.length) return ctx.fail(`no tool starts with the service name (${brand.join(", ")}): ${without.slice(0, 4).join(", ")}`, evidence);
+    if (without.length) return ctx.fail(`${without.length} of ${tools.length} tools lack the service prefix (${without.slice(0, 4).join(", ")})`, evidence);
+    return ctx.pass(`all ${tools.length} tools start with the service prefix ${prefixOf(tools[0]!.name)}_`, evidence);
   },
   redFixtures: [
     {
@@ -173,18 +166,49 @@ export const n3 = defineCriterion({
 export const n4 = defineCriterion({
   id: "mcp/N4",
   area: "mcp",
-  version: 1,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
   tier: "merge",
-  subjectKinds: ["kit"],
+  subjectKinds: ["kit", "exemplar"],
   exemplarRefs: [ref.github("docs/tool-renaming.md", undefined, "deprecated tool aliases"), ref.github("pkg/github/deprecated_tool_aliases.go"), ref.sentry("docs/contributing/adding-tools.md", 10, "deprecated tools leave tools/list")],
   applies(ctx) {
     if (!ctx.has("mcp")) return { na: "the subject ships no MCP server" };
     return ctx.role("get") || ctx.role("list") ? true : { na: "the API has no get or list operation to rename" };
   },
   async run(ctx) {
+    // v2: an exemplar is judged too. A published server has no generator to rename an operation with,
+    // so the rename needs two releases of it: unknown, not left out (left out made the area ungraded).
+    if (!ctx.subject.lockstepCli) {
+      // v3: a producer that keeps its renames in its tool definitions (an entry marked deprecated with the
+      // names that replace it) gives bench the rename to check on the published server: the old name must
+      // leave tools/list and still resolve when called. With no declared rename the check needs two releases.
+      const declared = [...committedDefinitions(readRoots(ctx)).snaps.values()]
+        .map((entry) => ({ name: String(entry.name), entry, replacedBy: (entry.deprecated as { replacedBy?: unknown } | undefined)?.replacedBy }))
+        .filter((entry): entry is { name: string; entry: Record<string, unknown>; replacedBy: string[] } => Array.isArray(entry.replacedBy) && entry.replacedBy.length > 0 && entry.replacedBy.every((name) => typeof name === "string"));
+      if (!declared.length) return ctx.unknown("no generator to rename an operation with; a rename check on a published server needs two of its releases");
+      const seen = await withMcp(ctx, {}, async (session) => {
+        const listed = new Set((await session.tools()).map((tool) => tool.name));
+        const out: Array<{ name: string; listed: boolean; replacementListed: boolean; resolves: boolean; said: string }> = [];
+        for (const rename of declared) {
+          const args = synthToolArgs(rename.entry as unknown as McpTool) ?? {};
+          const outcome = await session.call(rename.name, args, { script: anyRequestScript() });
+          const said = (outcome.error?.message ?? resultText(outcome.result)).replace(/\s+/g, " ").slice(0, 80);
+          const unknownTool = Boolean(outcome.error) || (outcome.result?.isError === true && outcome.wire.length === 0 && /not found|unknown tool|no such tool/i.test(said));
+          out.push({ name: rename.name, listed: listed.has(rename.name), replacementListed: rename.replacedBy.some((name) => listed.has(name)), resolves: Boolean(outcome.result) && !unknownTool, said });
+        }
+        return out;
+      });
+      const live = seen.filter((rename) => rename.replacementListed);
+      const evidence: EvidenceRef[] = [{ kind: "result", summary: `${declared.length} tools are declared deprecated with a replacement (${declared.map((rename) => `${rename.name} -> ${rename.replacedBy.join("|")}`).join("; ").slice(0, 300)}); ${seen.map((rename) => `${rename.name}: ${rename.listed ? "listed" : "not listed"}, call ${rename.resolves ? "resolves" : `refused (${rename.said})`}`).join("; ")}` }];
+      if (!live.length) return ctx.unknown("the declared replacements are not on the default surface, so the renames cannot be checked on it", evidence);
+      const renameOk = live.every((rename) => rename.resolves);
+      const deprecateOk = live.every((rename) => !rename.listed);
+      if (renameOk && deprecateOk) return ctx.pass(`${live.length} renamed tools keep their old names callable and leave tools/list`, evidence);
+      if (renameOk || deprecateOk) return ctx.partial(renameOk ? "the old tool names still resolve, but the deprecated tools stay in tools/list" : `the deprecated tools leave tools/list, but ${live.filter((rename) => !rename.resolves).length} of ${live.length} old tool names no longer resolve (${live.find((rename) => !rename.resolves)!.name})`, evidence);
+      return ctx.fail(`${live.length} renamed tools stay listed under names that no longer resolve`, evidence);
+    }
     const renamed = (ctx.role("get") ?? ctx.role("list"))!;
     const deprecated = ctx.role("list") && ctx.role("list")!.opKey !== renamed.opKey ? ctx.role("list")! : ctx.role("create");
     const evidence: EvidenceRef[] = [];

@@ -1,0 +1,729 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/ory__client-python",
+  "level": "wire",
+  "tool": "read",
+  "source": "ory/client-python@350faa55bd5b9318b13f75ae95b9c113fccf3ced docs: rows of the generated endpoint table; 179 rows, 179 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "ory__client-python",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/.well-known/change-password"
+    },
+    {
+      "verb": "GET",
+      "path": "/.well-known/jwks.json"
+    },
+    {
+      "verb": "GET",
+      "path": "/.well-known/openid-configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/.well-known/ory/webauthn.js"
+    },
+    {
+      "verb": "GET",
+      "path": "/.well-known/webauthn"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/clients"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/clients"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/clients/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/clients/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/clients/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/clients/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/clients/{id}/lifespans"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/clients/{id}/secrets/rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/clients/{id}/secrets/rotate"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/courier/messages"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/courier/messages/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/identities"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/identities"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/identities"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/identities/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/identities/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/identities/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/identities/{id}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/identities/{id}/credentials/{type}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/identities/{id}/sessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/identities/{id}/sessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/identities/by/external/{externalID}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/keys/{set}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/keys/{set}"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/keys/{set}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/keys/{set}"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/keys/{set}/{kid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/keys/{set}/{kid}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/keys/{set}/{kid}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/oauth2/auth/requests/consent"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/consent/accept"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/consent/reject"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/device/accept"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/oauth2/auth/requests/login"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/login/accept"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/login/reject"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/oauth2/auth/requests/logout"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/logout/accept"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/oauth2/auth/requests/logout/reject"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/oauth2/auth/sessions/consent"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/oauth2/auth/sessions/consent"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/oauth2/auth/sessions/login"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/oauth2/introspect"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/oauth2/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/recovery/code"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/recovery/link"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/relation-tuples"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/relation-tuples"
+    },
+    {
+      "verb": "PUT",
+      "path": "/admin/relation-tuples"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/sessions"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/sessions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/sessions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/sessions/{id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/admin/sessions/{id}/extend"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/test-login-flows"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/trust/grants/jwt-bearer/issuers"
+    },
+    {
+      "verb": "POST",
+      "path": "/admin/trust/grants/jwt-bearer/issuers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/admin/trust/grants/jwt-bearer/issuers/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/admin/trust/grants/jwt-bearer/issuers/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/credentials"
+    },
+    {
+      "verb": "GET",
+      "path": "/elements/configuration"
+    },
+    {
+      "verb": "GET",
+      "path": "/namespaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth2/auth"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/device/auth"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth2/device/verify"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/register"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/oauth2/register/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth2/register/{id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/oauth2/register/{id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/revoke"
+    },
+    {
+      "verb": "GET",
+      "path": "/oauth2/sessions/logout"
+    },
+    {
+      "verb": "POST",
+      "path": "/oauth2/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/opl/syntax/check"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{project_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/{project_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/eventstreams"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/eventstreams"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project_id}/eventstreams/{event_stream_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/{project_id}/eventstreams/{event_stream_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/opl/validate"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/organizations"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/organizations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project_id}/organizations/{organization_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/organizations/{organization_id}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/projects/{project_id}/organizations/{organization_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project_id}/organizations/{organization_id}/onboarding-portal-links"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/organizations/{organization_id}/onboarding-portal-links"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project_id}/organizations/{organization_id}/onboarding-portal-links/{onboarding_portal_link_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project_id}/organizations/{organization_id}/onboarding-portal-links/{onboarding_portal_link_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/projects/{project_id}/revision/{revision_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project}/members"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project}/members/{member}"
+    },
+    {
+      "verb": "GET",
+      "path": "/projects/{project}/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/projects/{project}/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/projects/{project}/tokens/{token_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/relation-tuples"
+    },
+    {
+      "verb": "POST",
+      "path": "/relation-tuples/batch/check"
+    },
+    {
+      "verb": "GET",
+      "path": "/relation-tuples/check"
+    },
+    {
+      "verb": "POST",
+      "path": "/relation-tuples/check"
+    },
+    {
+      "verb": "GET",
+      "path": "/relation-tuples/check/openapi"
+    },
+    {
+      "verb": "POST",
+      "path": "/relation-tuples/check/openapi"
+    },
+    {
+      "verb": "GET",
+      "path": "/relation-tuples/expand"
+    },
+    {
+      "verb": "GET",
+      "path": "/schemas"
+    },
+    {
+      "verb": "GET",
+      "path": "/schemas/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/errors"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/fed-cm/parameters"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/fed-cm/token"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/login"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/login/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/login/browser"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/login/flows"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/self-service/login/test"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/logout"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/self-service/logout/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/logout/browser"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/methods/saml/acs/{provider}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/methods/saml/idp-initiated/{provider}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/methods/saml/init/{provider}"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/methods/saml/init/{provider}"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/methods/saml/metadata"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/methods/saml/metadata/{provider}"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/recovery"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/recovery/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/recovery/browser"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/recovery/flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/registration"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/registration/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/registration/browser"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/registration/flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/settings"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/settings/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/settings/browser"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/settings/flows"
+    },
+    {
+      "verb": "POST",
+      "path": "/self-service/verification"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/verification/api"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/verification/browser"
+    },
+    {
+      "verb": "GET",
+      "path": "/self-service/verification/flows"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/sessions/{id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions/token-exchange"
+    },
+    {
+      "verb": "GET",
+      "path": "/sessions/whoami"
+    },
+    {
+      "verb": "GET",
+      "path": "/userinfo"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/apiKeys:batchVerify"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/apiKeys:derive"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/apiKeys:verify"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2alpha1/admin/importedApiKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/importedApiKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/importedApiKeys:batchCreate"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/v2alpha1/admin/importedApiKeys/{key_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2alpha1/admin/importedApiKeys/{key_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2alpha1/admin/importedApiKeys/{key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/importedApiKeys/{key_id}:revoke"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2alpha1/admin/issuedApiKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/issuedApiKeys"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2alpha1/admin/issuedApiKeys/{key_id}"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/v2alpha1/admin/issuedApiKeys/{key_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/issuedApiKeys/{key_id}:revoke"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/admin/issuedApiKeys/{key_id}:rotate"
+    },
+    {
+      "verb": "POST",
+      "path": "/v2alpha1/apiKeys:selfRevoke"
+    },
+    {
+      "verb": "GET",
+      "path": "/v2alpha1/derivedKeys/jwks.json"
+    },
+    {
+      "verb": "GET",
+      "path": "/version"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace}"
+    },
+    {
+      "verb": "PUT",
+      "path": "/workspaces/{workspace}"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace}/projects"
+    },
+    {
+      "verb": "GET",
+      "path": "/workspaces/{workspace}/tokens"
+    },
+    {
+      "verb": "POST",
+      "path": "/workspaces/{workspace}/tokens"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/workspaces/{workspace}/tokens/{token_id}"
+    }
+  ]
+}
