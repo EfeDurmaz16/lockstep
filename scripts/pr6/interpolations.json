@@ -1,0 +1,4123 @@
+{
+  "schema": "pr6.interpolations/1",
+  "rule": "every ${...} span in the three legacy runtime template files (TypeScript AST), classified by the first matching rule in scripts/pr6/render-legacy-runtime.mjs",
+  "replacements": {
+    "constants": "a read of the generated constants module (identity, env names, base URL, version, auth scheme table, key tables)",
+    "always-on": "an always-on feature: the branch is kept unconditionally in the runtime source",
+    "typing": "the single typing style for floor 3.9 written out: Optional[...] and Union[...] (decision D12)",
+    "sync-twin": "written once in the async source; the sync twin is generated from it (design 5.14)",
+    "fixed-package": "the fixed Go package name `runtime` (decision 0.4)",
+    "literal": "fixed text: the rendered value is the same for every kit and stays as literal source",
+    "module-split": "gone: each runtime module is its own vendored file, so the module marks of the single file are not needed",
+    "emitter": "not runtime: per-operation, per-resource or per-type code that the native emitter writes from the model"
+  },
+  "summary": {
+    "ts": {
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "interpolations": 243,
+      "byCategory": {
+        "emitter": 191,
+        "module-split": 16,
+        "always-on": 5,
+        "constants": 29,
+        "literal": 2
+      }
+    },
+    "python": {
+      "file": "src/py-sdk/runtime.ts",
+      "interpolations": 207,
+      "byCategory": {
+        "sync-twin": 59,
+        "constants": 30,
+        "always-on": 1,
+        "typing": 103,
+        "literal": 14
+      }
+    },
+    "go": {
+      "file": "src/go/runtime.ts",
+      "interpolations": 59,
+      "byCategory": {
+        "constants": 28,
+        "emitter": 8,
+        "literal": 7,
+        "fixed-package": 12,
+        "always-on": 4
+      }
+    }
+  },
+  "entries": [
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 26,
+      "function": "generateTsSdkMarked.rawPagerOf",
+      "expr": "op.method.toUpperCase()",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 26,
+      "function": "generateTsSdkMarked.rawPagerOf",
+      "expr": "op.path",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 31,
+      "function": "generateTsSdkMarked.pagerOf",
+      "expr": "op.method.toUpperCase()",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 31,
+      "function": "generateTsSdkMarked.pagerOf",
+      "expr": "op.path",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 49,
+      "function": "generateTsSdkMarked",
+      "expr": "base",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 50,
+      "function": "generateTsSdkMarked",
+      "expr": "base",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 64,
+      "function": "generateTsSdkMarked.opCacheKey",
+      "expr": "resource.name",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 64,
+      "function": "generateTsSdkMarked.opCacheKey",
+      "expr": "op.method",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 64,
+      "function": "generateTsSdkMarked.opCacheKey",
+      "expr": "op.path",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 64,
+      "function": "generateTsSdkMarked.opCacheKey",
+      "expr": "op.id",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 73,
+      "function": "generateTsSdkMarked.opRoot",
+      "expr": "pascalTypeName(legacyMember(planned, op, \"ts\").namespace)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 73,
+      "function": "generateTsSdkMarked.opRoot",
+      "expr": "pascalTypeName(alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 74,
+      "function": "generateTsSdkMarked.hoistFor",
+      "expr": "opRoot(op, alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 74,
+      "function": "generateTsSdkMarked.hoistFor",
+      "expr": "suffix",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 81,
+      "function": "generateTsSdkMarked.namedQuery",
+      "expr": "opRoot(op, alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 97,
+      "function": "generateTsSdkMarked.namedBody",
+      "expr": "opRoot(op, alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 108,
+      "function": "generateTsSdkMarked.namedError",
+      "expr": "opRoot(op, alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 109,
+      "function": "generateTsSdkMarked.namedError",
+      "expr": "root",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 109,
+      "function": "generateTsSdkMarked.namedError",
+      "expr": "statusSeg(code)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 124,
+      "function": "generateTsSdkMarked",
+      "expr": "className.replace(/Client$/, \"\") || className",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 125,
+      "function": "generateTsSdkMarked",
+      "expr": "className",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 126,
+      "function": "generateTsSdkMarked",
+      "expr": "className",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 127,
+      "function": "generateTsSdkMarked.memberAccess",
+      "expr": "name",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 127,
+      "function": "generateTsSdkMarked.memberAccess",
+      "expr": "JSON.stringify(name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 132,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "contract.pathNameMap.get(name) ?? (sanitize ? jsIdent(name) : name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 139,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.method.toUpperCase())",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 140,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "pathExpr",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 140,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.path)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 142,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "wire.query",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 143,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "wire.headers",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 146,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.bodyEncoding)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 147,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(accept)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 148,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(disc)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 149,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.id)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 149,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.graphql.field)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 151,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "auth",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 153,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "JSON.stringify(op.id)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 156,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "generic",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 156,
+      "function": "generateTsSdkMarked.requestCall",
+      "expr": "fields.join(\", \")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 172,
+      "function": "generateTsSdkMarked",
+      "expr": "jsIdent(ns)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 172,
+      "function": "generateTsSdkMarked",
+      "expr": "primary",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 174,
+      "function": "generateTsSdkMarked",
+      "expr": "jsIdent(ns)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 174,
+      "function": "generateTsSdkMarked",
+      "expr": "PAGER_DEPRECATED.js",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 196,
+      "function": "generateTsSdkMarked.tsChildFields",
+      "expr": "child.path.join(\".\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 196,
+      "function": "generateTsSdkMarked.tsChildFields",
+      "expr": "tsProp(child.ts.accessor)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 196,
+      "function": "generateTsSdkMarked.tsChildFields",
+      "expr": "child.ts.resourceClass",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 198,
+      "function": "generateTsSdkMarked.tsChildInits",
+      "expr": "memberAccess(child.ts.accessor)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 198,
+      "function": "generateTsSdkMarked.tsChildInits",
+      "expr": "child.ts.resourceClass",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 202,
+      "function": "generateTsSdkMarked.moduleFile",
+      "expr": "file.replace(/-\\d+$/, \"\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 202,
+      "function": "generateTsSdkMarked.moduleFile",
+      "expr": "n",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 213,
+      "function": "generateTsSdkMarked",
+      "expr": "nsId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 230,
+      "function": "generateTsSdkMarked",
+      "expr": "primary",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 231,
+      "function": "generateTsSdkMarked",
+      "expr": "primary",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 232,
+      "function": "generateTsSdkMarked",
+      "expr": "pagesName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 239,
+      "function": "generateTsSdkMarked",
+      "expr": "optional",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 239,
+      "function": "generateTsSdkMarked",
+      "expr": "bodyType ?? \"Record<string, unknown>\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 239,
+      "function": "generateTsSdkMarked",
+      "expr": "queryType ? `, query${queryRequired ? \"\" : \"?\"}: ${queryType}` : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 239,
+      "function": "generateTsSdkMarked",
+      "expr": "queryRequired ? \"\" : \"?\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 239,
+      "function": "generateTsSdkMarked",
+      "expr": "queryType",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 240,
+      "function": "generateTsSdkMarked",
+      "expr": "optional",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 240,
+      "function": "generateTsSdkMarked",
+      "expr": "queryType",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 241,
+      "function": "generateTsSdkMarked",
+      "expr": "queryType ? \", query\" : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 256,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.ret",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 256,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.item",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 256,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.ret",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 259,
+      "function": "generateTsSdkMarked",
+      "expr": "call",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 260,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.ret",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 261,
+      "function": "generateTsSdkMarked",
+      "expr": "tsSseItemType(op, typeAliases)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 267,
+      "function": "generateTsSdkMarked",
+      "expr": "expr",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 268,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.primary)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 268,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.names.replace(/\\b(body|query)\\b/g, \"$1!\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 269,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.pages)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 269,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.names.replace(/\\b(body|query)\\b/g, \"$1!\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 271,
+      "function": "generateTsSdkMarked",
+      "expr": "expr",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 272,
+      "function": "generateTsSdkMarked",
+      "expr": "tsSurfaceDoc(resource, alias, op, \" \", resolved, lockDocsFor(op, lock, resolved), errorTypeFor(resource, op, alias), api.schemas, docsFor(resource))",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 272,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 272,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.params",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 272,
+      "function": "generateTsSdkMarked",
+      "expr": "ret",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 273,
+      "function": "generateTsSdkMarked",
+      "expr": "body",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 275,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 275,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 275,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 275,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 275,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 285,
+      "function": "generateTsSdkMarked",
+      "expr": "escapeRe(rawAll)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 285,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.all",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 286,
+      "function": "generateTsSdkMarked",
+      "expr": "escapeRe(rawPrimary)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 286,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.primary",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 287,
+      "function": "generateTsSdkMarked",
+      "expr": "escapeRe(listId)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 287,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(alias)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 290,
+      "function": "generateTsSdkMarked",
+      "expr": "nsId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 290,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.primary)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 291,
+      "function": "generateTsSdkMarked",
+      "expr": "nsId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 291,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.all)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 294,
+      "function": "generateTsSdkMarked",
+      "expr": "pager.all",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 297,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 297,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(pager.primary)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 297,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 297,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.primary)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 297,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 300,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 300,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(pager.all)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 300,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 300,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(pager.all)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 300,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 306,
+      "function": "generateTsSdkMarked",
+      "expr": "alias",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 307,
+      "function": "generateTsSdkMarked",
+      "expr": "alias",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 310,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(streamName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 310,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.params",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 310,
+      "function": "generateTsSdkMarked",
+      "expr": "item",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 311,
+      "function": "generateTsSdkMarked",
+      "expr": "requestCall(op, contract, \"Response\", true)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 317,
+      "function": "generateTsSdkMarked",
+      "expr": "item",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 321,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(iterateName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 321,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.params",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 321,
+      "function": "generateTsSdkMarked",
+      "expr": "item",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 322,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(streamName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 322,
+      "function": "generateTsSdkMarked",
+      "expr": "contract.names.join(\", \")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 325,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 325,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(streamName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 325,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 325,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(streamName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 325,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 326,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 326,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(iterateName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 326,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 326,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(iterateName)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 326,
+      "function": "generateTsSdkMarked",
+      "expr": "handle",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 337,
+      "function": "generateTsSdkMarked",
+      "expr": "[...below, alias.target.method].join(\".\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 338,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(alias.member)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 338,
+      "function": "generateTsSdkMarked",
+      "expr": "targetClass",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 338,
+      "function": "generateTsSdkMarked",
+      "expr": "method",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 338,
+      "function": "generateTsSdkMarked",
+      "expr": "targetClass",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 338,
+      "function": "generateTsSdkMarked",
+      "expr": "method",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 339,
+      "function": "generateTsSdkMarked",
+      "expr": "below.slice(chain.length).map(memberAccess).join(\"\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 339,
+      "function": "generateTsSdkMarked",
+      "expr": "memberAccess(alias.target.method)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 347,
+      "function": "generateTsSdkMarked",
+      "expr": "nsId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 347,
+      "function": "generateTsSdkMarked",
+      "expr": "rows.length",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 347,
+      "function": "generateTsSdkMarked",
+      "expr": "rows.length === 1 ? \"\" : \"s\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 348,
+      "function": "generateTsSdkMarked",
+      "expr": "classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 349,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 350,
+      "function": "generateTsSdkMarked",
+      "expr": "childFields.length ? `${childFields.join(\"\\n\")}\\n` : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 350,
+      "function": "generateTsSdkMarked",
+      "expr": "childFields.join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 350,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 350,
+      "function": "generateTsSdkMarked",
+      "expr": "tsChildInits(ns)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 352,
+      "function": "generateTsSdkMarked",
+      "expr": "members.join(\"\\n\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 362,
+      "function": "generateTsSdkMarked",
+      "expr": "holder.ts.resource",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 362,
+      "function": "generateTsSdkMarked",
+      "expr": "childNamespaces(holder.ts.resource).map((child) => child.path.join(\".\")).join(\", \")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 363,
+      "function": "generateTsSdkMarked",
+      "expr": "holder.ts.resourceClass",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 364,
+      "function": "generateTsSdkMarked",
+      "expr": "tsChildFields(holder.ts.resource).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 365,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 365,
+      "function": "generateTsSdkMarked",
+      "expr": "tsChildInits(holder.ts.resource)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 370,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 370,
+      "function": "generateTsSdkMarked",
+      "expr": "row.file",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 370,
+      "function": "generateTsSdkMarked",
+      "expr": "row.source",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 374,
+      "function": "generateTsSdkMarked",
+      "expr": "operationsName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 375,
+      "function": "generateTsSdkMarked",
+      "expr": "compat.map((row) => ` ${tsProp(row.name)}: ${row.type};`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 375,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(row.name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 375,
+      "function": "generateTsSdkMarked",
+      "expr": "row.type",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 378,
+      "function": "generateTsSdkMarked",
+      "expr": "helpers.length ? `/** Pagers and stream helpers under their operation-id names. */ export interface ${helpersName} { ${helpers.map((row) => ` ${tsProp(row.na...",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 379,
+      "function": "generateTsSdkMarked",
+      "expr": "helpersName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 380,
+      "function": "generateTsSdkMarked",
+      "expr": "helpers.map((row) => ` ${tsProp(row.name)}: ${row.type};`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 380,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(row.name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 380,
+      "function": "generateTsSdkMarked",
+      "expr": "row.type",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 383,
+      "function": "generateTsSdkMarked",
+      "expr": "className",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 383,
+      "function": "generateTsSdkMarked",
+      "expr": "operationsName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 383,
+      "function": "generateTsSdkMarked",
+      "expr": "helpers.length ? `, ${helpersName}` : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 383,
+      "function": "generateTsSdkMarked",
+      "expr": "helpersName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 385,
+      "function": "generateTsSdkMarked",
+      "expr": "api.name",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 385,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 386,
+      "function": "generateTsSdkMarked",
+      "expr": "className",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 386,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 387,
+      "function": "generateTsSdkMarked",
+      "expr": "resourceModules.map((row) => ` readonly ${row.ns}: ${row.classId};`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 387,
+      "function": "generateTsSdkMarked",
+      "expr": "row.ns",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 387,
+      "function": "generateTsSdkMarked",
+      "expr": "row.classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 389,
+      "function": "generateTsSdkMarked",
+      "expr": "operationsName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 392,
+      "function": "generateTsSdkMarked",
+      "expr": "validationHelper ? \" this.responseValidator = validateOperationResponse;\\n\" : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 392,
+      "function": "generateTsSdkMarked",
+      "expr": "resourceModules.map((row) => ` this.${row.ns} = new ${row.classId}(this);`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 392,
+      "function": "generateTsSdkMarked",
+      "expr": "row.ns",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 392,
+      "function": "generateTsSdkMarked",
+      "expr": "row.classId",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 394,
+      "function": "generateTsSdkMarked",
+      "expr": "compat.map((row) => ` ${tsProp(row.name)}: ${row.bind},`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 394,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(row.name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 394,
+      "function": "generateTsSdkMarked",
+      "expr": "row.bind",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 396,
+      "function": "generateTsSdkMarked",
+      "expr": "helpers.length ? `, { ${helpers.map((row) => ` ${tsProp(row.name)}: ${row.bind},`).join(\"\\n\")} }` : \"\"",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 397,
+      "function": "generateTsSdkMarked",
+      "expr": "helpers.map((row) => ` ${tsProp(row.name)}: ${row.bind},`).join(\"\\n\")",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 397,
+      "function": "generateTsSdkMarked",
+      "expr": "tsProp(row.name)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 397,
+      "function": "generateTsSdkMarked",
+      "expr": "row.bind",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 569,
+      "function": "generateTsSdkMarked",
+      "expr": "logicalReturn",
+      "category": "always-on"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 576,
+      "function": "generateTsSdkMarked",
+      "expr": "logicalReturn",
+      "category": "always-on"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 592,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(CURSOR_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 595,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(CURSOR_ENVELOPES)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 596,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(NESTED_CURSOR_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 679,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(LOOSE_ROW_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 684,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify([...ENVELOPE_SKIP])",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 698,
+      "function": "generateTsSdkMarked",
+      "expr": "FORM_MARSHAL_TS",
+      "category": "literal"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 702,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(Object.fromEntries(gqlOps.map((op) => [op.id, op.graphql?.document ?? \"\"])), null, 2)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 705,
+      "function": "generateTsSdkMarked.mark",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 705,
+      "function": "generateTsSdkMarked.mark",
+      "expr": "module",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 705,
+      "function": "generateTsSdkMarked.mark",
+      "expr": "source",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"types.ts\", `${schemaTypes}${emitParamTypes(paramTypes)}`)",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "schemaTypes",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "emitParamTypes(paramTypes)",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"core/sse.ts\", sseHelper)",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"core/form.ts\", formHelper)",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"core/graphql.ts\", gqlDocs)",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"core/pagination.ts\", `${cursorHelper}${rowsHelper}`)",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "cursorHelper",
+      "category": "always-on"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "rowsHelper",
+      "category": "always-on"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "mark(\"core/validation.ts\", validationHelper ? `${validationHelper}/** Check one operation's decoded response against its schema. The full client installs thi...",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 707,
+      "function": "generateTsSdkMarked",
+      "expr": "validationHelper",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 712,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 733,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(compiledAuthSchemes)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 734,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(api.authRequirements?.[0]?.schemes[0]?.name ?? Object.keys(compiledAuthSchemes).sort()[0] ?? \"\")",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 735,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(Object.values(compiledAuthSchemes) .filter((scheme) => scheme.kind === \"apiKey\" && scheme.in === \"query\" && scheme.name) .map((scheme) => sche...",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 738,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(api.baseUrl)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 739,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(api.authRequirements ?? (Object.keys(compiledAuthSchemes).length ? [{ schemes: [{ name: Object.keys(compiledAuthSchemes).sort()[0]!, scopes: [...",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 742,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(brand.version)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 743,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(`${brand.packageName}/${brand.version}`)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 743,
+      "function": "generateTsSdkMarked",
+      "expr": "brand.packageName",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 743,
+      "function": "generateTsSdkMarked",
+      "expr": "brand.version",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 744,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(brand.tokenEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 745,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(brand.baseUrlEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 773,
+      "function": "generateTsSdkMarked",
+      "expr": "brand.baseUrlEnv",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 775,
+      "function": "generateTsSdkMarked",
+      "expr": "brand.tokenEnv",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 793,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 915,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 976,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 989,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(`${brand.packageName}.error`)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 989,
+      "function": "generateTsSdkMarked",
+      "expr": "brand.packageName",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1007,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(credentialNames(api).headers)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1008,
+      "function": "generateTsSdkMarked",
+      "expr": "JSON.stringify(credentialNames(api).query)",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1270,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1275,
+      "function": "generateTsSdkMarked",
+      "expr": "coreName",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1571,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_UNSAFE_EXPR",
+      "category": "literal"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1573,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1576,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1578,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1583,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1630,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1685,
+      "function": "generateTsSdkMarked",
+      "expr": "okBody",
+      "category": "always-on"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1732,
+      "function": "generateTsSdkMarked",
+      "expr": "IDEMPOTENCY_HEADER_JSON",
+      "category": "constants"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1749,
+      "function": "generateTsSdkMarked",
+      "expr": "resourceClassDefs",
+      "category": "emitter"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1749,
+      "function": "generateTsSdkMarked",
+      "expr": "TS_MODULE_MARK",
+      "category": "module-split"
+    },
+    {
+      "language": "ts",
+      "file": "src/legacy-emit/ts-runtime.ts",
+      "line": 1750,
+      "function": "generateTsSdkMarked",
+      "expr": "clientClassDef",
+      "category": "emitter"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 43,
+      "function": "pyLiteral",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 46,
+      "function": "pyLiteral",
+      "expr": "value.map((item) => `${inner}${pyLiteral(item, inner)},`).join(\"\\n\")",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 46,
+      "function": "pyLiteral",
+      "expr": "inner",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 46,
+      "function": "pyLiteral",
+      "expr": "pyLiteral(item, inner)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 46,
+      "function": "pyLiteral",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 50,
+      "function": "pyLiteral",
+      "expr": "entries.map(([key, item]) => `${inner}${JSON.stringify(key)}: ${pyLiteral(item, inner)},`).join(\"\\n\")",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 50,
+      "function": "pyLiteral",
+      "expr": "inner",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 50,
+      "function": "pyLiteral",
+      "expr": "JSON.stringify(key)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 50,
+      "function": "pyLiteral",
+      "expr": "pyLiteral(item, inner)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 50,
+      "function": "pyLiteral",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 54,
+      "function": "versionModule",
+      "expr": "JSON.stringify(brand.distribution)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 55,
+      "function": "versionModule",
+      "expr": "JSON.stringify(brand.version)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 60,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(brand.tokenEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 61,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(brand.baseUrlEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 62,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(brand.defaultBaseUrl)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 63,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(`${brand.userAgentName}/Python `)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 63,
+      "function": "constantsModule",
+      "expr": "brand.userAgentName",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 64,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(brand.logEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 69,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(ctx.idempotencyHeader)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 70,
+      "function": "constantsModule",
+      "expr": "ctx.safeMethods.map((method) => JSON.stringify(method)).join(\", \")",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 72,
+      "function": "constantsModule",
+      "expr": "pyLiteral(ctx.authSchemes)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 73,
+      "function": "constantsModule",
+      "expr": "JSON.stringify(ctx.legacyAuthScheme)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 74,
+      "function": "constantsModule",
+      "expr": "pyLiteral(ctx.sensitiveHeaders)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 75,
+      "function": "constantsModule",
+      "expr": "pyLiteral(ctx.sensitiveQuery)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 75,
+      "function": "constantsModule",
+      "expr": "ctx.graphqlDocuments ? ` _GRAPHQL_DOCUMENTS: dict[str, str] = ${pyLiteral(ctx.graphqlDocuments)}` : \"\"",
+      "category": "always-on"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 77,
+      "function": "constantsModule",
+      "expr": "pyLiteral(ctx.graphqlDocuments)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 131,
+      "function": "typesModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 139,
+      "function": "typesModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 151,
+      "function": "typesModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 166,
+      "function": "typesModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 168,
+      "function": "typesModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 211,
+      "function": "utilsModule",
+      "expr": "opt(\"ApiResponse[Any]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 211,
+      "function": "utilsModule",
+      "expr": "JSON.stringify(`${ctx.brand.importName}_captured_response`)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 211,
+      "function": "utilsModule",
+      "expr": "ctx.brand.importName",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 217,
+      "function": "utilsModule",
+      "expr": "JSON.stringify(ctx.brand.importName)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 286,
+      "function": "utilsModule",
+      "expr": "opt(\"set[int]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 378,
+      "function": "utilsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 387,
+      "function": "utilsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 396,
+      "function": "utilsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 423,
+      "function": "utilsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 432,
+      "function": "utilsModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 470,
+      "function": "utilsModule",
+      "expr": "pyLiteral(ctx.cursorKeys)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 474,
+      "function": "utilsModule",
+      "expr": "pyLiteral(ctx.cursorEnvelopes)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 481,
+      "function": "utilsModule",
+      "expr": "pyLiteral(ctx.nestedCursorKeys)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 487,
+      "function": "utilsModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 493,
+      "function": "utilsModule",
+      "expr": "opt(\"dict[str, Any]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 524,
+      "function": "utilsModule",
+      "expr": "pyLiteral(ctx.looseRowKeys)",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 529,
+      "function": "utilsModule",
+      "expr": "pyLiteral([...ctx.envelopeSkip])",
+      "category": "constants"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 583,
+      "function": "utilsModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 605,
+      "function": "utilsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 605,
+      "function": "utilsModule",
+      "expr": "opt(\"AuthCredential\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 686,
+      "function": "exceptionsModule",
+      "expr": "opt(\"Mapping[str, str]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 686,
+      "function": "exceptionsModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 687,
+      "function": "exceptionsModule.status",
+      "expr": "name",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 688,
+      "function": "exceptionsModule.status",
+      "expr": "doc",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 690,
+      "function": "exceptionsModule.status",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 690,
+      "function": "exceptionsModule.status",
+      "expr": "head",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 691,
+      "function": "exceptionsModule.status",
+      "expr": "JSON.stringify(type)",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 691,
+      "function": "exceptionsModule.status",
+      "expr": "extra",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"Mapping[str, str]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 709,
+      "function": "exceptionsModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 712,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 714,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 715,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 716,
+      "function": "exceptionsModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 717,
+      "function": "exceptionsModule",
+      "expr": "opt(\"BaseException\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 741,
+      "function": "exceptionsModule",
+      "expr": "status(\"AuthenticationError\", \"The server rejected the supplied authentication (401).\", \"authentication_error\")",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 744,
+      "function": "exceptionsModule",
+      "expr": "status(\"ForbiddenError\", \"The authenticated caller lacks permission (403).\", \"permission_error\")",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 754,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 754,
+      "function": "exceptionsModule",
+      "expr": "head",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 754,
+      "function": "exceptionsModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 757,
+      "function": "exceptionsModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 758,
+      "function": "exceptionsModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 761,
+      "function": "exceptionsModule",
+      "expr": "status(\"BadRequestError\", \"The server rejected the request as invalid (400). \\`param\\` names the field when the body says.\", \"invalid_request\", ` self.param:...",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 762,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 768,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 768,
+      "function": "exceptionsModule",
+      "expr": "head",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 770,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 812,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 825,
+      "function": "exceptionsModule",
+      "expr": "status(\"InternalServerError\", \"The server returned an internal failure (5xx).\", \"server_error\")",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 828,
+      "function": "exceptionsModule",
+      "expr": "status(\"NotFoundError\", \"The requested resource was not found (404).\", \"not_found\")",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 831,
+      "function": "exceptionsModule",
+      "expr": "status(\"ConflictError\", \"The request conflicted with current server state (409).\", \"conflict\")",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 837,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 837,
+      "function": "exceptionsModule",
+      "expr": "opt(\"Mapping[str, str]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 863,
+      "function": "exceptionsModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 863,
+      "function": "exceptionsModule",
+      "expr": "opt(\"Mapping[str, str]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 863,
+      "function": "exceptionsModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 900,
+      "function": "streamingModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 928,
+      "function": "streamingModule",
+      "expr": "parse",
+      "category": "literal"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 933,
+      "function": "streamingModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 962,
+      "function": "streamingModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 963,
+      "function": "streamingModule",
+      "expr": "opt(\"Iterator[object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 964,
+      "function": "streamingModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1008,
+      "function": "streamingModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1009,
+      "function": "streamingModule",
+      "expr": "opt(\"AsyncGenerator[object, None]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1010,
+      "function": "streamingModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, Any]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1059,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1060,
+      "function": "baseClientModule.authLoop",
+      "expr": "asyncMode ? \"async \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1086,
+      "function": "baseClientModule.authLoop",
+      "expr": "asyncMode ? ` if inspect.isawaitable(credential): credential = await credential except asyncio.CancelledError: raise except BaseException as cause: raise Aut...",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1109,
+      "function": "baseClientModule.send",
+      "expr": "asyncMode ? \"async def _asend\" : \"def _send\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1109,
+      "function": "baseClientModule.send",
+      "expr": "opt(\"bytes\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1117,
+      "function": "baseClientModule.send",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1121,
+      "function": "baseClientModule.send",
+      "expr": "asyncMode ? \"await response.aclose()\" : \"response.close()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1125,
+      "function": "baseClientModule.send",
+      "expr": "asyncMode ? \"await response.aclose()\" : \"response.close()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1135,
+      "function": "baseClientModule.send",
+      "expr": "asyncMode ? \"await response.aclose()\" : \"response.close()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1143,
+      "function": "baseClientModule.wait",
+      "expr": "asyncMode ? \"async \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1143,
+      "function": "baseClientModule.wait",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1151,
+      "function": "baseClientModule.wait",
+      "expr": "asyncMode ? ` if inspect.isawaitable(delay): delay = await delay ` : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1160,
+      "function": "baseClientModule.wait",
+      "expr": "asyncMode ? ` try: waited = self._sleep(delay) if inspect.isawaitable(waited): await waited except asyncio.CancelledError as cause: raise RequestAbortedError...",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1167,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1168,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1169,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1169,
+      "function": "baseClientModule.transportFailure",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1170,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1171,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1172,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1173,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1174,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1174,
+      "function": "baseClientModule.transportFailure",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1175,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1176,
+      "function": "baseClientModule.transportFailure",
+      "expr": "indent",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1179,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"async \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1179,
+      "function": "baseClientModule.openSse",
+      "expr": "requestArgs",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1179,
+      "function": "baseClientModule.openSse",
+      "expr": "opt(\"list[dict[str, Any]]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1185,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \" await self._ensure_http_client()\\n\" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1187,
+      "function": "baseClientModule.openSse",
+      "expr": "opt(\"ApiError\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1190,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1192,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await self._asend\" : \"self._send\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1193,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? ` except asyncio.CancelledError as cause: raise RequestAbortedError(cause) from cause ` : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1195,
+      "function": "baseClientModule.openSse",
+      "expr": "transportFailure(asyncMode, \" \")",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1199,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await response.aread()\" : \"response.read()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1200,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await response.aclose()\" : \"response.close()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1207,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1212,
+      "function": "baseClientModule.openSse",
+      "expr": "asyncMode ? \"await response.aclose()\" : \"response.close()\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1216,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? \"async def _arequest\" : \"def _request\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1216,
+      "function": "baseClientModule.request",
+      "expr": "requestArgs",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1216,
+      "function": "baseClientModule.request",
+      "expr": "opt(\"list[dict[str, Any]]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1221,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? \" await self._ensure_http_client()\\n\" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1223,
+      "function": "baseClientModule.request",
+      "expr": "opt(\"ApiError\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1226,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1229,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? \"await self._asend\" : \"self._send\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1230,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? ` except asyncio.CancelledError as cause: raise RequestAbortedError(cause) from cause ` : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1232,
+      "function": "baseClientModule.request",
+      "expr": "transportFailure(asyncMode, \" \")",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1240,
+      "function": "baseClientModule.request",
+      "expr": "asyncMode ? \"await \" : \"\"",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1247,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1247,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1247,
+      "function": "baseClientModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1247,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, str]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1247,
+      "function": "baseClientModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1256,
+      "function": "baseClientModule",
+      "expr": "configArgs",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1268,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1271,
+      "function": "baseClientModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1273,
+      "function": "baseClientModule",
+      "expr": "opt(\"dict[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1274,
+      "function": "baseClientModule",
+      "expr": "opt(\"dict[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1275,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1281,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, Any]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"Mapping[str, object]\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1300,
+      "function": "baseClientModule",
+      "expr": "opt(\"bytes\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1318,
+      "function": "baseClientModule",
+      "expr": "opt(\"bytes\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1381,
+      "function": "baseClientModule",
+      "expr": "opt(\"int\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1400,
+      "function": "baseClientModule",
+      "expr": "opt(\"httpx.Response\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1400,
+      "function": "baseClientModule",
+      "expr": "opt(\"float\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1406,
+      "function": "baseClientModule",
+      "expr": "opt(\"str\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1437,
+      "function": "baseClientModule",
+      "expr": "configArgs",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1437,
+      "function": "baseClientModule",
+      "expr": "opt(\"AuthConfig\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1437,
+      "function": "baseClientModule",
+      "expr": "opt(\"httpx.Client\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1437,
+      "function": "baseClientModule",
+      "expr": "opt(\"Backoff\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1437,
+      "function": "baseClientModule",
+      "expr": "opt(\"Sleep\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1438,
+      "function": "baseClientModule",
+      "expr": "configPass",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1439,
+      "function": "baseClientModule",
+      "expr": "opt(\"AuthConfig\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1442,
+      "function": "baseClientModule",
+      "expr": "opt(\"Backoff\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1461,
+      "function": "baseClientModule",
+      "expr": "authLoop(false)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1463,
+      "function": "baseClientModule",
+      "expr": "send(false)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1465,
+      "function": "baseClientModule",
+      "expr": "wait(false)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1465,
+      "function": "baseClientModule",
+      "expr": "openSse(false)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1467,
+      "function": "baseClientModule",
+      "expr": "request(false)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1473,
+      "function": "baseClientModule",
+      "expr": "configArgs",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1473,
+      "function": "baseClientModule",
+      "expr": "opt(\"AsyncAuthConfig\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1473,
+      "function": "baseClientModule",
+      "expr": "opt(\"httpx.AsyncClient\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1473,
+      "function": "baseClientModule",
+      "expr": "opt(\"AsyncBackoff\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1473,
+      "function": "baseClientModule",
+      "expr": "opt(\"AsyncSleep\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1474,
+      "function": "baseClientModule",
+      "expr": "configPass",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1475,
+      "function": "baseClientModule",
+      "expr": "opt(\"AsyncAuthConfig\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1478,
+      "function": "baseClientModule",
+      "expr": "opt(\"asyncio.AbstractEventLoop\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1479,
+      "function": "baseClientModule",
+      "expr": "opt(\"AsyncBackoff\")",
+      "category": "typing"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1521,
+      "function": "baseClientModule",
+      "expr": "authLoop(true)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1523,
+      "function": "baseClientModule",
+      "expr": "send(true)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1525,
+      "function": "baseClientModule",
+      "expr": "wait(true)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1525,
+      "function": "baseClientModule",
+      "expr": "openSse(true)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "python",
+      "file": "src/py-sdk/runtime.ts",
+      "line": 1527,
+      "function": "baseClientModule",
+      "expr": "request(true)",
+      "category": "sync-twin"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 57,
+      "function": "authSchemeTable",
+      "expr": "goString(name)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 57,
+      "function": "authSchemeTable",
+      "expr": "goString(scheme.kind)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 57,
+      "function": "authSchemeTable",
+      "expr": "goString(scheme.in ?? \"header\")",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 57,
+      "function": "authSchemeTable",
+      "expr": "goString(scheme.name ?? \"\")",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 59,
+      "function": "authSchemeTable",
+      "expr": "rows.join(\"\\n\")",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 68,
+      "function": "goClientFile",
+      "expr": "service.field",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 68,
+      "function": "goClientFile",
+      "expr": "service.doc",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 68,
+      "function": "goClientFile",
+      "expr": "service.field",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 68,
+      "function": "goClientFile",
+      "expr": "service.type",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 69,
+      "function": "goClientFile",
+      "expr": "service.field",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 69,
+      "function": "goClientFile",
+      "expr": "service.type",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 82,
+      "function": "goClientFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 84,
+      "function": "goClientFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 90,
+      "function": "goClientFile",
+      "expr": "basicImport",
+      "category": "always-on"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 107,
+      "function": "goClientFile",
+      "expr": "ctx.baseUrlEnv",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 108,
+      "function": "goClientFile",
+      "expr": "goString(ctx.baseUrl)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 112,
+      "function": "goClientFile",
+      "expr": "goString(ctx.tokenEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 114,
+      "function": "goClientFile",
+      "expr": "goString(ctx.baseUrlEnv)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 124,
+      "function": "goClientFile",
+      "expr": "goString(ctx.pkg)",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 127,
+      "function": "goClientFile",
+      "expr": "goString(`${ctx.product}/Go ${ctx.version}`)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 127,
+      "function": "goClientFile",
+      "expr": "ctx.product",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 127,
+      "function": "goClientFile",
+      "expr": "ctx.version",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 191,
+      "function": "goClientFile",
+      "expr": "ctx.tokenEnv",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 202,
+      "function": "goClientFile",
+      "expr": "ctx.tokenEnv",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 296,
+      "function": "goClientFile",
+      "expr": "ctx.product",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 302,
+      "function": "goClientFile",
+      "expr": "serviceFields",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 305,
+      "function": "goClientFile",
+      "expr": "ctx.product",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 306,
+      "function": "goClientFile",
+      "expr": "ctx.tokenEnv",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 306,
+      "function": "goClientFile",
+      "expr": "ctx.baseUrlEnv",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 330,
+      "function": "goClientFile",
+      "expr": "serviceInit",
+      "category": "emitter"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 374,
+      "function": "goClientFile",
+      "expr": "authSchemeTable(ctx)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 376,
+      "function": "goClientFile",
+      "expr": "goString(ctx.legacyScheme)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 378,
+      "function": "goClientFile",
+      "expr": "ctx.legacyScheme ? `[][]string{{legacyScheme}}` : \"[][]string(nil)\"",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 744,
+      "function": "goClientFile",
+      "expr": "basicCase",
+      "category": "always-on"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 848,
+      "function": "goErrorsFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 850,
+      "function": "goErrorsFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 866,
+      "function": "goErrorsFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1079,
+      "function": "goParamsFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1081,
+      "function": "goParamsFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1134,
+      "function": "goTypesFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1136,
+      "function": "goTypesFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1150,
+      "function": "goTypesFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1151,
+      "function": "goTypesFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1201,
+      "function": "goTypesFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1307,
+      "function": "goPaginationFile.list",
+      "expr": "values.map(goString).join(\", \")",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1308,
+      "function": "goPaginationFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1310,
+      "function": "goPaginationFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1336,
+      "function": "goPaginationFile",
+      "expr": "list(CURSOR_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1337,
+      "function": "goPaginationFile",
+      "expr": "list(CURSOR_ENVELOPES)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1338,
+      "function": "goPaginationFile",
+      "expr": "list(NESTED_CURSOR_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1339,
+      "function": "goPaginationFile",
+      "expr": "list(LOOSE_ROW_KEYS)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1340,
+      "function": "goPaginationFile",
+      "expr": "[...ENVELOPE_SKIP].map((key) => `${goString(key)}: true`).join(\", \")",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1340,
+      "function": "goPaginationFile",
+      "expr": "goString(key)",
+      "category": "constants"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1612,
+      "function": "goStreamFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1614,
+      "function": "goStreamFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1756,
+      "function": "goFormFile",
+      "expr": "GO_HEADER",
+      "category": "literal"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1758,
+      "function": "goFormFile",
+      "expr": "ctx.pkg",
+      "category": "fixed-package"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1763,
+      "function": "goFormFile",
+      "expr": "multipartImports",
+      "category": "always-on"
+    },
+    {
+      "language": "go",
+      "file": "src/go/runtime.ts",
+      "line": 1850,
+      "function": "goFormFile",
+      "expr": "multipartCode",
+      "category": "always-on"
+    }
+  ]
+}
