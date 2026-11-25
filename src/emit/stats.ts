@@ -30,18 +30,19 @@ export function lineCount(text: string): number {
 }
 
 /**
- * The digest of the configuration the kit was generated with. Identity is hashed as resolved (the model's
- * KitIdentity), not as written: a lockstep.yaml that spells out a default (tokenEnv equal to the derived name)
- * is the same configuration, so a second generate over the kit it wrote rewrites nothing. The default nesting is left
- * out: the product default decides it on the first run and the kit's lock on the next, and the names it gives are
- * pinned by lockstep.lock, which is part of the kit.
+ * The digest of the configuration the kit was generated with: the kit's lockstep.yaml text when it has one (the
+ * user's file, or the one this generate writes), so a second generate over the kit it wrote, and verify, hash the
+ * same bytes. Without a project file, the client config with identity as resolved (the model's KitIdentity). The
+ * default nesting is left out of that form: the product default decides it on the first run and the kit's lock on
+ * the next, and the names it gives are pinned by lockstep.lock, which is part of the kit.
  */
-function configHash(model: ClientModel, inputs: GenerationInputs): string {
+function configHash(model: ClientModel, inputs: GenerationInputs, projectText: string | undefined): string {
+  if (projectText !== undefined) return contentDigest(projectText);
   const { identity: _written, defaultNesting: _nesting, ...rest } = inputs.client;
   return contentDigest(canonicalJson({ ...rest, identity: model.identity }));
 }
 
-export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly EmitResult[]): KitStats {
+export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly EmitResult[], projectText?: string): KitStats {
   const total = model.operations.size;
   const counted = new Map<SdkTarget, number>(results.map((result) => [result.stamp.target, result.stats.operations] as const));
   const targets = {} as Record<SdkTarget, { operations: number; omitted: number }>;
@@ -52,7 +53,7 @@ export function kitStats(model: ClientModel, inputs: GenerationInputs, results: 
   return {
     configured_endpoints: total,
     spec_hash: inputs.spec.digest,
-    config_hash: configHash(model, inputs),
+    config_hash: configHash(model, inputs, projectText),
     lockstep_version: inputs.generator.version,
     runtime_version: inputs.runtimes.packs.ts.version,
     targets,

@@ -300,6 +300,12 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     go.files();
     return sdkOf("go").extras;
   };
+  // The kit's lockstep.yaml: the user's, else the one this generate writes. The stats stamp hashes it.
+  const projectText = build.projectFileText !== undefined
+    ? build.projectFileText
+    : options.specText !== undefined && build.writeProjectFile
+      ? generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options))
+      : undefined;
   // The vendoring stamp and the stats stamp, written once any SDK is native (a legacy SDK vendors no runtime).
   const runtimeFiles = group("runtime", (): Record<string, string> => {
     const runs = (["ts", "python", "go"] as const).map((target) => sdkOf(target));
@@ -307,8 +313,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     if (!stamps.length) return {};
     const results = runs.flatMap((run) => (run.result ? [run.result] : []));
     return {
-      [RUNTIME_STAMP_FILE]: formatRuntimeStamp(stamps),
-      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, results)),
+      [RUNTIME_STAMP_FILE]: formatRuntimeStamp(stamps, runs.flatMap((run) => run.userOwned)),
+      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, results, projectText)),
     };
   });
   const cli = group("cli", () => {
@@ -406,11 +412,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       auth: authOf(api).kind !== "none",
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
-    ...(build.projectFileText !== undefined
-      ? { "lockstep.yaml": build.projectFileText }
-      : options.specText !== undefined && build.writeProjectFile
-        ? { "lockstep.yaml": generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options)) }
-        : {}),
+    ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
   }));
   const source = group("source", () => (options.specText !== undefined ? { [kitSourceName(api)]: storedSpec(options.specText)! } : {}));
   const graphFile = group("graph", () => ({ [GRAPH_FILE]: [...graphLines(kitGraph(build.graph, kitSourceName(api), storedSpec(options.specText)))].map((line) => `${line}\n`).join("") }));

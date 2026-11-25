@@ -121,7 +121,12 @@ export interface RuntimeStampEntry {
   readonly rewrites: readonly { readonly file: string; readonly from: string; readonly to: string }[];
   readonly files: readonly { readonly path: string; readonly sha256: string }[];
 }
-export interface RuntimeStamp { readonly schema: "lockstep.runtime-stamp/v1"; readonly entries: readonly RuntimeStampEntry[] }
+export interface RuntimeStamp {
+  readonly schema: "lockstep.runtime-stamp/v1";
+  readonly entries: readonly RuntimeStampEntry[];
+  /** Kit files that are the user's once written (hook stubs): no manifest binds their bytes, so publish lets them ship. */
+  readonly userOwned?: readonly string[];
+}
 export const RUNTIME_STAMP_FILE = ".lockstep/runtime.json";
 
 function kitPath(root: string, rel: string): string {
@@ -155,8 +160,12 @@ export function vendorRuntime(
 }
 
 /** The text of .lockstep/runtime.json: one entry per language, in target order, two-space JSON with a final newline. */
-export function formatRuntimeStamp(entries: readonly RuntimeStampEntry[]): string {
+export function formatRuntimeStamp(entries: readonly RuntimeStampEntry[], userOwned: readonly string[] = []): string {
   const order = (entry: RuntimeStampEntry): number => SDK_TARGETS.indexOf(entry.target);
-  const stamp: RuntimeStamp = { schema: "lockstep.runtime-stamp/v1", entries: [...entries].sort((left, right) => order(left) - order(right)) };
+  const stamp: RuntimeStamp = {
+    schema: "lockstep.runtime-stamp/v1",
+    entries: [...entries].sort((left, right) => order(left) - order(right)),
+    ...(userOwned.length ? { userOwned: [...userOwned].sort() } : {}),
+  };
   return `${JSON.stringify(stamp, null, 2)}\n`;
 }
