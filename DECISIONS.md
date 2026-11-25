@@ -1510,3 +1510,110 @@ and surface check IDs unchanged.
 What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
+
+## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
+
+Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The
+founder confirms or changes each one; until then each is the design's recommended default, and the code ships
+that way. When one is confirmed it moves into its own dated entry above and its draft line here goes.
+
+### D1. No idempotency key is minted by default, in any language
+
+Kept from "An idempotency key is the caller's, never the client's" (2026-08-25). The three SDKs send the
+caller's key and reuse it on every attempt; an unsafe call without a key is sent once. `idempotency.mint:
+when-declared` mints `<slug>-retry-<uuid>` for operations that declare the header. Go minted by default and
+stops (a behavior change, in the changelog). `generate` prints one line when the spec declares the header and
+the mode is `never`, naming the setting. The rows ts-sdk/R3, py-sdk/R2 and go-sdk/R3 fail on the default kit;
+the design asks for three `accept` ledger entries that name the constraint, and the criteria keep the
+when-declared result as evidence. Those ledger entries are not written yet. What would flip it: the founder
+switching the default to `when-declared`, which passes the three rows and reverses the 2026-08-25 entry.
+
+### D2. Python returns pydantic models
+
+Breaking for code that indexes results as dicts. No dict mode; `to_dict()` exists on every model; the
+changelog says it. The models are lenient by default (unknown fields and enum values kept), strict with
+`strict_responses` or `sdk.strictResponses`. What would flip it: none planned; the founder accepted this
+before the PR.
+
+### D3. Each kit vendors its runtime; nothing is published
+
+The runtime of each language is copied byte for byte into the kit and stamped with its version and per-file
+sha256 in `.lockstep/runtime.json`. There is no runtime package on npm, PyPI or a Go proxy, which matches the
+campaign rule that nothing is published. The kit's third-party dependencies are what the runtime needs:
+Python `httpx`, `pydantic` 2 and `typing-extensions`; TypeScript and Go core none (Go is standard library only;
+the optional `go/otel` module pins OpenTelemetry v1.41.0, the newest version on the Go 1.24 floor). What would
+flip it: a customer that wants one shared runtime across several kits, at the cost of a third-party name in
+their dependency tree and a publish step.
+
+### D4. `sdk.ts` and `sdk.py` stay as re-export files for now
+
+Both are now one-line re-exports of the module trees, kept so `cli.ts`, `mcp.ts`, the harness and existing
+imports still load a single file. They go in the first PR after PR 5 stage 3. What would flip it: keeping
+the old full single files, which doubles the tarball and keeps a linker alive.
+
+### D5. Kernel additions A1 and A2: the `params` argument slot
+
+`src/wirekit/protocol.ts` gains one `params` ArgSlot and `src/wirekit/hosts/ts.ts` one case that builds the
+TypeScript params object from query, header, cookie and body fields. About 40 lines, additive, in a commit of
+its own. What would flip it: refusing kernel edits from PR 6 (cut C12), which leaves ts-sdk/N3 partial.
+
+### D6. Owner moves: ts-sdk/Te3 and py-sdk/X2 to PR 8, py-sdk/X3 to PR 9
+
+Recommended yes to all three. Not applied: guard G5 rejects an owner change once the owner PR has started,
+and there is no ledger kind for an owner move. Until the founder rules (an accepted exception, or a guard
+procedure), the three rows stay with PR 6 and are expected `unknown` or `partial` at merge.
+
+### D7. The perf budgets compare like with like
+
+AR-02 and the `generate` budgets compared the full command with anchor `fa44b9b`, which ran no Go toolchain.
+`bench/data/budgets.json` now carries an `anchorComparison` block: both sides run with `--skip-gates`, and the
+head side's Go files are left out of the file count. The product keeps the fast gates on by default; the
+full command is gated on absolute numbers (G6-06). The stick change has its ledger entry. Not done yet:
+`bench/perf/budget.ts` does not read `anchorComparison` (a bench-core request). What would flip it: turning
+the gates off by default, which gives up the generate-time proof.
+
+### D8. go-sdk/TS1 may install pinned Go tools into the bench cache
+
+`staticcheck`, a pinned `golangci-lint` and `govulncheck` may be `go install`ed at pinned versions into the
+bench cache, never into the repo or a kit. Not exercised in this PR. What would flip it: refusing tool
+installs, which leaves TS1 `unknown` or partial.
+
+### D9. A spec with no security scheme gets the credential as a bearer when it is set
+
+All three SDKs send `<PREFIX>_API_KEY` (or `api.tokenEnv`) as `Authorization: Bearer`, or in the
+`auth.fallback` header, when it is set, and nothing when it is not (PR 3 decision 3). `auth.fallback: none`
+turns it off; `generate` prints one notice. The docs still say the API declares no authentication. What would
+flip it: a common API that rejects an unexpected `Authorization` header; the default then becomes `none`.
+
+### D10. Go keeps unknown JSON members in `ExtraFields`
+
+Every response struct has `ExtraFields map[string]json.RawMessage`, filled by the runtime's decoder and
+written back by the struct's `MarshalJSON`, so "unknown fields kept" holds in Go as in TypeScript and Python.
+The decode path is in the runtime, not generated per type. What would flip it: dropping unknown members as
+`encoding/json` does, which limits the Go forward-compatibility vectors to "does not fail".
+
+### D11. Platform headers are on by default
+
+`x-<slug>-client-lang`, `-package-version`, `-os`, `-arch`, `-runtime` and `-runtime-version` go out on every
+request; `sdk.platformHeaders: false` turns them off. What would flip it: a customer whose gateway rejects
+unknown headers; the kit then sets the flag, and the default flips if that becomes common.
+
+### D12. Python's floor stays 3.9, with one typing style
+
+`Optional[...]`, `Union[...]` and builtin generics on every floor, because pydantic evaluates annotations at
+run time and `X | None` does not exist on 3.9. The 3.10 floor now writes the same text as 3.9. What would flip
+it: raising the floor to 3.10, which allows the shorter style and drops a supported version.
+
+### Open questions from design-pr6 section 13, for the founder
+
+- Question 3. `LanguageId` (PR 3, `src/client/targets/registry.ts`) and `GeneratorId` (PR 2,
+  `src/read/dialects/fingerprint.ts`) are the only definitions in this tree; PR 4's `src/lang.ts` and its
+  `GeneratorId` are not here. PR 6 adds no language or generator enum and uses `TargetId`. Whoever merges PR 4
+  folds the duplicates.
+- Question 8. PR 4's `DialectPack` and `PackFixture` are not in this tree, so the Lockstep pack
+  (`src/read/dialects/packs/lockstep.ts`) is not written. `test/read-lockstep-kit.test.ts` stands in for its
+  fixture: it generates the Harbor kit from the committed `examples/harbor` spec (no kit is committed) and
+  reads every operation back from `api.md` and `.lockstep.stats.yml` with PR 2's readers. Two things for the
+  PR 4 owner: whether a local, generated kit may stand in for a pinned public repository, and that PR 2's
+  stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
+  `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
