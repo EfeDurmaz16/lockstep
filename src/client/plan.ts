@@ -67,6 +67,9 @@ import { resourceTree } from "./resources.js";
 import { safetyOf, type SafetyConfig } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
 import { operationUnitKeys, pinnedOperationUnit, typeUnitKeyFor } from "./units.js";
+import { spellInputTypes } from "./names/inputs.js";
+import { transportPlan } from "./transport.js";
+import { sdkConfigOf, type SdkConfig } from "../emit/config.js";
 
 export interface ClientConfig {
   identity: IdentityConfig;
@@ -88,6 +91,8 @@ export interface ClientConfig {
   defaultNesting?: "flat" | "nested";
   /** The MCP server's name from the project's `mcp:` block: every tool name starts with it. Default: the API title. */
   mcpServerName?: string;
+  /** lockstep.yaml `sdk:` (src/emit/config.ts): the transport and emitter settings of the generated SDKs. */
+  sdk?: SdkConfig;
 }
 
 /** Retries the generated runtimes make on a retryable call: 408, 409, 429 and the 5xx they meet. */
@@ -136,6 +141,7 @@ export function clientConfigOf(project: ProjectConfig | undefined, flags?: { mcp
     ...(project?.pagination ? { pagination: { ...project.pagination } } : {}),
     ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
     ...(project?.mcp?.serverName ? { mcpServerName: project.mcp.serverName } : {}),
+    ...(project?.sdk ? { sdk: sdkConfigOf(project) } : {}),
   };
 }
 
@@ -795,6 +801,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       ...(decl.sameAs ? { sameAs: decl.sameAs } : {}),
     });
   }
+  for (const [id, inputNames] of spellInputTypes(graph, types, PROFILES)) types.set(id, { ...types.get(id)!, inputNames });
 
   const model = deepFreeze<ClientModel>({
     format: CLIENT_FORMAT,
@@ -806,6 +813,7 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     goldenPath: goldenPath(operations, resources),
     ledger,
     style: { nesting: canonical.style.nesting, maxDepth: canonical.style.maxDepth, mcpMode: config.mcpMode },
+    transport: transportPlan(graph, config, identity),
   });
   return { model, canonical };
 }

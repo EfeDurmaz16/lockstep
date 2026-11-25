@@ -31,6 +31,7 @@ import type {
 import type { NameRule } from "./names/solve.js";
 import type { TargetId } from "./targets/registry.js";
 import type { LedgerRow } from "./ledger.js";
+import type { TransportPlan } from "./transport.js";
 
 export const CLIENT_FORMAT = "lockstep.client/1" as const;
 
@@ -211,6 +212,8 @@ export interface TypeSymbol {
   readonly usage: readonly ("input" | "output" | "error" | "event")[];
   /** Another TypeSymbol this one is emitted as (inline shapes with the same structure and the same last hint word). */
   readonly sameAs?: TypeId;
+  /** The input variant's name per target, when the type is used both ways and has readOnly or writeOnly fields (src/client/names/inputs.ts). */
+  readonly inputNames?: PartialSymbols;
 }
 
 export interface ClientModel {
@@ -226,4 +229,6 @@ export interface ClientModel {
   readonly goldenPath: readonly OperationKey[];
   readonly ledger: readonly LedgerRow[];
   readonly style: { readonly nesting: "flat" | "nested"; readonly maxDepth: number; readonly mcpMode: McpMode };
+  /** The API-dependent transport decisions every SDK runtime shares (src/client/transport.ts). */
+  readonly transport: TransportPlan;
 }
