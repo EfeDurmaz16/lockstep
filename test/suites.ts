@@ -45,6 +45,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/docs-run.test.ts", // 18.7
   "test/envelope.test.ts", // 8.0
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs
+  "test/flows-plan-specs.test.ts", // 1.5 warm; plans the pinned regrade specs
   "test/graphql-kit.test.ts", // 13.0
   "test/harbor-demo.test.ts", // 17.0
   "test/harbor.test.ts", // 18.3
@@ -69,11 +70,13 @@ export const SLOW_SUITE: readonly string[] = [
   "test/security-canaries.test.ts", // the six canaries drive the built CLI (check, audit, trust) as child processes
   "test/semantic-conformance.test.ts", // 6.1
   "test/sse-stream.test.ts", // 9.3
+  "test/standin-run-specs.test.ts", // 3.7 warm; control to stand-in to judge to verdict on the pinned regrade specs
   "test/subjects-docs.test.ts", // 2.5 warm; runs curl, node and uv per README fence
   "test/subjects-kit.test.ts", // 2.5 warm; builds the Go host and a uv environment when cold
   "test/targets-ledger-crash.test.ts", // kills a child that runs the built proxy (needs dist)
   "test/targets-policy-10k.test.ts", // 42; the 10,000 read-only plans
   "test/targets-policy.test.ts", // 7.8 with the bench cache
+  "test/targets-standin-specs.test.ts", // 5.5 warm; the stand-in on the pinned regrade specs through the proxy
   "test/transport-behavior.test.ts", // 7.4
   "test/ts-typecheck.test.ts", // 42.2
   "test/typeless-enum.test.ts", // 5.1
