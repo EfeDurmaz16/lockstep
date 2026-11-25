@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -32,7 +33,8 @@ describe("readSdkIsolated", () => {
   // The way a Python SDK used to hang a fleet run: the python3 reader never answers. Here a python3 that
   // sleeps stands in for it; the read ends at its deadline as "timeout", and the call never rejects.
   it("ends a read whose reader never answers as timeout, inside the deadline", async () => {
-    const bin = tree({ "python3": "#!/bin/sh\nexec sleep 30\n" });
+    const pidFile = join(tree({}), "python3.pid");
+    const bin = tree({ "python3": `#!/bin/sh\necho $$ > ${pidFile}\nexec sleep 30\n` });
     chmodSync(join(bin, "python3"), 0o755);
     const sdk = tree({ "client.py": "class C:\n    def get(self):\n        return self._get('/x')\n" });
     const path = process.env.PATH;
@@ -45,6 +47,13 @@ describe("readSdkIsolated", () => {
       expect(read.model.abstain).toMatchObject({ code: "timeout", detail: "the read did not finish within 2 s" });
       expect(read.model).toMatchObject({ label: "slow", requests: [], graphShare: 0 });
       expect(read.witness.size).toBe(0);
+      // OLD (cdcb7d67): the python3 child outlived the ended worker, its timeout timer gone with it. NEW: it is
+      // killed with the worker; at most a zombie no thread reaps is left, never a running process.
+      const pid = Number(readFileSync(pidFile, "utf8").trim());
+      expect(pid).toBeGreaterThan(0);
+      await new Promise((wait) => setTimeout(wait, 200));
+      const state = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.trim();
+      expect(state === "" || state.startsWith("Z")).toBe(true);
     } finally {
       process.env.PATH = path;
     }

@@ -35,6 +35,8 @@ export interface ReadJob {
 export type ReadReply =
   | { type: "done"; id: number; model: SdkModel; witness: WitnessData }
   | { type: "failed"; id: number; message: string }
+  /** A subprocess the read started (running) or that ended: killed when the worker is ended before it answers. */
+  | { type: "child"; id: number; pid: number; running: boolean }
   | { type: "fatal"; message: string };
 
 const SELF = fileURLToPath(import.meta.url);
@@ -164,7 +166,9 @@ function failedModel(root: string, options: ReadOptions, abstain: AbstainReason,
 }
 
 function jobOptions(options: ReadOptions): ReadJob["options"] {
-  const { reference, ...rest } = options;
+  // A function cannot cross to the worker; worker.ts sets its own onChild.
+  const { reference, onChild: _onChild, ...rest } = options;
+  void _onChild;
   if (!reference) return rest;
   if (reference.kind === "spec") return { ...rest, reference: { kind: "spec-data", view: specViewData(reference.view) } };
   return { ...rest, reference };
@@ -184,9 +188,20 @@ export async function readSdkIsolated(root: string, options: IsolatedReadOptions
   const empty = indexWitness({ hits: [], pathLike: [] });
   return new Promise<ReadResult>((resolveRead) => {
     let settled = false;
+    /** Subprocesses of this read still running; a worker ended before it answers cannot stop them itself. */
+    const children = new Set<number>();
     const finish = (result: ReadResult, keep: boolean): void => {
       if (settled) return;
       settled = true;
+      if (!keep) {
+        for (const pid of children) {
+          try {
+            process.kill(pid, "SIGKILL");
+          } catch {
+            // Already gone.
+          }
+        }
+      }
       clearTimeout(timer);
       slot.worker.off("message", onMessage);
       slot.worker.off("error", onError);
@@ -198,6 +213,11 @@ export async function readSdkIsolated(root: string, options: IsolatedReadOptions
     const onMessage = (message: ReadReply): void => {
       if (message.type === "fatal") return fail("reader-failed", `the reader could not start: ${message.message.split("\n")[0]}`);
       if (message.id !== id) return;
+      if (message.type === "child") {
+        if (message.running) children.add(message.pid);
+        else children.delete(message.pid);
+        return;
+      }
       if (message.type === "failed") return fail("reader-failed", message.message);
       finish({ model: message.model, witness: indexWitness(message.witness) }, true);
     };

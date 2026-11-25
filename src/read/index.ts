@@ -52,6 +52,12 @@ export interface ReadOptions {
    * TypeScript, JavaScript and C# are off in both modes.
    */
   legacy?: "dual" | "off";
+  /**
+   * Told the pid of each subprocess the read starts (the old python3 reader) and again when it ends. The read
+   * worker forwards it to isolate.ts, which kills a child still running when it ends the worker at the
+   * deadline: the child's own timeout is a timer of the worker's event loop and goes with the worker.
+   */
+  onChild?: (pid: number, running: boolean) => void;
 }
 
 export interface ReadResult {
@@ -254,7 +260,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const present = [...new Set(files.map((file) => file.language))].sort();
   // The old Python reader is a python3 subprocess: it starts now and reads while the producers below run.
   const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
-  const pythonRun = legacyLanguages.includes("python") ? startPythonFiles(legacyPythonFiles(files, legacyLanguages)) : undefined;
+  const pythonRun = legacyLanguages.includes("python") ? startPythonFiles(legacyPythonFiles(files, legacyLanguages), options.onChild) : undefined;
   // A throw before the run is awaited must not leave its rejection unhandled; awaiting it below still throws.
   pythonRun?.catch(() => undefined);
   const { witness, signals } = scanSources(repeated.size ? files.filter((file) => !repeated.has(file.rel)) : files);

@@ -443,9 +443,10 @@ export function extractPythonFiles(files: { path: string; rel: string }[]): Pyth
 /**
  * extractPythonFiles without blocking the thread: the same subprocess, input, timeout and output cap, and the
  * same result, so the reader can run the evaluator while python3 reads (lockstep read and routes waited for
- * python3 first, then read the rest).
+ * python3 first, then read the rest). The timeout is a timer of this thread's event loop: a reader worker
+ * ended at its deadline takes it along, so `onChild` hands the pid to whoever must kill a child left running.
  */
-export function startPythonFiles(files: readonly { path: string; rel: string }[]): Promise<PythonExtraction | undefined> {
+export function startPythonFiles(files: readonly { path: string; rel: string }[], onChild?: (pid: number, running: boolean) => void): Promise<PythonExtraction | undefined> {
   if (files.length === 0) return Promise.resolve({ candidates: [], errors: [] });
   return new Promise((resolveRun, rejectRun) => {
     const chunks: Buffer[] = [];
@@ -463,6 +464,11 @@ export function startPythonFiles(files: readonly { path: string; rel: string }[]
       done(undefined);
       return;
     }
+    const pid = child.pid;
+    if (pid !== undefined) onChild?.(pid, true);
+    child.on("exit", () => {
+      if (pid !== undefined) onChild?.(pid, false);
+    });
     child.on("error", () => done(undefined));
     child.stdin!.on("error", () => undefined);
     child.stdout!.on("data", (chunk: Buffer) => {
