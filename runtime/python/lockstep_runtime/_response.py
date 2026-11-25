@@ -32,7 +32,8 @@ class BinaryResponse:
 
     @property
     def content_type(self) -> Optional[str]:
-        return self.response.headers.get("content-type")
+        value: Optional[str] = self.response.headers.get("content-type")
+        return value
 
     def read(self) -> bytes:
         return self.content

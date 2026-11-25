@@ -42,13 +42,13 @@ def file_content(value: object, label: str) -> Tuple[str, bytes, str]:
         raise ValidationError(f"{label}: a file tuple is (name, content) or (name, content, content type)")
     read: object = getattr(value, "read", None)
     if callable(read):
-        data: object = read()
-        if isinstance(data, str):
-            data = data.encode()
-        if not isinstance(data, bytes):
+        read_back: object = read()
+        if isinstance(read_back, str):
+            read_back = read_back.encode()
+        if not isinstance(read_back, bytes):
             raise ValidationError(f"{label}: the file object did not return bytes")
         name: object = getattr(value, "name", None)
-        return (os.path.basename(name) if isinstance(name, str) and name else "upload"), data, "application/octet-stream"
+        return (os.path.basename(name) if isinstance(name, str) and name else "upload"), read_back, "application/octet-stream"
     raise ValidationError(f"{label} must be bytes, a file object, a path, an Upload or a (name, content, type) tuple, not {type(value).__name__}")
 
 

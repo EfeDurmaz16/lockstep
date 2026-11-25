@@ -1,7 +1,7 @@
-"""The Lockstep Python runtime: transport, retries, auth, errors, pages, streams and models for generated kits.
+"""The Python runtime of generated kits: transport, retries, auth, errors, pages, streams and models for generated kits.
 
 Vendored into a kit as `<import>/_runtime/`. Every file is copied byte for byte except `_constants.py`,
-which Lockstep writes from the kit's model. Imports are relative only. Importing it imports no
+which the generator writes from the kit's model. Imports are relative only. Importing it imports no
 OpenTelemetry package and starts no thread.
 """
 

@@ -61,6 +61,8 @@ class _Shared:
         self.warned: Set[str] = set()
         self.tokens: Optional[TokenSource] = None
         self.closed: bool = False
+        # The event loop the owned pool was made on (async only): httpx pools do not move between loops.
+        self.loop: object = None
 
 
 class SyncAPIClient:

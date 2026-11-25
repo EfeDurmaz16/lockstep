@@ -73,6 +73,8 @@ class _Shared:
         self.warned: Set[str] = set()
         self.tokens: Optional[AsyncTokenSource] = None
         self.closed: bool = False
+        # The event loop the owned pool was made on (async only): httpx pools do not move between loops.
+        self.loop: object = None
 
 
 class AsyncAPIClient:
@@ -170,8 +172,16 @@ class AsyncAPIClient:
         shared = self._shared
         if shared.closed:
             raise RuntimeError("the client is closed")
+        # unasync: async-only
+        if shared.owns_http and shared.http is not None and shared.loop is not asyncio.get_running_loop():
+            # A new event loop (a second asyncio.run with one client) gets its own pool; the old one died with its loop.
+            shared.http = None
+        # unasync: end
         if shared.http is None:
             shared.http = httpx.AsyncClient(follow_redirects=False)
+            # unasync: async-only
+            shared.loop = asyncio.get_running_loop()
+            # unasync: end
         return shared.http
 
     # ------------------------------------------------------------ entry points

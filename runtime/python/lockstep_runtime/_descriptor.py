@@ -1,8 +1,8 @@
 """What the runtime is configured with: the kit constants, the operation descriptors and the call inputs.
 
-A kit's generated `_constants.py` holds one JSON value, the KitConstants Lockstep renders from the
+A kit's generated `_constants.py` holds one JSON value, the KitConstants the generator renders from the
 kit's model (camelCase keys, the same value the TypeScript and Go runtimes get), and builds it with
-`kit_constants`. Each generated method passes one static `OperationDescriptor` (the data Lockstep
+`kit_constants`. Each generated method passes one static `OperationDescriptor` (the data the generator
 computes once per operation) to the client with the caller's `CallInput` and `RequestOptions`.
 """
 
@@ -288,7 +288,7 @@ def runtime_contract(data: Mapping[str, object]) -> RuntimeContract:
 
 
 def kit_constants(data: Mapping[str, object]) -> KitConstants:
-    """Build the KitConstants of a kit from the JSON value Lockstep renders. Raises ConstantsError on a bad shape."""
+    """Build the KitConstants of a kit from the JSON value the generator renders. Raises ConstantsError on a bad shape."""
     where = "constants"
     schemes: list[AuthScheme] = []
     raw_schemes = _get(data, "authSchemes", where)
@@ -430,7 +430,7 @@ class DescriptorErrorPaths(TypedDict, total=False):
 
 
 class OperationDescriptor(TypedDict, total=False):
-    """One operation, as the runtime sends it. Built once by Lockstep (descriptorOf); never edited at run time."""
+    """One operation, as the runtime sends it. Built once by the generator (descriptorOf); never edited at run time."""
 
     id: Required[str]
     key: str

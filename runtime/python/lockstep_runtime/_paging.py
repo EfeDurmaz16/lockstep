@@ -149,10 +149,10 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
             return None
         return {"url": absolute}
     if step["kind"] == "nextUrl":
-        target = value_at(body, step["next"])
-        if not isinstance(target, str) or not target:
+        next_url = value_at(body, step["next"])
+        if not isinstance(next_url, str) or not next_url:
             return None
-        absolute = urljoin(request_url, target)
+        absolute = urljoin(request_url, next_url)
         if origin(absolute) != origin(request_url):
             raise RedirectRefusedError(f"the next page URL points at another origin ({origin(absolute)[1]}); it was not requested")
         return {"url": absolute}
