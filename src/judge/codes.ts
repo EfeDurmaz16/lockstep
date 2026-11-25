@@ -235,7 +235,7 @@ const ROWS: Array<[string, CodeInfo]> = [
     "SDK, CLI or MCP: read every response the spec declares as success without failing.",
   ),
   row(
-    "LS-DEC-FORWARD-COMPAT", "forward-compat", "The call fails when the API adds something a compatible change may add", "high", "gating",
+    "LS-DEC-FORWARD-COMPAT", "forward-compat", "The call fails when the API adds something a compatible change may add", "high", "advisory",
     "The answer was a valid success response with one compatible change (an unknown field, a new enum value, a dropped optional field, an unknown variant, an integer above 2^53) and the subject returned an error. The next harmless API release will break this client. Confirm by hand: run the repro command; the case tag names the change. Usual causes: closed models, enums without an unknown member, numbers read as 32 bit or as doubles.",
     "SDK, CLI or MCP: ignore unknown fields, keep unknown enum values and variants, and read large integers without loss.",
   ),

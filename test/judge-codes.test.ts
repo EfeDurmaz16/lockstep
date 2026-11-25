@@ -56,6 +56,8 @@ describe("CODES", () => {
 
   it("an info or low code never gates, and codeInfo does not read Object.prototype", () => {
     for (const info of Object.values(CODES)) if (info.severity === "info" || info.severity === "low") expect(info.tier, info.code).toBe("advisory");
+    // DESIGN 4.11, decision D13: forward-compat findings are advisory unless the run asks for --evolve=gate (VerdictInput.tiers).
+    expect(CODES["LS-DEC-FORWARD-COMPAT"]!.tier).toBe("advisory");
     expect([codeInfo("toString"), codeInfo("LS-NOPE")]).toEqual([undefined, undefined]);
   });
 });
