@@ -34,6 +34,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/check-robustness.test.ts", // 7.8
   "test/check.test.ts", // 139.3
   "test/cold-start-probe.test.ts", // 8.6
+  "test/contract-specs.test.ts", // 5.0 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty) and builds Stripe in a child
   "test/corpus-aggregate.test.ts", // 23.5
   "test/corpus-compile.test.ts", // 6.1
   "test/corpus-launcher.test.ts", // 33.7
