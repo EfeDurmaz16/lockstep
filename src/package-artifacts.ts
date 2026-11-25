@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { collectGrowth } from "./memory.js";
 import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
@@ -96,11 +97,14 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   const emitted: Record<string, string> = {};
   for (const [name, source] of virtual) {
     const fileName = `${name}.mts`;
+    // Each pass parses the whole source again and leaves the tree behind (src/memory.ts).
+    collectGrowth();
     emitted[`dist/${name}.mjs`] = typescript().transpileModule(source, {
       compilerOptions: { module: typescript().ModuleKind.NodeNext, target: typescript().ScriptTarget.ES2022 },
       fileName,
       reportDiagnostics: false,
     }).outputText;
+    collectGrowth();
     emitted[`dist/${name}.d.mts`] = typescript().transpileDeclaration(source, {
       compilerOptions: { target: typescript().ScriptTarget.ES2022 },
       fileName,
@@ -108,6 +112,7 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
     }).outputText;
   }
 
+  collectGrowth();
   emitted["dist/sdk.cjs"] = typescript().transpileModule(sources.sdkTs, {
     compilerOptions: { module: typescript().ModuleKind.CommonJS, target: typescript().ScriptTarget.ES2022 },
     fileName: "sdk.cts",

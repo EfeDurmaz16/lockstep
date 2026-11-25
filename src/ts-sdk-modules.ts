@@ -1,3 +1,4 @@
+import { collectGrowth } from "./memory.js";
 import { typescript } from "./typescript-lazy.js";
 
 /**
@@ -182,11 +183,14 @@ export function compileTsSdkModules(files: Record<string, string>): Record<strin
     if (!path.startsWith("sdk/") || !path.endsWith(".ts")) continue;
     const base = `dist/${path.slice(0, -3)}`;
     const text = rewriteImportExtensions(source, ".mjs");
+    // Each pass parses the module again and leaves the tree behind (src/memory.ts).
+    collectGrowth();
     emitted[`${base}.mjs`] = typescript().transpileModule(text, {
       compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022, verbatimModuleSyntax: true },
       fileName: `${path.slice(0, -3)}.mts`,
       reportDiagnostics: false,
     }).outputText;
+    collectGrowth();
     const declaration = typescript().transpileDeclaration(text, {
       compilerOptions: { target: typescript().ScriptTarget.ES2022 },
       fileName: `${path.slice(0, -3)}.mts`,
