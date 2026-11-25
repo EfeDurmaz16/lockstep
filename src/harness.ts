@@ -1,6 +1,6 @@
 import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -466,7 +466,9 @@ function namedAuthConfig(api: ApiIR, options: RunOptions): Record<string, unknow
 /** The native TypeScript client's credential options: the token as apiKey, one per scheme id, basic as username and password. */
 function nativeTsCredentials(api: ApiIR, options: RunOptions): Record<string, unknown> {
   const credentials: Record<string, string> = {};
-  const out: Record<string, unknown> = { ...(options.token ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
+  // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle sends
+  // nothing there, so such a kit gets no key.
+  const out: Record<string, unknown> = { ...(options.token && declaresAuth(api) ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
   for (const [name, value] of Object.entries(options.credentials ?? {})) {
     const scheme = api.authSchemes?.[name];
     if (!scheme || scheme.kind === "none") continue;
@@ -940,6 +942,20 @@ export async function runTs(
   return out;
 }
 
+/** Whether the spec declares a security scheme a client could send a credential for. */
+function declaresAuth(api: ApiIR): boolean {
+  return Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind !== "none");
+}
+
+/** A native Lockstep Python package (design-pr6) vendors its runtime beside the entry: it is called by its keywords. */
+function nativePythonKit(sdkPath: string): boolean {
+  if (existsSync(join(dirname(sdkPath), "_runtime", "__init__.py"))) return true;
+  // The sdk.py re-export at the kit root (D4) imports the package under src/.
+  const src = join(dirname(sdkPath), "src");
+  return basename(sdkPath) === "sdk.py" && existsSync(src)
+    && readdirSync(src, { withFileTypes: true }).some((entry) => entry.isDirectory() && existsSync(join(src, entry.name, "_runtime", "__init__.py")));
+}
+
 export async function runPython(
   sdkPath: string,
   className: string,
@@ -1016,7 +1032,7 @@ else:
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 paths = json.loads(${JSON.stringify(JSON.stringify(pathMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
-target = ${JSON.stringify(options.target ?? "adapter")}
+target = ${JSON.stringify(options.target ?? (nativePythonKit(sdkPath) ? "generated-semantic" : "adapter"))}
 out = []
 
 def generated_semantic(route, step):
@@ -1284,7 +1300,9 @@ print(json.dumps(out, default=as_jsonable))
           ...process.env,
           // An empty value turns the setting off; Python reads only a non-empty one.
           ...(options.pythonCacheDir ? { PYTHONDONTWRITEBYTECODE: "", PYTHONPYCACHEPREFIX: options.pythonCacheDir } : { PYTHONDONTWRITEBYTECODE: "1" }),
-          LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
+          // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
+          // sends what the spec says, nothing, so the harness hands such a kit no token.
+          LOCKSTEP_CLIENT_TOKEN: nativePythonKit(sdkPath) && !declaresAuth(api) ? "" : options.token ?? "",
           LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
           ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
           ...(options.pythonPath ? { PYTHONPATH: options.pythonPath } : {}),
