@@ -27,10 +27,11 @@ import { buildFlowGraph } from "../flows/graph.js";
 import { planFlows } from "../flows/plan.js";
 import type { Flow, FlowStep, ValueRef } from "../flows/types.js";
 import { attribute, codeInfo, judgeTsTypes, toFinding } from "../judge/index.js";
-import type { ControlResult, JudgeContext } from "../judge/types.js";
+import type { ControlResult, JudgeContext, RawIssue } from "../judge/types.js";
 import type { OperationKey } from "../match/key.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { isRecord } from "../source/json.js";
+import { pointerGet, type JsonPointer } from "../source/pointers.js";
 import { controlSubject, CONTROL_ID } from "../subjects/control.js";
 import { hostOf, kitSubjects } from "../subjects/kit.js";
 import { clip } from "../subjects/text.js";
@@ -431,6 +432,44 @@ function staticFinding(contract: Contract, spec: SubjectSpec, tool: CheckOptions
   });
 }
 
+/**
+ * LS-KIT-CONSTRUCT-DROPPED: a request body whose schema asks for one of several groups of fields
+ * (an anyOf or oneOf of `required` lists). The capability ledger of the client model says every
+ * calling target carries that as plain optional fields ("type.constraint", degraded), so a caller
+ * can build a request the API rejects with no error from the kit. Read from the graph fact the
+ * ledger row is made from (`requiredOneOf` on the type), so the client is not planned a second time.
+ * Advisory: it never fails a run.
+ */
+function droppedConstructs(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs: JudgeFacts["target"], tool: CheckOptions["tool"], redact: (text: string) => string): Finding[] {
+  const contract = plan.contract;
+  // Keyed by the raw schema node: a body names its type through a $ref, and `SchemaHandle.node()` is the node the reference ends at.
+  const groups = new Map<unknown, { pointer: JsonPointer; groups: readonly (readonly string[])[] }>();
+  for (const decl of contract.graph.types.values()) {
+    if (decl.shape.kind !== "object" || !decl.shape.requiredOneOf?.length) continue;
+    const node = pointerGet(contract.doc.root, decl.pointer);
+    if (node !== undefined) groups.set(node, { pointer: decl.pointer, groups: decl.shape.requiredOneOf });
+  }
+  if (groups.size === 0) return [];
+  const kits = specs.filter((spec) => spec.target !== "control" && spec.target !== "docs");
+  const subjects = kits.filter((spec, index) => kits.findIndex((other) => other.findingSubject === spec.findingSubject) === index);
+  const findings: Finding[] = [];
+  for (const key of contract.keys()) {
+    const found = contract.operation(key)?.body?.media.map((media) => (media.schema ? groups.get(media.schema.node()) : undefined)).find((entry) => entry !== undefined);
+    if (!found) continue;
+    const schema = { pointer: found.pointer };
+    const alternatives = found.groups.map((group) => group.join(" and ")).join(", or ");
+    for (const spec of subjects) {
+      const ctx: JudgeContext = { contract, tool: tool ?? "check", subject: spec, call: { callId: "static", operationKey: key, input: emptyInput(), mode: "call" }, built: EMPTY_BUILT, target: judgedAs, redact };
+      const issue: RawIssue = {
+        code: "LS-KIT-CONSTRUCT-DROPPED", kind: codeInfo("LS-KIT-CONSTRUCT-DROPPED")?.kind ?? "construct-dropped", stage: "body", side: "request", operationKey: key,
+        at: { in: "body" }, schemaPointer: schema.pointer, keyword: "anyOf", detail: `the body needs ${alternatives}, and the input type lists them as optional fields`,
+      };
+      findings.push(toFinding(issue, attribute(issue, ctx), ctx, [{ class: "declared", source: "spec", anchor: schema.pointer }]));
+    }
+  }
+  return findings;
+}
+
 /** The strict typecheck of the TypeScript surfaces and the read of the SDK's return types, before any request. */
 function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs: JudgeFacts["target"], tool: CheckOptions["tool"], redact: (text: string) => string): Finding[] {
   const kit = plan.kit;
@@ -566,7 +605,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
       }
 
       /* ---- static first */
-      const fixed: Finding[] = staticFindings(plan, specs, judgedAs, tool, redact);
+      const fixed: Finding[] = [...staticFindings(plan, specs, judgedAs, tool, redact), ...droppedConstructs(plan, specs, judgedAs, tool, redact)];
       for (const subject of kits) {
         const failure = subject.loadFailure();
         if (!failure) continue;

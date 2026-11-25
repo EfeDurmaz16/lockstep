@@ -111,6 +111,11 @@ describe("lockstep check on the anyOf trap", () => {
       expect(result.status).toBe(0);
       expect(verdict.gating).toEqual([]);
       expect(verdict.findings.filter((finding) => finding.code !== "LS-KIT-CONSTRUCT-DROPPED")).toEqual([]);
+      // One per kit surface: the body needs domain or domains, and no generated input type says so.
+      expect(verdict.findings.map((finding) => [finding.subject, finding.operationKey]).sort()).toEqual(
+        [["kit:cli", "POST /v1/connections"], ["kit:mcp-server", "POST /v1/connections"], ["sdk:go", "POST /v1/connections"], ["sdk:python", "POST /v1/connections"], ["sdk:typescript", "POST /v1/connections"]],
+      );
+      expect(verdict.operations.every((row) => row.status === "proven")).toBe(true);
       expect(existsSync(join(box.dir, "lockstep.cases.json"))).toBe(false);
       expect(leftovers(result)).toEqual([]);
     } finally {
