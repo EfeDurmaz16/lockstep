@@ -2,7 +2,7 @@
   "id": "pagination/next-url-three-pages",
   "area": "pagination",
   "title": "A list with a next URL in the body follows it for three pages and stops when next is null.",
-  "spec": "pagination",
+  "spec": "pagination-next-url",
   "opKey": "GET /v1/next-url",
   "call": {
     "mode": "iterate"

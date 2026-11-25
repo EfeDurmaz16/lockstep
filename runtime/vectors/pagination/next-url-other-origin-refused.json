@@ -2,7 +2,7 @@
   "id": "pagination/next-url-other-origin-refused",
   "area": "pagination",
   "title": "A next URL on another origin is refused with a redirect-refused error and nothing is sent to that origin.",
-  "spec": "pagination",
+  "spec": "pagination-next-url",
   "opKey": "GET /v1/next-url",
   "call": {
     "mode": "iterate"
