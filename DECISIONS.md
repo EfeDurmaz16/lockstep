@@ -1563,3 +1563,32 @@ Decided while the self-test, audit, trust and the reference server were joined t
 - The exported vitest is run from its own folder by file name: an absolute path through a symlink (a temp dir on macOS) made vitest find no test, so the exported test "failed" on a fixed kit.
 
 What would flip it: a kit whose MCP tools reshape answers (then the manifest must say so per surface and the map goes back to unknown for it); a spec where two operations swap operationIds between revisions (then binding by operationId names the wrong method and the rule needs the path shape too); a buyer who wants a no-client audit to be a pass.
+
+## The engine before the evidence engine is deleted; its harness stays as a test driver; what did not move (2026-11-25)
+
+Decided in the delete stage of PR 5 (campaign 2). The rule was: one check engine, so the old one goes in the same pull request that makes the new one the product.
+
+Deleted from `src`:
+- `check.ts`, `check-coverage.ts`, `raw-oracle.ts`, `oracle-check.ts`: the four sampled checks, the coverage table, the raw-spec oracle and the oracle mode. Replaced by `src/engine`, `src/judge`, `src/verdict`. The `--max-omitted` rule moved to `src/subjects/omitted.ts`.
+- `propose.ts`: replaced by `src/flows/plan.ts` and `src/commands/propose.ts`.
+- `docs-run.ts`: its fence reader is `src/subjects/docs.ts`. Check no longer runs README examples (the docs subject is not wired into a run).
+- `regression.ts`, `audit-explain.ts`, and the report shapes of the audit before the engine in `audit.ts`: the audit folder no longer writes regression candidates or a CI workflow, and `explain` reads the code table.
+- `format.ts` (`formatFailure`, `formatFailures`), `mutate.ts` (bench row DM-13 version 2 reads `check --self-test`).
+- `check --legacy` and `check --ir`. `--legacy` is refused by name with exit 2.
+- bench labs `drift`, `mcp-eval`, `ci-proof`, and the `docs-run` lab command.
+
+Moved out of the product, kept as a test driver under `test/helpers/legacy`: `harness.ts`, `go/harness.ts`, `py-wire.ts`, `audit-normalize.ts`, `audit-difference.ts` and the scenario runner of `scenario.ts`. About twenty test files prove emitter behavior (transport, pagination, form bodies, SSE, Python packaging, Go) by sending calls through this harness and comparing with plain HTTP. Porting each to `kitSubjects`, `startProxy` and `judgeCall` is real work that belongs with the emitter rewrites (PR 6 and PR 7); deleting them would have removed coverage of code that ships. The product build no longer contains the harness.
+
+Kept in `src`, with the importer that keeps it:
+- `scenario.ts`, cut down to the scenario file's shape and reader: `src/github/commands.ts` imports its `Scenario` type and `src/audit.ts` its reader.
+- `wire.ts`: `bench/lab/polar-live.ts`, `bench/lab/polar-official.ts`, and the test harness.
+- `paginate.ts`: `bench/lab/compare-b.ts`, and the test harness.
+- `spec-wire.ts`: `src/legacy-emit/reference-values.ts`, `bench/lab/polar-python.ts`.
+
+What this broke on purpose, and is not fixed:
+- `src/corpus-check.ts` and `src/corpus-gate/run.ts` spawn `check --legacy` and read the four-claim verdict. The old check already failed every document after the reference server became the stand-in (its README examples name seed ids the stand-in does not hold). Both now get exit 2 and report it. The corpus harness and its recorded evidence are built on four claims; moving them to `lockstep.check/v3` is its own change.
+- `bench/lab/kit-benchmark.ts` and `bench/lab/generation-lab.ts` report their sampled check as not run.
+
+What the tests showed when they were moved onto the engine, each still red and listed in `test/MIGRATION-pr5.md`: the stand-in pages an offset list with no total forever, so a correct offset pager is reported as throwing; a Go model that lacks a declared field passes because the value round-trips through `ExtraFields`; the Python SDK draws two request findings on a spec that declares `Content-Type` as a header parameter. Check also does not print the reduced-fidelity lines the old one printed beside its result.
+
+What would flip it: a decision that the corpus gate matters before PR 6 (then port it first and nothing else); the emitter rewrites landing (then the tests under `test/helpers/legacy` move onto engine subjects and the folder is deleted).

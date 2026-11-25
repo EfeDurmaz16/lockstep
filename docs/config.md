@@ -113,7 +113,9 @@ scenarios: ./scenarios/proposed.yaml
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
 | `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor. The emitted regression workflow installs the locked environment for that minor, so `regressionCi.pythonVersion` must be a patch of it | `3.9` |
 | `clients[].provenance` | Exact adapter artifact. For `pypi`, `artifact` is the complete installed import root and `lockfile` must pin and hash every distribution in it. Published Python runs without ambient packages | required for published Python |
-| `includeGenerated` | Compare generated clients to HTTP | `false` |
+| `clients[].capabilities` | What the client hands back, when its file does not export `capabilities` itself: `responseMap` (`identity` when the value is the response body), `bodyComplete`, `pager`. Returned values are compared only when `responseMap` is declared, and page walks only with `pager: walks` | none |
+| `live.allowWrites` | Hosts a live audit may write to. Without the target's own host here the run sends only GET and HEAD | `[]` |
+| `includeGenerated` | Also run the generated TypeScript and Python kit subjects | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
 | `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure, and naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
 | `names.nesting` | `flat` (one resource per collection, `inboxes.listThreads`) or `nested` (`inboxes.threads.list`). A nested kit keeps the flat spelling as a deprecated alias for one major. A kit with a `lockstep.lock` keeps the style its lock was written in until this is set. See [naming](naming.md) | `nested` for a new kit |
@@ -130,7 +132,7 @@ scenarios: ./scenarios/proposed.yaml
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
 | `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched unless the command is run with `--fetch-refs`, and a mapped prefix is never fetched. A rewritten path that leaves the spec directory is refused | unset |
-| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `check --against`, `audit`, and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
+| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `audit` and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
 | `scenarios` | Audit scenario file or directory | unset |
 
 ## Kit env names

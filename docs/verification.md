@@ -10,7 +10,7 @@ HTTP is the oracle. Compile success is not conformance.
 | `lockstep audit` | Published clients you already ship | Live `api.baseUrl` |
 | `lockstep trust` | Response and auth-class drift vs live GET, plus registry surface lag and explicit coverage | Live `--base-url` or the spec server |
 
-`check` is the customer conformance command. This page describes the engine it runs on since campaign 2 (`src/engine`); `check --legacy` runs the engine before it until its modules are deleted.
+`check` is the customer conformance command. This page describes the engine it runs on since campaign 2 (`src/engine`). The engine before it is deleted; `check --legacy` exits 2 and says so.
 
 ## What `check` does
 

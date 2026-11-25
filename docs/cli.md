@@ -23,11 +23,14 @@ pnpm lockstep help --all
 | `check --scenarios <file>`, `--cases <file>`, `--write-cases`, `--seed`, `--limit` | What is sent: the flows of a scenario file and nothing else, the cases of `lockstep.cases.json`, or fewer of the derived ones |
 | `check --plan` | Print what would be sent and send nothing |
 | `check --record <dir>`, `--replay <dir>` | Keep the run directory; answer a later run from it. A live run stores shapes and salted hashes of bodies unless `--keep-values` |
+| `check --self-test` | Plant known lies at the request, the answer and the returned value of each subject and report how many a green run would have missed (`selfTest` in the JSON) |
+| `check --evolve`, `--evolve=gate` | Add answers the spec does not have yet (a new field, a new enum value) and report a client that breaks on them; advisory, or failing the run with `=gate`. Stand-in only |
+| `check --report <file.html>` | Write the access report as one static HTML file. With `--record`, a test per failing finding is written under `<run dir>/exports` |
 | `check --baseline <file>`, `--update-baseline --reason <text>` | Findings in `lockstep-baseline.json` do not fail the run until their `expires` date |
 | `check --max-omitted <n\|n%>` | Refuse (exit 2) when unwaived omitted operations exceed a count or a share of declared operations. Default `10%` |
 | `check --json` | Print the `lockstep.check/v3` verdict: kernel findings, the fingerprints that fail the run, and one row per declared operation and subject |
 | `check --emulate <service>` | The live target is a loopback fixture from the pinned optional `emulate` peer, checked read-only. Measures generator compatibility, not vendor truth |
-| `check --legacy` | The engine `check` ran on before, with its old flags (`--no-sweep`, `--require-oracle`, `--ir`). Removed with its modules |
+| `check --legacy` | Removed with the engine `check` ran on before: exit 2, with the replacement named. `--no-sweep`, `--require-oracle` and `--ir` are refused the same way |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
 | `diff` | Predicted impact. Exit 0 |
@@ -37,10 +40,12 @@ pnpm lockstep help --all
 | `pr-check --base <ref>` | Spec pull request: breaking changes, methods and files per SDK, docs lines affected. Posts one comment and a check run with `--write`. See [github.md](github.md) |
 | `bump --base <ref>` | Semver bump per SDK and a changelog entry from the diff. `--write` sets `publish.version` and `CHANGELOG.md` |
 | `sync` | One fix pull request per generated SDK repository, one issue per hand-written one. Dry run unless `--write` |
-| `audit` | Published clients vs live HTTP. Named normalization rules, buyer severity, confidence ([audit.md](audit.md)) |
-| `audit --explain` | Also print why each finding has its severity and confidence, and every waived difference |
+| `audit` | Published clients against the spec on real HTTP, on the evidence engine: each configured client is a subject, scenarios are authored flows. Read-only on a live API unless `live.allowWrites` names its host. Writes `report.json`, `REPORT.md`, `report.html` and `repro/` ([audit.md](audit.md)) |
+| `audit --explain` | Also print what each finding code that was raised means |
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |
-| `trust` | Integrator folder: response and auth-class drift vs live GET, plus published-SDK lag and explicit coverage |
+| `trust` | Integrator folder: the spec against a live API with GET and HEAD only, the project's configured clients as subjects, plus published-SDK lag and explicit coverage. Writes `report.json`, `REPORT.md` and `report.html` |
+| `explain <code>` | What a finding code means, how to confirm it by hand, and the usual fix. Exit 2 for an unknown code |
+| `replay <case> [--subject <id>] [--run <dir>]` | Send one case again through one subject, on the stand-in or on a recorded run, and print the expected request, the observed request and the findings. A finding's `repro.command` is this line |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
 | `docs-check` | Docs examples (curl, HTTP, TS, JS, Python, CLI, JSON samples) vs the spec, SDK sources and CLI source. See `docs/docs-check.md` |
 | `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL. A docs page is refused with the no-spec commands named |
@@ -85,8 +90,8 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | `check`, `audit`, `trust` | the spec is the placeholder `lockstep init` wrote, unless `--allow-stub` |
 | `check` | the spec declares no operation to call (a webhooks-only document has none), it is GraphQL (REST judgments only), or more operations are omitted than `--max-omitted` allows |
 | `check --base-url`, `check --emulate` | nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set |
-| `audit` | the spec has operations Lockstep cannot model (unless waived), no audit mode (only `mode: live` runs scenarios), 0 scenarios, no step that expects success got a 2xx from HTTP (every step a 404, refused, or redirected), no client configured, or the harness could not drive any client |
-| `trust` | the spec has operations Lockstep cannot model (unless waived), no probeable GET, `--limit 0`, no HTTP response, or no GET returned a readable 2xx on the URL it asked (every probe a 404, refused with 401 or 403, or redirected, for example to a login page) |
+| `audit` | more operations are omitted than the engine accepts, the config names a token variable and no token is set, the scenarios file is missing or unreadable, nothing answers at the URL, no configured client loads, or the run passes with no client configured (nothing was compared) |
+| `trust` | more operations are omitted than the engine accepts, `--limit 0`, no token when the spec declares a credential, nothing answers at the URL, or every answer is 401 or 403 |
 | `adapt` | the package mapped 0 operations; no registry entry is written |
 
 Operations Lockstep cannot model are never called, so no command can judge them. `check` lists them as omitted in its coverage and exits 2 when they exceed `--max-omitted` (default 10% of declared operations): nothing is generated or sent then. `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2 as well, with the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
