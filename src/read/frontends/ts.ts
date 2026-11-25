@@ -42,14 +42,16 @@
 //   lists the files `export *` reaches; `lazy` maps a getter export that requires a module to its file.
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { createRequire } from "node:module";
 import type * as TS from "typescript";
-// The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
-// scanner over all of it first, about 70 ms of every read worker's start.
-const ts: typeof TS = createRequire(import.meta.url)("typescript");
+import { typescript } from "../../typescript-lazy.js";
+// The compiler is loaded when a TypeScript or JavaScript program is lowered, not when the read worker starts:
+// a worker reading Go, Python, Java, PHP or Ruby never needs it (about 65 ms and 40 MB). typescript() takes it
+// through require, which skips the ESM export scan of the 9 MB CommonJS file. Every use below runs inside
+// lowerTypeScript, which sets it first.
+let ts: typeof TS;
 import type { LanguageId } from "../../lang.js";
 import type { Arg, CallGuard, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import type { SourceFile } from "../files.js";
+import { readText, type SourceFile } from "../files.js";
 import type { SourceRef } from "../model.js";
 import { clip } from "../text.js";
 
@@ -1542,6 +1544,7 @@ function readManifest(root: string | undefined): Record<string, unknown> | undef
 
 /** Lowers every TypeScript and JavaScript file of `files` (others are ignored) into one ProgramFacts. */
 export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "js" = "ts"): ProgramFacts {
+  ts ??= typescript();
   const wanted = files.filter((file) => isTsFile(file.rel));
   const root = wanted[0] ? rootOf(wanted[0]) : undefined;
   const manifest = readManifest(root);
@@ -1561,7 +1564,7 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
   for (const file of wanted) {
     let text: string;
     try {
-      text = readFileSync(file.path, "utf8");
+      text = readText(file);
     } catch (error) {
       p.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${(error as Error).message}` });
       continue;

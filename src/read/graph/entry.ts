@@ -12,11 +12,12 @@
 // the client class signature, design 2.12; built by the Python stage).
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { createRequire } from "node:module";
 import type * as TS from "typescript";
-// The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
-// scanner over all of it first, about 70 ms of every read worker's start.
-const ts: typeof TS = createRequire(import.meta.url)("typescript");
+import { typescript } from "../../typescript-lazy.js";
+// The compiler on first use, not when the read worker starts: only a TypeScript or JavaScript package's
+// declarations need it. typescript() takes it through require, which skips the ESM export scan of the 9 MB
+// CommonJS file.
+const ts = new Proxy({} as typeof TS, { get: (_target, key) => Reflect.get(typescript(), key) });
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { isSkippedDir } from "../files.js";
@@ -315,15 +316,20 @@ export function packageTypesEntry(pkgDir: string): string | undefined {
   return undefined;
 }
 
-const ENTRY_COMPILER_OPTIONS: TS.CompilerOptions = {
-  noEmit: true,
-  skipLibCheck: true,
-  skipDefaultLibCheck: true,
-  target: ts.ScriptTarget.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  module: ts.ModuleKind.ESNext,
-  types: [],
-};
+let entryOptions: TS.CompilerOptions | undefined;
+
+/** Built on first use: the enum values come from the compiler, which loads only when declarations are read. */
+function entryCompilerOptions(): TS.CompilerOptions {
+  return (entryOptions ??= {
+    noEmit: true,
+    skipLibCheck: true,
+    skipDefaultLibCheck: true,
+    target: ts.ScriptTarget.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ts.ModuleKind.ESNext,
+    types: [],
+  });
+}
 
 interface RootSurface {
   name: string;
@@ -346,8 +352,8 @@ interface EntryRead {
  * inside it are allowed there).
  */
 function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): TS.CompilerHost {
-  const base = ts.createCompilerHost(ENTRY_COMPILER_OPTIONS, true);
-  const libDir = dirname(ts.getDefaultLibFilePath(ENTRY_COMPILER_OPTIONS));
+  const base = ts.createCompilerHost(entryCompilerOptions(), true);
+  const libDir = dirname(ts.getDefaultLibFilePath(entryCompilerOptions()));
   const cache = new Map<string, boolean>();
   const allowed = (fileName: string): boolean => {
     const path = resolve(fileName);
@@ -375,7 +381,7 @@ function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): T
 
 /** Every export of the entry that constructs something, with its call paths, best first. */
 function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; links: boolean }>): EntryRead | undefined {
-  const program = ts.createProgram({ rootNames: [entry], options: ENTRY_COMPILER_OPTIONS, host: containedHost(allowedRoots) });
+  const program = ts.createProgram({ rootNames: [entry], options: entryCompilerOptions(), host: containedHost(allowedRoots) });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
   const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
