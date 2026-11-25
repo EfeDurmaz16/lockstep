@@ -228,7 +228,7 @@ function exportsOf(plan: CheckPlan, verdict: Verdict): Record<string, ExportedTe
   try {
     const data = readRunDir(plan.runDir);
     const calls = data.rows.flatMap((row) => (row.kind === "call" ? [{ subject: row.subject, callId: row.callId, ...(row.caseId !== undefined ? { caseId: row.caseId } : {}) }] : []));
-    return exportRun(plan.runDir, { verdict, subjects: data.manifest.judge?.subjects ?? [], cases: plan.cases.cases, records: readExchanges(join(plan.runDir, EXCHANGES_FILE)), calls });
+    return exportRun(plan.runDir, { verdict, subjects: data.manifest.judge?.subjects ?? [], cases: plan.cases.cases, records: readExchanges(join(plan.runDir, EXCHANGES_FILE)), calls, contract: plan.contract });
   } catch {
     // An export is a convenience on top of the verdict: a run that cannot be read back still has its verdict.
     return {};

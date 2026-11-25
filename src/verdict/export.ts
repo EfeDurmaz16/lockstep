@@ -27,6 +27,8 @@ import type { CaseInput, ExpectedRequest, WireCase } from "../cases/types.js";
 import type { Finding } from "../findings/types.js";
 import { isRecord } from "../source/json.js";
 import type { SubjectSpec } from "../subjects/types.js";
+import type { Contract } from "../contract/types.js";
+import { kitBindings } from "../subjects/bindings.js";
 import { bindingsFor, readSurfaceManifest, type SurfaceManifestV2 } from "../surface/manifest.js";
 import type { EvidenceRecord } from "../targets/types.js";
 import { bodyText } from "../wirekit/exchange.js";
@@ -45,6 +47,8 @@ const PYTHON_FALLBACK = ["httpx", "pydantic", "typing-extensions"];
 export interface ExportOptions {
   /** Added to DESIGN 3.9. The directory the file will be written to; imports of the kit are written relative to it. Default: `lockstep-exports` beside the subject's root. */
   dir?: string;
+  /** Added to DESIGN 3.9. The contract of the run, so the method of an operation is found the way the kit subject found it. */
+  contract?: Contract;
 }
 
 /* --------------------------------------------------------------- what a case says */
@@ -139,19 +143,21 @@ function has(group: Record<string, unknown> | undefined): boolean {
 interface Kit {
   manifest: SurfaceManifestV2;
   root: string;
+  /** The contract the run judged against, when the caller has it: a kit built for another revision of the spec is then read as the run read it. */
+  contract?: Contract;
 }
 
-function kitOf(subject: SubjectSpec): Kit | undefined {
+function kitOf(subject: SubjectSpec, contract?: Contract): Kit | undefined {
   if (subject.source !== "generated" && subject.source !== "committed") return undefined;
   try {
-    return { manifest: readSurfaceManifest(subject.root).manifest, root: subject.root };
+    return { manifest: readSurfaceManifest(subject.root).manifest, root: subject.root, ...(contract ? { contract } : {}) };
   } catch {
     return undefined;
   }
 }
 
 function bindingOf<K extends OpBinding["kind"]>(kit: Kit, target: "ts" | "python" | "go", kind: K, operationKey: string): Extract<OpBinding, { kind: K }> | undefined {
-  const binding = bindingsFor(kit.manifest, target)[operationKey];
+  const binding = (kit.contract ? kitBindings(kit.manifest, target, kit.contract) : bindingsFor(kit.manifest, target))[operationKey];
   return binding && binding.kind === kind ? (binding as Extract<OpBinding, { kind: K }>) : undefined;
 }
 
@@ -240,7 +246,9 @@ function vitestOf(finding: Finding, wireCase: WireCase, subject: SubjectSpec, ki
     `});`,
     "",
   ];
-  return { kind: "vitest", path: file, text: lines.join("\n"), runWith: `npx vitest run ${shell(file)} --root ${shell(dir)}` };
+  // Run from the folder, by name: vitest matches the file against its root with symlinks followed, so an
+  // absolute path through a symlink (a temp dir on macOS) would find no test.
+  return { kind: "vitest", path: file, text: lines.join("\n"), runWith: `cd ${shell(dir)} && npx vitest run ${shell(basename(file))} --root .` };
 }
 
 function sortedPairs(pairs: ReadonlyArray<readonly [string, string]>): Array<[string, string]> {
@@ -613,7 +621,7 @@ export function exportFinding(finding: Finding, record: EvidenceRecord, wireCase
   const dir = options.dir ?? join(dirname(subject.root === "" ? "." : subject.root), "lockstep-exports");
   if (kind === "curl") return curlOf(finding, record, wireCase, subject, dir);
   if (nativeKindOf(subject) !== kind || !wireCase || wireCase.mode !== "call") return undefined;
-  const kit = kitOf(subject);
+  const kit = kitOf(subject, options.contract);
   if (!kit) return undefined;
   if (kind === "vitest") return vitestOf(finding, wireCase, subject, kit, dir);
   if (kind === "pytest") return pytestOf(finding, wireCase, subject, kit, dir);
@@ -631,6 +639,7 @@ export interface RunExportInput {
   records: readonly EvidenceRecord[];
   /** Which call of a subject ran which case (the call rows of outcomes.ndjson). */
   calls: ReadonlyArray<{ subject: string; caseId?: string; callId: string }>;
+  contract?: Contract;
 }
 
 /**
@@ -657,7 +666,7 @@ export function exportRun(runDir: string, input: RunExportInput): Record<string,
     if (!record) continue;
     const kinds: ExportKind[] = [...(nativeKindOf(subject) ? [nativeKindOf(subject)!] : []), "curl"];
     for (const kind of kinds) {
-      const made = exportFinding(finding, record, wireCase, subject, kind, { dir });
+      const made = exportFinding(finding, record, wireCase, subject, kind, { dir, ...(input.contract ? { contract: input.contract } : {}) });
       if (!made) continue;
       if (!written.has(made.path)) {
         mkdirSync(dirname(made.path), { recursive: true });
