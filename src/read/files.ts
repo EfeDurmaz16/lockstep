@@ -50,10 +50,18 @@ const SKIP_DIRS = new Set([
   "site-packages", "target", ".gradle", "e2e", "benchmarks", "scripts", "__mocks__", "mocks",
 ]);
 
-/** True for a folder name the walk does not enter (tests, examples, vendored code, tool caches). */
-export function isSkippedDir(name: string): boolean {
-  return SKIP_DIRS.has(name.toLowerCase()) || DOTNET_NON_SDK_PROJECT.test(name) || DOTNET_BUILD_DIRS.has(name);
+/**
+ * True for a folder name the walk does not enter (tests, examples, vendored code, tool caches). `siblings`
+ * are the names next to the folder: bin/ and obj/ are .NET build output only beside a project file
+ * (Foo.csproj, Foo.sln); elsewhere bin/ holds code (a Node CLI's "bin" entry, Ruby and Python scripts).
+ */
+export function isSkippedDir(name: string, siblings?: readonly string[]): boolean {
+  if (SKIP_DIRS.has(name.toLowerCase()) || DOTNET_NON_SDK_PROJECT.test(name)) return true;
+  return DOTNET_BUILD_DIRS.has(name) && siblings !== undefined && siblings.some((sibling) => DOTNET_PROJECT_FILE.test(sibling));
 }
+
+/** A .NET project or solution file, next to which dotnet build writes bin/ and obj/. */
+const DOTNET_PROJECT_FILE = /\.(csproj|fsproj|vbproj|sln)$/i;
 
 /** A .NET test, sample or benchmark project folder (Contentful.Core.Tests, EasyPost.Tests, Xero.NetStandard.OAuth2.Test). */
 const DOTNET_NON_SDK_PROJECT = /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)*\.(Tests?|UnitTests?|IntegrationTests?|FunctionalTests?|AcceptanceTests?|Specs|Benchmarks?|Samples?|Examples?|Demo)$/;
@@ -348,6 +356,7 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
         continue;
       }
       entries.sort((a, b) => a.name.localeCompare(b.name));
+      const names = entries.map((entry) => entry.name);
       for (const entry of entries) {
         const rel = dirRel ? `${dirRel}/${entry.name}` : entry.name;
         if (!dirRel && entry.name === ".gitmodules" && entry.isFile()) artifacts.gitmodules = true;
@@ -360,7 +369,7 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
           const folder = { dir: full, rel, built: built || BUILD_DIRS.has(entry.name) };
           // IntelliJ's compile output (out/production/<module>) holds a second copy of every class (shippo-php-sdk).
           if (IDE_OUTPUT_DIRS.has(rel)) continue;
-          if (isSkippedDir(entry.name)) {
+          if (isSkippedDir(entry.name, names)) {
             // A top-level tests/, docs/ or examples/ folder is the repository's own; never reopened.
             if (dirRel && REOPENABLE_DIRS.has(entry.name.toLowerCase())) closed.push(folder);
             continue;
@@ -552,8 +561,10 @@ export function dependenciesOf(root: string): string[] {
   try {
     if (!statSync(absolute).isDirectory()) return [];
     dirs = [absolute];
-    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
-      if (entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name) && !BUILD_DIRS.has(entry.name)) dirs.push(join(absolute, entry.name));
+    const entries = readdirSync(absolute, { withFileTypes: true });
+    const names = entries.map((entry) => entry.name);
+    for (const entry of entries) {
+      if (entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name, names) && !BUILD_DIRS.has(entry.name)) dirs.push(join(absolute, entry.name));
     }
   } catch {
     return [];

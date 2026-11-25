@@ -151,7 +151,9 @@ export function detectPackage(root: string): PackageIdentity | undefined {
 
 function safeDirs(dir: string): string[] {
   try {
-    return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name)).map((entry) => entry.name);
+    const entries = readdirSync(dir, { withFileTypes: true });
+    const names = entries.map((entry) => entry.name);
+    return entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name, names)).map((entry) => entry.name);
   } catch {
     return [];
   }
