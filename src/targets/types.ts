@@ -122,10 +122,30 @@ export interface EvidenceRecord {
   callId: string;
   caseId?: string;
   flow?: { id: string; step: number };
+  /**
+   * true: the request was handed to the target, or a script step of the call answered it.
+   * false: the proxy answered in the target's place with a 599 and nothing was sent: `refusal`
+   * when the policy said no, otherwise the reason is in the x-lockstep-refused header of the
+   * recorded response (credential, streaming-live, ledger).
+   * A target may still answer an admitted request with a 599 of its own (network, replay-miss):
+   * read `refusedReason(exchange)` in policy.ts before judging any response.
+   */
   admitted: boolean;
   refusal?: Refusal;
   /** What was sent upstream when it differs from what the subject sent (placeholder swapped, tags added). Names only. */
   rewritten?: string[];
+  /**
+   * Added to DESIGN 3.4. Where the subject put a credential placeholder that the contract does not
+   * name: "body", "path", "header:x-token", "query:key", "cookie:sid". The request went upstream
+   * with the placeholder still there. The judge raises LS-REQ-AUTH-PLACEMENT from it. Names only.
+   */
+  unplaced?: string[];
+}
+
+/** Added to DESIGN 3.4. What the engine knows about a call when it opens it; copied onto every record of the call. */
+export interface CallTag {
+  caseId?: string;
+  flow?: { id: string; step: number };
 }
 
 export interface ProxyRefusal {
@@ -139,7 +159,7 @@ export interface ProxySession {
   readonly baseUrl: string;
   readonly subject: SubjectId;
   /** Opens a wirekit window. A script (a case's respond, a fault plan) wins over the target for this call. */
-  begin(callId: string, script?: Script): void;
+  begin(callId: string, script?: Script, tag?: CallTag): void;
   end(): Promise<EvidenceRecord[]>;
   refusals(): ProxyRefusal[];
   close(): Promise<void>;
@@ -171,6 +191,7 @@ export interface ProxyDeps {
 
 export interface LedgerEntry {
   subject: SubjectId;
+  /** The flow id of the call that created it (CallTag.flow.id), else the callId. */
   flow: string;
   /** OperationKey */
   created: string;
@@ -178,15 +199,23 @@ export interface LedgerEntry {
   id: string;
   /** How to remove it, when the contract has a delete for the resource. */
   remove?: { operationKey: string; path: Record<string, string> };
+  /**
+   * The arrival number of the creating request in its subject's proxy session. Creation order
+   * across subjects is the order of the lines in ledger.ndjson, not this number.
+   */
   createdSeq: number;
   removed?: { status: number; seq: number };
 }
 
 export interface Ledger {
-  /** Appended to <run dir>/ledger.ndjson and flushed before the next request. */
+  /**
+   * Appended to <run dir>/ledger.ndjson and flushed before the next request. One entry per
+   * (subject, resource, id): recording the same key again while it is pending changes nothing.
+   */
   record(entry: LedgerEntry): void;
   /** True when the concrete path addresses a resource this run created. */
   owns(method: string, path: string): boolean;
+  /** Not yet removed, in creation order. */
   pending(): LedgerEntry[];
   markRemoved(entry: LedgerEntry, status: number, seq: number): void;
 }
