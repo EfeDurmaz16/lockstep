@@ -14,6 +14,18 @@ const SURFACE_MANIFEST_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-private-spec-url", kind: "boolean" },
 ];
 
+const VECTORS_FLAGS: readonly FlagSpec[] = [
+  { name: "--subject", kind: "value", summary: "kit (default) or runtime" },
+  { name: "--target", kind: "value", summary: "ts,python,python-async,go (default all four)" },
+  { name: "--mint", kind: "value", summary: "never,when-declared (default both)" },
+  { name: "--area", kind: "value", summary: "only these areas, comma separated" },
+  { name: "--id", kind: "value", summary: "only this vector id" },
+  { name: "--cache-dir", kind: "value", summary: "where generated kits and host builds are kept (default .vector-cache)" },
+  { name: "--descriptors", kind: "value", summary: "export: write descriptors.lock.json to this file" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.vectors/v1 JSON" },
+  { name: "--pure", kind: "boolean", summary: "also run the pure cases through each runtime's own tests" },
+];
+
 export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
@@ -63,5 +75,6 @@ export const COMMANDS: readonly Command[] = [
   { name: "ingest", group: "infra", summary: "spec to ir.json", flags: legacy, load: lazy(() => import("./ingest.js")) },
   { name: "stats", group: "infra", summary: "counts for one spec or IR", flags: legacy, load: lazy(() => import("./stats.js")) },
   { name: "surface-manifest", group: "infra", summary: "surface manifest v2: every operation's binding on every surface", flags: SURFACE_MANIFEST_FLAGS, load: lazy(() => import("./surface-manifest.js")) },
+  { name: "vectors", group: "infra", hidden: true, summary: "Run the shared behavior vectors against generated kits or the runtimes", flags: VECTORS_FLAGS, load: lazy(() => import("./vectors.js")) },
   { name: "version", group: "infra", summary: "print the Lockstep version", flags: [], load: lazy(() => import("./version.js")) },
 ];
