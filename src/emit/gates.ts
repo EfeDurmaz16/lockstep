@@ -72,7 +72,14 @@ function typescriptTools(): { tsc: string; typeRoot: string } | undefined {
 export function kitGateCommands(kitDir: string, identity: KitIdentity, target: SdkTarget, level: GateLevel): readonly PackGate[] | string {
   const pack = packOf(target);
   if (!pack) return `no ${target} pack`;
-  const wanted = pack.gates(kitDir, identity).filter((gate) => level === "full" || gate.level === "fast");
+  let listed: readonly PackGate[];
+  try {
+    listed = pack.gates(kitDir, identity);
+  } catch (error) {
+    // A pack resolves its tools when it lists them (pyright for Python); an install without one skips the language.
+    return error instanceof Error ? error.message.split("\n")[0]! : String(error);
+  }
+  const wanted = listed.filter((gate) => level === "full" || gate.level === "fast");
   if (target !== "ts") return wanted;
   const tools = typescriptTools();
   if (!tools) return "typescript or @types/node is not installed beside Lockstep";
