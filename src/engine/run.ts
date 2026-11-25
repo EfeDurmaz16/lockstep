@@ -15,7 +15,7 @@
  * the proxy swaps it on requests it admits (DESIGN 4.7).
  */
 import { randomBytes } from "node:crypto";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createValuePool, generateCall } from "../cases/values.js";
 import { readPath } from "../cases/serialize.js";
@@ -474,6 +474,19 @@ function droppedConstructs(plan: CheckPlan, specs: readonly SubjectSpec[], judge
   return findings;
 }
 
+/**
+ * The TypeScript sources of a kit, as its own tsconfig.json includes them: the .ts files at the
+ * top of the kit (the SDK, the CLI, the MCP server, the adapter) and the entry of its module tree.
+ * The manifest names the built entries (dist, bin), which a typecheck cannot read. A kit with no
+ * tsconfig.json has no TypeScript surface to check.
+ */
+function typeScriptRoots(kitDir: string): string[] {
+  if (!existsSync(join(kitDir, "tsconfig.json"))) return [];
+  const top = readdirSync(kitDir).filter((name) => /\.ts$/.test(name) && !/\.d\.ts$/.test(name)).sort();
+  const tree = ["sdk/index.ts"].filter((name) => existsSync(join(kitDir, name)));
+  return [...top, ...tree];
+}
+
 /** The strict typecheck of the TypeScript surfaces and the read of the SDK's return types, before any request. */
 function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs: JudgeFacts["target"], tool: CheckOptions["tool"], redact: (text: string) => string): { findings: Finding[]; typecheck: NonNullable<RunManifest["checks"]>["typecheck"] } {
   const kit = plan.kit;
@@ -487,7 +500,7 @@ function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs
   }
   const findings: Finding[] = [];
   let typecheck: NonNullable<RunManifest["checks"]>["typecheck"] = "not-applicable";
-  const entries = [manifest.packages.ts?.entry, manifest.packages.cli?.entry, manifest.packages.mcp?.entry].filter((entry): entry is string => entry !== undefined && /\.[cm]?ts$/.test(entry) && existsSync(join(kit.dir, entry)));
+  const entries = typeScriptRoots(kit.dir);
   if (entries.length > 0) {
     const errors = strictTypeErrors(kit.dir, entries);
     typecheck = errors === undefined ? "skipped" : errors.length > 0 ? "errors" : "clean";

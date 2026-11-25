@@ -166,6 +166,26 @@ describe("check: flags that change the run", () => {
     expect(b.findings).toEqual(a.findings);
   }, 120_000);
 
+  it("--kit checks a kit as it is: one whose TypeScript no longer typechecks fails with LS-KIT-COMPILE", async () => {
+    const kit = join(box.dir, "kit");
+    const made = await lockstep(box, ["generate", HARBOR, "--out", kit]);
+    expect(made.status, made.stderr).toBe(0);
+    const clean = await lockstep(box, ["check", HARBOR, "--kit", kit, "--subject", "ts", "--json"]);
+    const before = clean.json<Verdict>();
+    expect(clean.status).toBe(0);
+    expect(before.run.checks).toEqual({ typecheck: "clean" });
+    expect(before.run.judge!.subjects.find((subject) => subject.id === "ts")).toMatchObject({ source: "committed", root: kit });
+    writeFileSync(join(kit, "sdk.ts"), `${readFileSync(join(kit, "sdk.ts"), "utf8")}\nexport const lockstepPlantedTypeError: number = "not a number";\n`);
+    const broken = await lockstep(box, ["check", HARBOR, "--kit", kit, "--subject", "ts", "--json"]);
+    const after = broken.json<Verdict>();
+    expect(broken.status).toBe(1);
+    expect(after.run.checks).toEqual({ typecheck: "errors" });
+    const failing = after.findings.filter((finding) => after.gating.includes(finding.fingerprint));
+    expect(failing.map((finding) => [finding.code, finding.blame, finding.subject, finding.evidenceClass])).toEqual([["LS-KIT-COMPILE", "sdk", "sdk:typescript", "compiled"]]);
+    expect(failing[0]!.evidence[0]!.excerpt).toMatch(/sdk\.ts:\d+ .*not assignable to type 'number'/);
+    expect(failing[0]!.operationKey).toBeTruthy();
+  }, 180_000);
+
   it("--limit sends fewer cases and fewer flows, and the report says what was not reached", async () => {
     const result = await lockstep(box, ["check", HARBOR, "--subject", "control", "--limit", "2", "--json"]);
     const verdict = result.json<Verdict>();
