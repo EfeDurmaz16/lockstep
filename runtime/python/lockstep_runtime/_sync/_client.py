@@ -24,7 +24,7 @@ from .._paging import Edit
 from .._raw import RAW_MARKER, ApiResponse, WithRawResponse, WithStreamingResponse, raw_mode
 from .._redact import Redactor, scrub
 from .._request import Pairs, accept_for, header_value, encode_body, encode_path, field_pairs, join_url, mapping_pairs, merge_pairs, origin, platform_headers, serialize_param
-from .._response import decode_success, error_for_status, request_id_of
+from .._response import decode_success, error_for_status, graphql_data, request_id_of
 from .._retry import DEFAULT_IDEMPOTENCY_HEADER, RetryBudget, mint_key, replayable, retry_delay_ms, status_retryable
 from ._oauth import TokenSource
 from ._pagination import SyncPaginator
@@ -178,6 +178,9 @@ class SyncAPIClient:
 
         def parse() -> _T:
             value = decode_success(op["response"]["kind"], response, content, request_id)
+            graphql = op.get("graphql")
+            if graphql is not None:
+                value = graphql_data(graphql["field"], value, response, request_id)
             return cast(_T, self._cast(value, cast_to, request_id))
 
         if mode == "raw":
@@ -299,8 +302,13 @@ class SyncAPIClient:
         if options.extra_body and (is_dict(body) or isinstance(body, NotGiven)):
             body = {**(body if is_dict(body) else {}), **options.extra_body}
         content: Optional[bytes] = None
+        spec_body = op.get("body", {"encoding": "json", "contentType": "application/json"})
+        graphql = op.get("graphql")
+        if graphql is not None:
+            # A GraphQL operation always sends its document; the body fields are its variables.
+            body = {"query": graphql["document"], "variables": body if is_dict(body) else {}}
+            spec_body = {"encoding": "json", "contentType": "application/json"}
         if not isinstance(body, NotGiven):
-            spec_body = op.get("body", {"encoding": "json", "contentType": "application/json"})
             content, content_type = encode_body(spec_body["encoding"], spec_body["contentType"], body, spec_body.get("files", ()))
             headers["content-type"] = content_type
         keyed = self._key(op, options, headers)
@@ -335,12 +343,13 @@ class SyncAPIClient:
         if source is None:
             return self._token_source().token()
         if isinstance(source, BasicPair):
-            return (self._resolve(source.username), self._resolve(source.password))
+            # An empty password is a real basic credential (a token sent as the user name).
+            return (self._resolve(source.username), self._resolve(source.password, allow_empty=True))
         return self._resolve(source)
 
-    def _resolve(self, source: object) -> str:
+    def _resolve(self, source: object, *, allow_empty: bool = False) -> str:
         value = source() if callable(source) else source
-        if not isinstance(value, str) or not value:
+        if not isinstance(value, str) or (not value and not allow_empty):
             raise ApiError("a credential function returned no string")
         return value
 

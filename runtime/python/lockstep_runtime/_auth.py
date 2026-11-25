@@ -50,7 +50,7 @@ class Credentials:
         self._values: dict[str, Union[CredentialSource, BasicPair]] = {}
         for scheme in constants.auth_schemes:
             if scheme.kind == "basic":
-                basic = _basic(options, env, scheme)
+                basic = _basic(options, env, scheme, scheme.env == constants.credential_env)
                 if basic is not None:
                     self._values[scheme.id] = basic
                 continue
@@ -134,14 +134,16 @@ def _env(env: Mapping[str, str], name: str) -> Optional[str]:
     return value if value else None
 
 
-def _basic(options: Mapping[str, object], env: Mapping[str, str], scheme: AuthScheme) -> Optional[BasicPair]:
-    """username and password options, else a `user:password` value in the scheme's variable."""
+def _basic(options: Mapping[str, object], env: Mapping[str, str], scheme: AuthScheme, primary: bool) -> Optional[BasicPair]:
+    """username and password options, else one `user:password` string: api_key (for the kit's main variable) or
+    the scheme's variable. A bare value is the user name with an empty password, the earlier kits' rule."""
     username = _source(options.get("username"))
     password = options.get("password")
     if username is not None:
         return BasicPair(username, _source(password) or "")
-    joined = _env(env, scheme.env)
-    if joined and ":" in joined:
+    api_key = options.get("api_key") if primary else None
+    joined = api_key if isinstance(api_key, str) and api_key else _env(env, scheme.env)
+    if joined:
         user, _, secret = joined.partition(":")
         return BasicPair(user, secret)
     return None

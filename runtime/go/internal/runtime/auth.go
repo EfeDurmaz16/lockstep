@@ -26,7 +26,12 @@ func (c *Client) hasCredential(cfg *config, scheme AuthScheme) bool {
 		return true
 	}
 	if scheme.Placement.Kind == "basic" {
-		return cfg.credentials["username"] != "" && cfg.credentials["password"] != ""
+		// An empty password is a real basic credential; the primary
+		// credential may stand for basic too (see credential).
+		if cfg.credentials["username"] != "" {
+			return true
+		}
+		return c.isPrimary(scheme) && c.hasPrimary(cfg)
 	}
 	if scheme.Placement.Kind == "bearer" && c.oauthReady(cfg) {
 		return true
@@ -71,7 +76,16 @@ func (c *Client) credential(ctx context.Context, cfg *config, scheme AuthScheme)
 		return value, nil
 	}
 	if scheme.Placement.Kind == "basic" {
-		return cfg.credentials["username"] + ":" + cfg.credentials["password"], nil
+		if cfg.credentials["username"] != "" || !c.isPrimary(scheme) {
+			return cfg.credentials["username"] + ":" + cfg.credentials["password"], nil
+		}
+		// The primary credential as user:pass, or a bare value as the user
+		// name with an empty password (the earlier kits' rule).
+		value, err := c.primary(ctx, cfg)
+		if err != nil || value == "" || strings.Contains(value, ":") {
+			return value, err
+		}
+		return value + ":", nil
 	}
 	if scheme.Placement.Kind == "bearer" && c.oauthReady(cfg) {
 		return c.oauth.token(ctx, c, cfg)

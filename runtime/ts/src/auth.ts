@@ -25,6 +25,11 @@ export interface Placed {
   readonly oauth: boolean;
 }
 
+/** A basic credential from one string: user:pass as given, a bare value as the user name with no password. */
+function basicValue(value: string): string {
+  return value.includes(":") ? value : `${value}:`;
+}
+
 export class Credentials {
   private readonly sources = new Map<string, Source>();
   private readonly fallback: Source | undefined;
@@ -40,11 +45,14 @@ export class Credentials {
       if (option !== undefined) source = { kind: "value", value: option };
       else if (scheme.placement === "basic") {
         if (options.username !== undefined) source = { kind: "value", value: `${options.username}:${options.password ?? ""}` };
+        // The kit's main variable may stand for basic: user:pass as given, a bare value as the user name with an
+        // empty password (the earlier kits' rule, and how lockstep check builds its Basic header).
+        else if (primary && typeof options.apiKey === "string") source = { kind: "value", value: basicValue(options.apiKey) };
       } else if (primary && options.apiKey !== undefined) source = { kind: "value", value: options.apiKey };
       if (!source && tokens && scheme.placement === "bearer") source = { kind: "oauth", tokens };
       if (!source) {
         const env = envValue(constants.extraCredentialEnv[scheme.id] ?? scheme.env) ?? (constants.extraCredentialEnv[scheme.id] ? envValue(scheme.env) : undefined);
-        if (env !== undefined && (scheme.placement !== "basic" || env.includes(":"))) source = { kind: "value", value: env };
+        if (env !== undefined) source = { kind: "value", value: scheme.placement === "basic" ? basicValue(env) : env };
       }
       if (source) this.sources.set(scheme.id, source);
     }
