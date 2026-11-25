@@ -31,7 +31,7 @@ import { posix } from "node:path";
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, Expr, FnIR, ParamIR, ProgramFacts } from "../../facts.js";
 import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
-import { armGuards, guardsOf, joinConcat, loopAppend, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
+import { guardsOf, ifChain, joinConcat, loopAppend, mergeField, named, typeTextOf, unescapeString, type GuardParts } from "./kit.js";
 
 type NewExpr = Extract<Expr, { k: "new" }>;
 
@@ -368,35 +368,10 @@ const ifStatement: StmtRule = (node, cx) => {
     cx.expr(node.childForFieldName("condition"));
     return;
   }
-  const branch = cx.conditional();
-  let arm = 0;
-  const conditions: Array<Node | null> = [];
-  for (let link: Node | null = node; link; ) {
-    conditions.push(link.childForFieldName("condition"));
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) conditions.push(null);
-    link = null;
-  }
-  const guards = armGuards(conditions, cx, goGuardParts);
-  for (let link: Node | null = node; link; ) {
+  ifChain(node, cx, goGuardParts, (link) => {
     const initializer = link.childForFieldName("initializer");
     if (initializer) cx.visit(initializer);
-    cx.expr(link.childForFieldName("condition"));
-    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    arm += 1;
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) cx.visit(alternative, { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    arm += 1;
-    link = null;
-  }
+  });
 };
 
 const GO_STRINGS = new Set(["interpreted_string_literal", "raw_string_literal"]);

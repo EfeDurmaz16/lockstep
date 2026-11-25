@@ -454,6 +454,76 @@ export function armGuards(
   });
 }
 
+/**
+ * An if/else-if/else chain whose links are `if_statement` nodes with condition, consequence and alternative
+ * fields (Go, Java, C#): one conditional, one arm per link and one for a closing else, each arm guarded by
+ * armGuards. `before` walks what a link evaluates ahead of its condition (Go's `if x := f(); x != ""`).
+ */
+export function ifChain(node: Node, cx: LowerCx, parts: (node: Node) => GuardParts, before?: (link: Node) => void): void {
+  const branch = cx.conditional();
+  const links: Node[] = [];
+  let closing: Node | null = null;
+  for (let link: Node | null = node; link; ) {
+    links.push(link);
+    const alternative: Node | null = link.childForFieldName("alternative");
+    if (alternative?.type === "if_statement") {
+      link = alternative;
+      continue;
+    }
+    closing = alternative;
+    link = null;
+  }
+  const guards = armGuards([...links.map((link) => link.childForFieldName("condition")), ...(closing ? [null] : [])], cx, parts);
+  links.forEach((link, arm) => {
+    before?.(link);
+    cx.expr(link.childForFieldName("condition"));
+    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm }, guards: guards[arm] ?? [] });
+  });
+  if (closing) cx.visit(closing, { arm: { branch, arm: links.length }, guards: guards[links.length] ?? [] });
+}
+
+/**
+ * The catch and finally clauses of a try (Java, C#): the catch bodies are the arms of one conditional (one
+ * of them runs, or none) and a finally clause runs plainly. The try body is the caller's to visit first.
+ */
+export function catchArms(node: Node, cx: LowerCx): void {
+  const branch = cx.conditional();
+  let arm = 0;
+  for (const child of named(node)) {
+    if (child.type === "catch_clause") cx.visit(child.childForFieldName("body"), { arm: { branch, arm: arm++ } });
+    else if (child.type === "finally_clause") cx.visit(named(child));
+  }
+}
+
+/**
+ * `path += "/" + p` or `path = path + "/" + p` as an expression statement in a loop body (Java, C#
+ * `assignment_expression`): one loopJoin assignment through loopAppend. False for any other statement.
+ */
+export function assignmentLoopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): boolean {
+  if (statement.type !== "expression_statement") return false;
+  const expression = named(statement)[0];
+  if (expression?.type !== "assignment_expression") return false;
+  const left = expression.childForFieldName("left");
+  const right = expression.childForFieldName("right");
+  if (left?.type !== "identifier" || !right) return false;
+  const name = cx.text(left);
+  const operator = operatorText(expression, cx);
+  if (operator !== "+=" && operator !== "=") return false;
+  const append = { at: statement, left, name, compound: operator === "+=", right };
+  return loopAppend(cx, append, loopVar, over, { binary: "binary_expression", isName: (head) => head.type === "identifier" && cx.text(head) === name });
+}
+
+/** The operator of an assignment: its operator field, else the unnamed token between the two sides. */
+function operatorText(expression: Node, cx: LowerCx): string {
+  const field = expression.childForFieldName("operator");
+  if (field) return cx.text(field);
+  for (let i = 0; i < expression.childCount; i += 1) {
+    const child = expression.child(i);
+    if (child && !child.isNamed) return child.type;
+  }
+  return "";
+}
+
 // ---- small rule builders the maps share ----
 
 /** An expression rule with no child to lower first. */

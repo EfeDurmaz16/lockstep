@@ -48,11 +48,12 @@ import { ENUM_VERB_NAMES } from "../../sinks/types.js";
 import type { ClassSpec, ExprRule, LowerCx, NodeMap, StmtRule } from "../treesitter.js";
 import {
   annotationOf,
-  armGuards,
+  assignmentLoopJoin,
+  catchArms,
+  ifChain,
   concatRule,
   guardsOf,
   leaf,
-  loopAppend,
   named,
   namesIn,
   passThroughRule,
@@ -387,34 +388,7 @@ function equalsParts(node: Node): { subject: Node; literals: Node[] } | undefine
   return undefined;
 }
 
-const ifStatement: StmtRule = (node, cx) => {
-  const branch = cx.conditional();
-  const conditions: Array<Node | null> = [];
-  for (let link: Node | null = node; link; ) {
-    conditions.push(link.childForFieldName("condition"));
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) conditions.push(null);
-    link = null;
-  }
-  const guards = armGuards(conditions, cx, javaGuardParts);
-  let arm = 0;
-  for (let link: Node | null = node; link; ) {
-    cx.expr(link.childForFieldName("condition"));
-    cx.visit(link.childForFieldName("consequence"), { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    arm += 1;
-    const alternative: Node | null = link.childForFieldName("alternative");
-    if (alternative?.type === "if_statement") {
-      link = alternative;
-      continue;
-    }
-    if (alternative) cx.visit(alternative, { arm: { branch, arm }, guards: guards[arm] ?? [] });
-    link = null;
-  }
-};
+const ifStatement: StmtRule = (node, cx) => ifChain(node, cx, javaGuardParts);
 
 interface SwitchArm {
   /** The case labels' expressions; empty for default. */
@@ -508,21 +482,6 @@ const switchExpression: ExprRule = {
   },
 };
 
-/** `path += "/" + s` or `path = path + "/" + s` in a for-each body: one loopJoin assignment. */
-function loopJoin(statement: Node, loopVar: string, over: Expr, cx: LowerCx): boolean {
-  if (statement.type !== "expression_statement") return false;
-  const expression = named(statement)[0];
-  if (expression?.type !== "assignment_expression") return false;
-  const left = expression.childForFieldName("left");
-  const right = expression.childForFieldName("right");
-  if (left?.type !== "identifier" || !right) return false;
-  const name = cx.text(left);
-  const operator = cx.text(expression.childForFieldName("operator") ?? expression);
-  if (operator !== "+=" && operator !== "=") return false;
-  const append = { at: statement, left, name, compound: operator === "+=", right };
-  return loopAppend(cx, append, loopVar, over, { binary: "binary_expression", isName: (head) => head.type === "identifier" && cx.text(head) === name });
-}
-
 function blockStatements(body: Node | null): Node[] {
   if (!body) return [];
   return body.type === "block" ? named(body) : [body];
@@ -533,7 +492,7 @@ const enhancedFor: StmtRule = (node, cx) => {
   const name = node.childForFieldName("name");
   const loopVar = name ? cx.text(name) : undefined;
   const rest: Node[] = [];
-  for (const statement of blockStatements(node.childForFieldName("body"))) if (!loopVar || !loopJoin(statement, loopVar, over, cx)) rest.push(statement);
+  for (const statement of blockStatements(node.childForFieldName("body"))) if (!loopVar || !assignmentLoopJoin(statement, loopVar, over, cx)) rest.push(statement);
   cx.visit(rest, { branch: true });
 };
 
@@ -559,13 +518,7 @@ const tryStatement: StmtRule = (node, cx) => {
     else cx.expr(resource);
   }
   cx.visit(node.childForFieldName("body"));
-  // The catch clauses are the arms of one conditional: one of them runs, or none.
-  const branch = cx.conditional();
-  let arm = 0;
-  for (const child of named(node)) {
-    if (child.type === "catch_clause") cx.visit(child.childForFieldName("body"), { arm: { branch, arm: arm++ } });
-    else if (child.type === "finally_clause") cx.visit(named(child));
-  }
+  catchArms(node, cx);
 };
 
 // ---- expressions ----
