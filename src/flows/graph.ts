@@ -146,8 +146,8 @@ function linkInput(target: ContractOperation, name: string): DependencyEdge["inp
 
 const isSuccess = (status: unknown): boolean => (typeof status === "number" && status >= 200 && status < 300) || status === "2XX";
 
-/** The top-level fields of the body a generated client sends, when it is an object. */
-function bodyFields(operation: ContractOperation, contract: Contract): readonly Field[] {
+/** Not public: shared with plan.ts. The top-level fields of the body a generated client sends, when it is an object. */
+export function bodyFields(operation: ContractOperation, contract: Contract): readonly Field[] {
   const body = operation.node.body;
   if (!body) return [];
   const media = body.chosen !== undefined ? body.media[body.chosen] : (body.media.find((entry) => entry.kind === "json") ?? body.media[0]);

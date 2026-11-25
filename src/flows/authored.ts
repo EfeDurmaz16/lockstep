@@ -302,7 +302,8 @@ export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuth
   return { flows, problems };
 }
 
-const WRITE_RANK: readonly CaseWrites[] = ["none", "creates", "mutates", "deletes"];
+/** Not public: shared with plan.ts. Least to most severe. */
+export const WRITE_RANK: readonly CaseWrites[] = ["none", "creates", "mutates", "deletes"];
 
 /** What one operation does to the target, from the contract's wire safety and the graph's kind. */
 export function writesOf(operation: ContractOperation): CaseWrites {
