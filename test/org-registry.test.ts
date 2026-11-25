@@ -169,6 +169,55 @@ describe("org registry: deps.dev first, the native registry second", () => {
     });
   });
 
+  // deps.dev marked Intuit's unlisted 999.9.9.9 as the default of IppDotNetSdkForQuickBooksApiV3 (hand check,
+  // 2026-11-22: nuget.org lists 14.7.1.6 as the newest). An unlisted version has no publish time on deps.dev, so the
+  // registration index is asked which versions are listed.
+  it("moves a NuGet default off an unlisted version that deps.dev names, through the registration index", async () => {
+    const name = "IppDotNetSdkForQuickBooksApiV3";
+    const depsDev: Script = {
+      steps: [
+        {
+          match: { path: `/v3/systems/nuget/packages/${name.toLowerCase()}` },
+          respond: [{ status: 200, body: { json: { versions: [
+            { versionKey: { version: "14.7.1.5" }, publishedAt: "2026-07-16T17:16:39Z", isDefault: false },
+            { versionKey: { version: "14.7.1.6" }, publishedAt: "2026-09-17T05:44:23Z", isDefault: false },
+            { versionKey: { version: "999.9.9.9" }, isDefault: true },
+          ] } } }],
+        },
+        { match: { path: `/v3/systems/nuget/packages/${name.toLowerCase()}/versions/999.9.9.9` }, respond: [{ status: 200, body: { json: { links: [{ label: "SOURCE_REPO", url: "https://github.com/intuit/QuickBooks-V3-DotNET-SDK" }] } } }] },
+      ],
+    };
+    const leaf = (version: string, listed: boolean, published: string) => ({ catalogEntry: { version, listed, published } });
+    const registration: Script = {
+      steps: [
+        {
+          match: { path: "/v3/registration5-gz-semver2/ippdotnetsdkforquickbooksapiv3/index.json" },
+          respond: [{ status: 200, body: { json: { count: 2, items: [
+            { "@id": "https://api.nuget.org/v3/registration5-gz-semver2/ippdotnetsdkforquickbooksapiv3/index.json#page/1", items: [leaf("8.1.0", true, "2019-08-28T23:49:46.687+00:00")] },
+            // The page link names nuget.org; it is read from the configured endpoint (this server).
+            { "@id": "https://api.nuget.org/v3/registration5-gz-semver2/ippdotnetsdkforquickbooksapiv3/page/2.json" },
+          ] } } }],
+        },
+        {
+          match: { path: "/v3/registration5-gz-semver2/ippdotnetsdkforquickbooksapiv3/page/2.json" },
+          respond: [{ status: 200, body: { json: { items: [leaf("14.7.1.5", true, "2026-07-16T17:16:39.09+00:00"), leaf("14.7.1.6", true, "2026-09-17T05:44:23.017+00:00"), leaf("15.0.0-beta1", true, "2026-10-01T00:00:00+00:00"), leaf("999.9.9.9", false, "1900-01-01T00:00:00+00:00")] } } }],
+        },
+      ],
+    };
+    await withRegistry(mergeScripts(depsDev, registration, NOT_FOUND), async (client, live) => {
+      const fact = await client.lookupPackage({ system: "nuget", name });
+      expect(fact).toMatchObject({ status: "published", defaultVersion: "14.7.1.6", defaultPublishedAt: "2026-09-17T05:44:23.000Z" });
+      // 8.1.0, 14.7.1.5, 14.7.1.6 and 15.0.0-beta1: the unlisted 999.9.9.9 leaves the count.
+      expect(fact.versions).toBe(4);
+      expect(paths(live)).toContain("/v3/registration5-gz-semver2/ippdotnetsdkforquickbooksapiv3/page/2.json");
+    });
+    // A default with a publish time is never checked again: Stripe.net asks no registration index.
+    await withRegistry(mergeScripts(orgScript("depsdev/nuget-stripe.json"), NOT_FOUND), async (client, server2) => {
+      await client.lookupPackage({ system: "nuget", name: "Stripe.net" });
+      expect(paths(server2).some((path) => path.includes("registration"))).toBe(false);
+    });
+  });
+
   it("keeps a Go module's major suffix: github.com/cloudflare/cloudflare-go/v2", async () => {
     const ref = { system: "go" as const, name: "github.com/cloudflare/cloudflare-go/v2" };
     expect(depsDevPackageUrl(DEFAULT_ENDPOINTS, ref)).toBe("https://api.deps.dev/v3/systems/go/packages/github.com%2Fcloudflare%2Fcloudflare-go%2Fv2");

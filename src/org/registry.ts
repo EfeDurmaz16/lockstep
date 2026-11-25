@@ -207,6 +207,45 @@ interface SourceView {
   detail?: string;
 }
 
+function pathOf(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.pathname : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** NuGet's registration index, which says which versions are listed (the flat container lists unlisted ones too). */
+export function nugetRegistrationUrl(endpoints: Readonly<Endpoints>, ref: PackageRef): string {
+  return `${endpoints.nuget.replace(/\/+$/, "")}/v3/registration5-gz-semver2/${encodeURIComponent(ref.name.toLowerCase())}/index.json`;
+}
+
+/**
+ * Moves a NuGet default off an unlisted version: the newest listed stable version (the newest listed one when none is
+ * stable) becomes the default, with its publish time, and unlisted versions leave the list.
+ */
+function applyNugetListing(view: SourceView, listed: ReadonlyArray<{ version: string; publishedAt?: string }>): void {
+  const byVersion = new Map(listed.map((entry) => [entry.version.toLowerCase(), entry]));
+  const current = byVersion.get(view.defaultVersion!.toLowerCase());
+  const chosen = current ?? [...listed].reverse().find((entry) => !isPrereleaseVersion(entry.version)) ?? listed[listed.length - 1]!;
+  const kept = view.versions.filter((entry) => byVersion.has(entry.version.toLowerCase()));
+  for (const entry of listed) if (!kept.some((row) => row.version.toLowerCase() === entry.version.toLowerCase())) kept.push({ version: entry.version, isDefault: false, deprecated: false });
+  for (const entry of kept) {
+    entry.isDefault = entry.version.toLowerCase() === chosen.version.toLowerCase();
+    const publishedAt = byVersion.get(entry.version.toLowerCase())?.publishedAt;
+    if (publishedAt && !entry.publishedAt) entry.publishedAt = publishedAt;
+  }
+  view.versions = kept;
+  view.count = kept.length;
+  const chosenRow = kept.find((entry) => entry.isDefault);
+  view.defaultVersion = chosenRow?.version ?? chosen.version;
+  view.deprecated = chosenRow?.deprecated ?? false;
+  const publishedAt = chosenRow?.publishedAt ?? chosen.publishedAt;
+  if (publishedAt) view.defaultPublishedAt = publishedAt;
+}
+
 function latestOf(versions: readonly RegistryVersion[]): { version: string; publishedAt?: string } | undefined {
   let best: RegistryVersion | undefined;
   for (const entry of versions) {
@@ -519,6 +558,36 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
     }
   };
 
+  /** The listed versions of a NuGet package, oldest first, from its registration index (pages fetched when not inline). */
+  const nugetListedVersions = async (ref: PackageRef): Promise<{ answers: Answer[]; versions?: Array<{ version: string; publishedAt?: string }> }> => {
+    const answers: Answer[] = [];
+    const index = await ask(nugetRegistrationUrl(endpoints, ref), "json");
+    answers.push(index);
+    if (index.status !== 200) return { answers };
+    const versions: Array<{ version: string; publishedAt?: string }> = [];
+    for (const rawPage of Array.isArray(recordOf(index.body).items) ? (recordOf(index.body).items as unknown[]) : []) {
+      let leaves = recordOf(rawPage).items;
+      if (!Array.isArray(leaves)) {
+        // A page link names a host; only its path is read, from the configured NuGet endpoint, so registry data
+        // never sends a request elsewhere.
+        const pagePath = pathOf(stringOf(recordOf(rawPage)["@id"]));
+        if (!pagePath) return { answers };
+        const page = await ask(`${endpoints.nuget.replace(/\/+$/, "")}${pagePath}`, "json");
+        answers.push(page);
+        if (page.status !== 200) return { answers };
+        leaves = recordOf(page.body).items;
+      }
+      for (const leaf of Array.isArray(leaves) ? leaves : []) {
+        const entry = recordOf(recordOf(leaf).catalogEntry);
+        const version = stringOf(entry.version);
+        if (!version || entry.listed === false) continue;
+        const publishedAt = isoInstant(entry.published);
+        versions.push({ version, ...(publishedAt ? { publishedAt } : {}) });
+      }
+    }
+    return { answers, versions };
+  };
+
   return singleFlight({
     async lookupPackage(ref) {
       const key: StoreKey = { kind: "pkg", system: ref.system, name: canonicalPackageName(ref) };
@@ -551,6 +620,14 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         const result = await fromNative(ref);
         for (const answer of result.answers) sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
         if (result.view?.sourceRepo) view.sourceRepo = result.view.sourceRepo;
+      }
+      // NuGet keeps unlisted versions in its flat container, and deps.dev can mark one as the default (Intuit's
+      // IppDotNetSdkForQuickBooksApiV3 default read 999.9.9.9, an unlisted placeholder, on 2026-11-22). An unlisted
+      // version carries no publish time, so only then is NuGet's registration index asked which versions are listed.
+      if (ref.system === "nuget" && view?.defaultVersion && !view.defaultPublishedAt) {
+        const listed = await nugetListedVersions(ref);
+        for (const answer of listed.answers) sources.push({ name: "nuget", url: answer.url, status: answer.status });
+        if (listed.versions?.length) applyNugetListing(view, listed.versions);
       }
       // Maven Central's own publish time is the Last-Modified of the release's POM on repo1; deps.dev's date can be a
       // day later.
