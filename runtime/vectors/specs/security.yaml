@@ -1,0 +1,109 @@
+openapi: 3.1.0
+info:
+  title: Vsec
+  version: 1.0.0
+  description: Vector fixture for redirects, redaction and path safety.
+servers:
+  - url: https://api.example.test
+security:
+  - bearerAuth: []
+paths:
+  /v1/report:
+    get:
+      operationId: getReport
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/report/latest:
+    get:
+      operationId: getLatestReport
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/files/{id}:
+    get:
+      operationId: getFile
+      parameters:
+        - &a1
+          name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/files/{id}/download:
+    get:
+      operationId: downloadFile
+      parameters:
+        - *a1
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /v1/things:
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/lookup:
+    get:
+      operationId: lookup
+      security:
+        - queryKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      additionalProperties: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    queryKey:
+      type: apiKey
+      in: query
+      name: api_key

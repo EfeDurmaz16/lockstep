@@ -1,0 +1,141 @@
+openapi: 3.1.0
+info:
+  title: Vauth
+  version: 1.0.0
+  description: Vector fixture for credential placement. The API default is an OR of five schemes, so any one credential is enough to construct the client.
+servers:
+  - url: https://api.example.test
+security:
+  - bearerAuth: []
+  - basicAuth: []
+  - headerKey: []
+  - queryKey: []
+  - cookieKey: []
+paths:
+  /v1/me:
+    get:
+      operationId: getMe
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/bearer:
+    get:
+      operationId: getBearer
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/basic:
+    get:
+      operationId: getBasic
+      security:
+        - basicAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/header:
+    get:
+      operationId: getHeader
+      security:
+        - headerKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/query:
+    get:
+      operationId: getQuery
+      security:
+        - queryKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/cookie:
+    get:
+      operationId: getCookie
+      security:
+        - cookieKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/tenant:
+    get:
+      operationId: getTenant
+      security:
+        - headerKey: []
+          tenantKey: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+  /v1/health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      additionalProperties: true
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+    basicAuth:
+      type: http
+      scheme: basic
+    headerKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    queryKey:
+      type: apiKey
+      in: query
+      name: api_key
+    cookieKey:
+      type: apiKey
+      in: cookie
+      name: session
+    tenantKey:
+      type: apiKey
+      in: header
+      name: X-Tenant
