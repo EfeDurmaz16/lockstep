@@ -306,7 +306,7 @@ function goLiteral(value: JsonValue): Code {
  */
 export const GO_DESCRIPTOR_TYPES = Object.freeze({
   operation: "Operation", param: "Param", body: "Body", slot: "Slot", page: "PageSpec", step: "PageStep",
-  idempotency: "Idempotency", ptr: "Ptr",
+  idempotency: "Idempotency", ptr: "Ptr", graphql: "GraphQL",
 } as const);
 
 function goValuePath(path: readonly (string | number)[]): string {
@@ -395,6 +395,12 @@ function goDescriptor(name: string, data: OperationDescriptorData, type: Sym | u
     if (data.deprecated !== true) row("DeprecationMessage", goString(data.deprecated));
   }
   if (data.renamedFrom) row("RenamedFrom", goStrings(data.renamedFrom));
+  if (data.graphql) {
+    row("GraphQL", goKeyed(code`&${t("graphql")}`, [
+      { key: "Document", value: goString(data.graphql.document) },
+      { key: "Field", value: goString(data.graphql.field) },
+    ]));
+  }
   return code`var ${name} = ${goKeyed(code`&${type}`, rows)}`;
 }
 

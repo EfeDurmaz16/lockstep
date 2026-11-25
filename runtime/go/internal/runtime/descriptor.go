@@ -50,6 +50,16 @@ type Operation struct {
 	DeprecationMessage string
 	// RenamedFrom are older names of this operation.
 	RenamedFrom []string
+	// GraphQL is set on a GraphQL operation: the body fields are the
+	// variables of Document, and the answer is data[Field].
+	GraphQL *GraphQL
+}
+
+// GraphQL is the document a GraphQL operation sends and the data field it
+// answers with.
+type GraphQL struct {
+	Document string
+	Field    string
 }
 
 // Param is one path, query, header or cookie parameter.

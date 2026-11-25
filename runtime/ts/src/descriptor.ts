@@ -137,6 +137,8 @@ export interface OperationDescriptor {
   readonly errorStatuses?: readonly StatusKey[];
   readonly deprecated?: string | true;
   readonly renamedFrom?: readonly string[];
+  /** A GraphQL operation: the body fields are the variables of `document`, and the answer is `data[field]`. */
+  readonly graphql?: { readonly document: string; readonly field: string };
 }
 
 /**

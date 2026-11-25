@@ -285,6 +285,19 @@ func (c *Client) fieldHeaders(op *Operation, in Input, header http.Header) error
 // encodeBody encodes the body by the descriptor. A pager's body edits and
 // the stream flag of a streaming call are set on a JSON body.
 func (c *Client) encodeBody(op *Operation, body any, edits map[string]any, stream bool) (*payload, error) {
+	if op.GraphQL != nil {
+		// A GraphQL operation always sends its document; the body fields
+		// are its variables.
+		variables := body
+		if variables == nil {
+			variables = map[string]any{}
+		}
+		data, err := json.Marshal(map[string]any{"query": op.GraphQL.Document, "variables": variables})
+		if err != nil {
+			return nil, c.transportFailure(op, KindValidation, err)
+		}
+		return &payload{contentType: "application/json", data: data}, nil
+	}
 	encoding := "json"
 	contentType := "application/json"
 	var files []string

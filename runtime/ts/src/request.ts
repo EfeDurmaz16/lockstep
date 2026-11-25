@@ -125,6 +125,8 @@ export function acceptOf(op: OperationDescriptor, streaming: boolean): string {
 
 /** The body in the operation's encoding. Throws ValidationError for a value the encoding cannot carry. */
 export function encodeBody(op: OperationDescriptor, body: unknown, boundary: () => string): EncodedBody | undefined {
+  // A GraphQL operation always sends its document; the body fields are its variables.
+  if (op.graphql) return { body: JSON.stringify({ query: op.graphql.document, variables: body ?? {} }), contentType: "application/json", replayable: true };
   if (body === undefined) return undefined;
   const spec = op.body ?? { encoding: "json" as const, contentType: "application/json" };
   switch (spec.encoding) {

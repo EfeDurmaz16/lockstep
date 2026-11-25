@@ -225,7 +225,7 @@ function goJson(node: GoNode): Json {
     if (node.type === "" && node.items.length === 0) return {};
     return node.items.map((item) => goJson(item.value));
   }
-  const fieldName = (key: string): string => (key === "ID" ? "id" : `${key[0]!.toLowerCase()}${key.slice(1)}`);
+  const fieldName = (key: string): string => (key === "ID" ? "id" : key === "GraphQL" ? "graphql" : `${key[0]!.toLowerCase()}${key.slice(1)}`);
   return Object.fromEntries(node.items.map((item) => [fieldName(item.key!), goJson(item.value)]));
 }
 
@@ -299,6 +299,7 @@ const SYNTHETIC: OperationDescriptorData[] = [
   { ...BASE, page: { step: { kind: "linkHeader" }, items: [] } },
   { ...BASE, page: { step: { kind: "nextUrl", next: ["links", "next"] }, items: ["results"] } },
   { ...BASE, auth: [["bearer"], ["apiKey", "secret"]], dispatch: { query: { "api-version": "2" }, headers: { "X-V": "1", A: "b" } }, errorStatuses: [404, "4XX", "default"], deprecated: "Use \"search\" instead.\nTab\there \u0001 é 日本", renamedFrom: ["orders.find", "orders.all"] },
+  { ...BASE, method: "post", path: "/graphql", body: { encoding: "json", contentType: "application/json" }, graphql: { document: "query issue($id: String!) {\n  issue(id: $id) { id title }\n}", field: "issue" } },
 ];
 
 describe("descriptor literals read back to descriptorJson in all three writers", () => {

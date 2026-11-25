@@ -237,15 +237,30 @@ export abstract class BaseClient {
     if (kind === "text") return text as T;
     const type = response.headers.get("content-type") ?? "";
     if (isJsonType(type) || (!type && /^\s*[[{"]/.test(text))) {
+      let value: unknown;
       try {
-        return parseJson(text) as T;
+        value = parseJson(text);
       } catch (cause) {
         throw new ResponseDecodeError({ message: `${this.constants.product}: the ${op.id} response is not valid JSON`, status: response.status, requestId: sent.requestId, headers: response.headers, cause });
       }
+      return (op.graphql ? this.graphqlData(op, op.graphql.field, value, sent) : value) as T;
     }
     if (type.toLowerCase().startsWith("text/") || !type) return text as T;
     // An undeclared binary body is returned as bytes, never decoded as text (design 5.5).
     return bytes as T;
+  }
+
+  /** A GraphQL answer: `data[field]`, or an ApiError carrying the first message when `errors` is not empty. */
+  private graphqlData(op: OperationDescriptor, field: string, value: unknown, sent: Sent): unknown {
+    const envelope = value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+    const errors = Array.isArray(envelope["errors"]) ? (envelope["errors"] as unknown[]) : [];
+    if (errors.length) {
+      const first = errors[0];
+      const message = first !== null && typeof first === "object" && typeof (first as Record<string, unknown>)["message"] === "string" ? String((first as Record<string, unknown>)["message"]) : "the GraphQL answer carries errors";
+      throw new ApiError({ message: `${this.constants.product}: ${op.id}: ${message}`, status: sent.response.status, requestId: sent.requestId, headers: sent.response.headers, body: value });
+    }
+    const data = envelope["data"];
+    return data !== null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>)[field] : undefined;
   }
 
   private async reopen(op: OperationDescriptor, sent: Sent, lastEventId: string): Promise<Response> {

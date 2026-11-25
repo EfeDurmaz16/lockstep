@@ -429,6 +429,11 @@ class DescriptorErrorPaths(TypedDict, total=False):
     message: ValuePath
 
 
+class DescriptorGraphql(TypedDict):
+    document: str
+    field: str
+
+
 class OperationDescriptor(TypedDict, total=False):
     """One operation, as the runtime sends it. Built once by the generator (descriptorOf); never edited at run time."""
 
@@ -449,6 +454,7 @@ class OperationDescriptor(TypedDict, total=False):
     errorPaths: DescriptorErrorPaths
     deprecated: Union[str, bool]
     renamedFrom: Sequence[str]
+    graphql: DescriptorGraphql
 
 
 def page_of(op: OperationDescriptor) -> DescriptorPage:

@@ -66,6 +66,11 @@ export interface OperationDescriptorData {
   readonly deprecated?: string | true;
   /** Older canonical names of this operation that still resolve as deprecated aliases (from TargetSymbol.aliases). */
   readonly renamedFrom?: readonly string[];
+  /**
+   * A GraphQL operation: the runtime sends `{ query: document, variables: <the body fields> }` and hands back
+   * `data[field]`; a non-empty `errors` array is an ApiError. Absent on REST operations.
+   */
+  readonly graphql?: { readonly document: string; readonly field: string };
 }
 
 /** What descriptorOf may read besides the contract and the graph. Each is optional and changes only the field named. */
@@ -207,6 +212,7 @@ export function descriptorOf(contract: OperationContract, graph: ApiGraph, optio
     ...(errorStatuses.length ? { errorStatuses } : {}),
     ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
     ...(aliases?.length ? { renamedFrom: aliases.map((path) => path.join(".")) } : {}),
+    ...(node.graphql ? { graphql: { document: node.graphql.document, field: node.graphql.field } } : {}),
   };
 }
 
@@ -227,6 +233,16 @@ export function descriptorsOf(model: ClientModel, graph: ApiGraph, target: SdkTa
 }
 
 /** The module-private descriptor constant of an operation (design 4.7): `_OP_<SCREAMING(canonical.full)>`. One spelling for every pack that names it. */
+/**
+ * A cursor list the emitted mechanics tests can walk over two scripted pages: the cursor travels in the query,
+ * and both the items and the next cursor sit at named paths. A loose cursor (next []) is read from shared key
+ * tables at run time, so a scripted page cannot be built from the descriptor alone. One rule for all packs.
+ */
+export function walkableCursorList(descriptor: OperationDescriptorData): boolean {
+  const page = descriptor.page;
+  return page?.step.kind === "cursor" && page.step.param.in === "query" && page.items.length > 0 && page.step.next.length > 0;
+}
+
 export function descriptorConstName(canonicalFull: string): string {
   return `_OP_${screaming(words(canonicalFull))}`;
 }

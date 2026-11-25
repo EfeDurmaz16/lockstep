@@ -12,6 +12,7 @@ package runtime
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -549,6 +550,13 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil
 	}
+	if op.GraphQL != nil {
+		unwrapped, err := c.graphqlData(op, res, data)
+		if err != nil || unwrapped == nil {
+			return err
+		}
+		data = unwrapped
+	}
 	if media != "" && !isJSONMedia(media) {
 		// An undeclared binary body is handed over as bytes, never as text.
 		return c.deliverData(op, data, out)
@@ -560,6 +568,34 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 		return c.transportFailure(op, KindDecode, fmt.Errorf("the %d response did not decode: %w", res.StatusCode, err))
 	}
 	return nil
+}
+
+// graphqlData is data[Field] of a GraphQL answer, or an APIError carrying
+// the first message when errors is not empty.
+func (c *Client) graphqlData(op *Operation, res *http.Response, data []byte) ([]byte, error) {
+	var envelope struct {
+		Data   map[string]json.RawMessage `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if err := json.Unmarshal(data, &envelope); err != nil {
+		return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the %d GraphQL answer did not decode: %w", res.StatusCode, err))
+	}
+	if len(envelope.Errors) > 0 {
+		e := c.transportFailure(op, KindAPI, nil)
+		e.StatusCode = res.StatusCode
+		e.Message = envelope.Errors[0].Message
+		if e.Message == "" {
+			e.Message = "the GraphQL answer carries errors"
+		}
+		return nil, e
+	}
+	field, ok := envelope.Data[op.GraphQL.Field]
+	if !ok || string(field) == "null" {
+		return nil, nil
+	}
+	return field, nil
 }
 
 func (c *Client) deliverBytes(op *Operation, res *http.Response, out any) error {

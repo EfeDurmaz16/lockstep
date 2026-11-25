@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Iterable, Mapping, Optional
+from typing import Iterable, List, Mapping, Optional, cast
 
 import httpx
 
@@ -74,6 +74,20 @@ def decode_success(kind: str, response: httpx.Response, content: bytes, request_
     if media.startswith("text/"):
         return content.decode(response.encoding or "utf-8", errors="replace")
     return BinaryResponse(content, response, request_id)
+
+
+def graphql_data(field: str, value: object, response: httpx.Response, request_id: Optional[str]) -> object:
+    """A GraphQL answer: data[field], or an ApiError carrying the first message when errors is not empty."""
+    body: object = value
+    envelope: Mapping[str, object] = cast(Mapping[str, object], value) if isinstance(value, dict) else {}
+    errors = envelope.get("errors")
+    if isinstance(errors, list) and errors:
+        first = cast(List[object], errors)[0]
+        message = cast(Mapping[str, object], first).get("message") if isinstance(first, dict) else None
+        text = message if isinstance(message, str) else "the GraphQL answer carries errors"
+        raise ApiError(text + (f" (request id {request_id})" if request_id else ""), status=response.status_code, request_id=request_id, body=body, response=response)
+    data = envelope.get("data")
+    return cast(Mapping[str, object], data).get(field) if isinstance(data, dict) else None
 
 
 def error_body(response: httpx.Response, content: bytes) -> object:

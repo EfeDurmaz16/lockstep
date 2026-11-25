@@ -57,6 +57,10 @@ type descriptorData struct {
 	ErrorStatuses []any           `json:"errorStatuses"`
 	Deprecated    json.RawMessage `json:"deprecated"`
 	RenamedFrom   []string        `json:"renamedFrom"`
+	GraphQL       *struct {
+		Document string `json:"document"`
+		Field    string `json:"field"`
+	} `json:"graphql"`
 }
 
 // operationOf maps descriptor data to the runtime's Operation, field for
@@ -72,6 +76,9 @@ func operationOf(raw json.RawMessage) (*runtime.Operation, error) {
 		ID: d.ID, Key: d.Key, Method: d.Method, Path: d.Path, Response: d.Response.Kind, StreamFlag: d.Response.Flag,
 		Accept: d.Accept, Retry: d.Retry, Idempotency: d.Idempotency, ErrorStatuses: d.ErrorStatuses, RenamedFrom: d.RenamedFrom,
 		Fields: []runtime.Param{},
+	}
+	if d.GraphQL != nil {
+		op.GraphQL = &runtime.GraphQL{Document: d.GraphQL.Document, Field: d.GraphQL.Field}
 	}
 	for _, field := range d.Fields {
 		op.Fields = append(op.Fields, runtime.Param{Wire: field.Wire, In: field.In, Style: field.Style, Explode: field.Explode})
