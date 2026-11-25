@@ -1,0 +1,52 @@
+{
+  "id": "streaming/error-event-raises",
+  "area": "streaming",
+  "title": "An event: error frame raises a stream error carrying the error type as its code and the server's message.",
+  "spec": "streaming",
+  "opKey": "GET /v1/events",
+  "call": {
+    "mode": "stream"
+  },
+  "script": {
+    "name": "streaming/error-event-raises",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/events"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"type\":\"tick\",\"value\":1}"
+                },
+                {
+                  "event": "error",
+                  "data": "{\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded, try again\"}}"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "stream",
+      "code": "overloaded_error",
+      "messageIncludes": [
+        "Overloaded"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/S2",
+    "ts-sdk/E2",
+    "go-sdk/S1"
+  ]
+}

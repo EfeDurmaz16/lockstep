@@ -1,0 +1,105 @@
+{
+  "id": "streaming/json-or-sse-flag-false-returns-json",
+  "area": "streaming",
+  "title": "With stream: false sent explicitly, the operation still asks for application/json and returns the JSON body.",
+  "spec": "streaming",
+  "opKey": "POST /v1/completions",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "model": "m-1",
+        "messages": [
+          {
+            "role": "user",
+            "content": "hi"
+          }
+        ],
+        "stream": false
+      }
+    }
+  },
+  "script": {
+    "name": "streaming/json-or-sse-flag-false-returns-json",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions",
+          "header": {
+            "accept": "event-stream"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "sse": [
+                {
+                  "data": "{\"id\":\"cmpl_1\",\"delta\":\"hel\"}"
+                },
+                {
+                  "data": "{\"id\":\"cmpl_1\",\"delta\":\"lo\"}"
+                },
+                {
+                  "data": "[DONE]"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/completions"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "cmpl_1",
+                "object": "completion",
+                "text": "hello"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "accept": "/^application\\/json/"
+        },
+        "body": {
+          "json": {
+            "model": "m-1",
+            "messages": [
+              {
+                "role": "user",
+                "content": "hi"
+              }
+            ],
+            "stream": false
+          }
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "cmpl_1",
+        "object": "completion",
+        "text": "hello"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/S1",
+    "div/1"
+  ]
+}
