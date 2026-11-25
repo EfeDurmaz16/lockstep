@@ -107,7 +107,47 @@ export interface Target {
 export interface StandInOptions {
   faults?: FaultPlan;
   seed?: number;
+  /** Rows per page when the request sends no limit. Default 20. */
+  pageSize?: number;
 }
+
+export interface StandInFailure {
+  operationKey: string;
+  status: number;
+  /** The failing keyword, or "generate" when no value passes the response schema at all. */
+  keyword: string;
+  schemaPointer: string;
+  instancePath: string;
+  message: string;
+}
+
+export interface StandInStats {
+  answers: number;
+  /** Answers that failed their own response schema (gate G5-11). */
+  invalid: number;
+  /** Answers with a status the operation does not declare (a 400 or 404 the spec leaves out). Not counted as invalid. */
+  undeclaredStatus: number;
+  /** Valid answers that could not show every field of the stored record. */
+  partial: number;
+  /** Requests that matched no operation. */
+  unrouted: number;
+  /** Requests answered with a 4xx because they broke the contract. */
+  rejected: number;
+}
+
+/** What the engine reads off the stand-in besides the Target members. */
+export interface StandInTarget extends Target {
+  /** Counts since start: answers, answers that failed their own schema (gate G5-11), and the rest. */
+  stats(): StandInStats;
+  /** One entry per answer that failed its own response schema, in the order they were sent. */
+  failures(): StandInFailure[];
+  /**
+   * The target's fault plan as a script to load for one call (`session.begin(callId, script)`):
+   * for one operation when a key is given, else for every request. Undefined with no plan.
+   */
+  faultScript(operationKey?: string): Script | undefined;
+}
+
 
 /* ----------------------------------------------------------------- proxy */
 
