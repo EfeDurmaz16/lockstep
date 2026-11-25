@@ -1,9 +1,19 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, type LabSummary } from "../../lab/generation-lab.js";
+import { claimsEligible, compareLab, firstFailingClaim, formatLabSummary, inventorySpec, labResultsName, loadCorpus, scoreDocs, type LabSummary } from "../../lab/generation-lab.js";
 import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import { groupingKind } from "../../../src/shape.js";
+
+describe("generation lab docs grade", () => {
+  it("finds the token guidance under the kit's own credential name", () => {
+    const text = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
+    const ir = parseOpenApi("examples/widget/openapi.yaml", text);
+    const readme = generateSurfaces(ir, { sanitizeIds: true, specText: text }).files["README.md"]!;
+    expect(readme).toContain("WIDGET_API_KEY");
+    expect(scoreDocs(true, readme, ir).evidence).toContain("token via WIDGET_API_KEY");
+  });
+});
 
 describe("generation lab inventory", () => {
   it("counts operations, schemas, and local refs on the widget spec", () => {

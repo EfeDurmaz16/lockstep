@@ -10,6 +10,7 @@ import { needsSanitizing } from "../../src/ident.js";
 import { groupingKind, largestResource } from "../../src/shape.js";
 import { countIrDiscriminators } from "../../src/schema.js";
 import type { ApiIR } from "../../src/ir.js";
+import { kitEnvNames } from "../../src/client/identity.js";
 import type { SpecOverlay } from "../../src/overlay.js";
 import { pythonArgv, pythonImportArgs } from "../../src/python-floor.js";
 import { inventorySpec, type SpecInventory } from "../../src/openapi-inventory.js";
@@ -310,19 +311,21 @@ function scoreMcp(generated: boolean, compileOk: boolean, detail: string, source
   return scoreOf(2, [...evidence, "missing search/execute or list_resources"]);
 }
 
-function scoreDocs(generated: boolean, source: string, ir: ApiIR | undefined): SurfaceScore {
+/** The README grade. The token guidance it looks for is the kit's one credential name (design-pr3 decision 3). */
+export function scoreDocs(generated: boolean, source: string, ir: ApiIR | undefined): SurfaceScore {
   if (!generated || !source) return scoreOf(0, ["no README"]);
   if (!ir) return scoreOf(1, ["docs exist but IR missing"]);
   const evidence: string[] = [];
   const hasTitle = source.includes(`# ${ir.name}`) || source.startsWith("# ");
   const hasAuth = /Auth:/i.test(source);
   const hasExample = source.includes("const client") || source.includes("Client(");
-  const hasToken = source.includes("LOCKSTEP_TOKEN");
+  const credential = kitEnvNames(ir.name).credentialEnv;
+  const hasToken = source.includes(credential);
   const resources = ir.resources.filter((resource) => source.includes(resource.name)).length;
   evidence.push(hasTitle ? "has title" : "missing title");
   evidence.push(hasAuth ? `documents auth ${ir.authScheme ? `${ir.auth} ${ir.authScheme.in ?? ""} ${ir.authScheme.name ?? ""}`.trim() : ir.auth}` : "missing auth");
   evidence.push(hasExample ? "has SDK example" : "missing SDK example");
-  evidence.push(hasToken ? "token via LOCKSTEP_TOKEN" : "no token guidance");
+  evidence.push(hasToken ? `token via ${credential}` : "no token guidance");
   evidence.push(`${resources}/${ir.resources.length} resources listed`);
   if (!hasTitle || !hasExample) return scoreOf(2, evidence);
   if (resources === ir.resources.length && hasAuth && hasToken) return scoreOf(4, evidence);

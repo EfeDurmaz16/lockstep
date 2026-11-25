@@ -43,7 +43,7 @@ import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
-import { legacyKeyOf, type LegacyNames } from "./adapter.js";
+import { adapterAuthView, legacyKeyOf, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 
 /** Everything one kit is rendered from. Built by generateKit (src/kit/generate.ts) from the generation inputs. */
@@ -271,12 +271,15 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const resolvedNames = packageNamesOf(identity);
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
   const hints = options.exampleHints ?? viewExampleHints(api, options.specText);
+  // What the SDKs, the CLI and the docs send: the view with the model's auth fallback in it. The MCP server plan
+  // reads the view itself and sends the fallback on its own.
+  const sent = adapterAuthView(api, planned.model);
 
   // The TypeScript SDK renders once. One emitter, two layouts: sdk.ts is the modules joined, sdk/ is the modules apart.
   let tsOut: { sdkTs: string; modules: Record<string, string> } | undefined;
   const tsSdk = (): { sdkTs: string; modules: Record<string, string> } => {
     if (tsOut) return tsOut;
-    let sdkMarked = generateTsSdkMarked(api, planned, options.style, docs, tsSdkBrand(identity), hints, emitted);
+    let sdkMarked = generateTsSdkMarked(sent, planned, options.style, docs, tsSdkBrand(identity), hints, emitted);
     if (errorNames) sdkMarked = applyErrorNames(sdkMarked, errorNames);
     tsOut = { sdkTs: stripTsModuleMarks(sdkMarked), modules: tsSdkModuleFiles(sdkMarked, TS_MODULE_MARK) };
     return tsOut;
@@ -292,7 +295,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   let pythonOut: { sdkPy: string; modules: Record<string, string> } | undefined;
   const pythonSdk = (): { sdkPy: string; modules: Record<string, string> } => {
     if (pythonOut) return pythonOut;
-    const out = generatePySdk(api, options.pythonLie, planned, pythonFloor, options.style, docs, emitted);
+    const out = generatePySdk(sent, options.pythonLie, planned, pythonFloor, options.style, docs, emitted);
     pythonOut = errorNames
       ? { sdkPy: applyErrorNames(out.singleFile, errorNames), modules: Object.fromEntries(Object.entries(out.modules).map(([file, text]) => [file, applyErrorNames(text, errorNames)])) }
       : { sdkPy: out.singleFile, modules: out.modules };
@@ -305,7 +308,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   }));
   let goPlan: GoKitPlan | undefined;
   const go = group("go", () => {
-    const goKit = generateGoKit(api, {
+    const goKit = generateGoKit(sent, {
       planned,
       version,
       product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
@@ -332,7 +335,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     };
   };
   const cli = group("cli", () => {
-    const out = generateCli(api, planned, resolvedNames.npmBin, version, emitted);
+    const out = generateCli(sent, planned, resolvedNames.npmBin, version, emitted);
     return { "cli.ts": out.cliTs, "CLI.md": out.reference };
   });
   let mcpPlan: McpServerPlan | undefined;
@@ -386,8 +389,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     );
   });
   const docsGroup = group("docs", () => ({
-    ...generateQuickstarts(api, options.publish, planned),
-    ...kitDocFiles(api, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
+    ...generateQuickstarts(sent, options.publish, planned),
+    ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
   }));
   // Every emitter's own account of what it wrote, against the model: a missing or different name fails here,
   // before the manifests are written (design-pr3 4.16).
