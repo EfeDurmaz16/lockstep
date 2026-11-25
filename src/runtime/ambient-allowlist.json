@@ -402,6 +402,13 @@
       "why": "check engine (PLAN 14: PR 5)"
     },
     {
+      "file": "src/subjects/control.ts",
+      "kind": "http",
+      "max": 1,
+      "ownerPr": 5,
+      "why": "the control subject sends the contract-encoded request as raw bytes on its own socket, to the run's own proxy session only (DESIGN 3.5)"
+    },
+    {
       "file": "src/toolchain.ts",
       "kind": "child_process",
       "max": 1,
