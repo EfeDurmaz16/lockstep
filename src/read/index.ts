@@ -16,9 +16,11 @@ import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralInde
 import { resolveDelegation } from "./delegate.js";
 import { packNotes, packsFor } from "./dialects/registry.js";
 import { runPack } from "./dialects/run.js";
-import { resolveCalls } from "./eval/callgraph.js";
+import { callResolver, resolveCalls } from "./eval/callgraph.js";
+import { programIndex } from "./eval/program.js";
 import { sendsOf, summarize } from "./eval/summaries.js";
-import type { ProgramFacts } from "./facts.js";
+import type { FnIR, ProgramFacts } from "./facts.js";
+import type { CallExpr } from "./eval/values.js";
 import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
 import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
@@ -30,7 +32,7 @@ import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type RequestFact, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
 import type { ReferenceModel } from "./reference.js";
 import { sinkRowsOf } from "./sinks/index.js";
-import { readAnnotationRoutes, readTables, TABLE_RULES } from "./tables.js";
+import { declaresRouteRecords, readAnnotationRoutes, readTables, TABLE_RULES } from "./tables.js";
 import { SNIPPET_MAX } from "./text.js";
 
 export interface ReadOptions {
@@ -243,6 +245,125 @@ interface ProgramRead {
   dispatchRead: SourceRef[];
   unreached: string[];
   notes: string[];
+  /** True for a line (`file:line`) where the frontend proved nothing is sent (quietLines). */
+  quiet: (line: string) => boolean;
+  /** Lines holding a call the call graph bound to a package function (`file:line`). */
+  boundLines: Set<string>;
+}
+
+/**
+ * A predicate for lines where the frontend proved nothing is sent: every call at the line is a receiverless call
+ * that does not look like a transport (a language builtin such as array_key_exists), or binds to a package
+ * function whose settled summary is complete, sends nothing and leaves no unread site, and that is closed:
+ * its own calls, and theirs, are of the same two kinds. ory client-php's model setters,
+ * `$this->setIfExists('...', $data ?? [], null)`, are such lines. A method of an object the call graph does not
+ * know (docusign-java `invocationBuilder.method(...)` inside invokeAPI, plivo-java's Retrofit proxy
+ * `service().callPlayDelete(id)`) may be the library call that sends, and a body-less method (an interface or
+ * abstract declaration) or one a subclass overrides runs some other body, so none of them is ever quiet. Lines are answered on demand: only the
+ * old extractors' unread sites ask.
+ */
+function quietLines(facts: ProgramFacts, rows: ReturnType<typeof sinkRowsOf>, graph: ReturnType<typeof resolveCalls>, summaries: ReturnType<typeof summarize>): (line: string) => boolean {
+  const resolve = callResolver(facts, rows);
+  const byId = new Map(facts.fns.map((fn) => [fn.id, fn]));
+  const unresolved = new Set(graph.unresolved.map((call) => `${call.caller}@${call.at.file}:${call.at.line}`));
+  let byLine: Map<string, Array<{ fn: FnIR; expr: CallExpr; at: SourceRef }>> | undefined;
+  const closedState = new Map<string, boolean>();
+  // A method some subclass overrides runs that other body when the receiver is the subclass (vercel-py's
+  // BaseTransport.request_stream raises NotImplementedError; its transports send): never closed.
+  let overridden: Set<string> | undefined;
+  const isOverridden = (id: string): boolean => {
+    if (!overridden) {
+      overridden = new Set();
+      const index = programIndex(facts);
+      for (const fn of facts.fns) {
+        const cls = index.classOf(fn);
+        if (!cls) continue;
+        for (const base of index.basesOf(cls)) {
+          const above = index.methodOf(base, fn.name);
+          if (above && above.id !== fn.id) overridden.add(above.id);
+        }
+      }
+    }
+    return overridden.has(id);
+  };
+  const silentCall = (fn: FnIR, expr: CallExpr, at: SourceRef, depth: number): boolean => {
+    if (unresolved.has(`${fn.id}@${at.file}:${at.line}`)) return false;
+    const binding = resolve(fn, expr);
+    if (!binding) return expr.k === "call" && expr.callee.k === "var";
+    if (!("fn" in binding.target)) return false;
+    const summary = summaries.get(binding.target.fn);
+    if (!summary || !summary.complete || summary.sends.length || summary.unread.length || summary.pending?.length || summary.passThrough) return false;
+    return closed(binding.target.fn, depth + 1);
+  };
+  const closed = (id: string, depth: number): boolean => {
+    const known = closedState.get(id);
+    if (known !== undefined) return known;
+    const fn = byId.get(id);
+    if (!fn || depth > 32 || (fn.calls.length === 0 && fn.assigns.length === 0 && fn.returns.length === 0) || isOverridden(id)) return false;
+    // A cycle counts as closed while its members are checked; one that is not makes the whole answer false.
+    closedState.set(id, true);
+    const ok = fn.calls.every(({ expr, at }) => silentCall(fn, expr, at, depth));
+    closedState.set(id, ok);
+    return ok;
+  };
+  return (line) => {
+    if (!byLine) {
+      byLine = new Map();
+      for (const fn of facts.fns) {
+        for (const { expr, at } of fn.calls) {
+          const key = `${at.file}:${at.line}`;
+          const list = byLine.get(key) ?? [];
+          list.push({ fn, expr, at });
+          byLine.set(key, list);
+        }
+      }
+    }
+    const calls = byLine.get(line);
+    if (!calls?.length) return false;
+    return calls.some(({ expr }) => expr.k !== "call" || expr.callee.k !== "var") && calls.every(({ fn, expr, at }) => silentCall(fn, expr, at, 0));
+  };
+}
+
+/** Lines holding a call the call graph bound to a package function (`file:line`). */
+function boundLinesOf(graph: ReturnType<typeof resolveCalls>): Set<string> {
+  const bound = new Set<string>();
+  for (const call of graph.calls) if ("fn" in call.target) bound.add(`${call.at.file}:${call.at.line}`);
+  return bound;
+}
+
+/**
+ * The dual read of one program, where the old extractors and a syntax frontend both read its languages. The old
+ * extractors decide what is unread wherever they saw anything, except where the frontend saw further:
+ * - in a file that declares verb and path records (declaresRouteRecords), an old fact at a call the frontend
+ *   bound to a package function, where the evaluator followed that method to a send whose path it could not
+ *   fold (a dynamic-path unread site with the method as its impl), is the evaluator's. The call hands the
+ *   package an operation key that names one of those records, and the old extractors read the key as the path
+ *   (shopify-api-php `parent::request("get", "checkouts")` read as GET /checkouts, where the record says
+ *   checkouts.json). The fact is dropped unless the evaluator or the table producer read the same shape in that
+ *   file, and the evaluator's unread
+ *   sites for the method count instead, so it is never silent.
+ * - an old fact or unread site on a line the frontend proved quiet is dropped.
+ */
+function dualMerge(read: ProducerOutput, legacy: ProducerOutput, languages: readonly LanguageId[], lines: { quiet: (line: string) => boolean; bound: ReadonlySet<string> }, tables: { records: (file: string) => boolean; /** `file|shape` */ shapes: ReadonlySet<string> }): { output: ProducerOutput; dropped: number } {
+  const inProgram = (file: string): boolean => {
+    const language = languageOfFile(file);
+    return language !== undefined && languages.includes(language);
+  };
+  const unreadImpls = new Set(read.unread.filter((site) => site.reason === "dynamic-path").map((site) => site.impl));
+  const readShapes = new Set(read.requests.map((fact) => `${fact.impl}|${fact.shape}`));
+  const owned = new Set<string>();
+  const before = legacy.requests.length;
+  legacy.requests = legacy.requests.filter((fact) => {
+    // The frontend proved the call sends nothing (ory client-php `$this->setIfExists('...Method', $data, 'POST')`).
+    if (inProgram(fact.site.file) && lines.quiet(`${fact.site.file}:${fact.site.line}`)) return false;
+    if (!inProgram(fact.site.file) || !lines.bound.has(`${fact.site.file}:${fact.site.line}`) || !unreadImpls.has(fact.impl) || !tables.records(fact.site.file)) return true;
+    if (readShapes.has(`${fact.impl}|${fact.shape}`) || tables.shapes.has(`${fact.site.file}|${fact.shape}`)) return true;
+    owned.add(fact.impl);
+    return false;
+  });
+  const unreadBefore = legacy.unread.length;
+  legacy.unread = legacy.unread.filter((site) => !(inProgram(site.site.file) && lines.quiet(`${site.site.file}:${site.site.line}`)));
+  return { output: { ...read, unread: read.unread.filter((site) => owned.has(site.impl) && site.reason === "dynamic-path") }, dropped: before - legacy.requests.length + unreadBefore - legacy.unread.length };
 }
 
 /**
@@ -263,6 +384,8 @@ async function readProgram(root: string, program: Program, generator: GeneratorI
   const client = clientGraph(facts, summaries, entry, { graph, emitted: sent.requests });
   const dispatchRead = readDispatch(facts);
   const parseErrors = parseErrorSites(facts, missing !== undefined);
+  const quiet = quietLines(facts, rows, graph, summaries);
+  const boundLines = boundLinesOf(graph);
   return (dual) => {
     const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
     // Design 4.1: once the client graph exists for a language the old extractors no longer read, the graph share
@@ -283,6 +406,8 @@ async function readProgram(root: string, program: Program, generator: GeneratorI
       dispatchRead,
       unreached,
       notes,
+      quiet,
+      boundLines,
     };
   };
 }
@@ -369,6 +494,18 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // 5. Languages with a syntax frontend, one output per program.
   // A language whose old reader did not run (python3 missing or stopped) is read as with the frontend alone.
   const notRead = new Set(legacy?.notRead ?? []);
+  const byRel = new Map(files.map((file) => [file.rel, file]));
+  const recordFiles = new Map<string, boolean>();
+  const records = (rel: string): boolean => {
+    let known = recordFiles.get(rel);
+    if (known === undefined) {
+      const file = byRel.get(rel);
+      known = file !== undefined && declaresRouteRecords(file);
+      recordFiles.set(rel, known);
+    }
+    return known;
+  };
+  const tables = { records, shapes: new Set(outputs.filter((output) => output.producer === "table").flatMap((output) => output.requests.map((fact) => `${fact.site.file}|${fact.shape}`))) };
   for (const { program, finish, error } of programs) {
     const dual = program.languages.every((language) => legacyReads(language, legacyMode) && !notRead.has(language));
     try {
@@ -377,8 +514,11 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
-      const output = dual && legacyOutput && legacySaw(legacyOutput, program.languages) ? { ...read.output, unread: [] } : read.output;
-      if (output !== read.output && read.output.unread.length) notes.push(`${program.languages.join(", ")}: ${read.output.unread.length} unread site(s) of the evaluator not counted while the old extractors read the language`);
+      // The frontend's own findings still win where it saw further (dualMerge).
+      const merged = dual && legacyOutput && legacySaw(legacyOutput, program.languages) ? dualMerge(read.output, legacyOutput, program.languages, { quiet: read.quiet, bound: read.boundLines }, tables) : undefined;
+      const output = merged?.output ?? read.output;
+      if (merged && read.output.unread.length > output.unread.length) notes.push(`${program.languages.join(", ")}: ${read.output.unread.length - output.unread.length} unread site(s) of the evaluator not counted while the old extractors read the language`);
+      if (merged?.dropped) notes.push(`${program.languages.join(", ")}: ${merged.dropped} fact(s) or unread site(s) of the old extractors dropped where the evaluator read further`);
       outputs.push(output);
       if (read.annotations.requests.length || read.annotations.unread.length) outputs.push(read.annotations);
       // A file the frontend could not read is skipped only when no old extractor reads it either.

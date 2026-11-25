@@ -1161,6 +1161,18 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: R
 }
 
 /**
+ * True when the file declares at least one verb and path record of the record-method-path rule, below the
+ * table's minRows too (shopify-api-php `$PATHS = [["http_method" => "get", "operation" => "checkouts",
+ * "path" => "checkouts.json"]]`). Not a fact: the reader's dual merge asks it whether a call's literal argument
+ * may be a key into such a record rather than a path.
+ */
+export function declaresRouteRecords(file: SourceFile): boolean {
+  const rule = TABLE_RULES.find((candidate) => candidate.id === "record-method-path");
+  if (!rule) return false;
+  return rowsOfFile(file, [compile(rule)]).rows.length > 0;
+}
+
+/**
  * Route tables and descriptor objects in the files as request facts. Both fields have provenance
  * literal (constant for a verb written as http.MethodPost), operationId comes from an operationId or ID
  * key, impl is the row's name (its keys and variable, then the name key), and one ViaStep carries the
