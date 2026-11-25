@@ -47,7 +47,8 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
     name: identity.packages.npm,
     version: identity.version,
     ...(ctx.graph.api.description ? { description: firstLine(ctx.graph.api.description) } : {}),
-    license: publish?.license ?? "UNLICENSED",
+    // Only a declared license: the publish proof reads package.json back as the project's publish block.
+    ...(publish?.license ? { license: publish.license } : {}),
     ...(repository ? { repository: { type: "git", url: repository }, homepage: repository } : {}),
     keywords: [identity.slug, "api", "sdk"],
     type: "module",

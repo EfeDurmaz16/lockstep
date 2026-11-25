@@ -198,7 +198,7 @@ describe("the TypeScript kit layout and surface", () => {
     expect(result.stamp.rewrites).toEqual([]);
     expect(result.stamp.root).toBe("sdk/core");
     const pkg = JSON.parse(result.packageFiles!.find((file) => file.path === "package.json")!.text()) as Record<string, unknown>;
-    expect(pkg).toMatchObject({ name: "harbor", type: "module", license: expect.any(String), engines: { node: ">=22.12" } });
+    expect(pkg).toMatchObject({ name: "harbor", type: "module", engines: { node: ">=22.12" } });
     expect(pkg.files).toEqual(["dist", "bin", "README.md", "CHANGELOG.md"]);
   });
 
