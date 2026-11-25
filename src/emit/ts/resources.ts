@@ -154,6 +154,9 @@ function callInput(method: MethodPlan, names: ReturnType<typeof locals>): { prel
       parts.push(optional ? code`params: ${params} ?? {}` : code`params: ${params}`);
     }
   }
+  // A required JSON body whose fields the caller left out is still sent, as `{}`: Python and Go send it too.
+  const body = method.contract.body;
+  if (body?.required && body.mode === "fields" && body.encoding === "json" && !method.valueBody) parts.push("body: {}");
   return { ...(prelude ? { prelude } : {}), input: parts.length ? code`{ ${join(parts, ", ")} }` : "{}" };
 }
 
