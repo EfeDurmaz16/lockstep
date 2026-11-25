@@ -730,7 +730,12 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
     case "ts": {
       const used = new Set<string>(TS_OPERATION_CONTROL_NAMES);
       for (const field of fieldsAtLocation("path")) put(field, takeCounted(jsIdent(field.wire), used));
-      for (const field of fields) if (field.in !== "path") put(field, field.wire);
+      // The native TypeScript method takes every other field in one params object, so a wire name two locations
+      // share (Spotify's `ids` in the query and the body) takes a counter, body first, as Python does.
+      const params = new Set<string>();
+      for (const location of ["body", "query", "header", "cookie"] as const) {
+        for (const field of fieldsAtLocation(location)) put(field, takeCounted(field.wire, params));
+      }
       return out;
     }
     case "python": {

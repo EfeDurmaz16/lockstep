@@ -148,6 +148,11 @@ function callInput(method: MethodPlan, names: ReturnType<typeof locals>): { prel
       prelude = code`const { ${propertyKey(bodyName)}: body${rest ? `, ...${rest}` : ""} } = ${params}${fallback};`;
       if (rest) parts.push(renamed ? code`params: ${renamedObject(method, rest, false)}` : code`params: ${rest}`);
       parts.push("body");
+    } else if (sharedWire(method)) {
+      // A wire name in the body and in another location (Spotify's `ids`): params is keyed by wire name, so the
+      // body fields travel in `body` and the rest in `params`.
+      parts.push(code`params: ${renamedObject(method, params, optional, (field) => field.in !== "body")}`);
+      parts.push(code`body: ${renamedObject(method, params, optional, (field) => field.in === "body")}`);
     } else if (renamed) {
       parts.push(code`params: ${renamedObject(method, params, optional)}`);
     } else {
@@ -157,14 +162,20 @@ function callInput(method: MethodPlan, names: ReturnType<typeof locals>): { prel
   // A JSON body whose fields the caller left out is still sent, as `{}`, required or not: Python and Go send it too,
   // and an API that declares a body answers 415 without its content type (Notion's PATCH /v1/pages).
   const body = method.contract.body;
-  if (body && body.mode === "fields" && body.encoding === "json" && !method.valueBody) parts.push("body: {}");
+  if (body && body.mode === "fields" && body.encoding === "json" && !method.valueBody && !sharedWire(method)) parts.push("body: {}");
   return { ...(prelude ? { prelude } : {}), input: parts.length ? code`{ ${join(parts, ", ")} }` : "{}" };
 }
 
+/** True when a body field and a query, header or cookie field share a wire name. */
+function sharedWire(method: MethodPlan): boolean {
+  const body = new Set(method.paramFields.filter((field) => field.in === "body").map((field) => field.wire));
+  return method.paramFields.some((field) => field.in !== "body" && body.has(field.wire));
+}
+
 /** `{ "wire": params.name, ... }` for a method whose SDK names differ from the wire names. */
-function renamedObject(method: MethodPlan, source: string, optional: boolean): Part {
+function renamedObject(method: MethodPlan, source: string, optional: boolean, keep: (field: MethodPlan["paramFields"][number]) => boolean = () => true): Part {
   const entries = method.paramFields
-    .filter((field) => field !== method.valueBody)
+    .filter((field) => field !== method.valueBody && keep(field))
     .map((field) => code`${propertyKey(field.wire)}: ${optional ? memberOptional(source, fieldName(field)) : member(source, fieldName(field))}`);
   return code`{ ${join(entries, ", ")} }`;
 }

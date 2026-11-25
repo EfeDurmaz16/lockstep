@@ -37,6 +37,14 @@ paths:
                 type: object
                 properties:
                   "api-overview": { type: object, properties: { "ssh_key.fingerprints": { type: object, properties: { a: { type: string } } } } }
+  /albums:
+    put:
+      operationId: saveAlbums
+      tags: [albums]
+      parameters: [{ name: ids, in: query, required: true, schema: { type: string } }]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { ids: { type: array, items: { type: string } } } } } }
+      responses: { "200": { description: OK } }
   /credentials:
     get:
       operationId: listCredentials
@@ -82,6 +90,15 @@ describe("planner names every pack can declare", () => {
       }
     });
   }
+
+  test("a wire name in the query and the body takes two TypeScript names in the one params object (Spotify `ids`)", () => {
+    const [odd] = specs();
+    const { model } = load(odd!);
+    const save = [...model.operations.values()].find((contract) => contract.route.path === "/albums")!;
+    const names = save.fields.filter((field) => field.wire === "ids").map((field) => field.symbols.ts?.name);
+    expect(names).toHaveLength(2);
+    expect(new Set(names).size).toBe(2);
+  });
 
   test("a pack refuses a name it cannot declare with the one diagnosed error, never a repair", () => {
     const error = new InvalidModelName("go", "X-Bad", "type t");
