@@ -1,0 +1,42 @@
+{
+  "id": "decode/empty-204",
+  "area": "decode",
+  "title": "A 204 No Content answer returns without error and without trying to parse a body.",
+  "spec": "decode",
+  "opKey": "DELETE /v1/widgets/{widget_id}",
+  "call": {
+    "mode": "call",
+    "path": {
+      "widget_id": "w_1"
+    }
+  },
+  "script": {
+    "name": "decode/empty-204",
+    "steps": [
+      {
+        "match": {
+          "method": "DELETE",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 204
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "DELETE",
+        "path": "/v1/widgets/w_1"
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/T1",
+    "go-sdk/T4"
+  ]
+}

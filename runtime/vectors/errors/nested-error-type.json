@@ -1,0 +1,54 @@
+{
+  "id": "errors/nested-error-type",
+  "area": "errors",
+  "title": "With no declared error body, the code is read from error.type and the message from error.message.",
+  "spec": "errors",
+  "opKey": "POST /v1/charges",
+  "call": {
+    "mode": "call",
+    "args": {
+      "body": {
+        "amount": 100
+      }
+    }
+  },
+  "script": {
+    "name": "errors/nested-error-type",
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/charges"
+        },
+        "respond": [
+          {
+            "status": 400,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "invalid_request_error",
+                  "message": "amount is too small"
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "bad-request",
+      "status": 400,
+      "code": "invalid_request_error",
+      "messageIncludes": [
+        "amount is too small"
+      ]
+    }
+  },
+  "covers": [
+    "ts-sdk/E2",
+    "go-sdk/E1"
+  ]
+}

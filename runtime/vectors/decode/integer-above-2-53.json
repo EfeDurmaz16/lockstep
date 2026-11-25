@@ -1,0 +1,50 @@
+{
+  "id": "decode/integer-above-2-53",
+  "area": "decode",
+  "title": "An int64 above 2^53 (9007199254740993) keeps every digit; TypeScript gives it as a string, Python and Go as an exact integer.",
+  "spec": "decode",
+  "opKey": "GET /v1/widgets/{widget_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "widget_id": "w_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/integer-above-2-53",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/widgets/w_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/json"
+            },
+            "body": {
+              "text": "{\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740993}"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "w_1",
+        "count": "9007199254740993"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T5",
+    "go-sdk/T5"
+  ]
+}

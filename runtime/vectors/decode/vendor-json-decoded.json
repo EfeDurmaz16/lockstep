@@ -1,0 +1,57 @@
+{
+  "id": "decode/vendor-json-decoded",
+  "area": "decode",
+  "title": "A vendor JSON type (application/vnd.acme.report+json) is decoded as JSON and the request asks for that type.",
+  "spec": "decode",
+  "opKey": "GET /v1/reports/{report_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "report_id": "r_1"
+      }
+    }
+  },
+  "script": {
+    "name": "decode/vendor-json-decoded",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/reports/r_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "headers": {
+              "content-type": "application/vnd.acme.report+json"
+            },
+            "body": {
+              "text": "{\"id\":\"r_1\",\"rows\":12}"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "accept": "/application\\/vnd\\.acme\\.report\\+json/"
+        }
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "r_1",
+        "rows": 12
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/T1",
+    "ts-sdk/W1"
+  ]
+}

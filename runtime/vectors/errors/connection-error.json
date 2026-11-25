@@ -1,0 +1,58 @@
+{
+  "id": "errors/connection-error",
+  "area": "errors",
+  "title": "A connection reset before any response raises the connection error, distinct from an API error.",
+  "spec": "errors",
+  "opKey": "GET /v1/accounts/{account_id}",
+  "call": {
+    "mode": "call",
+    "args": {
+      "path": {
+        "account_id": "acct_1"
+      }
+    },
+    "options": {
+      "maxRetries": 0
+    }
+  },
+  "script": {
+    "name": "errors/connection-error",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/accounts/acct_1"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "acct_1"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "reset"
+        },
+        "faultOn": [
+          0,
+          1,
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "connection"
+    }
+  },
+  "covers": [
+    "go-sdk/E4",
+    "ts-sdk/E1"
+  ]
+}
