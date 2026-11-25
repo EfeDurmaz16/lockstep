@@ -338,7 +338,17 @@ function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormD
   return JSON.stringify(body);
 }
 
+/** The scheme a kit sends when its spec declares none (design-pr3 decision 3): the credential as a bearer, when it is set. */
+const FALLBACK_BEARER: AuthScheme = { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+
+function declaresScheme(api: ApiIR): boolean {
+  return Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind !== "none") || (api.authScheme?.kind ?? api.auth) !== "none";
+}
+
 function authSchemesForOperation(api: ApiIR, op: Operation): Array<{ name?: string; scheme: AuthScheme }> {
+  // Every generated surface of a spec with no scheme sends a configured credential as a bearer
+  // (src/legacy-emit/adapter.ts adapterAuthView), so the HTTP baseline does too.
+  if (!declaresScheme(api)) return [{ scheme: FALLBACK_BEARER }];
   const requirements = op.authRequirements ?? api.authRequirements;
   if (requirements !== undefined) {
     // The generated SDK authenticates an optional-auth operation when a credential is
