@@ -1,60 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RETRY_DEFAULTS, applyIdempotencyKey, backoffDelay, parseRetryAfter, responseDelay, retryLimit, retryableStatus } from "../src/retry.ts";
+import { CONSTANTS } from "../src/constants.ts";
+import { RetryBudget, backoffDelay, isSafeMethod, mintIdempotencyKey, retryAfterMs, retryDelay } from "../src/retry.ts";
 
-test("backoff: doubles from 1 s, caps at 8 s, jitter takes off at most 20 percent", () => {
-  const expected = [1000, 2000, 4000, 8000, 8000, 8000];
-  expected.forEach((base, attempt) => {
-    assert.equal(backoffDelay(attempt, () => 0), base, `attempt ${attempt} without jitter`);
-    const low = backoffDelay(attempt, () => 0.999999);
-    assert.ok(low <= base && low >= base * (1 - RETRY_DEFAULTS.jitter), `attempt ${attempt} with full jitter: ${low}`);
-  });
-  for (let index = 0; index < 200; index += 1) {
-    const delay = backoffDelay(index % 8);
-    assert.ok(delay >= 0 && delay <= RETRY_DEFAULTS.maxDelayMs);
-  }
+const contract = CONSTANTS.contract;
+
+test("backoff: min(initial * 2^n, max) less up to jitter, from the contract", () => {
+  assert.equal(backoffDelay(contract, 0, () => 0), contract.retry.initialDelayMs);
+  assert.equal(backoffDelay(contract, 0, () => 1), contract.retry.initialDelayMs * (1 - contract.retry.jitter));
+  assert.equal(backoffDelay(contract, 10, () => 0), contract.retry.maxDelayMs);
 });
 
-test("retry-after: milliseconds header, seconds, HTTP date; the wait is capped at 60 s", () => {
-  assert.equal(parseRetryAfter({ "retry-after-ms": "250", "retry-after": "9" }), 250);
-  assert.equal(parseRetryAfter({ "retry-after": "2" }), 2000);
-  assert.equal(parseRetryAfter({ "retry-after": "-1" }), undefined);
-  assert.equal(parseRetryAfter({ "retry-after": "soon" }), undefined);
-  const date = parseRetryAfter({ "retry-after": new Date(Date.now() + 5000).toUTCString() });
-  assert.ok(date !== undefined && date > 3000 && date <= 5000, String(date));
-  assert.equal(parseRetryAfter({ "retry-after": new Date(Date.now() - 5000).toUTCString() }), 0);
-  assert.equal(responseDelay(0, 120_000), 60_000);
-  assert.equal(responseDelay(1, undefined, () => 0), 2000);
+test("retry-after: ms first, then seconds or an HTTP date, all capped; garbage is ignored", () => {
+  assert.equal(retryAfterMs(contract, { "retry-after-ms": "1200", "retry-after": "10" }), 1200);
+  assert.equal(retryAfterMs(contract, { "Retry-After": "2" }), 2000);
+  assert.equal(retryAfterMs(contract, new Headers({ "retry-after": "Thu, 01 Jan 2026 00:00:05 GMT" }), Date.parse("Thu, 01 Jan 2026 00:00:00 GMT")), 5000);
+  assert.equal(retryAfterMs(contract, { "retry-after": "Wed, 21 Oct 2015 07:28:00 GMT" }), 0);
+  assert.equal(retryAfterMs(contract, { "retry-after": "3600" }), contract.retry.retryAfterCapMs);
+  assert.equal(retryAfterMs(contract, { "retry-after": "soon" }), undefined);
+  assert.equal(retryDelay(contract, 1, undefined, () => 0), contract.retry.initialDelayMs * 2);
 });
 
-test("retryable status: 408, 409, 429 and 5xx; x-should-retry wins", () => {
-  for (const status of [408, 409, 429, 500, 503, 599]) assert.equal(retryableStatus(status, {}), true, String(status));
-  for (const status of [400, 401, 404, 422]) assert.equal(retryableStatus(status, {}), false, String(status));
-  assert.equal(retryableStatus(503, { "x-should-retry": "false" }), false);
-  assert.equal(retryableStatus(400, { "x-should-retry": "TRUE" }), true);
+test("budget: at most budget.maxRetries in one window, then room again after it", () => {
+  const budget = new RetryBudget(contract);
+  for (let i = 0; i < contract.retry.budget.maxRetries; i += 1) assert.equal(budget.take(1000), true);
+  assert.equal(budget.take(1000), false);
+  assert.equal(budget.take(1000 + contract.retry.budget.windowMs), true);
 });
 
-test("retry limit: an unsafe call without a key is sent once whatever the caller asks", () => {
-  const base = { requestMaxRetries: undefined, clientMaxRetries: undefined };
-  assert.equal(retryLimit({ ...base, unsafe: false, idempotent: true, hasKey: false }), 2);
-  assert.equal(retryLimit({ ...base, unsafe: true, idempotent: false, hasKey: false, requestMaxRetries: 5 }), 0);
-  assert.equal(retryLimit({ ...base, unsafe: true, idempotent: false, hasKey: true }), 2);
-  assert.equal(retryLimit({ ...base, unsafe: true, idempotent: true, hasKey: false, clientMaxRetries: 4 }), 4);
-  assert.equal(retryLimit({ ...base, unsafe: false, idempotent: false, hasKey: false }), 0);
-  assert.throws(() => retryLimit({ ...base, unsafe: false, idempotent: true, hasKey: false, requestMaxRetries: 1.5 }), TypeError);
-});
-
-test("idempotency key: the option wins over a header, the name is lower case, safe calls are untouched", () => {
-  const headers: Record<string, string> = { "Idempotency-Key": "from-header" };
-  assert.equal(applyIdempotencyKey(headers, true, "from-option"), "from-option");
-  assert.deepEqual(headers, { "idempotency-key": "from-option" });
-  const fromHeader: Record<string, string> = { "IDEMPOTENCY-KEY": "h" };
-  assert.equal(applyIdempotencyKey(fromHeader, true, undefined), "h");
-  assert.deepEqual(fromHeader, { "idempotency-key": "h" });
-  const none: Record<string, string> = {};
-  assert.equal(applyIdempotencyKey(none, true, undefined), undefined);
-  assert.deepEqual(none, {});
-  const safe: Record<string, string> = { "Idempotency-Key": "k" };
-  assert.equal(applyIdempotencyKey(safe, false, "x"), undefined);
-  assert.deepEqual(safe, { "Idempotency-Key": "k" });
+test("minted keys carry the contract prefix and a UUID v4; safe methods", () => {
+  assert.match(mintIdempotencyKey(contract), /^harbor-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(mintIdempotencyKey(contract), mintIdempotencyKey(contract));
+  assert.deepEqual(["GET", "get", "QUERY", "HEAD", "POST", "PATCH", "DELETE"].map(isSafeMethod), [true, true, true, false, false, false, false]);
 });

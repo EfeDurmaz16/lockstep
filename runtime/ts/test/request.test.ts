@@ -1,62 +1,66 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { appendQuery, joinUrl, mergeQuery, prepareRequest, refuseDotSegments, urlPath } from "../src/request.ts";
+import type { OperationDescriptor } from "../src/descriptor.ts";
+import { ValidationError } from "../src/errors.ts";
+import { acceptOf, encodeBody, fillPath, pathSegment, queryPairs, simpleValue, splitInput } from "../src/request.ts";
 
-const query = (value: object | undefined): string => {
-  const url = new URL("https://h/p");
-  appendQuery(url, value);
-  return url.search;
-};
+const search = {
+  id: "search.list", key: "GET /v1/search", method: "get", path: "/v1/search/{scope}", retry: "safe", response: { kind: "json" },
+  fields: [
+    { wire: "scope", in: "path" },
+    { wire: "tags", in: "query" },
+    { wire: "ids", in: "query", explode: false },
+    { wire: "filter", in: "query", style: "deepObject" },
+    { wire: "X-Trace", in: "header" },
+    { wire: "session", in: "cookie" },
+  ],
+} as const satisfies OperationDescriptor;
 
-test("query: undefined and null are omitted, 0 and false are sent", () => {
-  assert.equal(query({ a: undefined, b: null, c: 0, d: false, e: "" }), "?c=0&d=false&e=");
+test("path: each value is one encoded segment; empty, dot and dot-dot (plain or encoded) are refused", () => {
+  assert.equal(fillPath("/v1/files/{name}/content", { name: "a/b c?d#é" }), "/v1/files/a%2Fb%20c%3Fd%23%C3%A9/content");
+  assert.equal(pathSegment("../admin", "id"), "..%2Fadmin");
+  for (const value of ["", ".", "..", "%2e%2e", "%2E.", "%2e", undefined, null]) assert.throws(() => pathSegment(value, "id"), ValidationError, String(value));
 });
 
-test("query: an array is one key per item (form, explode) and skips missing items", () => {
-  assert.equal(query({ tag: ["a", "b", null, undefined, 3] }), "?tag=a&tag=b&tag=3");
+test("query: styles, explode, 0 and false sent, undefined and null not, empty array nothing", () => {
+  assert.deepEqual(queryPairs("t", ["a", "b"]), [["t", "a"], ["t", "b"]]);
+  assert.deepEqual(queryPairs("t", ["a", "b"], "form", false), [["t", "a,b"]]);
+  assert.deepEqual(queryPairs("t", ["a", "b"], "spaceDelimited", false), [["t", "a b"]]);
+  assert.deepEqual(queryPairs("t", ["a", "b"], "pipeDelimited", false), [["t", "a|b"]]);
+  assert.deepEqual(queryPairs("f", { s: "o", n: 1 }, "deepObject"), [["f[s]", "o"], ["f[n]", "1"]]);
+  assert.deepEqual(queryPairs("f", { s: "o" }, "form", true), [["s", "o"]]);
+  assert.deepEqual(queryPairs("f", { s: "o", t: "c" }, "form", false), [["f", "s,o,t,c"]]);
+  assert.deepEqual([...queryPairs("n", 0), ...queryPairs("b", false), ...queryPairs("u", undefined), ...queryPairs("x", null), ...queryPairs("e", [])], [["n", "0"], ["b", "false"]]);
+  assert.deepEqual(queryPairs("x", null, "form", true, true), [["x", ""]]);
+  assert.equal(simpleValue(["a", "b"]), "a,b");
 });
 
-test("query: values are percent-encoded and a repeated scalar replaces", () => {
-  const url = new URL("https://h/p?x=1");
-  appendQuery(url, { x: "2", q: "a b&c=d" });
-  assert.equal(url.search, "?x=2&q=a+b%26c%3Dd");
-  assert.equal(query(undefined), "");
+test("split: params go to their fields; a param no field names goes to the body, or to the query without a body", () => {
+  const split = splitInput(search, ["s 1"], { tags: ["a"], ids: [1, 2], filter: { s: "o" }, "X-Trace": "t", session: "c", extra: "q" }, undefined);
+  assert.deepEqual(split.pathValues, { scope: "s 1" });
+  assert.deepEqual(split.query, [["tags", "a"], ["ids", "1,2"], ["filter[s]", "o"], ["extra", "q"]]);
+  assert.deepEqual(split.headers, { "x-trace": "t" });
+  assert.deepEqual(split.cookies, [["session", "c"]]);
+  const create = { ...search, method: "post", body: { encoding: "json", contentType: "application/json" } } as const satisfies OperationDescriptor;
+  const withBody = splitInput(create, ["s"], { tags: ["a"], name: "n", count: 0 }, { pinned: false });
+  assert.deepEqual(withBody.body, { name: "n", count: 0, pinned: false });
 });
 
-test("query merge: client default, then operation, then request; later wins", () => {
-  assert.deepEqual(mergeQuery({ a: 1, b: 1 }, { b: 2, c: 2 }, { c: 3 }), { a: 1, b: 2, c: 3 });
-  const operation = { b: 2 };
-  assert.equal(mergeQuery(undefined, operation, undefined), operation);
+test("body: each encoding, and a value the encoding cannot carry is refused", async () => {
+  const op = (encoding: "json" | "form" | "text" | "bytes", contentType: string): OperationDescriptor => ({ ...search, method: "post", body: { encoding, contentType } });
+  assert.deepEqual(encodeBody(op("json", "application/json"), { a: null }, () => "b"), { body: '{"a":null}', contentType: "application/json", replayable: true });
+  assert.equal(encodeBody(op("form", "application/x-www-form-urlencoded"), { a: "x y", n: { c: 1 }, t: ["p", "q"] }, () => "b")?.body, "a=x+y&n%5Bc%5D=1&t=p&t=q");
+  assert.equal(encodeBody(op("text", "text/plain"), "hi", () => "b")?.body, "hi");
+  const stream = encodeBody(op("bytes", "application/octet-stream"), new ReadableStream<Uint8Array>(), () => "b");
+  assert.equal(stream?.replayable, false);
+  assert.throws(() => encodeBody(op("form", "application/x-www-form-urlencoded"), "nope", () => "b"), ValidationError);
+  assert.throws(() => encodeBody(op("bytes", "application/octet-stream"), { a: 1 }, () => "b"), ValidationError);
+  assert.equal(encodeBody(op("json", "application/json"), undefined, () => "b"), undefined);
 });
 
-test("path: each value fills one segment; empty values and dot segments are refused", () => {
-  assert.equal(urlPath`/v1/orders/${"a/b?c"}/items`, "/v1/orders/a%2Fb%3Fc/items");
-  assert.throws(() => urlPath`/v1/orders/${""}`, TypeError);
-  for (const path of ["/v1/orders/..", "/v1/./x", "/v1/%2E%2e/x", "/v1/%2e"]) assert.throws(() => refuseDotSegments(path), TypeError, path);
-  refuseDotSegments("/v1/orders/..a?next=..");
-});
-
-test("join: one slash between base and path", () => {
-  assert.equal(joinUrl("http://h/api/", "/v1").toString(), "http://h/api/v1");
-  assert.equal(joinUrl("http://h/api", "v1").toString(), "http://h/api/v1");
-});
-
-test("prepare: headers are lower case, caller undefined drops a default, multipart drops content-type", () => {
-  const prepared = prepareRequest({ baseUrl: "http://h", headers: { "X-Default": "1", "X-Gone": "2" } }, {
-    method: "POST", path: "/v1/things", body: { a: 1 }, query: { q: 1 }, extraHeaders: { "Content-Type": "application/merge-patch+json" },
-    extraCookies: { session: "s 1" }, opts: { headers: { "x-gone": undefined } }, bodyEncoding: "",
-  });
-  assert.equal(prepared.url.toString(), "http://h/v1/things?q=1");
-  assert.equal(prepared.headers["content-type"], "application/merge-patch+json");
-  assert.equal(prepared.headers["x-default"], "1");
-  assert.equal(prepared.headers["x-gone"], undefined);
-  assert.equal(prepared.headers.cookie, "session=s%201");
-  assert.deepEqual([...prepared.dropped], ["x-gone"]);
-  const multipart = prepareRequest({ baseUrl: "http://h" }, { method: "POST", path: "/up", body: { name: "n" }, bodyEncoding: "multipart" });
-  assert.equal(multipart.headers["content-type"], undefined);
-  assert.ok(multipart.formBody instanceof FormData);
-  const form = prepareRequest({ baseUrl: "http://h" }, { method: "POST", path: "/f", body: { a: { b: [1, 2] } }, bodyEncoding: "form" });
-  assert.equal(form.formBody, "a%5Bb%5D=1&a%5Bb%5D=2");
-  const get = prepareRequest({ baseUrl: "http://h" }, { method: "GET", path: "/g", body: { ignored: true }, bodyEncoding: "" });
-  assert.equal(get.payload, undefined);
+test("accept: the declared vendor type, else by response kind, event-stream when streaming", () => {
+  assert.equal(acceptOf(search, false), "application/json");
+  assert.equal(acceptOf({ ...search, accept: "application/vnd.x+json" }, false), "application/vnd.x+json");
+  assert.equal(acceptOf({ ...search, response: { kind: "bytes" } }, false), "application/octet-stream");
+  assert.equal(acceptOf(search, true), "text/event-stream");
 });

@@ -1,35 +1,29 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Upload } from "../src/multipart.ts";
-import { SENSITIVE_HEADER_NAMES, bodyCredentialLike, credentialLike, redactBody, redactHeaders, redactUrl } from "../src/redact.ts";
+import { CONSTANTS } from "../src/constants.ts";
+import { REDACTED, redactBody, redactHeaders, redactText, redactUrl, rulesOf } from "../src/redact.ts";
 
-test("headers: the always-sensitive set and credential-like names are redacted, others kept", () => {
-  const out = redactHeaders({ Authorization: "Bearer sk", cookie: "a=b", "x-api-key": "k", "x-session-token": "t", accept: "application/json" });
-  assert.deepEqual(out, { Authorization: "[REDACTED]", cookie: "[REDACTED]", "x-api-key": "[REDACTED]", "x-session-token": "[REDACTED]", accept: "application/json" });
+const kit = { ...CONSTANTS, authSchemes: [...CONSTANTS.authSchemes, { id: "key", placement: { header: "X-Kit-Key" }, env: "K" }] };
+
+test("headers: the contract list and the kit's own credential headers, any case", () => {
+  assert.ok(rulesOf(kit).headers.has("x-kit-key"));
+  const out = redactHeaders(new Headers({ Authorization: "Bearer s", "X-Kit-Key": "k", accept: "application/json" }), kit);
+  assert.deepEqual(out, { accept: "application/json", authorization: REDACTED, "x-kit-key": REDACTED });
 });
 
-test("the header set comes from the kit's auth schemes plus the fixed four", () => {
-  assert.deepEqual([...SENSITIVE_HEADER_NAMES], ["authorization", "cookie", "proxy-authorization", "set-cookie"]);
+test("url: query names by the contract pattern; similar names kept", () => {
+  const out = new URL(redactUrl("https://h/p?api_key=a&access-token=b&keyword=c&monkey=d", CONSTANTS));
+  assert.equal(out.searchParams.get("api_key"), REDACTED);
+  assert.equal(out.searchParams.get("access-token"), REDACTED);
+  assert.equal(out.searchParams.get("keyword"), "c");
+  assert.equal(out.searchParams.get("monkey"), "d");
 });
 
-test("credential-like names", () => {
-  for (const name of ["password", "private_key", "client-secret", "api_key", "accessToken", "credentials", "webhook_signature"]) assert.equal(credentialLike(name), true, name);
-  for (const name of ["name", "email", "monkey_business"]) assert.equal(credentialLike(name), false, name);
-  assert.equal(bodyCredentialLike("PASSWORD"), true);
-});
-
-test("url: credential query values and credential-named path segments are redacted", () => {
-  const url = new URL("https://api.example.com/v1/keys/sk_live_1/items?api_key=abc&limit=10&token=t");
-  assert.equal(redactUrl(url, "/v1/keys/{secret_key}/items"), "https://api.example.com/v1/keys/[REDACTED]/items?api_key=%5BREDACTED%5D&limit=10&token=%5BREDACTED%5D");
-  assert.equal(redactUrl(new URL("https://h/v1/orders/o_1"), "/v1/orders/{id}"), "https://h/v1/orders/o_1");
-});
-
-test("body: credential keys, binary values, upload data and cycles", () => {
-  const cyclic: Record<string, unknown> = { name: "a" };
+test("body and text: sensitive keys at any depth, binary, cycles and every sent secret", () => {
+  const cyclic: Record<string, unknown> = { user: "ada" };
   cyclic.self = cyclic;
-  assert.deepEqual(redactBody({ password: "p", nested: { client_secret: "s", ok: 1 }, list: [{ token: "t" }] }), { password: "[REDACTED]", nested: { client_secret: "[REDACTED]", ok: 1 }, list: [{ token: "[REDACTED]" }] });
-  assert.equal(redactBody(new Uint8Array([1, 2])), "[BINARY]");
-  assert.deepEqual(redactBody({ file: new Upload("bytes", "a.txt", "text/plain") }), { file: { data: "[BINARY]", filename: "a.txt", contentType: "text/plain" } });
-  assert.deepEqual(redactBody(cyclic), { name: "a", self: "[CIRCULAR]" });
-  assert.equal(redactBody("plain"), "plain");
+  assert.deepEqual(redactBody({ password: "p", nested: { refresh_token: "r", note: "key sk_123456 here" }, bytes: new Uint8Array([1]) }, CONSTANTS, ["sk_123456"]), { password: REDACTED, nested: { refresh_token: REDACTED, note: `key ${REDACTED} here` }, bytes: "[BINARY]" });
+  assert.deepEqual(redactBody(cyclic, CONSTANTS), { user: "ada", self: "[CIRCULAR]" });
+  assert.equal(redactText("the key sk_live_1 failed", ["sk_live_1"]), `the key ${REDACTED} failed`);
+  assert.equal(redactText("abc", ["ab"]), "abc");
 });
