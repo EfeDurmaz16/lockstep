@@ -45,11 +45,26 @@ import { posix } from "node:path";
 import { createRequire } from "node:module";
 import type * as TS from "typescript";
 // The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
-// scanner over all of it first, about 70 ms of every read worker's start.
-const ts: typeof TS = createRequire(import.meta.url)("typescript");
+// scanner over all of it first, about 70 ms of every read worker's start. It is required on first use, so a read
+// of a source with no TypeScript or JavaScript (and every worker start) does not load it at all (about 25 ms).
+const requireCompiler = createRequire(import.meta.url);
+let compiler: typeof TS | undefined;
+
+/** The TypeScript compiler, loaded the first time a reader needs it. */
+export function typescript(): typeof TS {
+  return (compiler ??= requireCompiler("typescript") as typeof TS);
+}
+
+/** True once typescript() has loaded the compiler in this module instance. */
+export function typescriptLoaded(): boolean {
+  return compiler !== undefined;
+}
+
+/** Set by lowerTypeScript, the one entry of this frontend, before any helper below reads it. */
+let ts: typeof TS;
 import type { LanguageId } from "../../lang.js";
 import type { Arg, CallGuard, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import type { SourceFile } from "../files.js";
+import { sourceText, type SourceFile } from "../files.js";
 import type { SourceRef } from "../model.js";
 import { clip } from "../text.js";
 
@@ -1462,6 +1477,46 @@ function resolveExport(states: ReadonlyMap<string, FileState>, file: string, nam
   return undefined;
 }
 
+/**
+ * resolveExport for every name of one entry, in the time of one walk. resolveExport walks the `export *` files
+ * depth first from the entry for each name; until it meets a file that exports the name, that walk is the same
+ * for every name. So the walk is made once (in resolveExport's order, with its visit cap), and a name whose first
+ * file answers it at once (a declaration, or a `* as` module) takes that answer. Any other name (a re-export to
+ * follow, "default") is walked by resolveExport itself, so every answer is the one it gives.
+ */
+function exportResolver(states: ReadonlyMap<string, FileState>, entry: string): (name: string) => string | undefined {
+  const first = new Map<string, FileState>();
+  const stack = [entry];
+  const seen = new Set<string>();
+  while (stack.length > 0) {
+    const file = stack.pop()!;
+    if (seen.has(file) || seen.size > 4000) continue;
+    seen.add(file);
+    const state = states.get(file);
+    if (!state) continue;
+    for (const name of state.exportsLocal.keys()) if (!first.has(name)) first.set(name, state);
+    for (const name of state.exportsFrom.keys()) if (!first.has(name)) first.set(name, state);
+    for (const star of state.stars) stack.push(star);
+  }
+  return (name) => {
+    if (name === "default") return resolveExport(states, entry, name);
+    const state = first.get(name);
+    // No file on the walk exports the name: resolveExport would walk all of it and find nothing.
+    if (!state) return undefined;
+    const local = state.exportsLocal.get(name);
+    if (local !== undefined) {
+      const declared = state.decls.get(local);
+      if (declared) return declared;
+      const imported = state.importsByLocal.get(local);
+      if (imported && states.has(imported.from) && imported.imported === "*") return `${imported.from}#*`;
+      return resolveExport(states, entry, name);
+    }
+    const via = state.exportsFrom.get(name)!;
+    if (states.has(via.from) && via.imported === "*") return `${via.from}#*`;
+    return resolveExport(states, entry, name);
+  };
+}
+
 function entryExports(states: ReadonlyMap<string, FileState>, entry: string | undefined): EntryExports {
   const out: EntryExports = { names: {}, reexports: [], lazy: {} };
   if (!entry || !states.has(entry)) return out;
@@ -1481,8 +1536,9 @@ function entryExports(states: ReadonlyMap<string, FileState>, entry: string | un
       out.reexports.push(star);
     }
   }
+  const resolveName = exportResolver(states, entry);
   for (const name of [...names].sort()) {
-    const id = resolveExport(states, entry, name);
+    const id = resolveName(name);
     if (id) out.names[name] = id;
   }
   return out;
@@ -1542,6 +1598,7 @@ function readManifest(root: string | undefined): Record<string, unknown> | undef
 
 /** Lowers every TypeScript and JavaScript file of `files` (others are ignored) into one ProgramFacts. */
 export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "js" = "ts"): ProgramFacts {
+  ts = typescript();
   const wanted = files.filter((file) => isTsFile(file.rel));
   const root = wanted[0] ? rootOf(wanted[0]) : undefined;
   const manifest = readManifest(root);
@@ -1561,7 +1618,7 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
   for (const file of wanted) {
     let text: string;
     try {
-      text = readFileSync(file.path, "utf8");
+      text = sourceText(file);
     } catch (error) {
       p.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${(error as Error).message}` });
       continue;
