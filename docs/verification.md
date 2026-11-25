@@ -15,7 +15,7 @@ HTTP is the oracle. Compile success is not conformance.
 ## What `check` does
 
 1. It reads the spec into a contract: the raw document for every schema decision, the model only to find operations, parameters and security. A GraphQL document exits 2 (REST judgments only). So does a spec with no operation, or with more omitted operations than `--max-omitted` allows (default 10%).
-2. It picks the subjects. When the working directory (or `--kit <dir>`) holds `surface-manifest.v2.json`, that kit is checked as it is. Otherwise a kit is generated into scratch and removed afterwards. The subjects are `ts`, `python`, `python-async`, `go`, `cli` and `mcp`; `--subject` picks fewer. A control sender always runs first: it sends the request the spec describes, with no SDK in between.
+2. It picks the subjects. When `--kit <dir>`, the working directory, or the project's `generate.out` holds `surface-manifest.v2.json` (looked for in that order), that kit is checked as it is: what the project ships is what is judged. Otherwise, or with `--gen`, a kit is generated into scratch and removed afterwards. A kit that was generated from another revision of the spec is asked for each operation through the method that carries the same operationId, so a route the kit still calls by its old path fails the run instead of reading as "no binding". The subjects are `ts`, `python`, `python-async`, `go`, `cli` and `mcp`; `--subject` picks fewer. A control sender always runs first: it sends the request the spec describes, with no SDK in between.
 3. Static checks come first: the TypeScript surfaces are typechecked under strict, and the return types of the SDK are read against the response schemas.
 4. Every subject gets its own recording proxy on loopback. Each call is recorded there, on a real socket.
 5. Cases: one or more calls per operation, with inputs the contract accepts (checked before they are sent). On the stand-in each case has a scripted answer. The control sends each case first.
@@ -135,10 +135,9 @@ A lie is caught when the judged call has a finding that fails the run on that op
 
 How the three places are planted. A lie in the answer is real: the subject makes the call again and receives the changed answer, and so does the control, which is how the engine knows the answer and not the subject is at fault. A lie in the returned value changes what the subject's host process handed back before the judge reads it. A lie in the request rewrites the request the subject really sent, after it was recorded; the answer the subject got is the one to its original request.
 
-What the number means. It measures the judges and the wiring from each subject to them. It does not show that a subject is correct: a kit that is wrong in a way none of the planted lies resembles still passes. Two kinds of lie are missed today, and the report names them every time:
+What the number means. It measures the judges and the wiring from each subject to them. It does not show that a subject is correct: a kit that is wrong in a way none of the planted lies resembles still passes. Every lie that is missed is named in the report, every time. On the Harbor example no planted lie is missed.
 
-- A request that goes to another id than the caller gave (`request-wrong-id`). The request judge checks that a path value fits its schema; it does not compare it with the input.
-- Any lie in the returned value of the MCP subject. What an MCP tool returns is not known to mirror the answer field by field, so a difference there is held at medium confidence and does not fail a run.
+Two things decide what can be caught in a returned value. A subject whose return value is known to hold the body it received (every surface of a Lockstep kit, the MCP server included) is compared field by field. A client whose mapping is not known (a published SDK with no declared mapping) is only checked for an empty result and for fewer rows than the pages held; a changed field there is held at medium confidence and does not fail a run.
 
 `--self-test` never touches a live target: it runs on its own stand-in whatever the target of the run is.
 
