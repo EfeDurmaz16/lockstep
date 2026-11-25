@@ -20,6 +20,8 @@ import { DEFAULT_PYTHON_FLOOR } from "../../src/python-floor.js";
 import { contentDigest } from "../../src/source/document.js";
 import type { NamingOverlay } from "../../src/client/names/overlay.js";
 import { generateKit, kitFiles } from "../../src/kit/generate.js";
+import { loadRuntimePacks } from "../../src/emit/vendor.js";
+import { packageRoot } from "../../src/package-root.js";
 
 export type { GenerateOptions, GenerateResult } from "../../src/legacy-emit/plan.js";
 
@@ -57,6 +59,7 @@ export function compatInputsOf(api: ApiIR, options: GenerateOptions = {}, graph 
       ...(errors && Object.keys(errors).length ? { errorNames: { ...errors } } : {}),
     },
     generator: generatorIdentity(options.lockstepAction),
+    runtimes: loadRuntimePacks(packageRoot()),
   };
 }
 

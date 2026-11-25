@@ -7,7 +7,8 @@
  * It reads, once each: the project file (resolveProject, never written), the
  * spec text, the kit's lock (a format 1 lock is migrated here, its notes kept
  * for the caller to print before anything is written), the release state
- * (src/kit/release.ts), and the Lockstep action pin in the kit's CI workflow.
+ * (src/kit/release.ts), the Lockstep action pin in the kit's CI workflow, and
+ * the runtime contract and runtime source under the package root (runtime/**).
  * It writes nothing and reads no environment variable.
  */
 import { existsSync, lstatSync, readFileSync } from "node:fs";
@@ -27,6 +28,8 @@ import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
 import { contentDigest, specInfoVersion, type Digest } from "../source/document.js";
 import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
 import { CHANGELOG_FILE, RELEASE_FILE, releaseOfTexts, type ReleaseState } from "./release.js";
+import { loadRuntimePacks, type RuntimePacks } from "../emit/vendor.js";
+import { packageRoot } from "../package-root.js";
 
 export interface Invocation {
   cwd: string;
@@ -82,6 +85,8 @@ export interface GenerationInputs {
     readonly errorNames?: Readonly<Record<string, string>>;
   };
   readonly generator: GeneratorIdentity;
+  /** The runtime contract and the three runtime packs (runtime/**), read once here so generateKit stays pure (design-pr6 A5). */
+  readonly runtimes: RuntimePacks;
 }
 
 export const PROJECT_FILE = "lockstep.yaml";
@@ -276,5 +281,6 @@ export function inputsOf(sources: KitSources, invocation: Invocation): Generatio
       ...(errorNames && Object.keys(errorNames).length ? { errorNames: { ...errorNames } } : {}),
     },
     generator: generatorIdentity(lockstepAction),
+    runtimes: loadRuntimePacks(packageRoot()),
   };
 }
