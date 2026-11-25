@@ -1,0 +1,5 @@
+{
+  "name": "@acme/sdk",
+  "version": "4.1.0",
+  "main": "dist/index.js"
+}

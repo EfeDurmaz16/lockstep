@@ -3,7 +3,6 @@
 // src/commands; dispatch() keeps the order the old if-chain had: help, the table, the spec shortcut,
 // then "unknown command" with exit 2.
 import { dispatch } from "./commands/registry.js";
-import { loadEnv } from "./env.js";
 import { CannotJudgeError, EXIT } from "./exit-policy.js";
 
 async function main(): Promise<void> {
@@ -14,10 +13,25 @@ async function main(): Promise<void> {
     if (error.code !== "EPIPE") throw error;
     process.exit(typeof process.exitCode === "number" ? process.exitCode : EXIT.cannotJudge);
   });
-  loadEnv();
+  const argv = process.argv.slice(2);
+  // --version answers before the runtime loads (architecture/AR-06 counts what it loads).
+  if (argv[0] === "--version" || argv[0] === "-V") {
+    process.exitCode = await dispatch(argv);
+    return;
+  }
+  // The runtime reads the environment once, through an allowlist; .env is read only with --env-file.
+  const { bootstrapRuntime } = await import("./runtime/bootstrap.js");
+  const boot = await bootstrapRuntime(argv);
+  if (boot.exit !== undefined) {
+    process.exitCode = boot.exit;
+    return;
+  }
+  // Legacy code still reads process.env and the global fetch: both are cut down to the runtime's rules.
+  const { installLegacyGuards } = await import("./runtime/legacy.js");
+  installLegacyGuards(boot.runtime, { allowPrivateHosts: boot.flags.allowPrivateHosts });
   // Set the status and return: process.exit() would drop the tail of a verdict
   // larger than the 64 KiB pipe buffer.
-  process.exitCode = await dispatch(process.argv.slice(2));
+  process.exitCode = await dispatch(boot.argv, { runtime: boot.runtime });
 }
 
 // Exit 2 is "cannot judge": a thrown error is never a finding. See docs/cli.md.

@@ -1,27 +1,25 @@
+// The bench's .env loader. The lockstep CLI no longer calls it: it reads an env file only with
+// --env-file, through src/runtime (see docs/security.md). bench/cli.ts still loads .env and
+// .env.local for the lab instruments, so this stays until that stick file stops importing it.
+// KEY=value lines go through the runtime's one parser (parseEnvFile), so names that can load code
+// (NODE_OPTIONS, PYTHONPATH and the rest of ENV_NEVER) are dropped here too.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { parseEnvFile } from "./runtime/env.js";
 
 const BARE_TOKEN = /^(polar_oat_|polar_pat_|oat_|pat_|sk_|rk_|re_)/;
 
+/** parseEnvFile, plus the bench's bare-line promotion: a line that is only a Polar or vendor token becomes LOCKSTEP_TOKEN and POLAR_ACCESS_TOKEN. */
 export function parseEnvText(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    if (!line.includes("=")) {
-      if (BARE_TOKEN.test(line)) {
-        if (!out.LOCKSTEP_TOKEN) out.LOCKSTEP_TOKEN = line;
-        if (!out.POLAR_ACCESS_TOKEN) out.POLAR_ACCESS_TOKEN = line;
-      }
-      continue;
-    }
-    const eq = line.indexOf("=");
-    const key = line.slice(0, eq).trim().replace(/^export\s+/, "");
-    let value = line.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      value = value.slice(1, -1);
-    }
-    if (key) out[key] = value;
+  const { values, refused } = parseEnvFile(text);
+  const out: Record<string, string> = { ...values };
+  const lines = text.split(/\r?\n/);
+  for (const item of refused) {
+    if (item.why !== "malformed") continue;
+    const line = (lines[Number(item.name.replace(/^line /, "")) - 1] ?? "").trim();
+    if (line.includes("=") || !BARE_TOKEN.test(line)) continue;
+    out.LOCKSTEP_TOKEN ??= line;
+    out.POLAR_ACCESS_TOKEN ??= line;
   }
   return out;
 }
@@ -46,8 +44,4 @@ export function loadEnv(cwd = process.cwd()): Record<string, string> {
     process.env.POLAR_ACCESS_TOKEN = process.env.LOCKSTEP_TOKEN;
   }
   return loaded;
-}
-
-export function polarToken(): string | undefined {
-  return process.env.LOCKSTEP_TOKEN || process.env.POLAR_ACCESS_TOKEN;
 }

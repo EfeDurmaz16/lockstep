@@ -1,0 +1,7 @@
+{
+  "name": "acme-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ]
+}

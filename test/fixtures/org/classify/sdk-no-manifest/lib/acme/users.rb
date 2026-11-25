@@ -1,0 +1,2 @@
+class Acme::Users
+end

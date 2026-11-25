@@ -1,0 +1,8 @@
+plugins { id 'java-library' }
+
+group = GROUP
+version = VERSION_NAME
+
+dependencies {
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+}

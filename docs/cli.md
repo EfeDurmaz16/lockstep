@@ -38,12 +38,29 @@ pnpm lockstep help --all
 | `trust` | Integrator folder: response and auth-class drift vs live GET, plus published-SDK lag and explicit coverage |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
 | `docs-check` | Docs examples (curl, HTTP, TS, JS, Python, CLI, JSON samples) vs the spec, SDK sources and CLI source. See `docs/docs-check.md` |
-| `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
+| `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL. A docs page is refused with the no-spec commands named |
+| `org <name\|domain\|npm:pkg\|docs url>` | Facts about a company's SDKs, CLIs and MCP servers from public data, two links per fact. `--out <dir>` writes `facts.json`, `facts.html`, `inventory.json`; `--json` prints the report; `--probe` sends at most 25 GET requests without credentials. See [org.md](org.md) |
 | `init` | Write `lockstep.yaml` |
 
 `lockstep help --all` adds the infra and demo commands CI and scripts call. Lab instruments are not lockstep commands; in a checkout they run as `pnpm bench lab <name>` after `pnpm build:bench`.
 
 JSON: `diff --json`.
+
+## Environment, tokens and network
+
+These flags work on every command. They are read once, at the start, before the command runs.
+
+| Flag | What it does |
+| --- | --- |
+| `--env-file <path>` | Read `KEY=value` lines from this file. `.env` and `.env.local` are never read on their own. A line without `=` is an error, and a name that can make a child process load code (`NODE_OPTIONS`, `PYTHONPATH`, `LD_PRELOAD`, `GIT_SSH_COMMAND` and the rest of the never list) is refused even from the file |
+| `--pass-env <NAME>` | Let one more variable through the allowlist. Repeat it for more. A name on the never list is refused |
+| `--explain-env` | Print the names that are allowed and the names that were dropped, never a value, and exit 0 |
+| `--token-env <NAME>` | Send the token held in this variable. `--token <value>` exits 2: a value on the command line is visible to every process on the machine |
+| `--token-stdin` | Read the token from stdin |
+| `--allow-private-hosts` | Fetch URLs on private addresses (10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7). Link-local and metadata addresses are never fetched. Loopback needs no flag |
+| `--cache-dir <path>` | Where `routes` and `fleet` keep clones and archives. Default `$XDG_CACHE_HOME/lockstep`, else `~/.cache/lockstep` |
+
+Lockstep and every process it starts see only allowlisted variables: `PATH`, `HOME`, locale, temp, proxy and CA settings, the Go, uv and Python paths, the GitHub Actions names, every `LOCKSTEP_*` name, and the token variable `lockstep.yaml` names in `api.tokenEnv`. `--explain-env` lists what was dropped. A token written into `lockstep.yaml`, an audit config or a scenario file exits 2 with the file and line; name an environment variable instead. A token sent over plain http to a host that is not loopback exits 2 before any request. See [security.md](security.md).
 
 ## Exit codes
 

@@ -1,0 +1,5 @@
+{
+  "name": "@acme/cli",
+  "version": "2.6.1",
+  "bin": { "acme": "dist/bin/index.js" }
+}

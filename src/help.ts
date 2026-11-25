@@ -1,3 +1,4 @@
+import { ORG_FLAGS } from "./commands/org.js";
 import { DOCS_CHECK_HELP } from "./docs-check/help-text.js";
 
 const PRODUCT = `lockstep <command>
@@ -31,6 +32,7 @@ Provider loop
 No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
   fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+  org <name|domain|npm:pkg|docs-url> [--out dir]   facts about a company's SDKs, CLIs and MCP servers
   recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
   import har|postman <file> [--out openapi.json]   OpenAPI 3.1 from traffic or a collection
   record --target <api-url> [--out traffic.har] [-- test command]   record your tests to HAR
@@ -46,6 +48,15 @@ Also
 
 Exit codes
   0 ok, 1 finding, 2 cannot judge (usage, unreadable input, stub, nothing to compare)
+
+Environment and network (any command)
+  --env-file <path>       read KEY=value lines from this file; .env is never read on its own
+  --pass-env <NAME>       let one more variable through the allowlist (repeatable)
+  --explain-env           print the allowed and dropped variable names, never values
+  --token-env <NAME>      send the token held in this variable (--token <value> is refused)
+  --token-stdin           read the token from stdin
+  --allow-private-hosts   fetch URLs on private addresses (link-local and metadata never)
+  --cache-dir <path>      where clones and archives are kept (default ~/.cache/lockstep)
 
 Help
   lockstep help [command]
@@ -72,6 +83,29 @@ Infra (CI and scripts call these)
 
 Lab instruments moved to the private bench package: pnpm build:bench, then pnpm bench lab help.
 `;
+
+/** The org page: the flag lines come from ORG_FLAGS, the list the command itself parses. */
+function orgHelp(): string {
+  const width = Math.max(...ORG_FLAGS.map((flag) => `${flag.name}${flag.kind === "value" ? " <value>" : ""}`.length));
+  const flags = ORG_FLAGS.map((flag) => `  ${`${flag.name}${flag.kind === "value" ? " <value>" : ""}`.padEnd(width)}  ${flag.summary ?? ""}`.trimEnd());
+  return `lockstep org <name | domain | npm:pkg | pypi:pkg | maven:group:artifact | https://docs-url> [flags]
+
+Facts about what a company ships for developers: its SDKs, CLIs and MCP
+servers, found on GitHub and the package registries. Each fact names what two
+files or two answers state, with two links to check it; no judgment, no score.
+No repository is cloned in full by default (a file tree the REST API does not
+give whole is listed through a blobless partial clone), and nothing is sent to
+the company's API unless --probe is given. Without a GitHub token GitHub allows
+about 60 REST calls an hour; one org takes about 15 to 45.
+
+Flags:
+${flags.join("\n")}
+
+Exit 0 when the report is complete, 2 when it is partial (rate limit, budget,
+a repository a network error kept out), on an offline miss, or when the input
+or a flag is wrong. Never 1. See docs/org.md.
+`;
+}
 
 const COMMANDS: Record<string, string> = {
   names: `lockstep names [spec] [--out dir] [--fresh] [--why] [--json|--md] [--strict]
@@ -165,7 +199,7 @@ accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
   check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
-lockstep check [spec] --against <url> [--limit N] [--token T] [--header 'K: V']
+lockstep check [spec] --against <url> [--limit N] [--token-env NAME|--token-stdin] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
 lockstep check --ir ir.json --base-url <url> --gen <dir>
 
@@ -230,14 +264,14 @@ Host a reference API from the model. The banner prints the token and how
 to send it (header, query, or cookie, per the spec's auth).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token] [--json] [--fail-on-predicted]
+  diff: `lockstep diff [old-openapi] [new-openapi] [--scenarios file] [--observe] [--base-url url] [--header k:v] [--token-env NAME|--token-stdin] [--json] [--fail-on-predicted]
 
 Predicted impact by default. Exit 0 unless --fail-on-predicted.
 --observe probes the after-spec reference server. Exit 1 if a probe fails.
 --observe --base-url GETs live hosts. It does not POST.
 Live observe exits 1 only when a predicted removal is gone on the wire.
 Spec-ahead (still present) is not a live break.
-It does not send LOCKSTEP_TOKEN unless --token is set.
+It does not send LOCKSTEP_TOKEN unless --token-env or --token-stdin names a token.
 Uses evolve.before / evolve.after / evolve.scenarios from lockstep.yaml when omitted.
 `,
   regenerate: `lockstep regenerate [old-openapi] [new-openapi]
@@ -365,6 +399,7 @@ registries (read only), and ranked drift findings with file:line evidence.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
+  org: orgHelp(),
   recover: `lockstep recover [--sdk <path|npm:pkg|pypi:pkg|github:org/repo>]... [--har traffic.har]... [--postman collection.json]... [--docs url|dir|file]... [--out dir] [--title text] [--base-url url] [--redact name]... [--force] [--json]
 
 Draft an OpenAPI 3.1 document for an API that has none. SDK call sites give

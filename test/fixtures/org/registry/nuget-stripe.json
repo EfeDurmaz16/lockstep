@@ -1,0 +1,50 @@
+{
+ "name": "api.nuget.org flat container stripe.net, recorded 2026-11-18, 960 versions trimmed to the last 12; nuspec trimmed",
+ "steps": [
+  {
+   "id": "nuspec",
+   "match": {
+    "method": "GET",
+    "path": "/v3-flatcontainer/stripe.net/53.1.0/stripe.net.nuspec"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<package xmlns=\"http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd\">\n  <metadata>\n    <id>Stripe.net</id>\n    <version>53.1.0</version>\n    <projectUrl>https://github.com/stripe/stripe-dotnet</projectUrl>\n    <repository type=\"git\" url=\"https://github.com/stripe/stripe-dotnet\" commit=\"9a531d51c72c9f38aacdf729bf72e368132bac9d\" />\n  </metadata>\n</package>\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "index",
+   "match": {
+    "method": "GET",
+    "path": "/v3-flatcontainer/stripe.net/index.json"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "versions": [
+        "52.5.0-beta.1",
+        "53.0.0",
+        "53.1.0-alpha.1",
+        "53.1.0-alpha.2",
+        "53.1.0-alpha.3",
+        "53.1.0-alpha.4",
+        "53.1.0-beta.1",
+        "53.1.0",
+        "53.2.0-alpha.1",
+        "53.2.0-alpha.2",
+        "53.2.0-alpha.3",
+        "53.2.0-beta.1"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

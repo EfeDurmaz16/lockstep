@@ -2,6 +2,8 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { parse as parseYaml } from "yaml";
 import { rewriteRef } from "./overlay.js";
+import { ADDRESS_CLASS_WORDS, classifyAddress } from "./runtime/address.js";
+import { isLoopbackHost } from "./runtime/credentials.js";
 
 /**
  * Fetches the documents a spec names with `$ref: https://...`, ahead of
@@ -68,43 +70,19 @@ export interface RemoteRefResult {
   failures: RemoteRefFailure[];
 }
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
 /** https anywhere; plain http only to loopback, where a local mock or dev server lives. */
 function allowedUrl(url: URL): string | undefined {
   if (url.username || url.password) return "URL carries credentials";
   if (url.protocol === "https:") return undefined;
-  if (url.protocol === "http:" && LOOPBACK.has(url.hostname)) return undefined;
+  if (url.protocol === "http:" && isLoopbackHost(url.hostname)) return undefined;
   return url.protocol === "http:" ? "plain http is only fetched from loopback" : `scheme ${url.protocol} is not fetched`;
 }
 
-function ipv4Parts(address: string): number[] | undefined {
-  const parts = address.split(".").map(Number);
-  return parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255) ? parts : undefined;
-}
-
-/** Why an address is not a public unicast address, or nothing when it is. */
+/** Why an address is not a public unicast address, or nothing when it is. The classes are the runtime's
+ *  (src/runtime/address.ts), so IPv4-mapped, NAT64 and 6to4 forms are unwrapped before they are judged. */
 export function nonPublicAddress(address: string): string | undefined {
-  const bare = address.replace(/^\[|\]$/g, "").toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(bare)?.[1];
-  const v4 = ipv4Parts(mapped ?? bare);
-  if (v4) {
-    const [a, b] = v4 as [number, number, number, number];
-    if (a === 0) return "unspecified";
-    if (a === 127) return "loopback";
-    if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return "private";
-    if (a === 169 && b === 254) return "link-local";
-    if (a === 100 && b >= 64 && b <= 127) return "shared (CGNAT)";
-    if (a >= 224) return "multicast or reserved";
-    return undefined;
-  }
-  if (isIP(bare) !== 6) return "not an IP address";
-  if (bare === "::" ) return "unspecified";
-  if (bare === "::1") return "loopback";
-  if (/^fe[89ab]/.test(bare)) return "link-local";
-  if (/^f[cd]/.test(bare)) return "private";
-  if (/^ff/.test(bare)) return "multicast";
-  return undefined;
+  const cls = classifyAddress(address);
+  return cls === "public" ? undefined : ADDRESS_CLASS_WORDS[cls];
 }
 
 async function defaultLookup(host: string): Promise<string[]> {
@@ -123,7 +101,7 @@ async function refusedHop(
   const refused = allowedUrl(url);
   if (refused) return refused;
   if (options.allowPrivateHosts) return undefined;
-  if (LOOPBACK.has(url.hostname)) return fromLoopback ? undefined : "redirect to a loopback host";
+  if (isLoopbackHost(url.hostname)) return fromLoopback ? undefined : "redirect to a loopback host";
   const host = url.hostname.replace(/^\[|\]$/g, "");
   let addresses: string[];
   try {
@@ -134,7 +112,7 @@ async function refusedHop(
   if (!addresses.length) return `host ${host} does not resolve`;
   for (const address of addresses) {
     const why = nonPublicAddress(address);
-    if (why) return `host ${host} resolves to a ${why} address (${address}); pass allowPrivateHosts to read it`;
+    if (why) return `host ${host} resolves to ${why} (${address}), not a public host; pass allowPrivateHosts to read it`;
   }
   return undefined;
 }
@@ -229,7 +207,7 @@ export async function fetchRemoteRefs(doc: unknown, options: RemoteRefOptions = 
     }
     try {
       let url = new URL(requested);
-      const fromLoopback = LOOPBACK.has(url.hostname);
+      const fromLoopback = isLoopbackHost(url.hostname);
       let response: Response | undefined;
       let failure: string | undefined;
       for (let hop = 0; ; hop++) {

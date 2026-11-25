@@ -1,0 +1,7 @@
+{
+  "name": "@acme/zenith",
+  "version": "3.8.1",
+  "bin": {
+    "zenith": "dist/cli.js"
+  }
+}

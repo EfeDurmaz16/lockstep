@@ -38,6 +38,7 @@ export const COMMANDS: readonly Command[] = [
   // No spec yet
   { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, load: lazy(() => import("./routes.js")) },
   { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, load: lazy(() => import("./routes.js")) },
+  { name: "org", group: "no-spec", summary: "facts about a company's SDKs, CLIs and MCP servers, two links each", flags: "own", load: lazy(() => import("./org.js")) },
   { name: "recover", group: "no-spec", summary: "draft OpenAPI with provenance", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "import", group: "no-spec", summary: "OpenAPI 3.1 from traffic or a collection", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "record", group: "no-spec", summary: "record your tests to HAR", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
