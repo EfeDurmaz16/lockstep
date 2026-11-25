@@ -65,6 +65,29 @@ describe("CanonicalHasher", () => {
     expect(hash(deep)).toBe(reference(deep));
   });
 
+  it("hashes an object by its own keys whatever its prototype, and a Map or Set as before", () => {
+    // The writer takes a short path for an object literal (prototype Object.prototype) and tells it from a
+    // Map, a Set and any other object by the prototype, so each kind must still hash as the same JSON.
+    const plain = { b: [1, { d: 1, c: "x" }], a: "y", skip: undefined, empty: {} };
+    const bare = Object.assign(Object.create(null) as Record<string, unknown>, plain);
+    class Held {
+      b = plain.b;
+      a = plain.a;
+      skip = undefined;
+      empty = {};
+    }
+    const text = '{"a":"y","b":[1,{"c":"x","d":1}],"empty":{}}';
+    const expected = `sha256:${createHash("sha256").update(text).digest("hex")}`;
+    expect(hash(plain)).toBe(expected);
+    expect(hash(bare)).toBe(expected);
+    expect(hash(new Held())).toBe(expected);
+    expect(hash(new Map(Object.entries(plain)))).toBe(expected);
+    expect(hash(new Set([{ z: 1, a: 2 }]))).toBe(hash([{ a: 2, z: 1 }]));
+    // A value larger than one chunk is fed to the hash in pieces and still hashes as its whole text.
+    const large = { rows: Array.from({ length: 4000 }, (_, index) => ({ wire: `field_${index}`, id: index, tags: ["a", "b"] })) };
+    expect(hash(large)).toBe(reference(large));
+  });
+
   it("orders an object's keys by UTF-16 code unit, integer-like keys included", () => {
     // Object.keys lists integer-like keys first and in numeric order; the canonical text sorts them as strings.
     const value = { b: 1, 10: 2, 9: 3, B: 4, "\u00e9": 5, a: 6, "": 7 };
