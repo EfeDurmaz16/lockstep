@@ -726,7 +726,7 @@ export function createValuePool(contract: Contract): ValuePool {
 /* ------------------------------------------------------------- generateCall */
 
 /** Media kinds a case can carry as a JSON value and `encodeBody` can write. */
-const SENDABLE = new Set(["json", "form", "multipart", "text", "bytes", "jsonl"]);
+export const SENDABLE: ReadonlySet<string> = new Set(["json", "form", "multipart", "text", "bytes", "jsonl"]);
 
 /** The request media type a case uses: the one generated clients send when it can be written, else the first that can. */
 export function chosenMedia(operation: ContractOperation, mediaType?: string): ContractMedia | undefined {

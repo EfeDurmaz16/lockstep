@@ -343,7 +343,8 @@ function evolved(handle: SchemaHandle, base: JsonValue, change: EvolveChange): {
 
 /* -------------------------------------------------------------------- pages */
 
-function readPath(root: unknown, path: ValuePath): unknown {
+/** Not public: shared with the stand-in. The value at a path, or undefined. */
+export function readPath(root: unknown, path: ValuePath): unknown {
   let at: unknown = root;
   for (const token of path) {
     if (Array.isArray(at)) at = at[Number(token)];
@@ -353,8 +354,8 @@ function readPath(root: unknown, path: ValuePath): unknown {
   return at;
 }
 
-/** Sets one place, making objects on the way. `undefined` deletes. Returns the new root. */
-function writePath(root: JsonValue, path: ValuePath, value: JsonValue | undefined): JsonValue {
+/** Not public: shared with the stand-in. Sets one place in `root` itself, making objects on the way. `undefined` deletes. Returns the new root. */
+export function writePath(root: JsonValue, path: ValuePath, value: JsonValue | undefined): JsonValue {
   if (path.length === 0) return value === undefined ? root : value;
   let at: unknown = root;
   for (const token of path.slice(0, -1)) {
@@ -371,7 +372,7 @@ function writePath(root: JsonValue, path: ValuePath, value: JsonValue | undefine
 }
 
 /** The schema node at a value path: properties by name, items by index, the first composition branch that declares the step. */
-function nodeAt(handle: SchemaHandle, path: ValuePath): Node | undefined {
+export function nodeAt(handle: SchemaHandle, path: ValuePath): Node | undefined {
   let node = flatNode(handle, handle.node());
   for (const token of path) {
     const candidates = [node, ...(["oneOf", "anyOf"] as const).flatMap((keyword) => (Array.isArray(node[keyword]) ? (node[keyword] as unknown[]).map((branch) => flatNode(handle, branch)) : []))];
