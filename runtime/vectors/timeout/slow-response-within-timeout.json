@@ -1,0 +1,48 @@
+{
+  "id": "timeout/slow-response-within-timeout",
+  "area": "timeout",
+  "title": "A response slower than usual but inside the timeout succeeds on the first attempt.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "timeoutMs": 3000
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "delayMs": 300
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "py-sdk/R3"
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "id": "idempotency/caller-key-on-undeclared-operation",
+  "area": "idempotency",
+  "title": "On an operation that declares no idempotency header, a caller key is sent as Idempotency-Key and the POST is retried.",
+  "spec": "retry",
+  "opKey": "POST /v1/notes",
+  "call": {
+    "args": {
+      "body": {
+        "text": "a"
+      }
+    },
+    "options": {
+      "idempotencyKey": "ik_caller_2"
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/notes"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^ik_caller_2$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

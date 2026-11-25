@@ -1,0 +1,63 @@
+{
+  "id": "timeout/caller-abort-not-retried",
+  "area": "timeout",
+  "title": "A call the caller aborts fails with kind aborted and is not retried.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {},
+    "abortAfterMs": 200
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "hang",
+          "ms": 3000
+        },
+        "faultOn": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "aborted"
+    },
+    "timing": {
+      "maxMs": 2500
+    }
+  },
+  "covers": [
+    "go-sdk/C1",
+    "go-sdk/R4",
+    "go-sdk/E4"
+  ]
+}

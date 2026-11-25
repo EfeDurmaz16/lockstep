@@ -1,0 +1,89 @@
+{
+  "id": "idempotency/unkeyed-post-sent-once",
+  "area": "idempotency",
+  "title": "A POST with no caller key is sent exactly once on a 503 when minting is off.",
+  "spec": "retry",
+  "opKey": "POST /v1/items",
+  "call": {
+    "args": {
+      "body": {
+        "name": "a"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "POST",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "server",
+      "status": 503
+    },
+    "requests": [
+      {
+        "headers": {
+          "idempotency-key": null
+        }
+      }
+    ]
+  },
+  "expectWhenMinting": {
+    "attempts": 3,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "sameHeaderAcrossAttempts": {
+      "name": "idempotency-key",
+      "pattern": "^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "covers": [
+    "ts-sdk/R3",
+    "py-sdk/R2",
+    "go-sdk/R3",
+    "div/3"
+  ]
+}

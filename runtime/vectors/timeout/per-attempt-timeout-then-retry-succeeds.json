@@ -1,0 +1,68 @@
+{
+  "id": "timeout/per-attempt-timeout-then-retry-succeeds",
+  "area": "timeout",
+  "title": "An attempt that exceeds the client timeout is abandoned and the retry succeeds.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "timeoutMs": 300
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ],
+        "fault": {
+          "kind": "hang",
+          "ms": 3000
+        },
+        "faultOn": [
+          0
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    },
+    "timing": {
+      "maxMs": 2900
+    }
+  },
+  "covers": [
+    "py-sdk/R3",
+    "go-sdk/R4",
+    "ts-sdk/R1"
+  ]
+}

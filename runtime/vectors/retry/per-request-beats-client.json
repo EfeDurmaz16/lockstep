@@ -1,0 +1,63 @@
+{
+  "id": "retry/per-request-beats-client",
+  "area": "retry",
+  "title": "A per-call maxRetries overrides the client's maxRetries.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "client": {
+    "options": {
+      "maxRetries": 0
+    }
+  },
+  "call": {
+    "args": {},
+    "options": {
+      "maxRetries": 1
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "result": {
+      "value": {
+        "id": "t_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "ts-sdk/C1",
+    "go-sdk/C2"
+  ]
+}

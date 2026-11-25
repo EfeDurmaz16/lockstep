@@ -1,0 +1,57 @@
+{
+  "id": "retry/retry-after-seconds-honored",
+  "area": "retry",
+  "title": "A 'Retry-After: 1' response delays the retry by about one second.",
+  "spec": "retry",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "headers": {
+              "retry-after": "1"
+            },
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "timing": {
+      "minMs": 900,
+      "maxMs": 15000
+    }
+  },
+  "covers": [
+    "ts-sdk/R2",
+    "go-sdk/R2",
+    "py-sdk/R1"
+  ]
+}
