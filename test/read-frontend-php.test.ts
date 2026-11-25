@@ -88,6 +88,18 @@ describe("PHP fixtures from public SDKs", () => {
     expect(routes(facts).some((route) => /\/(true|false)$/.test(route))).toBe(false);
   });
 
+  it("intercom-php (Fern): RawClient::encodePathParam($id) is the segment's value, never its is_bool branch's 'true' or 'false'", async () => {
+    // OLD (93b3233a): the evaluator followed encodePathParam's body, so GET /calls/true and /calls/false were read
+    // next to the call (113 phantom shapes on intercom-php), and the dialect pack read GET /calls without the id.
+    const model = await readSnippetModel("php", fixtureFiles(join(FIXTURES, "intercom")));
+    expect(model.generator?.name).toBe("fern");
+    const all = routes(model.requests);
+    expect(all.some((route) => /\/(true|false)(\/|$)/.test(route))).toBe(false);
+    expect(all).toEqual(["GET /calls/{callId}", "GET /calls/{callId}/recording"]);
+    const evaluator = model.requests.filter((fact) => fact.via?.some((step) => step.rule === "php/fern.sendRequest"));
+    expect(routes(evaluator)).toEqual(all);
+  });
+
   it("brevo-php (Fern): RawClient sendRequest(new JsonApiRequest(path: ..., method: HttpMethod::GET)) with the .fernignore marker", async () => {
     const model = await readSnippetModel("php", fixtureFiles(join(FIXTURES, "brevo")));
     expect(model.generator?.name).toBe("fern");

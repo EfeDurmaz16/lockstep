@@ -911,6 +911,9 @@ const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
   // Speakeasy PHP 1.x: Utils::generateUrl($baseUrl, '/x/{id}', Request::class, $request) fills the {name}
   // holes of its second argument (shippo-php-sdk: 70 sends).
   ["generateUrl", { generator: "speakeasy", kind: "template", arg: 1 }],
+  // Fern PHP RawClient::encodePathParam($v) percent-encodes one path segment. Followed as a body, its
+  // is_bool branch (`$v ? 'true' : 'false'`) put /true and /false segments into 113 intercom-php shapes.
+  ["encodePathParam", { generator: "fern", kind: "first" }],
 ]);
 
 /** Methods on a string (or array) value. */
