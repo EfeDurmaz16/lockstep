@@ -50,6 +50,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/engine-harbor.test.ts", // 63; check on Harbor with six subjects, three times, and on the anyOf trap (needs dist, go and uv)
   "test/engine-live.test.ts", // 3; check against a local API with writes allowed (needs dist)
   "test/engine-report.test.ts", // check --report writes one static HTML file (needs dist)
+  "test/engine-review-fixes.test.ts", // a broken SDK fails, the kit's guards are not faults, --subject docs (needs dist, go and uv)
   "test/engine-project-kit.test.ts", // check in a project judges the kit at generate.out; a kit built for another route fails (needs dist)
   "test/engine-readonly.test.ts", // 12; check against the independent Harbor script with six subjects (needs dist, go and uv)
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs
