@@ -61,6 +61,8 @@ export interface ReadSourceOptions {
   reference?: ReferenceModel;
   /** Sibling SDK models a CLI or MCP source delegates to (lockstep read --sibling). */
   siblings?: readonly SdkModel[];
+  /** false: the rows of an answer key are not read (`routes` proves no absence; the model keeps the key's counts). */
+  answerKeys?: boolean;
 }
 
 /** One source read once: the model, the routes view of it, and the rows of the answer key it ships (if any). */
@@ -77,7 +79,7 @@ export interface SourceRead {
 export async function readSource<T = undefined>(source: string, options: ReadSourceOptions = {}, inspect?: (root: string, result: SourceRead) => T | Promise<T>): Promise<SourceRead & { inspected?: T }> {
   const resolved = await resolveSource(source, { ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.runtime ? { runtime: options.runtime } : {}) });
   try {
-    const read = await readSdkIsolated(resolved.root, {
+    const reading = readSdkIsolated(resolved.root, {
       ...(options.label ? { label: options.label } : {}),
       ...(options.languages ? { languages: options.languages } : {}),
       ...(options.kind ? { kind: options.kind } : {}),
@@ -85,12 +87,13 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       ...(options.reference ? { reference: options.reference } : {}),
       ...(options.siblings?.length ? { siblings: options.siblings } : {}),
     });
+    // git runs here, in the caller, never inside the reader, and while the worker reads.
+    const commit = lastCommitDate(resolve(resolved.root));
+    const read = await reading;
     const model = read.model;
     model.source = source;
     const extraction = toRouteExtraction(model);
     extraction.source = source;
-    // git runs here, in the caller, never inside the reader.
-    const commit = lastCommitDate(resolve(resolved.root));
     if (commit) extraction.lastCommit = commit;
     // A source that names its package (npm:x, pypi:x) is more reliable than a manifest inside it.
     if (resolved.package) {
@@ -102,7 +105,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
     }
     // The model keeps an answer key's counts; an absence proof needs its rows.
     // Loaded here, not at the top: the worker reads the source, and the main thread needs these only for a key.
-    const { answerKeysOf, generatorOf } = model.answerKey ? await import("../read/inputs.js") : { answerKeysOf: undefined, generatorOf: undefined };
+    const { answerKeysOf, generatorOf } = model.answerKey && options.answerKeys !== false ? await import("../read/inputs.js") : { answerKeysOf: undefined, generatorOf: undefined };
     const answerKeys = answerKeysOf && generatorOf ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
     const result: SourceRead = { read, extraction, answerKeys };
     if (!inspect) return result;
@@ -114,7 +117,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
 
 /** Resolve one source, scan it, and clean up anything that was fetched. */
 export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike; runtime?: RuntimeContext } = {}): Promise<RouteExtraction> {
-  return (await readSource(source, options)).extraction;
+  return (await readSource(source, { ...options, answerKeys: false })).extraction;
 }
 
 function pad(text: string, width: number): string {
