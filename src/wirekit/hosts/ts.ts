@@ -4,7 +4,8 @@
  * whose name ends in "Client", else the default export) with
  * `{ baseUrl, ...credentials, ...client.options }`, and for a `kind: "ts"` binding walks
  * `path` and spreads the ArgSlot values: path params in order, then body, query, headers,
- * cookies, the same order as generatedTsArgs in src/harness.ts. CallOptions, when given,
+ * cookies, the same order as generatedTsArgs in src/harness.ts; a `params` slot is one object
+ * holding query, headers, cookies and the body under the SDK's names. CallOptions, when given,
  * go last as the SDK's own request options object.
  */
 import { dirname, isAbsolute, resolve } from "node:path";
@@ -57,9 +58,42 @@ function resolvePath(root: unknown, path: string[]): Fn | undefined {
   return typeof current === "function" ? (current as Fn).bind(owner) : undefined;
 }
 
+/** A call whose arguments cannot be put in the binding's shape. The SDK was not called. */
+class ArgShapeError extends Error {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The one params object of a `params` slot: query, headers, cookies and the body, renamed through `fields`. */
+function paramsObject(slot: Extract<ArgSlot, { slot: "params" }>, args: CallArgs): Record<string, unknown> {
+  const rename = new Map(slot.fields.map((field) => [field.wire, field.name]));
+  const out: Record<string, unknown> = {};
+  const from = new Map<string, string>();
+  const put = (where: string, wire: string, value: unknown): void => {
+    if (value === undefined) return;
+    const name = rename.get(wire) ?? wire;
+    const earlier = from.get(name);
+    if (earlier !== undefined) throw new ArgShapeError(`params field ${name} is given by both ${earlier} and ${where}`);
+    from.set(name, where);
+    out[name] = value;
+  };
+  for (const [wire, value] of Object.entries(args.query)) put("query", wire, value);
+  for (const [wire, value] of Object.entries(args.headers)) put("headers", wire, value);
+  for (const [wire, value] of Object.entries(args.cookies)) put("cookies", wire, value);
+  if (slot.body && args.body !== undefined) {
+    if (slot.body.mode === "value") put("body", slot.body.name, args.body);
+    else if (isRecord(args.body)) for (const [wire, value] of Object.entries(args.body)) put("body", wire, value);
+    else throw new ArgShapeError("params body mode fields needs a JSON object body");
+  }
+  return out;
+}
+
 function slotValues(slots: ArgSlot[], args: CallArgs): unknown[] {
   return slots.map((slot) => {
     switch (slot.slot) {
+      case "params":
+        return paramsObject(slot, args);
       case "path":
         return args.path[slot.name];
       case "body":
@@ -127,7 +161,14 @@ async function call(request: CallRequest): Promise<CallReply> {
       const fn = resolvePath(client, binding.path);
       if (!fn) return { outcome: hostFailure(`binding ${binding.path.join(".")} no longer resolves`) };
       const extra = requestOptions(request.options);
-      started = fn(...slotValues(binding.args, request.args), ...(extra ? [extra] : []));
+      let values: unknown[];
+      try {
+        values = slotValues(binding.args, request.args);
+      } catch (error) {
+        if (error instanceof ArgShapeError) return { outcome: hostFailure(error.message, "ArgShapeError") };
+        throw error;
+      }
+      started = fn(...values, ...(extra ? [extra] : []));
     } else {
       return { protocolError: { code: "unknown-op", message: `binding kind ${binding.kind} is not a TypeScript binding` } };
     }

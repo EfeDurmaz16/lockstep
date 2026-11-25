@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bodyJson, header } from "../src/wirekit/exchange.js";
 import type { OpBinding } from "../src/wirekit/protocol.js";
+import type { Script } from "../src/wirekit/script.js";
 import { WirekitError } from "../src/wirekit/protocol.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/server.js";
 import { startWorker, type LoadSpec, type WorkerClient } from "../src/wirekit/worker.js";
@@ -173,5 +174,68 @@ describe("wirekit ts host on the Harbor kit", () => {
 
   it("fails to start with load-failed when the entry cannot be imported", async () => {
     await expect(startWorker(server, { ...spec, entry: join(kit.dir, "missing.mjs") })).rejects.toMatchObject({ code: "load-failed" });
+  });
+});
+
+// A params slot (design-pr6 A1, A2): one object holding query, header and body fields under the SDK's own names.
+// The SDK here is a hand-written module that sends what it is given over a real socket, so the test reads the
+// renamed fields back off the wire.
+describe("wirekit ts host params slot", () => {
+  const PARAMS_OP = "POST /v1/notes";
+  const notesScript: Script = { steps: [{ match: { method: "POST", path: "/v1/notes" }, respond: [{ status: 201, body: { json: { ok: true } } }] }] };
+
+  function paramsSdk(dir: string): string {
+    const file = join(dir, "params-sdk.mjs");
+    writeFileSync(
+      file,
+      [
+        "export class NotesClient {",
+        "  constructor({ baseUrl }) {",
+        "    this.notes = {",
+        "      create: async (params) => {",
+        "        const { pageSize, trace, title, note, ...rest } = params;",
+        "        const query = pageSize === undefined ? \"\" : `?page_size=${pageSize}`;",
+        "        const headers = { \"content-type\": \"application/json\", ...(trace === undefined ? {} : { \"x-trace\": trace }) };",
+        "        const body = note === undefined ? { title, ...rest } : note;",
+        "        const response = await fetch(`${baseUrl}/v1/notes${query}`, { method: \"POST\", headers, body: JSON.stringify(body) });",
+        "        return response.json();",
+        "      },",
+        "    };",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    return file;
+  }
+
+  it("builds one object from query, headers and body fields, renaming wire names through fields", async () => {
+    const entry = paramsSdk(kit.dir);
+    const binding: OpBinding = {
+      kind: "ts",
+      path: ["notes", "create"],
+      args: [{ slot: "params", fields: [{ wire: "page_size", name: "pageSize" }, { wire: "x-trace", name: "trace" }], body: { mode: "fields" } }],
+    };
+    const local = await startWorker(server, { target: "ts", entry, credentials: {}, bindings: { [PARAMS_OP]: binding } }, { callTimeoutMs: 20_000 });
+    try {
+      const result = await local.call(PARAMS_OP, { query: { page_size: 5 }, headers: { "x-trace": "t-1" }, body: { title: "hello", pinned: true } }, "call", { script: notesScript });
+      expect(result.outcome).toEqual({ kind: "value", value: { ok: true } });
+      const [exchange] = result.wire;
+      expect(exchange!.request.query).toBe("page_size=5");
+      expect(header(exchange!.request, "x-trace")).toBe("t-1");
+      expect(bodyJson(exchange!.request)).toEqual({ ok: true, value: { title: "hello", pinned: true } });
+
+      // body mode "value": the whole body goes under one name.
+      await local.load({ target: "ts", entry, credentials: {}, bindings: { [PARAMS_OP]: { ...binding, args: [{ slot: "params", fields: [], body: { mode: "value", name: "note" } }] } } });
+      const whole = await local.call(PARAMS_OP, { body: { title: "as value" } }, "call", { script: notesScript });
+      expect(bodyJson(whole.wire[0]!.request)).toEqual({ ok: true, value: { title: "as value" } });
+
+      // Two locations that land on one name are refused before the SDK is called: nothing reaches the wire.
+      await local.load({ target: "ts", entry, credentials: {}, bindings: { [PARAMS_OP]: { ...binding, args: [{ slot: "params", fields: [{ wire: "x-trace", name: "title" }], body: { mode: "fields" } }] } } });
+      const clash = await local.call(PARAMS_OP, { headers: { "x-trace": "t-2" }, body: { title: "both" } }, "call", { script: notesScript });
+      expect(clash.outcome).toMatchObject({ kind: "error", error: { className: "ArgShapeError", isSdkError: false } });
+      expect(clash.wire).toHaveLength(0);
+    } finally {
+      await local.close();
+    }
   });
 });

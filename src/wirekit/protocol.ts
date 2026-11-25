@@ -41,7 +41,14 @@ export type ArgSlot =
   | { slot: "body" }
   | { slot: "query" }
   | { slot: "headers" }
-  | { slot: "cookies" };
+  | { slot: "cookies" }
+  /**
+   * One object holding the query, header and cookie fields (and the body), keyed by the SDK's own names: the
+   * wire name of each field is renamed through `fields`; a wire name not listed keeps its spelling. body
+   * "fields" spreads the body's top-level fields into the object; "value" puts the whole body under `name`.
+   * Without `body` the body is not part of the object.
+   */
+  | { slot: "params"; fields: KwField[]; body?: { mode: "fields" } | { mode: "value"; name: string } };
 
 export interface KwField {
   wire: string;

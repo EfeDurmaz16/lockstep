@@ -22,6 +22,26 @@ describe("wirekit protocol", () => {
     expect(PROTOCOL_VERSION).toBe(1);
   });
 
+  it("carries a params slot binding through a load message unchanged", () => {
+    const load: HostRequest = {
+      v: 1,
+      id: 4,
+      type: "load",
+      language: "ts",
+      entry: "sdk.mjs",
+      baseUrl: "http://127.0.0.1:1",
+      credentials: {},
+      bindings: {
+        "POST /v1/notes": {
+          kind: "ts",
+          path: ["notes", "create"],
+          args: [{ slot: "path", name: "id" }, { slot: "params", fields: [{ wire: "page_size", name: "pageSize" }], body: { mode: "value", name: "note" } }],
+        },
+      },
+    };
+    expect(decodeRequest(encodeMessage(load))).toEqual(load);
+  });
+
   it("names what is wrong with a malformed message", () => {
     expect(decodeRequest("not json")).toEqual({ error: "not JSON" });
     expect(decodeRequest('{"v":2,"id":1,"type":"hello"}')).toEqual({ error: "v must be 1" });
