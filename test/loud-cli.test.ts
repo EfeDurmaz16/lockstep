@@ -214,16 +214,22 @@ describe("init stub: no judgment on the placeholder", () => {
 });
 
 describe("vacuous success becomes exit 2", () => {
-  it("audit with no audit mode ran 0 scenarios and exits 2", async () => {
+  it("audit right after init compares nothing and exits 2: no token, then scenarios that name no operation of the spec", async () => {
     // cold-start.md B11: "Customer API: 0 findings, 0 scenarios, mode undefined", exit 0.
     const dir = project("audit-nomode");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
     await lockstep(dir, ["init"]);
     const audit = await lockstep(dir, ["audit", "--base-url", notFound.url]);
-    expect(audit.stdout).toContain("Resend: 0 findings, 0 scenarios, mode not set");
     expect(audit.status).toBe(2);
-    expect(audit.stderr).toContain("only mode: live runs scenarios, so 0 scenarios ran");
-    expect(audit.stderr).toContain("lockstep propose");
+    expect(audit.stdout).toContain("Resend: cannot judge: ");
+    expect(audit.stdout).not.toContain("0 findings");
+    expect(audit.stderr).toContain("lockstep audit cannot judge: live audit configuration needs a token from LOCKSTEP_TOKEN");
+    expect(audit.stderr).toContain("export LOCKSTEP_TOKEN=");
+    // With a token the template scenarios init wrote are read, and they name an operation this spec does not have.
+    const withToken = await lockstep(dir, ["audit", "--base-url", notFound.url], { LOCKSTEP_TOKEN: "x" });
+    expect(withToken.status).toBe(2);
+    expect(withToken.stderr).toContain("no scenario could be read");
+    expect(withToken.stderr).toContain("lockstep propose");
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -237,8 +243,9 @@ describe("vacuous success becomes exit 2", () => {
       `name: Harbor\nmode: live\napi:\n  spec: ${JSON.stringify(resolve("examples/harbor/openapi.yaml"))}\n  baseUrl: ${server.url}\nscenarios: ./scenarios.yaml\n`,
     );
     try {
-      const audit = await lockstep(dir, ["audit"]);
-      expect(audit.stdout).toContain("0 findings, 1 scenarios");
+      const audit = await lockstep(dir, ["audit"], { LOCKSTEP_TOKEN: server.token });
+      expect(audit.stdout).toContain("0 findings that fail the audit");
+      expect(audit.stdout).toContain("No client is configured: only the API was read against the spec.");
       expect(audit.status).toBe(2);
       expect(audit.stderr).toContain("no client is configured, so no client was compared");
       expect(audit.stderr).toContain("lockstep adapt <npm-or-pypi-package>");
@@ -248,21 +255,23 @@ describe("vacuous success becomes exit 2", () => {
     }
   });
 
-  it("trust exits 2 when every GET is a 404", async () => {
+  it("trust never passes when every GET is a 404: exit 2 with no token, exit 1 with the missing route named once it has one", async () => {
     // cold-start.md C8: probed /things, got 404, exit 0, "spec-vs-wire 0".
     const dir = project("trust-404");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
     await lockstep(dir, ["init"]);
-    const trust = await lockstep(dir, ["trust", "--base-url", notFound.url, "--registry", join(dir, "none.json")]);
+    const bare = await lockstep(dir, ["trust", "--base-url", notFound.url, "--registry", join(dir, "none.json")]);
+    expect(bare.status).toBe(2);
+    expect(bare.stderr).toContain("lockstep trust cannot judge: the spec declares a credential and none is set for this target");
+    const trust = await lockstep(dir, ["trust", "--base-url", notFound.url, "--registry", join(dir, "none.json")], { LOCKSTEP_TOKEN: "x" });
     expect(trust.stdout).toContain("LOCKSTEP TRUST");
-    expect(trust.status).toBe(2);
-    expect(trust.stderr).toContain("no GET returned a 2xx response");
-    expect(trust.stderr).toContain("x 404");
-    expect(trust.stderr).toContain("check --base-url");
+    expect(trust.status).toBe(1);
+    expect(trust.stdout).toContain("operations proven 0 of 4");
+    expect(trust.stdout).toMatch(/LS-API-ROUTE-MISSING GET \/emails: .*observed HTTP 404/);
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("audit exits 2 when every scenario step got a 404, though HTTP and the clients agreed", async () => {
+  it("audit never passes when every scenario step got a 404: exit 1 with the missing route named", async () => {
     // review of #89: "Resend: 0 findings, 4 scenarios, mode live", exit 0, 48 statuses all 404.
     const dir = project("audit-404");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
@@ -270,11 +279,9 @@ describe("vacuous success becomes exit 2", () => {
     await lockstep(dir, ["propose"]);
     writeFileSync(join(dir, "lockstep.yaml"), `${readFileSync(join(dir, "lockstep.yaml"), "utf8")}\nmode: live\nincludeGenerated: true\n`);
     const audit = await lockstep(dir, ["audit", "--base-url", notFound.url, "--out", "auditout"], { LOCKSTEP_TOKEN: "x" });
-    expect(audit.stdout).toContain("Resend: 0 findings, 4 scenarios, mode live");
-    expect(audit.status).toBe(2);
-    expect(audit.stderr).toContain("no scenario step that expects success got a 2xx from HTTP (");
-    expect(audit.stderr).toContain("x 404), so nothing about the API was compared");
-    expect(audit.stderr).toContain("check --base-url: every step returned 404");
+    expect(audit.stdout).not.toContain("0 findings");
+    expect(audit.status).toBe(1);
+    expect(audit.stdout).toMatch(/critical LS-API-ROUTE-MISSING api: .*observed HTTP 404/);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -283,22 +290,21 @@ describe("vacuous success becomes exit 2", () => {
     // HTTP response" and sent the user to check reachability.
     const dir = project("trust-text-404");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
-    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", filesUrl, "--registry", join(dir, "none.json")]);
-    expect(trust.status).toBe(2);
-    expect(trust.stderr).toMatch(/no GET returned a 2xx response \(\d+ x 404\)/);
-    expect(trust.stderr).not.toContain("received an HTTP response");
+    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", filesUrl, "--registry", join(dir, "none.json")], { LOCKSTEP_TOKEN: "x" });
+    expect(trust.status).toBe(1);
+    expect(trust.stdout).toMatch(/LS-API-ROUTE-MISSING GET \/emails: .*observed HTTP 404/);
+    expect(trust.stdout + trust.stderr).not.toContain("unreachable");
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("trust exits 2 when every GET was redirected to a login page", async () => {
+  it("trust never passes when every GET was redirected to a login page: the redirect is not followed and the 302 is the finding", async () => {
     // review of #89: "Required fields held on the GETs we ran", exit 0.
     const dir = project("trust-login");
     copyFileSync(RESEND, join(dir, "resend.yaml"));
-    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", toLogin.url, "--registry", join(dir, "none.json")]);
-    expect(trust.status).toBe(2);
-    expect(trust.stderr).toContain("every GET was redirected (");
-    expect(trust.stderr).toContain("200 after a redirect), so no operation's response was compared");
-    expect(trust.stderr).toContain("often to a login or docs page");
+    const trust = await lockstep(dir, ["trust", "resend.yaml", "--base-url", toLogin.url, "--registry", join(dir, "none.json")], { LOCKSTEP_TOKEN: "x" });
+    expect(trust.status).toBe(1);
+    expect(trust.stdout).toContain("operations proven 0 of 4");
+    expect(trust.stdout).toMatch(/LS-RES-STATUS-UNDECLARED GET \/emails: .*observed status 302/);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -397,7 +403,7 @@ paths:
     expect(allowed.stdout).not.toMatch(/\bverified\b/);
     const trust = await lockstep(dir, ["trust", "spec.yaml", "--base-url", notFound.url, "--registry", "none.json"]);
     expect(trust.status).toBe(2);
-    expect(trust.stderr).toContain("POST /things - request body content-type application/xml is not supported");
+    expect(trust.stderr).toContain("lockstep trust cannot judge: 1 of 2 declared operations are omitted, above --max-omitted 10%; nothing was generated or sent");
     const docs = readFileSync(resolve("docs/cli.md"), "utf8");
     expect(docs).toContain("`check` lists them as omitted in its coverage and exits 2 when they exceed `--max-omitted`");
     expect(docs).toContain("`audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2");
@@ -542,7 +548,7 @@ const URL_CASES: Record<string, UrlCase> = {
   // Two of the four operations take an email id no answer of this spec is typed to return; propose names them as not proposed.
   propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 2 scenarios\noperations 2/4" },
   serve: { args: (url) => ["serve", url, "--port", "0"], exit: -1, stdout: "Resend reference server", until: "Ctrl-C" },
-  trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "no GET returned a 2xx response" },
+  trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "lockstep trust cannot judge: the spec declares a credential and none is set for this target" },
   diff: { args: (url) => ["diff", url, url], exit: 0, stdout: "Predicted API change impact" },
   regenerate: { args: (url) => ["regenerate", url, url], exit: 0, stdout: "Resend 1.5.1" },
   run: { args: (url) => ["run", url], exit: 0, stdout: "wrote " },

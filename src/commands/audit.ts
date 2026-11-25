@@ -50,6 +50,10 @@ export async function run({ argv, runtime }: CommandContext): Promise<number | v
       process.stderr.write(`audit checked nothing live: ${why}. Pass --base-url <sandbox url> with a token, or drop --require-live.\n`);
       return EXIT.finding;
     }
+    // An audit compares the clients a company ships with its API. One that passes with no client
+    // configured compared none: exit 2, never a green audit (the API against the spec alone is `trust`).
+    const noClient = verdict.result === "pass" && (config.clients ?? []).length === 0 && !config.includeGenerated;
+    if (noClient) return reportJudgment(judgeEngine("audit", { result: "cannot-judge", cannotJudge: "no client is configured, so no client was compared" }));
     return reportJudgment(judgeEngine("audit", verdict));
   } finally {
     await runtime.workspace.dispose().catch(() => undefined);
