@@ -124,8 +124,12 @@ export interface ValuePool {
   take(want: ValueWant): JsonValue | undefined;
 }
 
+/**
+ * `tags` is added to DESIGN 3.3: what the mode did to the value, for the case that carries it
+ * ("boundary:maxLength:/body/name", "negative:/body/amount", "negative-kind:drop-required").
+ */
 export type Generated<T> =
-  | { ok: true; value: T; built: BuiltMap; seed: number }
+  | { ok: true; value: T; built: BuiltMap; seed: number; tags?: readonly string[] }
   | { ok: false; reason: string; pointer: JsonPointer };
 
 /* ------------------------------------------------------------- serialize */
