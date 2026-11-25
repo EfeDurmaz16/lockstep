@@ -85,13 +85,13 @@ describe("C# fixtures from public SDKs", () => {
     expect(fn(lowered, "ResendClient.cs#Resend.ResendClient.<init>").assigns.map((assign) => assign.target)).toContain("self._http");
   });
 
-  it("jotform-api-csharp: WebRequest.Create(url), req.Method = method, req.GetResponse()", async () => {
-    const facts = await readSnippet("csharp", fixtureFiles(join(FIXTURES, "jotform")));
-    expect(routes(facts)).toEqual(["DELETE /v1/form/{formID}/webhooks/{webhookID}", "GET /v1/form/{formID}", "GET /v1/user"]);
-    const fact = factFor(facts, "GET /v1/form/{formID}");
+  it("a WebRequest client (the jotform-api-csharp style, written for the test): WebRequest.Create(url), req.Method = method, req.GetResponse()", async () => {
+    const facts = await readSnippet("csharp", fixtureFiles(join(FIXTURES, "webrequest")));
+    expect(routes(facts)).toEqual(["DELETE /v1/widget/{widgetID}/hooks/{hookID}", "GET /v1/account", "GET /v1/widget/{widgetID}"]);
+    const fact = factFor(facts, "GET /v1/widget/{widgetID}");
     expect(lastRule(fact)).toBe("csharp/WebRequest.GetResponse");
-    expect(fact.impl).toBe("APIClient.getForm");
-    expect(fact.binding?.holes).toEqual([{ index: 0, name: "formID" }]);
+    expect(fact.impl).toBe("ApiClient.getWidget");
+    expect(fact.binding?.holes).toEqual([{ index: 0, name: "widgetID" }]);
   });
 
   it("brevo-csharp: new RestRequest(path, method) sent by RestClient.Execute, with Method.GET from RestSharp", async () => {
