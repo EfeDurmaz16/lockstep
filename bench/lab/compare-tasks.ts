@@ -1,5 +1,5 @@
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
-import { exampleValue, seedId, seedRecord } from "../../src/serve.js";
+import { exampleValue, seedId, seedRecord } from "../../src/legacy-emit/reference-values.js";
 import { isNoiseSegment, isVersionSegment } from "../../src/shape.js";
 
 export const COMPARE_TASK_KINDS = [

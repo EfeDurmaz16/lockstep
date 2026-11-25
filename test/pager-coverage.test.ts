@@ -385,7 +385,7 @@ describe("check exercises pagers", () => {
 
 describe("reference-server pages stay walkable (census findings)", () => {
   it("keeps an identity-less item's own fields when shaping a row (Asana Goal, GitHub advisory)", async () => {
-    const { shapeSuccess } = await import("../src/serve.js");
+    const { shapeSuccess } = await import("../src/legacy-emit/reference-values.js");
     // No `id`, identity under `gid`, first object-valued field `owner`: the old wrap
     // heuristic stuffed the whole record into `owner` and re-served index-stamped gids.
     const goal = {
@@ -411,7 +411,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
   });
 
   it("seeds the id off the schema that declares one, not a foreign get op (callfire)", async () => {
-    const { seedRecord } = await import("../src/serve.js");
+    const { seedRecord } = await import("../src/legacy-emit/reference-values.js");
     const spec = JSON.parse(OFFSET_TYPED_SPEC.replace('"id":{"type":"string"}', '"id":{"type":"integer"}')) as {
       paths: Record<string, unknown>;
     };
@@ -440,7 +440,7 @@ describe("reference-server pages stay walkable (census findings)", () => {
   });
 
   it("plants rows under a loose key when the page declares no shape at all", async () => {
-    const { shapeSuccess } = await import("../src/serve.js");
+    const { shapeSuccess } = await import("../src/legacy-emit/reference-values.js");
     const page = shapeSuccess({ kind: "any" }, {}, { index: 0, itemsPath: "$", items: [{ id: "a" }] });
     expect(page).toEqual({ data: [{ id: "a" }] });
   });

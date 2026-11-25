@@ -23,7 +23,8 @@ import { mcpOperationSeeds, mcpServerAuthSchemes } from "../../src/legacy-emit/m
 import { buildMcpServerPlan, mcpServerBinName, type McpOperationRow, type McpServerConfig, type McpServerPlan } from "../../src/mcp-server.js";
 import { connectStdio, type McpToolInfo, type McpToolResult } from "../../src/mcp-client.js";
 import { packageNames } from "../../src/package-artifacts.js";
-import { exampleBody, seedId, startReferenceServer } from "../../src/serve.js";
+import { exampleBody, seedId } from "../../src/legacy-emit/reference-values.js";
+import { startReferenceServer } from "../../src/serve.js";
 import { writeGenerated } from "../../src/write.js";
 
 export type EvalTaskKind = "call" | "paginate" | "recover" | "invalid";
