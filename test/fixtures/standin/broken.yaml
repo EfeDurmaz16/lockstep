@@ -1,0 +1,68 @@
+openapi: 3.0.3
+info:
+  title: Stand-in fixture with responses no stand-in can get right
+  version: 1.0.0
+paths:
+  /impossible:
+    get:
+      operationId: getImpossible
+      responses:
+        "200":
+          description: No value passes this schema
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code]
+                properties:
+                  code: { type: string, minLength: 5, maxLength: 2 }
+  /singles:
+    get:
+      operationId: listSingles
+      responses:
+        "200":
+          description: A list that may hold one row, while the stand-in keeps three
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 1
+                    items:
+                      type: object
+                      required: [id]
+                      properties:
+                        id: { type: string }
+  /singles/{id}:
+    get:
+      operationId: getSingle
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string }
+  /onlies:
+    get:
+      operationId: listOnlies
+      responses:
+        "200":
+          description: A resource whose id can take one value, so the stand-in can hold one record
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: { type: string, enum: [only] }
