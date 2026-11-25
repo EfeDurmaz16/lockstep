@@ -181,6 +181,54 @@
       "tags": [],
       "requiredBy": 1,
       "source": "design-pr1.md:1257"
+    },
+    {
+      "id": "check-engine/CE-16",
+      "title": "check --self-test --json on Harbor plants at least 10 lies in at least 5 classes on at ...",
+      "rule": "`check --self-test --json` on Harbor plants at least 10 lies in at least 5 classes on at least 2 subjects, kills at least 90% of the lies planted on each subject, names every lie it missed, and reports 0 lies that applied as a no-op (`selfTest.noops`).",
+      "section": "check-engine",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr5.md 7.2"
+    },
+    {
+      "id": "check-engine/CE-17",
+      "title": "A case file written by check --write-cases comes back byte for byte through check --cas...",
+      "rule": "A case file written by `check --write-cases` comes back byte for byte through `check --cases <file> --write-cases`, and the `lockstep replay <caseId>` command that a planted finding prints as its repro exits 1 and names the planted operation, while the same command on the kit regenerated from the true spec exits 0.",
+      "section": "check-engine",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr5.md 7.2"
+    },
+    {
+      "id": "check-engine/CE-18",
+      "title": "For a planted kit lie, check --record <dir> --json exports a vitest test and a pytest t...",
+      "rule": "For a planted kit lie, `check --record <dir> --json` exports a vitest test and a pytest test for the finding (listed in the JSON as `kind`, `path` and `runWith`, files under the run directory or the project); each exported test fails on the planted kit and passes on the kit regenerated from the true spec.",
+      "section": "check-engine",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr5.md 7.2"
+    },
+    {
+      "id": "check-engine/CE-19",
+      "title": "With a real token and a live target, the token is in 0 files of the run directory of ch...",
+      "rule": "With a real token and a live target, the token is in 0 files of the run directory of `check --base-url <url> --record <dir>`, in 0 bytes of its output, and in 0 bytes a subject process received (environment, arguments and standard input of the hosts started through `uv`, `python3` and `go`, read by a PATH shim), while the target still receives the token on the admitted requests.",
+      "section": "check-engine",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr5.md 7.2"
     }
   ]
 }
