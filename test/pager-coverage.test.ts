@@ -225,10 +225,13 @@ describe("check exercises pagers", () => {
     expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
 
+  // The plant must hit the line that reads a page's rows. The first "const rows = " of the module
+  // is in a doc comment, and a plant there changed nothing: the test stayed red for another reason
+  // (the page script fed page 1 forever) and would have turned green on a kit that was never broken.
   it("fails check loudly when the pager throws instead of walking", async () => {
     const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
     expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
-    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /const rows = [^;]+;/, 'const rows = (() => { throw new Error("sabotaged pager"); })();') });
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /const rows = page[^;]+;/, 'const rows = (() => { throw new Error("sabotaged pager"); })();') });
     expect(broken.ok).toBe(false);
     expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);

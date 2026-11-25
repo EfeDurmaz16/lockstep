@@ -25,7 +25,8 @@ import type { CallMode, OpBinding, Outcome } from "../wirekit/protocol.js";
 import { WirekitError } from "../wirekit/protocol.js";
 import type { RecordingServer } from "../wirekit/server.js";
 import { startWorker, type LoadSpec, type WorkerClient, type WorkerTarget } from "../wirekit/worker.js";
-import type { Contract } from "../contract/types.js";
+import type { Contract, ContractOperation } from "../contract/types.js";
+import type { OperationKey } from "../match/key.js";
 import type {
   KitLoadFailure,
   KitSubject,
@@ -51,6 +52,21 @@ const FINDING_SUBJECT: Record<KitSubjectId, string> = { ts: "sdk:typescript", py
 const BLAME: Record<KitSubjectId, SubjectSpec["blame"]> = { ts: "sdk", python: "sdk", "python-async": "sdk", go: "sdk", cli: "cli", mcp: "mcp" };
 /** The program a surface cannot run without. The Node hosts run on the Node that runs Lockstep. */
 const TOOLCHAIN: Partial<Record<SurfaceName, string>> = { python: "uv", go: "go" };
+/**
+ * The call's input without the constants that select the operation (an Action query key, an
+ * X-Amz-Target header). The kit writes those itself and gives the caller no argument for them,
+ * so a host handed one cannot make the call at all; the judge still expects them on the wire.
+ */
+function withoutDispatch(operation: ContractOperation | undefined, input: SubjectCall["input"]): SubjectCall["input"] {
+  const dispatch = operation?.node.dispatch;
+  if (!dispatch) return input;
+  const drop = (group: Record<string, unknown>, names: readonly string[]): Record<string, unknown> => {
+    const lower = new Set(names.map((name) => name.toLowerCase()));
+    return Object.fromEntries(Object.entries(group).filter(([name]) => !lower.has(name.toLowerCase())));
+  };
+  return { ...input, query: drop(input.query, Object.keys(dispatch.query ?? {})), headers: drop(input.headers, Object.keys(dispatch.headers ?? {})) as Record<string, string> };
+}
+
 /** The result budget of a kit's MCP server while it is a subject: large enough that nothing is cut. */
 export const MCP_RESULT_TOKENS_UNDER_TEST = 50_000_000;
 
@@ -276,7 +292,7 @@ function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: Subject
         let refused: SubjectResult | undefined;
         let ms = 0;
         try {
-          const result = await worker.call(call.operationKey, call.input, call.mode, {
+          const result = await worker.call(call.operationKey, withoutDispatch(deps.contract.operation(call.operationKey as OperationKey), call.input), call.mode, {
             ...(call.limit !== undefined ? { limit: call.limit } : {}),
             ...(call.options !== undefined ? { options: call.options } : {}),
             ...(surface === "python" ? { variant: id === "python-async" ? ("async" as const) : ("sync" as const) } : {}),

@@ -322,3 +322,9 @@ What the two adversarial reviews changed in the tests.
 | `test/flows-plan.test.ts` | a lifecycle carries no expectation | `round-trip` and `visible-in-list` were planned and never judged; cut |
 | `test/judge-blame.test.ts` | the repro curl writes the header as a quoted word followed by `"$LOCKSTEP_TOKEN"` | command injection through a scheme name |
 | `test/impact.test.ts` | the `responseProbeFor` assertion is removed with the function | dead since observe moved to `observeAgainst` |
+| `test/pager-coverage.test.ts` | both "check exercises pagers" tests are green; the plant of the second one now hits the line that reads a page's rows | the page script ends an offset walk on an empty page; the old plant edited a doc comment |
+| `test/check-robustness.test.ts`, `test/customer-findings.test.ts` | green, no edit | an SDK that throws before sending is `LS-REQ-NOT-SENT`; a missing optional body is no longer two findings |
+| `test/dispatch-path.test.ts` | green, no edit | the kit subjects drop the dispatch constants (Action, X-Amz-Target) from the input they hand the host; before, four of six subjects never made a call on a dispatch operation and the run still passed |
+| `test/fixtures/graph-deltas/judge__review__things.json` (new) | count file for the new fixture spec, written by `LOCKSTEP_UPDATE_GRAPH_DELTAS=1` | `test/graph-differential.test.ts` needs one per yaml fixture |
+
+Of the tests listed as red after the delete stage, still red after this stage: `test/go-sdk.test.ts` (a Go model that lacks a declared field passes through `ExtraFields`), `bench/test/lab/compare-tasks.test.ts` and `bench/test/lab/mcp-bakeoff.test.ts` (labs that name old seed ids), `test/release-artifacts.test.ts` x2 (uv is offline on this machine and `packaging==26.4` is not cached).
