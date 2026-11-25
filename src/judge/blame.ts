@@ -49,6 +49,9 @@ interface Decision {
   mayGate?: boolean;
 }
 
+/** Decode codes that hold whatever the subject's response map is (DESIGN 4.5, the "unknown" row). */
+const MAP_FREE_CODES: ReadonlySet<string> = new Set(["LS-DEC-EMPTY-RESULT", "LS-DEC-ITEMS-DROPPED"]);
+
 function decide(issue: RawIssue, ctx: JudgeContext): Decision {
   const subject = ctx.subject;
   const isControl = subject.target === "control" || subject.blame === "lockstep";
@@ -66,7 +69,10 @@ function decide(issue: RawIssue, ctx: JudgeContext): Decision {
   /* ---- attempts, decode, flow: what the subject did with the wire */
   if (issue.stage === "attempts" || issue.stage === "decode" || issue.stage === "flow" || issue.side === "result") {
     if (isControl) return { blame: "lockstep", confidence: "certain", why: "the control sender is the engine's own", mayGate: false };
-    if (issue.stage === "decode" && (subject.capabilities.responseMap !== "identity" || issue.responseMap === "key-normalized")) {
+    // An empty result for a non-empty answer, and fewer rows than the pages held, do not depend on how
+    // keys map: under an unknown map they are the two things the decode judge still raises, at full confidence.
+    const mapFree = subject.capabilities.responseMap === "unknown" && issue.responseMap === undefined && MAP_FREE_CODES.has(issue.code);
+    if (issue.stage === "decode" && !mapFree && (subject.capabilities.responseMap !== "identity" || issue.responseMap !== undefined)) {
       return { blame: subject.blame, confidence: "medium", why: `how ${who} maps a response to its return value is not known to be the identity` };
     }
     return { blame: subject.blame, confidence: deterministic ? "certain" : "high", why: `${who} did this with the response it received itself` };

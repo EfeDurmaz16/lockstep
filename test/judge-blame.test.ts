@@ -164,6 +164,19 @@ describe("attribute: rows that are decided by the code or the stage", () => {
     expect(attribute(issue({ code: "LS-ATT-NO-RETRY", stage: "attempts", side: "request" }), ctx)).toMatchObject({ blame: "sdk", gating: false });
   });
 
+  it("row 10, unknown response map: an empty result and dropped rows keep full confidence; anything read by the wire's keys stays at medium", () => {
+    const unknown = { ...ctx, subject: subjectSpec({ capabilities: { ...ctx.subject.capabilities, responseMap: "unknown" as const } }) };
+    expect(attribute(issue({ code: "LS-DEC-EMPTY-RESULT" }), unknown)).toMatchObject({ blame: "sdk", confidence: "certain", gating: true });
+    expect(attribute(issue({ code: "LS-DEC-ITEMS-DROPPED" }), { ...unknown, target: LIVE })).toMatchObject({ blame: "sdk", confidence: "high", gating: true });
+    // Rows looked up in the returned value under the wire's key: the map decides, so it does not gate.
+    expect(attribute(issue({ code: "LS-DEC-ITEMS-DROPPED", responseMap: "unknown" }), unknown)).toMatchObject({ confidence: "medium", gating: false });
+    expect(attribute(issue({ code: "LS-DEC-VALUE-CHANGED" }), unknown)).toMatchObject({ confidence: "medium", gating: false });
+    expect(attribute(issue({ code: "LS-DEC-ERROR-STATUS-LOST" }), unknown)).toMatchObject({ confidence: "medium", gating: false });
+    // A key-normalized subject is unchanged: every decode issue is held at medium.
+    const normalized = { ...ctx, subject: subjectSpec({ capabilities: { ...ctx.subject.capabilities, responseMap: "key-normalized" as const } }) };
+    expect(attribute(issue({ code: "LS-DEC-EMPTY-RESULT" }), normalized)).toMatchObject({ confidence: "medium", gating: false });
+  });
+
   it("row 11: a subject that does not load is its own blame, certain, and gates", () => {
     expect(attribute(issue({ code: "LS-KIT-COMPILE", stage: "route", at: { in: "route" } }), ctx)).toMatchObject({ blame: "sdk", confidence: "certain", gating: true, severity: "critical" });
   });

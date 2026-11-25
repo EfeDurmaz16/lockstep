@@ -456,7 +456,13 @@ export function judgeDecode(outcome: Outcome, last: Exchange, ctx: JudgeContext,
     const wanted = matcher.kind === "items" ? matcher.count : Math.min(rows.length, ctx.call.limit ?? Number.POSITIVE_INFINITY);
     const path = rowsPath ?? [];
     if (!Array.isArray(returned)) {
-      if (wanted > 0) raise(walk, "LS-DEC-ITEMS-DROPPED", "items-dropped", path, new Phrase(`${wanted} items`), isEmptyResult(returned) ? new Phrase("no items") : returned);
+      if (wanted > 0) {
+        raise(walk, "LS-DEC-ITEMS-DROPPED", "items-dropped", path, new Phrase(`${wanted} items`), isEmptyResult(returned) ? new Phrase("no items") : returned);
+        // Where the rows sit in the returned value was read by the wire's keys. Under an unknown map
+        // that is a guess unless the value is empty, so the issue says it depends on the map.
+        const last = walk.issues[walk.issues.length - 1];
+        if (map === "unknown" && last && !isEmptyResult(returned)) last.responseMap = "unknown";
+      }
       return walk.issues;
     }
     if (returned.length < wanted) raise(walk, "LS-DEC-ITEMS-DROPPED", "items-dropped", path, new Phrase(`${wanted} items`), new Phrase(`${returned.length} items`), rowSchema);

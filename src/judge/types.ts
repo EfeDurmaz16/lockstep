@@ -79,9 +79,11 @@ export interface RawIssue {
   responseStatus?: number;
   /**
    * Added to DESIGN 3.7. Set by the decode judge on an issue found while keys were matched after
-   * lower-casing and removing "_" and "-" (DESIGN 4.5). Blame holds such an issue at medium.
+   * lower-casing and removing "_" and "-" (DESIGN 4.5), or, with "unknown", on an issue that read
+   * the returned value by the wire's keys although the subject's map is unknown. Blame holds such
+   * an issue at medium.
    */
-  responseMap?: "key-normalized";
+  responseMap?: "key-normalized" | "unknown";
   /** Added to DESIGN 3.7: one short clause for the claim when there is no expected and observed pair. Redacted by toFinding. */
   detail?: string;
 }
