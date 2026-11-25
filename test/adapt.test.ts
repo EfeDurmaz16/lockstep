@@ -31,7 +31,7 @@ import {
 } from "../src/adapt.js";
 import { POLAR_OFFICIAL_ROUTES } from "../bench/lab/polar-official.js";
 import { POLAR_OFFICIAL_PY_ROUTES } from "../bench/lab/polar-python.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import {
   declarationPathsFromEntry,
   declarationPathsFromPackage,

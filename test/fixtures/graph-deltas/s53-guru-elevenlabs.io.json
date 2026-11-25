@@ -1,0 +1,17 @@
+{
+  "spec": "s53-guru-elevenlabs.io",
+  "counts": {
+    "diagnostic-added": 6,
+    "diagnostic-now-carried": 1
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 19,
+    "graph": 19
+  }
+}

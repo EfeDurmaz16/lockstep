@@ -1,0 +1,45 @@
+# Nested-default trap (fix-review, Square shape): inventory.changes.batchRetrieve flattens to
+# inventory.batchRetrieveChanges, which is also the accessor of the child namespace for POST
+# /inventory/batch-retrieve-changes. The deprecated flat alias may not take the accessor's name.
+openapi: 3.0.3
+info:
+  title: Stockroom API
+  version: "1.0.0"
+servers:
+  - url: https://api.stockroom.test
+paths:
+  /v2/inventory/{catalog_object_id}:
+    get:
+      operationId: RetrieveInventoryCount
+      parameters: [{ name: catalog_object_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { count: { type: integer } } } } } }
+  /v2/inventory/batch-retrieve-changes:
+    post:
+      operationId: DeprecatedBatchRetrieveInventoryChanges
+      deprecated: true
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { cursor: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { changes: { type: array, items: { type: object } } } } } } }
+  /v2/inventory/batch-retrieve-counts:
+    post:
+      operationId: DeprecatedBatchRetrieveInventoryCounts
+      deprecated: true
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { cursor: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { counts: { type: array, items: { type: object } } } } } } }
+  /v2/inventory/changes/batch-retrieve:
+    post:
+      operationId: BatchRetrieveInventoryChanges
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { cursor: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { changes: { type: array, items: { type: object } } } } } } }
+  /v2/inventory/{catalog_object_id}/changes:
+    get:
+      operationId: RetrieveInventoryChanges
+      parameters: [{ name: catalog_object_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { changes: { type: array, items: { type: object } } } } } } }

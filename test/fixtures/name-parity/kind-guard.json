@@ -1,0 +1,583 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Kind Guard",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "KIND_GUARD_API_KEY",
+      "baseUrl": "KIND_GUARD_BASE_URL"
+    },
+    "python": {
+      "credential": "KIND_GUARD_API_KEY",
+      "baseUrl": "KIND_GUARD_BASE_URL"
+    },
+    "go": {
+      "credential": "KINDGUARD_API_KEY",
+      "baseUrl": "KINDGUARD_BASE_URL"
+    },
+    "cli": {
+      "credential": "KIND_GUARD_API_KEY",
+      "baseUrl": "KIND_GUARD_BASE_URL"
+    },
+    "mcp": {
+      "credential": "KIND_GUARD_API_KEY",
+      "baseUrl": "KIND_GUARD_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "kind-guard",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "KindGuardClient"
+    },
+    "python": {
+      "name": "kind-guard",
+      "importRoot": "src",
+      "module": "kind_guard",
+      "clientClass": "KindGuardClient",
+      "asyncClientClass": "AsyncKindGuardClient"
+    },
+    "go": {
+      "module": "example.com/kindguard",
+      "dir": "go",
+      "pkg": "kindguard",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "kind-guard",
+      "entry": "bin/kind-guard.mjs"
+    },
+    "mcp": {
+      "bin": "kind-guard-mcp",
+      "entry": "bin/kind-guard-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /readyz",
+      "operationId": "ready",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "readyz",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "readyz",
+          "get"
+        ],
+        "asyncPath": [
+          "readyz",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Readyz",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "readyz",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_readyz_get"
+      },
+      "docs": {
+        "resource": "readyz",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /widgets",
+      "operationId": "listWidgets",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "list"
+        ],
+        "asyncPath": [
+          "widgets",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_list"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /widgets",
+      "operationId": "createWidget",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "create"
+        ],
+        "asyncPath": [
+          "widgets",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*CreateWidgetBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_create"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /widgets/{id}",
+      "operationId": "getWidget",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "get"
+        ],
+        "asyncPath": [
+          "widgets",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_get"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /widgets/{id}",
+      "operationId": "updateWidget",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "update"
+        ],
+        "asyncPath": [
+          "widgets",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*UpdateWidgetBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_update"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /widgets/{id}",
+      "operationId": "deleteWidget",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "delete"
+        ],
+        "asyncPath": [
+          "widgets",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "delete"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_delete"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /widgets/{id}/start",
+      "operationId": "startWidget",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "start"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "start"
+        ],
+        "asyncPath": [
+          "widgets",
+          "start"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "reason",
+                "name": "reason"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Start",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*StartWidgetBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "start"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "kind_guard_widgets_start"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "start"
+      }
+    }
+  ]
+}

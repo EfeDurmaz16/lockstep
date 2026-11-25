@@ -1,0 +1,396 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Collision Widgets",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "COLLISION_WIDGETS_API_KEY",
+      "baseUrl": "COLLISION_WIDGETS_BASE_URL"
+    },
+    "python": {
+      "credential": "COLLISION_WIDGETS_API_KEY",
+      "baseUrl": "COLLISION_WIDGETS_BASE_URL"
+    },
+    "go": {
+      "credential": "COLLISIONWIDGETS_API_KEY",
+      "baseUrl": "COLLISIONWIDGETS_BASE_URL"
+    },
+    "cli": {
+      "credential": "COLLISION_WIDGETS_API_KEY",
+      "baseUrl": "COLLISION_WIDGETS_BASE_URL"
+    },
+    "mcp": {
+      "credential": "COLLISION_WIDGETS_API_KEY",
+      "baseUrl": "COLLISION_WIDGETS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "collision-widgets",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "CollisionWidgetsClient"
+    },
+    "python": {
+      "name": "collision-widgets",
+      "importRoot": "src",
+      "module": "collision_widgets",
+      "clientClass": "CollisionWidgetsClient",
+      "asyncClientClass": "AsyncCollisionWidgetsClient"
+    },
+    "go": {
+      "module": "example.com/collisionwidgets",
+      "dir": "go",
+      "pkg": "collisionwidgets",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "collision-widgets",
+      "entry": "bin/collision-widgets.mjs"
+    },
+    "mcp": {
+      "bin": "collision-widgets-mcp",
+      "entry": "bin/collision-widgets-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /widgets/{id}",
+      "operationId": "getWidget",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "get"
+        ],
+        "asyncPath": [
+          "widgets",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "collision_widgets_widgets_get"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /widgets/{id}",
+      "operationId": "replaceWidget",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "replace"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "replace"
+        ],
+        "asyncPath": [
+          "widgets",
+          "replace"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Replace",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "map[string]any",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "replace"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "collision_widgets_widgets_replace"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "replace"
+      }
+    },
+    {
+      "key": "PATCH /widgets/{id}",
+      "operationId": "patchWidget",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "update"
+        ],
+        "asyncPath": [
+          "widgets",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "map[string]any",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "collision_widgets_widgets_update"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "update"
+      }
+    },
+    {
+      "key": "GET /widgets/{id}/{algorithm}",
+      "operationId": "getWidgetAlgorithm",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "widgets",
+          "getWidgetAlgorithm"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "path",
+            "name": "algorithm"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "widgets",
+          "get_widget_algorithm"
+        ],
+        "asyncPath": [
+          "widgets",
+          "get_widget_algorithm"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            },
+            {
+              "wire": "algorithm",
+              "name": "algorithm"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Widgets",
+        "method": "GetWidgetAlgorithm",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          },
+          {
+            "wire": "algorithm",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "widgets",
+          "get-widget-algorithm"
+        ],
+        "positionals": [
+          "id",
+          "algorithm"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "collision_widgets_widgets_get_widget_algorithm"
+      },
+      "docs": {
+        "resource": "widgets",
+        "method": "getWidgetAlgorithm"
+      }
+    }
+  ]
+}

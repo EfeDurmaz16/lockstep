@@ -10,7 +10,7 @@
  */
 import type { Operation, Param, Schema } from "./ir.js";
 import { declaredArg, resolveSchema } from "./schema.js";
-import type { SpecConstraints } from "./spec-constraints.js";
+import type { SpecConstraints } from "./graph/values.js";
 
 /** A file upload in an example. Renderers turn it into each language's upload type. */
 export class ExampleFile {
@@ -26,7 +26,7 @@ export interface PropertyHint {
   readonly default?: unknown;
 }
 
-/** Spec-authored example material the IR does not carry. Built by example-hints.ts. */
+/** Spec-authored example material the IR does not carry. Built from the graph by legacyExampleHints (src/graph/legacy.ts). */
 export interface ExampleHints {
   /** Whole request-body examples by route, `POST /v1/orders`. Used only when valid. */
   readonly bodies: ReadonlyMap<string, unknown>;
@@ -257,7 +257,7 @@ function numberFor(name: FieldName, integer: boolean, opts: SynthOptions): numbe
   return 1;
 }
 
-/** A named scalar for a field the IR does not model, for spec-constraints.ts. */
+/** A named scalar for a field the IR does not model, for the constraint values (src/graph/values.ts). */
 export function exampleScalar(field: string, kind: "string" | "integer" | "number" | "boolean", format?: string): unknown {
   const name = fieldName(field);
   const opts: SynthOptions = { schemas: {} };

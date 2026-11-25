@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSpecIndex, routeDocPath as docsMatchRoute } from "../src/docs-check/spec.js";
 import { compileRoutes, matchAll, matchRoute, pathShape, routeShape, templatePattern } from "../src/match/route.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 const table = compileRoutes([
   { method: "GET", path: "/orders", value: "list" },

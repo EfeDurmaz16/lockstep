@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 import { specUrlCommands } from "../src/spec-source.js";
 
@@ -492,6 +492,10 @@ describe("spec URLs work wherever a spec does", () => {
     expect(run.stderr).toContain("is an HTML page, not an API description Lockstep reads");
     expect(run.stderr).toContain(`Try: lockstep inspect ${filesUrl}/openapi.yaml`);
     expect(run.stderr).not.toContain("Implicit keys");
+    // CS-02: a docs page is not a spec, so the no-spec commands are named.
+    expect(run.stderr).toContain("lockstep org <name>");
+    expect(run.stderr).toContain("lockstep fleet <sdk>");
+    expect(run.stderr).toContain("lockstep recover");
     expect(existsSync(join(dir, "lockstep-out"))).toBe(false);
     rmSync(dir, { recursive: true, force: true });
   });

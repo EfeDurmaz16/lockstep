@@ -1,0 +1,56 @@
+# Trap (fix-review, Whop and DigitalOcean shape): a paged list whose row type is an inline union of objects with doc
+# comments, so the TypeScript row type spans lines. The pages walker must still be written beside the
+# list, or `this.pages(...)` names a member the class does not have.
+openapi: 3.0.3
+info:
+  title: Wallet API
+  version: "1.0.0"
+servers:
+  - url: https://api.wallet.test
+paths:
+  /payment_methods:
+    get:
+      operationId: listPaymentMethods
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - { name: first, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page_info]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      anyOf:
+                        - type: object
+                          required: [id, created_at]
+                          properties:
+                            id: { type: string, description: The payment method's id }
+                            created_at: { type: string, description: When it was saved, in ISO 8601 UTC }
+                        - type: object
+                          required: [id, icons]
+                          properties:
+                            id: { type: string, description: The card's id }
+                            icons:
+                              type: object
+                              description: Every rendition of the icon to show this method with.
+                              properties:
+                                png: { type: string, description: Raster fallback }
+                                svg: { type: string, description: The vector file }
+                  page_info:
+                    type: object
+                    required: [has_next_page]
+                    properties:
+                      end_cursor: { type: string, nullable: true }
+                      has_next_page: { type: boolean }
+  /payment_methods/{id}:
+    get:
+      operationId: getPaymentMethod
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } }

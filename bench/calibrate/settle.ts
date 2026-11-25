@@ -69,13 +69,14 @@ export function settlementFor(file: SettlementsFile): (disagreement: Disagreemen
 
 /**
  * A note as compared for staleness: numbers, temp paths and ports do not count (an import time of 0.16 s
- * against 0.17 s is the same finding); words do.
+ * against 0.17 s is the same finding); words do. A bare 0 counts: "0 test cases" is not "3786 test cases",
+ * so a reader that broke and found nothing does not keep the ruling written against what it found.
  */
 export function noteKey(note: string): string {
   return note
     .replace(/\/(?:private\/)?(?:tmp|var\/folders)\/\S*/g, "<path>")
     .replace(/127\.0\.0\.1:\d+|localhost:\d+/g, "<host>")
-    .replace(/\d+(?:[.,]\d+)*/g, "#")
+    .replace(/\d+(?:[.,]\d+)*/g, (number) => (/^0+$/.test(number) ? "<zero>" : "#"))
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();

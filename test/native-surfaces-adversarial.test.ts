@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/check.js";
-import { buildSurfacePlan, generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 

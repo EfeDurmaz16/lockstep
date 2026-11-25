@@ -1,6 +1,5 @@
-import { HTTP_METHODS, type Omission } from "./ir.js";
-
-export type Json = Record<string, unknown>;
+import type { Omission } from "./ir.js";
+import { isRecord } from "./source/json.js";
 
 export interface OverlayAuth {
   kind: "none" | "bearer" | "basic" | "apiKey";
@@ -45,102 +44,6 @@ export function splitWaivedOmissions(
     (keys.has(omissionKey(row)) ? waived : refused).push(row);
   }
   return { waived, refused };
-}
-
-export function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export function rewriteRef(ref: string, refs: Record<string, string>): string {
-  const prefixes = Object.keys(refs).sort((a, b) => b.length - a.length);
-  for (const prefix of prefixes) {
-    if (!ref.startsWith(prefix)) continue;
-    const rest = ref.slice(prefix.length).replace(/^\/+/, "");
-    const base = refs[prefix] ?? "";
-    return `${base.replace(/\/+$/, "")}/${rest}`;
-  }
-  return ref;
-}
-
-function rewriteRefs(node: unknown, refs: Record<string, string>): unknown {
-  if (Array.isArray(node)) return node.map((item) => rewriteRefs(item, refs));
-  if (!isRecord(node)) return node;
-  const out: Json = {};
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "$ref" && typeof value === "string") {
-      out[key] = rewriteRef(value, refs);
-    } else {
-      out[key] = rewriteRefs(value, refs);
-    }
-  }
-  return out;
-}
-
-function applyServers(doc: Json, servers: string[]): void {
-  doc.servers = servers.map((url) => ({ url }));
-  if (servers[0]) {
-    try {
-      const parsed = new URL(servers[0]);
-      doc.host = parsed.host;
-      doc.schemes = [parsed.protocol.replace(":", "")];
-      doc.basePath = parsed.pathname === "/" ? "" : parsed.pathname;
-    } catch {
-      /* keep relative server URLs as OpenAPI 3 servers only */
-    }
-  }
-}
-
-function applyAuth(doc: Json, auth: OverlayAuth): void {
-  if (auth.kind === "none") {
-    doc.security = [];
-    if (isRecord(doc.components)) delete doc.components.securitySchemes;
-    delete doc.securityDefinitions;
-    return;
-  }
-  const schemes: Json = {};
-  if (auth.kind === "bearer") {
-    schemes.OverlayAuth = { type: "http", scheme: auth.scheme ?? "bearer" };
-  } else if (auth.kind === "basic") {
-    schemes.OverlayAuth = { type: "http", scheme: "basic" };
-  } else {
-    schemes.OverlayAuth = {
-      type: "apiKey",
-      in: auth.in ?? "header",
-      name: auth.name ?? "X-API-Key",
-    };
-  }
-  const components = isRecord(doc.components) ? doc.components : {};
-  components.securitySchemes = schemes;
-  doc.components = components;
-  doc.security = [{ OverlayAuth: [] }];
-  doc.securityDefinitions = schemes;
-}
-
-function applyOperationIds(doc: Json, ids: Record<string, string>): void {
-  const paths = isRecord(doc.paths) ? doc.paths : {};
-  for (const [path, raw] of Object.entries(paths)) {
-    if (!isRecord(raw)) continue;
-    for (const method of HTTP_METHODS) {
-      const op = raw[method];
-      if (!isRecord(op)) continue;
-      const key = `${method.toUpperCase()} ${path}`;
-      if (ids[key]) op.operationId = ids[key];
-    }
-  }
-}
-
-export function applyOverlay(doc: Json, overlay: SpecOverlay): Json {
-  let next = overlay.refs && Object.keys(overlay.refs).length ? (rewriteRefs(doc, overlay.refs) as Json) : { ...doc };
-  if (!isRecord(next)) next = { ...doc };
-  if (overlay.servers?.length) applyServers(next, overlay.servers);
-  if (overlay.auth) applyAuth(next, overlay.auth);
-  if (overlay.operationIds) applyOperationIds(next, overlay.operationIds);
-  return next;
-}
-
-export function applyOverlayOperationIds(doc: Json, overlay: SpecOverlay): Json {
-  if (overlay.operationIds) applyOperationIds(doc, overlay.operationIds);
-  return doc;
 }
 
 const AUTH_KINDS = ["none", "bearer", "basic", "apiKey"] as const;

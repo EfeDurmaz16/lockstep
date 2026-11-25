@@ -1,0 +1,192 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Floor API",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "FLOOR_API_KEY",
+      "baseUrl": "FLOOR_BASE_URL"
+    },
+    "python": {
+      "credential": "FLOOR_API_API_KEY",
+      "baseUrl": "FLOOR_API_BASE_URL"
+    },
+    "go": {
+      "credential": "FLOOR_API_KEY",
+      "baseUrl": "FLOOR_BASE_URL"
+    },
+    "cli": {
+      "credential": "FLOOR_API_API_KEY",
+      "baseUrl": "FLOOR_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "FLOOR_API_KEY",
+      "baseUrl": "FLOOR_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "floor-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "FloorClient"
+    },
+    "python": {
+      "name": "floor-api",
+      "importRoot": "src",
+      "module": "floor_api",
+      "clientClass": "FloorClient",
+      "asyncClientClass": "AsyncFloorClient"
+    },
+    "go": {
+      "module": "example.com/floor",
+      "dir": "go",
+      "pkg": "floor",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "floor-api",
+      "entry": "bin/floor-api.mjs"
+    },
+    "mcp": {
+      "bin": "floor-api-mcp",
+      "entry": "bin/floor-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /benefits/{id}",
+      "operationId": "getBenefit",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "benefits",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "benefits",
+          "get"
+        ],
+        "asyncPath": [
+          "benefits",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Benefits",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "benefits",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "floor_benefits_get"
+      },
+      "docs": {
+        "resource": "benefits",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /benefits",
+      "operationId": "listBenefits",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "benefits",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "benefits",
+          "list"
+        ],
+        "asyncPath": [
+          "benefits",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Benefits",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "benefits",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "floor_benefits_list"
+      },
+      "docs": {
+        "resource": "benefits",
+        "method": "list"
+      }
+    }
+  ]
+}

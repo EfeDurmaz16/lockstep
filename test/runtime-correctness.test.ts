@@ -7,10 +7,10 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { MultipartUpload } from "../src/formbody.js";
-import { parseOpenApi } from "../src/parse.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 

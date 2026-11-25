@@ -39,7 +39,8 @@ pnpm lockstep help --all
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
 | `read` | The requests one SDK, CLI or MCP source sends, how each field was read, and whether the source is judged. `--claims` compares it with `--spec` or `--docs`. See [The read command](#the-read-command) |
 | `docs-check` | Docs examples (curl, HTTP, TS, JS, Python, CLI, JSON samples) vs the spec, SDK sources and CLI source. See `docs/docs-check.md` |
-| `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL |
+| `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL. A docs page is refused with the no-spec commands named |
+| `org <name\|domain\|npm:pkg\|docs url>` | Facts about a company's SDKs, CLIs and MCP servers from public data, two links per fact. `--out <dir>` writes `facts.json`, `facts.html`, `inventory.json`; `--json` prints the report; `--probe` sends at most 25 GET requests without credentials. See [org.md](org.md) |
 | `init` | Write `lockstep.yaml` |
 
 `lockstep help --all` adds the infra and demo commands CI and scripts call. Lab instruments are not lockstep commands; in a checkout they run as `pnpm bench lab <name>` after `pnpm build:bench`.

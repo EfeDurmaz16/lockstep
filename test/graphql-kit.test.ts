@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck, strictTypeErrors } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 import { parseGraphql } from "../src/graphql.js";
 import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { loadProjectFile } from "../src/project.js";

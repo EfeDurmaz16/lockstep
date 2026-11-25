@@ -58,10 +58,26 @@ describe("generator fingerprint", () => {
     expect(await detectGenerator(tree("hand-written"))).toEqual({ generator: "none", confidence: "none", markers: [], also: [] });
   });
 
+  it("stops reading source heads once no header rule can reach its three files (the answer is the same)", async () => {
+    const counted = (view: ReturnType<typeof tree>) => {
+      const read: string[] = [];
+      return { read, view: { ...view, list: () => view.list(), link: (path: string, line?: number) => view.link(path, line), read: (path: string, options?: { maxBytes?: number }) => (read.push(path), view.read(path, options)) } };
+    };
+    // Two source files cannot hold three generated headers: neither is read.
+    const hand = counted(tree("hand-written"));
+    expect(await detectGenerator(hand.view)).toEqual({ generator: "none", confidence: "none", markers: [], also: [] });
+    expect(hand.read.filter((path) => path.endsWith(".js"))).toEqual([]);
+    // Three files that carry the header are all read, and the generator is still found.
+    const swagger = counted(tree("go-swagger"));
+    expect((await detectGenerator(swagger.view)).generator).toBe("go-swagger");
+    expect(swagger.read.filter((path) => path.endsWith(".go")).length).toBe(3);
+  });
+
   it("reports a second generator in another directory under also", async () => {
     const found = await detectGenerator(tree("two-generators"));
     expect(found).toMatchObject({ generator: "speakeasy", confidence: "certain", version: "1.600.0" });
-    expect(found.also).toEqual([{ generator: "openapi-generator", dir: "internal/openapi", markers: [{ marker: ".openapi-generator/VERSION", path: "internal/openapi/.openapi-generator/VERSION" }] }]);
+    // The second generator keeps the confidence and the version its own markers give.
+    expect(found.also).toEqual([{ generator: "openapi-generator", dir: "internal/openapi", confidence: "certain", version: "7.4.0", markers: [{ marker: ".openapi-generator/VERSION", path: "internal/openapi/.openapi-generator/VERSION" }] }]);
   });
 
   it("says unknown, not none, when the tree it was given is truncated and holds no marker", async () => {

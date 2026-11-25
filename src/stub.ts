@@ -15,7 +15,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseSpecText } from "./source/document.js";
+import { parseYaml } from "./source/yaml.js";
 import { CannotJudgeError } from "./exit-policy.js";
 
 export const STUB_MARKER = "x-lockstep-stub";
@@ -45,7 +46,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function markerIsSet(text: string): boolean {
   const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   try {
-    const doc: unknown = body.trimStart().startsWith("{") ? JSON.parse(body) : parseYaml(body);
+    const doc: unknown = parseSpecText(body);
     if (!isRecord(doc)) return false;
     return doc[STUB_MARKER] === true || (isRecord(doc.info) && doc.info[STUB_MARKER] === true);
   } catch {

@@ -4,10 +4,10 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { generateSurfaces, kitCalls } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { kitCalls } from "../src/legacy-emit/docs.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
-import { cliEnvNames, cliProcessEnv } from "../src/cli-kit/model.js";
-import { parseOpenApi } from "../src/parse.js";
+import { cliEnvOfFiles, cliProcessEnv, type CliEnvNames } from "../src/cli-kit/model.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -31,11 +31,11 @@ function kitDir(files: Record<string, string>): string {
   return dir;
 }
 
-function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: ReturnType<typeof cliEnvNames> } {
+function fixtureKit(path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string>; bin: string; names: CliEnvNames } {
   const ir = parseOpenApi(path, readFileSync(resolve(path), "utf8"));
   const files = generateSurfaces(ir).files;
   const name = Object.keys((JSON.parse(files["package.json"] ?? "{}") as { bin: Record<string, string> }).bin)[0] ?? "";
-  return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvNames(name) };
+  return { ir, files, bin: join(kitDir(files), "bin", `${name}.mjs`), names: cliEnvOfFiles(files)! };
 }
 
 /** Only the variables a test sets: no inherited agent or CI marker changes the CLI's mode. */
@@ -217,7 +217,7 @@ afterAll(async () => {
 describe("customer branding", () => {
   it("puts no generator variable in the CLI source, compiled module, or reference page", () => {
     for (const name of ["cli.ts", "dist/cli.mjs", "CLI.md"]) expect(harborFiles[name], name).not.toContain("LOCKSTEP_");
-    expect(cliEnvNames("harbor")).toEqual({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL", profile: "HARBOR_PROFILE", configDir: "HARBOR_CONFIG_DIR", debug: "HARBOR_DEBUG" });
+    expect(cliEnvOfFiles(harborFiles)).toEqual({ apiKey: "HARBOR_API_KEY", baseUrl: "HARBOR_BASE_URL", profile: "HARBOR_PROFILE", configDir: "HARBOR_CONFIG_DIR", debug: "HARBOR_DEBUG" });
   });
 
   it("never sends a LOCKSTEP_TOKEN exported for another tool", async () => {

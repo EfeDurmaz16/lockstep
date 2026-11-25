@@ -1,17 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import {
-  emptyLockfile,
-  emptyPolishFields,
-  formatLockfile,
-  hashSource,
-  lookupUnit,
-  operationUnitKey,
-  parseLockfile,
-  shouldReuse,
-} from "../src/lockfile.js";
+import { emptyLock, formatLock, LOCK_FORMAT, parseLock, type LockUnitV2 } from "../src/lock/v2.js";
+import type { OperationKey } from "../src/match/key.js";
 
+// Lock format 2 (design-pr3 3.11): the polish freeze holds unit by unit. A unit's contract digest decides
+// whether its polished docs are reused, as the v1 source hash did.
 describe("lockfile contract", () => {
   it("records the polish freeze in DECISIONS and keeps the polish module", () => {
     const decisions = readFileSync(resolve("DECISIONS.md"), "utf8");
@@ -24,44 +18,42 @@ describe("lockfile contract", () => {
     expect(existsSync(resolve("src/polish.ts"))).toBe(true);
   });
 
-  it("requires source hash and empty polish fields on every unit", () => {
-    const fields = emptyPolishFields();
-    expect(fields).toEqual({ polishVersion: "", modelId: "", promptHash: "" });
-    const lock = emptyLockfile();
-    expect(lock.format).toBe(1);
+  it("requires a contract digest and the polish fields on every unit", () => {
+    const lock = emptyLock();
+    expect(lock.format).toBe(LOCK_FORMAT);
     expect(lock.polishVersion).toBe("");
     expect(lock.modelId).toBe("");
     expect(lock.promptHash).toBe("");
-    const key = operationUnitKey("get", "/customers/{id}", "getCustomer");
-    const sourceHash = hashSource({ method: "get", path: "/customers/{id}" });
-    lock.units[key] = {
+    const key = "op:id:getCustomer";
+    const contract = `sha256:${"a".repeat(64)}` as const;
+    const unit: LockUnitV2 = {
       kind: "operation",
       key,
-      sourceHash,
-      resource: "customers",
-      method: "get",
-      httpMethod: "GET",
-      path: "/customers/{id}",
-      ...fields,
+      contract,
+      canonical: { resourcePath: ["customers"], verb: ["get"] },
+      symbols: { ts: { name: "get", path: ["customers", "get"] } },
+      route: "GET /customers/{id}" as OperationKey,
+      polishVersion: "",
+      modelId: "",
+      promptHash: "",
     };
-    const roundTrip = parseLockfile(JSON.parse(formatLockfile(lock)));
-    expect(roundTrip.units[key]?.sourceHash).toBe(sourceHash);
+    lock.units[key] = unit;
+    const roundTrip = parseLock(JSON.parse(formatLock(lock)));
+    expect(roundTrip.units[key]?.contract).toBe(contract);
     expect(roundTrip.units[key]?.polishVersion).toBe("");
-    expect(shouldReuse(roundTrip.units[key]!, sourceHash)).toBe(true);
-    expect(shouldReuse(roundTrip.units[key]!, hashSource({ method: "get", path: "/changed" }))).toBe(false);
-    expect(lookupUnit(roundTrip, key, sourceHash)?.method).toBe("get");
-    expect(lookupUnit(roundTrip, key, "nope")).toBeUndefined();
+    expect(roundTrip.units[key]?.symbols.ts?.name).toBe("get");
   });
 
   it("refuses a unit that drops the polish identity fields", () => {
     expect(() =>
-      parseLockfile({
-        format: 1,
+      parseLock({
+        format: 2,
+        graph: `sha256:${"0".repeat(64)}`,
         polishVersion: "",
         modelId: "",
         promptHash: "",
         units: {
-          "op:GET /x x": { kind: "operation", sourceHash: "abc" },
+          "op:id:x": { kind: "operation", contract: `sha256:${"0".repeat(64)}`, symbols: {} },
         },
       }),
     ).toThrow(/polishVersion/);

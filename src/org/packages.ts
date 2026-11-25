@@ -9,6 +9,7 @@
 import type { RepoView } from "./repo-view.js";
 import type { RegistryClient, RegistryFact } from "./registry.js";
 import { githubRepoOf } from "./registry.js";
+import { stopsTheRun } from "./stops.js";
 import { parentDir, recordOf, stringOf, type PackageRef, type PackageSystem, type RepoRef, type TreeEntry } from "./types.js";
 
 export interface ManifestHit {
@@ -16,8 +17,20 @@ export interface ManifestHit {
   system: PackageSystem;
   name?: string;
   version?: string;
+  /** The file the version was read from, when it is not `path` (a Gradle build reads it from gradle.properties). */
+  versionFile?: string;
   private?: boolean;
+  /**
+   * A package.json with no entry point (main, module, exports, types, bin, files) and no runtime dependencies: a
+   * manifest for dev tooling (ably-chat-swift-dev-tooling holds only prettier), not the package a repository ships.
+   */
+  tooling?: true;
   bin?: string[];
+  /**
+   * The package is a plugin that adds commands to a CLI: an oclif block that names commands (the Salesforce CLI's
+   * plugin-api). The plugin ships no bin of its own; the CLI it plugs into runs it.
+   */
+  cliPlugin?: "oclif";
   dependencies: Array<{ system: PackageSystem; name: string; range: string }>;
   /** Why the name or the coordinates could not be read statically. A hit with this set is never "not published". */
   unresolved?: string;
@@ -49,9 +62,12 @@ function manifestFileKind(path: string): ManifestFile | undefined {
   return undefined;
 }
 
+/** A folder named as an example or a demo: "examples-composer", "ExampleApp", "sample_app", "demo". */
+const EXAMPLE_DIR = /(^|[-_.])(examples?|samples?|demos?)([-_.]|$)|^(example|sample|demo)apps?$/i;
+
 function manifestInScope(path: string): boolean {
   const dirs = path.split("/").slice(0, -1);
-  return dirs.length <= MAX_DEPTH && !dirs.some((segment) => SKIP_DIRS.has(segment.toLowerCase()));
+  return dirs.length <= MAX_DEPTH && !dirs.some((segment) => SKIP_DIRS.has(segment.toLowerCase()) || EXAMPLE_DIR.test(segment));
 }
 
 /** The name of a Python requirement: "httpx>=0.23,<1" -> "httpx". */
@@ -126,7 +142,11 @@ function fromPackageJson(path: string, text: string): ManifestHit | undefined {
   for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]) {
     for (const [dependency, range] of Object.entries(recordOf(body[field]))) if (typeof range === "string") dependencies.push({ system: "npm", name: dependency, range });
   }
-  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(bin.length ? { bin } : {}), dependencies };
+  const entry = ["main", "module", "exports", "types", "typings", "bin", "files", "browser"].some((field) => body[field] !== undefined);
+  const tooling = !entry && !dependencies.length;
+  const oclif = recordOf(body.oclif);
+  const cliPlugin = !bin.length && oclif.commands !== undefined;
+  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(tooling ? { tooling: true as const } : {}), ...(bin.length ? { bin } : {}), ...(cliPlugin ? { cliPlugin: "oclif" as const } : {}), dependencies };
 }
 
 function fromPyproject(path: string, text: string): ManifestHit | undefined {
@@ -200,7 +220,12 @@ function fromSetupCfg(path: string, text: string): ManifestHit | undefined {
 
 function fromSetupPy(path: string, text: string): ManifestHit | undefined {
   if (!/\bsetup\s*\(/.test(text)) return undefined;
-  const name = /\bname\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1];
+  // name="ShopifyAPI", or name=NAME with a module-level NAME = "ShopifyAPI" (Shopify/shopify_python_api).
+  const constant = (pattern: RegExp): string | undefined => {
+    const identifier = pattern.exec(text)?.[1];
+    return identifier ? new RegExp(`^${identifier}\\s*=\\s*['"]([^'"]+)['"]`, "m").exec(text)?.[1] : undefined;
+  };
+  const name = /\bname\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1] ?? constant(/\bname\s*=\s*([A-Za-z_][A-Za-z0-9_]*)\s*[,)\n]/);
   const version = /\bversion\s*=\s*['"]([^'"]+)['"]/.exec(text)?.[1];
   const scripts = consoleScripts(/console_scripts['"]?\s*[:=]\s*\[([^\]]*)\]/.exec(text)?.[1]);
   const requires = /install_requires\s*=\s*\[([^\]]*)\]/.exec(text)?.[1] ?? "";
@@ -262,6 +287,59 @@ function propertiesOf(text: string | undefined): Map<string, string> {
   return out;
 }
 
+/**
+ * The lines of a Gradle build that set the project itself: the top level, and the first level of an `allprojects`
+ * or `subprojects` block. A `group = "verification"` inside `tasks.register(...) { }` is a task's group, not the
+ * Maven group (resend-java line 36), so lines inside any other block are left out. Strings and comments do not
+ * count braces.
+ */
+export function gradleProjectLines(text: string): string {
+  const kept: string[] = [];
+  const stack: Array<string> = [];
+  let inBlockComment = false;
+  for (const line of text.split(/\r?\n/)) {
+    const startDepth = stack.length;
+    const enclosing = stack[stack.length - 1];
+    if (startDepth === 0 || (startDepth === 1 && (enclosing === "allprojects" || enclosing === "subprojects"))) kept.push(line);
+    let code = "";
+    for (let i = 0; i < line.length; i += 1) {
+      const char = line[i]!;
+      if (inBlockComment) {
+        if (char === "*" && line[i + 1] === "/") {
+          inBlockComment = false;
+          i += 1;
+        }
+        continue;
+      }
+      if (char === "/" && line[i + 1] === "*") {
+        inBlockComment = true;
+        i += 1;
+        continue;
+      }
+      if (char === "/" && line[i + 1] === "/") break;
+      if (char === '"' || char === "'") {
+        const end = line.indexOf(char, i + 1);
+        code += " ";
+        i = end < 0 ? line.length : end;
+        continue;
+      }
+      if (char === "{") {
+        const opener = /([A-Za-z_][A-Za-z0-9_.]*)\s*(?:\([^()]*\))?\s*$/.exec(code)?.[1] ?? "";
+        stack.push(opener);
+        code = "";
+        continue;
+      }
+      if (char === "}") {
+        stack.pop();
+        code = "";
+        continue;
+      }
+      code += char;
+    }
+  }
+  return kept.join("\n");
+}
+
 function gradleLiteral(text: string, key: string): string | undefined {
   return new RegExp(`^\\s*(?:project\\.)?${key}\\s*(?:=\\s*)?['"]([^'"$]+)['"]\\s*$`, "m").exec(text)?.[1];
 }
@@ -271,15 +349,31 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
   const local = propertiesOf(await view.read(dir ? `${dir}/gradle.properties` : "gradle.properties"));
   const rootProps = dir ? propertiesOf(await view.read("gradle.properties")) : local;
   const property = (name: string): string | undefined => local.get(name) ?? rootProps.get(name);
+  // Group and version are read only where they set the project (gradleProjectLines); coordinates() stays a call
+  // inside the mavenPublishing block, so it is read from the whole file.
+  const project = gradleProjectLines(text);
   const coordinates = /coordinates\s*\(\s*['"]([^'"$]+)['"]\s*,\s*['"]([^'"$]+)['"]\s*(?:,\s*['"]([^'"$]+)['"])?/.exec(text);
   // A group the build file assigns from an expression is not read from gradle.properties instead: the build would win.
-  const assignsGroup = /^\s*(?:project\.)?group\s*(?:=|\s['"])/m.test(text);
-  let group = coordinates?.[1] ?? gradleLiteral(text, "group") ?? (assignsGroup && !/^\s*(?:project\.)?group\s*=\s*(GROUP|group)\s*$/m.test(text) ? undefined : property("GROUP") ?? property("group"));
+  const assignsGroup = /^\s*(?:project\.)?group\s*(?:=|\s['"])/m.test(project);
+  let group = coordinates?.[1] ?? gradleLiteral(project, "group") ?? (assignsGroup && !/^\s*(?:project\.)?group\s*=\s*(GROUP|group)\s*$/m.test(project) ? undefined : property("GROUP") ?? property("group"));
   let artifact = coordinates?.[2] ?? gradleLiteral(text, "artifactId") ?? property("POM_ARTIFACT_ID");
-  const version = coordinates?.[3] ?? gradleLiteral(text, "version") ?? property("VERSION_NAME") ?? property("version");
-  if (!artifact && !dir) {
+  // The same for the version: `version = getVersionFromFile()` (auth0-java) wins over VERSION_NAME in gradle.properties.
+  const assignsVersion = /^\s*(?:project\.)?version\s*=/m.test(project) && !/^\s*(?:project\.)?version\s*=\s*(VERSION_NAME|version)\s*$/m.test(project);
+  const literal = coordinates?.[3] ?? gradleLiteral(project, "version");
+  const propertyFile = (name: string): string | undefined => (local.has(name) ? (dir ? `${dir}/gradle.properties` : "gradle.properties") : rootProps.has(name) ? "gradle.properties" : undefined);
+  const fromProperty = literal || assignsVersion ? undefined : property("VERSION_NAME") !== undefined ? "VERSION_NAME" : property("version") !== undefined ? "version" : undefined;
+  const version = literal ?? (fromProperty ? property(fromProperty) : undefined);
+  const versionFile = fromProperty ? propertyFile(fromProperty) : undefined;
+  // The root of a multi-project build (settings include subprojects) is an aggregator: its own coordinates
+  // (modern-treasury-java-root) are not what the build publishes, so the hit is never "not published".
+  let aggregator: string | undefined;
+  if (!dir) {
     const settings = (await view.read("settings.gradle.kts")) ?? (await view.read("settings.gradle")) ?? "";
-    artifact = /rootProject\.name\s*=\s*['"]([^'"$]+)['"]/.exec(settings)?.[1];
+    if (!artifact) artifact = /rootProject\.name\s*=\s*['"]([^'"$]+)['"]/.exec(settings)?.[1];
+    // An aggregator configures subprojects and declares no dependencies of its own; a root that is a library with
+    // a subproject (a dependencies block) is read as before.
+    const includes = /\binclude\s*\(|^\s*include\s+['"]/m.test(settings);
+    if (includes && /^\s*(subprojects|allprojects)\s*\{/m.test(text) && !/^\s*dependencies\s*\{/m.test(text)) aggregator = `${path} is the root of a multi-project Gradle build; its subprojects are what it publishes`;
   }
   if (group?.includes("${")) group = undefined;
   const dependencies: ManifestHit["dependencies"] = [];
@@ -289,9 +383,9 @@ async function fromGradle(view: RepoView, path: string, text: string): Promise<M
     path,
     system: "maven",
     ...(name ? { name } : {}),
-    ...(version && !version.includes("$") ? { version } : {}),
+    ...(version && !version.includes("$") ? { version, ...(versionFile ? { versionFile } : {}) } : {}),
     dependencies,
-    ...(!name ? { unresolved: `the Maven ${group ? "artifactId" : "group"} of ${path} is not a literal in the build files` } : {}),
+    ...(!name ? { unresolved: `the Maven ${group ? "artifactId" : "group"} of ${path} is not a literal in the build files` } : aggregator ? { unresolved: aggregator } : {}),
   };
 }
 
@@ -355,7 +449,10 @@ export async function manifestsIn(view: RepoView): Promise<ManifestHit[]> {
     let text: string | undefined;
     try {
       text = await view.read(entry.path, { maxBytes: MANIFEST_BYTES });
-    } catch {
+    } catch (error) {
+      // One manifest that cannot be read is left out; a spent budget or a rate limit stops the run instead of
+      // reading the repository with holes in it.
+      if (stopsTheRun(error)) throw error;
       continue;
     }
     if (text === undefined) continue;
@@ -410,7 +507,7 @@ function manifestDepth(path: string): number {
 }
 
 /** The back pointer of a registry answer: does its source repository name this repository? */
-function backPointerOf(fact: RegistryFact, ref: PackageRef, repo: RepoRef): "match" | "other-repo" | "none" | "unknown" {
+export function backPointerOf(fact: RegistryFact, ref: PackageRef, repo: RepoRef): "match" | "other-repo" | "none" | "unknown" {
   if (fact.status === "unknown") return "unknown";
   const stated = githubRepoOf(fact.sourceRepo?.url) ?? (ref.system === "go" ? githubRepoOf(`https://${ref.name}`) : undefined);
   if (!stated) return fact.sourceRepo ? "other-repo" : "none";

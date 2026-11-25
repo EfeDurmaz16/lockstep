@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info:
+  title: Collision Widgets
+  version: "1"
+paths:
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      tags: [widgets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+    put:
+      operationId: replaceWidget
+      tags: [widgets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+    patch:
+      operationId: patchWidget
+      tags: [widgets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }
+  /widgets/{id}/{algorithm}:
+    get:
+      operationId: getWidgetAlgorithm
+      tags: [widgets]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: algorithm, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { type: object }

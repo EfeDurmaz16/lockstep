@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 type Json = Record<string, unknown>;
 

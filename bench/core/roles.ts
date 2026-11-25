@@ -23,6 +23,8 @@ export interface PaginationInfo {
   /** "$.data", or "$" when the page is the array. */
   itemsPath?: string;
   cursorPath?: string;
+  /** The next page is named by a Link response header (rel="next"), not by the body. */
+  linkHeader?: boolean;
 }
 
 export interface RoleBinding {

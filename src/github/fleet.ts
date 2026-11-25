@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
+import type { GeneratedLanguageWord } from "../client/targets/registry.js";
 import { dirname, join, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "../source/yaml.js";
 import { parseRepo, type RepoRef } from "./client.js";
 
 /**
@@ -21,7 +22,7 @@ import { parseRepo, type RepoRef } from "./client.js";
  *     - docs                     # folders of Markdown to scan for affected examples
  */
 
-export type SdkLanguage = "typescript" | "python" | "go";
+export type SdkLanguage = GeneratedLanguageWord;
 
 interface TargetBase {
   /** Short stable name. It is part of the branch name and of the hidden markers, so renaming it orphans the old pull request. */

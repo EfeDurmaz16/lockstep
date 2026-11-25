@@ -1,0 +1,175 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Token Resource",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "TOKEN_RESOURCE_API_KEY",
+      "baseUrl": "TOKEN_RESOURCE_BASE_URL"
+    },
+    "python": {
+      "credential": "TOKEN_RESOURCE_API_KEY",
+      "baseUrl": "TOKEN_RESOURCE_BASE_URL"
+    },
+    "go": {
+      "credential": "TOKENRESOURCE_API_KEY",
+      "baseUrl": "TOKENRESOURCE_BASE_URL"
+    },
+    "cli": {
+      "credential": "TOKEN_RESOURCE_API_KEY",
+      "baseUrl": "TOKEN_RESOURCE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "TOKEN_RESOURCE_API_KEY",
+      "baseUrl": "TOKEN_RESOURCE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "token-resource",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "TokenResourceClient"
+    },
+    "python": {
+      "name": "token-resource",
+      "importRoot": "src",
+      "module": "token_resource",
+      "clientClass": "TokenResourceClient",
+      "asyncClientClass": "AsyncTokenResourceClient"
+    },
+    "go": {
+      "module": "example.com/tokenresource",
+      "dir": "go",
+      "pkg": "tokenresource",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "token-resource",
+      "entry": "bin/token-resource.mjs"
+    },
+    "mcp": {
+      "bin": "token-resource-mcp",
+      "entry": "bin/token-resource-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /token",
+      "operationId": "getCurrentToken",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "token",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "token",
+          "get"
+        ],
+        "asyncPath": [
+          "token",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Token",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "token",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "token_resource_token_get"
+      },
+      "docs": {
+        "resource": "token",
+        "method": "get"
+      }
+    },
+    {
+      "key": "DELETE /token",
+      "operationId": "deleteCurrentToken",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "token",
+          "delete"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "token",
+          "delete"
+        ],
+        "asyncPath": [
+          "token",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Token",
+        "method": "Delete",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "token",
+          "delete"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "token_resource_token_delete"
+      },
+      "docs": {
+        "resource": "token",
+        "method": "delete"
+      }
+    }
+  ]
+}

@@ -233,7 +233,7 @@ export function resourceName(
   return pathResourceName(path, operationId);
 }
 
-export function tagShares(ops: Array<{ tags: unknown }>): Map<string, number> {
+export function tagShares(ops: ReadonlyArray<{ tags: unknown }>): Map<string, number> {
   const counts = new Map<string, number>();
   for (const op of ops) {
     const tag = firstUsableTag(op.tags);
@@ -242,6 +242,50 @@ export function tagShares(ops: Array<{ tags: unknown }>): Map<string, number> {
   }
   const total = ops.length || 1;
   return new Map([...counts.entries()].map(([tag, count]) => [tag, count / total]));
+}
+
+/** One operation as the resource grouping reads it. */
+export interface GroupingRow {
+  readonly method: string;
+  /** The path as the spec writes it, query and fragment included. */
+  readonly path: string;
+  /** `groupingTags` of the operation's `tags`. */
+  readonly tags: readonly string[];
+  readonly operationId?: string;
+}
+
+/** Which resource each operation belongs to. */
+export interface ResourceGrouping {
+  /** The resource name of each row, in row order. */
+  readonly names: readonly string[];
+  /** Every resource name once, in the order resources are listed. */
+  readonly order: readonly string[];
+}
+
+/**
+ * The operation's tags as grouping reads them: only the first tag is ever
+ * used, and only when it is a string, so a list whose first entry is not a
+ * string groups as untagged.
+ */
+export function groupingTags(raw: unknown): string[] {
+  return Array.isArray(raw) && typeof raw[0] === "string" ? raw.filter((tag): tag is string => typeof tag === "string") : [];
+}
+
+/**
+ * The resource grouping step: the one place an operation's resource name is
+ * derived. A usable first tag names the resource unless that tag covers more
+ * than 40 percent of an API above 30 operations; otherwise the path's shape
+ * does (an authored `resource_verb` operationId can name it). Resources are
+ * listed by name. Pure: the rows are all it reads.
+ */
+export function groupResources(rows: readonly GroupingRow[]): ResourceGrouping {
+  const shares = tagShares(rows);
+  const names = rows.map((row) => {
+    const tag = firstUsableTag(row.tags);
+    return resourceName(row.path, row.tags, tag ? shares.get(tag) ?? 0 : 0, rows.length, row.operationId);
+  });
+  const order = [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  return { names, order };
 }
 
 export function largestResource(ir: ApiIR): { name: string; ops: number; share: number } {

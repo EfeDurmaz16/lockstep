@@ -1,0 +1,133 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "FunTranslations API",
+    "version": "2.3",
+    "baseUrl": "http://api.funtranslations.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "FUNTRANSLATIONS_API_KEY",
+      "baseUrl": "FUNTRANSLATIONS_BASE_URL"
+    },
+    "python": {
+      "credential": "FUNTRANSLATIONS_API_API_KEY",
+      "baseUrl": "FUNTRANSLATIONS_API_BASE_URL"
+    },
+    "go": {
+      "credential": "FUNTRANSLATIONS_API_KEY",
+      "baseUrl": "FUNTRANSLATIONS_BASE_URL"
+    },
+    "cli": {
+      "credential": "FUNTRANSLATIONS_API_API_KEY",
+      "baseUrl": "FUNTRANSLATIONS_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "FUN_TRANSLATIONS_API_KEY",
+      "baseUrl": "FUN_TRANSLATIONS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "funtranslations-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "FunTranslationsClient"
+    },
+    "python": {
+      "name": "funtranslations-api",
+      "importRoot": "src",
+      "module": "funtranslations_api",
+      "clientClass": "FunTranslationsClient",
+      "asyncClientClass": "AsyncFunTranslationsClient"
+    },
+    "go": {
+      "module": "example.com/funtranslations",
+      "dir": "go",
+      "pkg": "funtranslations",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "funtranslations-api",
+      "entry": "bin/funtranslations-api.mjs"
+    },
+    "mcp": {
+      "bin": "funtranslations-api-mcp",
+      "entry": "bin/funtranslations-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /translate/braille",
+      "operationId": "braille_list_1",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "translateBraille",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "translate_braille",
+          "list"
+        ],
+        "asyncPath": [
+          "translate_braille",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "text",
+              "name": "text"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TranslateBraille",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "BrailleList1Params",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "translate-braille",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "text": "--text"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "fun_translations_translate_braille_list"
+      },
+      "docs": {
+        "resource": "translateBraille",
+        "method": "list"
+      }
+    }
+  ]
+}

@@ -5,10 +5,11 @@
  */
 import type { GeneratorFingerprint, GeneratorId } from "../read/dialects/fingerprint.js";
 import { nameTokens, orgLanguageOf, scoreListing } from "./discover.js";
+import { languageLibraryName, orgTokensOf } from "./family.js";
 import { manifestsIn, type ManifestHit } from "./packages.js";
 import type { RegistryFact } from "./registry.js";
 import { FileTooLarge, readCapped, type RepoView } from "./repo-view.js";
-import { parentDir, type ClassEvidence, type PackageRef, type PackageSystem, type Provenance, type RepoKind, type RepoListing, type SurfaceKind, type TreeEntry } from "./types.js";
+import { githubPage, parentDir, type ClassEvidence, type PackageRef, type PackageSystem, type Provenance, type RepoKind, type RepoListing, type SurfaceKind, type TreeEntry } from "./types.js";
 
 export interface Classification {
   kind: RepoKind;
@@ -35,21 +36,53 @@ const VENDOR_GENERATORS: ReadonlySet<GeneratorId> = new Set(["stainless", "fern"
 const MCP_DEPENDENCIES: ReadonlySet<string> = new Set(["@modelcontextprotocol/sdk", "mcp", "fastmcp", "github.com/mark3labs/mcp-go", "github.com/modelcontextprotocol/go-sdk"]);
 const SERVER_ENTRY = /(^|\/)(src\/)?(server|index|main|__main__|app|cli)\.(ts|mts|js|mjs|py|go)$|(^|\/)cmd\/[^/]+\/main\.go$/;
 const SOURCE_EXT = /\.(ts|mts|js|mjs|cjs|py|go|java|kt|cs|php|rb|swift|rs|dart|scala|m|mm)$/;
-const SDK_ROLE_TOKENS: ReadonlySet<string> = new Set(["sdk", "client", "api", "openapi"]);
-const SDK_DESCRIPTION = /\b(sdk|client|library|wrapper|bindings|api)\b/i;
-const SDK_CLIENT_DESCRIPTION = /\b(sdk|client|client library|wrapper|bindings)\b/i;
+const SDK_ROLE_TOKENS: ReadonlySet<string> = new Set(["sdk", "sdks", "client", "clients", "api", "apis", "openapi"]);
+const SDK_DESCRIPTION = /\b(sdks?|client|library|wrapper|bindings|api)\b/i;
+/**
+ * A description that names the repository a client of an API: "Node.js client for Replicate", "JavaScript wrapper for
+ * the PagerDuty API", "The Official Twilio SendGrid Golang API Library", "Java library provides convenient access to
+ * TrueLayer APIs", "Android Developer kit for GetResponse API v3".
+ */
+const SDK_CLIENT_DESCRIPTION = /\b(sdk|client|client library|wrapper|bindings|api library|developer kit)\b|\blibrar(y|ies)\b[^.]{0,80}\bapis?\b/i;
+/** A homepage on a docs page of a libraries or SDKs section (segment.com/libraries/python, posthog.com/docs/libraries/ruby). */
+const LIBRARY_HOMEPAGE = /^https?:\/\/[^/]+\/(?:[^?#]*\/)?(libraries|sdks?|client-libraries)(\/|$)/i;
+/** The listing calls the repository a command-line program. */
+const CLI_DESCRIPTION = /\b(cli|command[- ]line( interface| tool)?)\b/i;
+/** Name words of a repository that shows how to use something, or documents it, rather than being it. */
+/** Folder words of test code: a package under integration-test/ is a test of the SDK, not a part of it. */
+const TEST_TOKENS: ReadonlySet<string> = new Set(["test", "tests", "testing", "integration", "e2e", "fixtures", "benchmarks"]);
+const EXAMPLE_TOKENS: ReadonlySet<string> = new Set(["example", "examples", "sample", "samples", "demo", "demos", "starter", "template", "templates", "boilerplate", "tutorial", "tutorials", "workshop", "quickstart", "training", "docs", "cookbook", "cookbooks", "recipes", "playground", "course", "courses"]);
 const MCP_CONFIG_FILES = /(^|\/)(\.mcp\.json|gemini-extension\.json|server\.json|mcp\.json|smithery\.yaml)$/;
 const SPEC_EXT = /\.(ya?ml|json|graphql|gql)$/i;
 const DOCS_ROOT_FILES = /^(docs\.json|mint\.json|docusaurus\.config\.(js|ts|mjs|cjs)|mkdocs\.ya?ml|fern\/docs\.yml)$/;
 const README = /^readme(\.(md|markdown|rst|txt))?$/i;
-const DESCRIPTION_DEPRECATED = /\b(deprecated|no longer (actively )?(maintained|supported)|unmaintained|superseded by|end[- ]of[- ]life)\b/i;
+export const DESCRIPTION_DEPRECATED = /\b(deprecated|no longer (actively )?(maintained|supported)|unmaintained|superseded by|end[- ]of[- ]life)\b/i;
+/**
+ * A README line that says the repository itself is deprecated. The subject must be the SDK, library or project
+ * ("This SDK is deprecated", "The Asana Ruby SDK is no longer supported"), or the line is a deprecation heading. A
+ * line about something else is not enough: "Python 3.10 ... no longer maintained upstream" (dropbox-sdk-python) is
+ * about Python, and "The PageAction event type is deprecated" (video-core-js) is about one event type.
+ */
+const README_SUBJECT = String.raw`\b(this|the|our)\s+(?:[\w.@/+#-]+\s+){0,4}?(sdk|library|package|repository|repo|project|client|module|gem|cli|plugin|integration|wrapper|bindings)\b`;
+const README_STATE = String.raw`\b(is|has been|was|are|have been)\s+(now\s+|officially\s+|being\s+)?(deprecated|archived|retired|unmaintained|superseded|sunset|discontinued|no longer (actively )?(maintained|supported|developed|updated))\b`;
 const README_DEPRECATED: readonly RegExp[] = [
   /^[\s#>*_!:[\]-]*(⚠️\s*)?(deprecated|deprecation notice)\b/i,
-  /\b(this|the)\s+(sdk|library|package|repository|repo|project|client|module|gem|cli|plugin|integration)\b.{0,60}\b(is|has been|was)\s+(now\s+|officially\s+)?(deprecated|archived|retired|unmaintained|superseded|sunset)\b/i,
-  /\bno longer (actively )?(maintained|supported|developed)\b/i,
-  /\bsuperseded by\b/i,
-  /\bplease use\b.{0,80}\binstead\b/i,
+  new RegExp(`${README_SUBJECT}.{0,60}?${README_STATE}`, "i"),
 ];
+
+/**
+ * The part of a deprecation line that says it, for a quote: the subject and its state ("The Asana Ruby SDK is no
+ * longer supported"), or the heading word. undefined when the line is not a deprecation line.
+ */
+export function deprecationPhrase(line: string): string | undefined {
+  for (const pattern of README_DEPRECATED) {
+    const match = pattern.exec(line);
+    if (match) return match[0].replace(/^[\s#>*_!:[\]-]+/, "").trim();
+  }
+  return undefined;
+}
+/** A GitHub login named as a community organization: supabase-community, community-acme. */
+const COMMUNITY_LOGIN = /(^|[-_])community([-_]|$)/i;
 const SYSTEM_LANGUAGE: Record<PackageSystem, string> = { npm: "javascript", pypi: "python", go: "go", maven: "java", rubygems: "ruby", nuget: "csharp", packagist: "php" };
 
 function regexEscape(text: string): string {
@@ -97,10 +130,13 @@ async function mcpConfigFile(view: RepoView, entries: readonly TreeEntry[]): Pro
   return undefined;
 }
 
-async function specFiles(view: RepoView, entries: readonly TreeEntry[]): Promise<ClassEvidence[]> {
+async function specFiles(view: RepoView, entries: readonly TreeEntry[], specRepo: boolean): Promise<ClassEvidence[]> {
   const candidates = entries
     .filter((entry) => entry.type === "blob" && SPEC_EXT.test(entry.path))
-    .filter((entry) => !entry.path.includes("/") || /^(spec|specs|openapi|swagger|schema|api)\//i.test(entry.path))
+    // At the root only a file whose name says spec (openapi.yaml, swagger.json, api.yml, schema.graphql), unless the
+    // repository's own name says it holds a spec (Xero-OpenAPI keeps xero_accounting.yaml): reading every codecov.yml
+    // and docker-compose.yml of every candidate spent the raw-read budget on files that are never a spec.
+    .filter((entry) => (!entry.path.includes("/") && (specRepo || /openapi|swagger|spec|api|schema|\.(graphql|gql)$/i.test(entry.path))) || /^(spec|specs|openapi|swagger|schema|api)\//i.test(entry.path))
     .filter((entry) => !/(^|\/)(package(-lock)?|tsconfig|composer|renovate|\.?eslintrc|\.prettierrc|lerna|nx|turbo|vercel|netlify|app)\.json$|(^|\/)\.[^/]*$/i.test(entry.path))
     .sort((a, b) => Number(/openapi|swagger|spec|api/i.test(b.path)) - Number(/openapi|swagger|spec|api/i.test(a.path)) || (a.path < b.path ? -1 : 1))
     .slice(0, 6);
@@ -146,14 +182,20 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const primarySystem = extra.primary?.system ?? [...named].sort((a, b) => a.path.split("/").length - b.path.split("/").length)[0]?.system;
   const language = languageFor(primarySystem, listing, entries);
 
+  // A repository whose name says it shows, teaches or documents something ("android_sdk_demo_apps", "groq-api-cookbook",
+  // "mcp-course", "checkout-mobile-docs") gets no listing rule: it is not the SDK, CLI or MCP server. A generator marker
+  // still makes a repository an SDK.
+  const nameWords = nameTokens(listing.name);
+  const showsHow = nameWords.some((token) => EXAMPLE_TOKENS.has(token)) || /getting[-_]?started/i.test(listing.name);
+
   // mcp
   let kind: RepoKind | undefined;
   const mcpHit = hits.find((hit) => hit.dependencies.some((dependency) => isMcpDependency(dependency.name)));
-  if (mcpHit && (!mcpHit.path.includes("/") || repoTokens.has("mcp"))) {
+  if (!showsHow && mcpHit && (!mcpHit.path.includes("/") || repoTokens.has("mcp"))) {
     const dependency = mcpHit.dependencies.find((entry) => isMcpDependency(entry.name))!;
     kind = "mcp";
     because.push({ rule: "kind:mcp-dependency", file: mcpHit.path, text: `${dependency.name} ${dependency.range}`.trim() });
-  } else if (repoTokens.has("mcp")) {
+  } else if (!showsHow && repoTokens.has("mcp")) {
     const entry = entries.find((candidate) => candidate.type === "blob" && SERVER_ENTRY.test(candidate.path));
     const bin = hits.find((hit) => hit.bin?.length);
     const config = await mcpConfigFile(view, entries);
@@ -173,14 +215,25 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
 
   // sdk evidence, used by the cli rule (a library that also ships a bin) and the sdk rule
   const sdkEvidence: ClassEvidence[] = [];
-  // A role signal keeps a build tool or a UI kit with a package manifest (a "js" topic is enough for score 3) out of sdk.
-  const roleSignal = [...repoTokens].some((token) => SDK_ROLE_TOKENS.has(token)) || listing.topics.some((topic) => SDK_ROLE_TOKENS.has(topic.toLowerCase())) || SDK_DESCRIPTION.test(listing.description);
+  // A role signal keeps a build tool or a UI kit with a package manifest (a "js" topic is enough for score 3) out of sdk:
+  // a role word in the name or a topic, a description that names a library, a name that is the company's plus a
+  // language ("cronofy-ruby"; a name of one language word, "go", when the package name holds the company's), or a
+  // homepage in a libraries or SDKs section of a docs site.
+  const orgTokens = orgTokensOf(logins);
+  const nameKind = languageLibraryName(listing.name, orgTokens);
+  const primaryName = (extra.primary?.name ?? named[0]?.name ?? "").toLowerCase();
+  const libraryName = nameKind === "named" || (nameKind === "bare" && nameTokens(primaryName).some((token) => orgTokens.includes(token)));
+  const libraryHomepage = LIBRARY_HOMEPAGE.test(listing.homepage ?? "");
+  const roleWord = [...repoTokens].some((token) => SDK_ROLE_TOKENS.has(token)) || listing.topics.some((topic) => SDK_ROLE_TOKENS.has(topic.toLowerCase())) || SDK_DESCRIPTION.test(listing.description);
+  const roleSignal = roleWord || libraryName || libraryHomepage;
+  const clientDescription = SDK_CLIENT_DESCRIPTION.test(listing.description);
   const sources = entries.filter((entry) => entry.type === "blob" && SOURCE_EXT.test(entry.path)).length;
+  const signal = (): string => (roleWord ? `listing score ${score}` : libraryName ? `listing score ${score}; the name is the company's and a language` : `listing score ${score}; homepage ${listing.homepage}`);
   if (generator.confidence === "certain") sdkEvidence.push({ rule: "kind:sdk-generator-marker", file: generator.markers[0]?.path ?? "", text: generator.generator });
-  else if (named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, listing score ${score}` });
-  else if (!named.length && score >= 3 && SDK_CLIENT_DESCRIPTION.test(listing.description) && sources >= 1) {
+  else if (!showsHow && named.length && score >= 3 && roleSignal) sdkEvidence.push({ rule: "kind:sdk-library-manifest", file: named[0]!.path, text: `${named[0]!.system}:${named[0]!.name}, ${signal()}` });
+  else if (!showsHow && !named.length && score >= 3 && (clientDescription || libraryName) && sources >= 1) {
     // No package manifest (an SDK copied in by hand, or built by Gradle or Xcode): the listing calls it a client and it holds source code.
-    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: `https://github.com/${listing.owner}/${listing.name}`, text: `${listing.description.slice(0, 120)}; ${sources} source files` });
+    sdkEvidence.push({ rule: "kind:sdk-listing-and-source", file: githubPage(listing.owner, listing.name), text: `${(listing.description || listing.name).slice(0, 120)}; ${sources} source files` });
   }
 
   // cli
@@ -211,6 +264,25 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
         ];
       }
     }
+    // The listing itself calls the repository the company's CLI ("cli" in the name or a topic, "Command Line Interface"
+    // in the description, and the company's name in the repository name or the description, or a repository named only
+    // "cli") and it builds a program: a bin at the root or a Go main. The README need not show the command. A name with
+    // an example word ("cli-example") is not the CLI.
+    const saysCli = repoTokens.has("cli") || listing.topics.some((topic) => topic.toLowerCase() === "cli") || CLI_DESCRIPTION.test(listing.description);
+    const ownCli = nameWords.join("-") === "cli" || nameWords.some((token) => orgTokens.includes(token)) || nameTokens(listing.description).some((token) => orgTokens.includes(token));
+    const listingCli = saysCli && ownCli && !showsHow;
+    if (!cli && listingCli) {
+      // In a monorepo the CLI's package sits in a folder: a published package anywhere whose bin is the company's name
+      // (vercel's packages/cli ships the bin "vercel").
+      const bin = hits.find((candidate) => candidate.bin?.length && !candidate.path.includes("/")) ?? hits.find((candidate) => candidate.name && !candidate.private && candidate.bin?.some((name) => orgTokens.includes(name.toLowerCase())));
+      const main = goMod ? (entries.find((entry) => entry.path === "main.go") ?? entries.find((entry) => /^cmd\/[^/]+\/main\.go$/.test(entry.path))) : undefined;
+      const evidence = bin ? { rule: "kind:cli-bin", file: bin.path, text: `bin ${bin.bin!.join(", ")}` } : main ? { rule: "kind:cli-go-main", file: main.path, text: main.path === "main.go" ? (goMod?.name?.split("/").pop() ?? "main.go") : main.path.split("/")[1]! } : undefined;
+      if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: githubPage(listing.owner, listing.name), text: (listing.description || listing.name).slice(0, 160) }];
+    }
+    // A published plugin of an oclif CLI (an oclif block that names commands) adds commands to that CLI: it is a CLI
+    // surface even with no bin of its own.
+    const plugin = hits.find((candidate) => candidate.cliPlugin && candidate.name && !candidate.private && !candidate.path.includes("/"));
+    if (!cli && plugin && !showsHow) cli = [{ rule: "kind:cli-plugin", file: plugin.path, text: `${plugin.name}, an ${plugin.cliPlugin} plugin` }];
     if (cli) {
       if (!repoTokens.has("cli") && sdkEvidence.length) {
         kind = "sdk";
@@ -225,7 +297,7 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
 
   // spec
   if (!kind) {
-    const specs = await specFiles(view, entries);
+    const specs = await specFiles(view, entries, /openapi|swagger|spec|schema|generator|codegen/i.test(listing.name));
     const sources = entries.filter((entry) => entry.type === "blob" && SOURCE_EXT.test(entry.path)).length;
     if (specs.length && sources < specs.length * 20) {
       kind = "spec";
@@ -252,18 +324,34 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
     because.push({ rule: "kind:other", text: named.length ? `listing score ${score} with a package manifest` : "no generator marker, no package manifest that names a package" });
   }
 
-  if (kind === "sdk" || kind === "cli" || kind === "mcp") {
-    // Packages of a monorepo below the root are parts of their own.
+  // Packages of a monorepo below the root are parts of their own. In a monorepo (no published package at the root,
+  // named ones in two or more folders) the primary package is a part too, in its own folder: the root is not it. A
+  // root manifest the registries do not list is the workspace's (livekit/python-sdks), not a package.
+  const rootPublished = rootHits.some((root) => !extra.registry || extra.registry.some((fact) => fact.status === "published" && fact.ref.system === root.system && fact.ref.name.toLowerCase() === root.name!.toLowerCase()));
+  // A root Gradle or Maven build file that names no artifact (an aggregator: dropbox-sdk-java's build.gradle) makes the
+  // repository one SDK built from modules, not a monorepo of packages. A package.json with no name is a workspace root.
+  const rootAggregator = hits.some((hit) => !hit.path.includes("/") && hit.system === "maven" && (!hit.name || hit.unresolved !== undefined || hit.private === true));
+  const monorepo = !rootPublished && !rootAggregator && new Set(named.filter((candidate) => candidate.path.includes("/")).map((candidate) => parentDir(candidate.path))).size >= 2;
+  const partsOf = (only: "all" | "named-as-surface"): void => {
     for (const hit of named.filter((candidate) => candidate.path.includes("/"))) {
       const dir = parentDir(hit.path);
-      if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || hit.name === extra.primary?.name) continue;
+      if (parts.some((part) => part.dir === dir) || rootHits.some((root) => root.name === hit.name) || (!monorepo && hit.name === extra.primary?.name)) continue;
       // A Go module's major version folder (v2/go.mod) is the same SDK, not a part.
       if (hit.system === "go" && /^v\d+$/.test(dir)) continue;
-      const partTokens = new Set(nameTokens(hit.name!));
-      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && partTokens.has("cli") ? "cli" : "sdk";
+      const words = new Set([...nameTokens(hit.name!), ...nameTokens(dir.split("/").pop() ?? "")]);
+      const partKind: SurfaceKind = hit.dependencies.some((dependency) => isMcpDependency(dependency.name)) ? "mcp" : hit.bin?.length && words.has("cli") ? "cli" : "sdk";
+      // A package under an example, tutorial or test folder shows or tests the surface; it is not a part of it.
+      if (dir.split("/").some((segment) => nameTokens(segment).some((token) => EXAMPLE_TOKENS.has(token) || TEST_TOKENS.has(token)))) continue;
+      if (only === "named-as-surface" && partKind === "sdk" && !["sdk", "sdks", "client", "clients"].some((word) => words.has(word))) continue;
+      if (only === "named-as-surface" && partKind === "cli" && hit.private) continue;
       parts.push({ kind: partKind, language: languageFor(hit.system, listing, entries), dir, because: [{ rule: `part:${partKind}`, file: hit.path, text: `${hit.system}:${hit.name}` }] });
     }
-  }
+  };
+  if (kind === "sdk" || kind === "cli" || kind === "mcp") partsOf("all");
+  // A monorepo whose listing names no surface (netlify/build, Shopify/shopify-app-js) may still hold the company's
+  // SDK, CLI or MCP server in a folder: a package whose own name or folder says sdk or client, a bin whose package or
+  // folder says cli, or an MCP dependency. Only those parts are surfaces; the root stays left out.
+  else if (kind === "other" && monorepo && !showsHow) partsOf("named-as-surface");
 
   because.push({ rule: "language", ...(primarySystem ? { text: `${primarySystem} package` } : { text: `GitHub language ${listing.language ?? "none"}` }) });
 
@@ -274,10 +362,10 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   const deprecatedPackage = (extra.registry ?? []).find((fact) => fact.status === "published" && fact.deprecated);
   if (listing.archived) {
     provenance = "archived";
-    because.push({ rule: "provenance:archived", file: `https://github.com/${listing.owner}/${listing.name}`, text: "GitHub marks the repository archived" });
+    because.push({ rule: "provenance:archived", file: githubPage(listing.owner, listing.name), text: "GitHub marks the repository archived" });
   } else if (DESCRIPTION_DEPRECATED.test(listing.description)) {
     provenance = "deprecated";
-    because.push({ rule: "provenance:deprecated-description", file: `https://github.com/${listing.owner}/${listing.name}`, text: listing.description.slice(0, 200) });
+    because.push({ rule: "provenance:deprecated-description", file: githubPage(listing.owner, listing.name), text: listing.description.slice(0, 200) });
   } else if (deprecatedLine >= 0 && readmeEntry) {
     provenance = "deprecated";
     because.push({ rule: "provenance:deprecated-readme", file: readmeEntry.path, line: deprecatedLine + 1, text: readme[deprecatedLine]!.trim().slice(0, 200) });
@@ -287,12 +375,27 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
   } else if (!login.includes(listing.owner.toLowerCase())) {
     provenance = "community";
     because.push({ rule: "provenance:community", text: `${listing.owner} is not one of ${logins.join(", ")}` });
-  } else if (VENDOR_GENERATORS.has(generator.generator) && generator.confidence !== "none") {
-    provenance = "vendor-generated";
-    because.push({ rule: "provenance:vendor-generated", file: generator.markers[0]?.path ?? "", text: generator.generator });
+  } else if (COMMUNITY_LOGIN.test(listing.owner)) {
+    // A login the company's site links to may be its community organization (supabase-community): its repositories
+    // are found, and they are community libraries, not the company's own.
+    provenance = "community";
+    because.push({ rule: "provenance:community", text: `${listing.owner} is named as a community organization` });
   } else {
-    provenance = "first-party";
-    because.push({ rule: "provenance:first-party", text: generator.generator === "none" ? "under the company's login, no vendor generator marker" : `under the company's login, built with ${generator.generator}` });
+    const built = generatorProvenance(generator);
+    provenance = built.provenance;
+    because.push(built.because);
   }
   return { kind, language, provenance, because, parts };
+}
+
+/**
+ * The last two provenance rules, which depend only on the generator: a vendor generator's marker makes a surface
+ * under the company's login vendor-generated, anything else first-party. A part of a monorepo with its own
+ * generator takes this again for that generator (inventory.ts), when its repository came out of these two rules.
+ */
+export function generatorProvenance(generator: GeneratorFingerprint): { provenance: "vendor-generated" | "first-party"; because: ClassEvidence } {
+  if (VENDOR_GENERATORS.has(generator.generator) && generator.confidence !== "none") {
+    return { provenance: "vendor-generated", because: { rule: "provenance:vendor-generated", file: generator.markers[0]?.path ?? "", text: generator.generator } };
+  }
+  return { provenance: "first-party", because: { rule: "provenance:first-party", text: generator.generator === "none" ? "under the company's login, no vendor generator marker" : `under the company's login, built with ${generator.generator}` } };
 }

@@ -1,3 +1,4 @@
+import { ORG_FLAGS } from "./commands/org.js";
 import { DOCS_CHECK_HELP } from "./docs-check/help-text.js";
 
 const PRODUCT = `lockstep <command>
@@ -31,6 +32,7 @@ Provider loop
 No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
   fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
+  org <name|domain|npm:pkg|docs-url> [--out dir]   facts about a company's SDKs, CLIs and MCP servers
   recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
   import har|postman <file> [--out openapi.json]   OpenAPI 3.1 from traffic or a collection
   record --target <api-url> [--out traffic.har] [-- test command]   record your tests to HAR
@@ -40,7 +42,7 @@ Integrator
   read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec f] [--claims]  the requests a source sends
 
 Also
-  analyze [spec] [--out ir.json]
+  analyze [spec] [--out graph.ndjson]
   init [--out lockstep.yaml] [--force]
   demo-harbor
   demo-evolve
@@ -83,15 +85,41 @@ Infra (CI and scripts call these)
 Lab instruments moved to the private bench package: pnpm build:bench, then pnpm bench lab help.
 `;
 
+/** The org page: the flag lines come from ORG_FLAGS, the list the command itself parses. */
+function orgHelp(): string {
+  const width = Math.max(...ORG_FLAGS.map((flag) => `${flag.name}${flag.kind === "value" ? " <value>" : ""}`.length));
+  const flags = ORG_FLAGS.map((flag) => `  ${`${flag.name}${flag.kind === "value" ? " <value>" : ""}`.padEnd(width)}  ${flag.summary ?? ""}`.trimEnd());
+  return `lockstep org <name | domain | npm:pkg | pypi:pkg | maven:group:artifact | https://docs-url> [flags]
+
+Facts about what a company ships for developers: its SDKs, CLIs and MCP
+servers, found on GitHub and the package registries. Each fact names what two
+files or two answers state, with two links to check it; no judgment, no score.
+No repository is cloned in full by default (a file tree the REST API does not
+give whole is listed through a blobless partial clone), and nothing is sent to
+the company's API unless --probe is given. Without a GitHub token GitHub allows
+about 60 REST calls an hour; one org takes about 15 to 45.
+
+Flags:
+${flags.join("\n")}
+
+Exit 0 when the report is complete, 2 when it is partial (rate limit, budget,
+a repository a network error kept out), on an offline miss, or when the input
+or a flag is wrong. Never 1. See docs/org.md.
+`;
+}
+
 const COMMANDS: Record<string, string> = {
   names: `lockstep names [spec] [--out dir] [--fresh] [--why] [--json|--md] [--strict]
 
 Print every operation, the name each surface gives it, the rule that chose the
 name, and the alternatives that lost. Reads lockstep.lock from --out or
 generate.out, so pinned names show as pinned; --fresh ignores the lock and
-shows what a new kit would get. --why adds the decision trace. --strict exits
-1 when any emitted name is a fallback (a last rung of the collision ladder,
-an underscore escape or a bare HTTP verb). Overrides: x-lockstep-name in the spec, names: in
+shows what a new kit would get. --why adds the decision trace. --json prints
+api, version, style, summary (rule counts and fallback names) and operations,
+each with its canonical name and its spelling on all six targets (with --why,
+its rule and trace too). --strict exits 1 when any emitted name is a fallback
+(a last rung of the collision ladder, an underscore escape or a bare HTTP
+verb), with either output. Overrides: x-lockstep-name in the spec, names: in
 lockstep.yaml. See docs/naming.md.
 `,
   "docs-check": DOCS_CHECK_HELP,
@@ -104,7 +132,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -122,6 +150,13 @@ A generated kit can run lockstep generate again from that folder.
 Docs: README.md for users (every example runs in check claim 4),
 MAINTAINING.md, api.md, reference/<resource>.md, llms.txt, llms-full.txt,
 AGENTS.md and skills/<api>-<resource>/SKILL.md.
+Also graph.ndjson (the spec as Lockstep read it), surface-manifest.v2.json,
+surface-contract.json, and lockstep.lock, which pins each operation's name on
+all six targets. A format 1 lock is migrated to format 2 on the first run; the
+notes print once. Every surface reads one credential name, <PREFIX>_API_KEY
+(or api.tokenEnv), and one base URL name, <PREFIX>_BASE_URL.
+Prints kept, degraded and omitted counts per target. --strict exits 1 and
+writes nothing when a target omits something the spec declares.
 --previous old-spec diffs the old spec against this one: CHANGELOG.md gets a
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.
@@ -177,7 +212,7 @@ Uses api.spec and generate.out from lockstep.yaml when omitted.
   check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
 lockstep check [spec] --against <url> [--limit N] [--token-env NAME|--token-stdin] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
-lockstep check --ir ir.json --base-url <url> --gen <dir>
+lockstep check --ir graph.ndjson --base-url <url> --gen <dir>
 
 First form regenerates fresh temporary surfaces from the resolved spec,
 starts a spec-derived reference server,
@@ -410,6 +445,7 @@ the SDKs send, no route is called undocumented.
 No spec is needed. Exit 0 no drift, 1 drift, 2 cannot judge.
 See https://github.com/EfeDurmaz16/lockstep/blob/main/docs/fleet.md
 `,
+  org: orgHelp(),
   recover: `lockstep recover [--sdk <path|npm:pkg|pypi:pkg|github:org/repo>]... [--har traffic.har]... [--postman collection.json]... [--docs url|dir|file]... [--out dir] [--title text] [--base-url url] [--redact name]... [--force] [--json]
 
 Draft an OpenAPI 3.1 document for an API that has none. SDK call sites give
@@ -454,9 +490,11 @@ Next: lockstep recover --har traffic.har. See docs/recover.md.
 Fetch or read a spec and write the kit folder to lockstep-out.
 Same surfaces as lockstep generate, including CI and lockstep.yaml.
 `,
-  analyze: `lockstep analyze [spec] [--out ir.json]
+  analyze: `lockstep analyze [spec] [--out graph.ndjson]
 
 Print operation, resource, schema, and auth counts.
+--out writes the graph Lockstep read as graph.ndjson. A path ending in .json
+gets the older ir.json shape instead, with a notice.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   init: `lockstep init [--out lockstep.yaml] [--force]

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { generateSurfaces } from "../src/generate.js";
+import { resolve } from "node:path";
+import { parse } from "yaml";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { parseReleaseManifest, proveReleaseIrVersion } from "../src/artifact-proof.js";
-import { canonicalIrSha256, parseArtifactManifest, pythonArchiveVersion } from "../src/release-artifacts.js";
+import { renderReleaseWorkflow } from "../src/ci-workflow.js";
+import { graphDigest } from "../src/graph/hash.js";
+import { legacyOrigin } from "../src/graph/legacy.js";
+import { IR_FORMAT, irSha256Of, parseArtifactManifest, pythonArchiveVersion } from "../src/release-artifacts.js";
 import type { ApiIR } from "../src/ir.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -61,7 +66,69 @@ describe("generated release authority", () => {
       version: "1.2.3",
       name: "Release Fixture",
     } as ApiIR;
-    expect(canonicalIrSha256(reordered)).toBe(canonicalIrSha256(API));
+    expect(irSha256Of(reordered)).toBe(irSha256Of(API));
+  });
+
+  it("names the hash format and hashes the graph behind the view, not the view's JSON", () => {
+    const text = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
+    const api = parseOpenApi("harbor", text);
+    const files = generateSurfaces(api, { specText: text }).files;
+    const release = parseReleaseManifest(JSON.parse(files["release-manifest.json"]!));
+    const artifact = parseArtifactManifest(JSON.parse(files["artifact-manifest.json"]!));
+    expect(release.irFormat).toBe(IR_FORMAT);
+    expect(artifact.irFormat).toBe(IR_FORMAT);
+    expect(release.irSha256).toBe(graphDigest(legacyOrigin(api)!.graph).slice("sha256:".length));
+    expect(artifact.irSha256).toBe(release.irSha256);
+    // The attestation MAINTAINING.md asks the owner to commit binds the same hash and its format.
+    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${release.irSha256}"`);
+    expect(files["MAINTAINING.md"]).toContain(`"irFormat": ${IR_FORMAT}`);
+    // A manifest from before the field still parses (format 1 of the hash); an unknown format does not.
+    const old = JSON.parse(files["artifact-manifest.json"]!) as Record<string, unknown>;
+    delete old.irFormat;
+    expect(parseArtifactManifest(old).irFormat).toBeUndefined();
+    expect(() => parseArtifactManifest({ ...old, irFormat: 3 })).toThrow(/irFormat must be 2 or absent/);
+  });
+
+  it("the generated CI release check lets the hash format migration through once, with a notice", () => {
+    const workflow = parse(renderReleaseWorkflow({
+      publish: { version: "1.2.3", npm: { name: "@acme/api", bin: "acme" }, pypi: { distribution: "acme-api", import: "acme_api" } },
+    })) as { jobs: { build: { steps: Array<{ name?: string; run?: string }> } } };
+    const step = workflow.jobs.build.steps.find((candidate) => candidate.name?.startsWith("Verify version"))?.run ?? "";
+    const check = step.split("\n").find((line) => line.trimStart().startsWith("node --input-type=module --eval"));
+    expect(check).toBeDefined();
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-ir-format-"));
+    try {
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ version: "1.2.3" }));
+      writeFileSync(join(dir, "pyproject.toml"), 'version = "1.2.3"\n');
+      writeFileSync(join(dir, "CHANGELOG.md"), "## [1.2.3]\n");
+      mkdirSync(join(dir, ".artifact-proof"));
+      const run = (previous: Record<string, unknown>, current: Record<string, unknown>, file = "previous-release-manifest.json") => {
+        rmSync(join(dir, ".artifact-proof"), { recursive: true, force: true });
+        mkdirSync(join(dir, ".artifact-proof"));
+        writeFileSync(join(dir, ".artifact-proof", file), JSON.stringify(previous));
+        writeFileSync(join(dir, "release-manifest.json"), JSON.stringify(current));
+        return spawnSync("bash", ["-euo", "pipefail", "-c", check!], { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_REF_TYPE: "branch" } });
+      };
+      const formatOne = { version: "1.2.3", irSha256: "a".repeat(64), generatedSha256: "c".repeat(64) };
+      const formatTwo = { version: "1.2.3", irSha256: "b".repeat(64), irFormat: 2, generatedSha256: "d".repeat(64) };
+      const migrated = run(formatOne, formatTwo);
+      expect(migrated.status, migrated.stderr).toBe(0);
+      expect(migrated.stdout).toContain("::notice::IR hash format migration");
+      // Once: two format 2 manifests under one version are held to the rule again.
+      const again = run(formatTwo, { ...formatTwo, irSha256: "e".repeat(64) });
+      expect(again.status).not.toBe(0);
+      expect(again.stderr).toContain("changed IR cannot reuse the same SDK version");
+      // An attestation from before the field migrates the same way; a format 2 one binds its hash.
+      const attestation = { format: 1, initialRelease: true, version: "1.2.3", irSha256: "a".repeat(64) };
+      const attested = run(attestation, formatTwo, "initial-release.json");
+      expect(attested.status, attested.stderr).toBe(0);
+      expect(attested.stdout).toContain("::notice::IR hash format migration");
+      const bound = run({ ...attestation, irFormat: 2 }, formatTwo, "initial-release.json");
+      expect(bound.status).not.toBe(0);
+      expect(bound.stderr).toContain("initial release attestation must bind this version and IR SHA-256");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("normalizes common Python prereleases and rejects archive names it cannot prove", () => {

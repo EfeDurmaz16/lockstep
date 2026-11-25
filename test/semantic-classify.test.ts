@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { classify, classifyApi, CLOSED_ROLES, formatClassify, TRAIN_ROLE_EVIDENCE } from "../src/semantic-classify.js";
-import { nameOperation, scoreNamedPairs } from "../src/semantic-name.js";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { nameOperation, scoreNamedPairs } from "../src/client/names/overlay.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import type { SemanticPair } from "../src/semantic.js";
 
 describe("S2 role pass", () => {

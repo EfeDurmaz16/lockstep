@@ -1,15 +1,20 @@
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { kitBrand } from "./kit-brand.js";
+import { kitIdentity } from "./client/identity.js";
+import { graphOfView } from "./graph/legacy.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import { operationRef, type ApiIR, type Operation, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
 import { fidelityLines, fidelitySummary, type FidelitySummary } from "./fidelity.js";
-import { asyncClientClassName, clientClassName, generateSurfaces, kitCalls, surfacePlanFromFiles, validateValue } from "./generate.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "./legacy-emit/plan.js";
+import { kitCalls } from "./legacy-emit/docs.js";
+import { validateValue } from "./legacy-emit/shared.js";
+import { viewKitFiles } from "./kit/generate.js";
+import { GRAPH_FILE } from "./graph/serialize.js";
 import { cliProcessEnv } from "./cli-kit/model.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
@@ -181,8 +186,8 @@ function formatTypeErrors(errors: KitTypeError[]): string {
 function compileJs(dir: string, names: string[]): void {
   writeFileSync(join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   for (const name of names) {
-    const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    const js = typescript().transpileModule(readFileSync(join(dir, name), "utf8"), {
+      compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022 },
       fileName: name,
     }).outputText;
     writeFileSync(join(dir, name.replace(".ts", ".js")), js);
@@ -437,7 +442,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const { waived, refused } = splitWaivedOmissions(ir.omitted, options.waiveOmissions);
   const threshold = parseOmissionThreshold(options.maxOmitted);
   const sweepEnabled = options.sweep !== false;
-  const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const generated = options.files ?? viewKitFiles(ir);
   const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-check-"));
   writeGenerated(dir, generated);
@@ -463,7 +468,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const findingsByRef = new Map<string, string[]>();
   let sweep: SweepOutcome = { swept: new Set(), findings: new Map(), skipped: new Map() };
   let selectedCalls: ReturnType<typeof kitCalls> = [];
-  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated, surfacePlan) : undefined;
+  const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated) : undefined;
   const goSkip = !goPlan
     ? "no Go module was generated"
     : goPlan.unsupported ?? (goToolchain() ? undefined : "no go toolchain on PATH");
@@ -507,7 +512,9 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       const run = await executeScenario(
         ir,
         scenario,
-        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan },
+        // The kit is fixed for the whole check: its Python modules compile once into the check's own folder
+        // (Stripe's sdk.py is 19 MB, about 3 s to compile on each of the two Python runs per scenario).
+        { baseUrl: server.url, token: server.token, reset: server.reset, surfacePlan, pythonCacheDir: join(dir, ".pycache") },
         clients,
       );
       findings += run.report.mismatches.length;
@@ -596,15 +603,16 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
         // The kit CLI reads its own product-named variables, never the generator's, and the
         // README examples read the API's own names: a key or base URL the user exported for
         // the real API must not leak into a reference-server run.
-        const brand = kitBrand(ir);
-        const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token), [brand.baseUrlEnv]: server.url, [brand.apiKeyEnv]: server.token };
+        const brand = kitIdentity(graphOfView(ir));
+        const env = { ...process.env, ...cliProcessEnv(generated, server.url, server.token), [brand.baseUrlEnv]: server.url, [brand.credentialEnv]: server.token };
         const cliFails: string[] = [];
         const mcpFails: string[] = [];
         let cliRefusedByPick = 0;
-        const previousUrl = process.env.LOCKSTEP_BASE_URL;
-        const previousToken = process.env.LOCKSTEP_TOKEN;
-        process.env.LOCKSTEP_BASE_URL = server.url;
-        process.env.LOCKSTEP_TOKEN = server.token;
+        // mcp.ts reads the kit's own names, the ones every surface reads.
+        const previousUrl = process.env[brand.baseUrlEnv];
+        const previousToken = process.env[brand.credentialEnv];
+        process.env[brand.baseUrlEnv] = server.url;
+        process.env[brand.credentialEnv] = server.token;
         setPhase("cli and mcp");
         try {
           const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
@@ -648,10 +656,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             }
           }
         } finally {
-          if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-          else process.env.LOCKSTEP_BASE_URL = previousUrl;
-          if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-          else process.env.LOCKSTEP_TOKEN = previousToken;
+          if (previousUrl === undefined) delete process.env[brand.baseUrlEnv];
+          else process.env[brand.baseUrlEnv] = previousUrl;
+          if (previousToken === undefined) delete process.env[brand.credentialEnv];
+          else process.env[brand.credentialEnv] = previousToken;
         }
         // The SDK, CLI and MCP calls interleave on one operation, so a request
         // the spec would reject reds both claims that rest on it.
@@ -791,7 +799,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const summary = summaryLine({ summary: coverageSummary, oracle, scenarios: readyScenarios.length, proposed: proposed.length, sampled });
   const oracleRan = Boolean(recorder) || !options.requireOracle;
   const ok = claims.every((claim) => claim.ok) && violations.length === 0 && coverageSummary.withinThreshold && oracleRan;
-  const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== "ir.json");
+  const written = Object.keys(generated).filter((name) => !name.startsWith("skills/") && name !== GRAPH_FILE);
   const lines = [
     "LOCKSTEP CHECK",
     "",
@@ -855,7 +863,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
 }
 
 export async function smokeGenerated(ir: ApiIR, baseUrl: string, token?: string): Promise<number> {
-  const files = generateSurfaces(ir, { sanitizeIds: true });
+  const files = { files: viewKitFiles(ir) };
   const dir = mkdtempSync(join(tmpdir(), "lockstep-smoke-"));
   writeGenerated(dir, files.files);
   const list = ir.resources.flatMap((resource) => resource.operations).find((op) => op.kind === "list" && !op.pathParams.length);

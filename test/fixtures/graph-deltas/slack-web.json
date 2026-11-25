@@ -1,0 +1,18 @@
+{
+  "spec": "slack-web",
+  "counts": {
+    "diagnostic-added": 21,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 2
+  },
+  "normalized": {
+    "inlinedV1": 112,
+    "inlinedGraph": 112,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 174,
+    "graph": 174
+  }
+}

@@ -97,10 +97,14 @@ function agentDocs(roots: readonly string[], subjectRoot: string): Array<{ file:
 // the only refusal). The index is help --all --json as a parsed command tree (HLP-3's reading). On a
 // published artifact that carries no agent file and no test or CI file, the files' half is repo
 // scope: the row is unknown, with the measured index half in the note.
+// v3: a backticked line that stands for several commands is not a command line to run: one with an
+// ellipsis word (`gh search ...`) or a list of alternatives (`gh search issues|prs|code`). v2 ran both
+// and counted the CLI's "unknown command" as a stale doc. A command named without its arguments
+// (`gh issue view`) is still run, as the rule's test says (every backticked command parses).
 export const agt2 = defineCriterion({
   id: "cli/AGT-2",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,

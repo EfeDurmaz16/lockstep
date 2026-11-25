@@ -13,8 +13,23 @@ import type { EvidenceRef } from "../../core/types.js";
 import { readDeclarations } from "./decl.js";
 import { tsBinding } from "./probe.js";
 import { ref } from "./refs.js";
-import { errorModels, formattedFields, isDecimal, isInt64 } from "./specread.js";
+import { errorModels, formattedFields, isDecimal, isInt64, namedRoleWhere, node } from "./specread.js";
 import { constructPrelude, CONSTRUCT_EXPORT, tsPackage, writeProbeAdapter, type ProbeOutcome } from "./support.js";
+
+const TWO_53 = 2 ** 53;
+/**
+ * An int64 field whose values can exceed 2^53, as the rule asks: not one the spec bounds (a maximum at
+ * or below 2^53) or documents as a quantity that stays far below it (a Unix time in seconds or
+ * milliseconds, a duration, a token, byte or item count, an index), unless its description says it can
+ * exceed 2^53. Read from the spec, never from the subject.
+ */
+const isWideInt64 = (field: Record<string, unknown>): boolean => {
+  if (!isInt64(field)) return false;
+  const description = typeof field.description === "string" ? field.description : "";
+  if (/2\^53|2\*\*53|9007199254740991/.test(description)) return true;
+  if (typeof field.maximum === "number" && field.maximum <= TWO_53) return false;
+  return !/unix (timestamp|time)|\btimestamp\b|\b(milli)?seconds\b|\bduration\b|\btokens?\b|\bbytes\b|\bindex\b|\bcount\b|\bnumber of\b/i.test(description);
+};
 
 const GENERIC = new Set(["Error", "TypeError", "DOMException", "Object", "?"]);
 
@@ -139,8 +154,10 @@ export const e4 = defineCriterion({
 });
 
 const BIG = "9007199254740993";
+/** More significant digits than a float holds: read back as a float it comes out 1234567.1234567890 or shorter. */
+const DECIMAL = "1234567.123456789012345678";
 
-const T5_SOURCE = (ctx: RunContext, binding: unknown, field: string) => `// bench ts-sdk/T5: read one int64 field of a response
+const T5_SOURCE = (ctx: RunContext, binding: unknown, field: string) => `// bench ts-sdk/T5: read one int64 or decimal field of a response
 ${constructPrelude(ctx.subject)}${CONSTRUCT_EXPORT}
 const BINDING = ${JSON.stringify(binding)};
 export async function invoke(ctx) {
@@ -157,26 +174,93 @@ export async function invoke(ctx) {
 }
 `;
 
-/** A get (else list, create) whose success schema has a top-level int64 field, with that field. */
-function int64Role(ctx: Pick<RunContext, "spec" | "subject" | "role">): { role: RoleBinding; field: string } | undefined {
+type Json = Record<string, unknown>;
+
+/**
+ * A get (else list, create) whose success schema has a top-level field passing `test`, with that field.
+ * A kit's is found in its manifest (roleWhere). An exemplar's roles are taken as written, so its usual
+ * roles are asked first and then the role its roles.json names for the property (`extra`: "int64",
+ * "decimal"); the pinned spec must give the role's operation such a field.
+ */
+function formattedRole(ctx: Pick<RunContext, "spec" | "subject" | "role">, test: (field: Json) => boolean, extra: string): { role: RoleBinding; field: string } | undefined {
   const model = ctx.spec();
   if (!model) return undefined;
   const fieldOf = (opKey: string): string | undefined => {
     const op = specOf(ctx, opKey);
-    return op ? formattedFields(model, op, isInt64)[0] : undefined;
+    return op ? formattedFields(model, op, test)[0] : undefined;
   };
   for (const name of ["get", "list", "create"] as const) {
     const role = roleWhere(ctx, name, (opKey) => Boolean(fieldOf(opKey)));
     const field = role ? fieldOf(role.opKey) : undefined;
     if (role && field) return { role, field };
   }
-  return undefined;
+  const named = namedRoleWhere<RoleBinding>(ctx, [extra], (opKey) => Boolean(fieldOf(opKey)));
+  const field = named ? fieldOf(named.opKey) : undefined;
+  return named && field ? { role: named, field } : undefined;
 }
 
+/** Whether the spec declares the top-level field of the operation's success schema as a JSON string. */
+function declaredAsString(ctx: Pick<RunContext, "spec" | "subject">, opKey: string, field: string): boolean {
+  const model = ctx.spec();
+  const op = specOf(ctx, opKey);
+  const schema = model && op?.success?.schema !== undefined ? node(model, op.success.schema) : undefined;
+  const properties = schema && typeof schema.properties === "object" && schema.properties ? (schema.properties as Json) : {};
+  const declared = model ? node(model, properties[field]) : undefined;
+  return declared?.type === "string" || (Array.isArray(declared?.type) && (declared!.type as unknown[]).includes("string"));
+}
+
+type Half = { kind: "int64" | "decimal"; status: "pass" | "partial" | "fail" | "unknown"; note: string };
+
+/**
+ * One half of the row: the server answers `literal` (a JSON number, or a JSON string where the spec says
+ * string) in the field, and the SDK must hand back every digit and declare the field as something that
+ * can hold them (not a bare number).
+ */
+async function measure(ctx: RunContext, kind: Half["kind"], found: { role: RoleBinding; field: string }, digits: string, evidence: EvidenceRef[]): Promise<Half> {
+  const { role, field } = found;
+  const binding = tsBinding(ctx.subject, role.opKey);
+  if (!binding) return { kind, status: "unknown", note: `the manifest has no TypeScript binding for ${role.opKey}` };
+  const asString = declaredAsString(ctx, role.opKey, field);
+  const ok = role.ok();
+  const json = (ok.body as { json?: unknown } | undefined)?.json;
+  const shell = json && typeof json === "object" && !Array.isArray(json) ? { ...(json as Record<string, unknown>), [field]: "__BENCH_DIGITS__" } : { [field]: "__BENCH_DIGITS__" };
+  const text = JSON.stringify(shell).replace('"__BENCH_DIGITS__"', asString ? JSON.stringify(digits) : digits);
+  const adapter = join(ctx.scratch, `t5-${kind}-adapter.mjs`);
+  writeFileSync(adapter, T5_SOURCE(ctx, binding, field));
+  const worker = await ctx.worker("ts", { adapter, bindings: { "probe:t5": { kind: "adapter" } as OpBinding } });
+  const result = await worker.call("probe:t5", role.args, "call", { script: { steps: [{ match: role.match, respond: [{ status: ok.status, headers: { "content-type": "application/json" }, body: { text } }] }] } });
+  if (result.outcome.kind !== "value") return { kind, status: "unknown", note: `the probe failed: ${result.outcome.error.message.slice(0, 200)}` };
+  const report = result.outcome.value as { ok: boolean; type?: string; text?: string | null; name?: string; message?: string };
+  if (!report.ok) return { kind, status: "unknown", note: `${role.opKey} threw ${report.name}: ${report.message}` };
+  const exact = report.text === digits;
+  evidence.push({ kind: "wire", summary: `${role.opKey} answered ${field}: ${digits} as a JSON ${asString ? "string" : "number"}; the SDK returned ${report.type} ${report.text}` });
+  const answer = await readDeclarations(ctx, { props: [{ key: "result", resultOf: binding.path, paths: [[field]] }] });
+  const read = "failed" in answer ? undefined : answer.props.result?.results[0];
+  const declared = read?.type;
+  evidence.push({ kind: "typecheck", summary: `${field} is declared ${declared ?? "(unread)"}` });
+  // Safe: a type that can hold the digits. A bare number cannot, and any or unknown says nothing.
+  const typedSafe = declared !== undefined && !read?.loose && !/\bnumber\b/.test(declared);
+  const what = kind === "int64" ? "an int64 above 2^53" : "a decimal with 25 significant digits";
+  if (!exact) return { kind, status: "fail", note: `${what} loses digits: ${field} came back ${report.text}${declared ? `, declared ${declared}` : ""}` };
+  if (declared === undefined) return { kind, status: "unknown", note: `${field} keeps every digit, but its declared type could not be read` };
+  if (!typedSafe) return { kind, status: "partial", note: `${field} keeps every digit at runtime, but is declared ${declared}` };
+  return { kind, status: "pass", note: `${field} keeps every digit of ${what} and is declared ${declared}` };
+}
+
+// v2: (a) the decimal half is measured: a response decimal field is answered with more digits than a float
+// holds and must come back whole, declared as something other than number. v1 never exercised decimals and
+// said partial ("N decimal fields are not exercised") on an API whose int64 half held, and on an API with
+// decimals and no int64 field at all (Stripe) it said the int64 fields were on operations no role can call.
+// (b) An exemplar's operation is found through its roles by name (formattedRole); v1 asked roleWhere,
+// which hands an exemplar's get role back as written, so the row was unknown on every exemplar whose get
+// has no int64 field. A half the spec declares and no role can reach is unknown, not partial.
+// v3: the int64 half asks only for int64 fields that can exceed 2^53 (isWideInt64), as the rule says.
+// v2 treated every int64 field alike and failed openai-node on VaultResource.created_at, a Unix time in
+// seconds the spec documents as such. A spec whose int64 fields are all bounded has no int64 half.
 export const t5 = defineCriterion({
   id: "ts-sdk/T5",
   area: "ts-sdk",
-  version: 1,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -186,40 +270,26 @@ export const t5 = defineCriterion({
   applies(ctx) {
     if (!ctx.has("ts")) return { na: "the subject has no TypeScript SDK" };
     const model = ctx.spec();
-    if (model && !model.operations.some((op) => formattedFields(model, op, isInt64).length || formattedFields(model, op, isDecimal).length)) return { na: "no response of the spec declares an int64 or decimal field" };
+    if (model && !model.operations.some((op) => formattedFields(model, op, isWideInt64).length || formattedFields(model, op, isDecimal).length)) return { na: "no response of the spec declares an int64 field that can exceed 2^53 or a decimal field" };
     return true;
   },
   async run(ctx) {
     const model = ctx.spec();
     if (!model) return ctx.unknown("the subject carries no spec, so which response fields are int64 is not known (pin the exemplar's spec)");
-    const decimals = model.operations.reduce((count, op) => count + formattedFields(model, op, isDecimal).length, 0);
-    const found = int64Role(ctx);
-    if (!found) return ctx.unknown(`the spec's int64 response fields are on operations no role can call${decimals ? `; ${decimals} decimal fields are not exercised` : ""}`);
-    const { role, field } = found;
-    const binding = tsBinding(ctx.subject, role.opKey);
-    if (!binding) return ctx.unknown(`the manifest has no TypeScript binding for ${role.opKey}`);
-    const ok = role.ok();
-    const json = (ok.body as { json?: unknown } | undefined)?.json;
-    const shell = json && typeof json === "object" && !Array.isArray(json) ? { ...(json as Record<string, unknown>), [field]: "__BENCH_INT64__" } : { [field]: "__BENCH_INT64__" };
-    const text = JSON.stringify(shell).replace('"__BENCH_INT64__"', BIG);
-    const adapter = join(ctx.scratch, "t5-adapter.mjs");
-    writeFileSync(adapter, T5_SOURCE(ctx, binding, field));
-    const worker = await ctx.worker("ts", { adapter, bindings: { "probe:t5": { kind: "adapter" } as OpBinding } });
-    const result = await worker.call("probe:t5", role.args, "call", { script: { steps: [{ match: role.match, respond: [{ status: ok.status, headers: { "content-type": "application/json" }, body: { text } }] }] } });
-    if (result.outcome.kind !== "value") return ctx.unknown(`the probe failed: ${result.outcome.error.message.slice(0, 200)}`);
-    const report = result.outcome.value as { ok: boolean; type?: string; text?: string | null; name?: string; message?: string };
-    if (!report.ok) return ctx.unknown(`${role.opKey} threw ${report.name}: ${report.message}`);
-    const exact = report.text === BIG;
-    const evidence: EvidenceRef[] = [{ kind: "wire", summary: `${role.opKey} answered ${field}: ${BIG} as a JSON number; the SDK returned ${report.type} ${report.text}` }];
-    const answer = await readDeclarations(ctx, { props: [{ key: "result", resultOf: binding.path, paths: [[field]] }] });
-    const declared = "failed" in answer ? undefined : answer.props.result?.results[0]?.type;
-    evidence.push({ kind: "typecheck", summary: `${field} is declared ${declared ?? "(unread)"}` });
-    const typedSafe = declared !== undefined && /\b(string|bigint)\b/.test(declared);
-    if (!exact) return ctx.fail(`an int64 above 2^53 loses digits: ${field} came back ${report.text}${declared ? `, declared ${declared}` : ""}`, evidence);
-    if (declared === undefined) return ctx.unknown(`${field} keeps every digit, but its declared type could not be read`, evidence);
-    if (!typedSafe) return ctx.partial(`${field} keeps every digit at runtime, but is declared ${declared}`, evidence);
-    if (decimals) return ctx.partial(`${field} keeps every digit and is declared ${declared}; ${decimals} decimal fields are not exercised`, evidence);
-    return ctx.pass(`${field} keeps every digit of an int64 above 2^53 and is declared ${declared}`, evidence);
+    const count = (test: (field: Json) => boolean): number => model.operations.reduce((sum, op) => sum + formattedFields(model, op, test).length, 0);
+    const evidence: EvidenceRef[] = [];
+    const halves: Half[] = [];
+    for (const [kind, test, digits] of [["int64", isWideInt64, BIG], ["decimal", isDecimal, DECIMAL]] as const) {
+      const declared = count(test);
+      if (!declared) continue;
+      const found = formattedRole(ctx, test, kind);
+      halves.push(found ? await measure(ctx, kind, found, digits, evidence) : { kind, status: "unknown", note: `the spec's ${declared} ${kind} response fields are on operations no role can call` });
+    }
+    const note = halves.map((half) => half.note).join("; ");
+    if (halves.some((half) => half.status === "fail")) return ctx.fail(note, evidence);
+    if (halves.some((half) => half.status === "unknown")) return ctx.unknown(note, evidence);
+    if (halves.some((half) => half.status === "partial")) return ctx.partial(note, evidence);
+    return ctx.pass(note, evidence);
   },
   redFixtures: [
     {
@@ -230,6 +300,17 @@ export const t5 = defineCriterion({
         return fx.mutate(
           base,
           replaceInFile("dist/sdk/core/client.mjs", "const okData = JSON.parse(okText);", 'const okData = JSON.parse(okText, (key, value) => typeof value === "string" && /^\\d{16,}$/.test(value) ? Number(value) : value);', "long digit strings become floats"),
+        );
+      },
+    },
+    {
+      id: "decimals-as-floats",
+      describe: "responses parse every decimal string as a float",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/media.yaml" });
+        return fx.mutate(
+          base,
+          replaceInFile("dist/sdk/core/client.mjs", "const okData = JSON.parse(okText);", 'const okData = JSON.parse(okText, (key, value) => typeof value === "string" && /^\\d+\\.\\d+$/.test(value) ? Number(value) : value);', "decimal strings become floats"),
         );
       },
     },

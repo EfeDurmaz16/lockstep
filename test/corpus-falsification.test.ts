@@ -3,9 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { compare, runHttp, type Step } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 
 function loadSpec(name: string, path: string) {

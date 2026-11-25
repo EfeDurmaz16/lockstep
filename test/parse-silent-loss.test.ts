@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { operationsOf, type ApiIR, type Omission } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 /**
  * The constructs the adversarial review found that changed the generated type

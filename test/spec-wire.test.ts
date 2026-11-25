@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { compare, runHttp, type Step } from "../src/harness.js";
 import { specWireFindings } from "../src/spec-wire.js";
 import { detectionRates } from "../src/detect.js";

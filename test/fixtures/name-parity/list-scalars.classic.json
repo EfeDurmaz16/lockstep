@@ -1,0 +1,175 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "List Scalars",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "LIST_SCALARS_API_KEY",
+      "baseUrl": "LIST_SCALARS_BASE_URL"
+    },
+    "python": {
+      "credential": "LIST_SCALARS_API_KEY",
+      "baseUrl": "LIST_SCALARS_BASE_URL"
+    },
+    "go": {
+      "credential": "LISTSCALARS_API_KEY",
+      "baseUrl": "LISTSCALARS_BASE_URL"
+    },
+    "cli": {
+      "credential": "LIST_SCALARS_API_KEY",
+      "baseUrl": "LIST_SCALARS_BASE_URL"
+    },
+    "mcp": {
+      "credential": "LIST_SCALARS_API_KEY",
+      "baseUrl": "LIST_SCALARS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "list-scalars",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ListScalarsClient"
+    },
+    "python": {
+      "name": "list-scalars",
+      "importRoot": "src",
+      "module": "list_scalars",
+      "clientClass": "ListScalarsClient",
+      "asyncClientClass": "AsyncListScalarsClient"
+    },
+    "go": {
+      "module": "example.com/listscalars",
+      "dir": "go",
+      "pkg": "listscalars",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "list-scalars",
+      "entry": "bin/list-scalars.mjs"
+    },
+    "mcp": {
+      "bin": "list-scalars-mcp",
+      "entry": "bin/list-scalars-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /data",
+      "operationId": "getData",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "data",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "data",
+          "get"
+        ],
+        "asyncPath": [
+          "data",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Data",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "data",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "list_scalars_data_get"
+      },
+      "docs": {
+        "resource": "data",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /tokens",
+      "operationId": "listTokens",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "tokens",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "tokens",
+          "list"
+        ],
+        "asyncPath": [
+          "tokens",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Tokens",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "tokens",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "list_scalars_tokens_list"
+      },
+      "docs": {
+        "resource": "tokens",
+        "method": "list"
+      }
+    }
+  ]
+}

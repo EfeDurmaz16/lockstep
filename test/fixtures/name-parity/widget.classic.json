@@ -1,0 +1,442 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Widget",
+    "version": "0.1.0",
+    "baseUrl": "http://127.0.0.1:8787"
+  },
+  "env": {
+    "ts": {
+      "credential": "WIDGET_API_KEY",
+      "baseUrl": "WIDGET_BASE_URL"
+    },
+    "python": {
+      "credential": "WIDGET_API_KEY",
+      "baseUrl": "WIDGET_BASE_URL"
+    },
+    "go": {
+      "credential": "WIDGET_API_KEY",
+      "baseUrl": "WIDGET_BASE_URL"
+    },
+    "cli": {
+      "credential": "WIDGET_API_KEY",
+      "baseUrl": "WIDGET_BASE_URL"
+    },
+    "mcp": {
+      "credential": "WIDGET_API_KEY",
+      "baseUrl": "WIDGET_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "widget",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "WidgetClient"
+    },
+    "python": {
+      "name": "widget",
+      "importRoot": "src",
+      "module": "widget",
+      "clientClass": "WidgetClient",
+      "asyncClientClass": "AsyncWidgetClient"
+    },
+    "go": {
+      "module": "example.com/widget",
+      "dir": "go",
+      "pkg": "widget",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "widget",
+      "entry": "bin/widget.mjs"
+    },
+    "mcp": {
+      "bin": "widget-mcp",
+      "entry": "bin/widget-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /users",
+      "operationId": "listUsers",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "list"
+        ],
+        "asyncPath": [
+          "users",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "widget_users_list"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /users",
+      "operationId": "createUser",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "create"
+        ],
+        "asyncPath": [
+          "users",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewUser",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "widget_users_create"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /users/{id}",
+      "operationId": "getUser",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "get"
+        ],
+        "asyncPath": [
+          "users",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "widget_users_get"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /users/{id}",
+      "operationId": "updateUser",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "update"
+        ],
+        "asyncPath": [
+          "users",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*NewUser",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "widget_users_update"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /users/{id}",
+      "operationId": "deleteUser",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "delete"
+        ],
+        "asyncPath": [
+          "users",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "delete"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "widget_users_delete"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "delete"
+      }
+    }
+  ]
+}

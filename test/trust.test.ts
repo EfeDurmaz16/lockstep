@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runHttp } from "../src/harness.js";
 import { operationRef, operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 import { authClassDrift, formatTrust, runTrust, trustExitCode, trustGetCandidates, trustVerdict, writeTrustFolder } from "../src/trust.js";
 import { formatHelp } from "../src/help.js";

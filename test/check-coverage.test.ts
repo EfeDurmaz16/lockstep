@@ -4,9 +4,8 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../src/check.js";
 import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshold } from "../src/check-coverage.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
 import { loadRawSpec } from "../src/raw-oracle.js";
 
 const NOTES = resolve("test/fixtures/swagger2-notes.yaml");

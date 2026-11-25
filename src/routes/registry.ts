@@ -2,9 +2,9 @@
 // fleet). Names and signatures are unchanged. fetchRelease asks deps.dev first and the native registry second,
 // through the same client `lockstep org` uses; an injected FetchLike becomes that client's transport.
 import { lockstepVersion } from "../generator-identity.js";
-import { escapeGoModule, nativeRegistryUrl, policyTransport, registryClientOver, type RegistryTransport } from "../org/registry.js";
+import { createRegistryClient, escapeGoModule, nativeRegistryUrl, policyTransport, registryClientOver, type RegistryClient, type RegistryTransport } from "../org/registry.js";
 import { memoryFactStore } from "../org/store.js";
-import { createCredentialStore, createPolicyFetch, DEFAULT_ENDPOINTS, type Endpoints } from "../runtime/index.js";
+import { createCredentialStore, createPolicyFetch, DEFAULT_ENDPOINTS, type Endpoints, type RuntimeContext } from "../runtime/index.js";
 import type { PackageIdentity } from "./types.js";
 
 export { escapeGoModule };
@@ -56,10 +56,19 @@ function fetchLikeTransport(fetchImpl: FetchLike): RegistryTransport {
 }
 
 /** Look up the latest release. Never throws: a failure is a status the report can show. */
-export async function fetchRelease(pkg: Pick<PackageIdentity, "registry" | "name">, fetchImpl?: FetchLike): Promise<ReleaseInfo> {
+/**
+ * The registry client of one fleet run: over the run's RuntimeContext (its endpoints, its address rules, its
+ * clock), with one in-memory store, so SDKs that name the same package share one answer. A run with no context
+ * gets undefined, and fetchRelease builds its own as before.
+ */
+export function fleetRegistryClient(runtime: RuntimeContext | undefined): RegistryClient | undefined {
+  return runtime ? createRegistryClient(runtime, memoryFactStore(() => runtime.now())) : undefined;
+}
+
+export async function fetchRelease(pkg: Pick<PackageIdentity, "registry" | "name">, fetchImpl?: FetchLike, shared?: RegistryClient): Promise<ReleaseInfo> {
   const clock = () => new Date();
   const transport = fetchImpl ? fetchLikeTransport(fetchImpl) : policyTransport(createPolicyFetch({ credentials: createCredentialStore(), userAgent: `lockstep/${lockstepVersion()}` }));
-  const client = registryClientOver(transport, { endpoints: DEFAULT_ENDPOINTS, store: memoryFactStore(clock), now: clock });
+  const client = fetchImpl || !shared ? registryClientOver(transport, { endpoints: DEFAULT_ENDPOINTS, store: memoryFactStore(clock), now: clock }) : shared;
   const url = registryUrl(pkg);
   const base = { registry: pkg.registry, name: pkg.name, url };
   try {

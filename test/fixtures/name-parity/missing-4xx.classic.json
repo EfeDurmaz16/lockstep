@@ -1,0 +1,209 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Missing 4xx",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "MISSING_4XX_API_KEY",
+      "baseUrl": "MISSING_4XX_BASE_URL"
+    },
+    "python": {
+      "credential": "MISSING_4XX_API_KEY",
+      "baseUrl": "MISSING_4XX_BASE_URL"
+    },
+    "go": {
+      "credential": "MISSING4XX_API_KEY",
+      "baseUrl": "MISSING4XX_BASE_URL"
+    },
+    "cli": {
+      "credential": "MISSING_4XX_API_KEY",
+      "baseUrl": "MISSING_4XX_BASE_URL"
+    },
+    "mcp": {
+      "credential": "MISSING_4XX_API_KEY",
+      "baseUrl": "MISSING_4XX_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "missing-4xx",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "Missing4xxClient"
+    },
+    "python": {
+      "name": "missing-4xx",
+      "importRoot": "src",
+      "module": "missing_4xx",
+      "clientClass": "Missing4xxClient",
+      "asyncClientClass": "AsyncMissing4xxClient"
+    },
+    "go": {
+      "module": "example.com/missing4xx",
+      "dir": "go",
+      "pkg": "missing4xx",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "missing-4xx",
+      "entry": "bin/missing-4xx.mjs"
+    },
+    "mcp": {
+      "bin": "missing-4xx-mcp",
+      "entry": "bin/missing-4xx-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /orders/{id}",
+      "operationId": "getOrder",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "asyncPath": [
+          "orders",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "missing_4xx_orders_get"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /users/{id}",
+      "operationId": "getUser",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "users",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "users",
+          "get"
+        ],
+        "asyncPath": [
+          "users",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Users",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "users",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "missing_4xx_users_get"
+      },
+      "docs": {
+        "resource": "users",
+        "method": "get"
+      }
+    }
+  ]
+}

@@ -12,7 +12,7 @@ import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
 import { asObject, carriesIdentity, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { requiredExampleValue } from "./serve.js";
 import { specWireFindings } from "./spec-wire.js";
-import { stringify as stringifyYaml } from "yaml";
+import { stringifyYaml } from "./source/yaml.js";
 
 export interface ProposedScenario extends Scenario {
   rank: number;

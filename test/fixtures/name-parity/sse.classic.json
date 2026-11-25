@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Stream Slice",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "STREAM_SLICE_API_KEY",
+      "baseUrl": "STREAM_SLICE_BASE_URL"
+    },
+    "python": {
+      "credential": "STREAM_SLICE_API_KEY",
+      "baseUrl": "STREAM_SLICE_BASE_URL"
+    },
+    "go": {
+      "credential": "STREAMSLICE_API_KEY",
+      "baseUrl": "STREAMSLICE_BASE_URL"
+    },
+    "cli": {
+      "credential": "STREAM_SLICE_API_KEY",
+      "baseUrl": "STREAM_SLICE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "STREAM_SLICE_API_KEY",
+      "baseUrl": "STREAM_SLICE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "stream-slice",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "StreamSliceClient"
+    },
+    "python": {
+      "name": "stream-slice",
+      "importRoot": "src",
+      "module": "stream_slice",
+      "clientClass": "StreamSliceClient",
+      "asyncClientClass": "AsyncStreamSliceClient"
+    },
+    "go": {
+      "module": "example.com/streamslice",
+      "dir": "go",
+      "pkg": "streamslice",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "stream-slice",
+      "entry": "bin/stream-slice.mjs"
+    },
+    "mcp": {
+      "bin": "stream-slice-mcp",
+      "entry": "bin/stream-slice-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/events",
+      "operationId": "streamEvents",
+      "kind": "list",
+      "pageable": false,
+      "streaming": true,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "events",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "events",
+          "list"
+        ],
+        "asyncPath": [
+          "events",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Events",
+        "method": "Stream",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "events",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "stream_slice_events_list"
+      },
+      "docs": {
+        "resource": "events",
+        "method": "list"
+      }
+    }
+  ]
+}

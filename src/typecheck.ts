@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
-import ts from "typescript";
+import { collectGarbage } from "./memory.js";
+import { typescript } from "./typescript-lazy.js";
 
 export interface KitTypeError {
   file: string;
@@ -29,6 +30,9 @@ function nodeTypeRoot(): string | undefined {
 export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
   const typeRoot = nodeTypeRoot();
   if (!typeRoot) return undefined;
+  const ts = typescript();
+  // A caller that just generated or ran a large kit holds garbage; the program reuses that heap.
+  collectGarbage();
   const program = ts.createProgram(
     names.map((name) => join(dir, name)),
     {
@@ -49,3 +53,4 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
     message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
   }));
 }
+

@@ -9,25 +9,25 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import {
   ARTIFACT_CHECK_IDS,
   parseReleaseManifest,
   runArtifactProof,
   type ArtifactProofReport,
 } from "./artifact-proof.js";
-import {
-  buildSurfacePlan,
-  generateSurfaces,
-  type GenerateOptions,
-  type GenerateResult,
-} from "./generate.js";
+import type { GenerateResult } from "./legacy-emit/plan.js";
+import { generateKit, kitFiles } from "./kit/generate.js";
+import { inputsOf, projectLoadOptions, type GenerationInputs } from "./kit/inputs.js";
 import type { ApiIR } from "./ir.js";
-import { parseLockfile, type Lockfile } from "./lockfile.js";
-import { parseOpenApi } from "./parse.js";
+import { lockOfText, type LockV2 } from "./lock/v2.js";
+import type { LockfileV1 } from "./lock/v1-types.js";
+import { GRAPH_FILE } from "./graph/serialize.js";
+import { graphOfView, legacyApi } from "./graph/legacy.js";
 import { loadProjectFile, type ProjectConfig } from "./project.js";
-import { canonicalIrSha256, parseArtifactManifest } from "./release-artifacts.js";
+import { irSha256Of, parseArtifactManifest } from "./release-artifacts.js";
 import { gatePublicSdkSurface } from "./sdk-quality-surface.js";
+import { legacyNamesOfKit } from "./legacy-emit/adapter.js";
 import { writeGenerated } from "./write.js";
 
 export const SDK_QUALITY_CHECK_IDS = [
@@ -148,7 +148,13 @@ export type SdkArtifactProofRunner = (
   entry: Readonly<SdkQualityRegistryEntry>,
 ) => ArtifactProofReport;
 
-export type SdkKitGenerator = (api: ApiIR, options: GenerateOptions) => GenerateResult;
+export type SdkKitGenerator = (api: ApiIR, inputs: GenerationInputs) => GenerateResult;
+
+/** The kit `lockstep generate` writes for these inputs, in memory: generateKit over the view the gate loaded. */
+export function generateQualityKit(api: ApiIR, inputs: GenerationInputs): GenerateResult {
+  const kit = generateKit(graphOfView(api), inputs, { view: api });
+  return { files: kitFiles(kit), ledger: kit.ledger };
+}
 
 export interface SdkQualityGateOptions {
   registryPath?: string;
@@ -457,7 +463,7 @@ export const PUBLIC_SDK_SURFACE_CHECK_IDS = [
 ] as const;
 
 export function publicSdkSurfaceValidation(context: SdkSurfaceValidationContext): SdkSurfaceValidation {
-  const plan = buildSurfacePlan(context.api);
+  const plan = legacyNamesOfKit(context.api, context.files).surface;
   const text = context.files["surface-manifest.json"];
   if (!text) throw new Error("surface-manifest.json is missing");
   if (text !== `${JSON.stringify(plan, null, 2)}\n`) throw new Error("surface manifest differs from IR-derived surface plan");
@@ -555,17 +561,22 @@ function boundProof(report: ArtifactProofReport, artifactManifestSha256: string)
   };
 }
 
-function generationOptions(project: ProjectConfig | undefined, specText: string, lockfile: Lockfile | undefined): GenerateOptions {
-  return {
-    publish: project?.publish,
-    sanitizeIds: true,
-    pythonFloor: project?.pythonFloor,
+/**
+ * The inputs `lockstep generate` resolves for a registry kit (src/kit/inputs.ts, the one options builder): its
+ * project file, its spec text and its source lock. One setting differs: resources stay flat unless the project
+ * or the lock says otherwise. The public-surface check (sdk-quality-surface.ts) reads flat resource coordinates
+ * only. On a nested kit it counts the deprecated flat aliases as unplanned coordinates and reads a nested
+ * namespace (orders.items) as a path-fragment pseudo-resource, so it cannot grade nested names yet.
+ */
+function generationInputs(project: ProjectConfig | undefined, input: string, specText: string, lockText: string | undefined): GenerationInputs {
+  const inputs = inputsOf(lockText !== undefined ? { lock: lockText } : {}, {
+    cwd: dirname(input),
+    project: project ?? null,
+    specOverride: input,
     specText,
-    naming: project?.naming,
-    style: project?.style,
-    lockfile,
-    mcpMode: project?.mcpMode ?? "code",
-  };
+    sanitizeIds: true,
+  });
+  return { ...inputs, client: { defaultNesting: "flat", ...inputs.client } };
 }
 
 function failedCheck(id: SdkQualityCheckId, error: unknown): SdkQualityCheck {
@@ -599,7 +610,7 @@ function evaluateKit(
   let project: ProjectConfig | undefined;
   let configText: string | undefined;
   let sourceLockText: string | undefined;
-  let sourceLock: Lockfile | undefined;
+  let sourceLock: LockV2 | LockfileV1 | undefined;
   let api: ApiIR | undefined;
   let firstFiles: Record<string, string> | undefined;
   let secondFiles: Record<string, string> | undefined;
@@ -645,7 +656,8 @@ function evaluateKit(
         const path = repoPath(repoRoot, entry.lock);
         if (!existsSync(path) || !lstatSync(path).isFile()) throw new Error(`source lock missing: ${entry.lock}`);
         sourceLockText = readFileSync(path, "utf8");
-        sourceLock = parseLockfile(JSON.parse(sourceLockText));
+        const found = lockOfText(sourceLockText);
+        sourceLock = found.lock ?? found.v1;
         record(passedCheck("lock.authority", `${entry.lock} format ${sourceLock.format}`));
       }
     } catch (error) {
@@ -664,7 +676,7 @@ function evaluateKit(
       record(blocked("ir.complete", "input unavailable"));
     } else {
       try {
-        api = parseOpenApi(repoPath(repoRoot, entry.input), specText, project?.overlay, project?.webhookSignature);
+        api = legacyApi(repoPath(repoRoot, entry.input), { text: specText, ...projectLoadOptions(project) });
         const omitted = api.omitted ?? [];
         if (omitted.length) throw new Error(`IR omitted ${omitted.length} operations`);
         if (api.source.operationCount < 1) throw new Error("IR has no generated operations");
@@ -681,10 +693,10 @@ function evaluateKit(
       }
       try {
         if (readdirSync(outputDir).length !== 0) throw new Error("generation directory was not empty");
-        const freshApi = parseOpenApi(repoPath(repoRoot, entry.input), specText, project?.overlay, project?.webhookSignature);
-        const files = options.generator(freshApi, generationOptions(project, specText, sourceLock)).files;
+        const freshApi = legacyApi(repoPath(repoRoot, entry.input), { text: specText, ...projectLoadOptions(project) });
+        const files = options.generator(freshApi, generationInputs(project, repoPath(repoRoot, entry.input), specText, entry.lock === null ? undefined : sourceLockText)).files;
         writeGenerated(outputDir, files);
-        if ("ir.skipped.txt" in files || !("ir.json" in files)) throw new Error("generated IR was skipped or omitted");
+        if (!(GRAPH_FILE in files)) throw new Error(`generated IR was skipped or omitted (no ${GRAPH_FILE})`);
         record(passedCheck(id, `${Object.keys(files).length} files written to a distinct empty directory`));
         return files;
       } catch (error) {
@@ -711,7 +723,8 @@ function evaluateKit(
       if (!firstFiles) throw new Error("first generated tree unavailable");
       const text = firstFiles["lockstep.lock"];
       if (text === undefined) throw new Error("generated lockstep.lock is missing");
-      const lock = parseLockfile(JSON.parse(text));
+      const parsedLock = lockOfText(text);
+      const lock = parsedLock.lock ?? parsedLock.v1;
       manifests = {
         generatedLockSha256: sha256(text),
         surfaceManifestSha256: "",
@@ -740,7 +753,7 @@ function evaluateKit(
       const text = firstFiles["artifact-manifest.json"];
       if (text === undefined) throw new Error("artifact-manifest.json is missing");
       const artifact = parseArtifactManifest(JSON.parse(text));
-      if (artifact.irSha256 !== canonicalIrSha256(api)) throw new Error("artifact manifest IR hash differs from parsed IR");
+      if (artifact.irSha256 !== irSha256Of(api)) throw new Error("artifact manifest IR hash differs from parsed IR");
       const expectedTree = firstTree.filter((file) => file.path !== "artifact-manifest.json");
       const diff = treeDifference(artifact.files, expectedTree);
       if (diff.added.length || diff.deleted.length || diff.mutated.length) throw new Error(`artifact manifest differs from tree: ${differenceEvidence(diff)}`);
@@ -924,7 +937,7 @@ function runSdkQualityGateInternal(repoRoot: string, options: SdkQualityGateTest
   const goldenById = new Map(golden?.kits.map((kit) => [kit.id, kit]) ?? []);
   const kits = (registry?.kits ?? []).map((entry) => evaluateKit(root, entry, goldenById.get(entry.id), {
     mode,
-    generator: options.generator ?? generateSurfaces,
+    generator: options.generator ?? generateQualityKit,
     keepTemp: options.keepTemp ?? false,
     surfaceValidator: options.surfaceValidator,
     artifactProofRunner: options.artifactProofRunner,
@@ -948,7 +961,7 @@ function runSdkQualityGateInternal(repoRoot: string, options: SdkQualityGateTest
 export function runSdkQualityGate(repoRoot: string, options: SdkQualityGateOptions = {}): SdkQualityReport {
   return runSdkQualityGateInternal(repoRoot, {
     ...options,
-    generator: generateSurfaces,
+    generator: generateQualityKit,
     artifactProofRunner: (outputDir) => runArtifactProof(outputDir, { initialRelease: true }),
   });
 }
@@ -970,7 +983,7 @@ function captureSdkQualityGoldenInternal(
   const kits = registry.kits.map((entry) => {
     const evaluated = evaluateKit(root, entry, undefined, {
       mode: "promotion",
-      generator: generateSurfaces,
+      generator: generateQualityKit,
       keepTemp: false,
       surfaceValidator,
       artifactProofRunner,

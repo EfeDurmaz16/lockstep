@@ -15,8 +15,8 @@ import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, re
 import { basename, join, resolve, sep } from "node:path";
 import { NetRefused, QuotaExceeded, type Checkout, type PartialClone, type RuntimeContext } from "../runtime/index.js";
 import type { GitHubReader } from "./github.js";
-import type { FactStore, StoreKey } from "./store.js";
-import { BudgetSpent, type RepoListing, type RepoRef, type RunMeter, type TreeEntry } from "./types.js";
+import { readThrough, type FactStore, type StoreKey } from "./store.js";
+import { BudgetSpent, githubPage, type RepoListing, type RepoRef, type RunMeter, type TreeEntry } from "./types.js";
 
 export interface RepoView {
   readonly repo: RepoRef;
@@ -61,8 +61,9 @@ export function inForeignDir(path: string): boolean {
   return path.split("/").slice(0, -1).some((segment) => FOREIGN_DIRS.has(segment.toLowerCase()));
 }
 
-/** Stored value of a file key: the text, or a note that the path is not a file at that sha. */
-type StoredFile = { text: string } | { missing: true } | { tooLarge: number };
+/** Stored value of a file key: the text, a note that the path is not a file at that sha, or (kept by putFailure, read
+ *  back only offline) the error a read met. */
+type StoredFile = { text: string } | { missing: true } | { tooLarge: number } | { error: string };
 
 function encodePath(path: string): string {
   return path.split("/").map(encodeURIComponent).join("/");
@@ -79,6 +80,10 @@ function repoSlug(repo: RepoRef): string {
   return `${repo.owner}/${repo.name}`;
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function cappedText(bytes: Uint8Array, path: string, maxBytes: number): string {
   if (bytes.byteLength > maxBytes) throw new FileTooLarge(path, maxBytes);
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("utf8");
@@ -88,6 +93,7 @@ function storedRead(store: FactStore, key: StoreKey & { kind: "file" }, maxBytes
   const known = store.get<StoredFile>(key);
   if (!known) return null;
   const value = known.value;
+  if ("error" in value) throw new Error(value.error);
   if ("missing" in value) return undefined;
   if ("tooLarge" in value) {
     if (value.tooLarge > maxBytes) throw new FileTooLarge(key.path, maxBytes);
@@ -109,16 +115,13 @@ export function cloneUrl(ctx: RuntimeContext, repo: Pick<RepoRef, "owner" | "nam
 export async function resolveRepo(listing: RepoListing, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<RepoRef | undefined> {
   const url = cloneUrl(ctx, listing);
   // Keyed by the repository's github.com address, not the endpoint, so a snapshot replays under any endpoints.
-  const key: StoreKey = { kind: "http", url: `https://github.com/${listing.owner}/${listing.name}.git#${listing.defaultBranch}` };
-  const known = store.get<{ sha: string } | { missing: true }>(key);
-  let sha: string | undefined;
-  if (known && (known.fresh || store.offline)) sha = "sha" in known.value ? known.value.sha : undefined;
-  else {
+  const key: StoreKey = { kind: "http", url: `${githubPage(listing.owner, listing.name)}.git#${listing.defaultBranch}` };
+  const stored = await readThrough<{ sha: string } | { missing: true }>(store, key, async () => {
     if (meter) meter.gitFetches += 1;
     const resolved = await ctx.workspace.resolveRef(url, listing.defaultBranch);
-    sha = resolved?.sha;
-    store.put(key, sha ? { sha } : { missing: true });
-  }
+    return resolved ? { sha: resolved.sha } : { missing: true };
+  });
+  const sha = "sha" in stored ? stored.sha : undefined;
   return sha ? { host: "github.com", owner: listing.owner, name: listing.name, sha, defaultBranch: listing.defaultBranch } : undefined;
 }
 
@@ -134,11 +137,8 @@ export function partialRepoView(clone: PartialClone, repo: RepoRef, store: FactS
     mode: "partial",
     truncated: false,
     async list() {
-      const known = store.get<{ entries: TreeEntry[]; truncated: boolean }>({ kind: "tree", repo: slug, sha: repo.sha });
-      if (known) return known.value.entries;
-      const entries = treeFromClone(await clone.list());
-      store.put({ kind: "tree", repo: slug, sha: repo.sha }, { entries, truncated: false });
-      return entries;
+      const tree = await readThrough(store, { kind: "tree", repo: slug, sha: repo.sha }, async () => ({ entries: treeFromClone(await clone.list()), truncated: false }));
+      return tree.entries;
     },
     async read(path, options = {}) {
       const maxBytes = options.maxBytes ?? DEFAULT_READ_BYTES;
@@ -154,6 +154,7 @@ export function partialRepoView(clone: PartialClone, repo: RepoRef, store: FactS
           store.put(key, { tooLarge: maxBytes + 1 });
           throw new FileTooLarge(path, maxBytes);
         }
+        store.putFailure(key, { error: messageOf(error) });
         throw error;
       }
       if (!bytes) {
@@ -200,6 +201,9 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
     store.put({ kind: "tree", repo: slug, sha: repo.sha }, tree);
   }
   const listed = tree;
+  // A path the whole tree does not list as a file is not at this commit: no raw read is spent to hear the 404
+  // (a gradle.properties next to every Gradle module, a Directory.Build.props next to every .csproj).
+  const files = listed.truncated ? undefined : new Set(listed.entries.filter((entry) => entry.type === "blob").map((entry) => entry.path));
   return {
     repo,
     mode: "remote",
@@ -209,6 +213,7 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
     },
     async read(path, options = {}) {
       const maxBytes = options.maxBytes ?? DEFAULT_READ_BYTES;
+      if (files && !files.has(path)) return undefined;
       const key = { kind: "file" as const, repo: slug, sha: repo.sha, path };
       const known = storedRead(store, key, maxBytes);
       if (known !== null) return known;
@@ -225,6 +230,7 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
           store.put(key, { tooLarge: maxBytes + 1 });
           throw new FileTooLarge(path, maxBytes);
         }
+        store.putFailure(key, { error: messageOf(error) });
         throw error;
       }
       if (result.status === 404) {
@@ -235,7 +241,11 @@ export async function remoteRepoView(repo: RepoRef, github: GitHubReader, ctx: R
         const fallback = partialRepoView(await partial(), repo, store, meter);
         return fallback.read(path, { maxBytes });
       }
-      if (result.status !== 200) throw new Error(`${url} answered ${result.status}`);
+      if (result.status !== 200) {
+        const message = `${url} answered ${result.status}`;
+        store.putFailure(key, { error: message });
+        throw new Error(message);
+      }
       const text = cappedText(result.body, path, maxBytes);
       store.put(key, { text });
       return text;
@@ -326,31 +336,93 @@ export function checkoutRepoView(checkout: Checkout, repo: RepoRef): RepoView {
 /** The remote's tags, peeled (git ls-remote through the partial clone of `repo`), kept for 24 hours. */
 export async function repoTags(repo: RepoRef, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<Array<{ name: string; sha: string }>> {
   const key: StoreKey = { kind: "tags", repo: repoSlug(repo) };
-  const known = store.get<Array<{ name: string; sha: string }>>(key);
-  if (known && (known.fresh || store.offline)) return known.value;
-  if (meter) meter.gitFetches += 2;
-  const tags = await (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).tags();
-  store.put(key, tags);
-  return tags;
+  return readThrough(store, key, async () => {
+    if (meter) meter.gitFetches += 2;
+    return (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).tags();
+  });
+}
+
+/** The most commits one walk lists, newest first. A longer history is listed up to here and marked truncated. */
+export const COMMITS_SINCE_LIMIT = 200;
+
+export interface CommitsSince {
+  commits: Array<{ sha: string; date: string; files: string[] }>;
+  /** The walk stopped at COMMITS_SINCE_LIMIT: there are more commits after base than are listed. */
+  truncated: boolean;
 }
 
 /** Commits after `base` (a tag or branch) up to repo.sha with the paths each changed; undefined when base is not a ref. */
-export async function repoCommitsSince(repo: RepoRef, base: string, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<Array<{ sha: string; date: string; files: string[] }> | undefined> {
-  const key: StoreKey = { kind: "commits", repo: repoSlug(repo), base, head: repo.sha };
-  const known = store.get<{ commits: Array<{ sha: string; date: string; files: string[] }> } | { missing: true }>(key);
-  if (known) return "commits" in known.value ? known.value.commits : undefined;
-  if (meter) meter.gitFetches += 2;
-  const commits = await (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).commitsSince(base);
-  store.put(key, commits ? { commits } : { missing: true });
-  return commits;
+export async function repoCommitsSince(repo: RepoRef, base: string, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<CommitsSince | undefined> {
+  const key: StoreKey = { kind: "commits", repo: repoSlug(repo), base, head: repo.sha, graph: true };
+  const stored = await readThrough<{ commits: CommitsSince["commits"]; limit?: number } | { missing: true }>(store, key, async () => {
+    if (meter) meter.gitFetches += 3;
+    const commits = await (await ctx.workspace.partialClone(cloneUrl(ctx, repo), repo.sha)).commitsSince(base, COMMITS_SINCE_LIMIT);
+    return commits ? { commits, limit: COMMITS_SINCE_LIMIT } : { missing: true };
+  });
+  return "commits" in stored ? { commits: stored.commits, truncated: stored.commits.length >= (stored.limit ?? COMMITS_SINCE_LIMIT) } : undefined;
 }
 
-/** The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours. */
-export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore): Promise<number> {
-  const key: StoreKey = { kind: "http", url: `HEAD ${url}` };
-  const known = store.get<{ status: number }>(key);
-  if (known && (known.fresh || store.offline)) return known.value.status;
-  const result = await ctx.http(url, { method: "HEAD", policy: { redirects: "same-origin" } });
-  store.put(key, { status: result.status });
-  return result.status;
+/**
+ * The HTTP status a reader who is not signed in gets for a page (HEAD, no credential), kept for 24 hours under
+ * `keyUrl` (the page itself unless the caller names its canonical address). 0 when there was no answer; that
+ * failure is kept only for a replay.
+ */
+export async function publicPageStatus(url: string, ctx: RuntimeContext, store: FactStore, keyUrl = url): Promise<number> {
+  return (await publicPage(url, ctx, store, keyUrl)).status;
+}
+
+/** publicPageStatus with the address the same-origin redirects ended at, when there were any. */
+async function publicPage(url: string, ctx: RuntimeContext, store: FactStore, keyUrl: string): Promise<{ status: number; finalUrl?: string }> {
+  const key: StoreKey = { kind: "http", url: `HEAD ${keyUrl}` };
+  return readThrough<{ status: number; finalUrl?: string }>(
+    store,
+    key,
+    async () => {
+      const result = await ctx.http(url, { method: "HEAD", policy: { redirects: "same-origin" } });
+      return { status: result.status, ...(result.url !== url ? { finalUrl: result.url } : {}) };
+    },
+    () => ({ status: 0 }),
+  );
+}
+
+/**
+ * The repository a github.com address leads to today: a renamed or moved repository (wildbit/postmark-dotnet) redirects
+ * to its new owner (ActiveCampaign/postmark-dotnet). The same page read as repoPageStatus; undefined when the page does
+ * not answer 200.
+ */
+export async function repoCanonical(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<{ owner: string; name: string } | undefined> {
+  const web = ctx.endpoints.githubWeb.replace(/\/+$/, "");
+  const page = await publicPage(`${web}/${repo.owner}/${repo.name}`, ctx, store, githubPage(repo.owner, repo.name));
+  if (page.status !== 200) return undefined;
+  if (!page.finalUrl) return { owner: repo.owner, name: repo.name };
+  const [owner, name] = new URL(page.finalUrl).pathname.split("/").filter(Boolean);
+  return owner && name ? { owner: owner.toLowerCase(), name: name.toLowerCase() } : { owner: repo.owner, name: repo.name };
+}
+
+/**
+ * The status of a repository's page on the GitHub web endpoint, kept under its github.com address like
+ * resolveRepo and repoResolves, so a snapshot replays under any endpoints.
+ */
+export function repoPageStatus(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore): Promise<number> {
+  const page = `${ctx.endpoints.githubWeb.replace(/\/+$/, "")}/${repo.owner}/${repo.name}`;
+  return publicPageStatus(page, ctx, store, githubPage(repo.owner, repo.name));
+}
+
+/**
+ * Whether git finds a repository at all (ls-remote of HEAD, no credential), kept for 24 hours under the repository's
+ * github.com address, so a replay runs no git. A failure counts as not found and is kept only for a replay.
+ */
+export async function repoResolves(repo: { owner: string; name: string }, ctx: RuntimeContext, store: FactStore, meter?: RunMeter): Promise<boolean> {
+  const key: StoreKey = { kind: "http", url: `${githubPage(repo.owner, repo.name)}.git#HEAD` };
+  const stored = await readThrough<{ sha: string } | { missing: true }>(
+    store,
+    key,
+    async () => {
+      if (meter) meter.gitFetches += 1;
+      const resolved = await ctx.workspace.resolveRef(cloneUrl(ctx, repo));
+      return resolved ? { sha: resolved.sha } : { missing: true };
+    },
+    () => ({ missing: true }),
+  );
+  return "sha" in stored;
 }

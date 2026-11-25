@@ -1,0 +1,19 @@
+{
+  "spec": "harbor-registry",
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 16,
+    "diagnostic-reworded": 3,
+    "response-ref-now-typed": 312
+  },
+  "normalized": {
+    "inlinedV1": 2,
+    "inlinedGraph": 2,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 207,
+    "graph": 207
+  }
+}

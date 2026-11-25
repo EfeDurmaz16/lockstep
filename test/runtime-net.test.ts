@@ -1,4 +1,5 @@
-import type { LookupFunction } from "node:net";
+import { createServer } from "node:http";
+import type { AddressInfo, LookupFunction } from "node:net";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { header, startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
@@ -181,6 +182,40 @@ describe("runtime PolicyFetch on real sockets", () => {
     const small = gzipSync(Buffer.from("hello gzip"));
     a.load({ steps: [{ match: { path: "/small" }, respond: [{ status: 200, headers: { "content-encoding": "gzip" }, body: { base64: small.toString("base64") } }] }] });
     expect((await fetcher(`${a.url}/small`)).text()).toBe("hello gzip");
+  });
+
+  // github.com answers HEAD with content-encoding: gzip and no body; piping nothing through gunzip threw
+  // "unexpected end of file", so publicPageStatus never stored a status.
+  it("does not decode a body that is not there: HEAD, 204, 304, a zero length or an empty chunked body", async () => {
+    a.load({
+      steps: [
+        { match: { method: "HEAD", path: "/page" }, respond: [{ status: 200, headers: { "content-encoding": "gzip" } }] },
+        { match: { path: "/none" }, respond: [{ status: 204, headers: { "content-encoding": "gzip" } }] },
+        { match: { path: "/same" }, respond: [{ status: 304, headers: { "content-encoding": "br", etag: '"e1"' } }] },
+        { match: { path: "/zero" }, respond: [{ status: 200, headers: { "content-encoding": "gzip", "content-length": "0" } }] },
+      ],
+    });
+    const head = await fetcher(`${a.url}/page`, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(head.body.byteLength).toBe(0);
+    expect((await fetcher(`${a.url}/none`)).status).toBe(204);
+    expect((await fetcher(`${a.url}/same`, { etag: '"e1"' })).status).toBe(304);
+    expect((await fetcher(`${a.url}/zero`)).text()).toBe("");
+    const chunked = createServer((_request, response) => {
+      response.writeHead(200, { "content-encoding": "gzip", "transfer-encoding": "chunked" });
+      response.end();
+    });
+    await new Promise<void>((done) => chunked.listen(0, "127.0.0.1", done));
+    try {
+      const empty = await fetcher(`http://127.0.0.1:${(chunked.address() as AddressInfo).port}/empty`);
+      expect(empty.status).toBe(200);
+      expect(empty.body.byteLength).toBe(0);
+    } finally {
+      await new Promise<void>((done) => chunked.close(() => done()));
+    }
+    // A body that is there and is not gzip is still an error, not an empty answer.
+    a.load({ steps: [{ match: { path: "/junk" }, respond: [{ status: 200, headers: { "content-encoding": "gzip" }, body: { text: "not gzip" } }] }] });
+    await expect(fetcher(`${a.url}/junk`)).rejects.toThrow();
   });
 
   it("opens no socket for a write in read-only mode, and sends it to a listed write host", async () => {

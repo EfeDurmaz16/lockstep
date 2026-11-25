@@ -1,0 +1,45 @@
+# Nested-default trap (fix-review, OpenAI shape): a declared stream keeps its whole route as one namespace
+# (chatCompletions), while its siblings nest as chat.completions. Both spellings are one flat class, so the
+# plan must reach the stream through chat.completions too, or bind refuses the kit.
+openapi: 3.0.3
+info:
+  title: Chatter API
+  version: "1.0.0"
+servers:
+  - url: https://api.chatter.test/v1
+paths:
+  /chat/completions:
+    get:
+      operationId: listChatCompletions
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Completion" } } } } }
+    post:
+      operationId: createChatCompletion
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { prompt: { type: string } } } } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Completion" } }
+            text/event-stream: { schema: { $ref: "#/components/schemas/Completion" } }
+  /chat/completions/{completion_id}:
+    get:
+      operationId: getChatCompletion
+      parameters: [{ name: completion_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Completion" } } } }
+    delete:
+      operationId: deleteChatCompletion
+      parameters: [{ name: completion_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: deleted }
+components:
+  schemas:
+    Completion:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        text: { type: string }

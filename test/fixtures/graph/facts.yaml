@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Facts
+  version: "1"
+paths:
+  /things:
+    post:
+      operationId: createThing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Thing"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Thing"
+components:
+  schemas:
+    Thing:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+          readOnly: true
+          maxLength: 36
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        point:
+          type: array
+          prefixItems:
+            - type: number
+            - type: number
+        status:
+          type: string
+          x-extensible-enum: [active, paused]
+        email:
+          type: string
+        phone:
+          type: string
+      anyOf:
+        - required: [email]
+        - required: [phone]

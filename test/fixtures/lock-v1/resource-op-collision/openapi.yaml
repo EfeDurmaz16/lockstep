@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Resource Op Collision
+  version: "1"
+paths:
+  /exchanges:
+    get:
+      operationId: exchanges
+      tags: [exchanges]
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id:
+                      type: string
+  /exchanges/{id}:
+    get:
+      operationId: getExchange
+      tags: [exchanges]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+        "404":
+          description: missing

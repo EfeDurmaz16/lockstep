@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { parseOpenApi } from "../../src/parse.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { startHarborServer } from "../../examples/harbor/server.js";
 import { startReferenceServer } from "../../src/serve.js";
 import { packageRoot } from "../../src/project.js";
+import { kitEnvNames } from "../../src/client/identity.js";
 import { readFileSync } from "node:fs";
 
 export interface McpSessionRow {
@@ -357,10 +357,12 @@ async function runGeneratedSession(opts: {
   transpileGenerated(dir);
   const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
   const server = await opts.startServer();
-  const previousUrl = process.env.LOCKSTEP_BASE_URL;
-  const previousToken = process.env.LOCKSTEP_TOKEN;
-  process.env.LOCKSTEP_BASE_URL = server.url;
-  process.env.LOCKSTEP_TOKEN = server.token;
+  // The kit reads its own env names (design-pr3 decision 3), not LOCKSTEP_TOKEN or LOCKSTEP_BASE_URL.
+  const env = kitEnvNames(ir.name);
+  const previousUrl = process.env[env.baseUrlEnv];
+  const previousToken = process.env[env.credentialEnv];
+  process.env[env.baseUrlEnv] = server.url;
+  process.env[env.credentialEnv] = server.token;
   const rows: McpSessionRow[] = [];
   try {
     for (const task of opts.tasks) {
@@ -404,10 +406,10 @@ async function runGeneratedSession(opts: {
       }
     }
   } finally {
-    if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-    else process.env.LOCKSTEP_BASE_URL = previousUrl;
-    if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-    else process.env.LOCKSTEP_TOKEN = previousToken;
+    if (previousUrl === undefined) delete process.env[env.baseUrlEnv];
+    else process.env[env.baseUrlEnv] = previousUrl;
+    if (previousToken === undefined) delete process.env[env.credentialEnv];
+    else process.env[env.credentialEnv] = previousToken;
     if (!opts.keepServer) await server.close();
   }
   const completed = rows.filter((row) => row.ok).length;

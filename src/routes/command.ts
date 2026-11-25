@@ -16,7 +16,7 @@ import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenc
 import { loadSpecView, type SpecView } from "../read/spec-view.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReaderHooks, type FleetReport, type SurfaceInput } from "./fleet.js";
-import { fetchRelease, type ReleaseInfo } from "./registry.js";
+import { fetchRelease, fleetRegistryClient, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { lastCommitDate } from "./extract.js";
 import type { FetchLike } from "./registry.js";
@@ -291,13 +291,14 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   const docs = args.reader && args.docs ? await extractDocs(args.docs, args.fetch) : undefined;
   const given = view ? referenceFromSpec(view) : docs ? referenceFromDocs(docs) : undefined;
   let reference = given;
+  const registryClient = args.fetch ? undefined : fleetRegistryClient(args.runtime);
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
       const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}), ...(given ? { reference: given } : {}) });
       const extraction = read.extraction;
       let release: ReleaseInfo | undefined;
-      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
+      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch, registryClient);
       return { extraction, release, read };
     }),
   );

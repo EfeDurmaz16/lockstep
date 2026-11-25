@@ -1,0 +1,17 @@
+{
+  "spec": "postmark-server",
+  "counts": {
+    "diagnostic-now-carried": 2,
+    "response-ref-now-typed": 43
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 43,
+    "graph": 43
+  }
+}

@@ -6,10 +6,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
@@ -117,8 +117,8 @@ describe("HTTP QUERY", () => {
     const server = await startReferenceServer(ir);
     const body = { filter: "blue" };
     const steps: Step[] = [{ name: "search widgets", operationId: "searchWidgets", args: {}, body }];
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = server.url;
+    const previousUrl = process.env.WIDGET_SEARCH_BASE_URL;
+    process.env.WIDGET_SEARCH_BASE_URL = server.url;
     try {
       const http = await runHttp(ir, steps, server.url);
       expect(http[0]?.error).toBeUndefined();
@@ -158,8 +158,8 @@ describe("HTTP QUERY", () => {
       );
       expect(executed).toEqual(http[0]?.value);
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
+      if (previousUrl === undefined) delete process.env.WIDGET_SEARCH_BASE_URL;
+      else process.env.WIDGET_SEARCH_BASE_URL = previousUrl;
       await server.close();
     }
   });

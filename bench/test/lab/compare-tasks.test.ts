@@ -22,8 +22,7 @@ import {
 import { packageRoot } from "../../../src/project.js";
 import { emitCompareRaw, rawFunctionName } from "../../lab/compare-raw.js";
 import { COMPARE_TASK_KINDS, deriveCompareTasks } from "../../lab/compare-tasks.js";
-import { generateSurfaces } from "../../../src/generate.js";
-import { parseOpenApi } from "../../../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "../../../test/helpers/compat.js";
 
 const hasPrivateBenchmarkSpecs = existsSync(resolve("experiments/benchmark/specs/stripe.spec"));
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));

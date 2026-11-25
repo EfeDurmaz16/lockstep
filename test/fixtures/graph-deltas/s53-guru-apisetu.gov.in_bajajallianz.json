@@ -1,0 +1,17 @@
+{
+  "spec": "s53-guru-apisetu.gov.in_bajajallianz",
+  "counts": {
+    "diagnostic-moved": 4,
+    "response-ref-now-typed": 7
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 7,
+    "graph": 7
+  }
+}

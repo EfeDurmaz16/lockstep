@@ -9,7 +9,7 @@ import { coverageOf } from "../src/adapt/report.js";
 import type { SdkMethod } from "../src/adapt/types.js";
 import { readSdk } from "../src/read/index.js";
 import { toSdkSurface } from "../src/read/legacy/adapt-view.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { readSnippetModel, withFixtureCopy } from "./helpers/read.js";
 
 const TARGET = { ecosystem: "local" as const, package: "fixture", root: "/fixture", importPath: "/fixture/index.js" };

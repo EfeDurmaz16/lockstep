@@ -1,0 +1,642 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Notes",
+    "version": "1.0.0",
+    "baseUrl": "https://api.notes.test/v1"
+  },
+  "env": {
+    "ts": {
+      "credential": "NOTES_API_KEY",
+      "baseUrl": "NOTES_BASE_URL"
+    },
+    "python": {
+      "credential": "NOTES_API_KEY",
+      "baseUrl": "NOTES_BASE_URL"
+    },
+    "go": {
+      "credential": "NOTES_API_KEY",
+      "baseUrl": "NOTES_BASE_URL"
+    },
+    "cli": {
+      "credential": "NOTES_API_KEY",
+      "baseUrl": "NOTES_BASE_URL"
+    },
+    "mcp": {
+      "credential": "NOTES_API_KEY",
+      "baseUrl": "NOTES_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "notes",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "NotesClient"
+    },
+    "python": {
+      "name": "notes",
+      "importRoot": "src",
+      "module": "notes",
+      "clientClass": "NotesClient",
+      "asyncClientClass": "AsyncNotesClient"
+    },
+    "go": {
+      "module": "example.com/notes",
+      "dir": "go",
+      "pkg": "notes",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "notes",
+      "entry": "bin/notes.mjs"
+    },
+    "mcp": {
+      "bin": "notes-mcp",
+      "entry": "bin/notes-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /login",
+      "operationId": "login",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "login",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "login",
+          "create"
+        ],
+        "asyncPath": [
+          "login",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "username",
+                "name": "username"
+              },
+              {
+                "wire": "password",
+                "name": "password"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Login",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "LoginBody",
+          "optional": false,
+          "encoding": "form"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "login",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_login_create"
+      },
+      "docs": {
+        "resource": "login",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /notes",
+      "operationId": "listNotes",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "list"
+        ],
+        "asyncPath": [
+          "notes",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListNotesParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "limit": "--limit",
+          "tag": "--tag"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_list"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /notes",
+      "operationId": "createNote",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "create"
+        ],
+        "asyncPath": [
+          "notes",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "title",
+                "name": "title"
+              },
+              {
+                "wire": "body",
+                "name": "body_2"
+              },
+              {
+                "wire": "tags",
+                "name": "tags"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NoteInput",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_create"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /notes/{id}",
+      "operationId": "getNote",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "get"
+        ],
+        "asyncPath": [
+          "notes",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_get"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /notes/{id}",
+      "operationId": "updateNote",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "update"
+        ],
+        "asyncPath": [
+          "notes",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "title",
+                "name": "title"
+              },
+              {
+                "wire": "body",
+                "name": "body_2"
+              },
+              {
+                "wire": "tags",
+                "name": "tags"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*NoteInput",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_update"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /notes/{id}",
+      "operationId": "deleteNote",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "delete"
+        ],
+        "asyncPath": [
+          "notes",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "delete"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_delete"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /notes/{id}/attachments",
+      "operationId": "uploadAttachment",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "notes",
+          "uploadAttachment"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "notes",
+          "upload_attachment"
+        ],
+        "asyncPath": [
+          "notes",
+          "upload_attachment"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "file",
+                "name": "file"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Notes",
+        "method": "UploadAttachment",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "UploadAttachmentBody",
+          "optional": false,
+          "encoding": "multipart"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "notes",
+          "upload-attachment"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "notes_notes_upload_attachment"
+      },
+      "docs": {
+        "resource": "notes",
+        "method": "uploadAttachment"
+      }
+    }
+  ]
+}

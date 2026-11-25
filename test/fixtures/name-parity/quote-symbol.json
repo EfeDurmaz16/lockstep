@@ -1,0 +1,135 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Quote Symbol",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "QUOTE_SYMBOL_API_KEY",
+      "baseUrl": "QUOTE_SYMBOL_BASE_URL"
+    },
+    "python": {
+      "credential": "QUOTE_SYMBOL_API_KEY",
+      "baseUrl": "QUOTE_SYMBOL_BASE_URL"
+    },
+    "go": {
+      "credential": "QUOTESYMBOL_API_KEY",
+      "baseUrl": "QUOTESYMBOL_BASE_URL"
+    },
+    "cli": {
+      "credential": "QUOTE_SYMBOL_API_KEY",
+      "baseUrl": "QUOTE_SYMBOL_BASE_URL"
+    },
+    "mcp": {
+      "credential": "QUOTE_SYMBOL_API_KEY",
+      "baseUrl": "QUOTE_SYMBOL_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "quote-symbol",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "QuoteSymbolClient"
+    },
+    "python": {
+      "name": "quote-symbol",
+      "importRoot": "src",
+      "module": "quote_symbol",
+      "clientClass": "QuoteSymbolClient",
+      "asyncClientClass": "AsyncQuoteSymbolClient"
+    },
+    "go": {
+      "module": "example.com/quotesymbol",
+      "dir": "go",
+      "pkg": "quotesymbol",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "quote-symbol",
+      "entry": "bin/quote-symbol.mjs"
+    },
+    "mcp": {
+      "bin": "quote-symbol-mcp",
+      "entry": "bin/quote-symbol-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /quote/{symbol}",
+      "operationId": "getQuote",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "quote",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "symbol"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "quote",
+          "get"
+        ],
+        "asyncPath": [
+          "quote",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "symbol",
+              "name": "symbol"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Quote",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "symbol",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "quote",
+          "get"
+        ],
+        "positionals": [
+          "symbol"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "quote_symbol_quote_get"
+      },
+      "docs": {
+        "resource": "quote",
+        "method": "get"
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { loadScenarios } from "../audit.js";
-import { generateSurfaces } from "../generate.js";
+import { viewKitFiles } from "../kit/generate.js";
 import { formatImpact, impactExitCode, observeDiff } from "../impact.js";
 import { packageRoot } from "../project.js";
 import { diffGenerated, formatRegen } from "../regen.js";
@@ -11,7 +11,7 @@ export async function run(): Promise<void> {
   const fixtures = packageRoot();
   const before = loadOpenApi(resolve(fixtures, "examples/harbor/openapi.yaml"));
   const after = loadOpenApi(resolve(fixtures, "examples/harbor/openapi-v2.yaml"));
-  const generated = generateSurfaces(before, { sanitizeIds: true });
+  const generated = { files: viewKitFiles(before) };
   const scenarios = loadScenarios(resolve(fixtures, "examples/harbor/scenarios/harbor.yaml")).scenarios;
   const report = await observeDiff(before, after, scenarios);
   process.stdout.write("UNDERSTAND\n");

@@ -1,0 +1,1075 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Orders",
+    "version": "2.32",
+    "baseUrl": "https://api-m.paypal.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "ORDERS_API_KEY",
+      "baseUrl": "ORDERS_BASE_URL"
+    },
+    "python": {
+      "credential": "ORDERS_API_KEY",
+      "baseUrl": "ORDERS_BASE_URL"
+    },
+    "go": {
+      "credential": "ORDERS_API_KEY",
+      "baseUrl": "ORDERS_BASE_URL"
+    },
+    "cli": {
+      "credential": "ORDERS_API_KEY",
+      "baseUrl": "ORDERS_BASE_URL"
+    },
+    "mcp": {
+      "credential": "ORDERS_API_KEY",
+      "baseUrl": "ORDERS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "orders",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "OrdersClient"
+    },
+    "python": {
+      "name": "orders",
+      "importRoot": "src",
+      "module": "orders",
+      "clientClass": "OrdersClient",
+      "asyncClientClass": "AsyncOrdersClient"
+    },
+    "go": {
+      "module": "example.com/orders",
+      "dir": "go",
+      "pkg": "orders",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "orders",
+      "entry": "bin/orders.mjs"
+    },
+    "mcp": {
+      "bin": "orders-mcp",
+      "entry": "bin/orders-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /v2/checkout/orders/order-update-callback",
+      "operationId": "server.callback",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "createOrderUpdateCallback"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "create_order_update_callback"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "create_order_update_callback"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "shipping_address",
+                "name": "shipping_address"
+              },
+              {
+                "wire": "shipping_option",
+                "name": "shipping_option"
+              },
+              {
+                "wire": "purchase_units",
+                "name": "purchase_units"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "CreateOrderUpdateCallback",
+        "pathArgs": [],
+        "body": {
+          "type": "*OrderUpdateCallbackRequest",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "create-order-update-callback"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_create_order_update_callback"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "createOrderUpdateCallback"
+      }
+    },
+    {
+      "key": "POST /v2/checkout/orders",
+      "operationId": "orders.create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "create"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Request-Id",
+              "name": "pay_pal_request_id"
+            },
+            {
+              "wire": "PayPal-Partner-Attribution-Id",
+              "name": "pay_pal_partner_attribution_id"
+            },
+            {
+              "wire": "PayPal-Client-Metadata-Id",
+              "name": "pay_pal_client_metadata_id"
+            },
+            {
+              "wire": "Prefer",
+              "name": "prefer"
+            },
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "intent",
+                "name": "intent"
+              },
+              {
+                "wire": "payer",
+                "name": "payer"
+              },
+              {
+                "wire": "purchase_units",
+                "name": "purchase_units"
+              },
+              {
+                "wire": "payment_source",
+                "name": "payment_source"
+              },
+              {
+                "wire": "application_context",
+                "name": "application_context"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "OrderRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersCreateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "PayPal-Request-Id": "--pay-pal-request-id",
+          "PayPal-Partner-Attribution-Id": "--pay-pal-partner-attribution-id",
+          "PayPal-Client-Metadata-Id": "--pay-pal-client-metadata-id",
+          "Prefer": "--prefer",
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_create"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v2/checkout/orders/{id}",
+      "operationId": "orders.get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "query"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "get"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "fields",
+              "name": "fields"
+            }
+          ],
+          "headers": [
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "OrdersGetParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "fields": "--query-fields",
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_get"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v2/checkout/orders/{id}",
+      "operationId": "orders.patch",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "patch"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "patch"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "patch"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Patch",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "[]OrdersPatchBodyItem",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersPatchParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "patch"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_patch"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "patch"
+      }
+    },
+    {
+      "key": "POST /v2/checkout/orders/{id}/confirm-payment-source",
+      "operationId": "orders.confirm",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "confirmPaymentSource"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "confirm_payment_source"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "confirm_payment_source"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Client-Metadata-Id",
+              "name": "pay_pal_client_metadata_id"
+            },
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            },
+            {
+              "wire": "Prefer",
+              "name": "prefer"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "payment_source",
+                "name": "payment_source"
+              },
+              {
+                "wire": "application_context",
+                "name": "application_context"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "ConfirmPaymentSource",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*ConfirmOrderRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersConfirmParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "confirm-payment-source"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "PayPal-Client-Metadata-Id": "--pay-pal-client-metadata-id",
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion",
+          "Prefer": "--prefer"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_confirm_payment_source"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "confirmPaymentSource"
+      }
+    },
+    {
+      "key": "POST /v2/checkout/orders/{id}/authorize",
+      "operationId": "orders.authorize",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "authorize"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "authorize"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "authorize"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Request-Id",
+              "name": "pay_pal_request_id"
+            },
+            {
+              "wire": "Prefer",
+              "name": "prefer"
+            },
+            {
+              "wire": "PayPal-Client-Metadata-Id",
+              "name": "pay_pal_client_metadata_id"
+            },
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "payment_source",
+                "name": "payment_source"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Authorize",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*OrderAuthorizeRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersAuthorizeParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "authorize"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "PayPal-Request-Id": "--pay-pal-request-id",
+          "Prefer": "--prefer",
+          "PayPal-Client-Metadata-Id": "--pay-pal-client-metadata-id",
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_authorize"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "authorize"
+      }
+    },
+    {
+      "key": "POST /v2/checkout/orders/{id}/capture",
+      "operationId": "orders.capture",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "capture"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "capture"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "capture"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Request-Id",
+              "name": "pay_pal_request_id"
+            },
+            {
+              "wire": "Prefer",
+              "name": "prefer"
+            },
+            {
+              "wire": "PayPal-Client-Metadata-Id",
+              "name": "pay_pal_client_metadata_id"
+            },
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "payment_source",
+                "name": "payment_source"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Capture",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*OrderCaptureRequest",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersCaptureParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "capture"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "PayPal-Request-Id": "--pay-pal-request-id",
+          "Prefer": "--prefer",
+          "PayPal-Client-Metadata-Id": "--pay-pal-client-metadata-id",
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_capture"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "capture"
+      }
+    },
+    {
+      "key": "POST /v2/checkout/orders/{id}/track",
+      "operationId": "orders.track.create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "track"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "track"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "track"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "tracking_number",
+                "name": "tracking_number"
+              },
+              {
+                "wire": "carrier",
+                "name": "carrier"
+              },
+              {
+                "wire": "carrier_name_other",
+                "name": "carrier_name_other"
+              },
+              {
+                "wire": "capture_id",
+                "name": "capture_id"
+              },
+              {
+                "wire": "notify_payer",
+                "name": "notify_payer"
+              },
+              {
+                "wire": "items",
+                "name": "items"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "Track",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "OrderTrackerRequest",
+          "optional": false,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersTrackCreateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "track"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_track"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "track"
+      }
+    },
+    {
+      "key": "PATCH /v2/checkout/orders/{id}/trackers/{tracker_id}",
+      "operationId": "orders.trackers.patch",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkoutOrders",
+          "updateTracker"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "path",
+            "name": "tracker_id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout_orders",
+          "update_tracker"
+        ],
+        "asyncPath": [
+          "checkout_orders",
+          "update_tracker"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            },
+            {
+              "wire": "tracker_id",
+              "name": "tracker_id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "PayPal-Auth-Assertion",
+              "name": "pay_pal_auth_assertion"
+            }
+          ],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CheckoutOrders",
+        "method": "UpdateTracker",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          },
+          {
+            "wire": "tracker_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "[]OrdersTrackersPatchBodyItem",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "OrdersTrackersPatchParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout-orders",
+          "update-tracker"
+        ],
+        "positionals": [
+          "id",
+          "tracker_id"
+        ],
+        "flags": {
+          "PayPal-Auth-Assertion": "--pay-pal-auth-assertion"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "orders_checkout_orders_update_tracker"
+      },
+      "docs": {
+        "resource": "checkoutOrders",
+        "method": "updateTracker"
+      }
+    }
+  ]
+}

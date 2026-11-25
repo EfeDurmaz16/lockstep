@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info:
+  title: AllOf
+  version: "1"
+paths:
+  /pets:
+    get:
+      operationId: listPets
+      responses:
+        "200":
+          description: Pets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Dog"
+components:
+  schemas:
+    Pet:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+    Dog:
+      allOf:
+        - $ref: "#/components/schemas/Pet"
+        - type: object
+          required: [breed]
+          properties:
+            breed:
+              type: string
+            age:
+              type: string
+    Owner:
+      type: object
+      properties:
+        pet:
+          $ref: "#/components/schemas/Missing"

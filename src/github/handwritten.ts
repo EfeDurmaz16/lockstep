@@ -1,4 +1,4 @@
-import type { SurfaceOperationPlan } from "../generate.js";
+import type { SurfaceOperationPlan } from "../legacy-emit/plan.js";
 import { oneLine } from "./sanitize.js";
 import type { Change, ImpactReport } from "../impact.js";
 import type { ApiIR } from "../ir.js";

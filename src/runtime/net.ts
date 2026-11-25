@@ -15,7 +15,7 @@ import { request as httpRequest, type IncomingMessage, type OutgoingHttpHeaders 
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
 import { pipeline } from "node:stream/promises";
-import type { Transform } from "node:stream";
+import { Readable, type Transform } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { ADDRESS_CLASS_WORDS, AddressRefused, classifyAddress, embeddedIPv4, guardedLookup, type AddressClass } from "./address.js";
 import { CredentialRefused, isLoopbackHost, type CredentialStore } from "./credentials.js";
@@ -288,9 +288,25 @@ export function createPolicyFetch(deps: PolicyFetchDeps): PolicyFetch {
           chunks.push(chunk);
         }
       };
+      // A body that is not there is not decoded: a HEAD answer, a 204 or 304, and a zero-length body carry a
+      // content-encoding with no bytes, and gunzip of nothing throws "unexpected end of file". So the decoder
+      // starts only once the first byte has arrived.
+      const raw = response[Symbol.asyncIterator]() as AsyncIterator<Buffer>;
+      const first = await raw.next();
+      if (first.done) return new Uint8Array(0);
+      const rest = async function* (): AsyncGenerator<Buffer> {
+        yield first.value;
+        for (let next = await raw.next(); !next.done; next = await raw.next()) yield next.value;
+      };
       const decoder = decoderFor(encoding);
-      if (decoder) await pipeline(response, decoder, sink);
-      else await pipeline(response, sink);
+      try {
+        if (decoder) await pipeline(Readable.from(rest()), decoder, sink);
+        else await pipeline(Readable.from(rest()), sink);
+      } catch (error) {
+        // The cap or a decode error stopped reading: close the socket instead of leaving the rest unread.
+        response.destroy();
+        throw error;
+      }
       return new Uint8Array(Buffer.concat(chunks, total));
     };
 

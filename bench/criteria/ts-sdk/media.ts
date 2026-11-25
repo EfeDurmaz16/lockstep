@@ -14,7 +14,7 @@ import { specOperationFor } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { tsBinding } from "./probe.js";
 import { ref } from "./refs.js";
-import { isBinaryType, multipartFileFields, successTypes } from "./specread.js";
+import { isBinaryType, multipartFileFields, namedRoleWhere, successTypes } from "./specread.js";
 import { constructPrelude, CONSTRUCT_EXPORT, tsPackage } from "./support.js";
 
 /** ff fb 90 00 80 c3 is an MP3 frame header followed by bytes that are not valid UTF-8. */
@@ -91,7 +91,11 @@ function uploadRole(ctx: Pick<RunContext, "spec" | "subject" | "role">): { role:
     const field = role ? fieldOf(role.opKey) : undefined;
     if (role && field) return { role, field };
   }
-  return undefined;
+  // An exemplar with a pinned spec: roleWhere hands back its create role as written (a JSON create), so
+  // the upload its roles.json names is asked for by name, and the spec must give it a multipart file field.
+  const named = namedRoleWhere<RoleBinding>(ctx, ["upload"], (opKey) => Boolean(fieldOf(opKey)));
+  const field = named ? fieldOf(named.opKey) : undefined;
+  return named && field ? { role: named, field } : undefined;
 }
 
 const S4_SOURCE = (prelude: string, binding: unknown) => `// bench ts-sdk/S4: what a binary download gives back
@@ -242,10 +246,14 @@ function partOf(contentType: string | undefined, body: Buffer, field: string): {
   return undefined;
 }
 
+// v2: on an exemplar with a pinned spec the upload is the "upload" role of its roles.json, checked against
+// the spec (a multipart body with a binary field). v1 asked only the create and update roles there, which
+// an exemplar's roles.json takes as written (a JSON create), so the row was unknown on openai-node
+// although its roles bind POST /files. The role's "$file" placeholder is replaced by each input, never sent.
 export const s3 = defineCriterion({
   id: "ts-sdk/S3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,

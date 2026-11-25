@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
-import { clientClassName, generateSurfaces } from "./generate.js";
-import { parseOpenApi } from "./parse.js";
+import { clientClassName } from "./legacy-emit/plan.js";
+import { viewKitFiles } from "./kit/generate.js";
+import { legacyApi } from "./graph/legacy.js";
 import { startReferenceServer } from "./serve.js";
 import { packageRoot } from "./project.js";
 import { pythonArgv } from "./python-floor.js";
@@ -13,8 +14,9 @@ import { jsonEqual } from "./normalize.js";
 import { declaredPythonPackages } from "./package-artifacts.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
-import { kitBrand } from "./kit-brand.js";
-import { cliEnvNames } from "./cli-kit/model.js";
+import { cliEnvOfFiles } from "./cli-kit/model.js";
+import { kitIdentity } from "./client/identity.js";
+import { graphOfView } from "./graph/legacy.js";
 
 export interface DocFence {
   lang: string;
@@ -268,8 +270,8 @@ async function runTsFence(
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
   const first = errors.find((row) => row.file === "example.ts");
   if (first) throw new Error(`example does not typecheck: ${first.file}:${first.line} ${first.message}`);
-  const js = ts.transpileModule(readFileSync(join(cwd, "example.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  const js = typescript().transpileModule(readFileSync(join(cwd, "example.ts"), "utf8"), {
+    compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022 },
     fileName: "example.ts",
   }).outputText;
   writeFileSync(join(cwd, "example.js"), js);
@@ -359,25 +361,23 @@ export async function runDocsExamples(opts: {
 }): Promise<DocsRunReport> {
   const fences = parseDocFences(withoutVerbatim(opts.readme));
   const examples: DocExampleResult[] = [];
-  const brand = kitBrand(opts.ir);
+  // The kit's one credential and base URL names: its CLI's table holds them; the identity, when it has no CLI.
+  const identity = kitIdentity(graphOfView(opts.ir));
+  const kitEnv = cliEnvOfFiles(opts.files) ?? { apiKey: identity.credentialEnv, baseUrl: identity.baseUrlEnv };
   // Only the names the README documents. A generator variable left in the
   // environment would let an example that forgot to pass its key still pass.
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("LOCKSTEP_")));
   const env: NodeJS.ProcessEnv = {
     ...inherited,
-    [brand.baseUrlEnv]: opts.baseUrl,
-    [brand.apiKeyEnv]: opts.token ?? "",
+    [kitEnv.baseUrl]: opts.baseUrl,
+    [kitEnv.apiKey]: opts.token ?? "",
   };
   const bins = kitBins(opts.files);
-  // The CLI gets exactly the variables the README documents for it: its own
-  // <BIN>_API_KEY and <BIN>_BASE_URL (#93). If the binary ignored them, the README's
-  // sentence would be false and this claim would show it.
+  // The CLI gets exactly the variables the README documents for it, the kit's one credential and base URL
+  // names (#93). If the binary ignored them, the README's sentence would be false and this claim would show it.
   const cliEnv: NodeJS.ProcessEnv = {
     ...env,
-    ...Object.fromEntries(bins.flatMap((bin) => {
-      const names = cliEnvNames(bin);
-      return [[names.baseUrl, opts.baseUrl], [names.apiKey, opts.token ?? ""]];
-    })),
+    ...(bins.length ? { [kitEnv.baseUrl]: opts.baseUrl, [kitEnv.apiKey]: opts.token ?? "" } : {}),
   };
   const className = clientClassName(opts.ir);
   const isCli = (fence: DocFence) => SHELL_LANGS.has(fence.lang) && bins.includes(shellWords(shellCommand(fence.body), {})[0] ?? "");
@@ -499,8 +499,8 @@ export async function runDocsSuite(opts?: { root?: string; specs?: { id: string;
   const reports: DocsRunReport[] = [];
   for (const entry of specs) {
     const specPath = resolve(root, entry.spec);
-    const ir = parseOpenApi(entry.id, readFileSync(specPath, "utf8"));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    const ir = legacyApi(entry.id, { text: readFileSync(specPath, "utf8") });
+    const files = viewKitFiles(ir);
     const server = await startReferenceServer(ir);
     try {
       reports.push(

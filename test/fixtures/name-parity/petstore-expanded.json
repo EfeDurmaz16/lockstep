@@ -1,0 +1,1530 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Swagger Petstore - OpenAPI 3.0",
+    "version": "1.0.30-SNAPSHOT",
+    "baseUrl": "https://petstore3.swagger.io/api/v3"
+  },
+  "env": {
+    "ts": {
+      "credential": "SWAGGER_PETSTORE_API_KEY",
+      "baseUrl": "SWAGGER_PETSTORE_BASE_URL"
+    },
+    "python": {
+      "credential": "SWAGGER_PETSTORE_OPENAPI_3_0_API_KEY",
+      "baseUrl": "SWAGGER_PETSTORE_OPENAPI_3_0_BASE_URL"
+    },
+    "go": {
+      "credential": "SWAGGERPETSTORE_API_KEY",
+      "baseUrl": "SWAGGERPETSTORE_BASE_URL"
+    },
+    "cli": {
+      "credential": "SWAGGER_PETSTORE_OPENAPI_3_0_API_KEY",
+      "baseUrl": "SWAGGER_PETSTORE_OPENAPI_3_0_BASE_URL"
+    },
+    "mcp": {
+      "credential": "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY",
+      "baseUrl": "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "swagger-petstore-openapi-3-0",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "SwaggerPetstoreClient"
+    },
+    "python": {
+      "name": "swagger-petstore-openapi-3-0",
+      "importRoot": "src",
+      "module": "swagger_petstore_openapi_3_0",
+      "clientClass": "SwaggerPetstoreClient",
+      "asyncClientClass": "AsyncSwaggerPetstoreClient"
+    },
+    "go": {
+      "module": "example.com/swaggerpetstore",
+      "dir": "go",
+      "pkg": "swaggerpetstore",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "swagger-petstore-openapi-3-0",
+      "entry": "bin/swagger-petstore-openapi-3-0.mjs"
+    },
+    "mcp": {
+      "bin": "swagger-petstore-openapi-3-0-mcp",
+      "entry": "bin/swagger-petstore-openapi-3-0-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /pet",
+      "operationId": "addPet",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "add"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "add"
+        ],
+        "asyncPath": [
+          "pet",
+          "add"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "category",
+                "name": "category"
+              },
+              {
+                "wire": "photoUrls",
+                "name": "photo_urls"
+              },
+              {
+                "wire": "tags",
+                "name": "tags"
+              },
+              {
+                "wire": "status",
+                "name": "status"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "Add",
+        "pathArgs": [],
+        "body": {
+          "type": "Pet",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "add"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_add"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "add"
+      }
+    },
+    {
+      "key": "PUT /pet",
+      "operationId": "updatePet",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "update"
+        ],
+        "asyncPath": [
+          "pet",
+          "update"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "category",
+                "name": "category"
+              },
+              {
+                "wire": "photoUrls",
+                "name": "photo_urls"
+              },
+              {
+                "wire": "tags",
+                "name": "tags"
+              },
+              {
+                "wire": "status",
+                "name": "status"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "Update",
+        "pathArgs": [],
+        "body": {
+          "type": "Pet",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "update"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_update"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "update"
+      }
+    },
+    {
+      "key": "GET /pet/findByStatus",
+      "operationId": "findPetsByStatus",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "listFindByStatus"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "list_find_by_status"
+        ],
+        "asyncPath": [
+          "pet",
+          "list_find_by_status"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "status",
+              "name": "status"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "ListFindByStatus",
+        "pathArgs": [],
+        "params": {
+          "type": "FindPetsByStatusParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "list-find-by-status"
+        ],
+        "positionals": [],
+        "flags": {
+          "status": "--status"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_list_find_by_status"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "listFindByStatus"
+      }
+    },
+    {
+      "key": "GET /pet/findByTags",
+      "operationId": "findPetsByTags",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "listFindByTags"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "list_find_by_tags"
+        ],
+        "asyncPath": [
+          "pet",
+          "list_find_by_tags"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tags",
+              "name": "tags"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "ListFindByTags",
+        "pathArgs": [],
+        "params": {
+          "type": "FindPetsByTagsParams",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "list-find-by-tags"
+        ],
+        "positionals": [],
+        "flags": {
+          "tags": "--tags"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_list_find_by_tags"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "listFindByTags"
+      }
+    },
+    {
+      "key": "GET /pet/{petId}",
+      "operationId": "getPetById",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "petId"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "get"
+        ],
+        "asyncPath": [
+          "pet",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "petId",
+              "name": "pet_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "petId",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "get"
+        ],
+        "positionals": [
+          "petId"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_get"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "get"
+      }
+    },
+    {
+      "key": "POST /pet/{petId}",
+      "operationId": "updatePetWithForm",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "updatePetWithForm"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "petId"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "update_pet_with_form"
+        ],
+        "asyncPath": [
+          "pet",
+          "update_pet_with_form"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "petId",
+              "name": "pet_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "name",
+              "name": "name"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "UpdatePetWithForm",
+        "pathArgs": [
+          {
+            "wire": "petId",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "UpdatePetWithFormParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "update-pet-with-form"
+        ],
+        "positionals": [
+          "petId"
+        ],
+        "flags": {
+          "name": "--name",
+          "status": "--status"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_update_pet_with_form"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "updatePetWithForm"
+      }
+    },
+    {
+      "key": "DELETE /pet/{petId}",
+      "operationId": "deletePet",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pet",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "petId"
+          },
+          {
+            "slot": "headers"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pet",
+          "delete"
+        ],
+        "asyncPath": [
+          "pet",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "petId",
+              "name": "pet_id"
+            }
+          ],
+          "query": [],
+          "headers": [
+            {
+              "wire": "api_key",
+              "name": "api_key"
+            }
+          ],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pet",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "petId",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "DeletePetParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pet",
+          "delete"
+        ],
+        "positionals": [
+          "petId"
+        ],
+        "flags": {
+          "api_key": "--api-key"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_pet_delete"
+      },
+      "docs": {
+        "resource": "pet",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /store/inventory",
+      "operationId": "getInventory",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "storeInventory",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "store_inventory",
+          "get"
+        ],
+        "asyncPath": [
+          "store_inventory",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StoreInventory",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "store-inventory",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_store_inventory_get"
+      },
+      "docs": {
+        "resource": "storeInventory",
+        "method": "get"
+      }
+    },
+    {
+      "key": "POST /store/order",
+      "operationId": "placeOrder",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "storeOrder",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "store_order",
+          "create"
+        ],
+        "asyncPath": [
+          "store_order",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "petId",
+                "name": "pet_id"
+              },
+              {
+                "wire": "quantity",
+                "name": "quantity"
+              },
+              {
+                "wire": "shipDate",
+                "name": "ship_date"
+              },
+              {
+                "wire": "status",
+                "name": "status"
+              },
+              {
+                "wire": "complete",
+                "name": "complete"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StoreOrder",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*Order",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "store-order",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_store_order_create"
+      },
+      "docs": {
+        "resource": "storeOrder",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /store/order/{orderId}",
+      "operationId": "getOrderById",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "storeOrder",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "orderId"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "store_order",
+          "get"
+        ],
+        "asyncPath": [
+          "store_order",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "orderId",
+              "name": "order_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StoreOrder",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "orderId",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "store-order",
+          "get"
+        ],
+        "positionals": [
+          "orderId"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_store_order_get"
+      },
+      "docs": {
+        "resource": "storeOrder",
+        "method": "get"
+      }
+    },
+    {
+      "key": "DELETE /store/order/{orderId}",
+      "operationId": "deleteOrder",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "storeOrder",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "orderId"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "store_order",
+          "delete"
+        ],
+        "asyncPath": [
+          "store_order",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "orderId",
+              "name": "order_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "StoreOrder",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "orderId",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "store-order",
+          "delete"
+        ],
+        "positionals": [
+          "orderId"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_store_order_delete"
+      },
+      "docs": {
+        "resource": "storeOrder",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /user",
+      "operationId": "createUser",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "create"
+        ],
+        "asyncPath": [
+          "user",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "username",
+                "name": "username"
+              },
+              {
+                "wire": "firstName",
+                "name": "first_name"
+              },
+              {
+                "wire": "lastName",
+                "name": "last_name"
+              },
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "password",
+                "name": "password"
+              },
+              {
+                "wire": "phone",
+                "name": "phone"
+              },
+              {
+                "wire": "userStatus",
+                "name": "user_status"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*User",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_create"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "create"
+      }
+    },
+    {
+      "key": "POST /user/createWithList",
+      "operationId": "createUsersWithListInput",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "createWithList"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "create_with_list"
+        ],
+        "asyncPath": [
+          "user",
+          "create_with_list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "CreateWithList",
+        "pathArgs": [],
+        "body": {
+          "type": "[]User",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "create-with-list"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_create_with_list"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "createWithList"
+      }
+    },
+    {
+      "key": "GET /user/login",
+      "operationId": "loginUser",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "listLogin"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "list_login"
+        ],
+        "asyncPath": [
+          "user",
+          "list_login"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "username",
+              "name": "username"
+            },
+            {
+              "wire": "password",
+              "name": "password"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "GetLogin",
+        "pathArgs": [],
+        "params": {
+          "type": "LoginUserParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "list-login"
+        ],
+        "positionals": [],
+        "flags": {
+          "username": "--username",
+          "password": "--password"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_list_login"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "listLogin"
+      }
+    },
+    {
+      "key": "GET /user/logout",
+      "operationId": "logoutUser",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "listLogout"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "list_logout"
+        ],
+        "asyncPath": [
+          "user",
+          "list_logout"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "GetLogout",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "list-logout"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_list_logout"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "listLogout"
+      }
+    },
+    {
+      "key": "GET /user/{username}",
+      "operationId": "getUserByName",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "username"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "get"
+        ],
+        "asyncPath": [
+          "user",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "username",
+              "name": "username"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "username",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "get"
+        ],
+        "positionals": [
+          "username"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_get"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/{username}",
+      "operationId": "updateUser",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "username"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "update"
+        ],
+        "asyncPath": [
+          "user",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "username",
+              "name": "username"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "username",
+                "name": "username_2"
+              },
+              {
+                "wire": "firstName",
+                "name": "first_name"
+              },
+              {
+                "wire": "lastName",
+                "name": "last_name"
+              },
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "password",
+                "name": "password"
+              },
+              {
+                "wire": "phone",
+                "name": "phone"
+              },
+              {
+                "wire": "userStatus",
+                "name": "user_status"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "username",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*User",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "update"
+        ],
+        "positionals": [
+          "username"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_update"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/{username}",
+      "operationId": "deleteUser",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "username"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "delete"
+        ],
+        "asyncPath": [
+          "user",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "username",
+              "name": "username"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "username",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "delete"
+        ],
+        "positionals": [
+          "username"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "swagger_petstore_open_api_3_0_user_delete"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "delete"
+      }
+    }
+  ]
+}

@@ -101,6 +101,7 @@ export const TOOLS: readonly Tool[] = [
   "docs-check",
   "trust",
   "sync",
+  "org",
 ];
 export const BLAMES: readonly Blame[] = ["spec", "sdk", "docs", "api", "cli", "mcp", "input", "standin", "lockstep", "ambiguous"];
 export const SEVERITIES: readonly Severity[] = ["critical", "high", "medium", "low", "info"];

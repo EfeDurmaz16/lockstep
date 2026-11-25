@@ -1,0 +1,132 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Literal Angle Path",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "LITERAL_ANGLE_PATH_API_KEY",
+      "baseUrl": "LITERAL_ANGLE_PATH_BASE_URL"
+    },
+    "python": {
+      "credential": "LITERAL_ANGLE_PATH_API_KEY",
+      "baseUrl": "LITERAL_ANGLE_PATH_BASE_URL"
+    },
+    "go": {
+      "credential": "LITERALANGLEPATH_API_KEY",
+      "baseUrl": "LITERALANGLEPATH_BASE_URL"
+    },
+    "cli": {
+      "credential": "LITERAL_ANGLE_PATH_API_KEY",
+      "baseUrl": "LITERAL_ANGLE_PATH_BASE_URL"
+    },
+    "mcp": {
+      "credential": "LITERAL_ANGLE_PATH_API_KEY",
+      "baseUrl": "LITERAL_ANGLE_PATH_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "literal-angle-path",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "LiteralAnglePathClient"
+    },
+    "python": {
+      "name": "literal-angle-path",
+      "importRoot": "src",
+      "module": "literal_angle_path",
+      "clientClass": "LiteralAnglePathClient",
+      "asyncClientClass": "AsyncLiteralAnglePathClient"
+    },
+    "go": {
+      "module": "example.com/literalanglepath",
+      "dir": "go",
+      "pkg": "literalanglepath",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "literal-angle-path",
+      "entry": "bin/literal-angle-path.mjs"
+    },
+    "mcp": {
+      "bin": "literal-angle-path-mcp",
+      "entry": "bin/literal-angle-path-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "PUT /<upload_url>",
+      "operationId": "uploadFile",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "uploadUrl",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "upload_url",
+          "update"
+        ],
+        "asyncPath": [
+          "upload_url",
+          "update"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UploadURL",
+        "method": "Update",
+        "pathArgs": [],
+        "body": {
+          "type": "map[string]any",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "upload-url",
+          "update"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "literal_angle_path_upload_url_update"
+      },
+      "docs": {
+        "resource": "uploadUrl",
+        "method": "update"
+      }
+    }
+  ]
+}

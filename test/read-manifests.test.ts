@@ -200,3 +200,41 @@ describe("answer-key readers", () => {
     expect(MANIFEST_READERS.map((reader) => reader.kind)).toEqual(["stats", "gen-lock", "fern-reference", "apimd", "embedded-spec", "readme-table", "version-header"]);
   });
 });
+
+// openai/openai-go writes its longest paths as YAML explicit keys ("? /organization/...", then ": get:"). The line
+// reader skipped them, and the gap fact said 19 operations where the file lists 22 (hand check, 2026-11-22).
+describe("embedded spec: YAML explicit keys", () => {
+  it("reads a path written as an explicit key, with the method on the value line and the ones under it", async () => {
+    const dir = join(scratch, "explicit");
+    mkdirSync(dir, { recursive: true });
+    const lines = [
+      "openapi: 3.1.0",
+      "info:",
+      "  title: Acme",
+      "  version: 2.3.0",
+      "paths:",
+      "  /organization/projects:",
+      "    get:",
+      "      operationId: listProjects",
+      "  ? /organization/workload_identity_providers/{provider_id}/federation_rules/{rule_id}",
+      "  : get:",
+      "      operationId: getRule",
+      "    post:",
+      "      operationId: updateRule",
+      "    delete:",
+      "      operationId: deleteRule",
+      "  /organization/users:",
+      "    get:",
+      "      operationId: listUsers",
+    ];
+    writeFileSync(join(dir, "openapi.yml"), `${lines.join("\n")}\n`);
+    const spec = (await readManifests(localRepoView(dir), none)).manifests[0]!;
+    expect(spec.operations).toEqual([
+      { verb: "GET", path: "/organization/projects", line: 7 },
+      { verb: "GET", path: "/organization/workload_identity_providers/{provider_id}/federation_rules/{rule_id}", line: 10 },
+      { verb: "POST", path: "/organization/workload_identity_providers/{provider_id}/federation_rules/{rule_id}", line: 12 },
+      { verb: "DELETE", path: "/organization/workload_identity_providers/{provider_id}/federation_rules/{rule_id}", line: 14 },
+      { verb: "GET", path: "/organization/users", line: 17 },
+    ]);
+  });
+});

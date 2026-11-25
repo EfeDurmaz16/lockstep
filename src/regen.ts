@@ -1,5 +1,6 @@
 import type { ApiIR } from "./ir.js";
-import { generateSurfaces } from "./generate.js";
+import { GRAPH_FILE } from "./graph/serialize.js";
+import { viewKitFiles } from "./kit/generate.js";
 
 export interface FileDelta {
   file: string;
@@ -33,12 +34,12 @@ function symbols(source: string): Set<string> {
 }
 
 export function diffGenerated(before: ApiIR, after: ApiIR): RegenReport {
-  const left = generateSurfaces(before, { sanitizeIds: true }).files;
-  const right = generateSurfaces(after, { sanitizeIds: true }).files;
+  const left = viewKitFiles(before);
+  const right = viewKitFiles(after);
   const names = new Set([...Object.keys(left), ...Object.keys(right)]);
   const files: FileDelta[] = [];
   for (const file of [...names].sort()) {
-    if (file.startsWith("skills/") || file === "ir.json") continue;
+    if (file.startsWith("skills/") || file === GRAPH_FILE) continue;
     const a = left[file];
     const b = right[file];
     if (a === undefined && b !== undefined) {

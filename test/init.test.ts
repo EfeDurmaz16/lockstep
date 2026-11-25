@@ -155,6 +155,10 @@ describe("lockstep init", () => {
     expect(text).toContain("No OpenAPI, Swagger, or GraphQL spec found.");
     expect(text).toContain("refuse the placeholder (exit 2)");
     expect(text).toContain("lockstep check --allow-stub");
+    // CS-02: with nothing to read, init names the commands that start from what the API already ships.
+    expect(text).toContain("lockstep org <name>");
+    expect(text).toContain("lockstep fleet <sdk>");
+    expect(text).toContain("lockstep recover");
   });
 
   it("looks in the usual spec folders", () => {

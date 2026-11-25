@@ -1,4 +1,5 @@
-// Exemplars: pinned published SDKs the same criteria must give an A (the gold control). The lock
+// Exemplars: pinned published SDKs the same criteria are run on (the gold control: every row an
+// exemplar does not pass is ruled in writing; its score is the area's reference line). The lock
 // (bench/data/exemplars/exemplars.lock.json) pins each by registry version and integrity; bindings
 // and roles for it live in bench/data/exemplars/<id>/. Loading fetches the pinned artifact into the
 // bench cache, checks its integrity, unpacks it without running any install script, and returns a

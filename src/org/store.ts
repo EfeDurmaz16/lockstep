@@ -7,6 +7,10 @@
  * offline from the snapshot alone: no git and no network. Offline, a miss throws OfflineMiss, which the
  * command reports as "not in the snapshot".
  *
+ * A failure (a network error, a 5xx) that a reader went on from is kept with putFailure, so a recorded run
+ * replays it the same way. A live run never reads a failure back: get() treats it as a miss and the reader
+ * asks again.
+ *
  * Disk layout: <dir>/v1/<kind>/<first 2 hex of the key hash>/<sha256 of the key JSON>.json, each file
  * { key, storedAt, etag?, value }. The org command passes <workspace root>/facts as dir.
  */
@@ -20,6 +24,8 @@ export type StoreKey =
   | { kind: "file"; repo: string; sha: string; path: string }
   /** fingerprint, manifests, classification */
   | { kind: "repo-facts"; repo: string; sha: string }
+  /** where a recorded run stopped and what it did not read; read back only offline */
+  | { kind: "run"; run: string }
   | { kind: "pkg-version"; system: PackageSystem; name: string; version: string }
   /** time to live 6 hours */
   | { kind: "pkg"; system: PackageSystem; name: string }
@@ -29,8 +35,12 @@ export type StoreKey =
   | { kind: "http"; url: string }
   /** time to live 24 hours; the remote's tags, peeled */
   | { kind: "tags"; repo: string }
-  /** immutable: the commits after base up to head, with the paths each changed */
-  | { kind: "commits"; repo: string; base: string; head: string };
+  /**
+   * immutable: the commits after base up to head, with the paths each changed. `graph` names the walk over the
+   * whole commit graph; an entry from the earlier shallow walk (no `graph`), which lost commits of merged
+   * branches, is not read.
+   */
+  | { kind: "commits"; repo: string; base: string; head: string; graph: true };
 
 export interface StoredFact<T> {
   value: T;
@@ -38,6 +48,8 @@ export interface StoredFact<T> {
   etag?: string;
   /** False when the time to live has passed. Offline, a stale entry is still returned. */
   fresh: boolean;
+  /** Kept by putFailure. Only an offline store returns one. */
+  failed?: true;
 }
 
 export interface FactStore {
@@ -47,6 +59,8 @@ export interface FactStore {
   /** Offline, a miss throws OfflineMiss. Online, a miss is undefined. */
   get<T>(key: StoreKey): StoredFact<T> | undefined;
   put<T>(key: StoreKey, value: T, etag?: string): void;
+  /** Keeps a failure the reader went on from, for a replay. A live get() treats it as a miss. */
+  putFailure<T>(key: StoreKey, value: T): void;
   /** Everything read or written in this run, as one JSON document (for `--record`). */
   snapshot(): FactSnapshot;
 }
@@ -55,6 +69,7 @@ export interface FactSnapshotEntry {
   key: StoreKey;
   storedAt: string;
   etag?: string;
+  failed?: true;
   value: unknown;
 }
 
@@ -108,6 +123,8 @@ export function describeStoreKey(key: StoreKey): string {
       return `tags ${key.repo}`;
     case "commits":
       return `commits ${key.repo} ${key.base}..${key.head.slice(0, 12)}`;
+    case "run":
+      return `run ${key.run}`;
   }
 }
 
@@ -126,6 +143,7 @@ interface Entry {
   key: StoreKey;
   storedAt: string;
   etag?: string;
+  failed?: true;
   value: unknown;
 }
 
@@ -135,28 +153,48 @@ function isStoreEntry(value: unknown): value is Entry {
   return typeof record.key === "object" && record.key !== null && typeof (record.key as Record<string, unknown>).kind === "string" && typeof record.storedAt === "string" && "value" in record;
 }
 
-/** The shared core: an in-memory map, optionally backed by a directory. */
+/**
+ * The shared core: an in-memory map, or a directory. A store on disk keeps no value in memory: every get reads its
+ * file again, and the touched set holds keys only, so a run that reads hundreds of trees and file bodies (datadog:
+ * five copies of a 10.8 MB OpenAPI file) does not hold them all until the process exits. A store with no directory
+ * (a snapshot replay, the routes/registry.ts shim) has nowhere else to keep them.
+ */
 function storeOver(options: { dir: string; offline: boolean; now: () => Date; seed?: Iterable<Entry> }): FactStore {
   const memory = new Map<string, Entry>();
-  const touched = new Map<string, Entry>();
+  const touched = new Map<string, StoreKey>();
   for (const entry of options.seed ?? []) memory.set(keyText(entry.key), entry);
   const entryPath = (text: string, key: StoreKey): string => {
     const hash = sha256Bytes(text);
     return join(options.dir, "v1", key.kind, hash.slice(0, 2), `${hash}.json`);
   };
   const loadEntry = (text: string, key: StoreKey): Entry | undefined => {
-    const known = memory.get(text);
-    if (known || !options.dir) return known;
+    if (!options.dir) return memory.get(text);
     const path = entryPath(text, key);
     if (!existsSync(path)) return undefined;
     try {
       const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
       if (!isStoreEntry(parsed) || keyText(parsed.key) !== text) return undefined;
-      memory.set(text, parsed);
       return parsed;
     } catch {
       return undefined;
     }
+  };
+  /** One entry into memory, the touched set and, for a store on disk, its file. */
+  const write = (key: StoreKey, value: unknown, etag: string | undefined, failed: boolean): void => {
+    if (options.offline) return;
+    const text = keyText(key);
+    // JSON round trip: what is stored is exactly what a snapshot replays.
+    const entry: Entry = { key, storedAt: options.now().toISOString(), ...(etag !== undefined ? { etag } : {}), ...(failed ? { failed: true as const } : {}), value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
+    touched.set(text, key);
+    if (!options.dir) {
+      memory.set(text, entry);
+      return;
+    }
+    const path = entryPath(text, key);
+    mkdirSync(join(path, ".."), { recursive: true });
+    const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
+    writeFileSync(tmp, `${JSON.stringify(entry)}\n`);
+    renameSync(tmp, path);
   };
   return {
     dir: options.dir,
@@ -168,25 +206,24 @@ function storeOver(options: { dir: string; offline: boolean; now: () => Date; se
         if (options.offline) throw new OfflineMiss(key);
         return undefined;
       }
-      touched.set(text, entry);
-      return { value: entry.value as T, storedAt: entry.storedAt, ...(entry.etag !== undefined ? { etag: entry.etag } : {}), fresh: isFresh(key, entry.storedAt, options.now()) };
+      // A live run asks again after a failure; only a replay reads it back.
+      if (entry.failed && !options.offline) return undefined;
+      touched.set(text, key);
+      return { value: entry.value as T, storedAt: entry.storedAt, ...(entry.etag !== undefined ? { etag: entry.etag } : {}), fresh: isFresh(key, entry.storedAt, options.now()), ...(entry.failed ? { failed: true as const } : {}) };
     },
     put<T>(key: StoreKey, value: T, etag?: string): void {
-      if (options.offline) return;
-      const text = keyText(key);
-      // JSON round trip: what is stored is exactly what a snapshot replays.
-      const entry: Entry = { key, storedAt: options.now().toISOString(), ...(etag !== undefined ? { etag } : {}), value: JSON.parse(JSON.stringify(value ?? null)) as unknown };
-      memory.set(text, entry);
-      touched.set(text, entry);
-      if (!options.dir) return;
-      const path = entryPath(text, key);
-      mkdirSync(join(path, ".."), { recursive: true });
-      const tmp = `${path}.tmp-${process.pid}-${Date.now()}`;
-      writeFileSync(tmp, `${JSON.stringify(entry)}\n`);
-      renameSync(tmp, path);
+      write(key, value, etag, false);
+    },
+    putFailure<T>(key: StoreKey, value: T): void {
+      write(key, value, undefined, true);
     },
     snapshot(): FactSnapshot {
-      const entries = [...touched].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, entry]) => ({ ...entry }));
+      const entries = [...touched]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .flatMap(([text, key]) => {
+          const entry = loadEntry(text, key);
+          return entry ? [{ ...entry }] : [];
+        });
       return { schema: "lockstep.fact-store/v1", entries };
     },
   };
@@ -209,4 +246,27 @@ export function factStoreFromSnapshot(snapshot: unknown, now: () => Date): FactS
   }
   const entries = ((snapshot as FactSnapshot).entries as unknown[]).filter(isStoreEntry);
   return storeOver({ dir: "", offline: true, now, seed: entries });
+}
+
+/**
+ * The store read-through rule, in one place: a stored value is used when it is fresh, or always offline (where a
+ * miss throws OfflineMiss); else `read` runs and its value is stored. When `failure` is given, an error of `read`
+ * becomes that value, kept as a failure entry (a live run asks again, a replay reads it back); without it, the
+ * error is thrown and nothing is stored, and the caller's caller decides (a repository that cannot be read is
+ * listed in the run entry, so a replay does not read it again).
+ */
+export async function readThrough<T>(store: FactStore, key: StoreKey, read: () => Promise<T>, failure?: (error: unknown) => T): Promise<T> {
+  const known = store.get<T>(key);
+  if (known && (known.fresh || store.offline)) return known.value;
+  let value: T;
+  try {
+    value = await read();
+  } catch (error) {
+    if (!failure) throw error;
+    const failed = failure(error);
+    store.putFailure(key, failed);
+    return failed;
+  }
+  store.put(key, value);
+  return value;
 }

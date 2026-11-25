@@ -9,8 +9,10 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { jsIdent, pyIdent } from "./ident.js";
-import { goSymbolFor } from "./go/symbols.js";
+import { indexGraph } from "./graph/index.js";
+import { legacyOperationKey, legacyOrigin } from "./graph/legacy.js";
+import { componentTypeId } from "./graph/schema.js";
+import { legacyGoSymbol, legacyNames, legacyRawId, type LegacyNames } from "./legacy-emit/adapter.js";
 import type { Scenario } from "./scenario.js";
 import { asObject, resolveSchema } from "./schema.js";
 import { runHttp, type Step } from "./harness.js";
@@ -184,15 +186,16 @@ function pairOps(before: ApiIR, after: ApiIR): { left?: Operation; right?: Opera
   return pairs;
 }
 
-function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): SurfaceHit[] {
+function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[], planned: LegacyNames): SurfaceHit[] {
   const resource = findResource(api, op);
-  const js = jsIdent(op.id);
-  const py = pyIdent(op.id);
-  const go = goSymbolFor(api, op);
+  // The kit's raw client methods, as the planner named them (a repeat steps to _2 there, not here).
+  const js = legacyRawId(planned, op, "ts");
+  const py = legacyRawId(planned, op, "python");
+  const go = legacyGoSymbol(planned, op);
   const hits: SurfaceHit[] = [
     { surface: "sdk.ts", name: js },
     { surface: "sdk.py", name: py },
-    { surface: "go", name: go },
+    ...(go ? [{ surface: "go" as const, name: go }] : []),
     { surface: "cli", name: `${resource?.name ?? "api"} ${op.kind}` },
     { surface: "mcp", name: js },
     { surface: "docs", name: `${op.method.toUpperCase()} ${op.path}` },
@@ -206,9 +209,29 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
   return hits;
 }
 
-function schemaHits(name: string, api: ApiIR, scenarios: Scenario[]): SurfaceHit[] {
-  const related = ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
-  const hits = related.flatMap((op) => hitsFor(api, op, scenarios));
+/**
+ * The operations a component schema reaches, through the graph's reverse edges (design-pr3 G4.10): every
+ * operation whose request or response closure holds the decl, its parameters and error bodies included.
+ * An IR with no graph behind it (a hand-built IR, or parseGraphql's IR read directly) keeps the old text
+ * search; the views the commands, verify and pr-check read have one for both dialects.
+ */
+function schemaUsers(api: ApiIR): (name: string) => Operation[] {
+  const origin = legacyOrigin(api);
+  if (!origin) return (name) => ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
+  const index = indexGraph(origin.graph);
+  return (name) => {
+    const id = componentTypeId(name);
+    const keys = new Set(origin.graph.types.has(id) ? index.operationsUsing(id) : []);
+    return ops(api).filter((op) => {
+      const key = legacyOperationKey(op);
+      return key !== undefined && keys.has(key);
+    });
+  };
+}
+
+function schemaHits(name: string, api: ApiIR, scenarios: Scenario[], users: (name: string) => Operation[], planned: LegacyNames): SurfaceHit[] {
+  const related = users(name);
+  const hits = related.flatMap((op) => hitsFor(api, op, scenarios, planned));
   const seen = new Set<string>();
   return hits.filter((hit) => {
     const key = `${hit.surface}:${hit.name}`;
@@ -361,6 +384,9 @@ export function diffIr(
   options: DiffOptions = {},
 ): ImpactReport {
   const { omitted, waived } = splitDiffOmissions(before, after, options.waiveOmissions);
+  // The Go names each side's kit carries, from its client model (design-pr3 cut C14).
+  const namesBefore = legacyNames(before);
+  const namesAfter = legacyNames(after);
   const changes: Change[] = [];
   diffOmitted(before, after, changes);
   if (before.auth !== after.auth) {
@@ -370,20 +396,23 @@ export function diffIr(
       path: "auth",
       before: before.auth,
       after: after.auth,
-      surfaces: ops(after).flatMap((op) => hitsFor(after, op, scenarios)).slice(0, 12),
+      surfaces: ops(after).flatMap((op) => hitsFor(after, op, scenarios, namesAfter)).slice(0, 12),
     });
   }
 
+  const usersAfter = schemaUsers(after);
+  const usersBefore = schemaUsers(before);
   for (const [name, schema] of Object.entries(before.schemas)) {
     const next = after.schemas[name];
     if (!next) continue;
+    const hitsAfter = schemaHits(name, after, scenarios, usersAfter, namesAfter);
     compareSchemas(
       `schema.${name}`,
       schema,
       next,
       before.schemas,
       after.schemas,
-      schemaHits(name, after, scenarios).length ? schemaHits(name, after, scenarios) : schemaHits(name, before, scenarios),
+      hitsAfter.length ? hitsAfter : schemaHits(name, before, scenarios, usersBefore, namesBefore),
       undefined,
       changes,
     );
@@ -397,7 +426,7 @@ export function diffIr(
         operationId: operationRef(before, left),
         path: `${left.method.toUpperCase()} ${left.path}`,
         before: left.id,
-        surfaces: hitsFor(before, left, scenarios),
+        surfaces: hitsFor(before, left, scenarios, namesBefore),
       });
       continue;
     }
@@ -408,12 +437,12 @@ export function diffIr(
         operationId: operationRef(after, right),
         path: `${right.method.toUpperCase()} ${right.path}`,
         after: right.id,
-        surfaces: hitsFor(after, right, scenarios),
+        surfaces: hitsFor(after, right, scenarios, namesAfter),
       });
       continue;
     }
     if (!left || !right) continue;
-    const surfaces = hitsFor(after, right, scenarios);
+    const surfaces = hitsFor(after, right, scenarios, namesAfter);
     const ref = operationRef(after, right);
     if (left.path !== right.path) {
       push(changes, {

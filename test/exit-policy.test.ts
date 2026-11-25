@@ -174,6 +174,22 @@ describe("serve banner", () => {
     expect(serveAuthLine({ auth: "apiKey", authScheme: { kind: "apiKey", in: "query", name: "api_key" } }, "t")).toBe("auth: add ?api_key=t to each request");
     expect(formatServeBanner({ name: "Open", auth: "none" }, "http://x", "t")).not.toContain("LOCKSTEP_TOKEN");
   });
+
+  it("names the credential the project's identity settings give the kit, not one from the title", () => {
+    const harbor = { name: "Harbor", auth: "bearer" as const, authScheme: { kind: "bearer" as const } };
+    expect(formatServeBanner(harbor, "http://x", "LOCKSTEP_TOKEN")).toContain("export HARBOR_API_KEY=LOCKSTEP_TOKEN");
+    const tokenEnv = formatServeBanner(harbor, "http://x", "LOCKSTEP_TOKEN", { tokenEnv: "ACME_SECRET" });
+    expect(tokenEnv).toContain("export ACME_SECRET=LOCKSTEP_TOKEN");
+    expect(tokenEnv).not.toContain("HARBOR_API_KEY");
+    expect(formatServeBanner(harbor, "http://x", "LOCKSTEP_TOKEN", { publish: { envPrefix: "ACME" } })).toContain("export ACME_API_KEY=LOCKSTEP_TOKEN");
+  });
+
+  it("names the credential a kit sends for a spec with no scheme, unless auth.fallback is none", () => {
+    const open = { name: "Widget", auth: "none" as const };
+    expect(formatServeBanner(open, "http://x", "t")).toContain("read WIDGET_API_KEY and send it as Authorization: Bearer <token> when it is set");
+    expect(formatServeBanner(open, "http://x", "t", {}, { fallback: { header: "X-Key" } })).toContain("send it as X-Key: <token>");
+    expect(formatServeBanner(open, "http://x", "t", {}, { fallback: "none" })).not.toContain("WIDGET_API_KEY");
+  });
 });
 
 describe("judgeCheckScope", () => {

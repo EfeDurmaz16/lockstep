@@ -1,0 +1,135 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Expandable",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "EXPANDABLE_API_KEY",
+      "baseUrl": "EXPANDABLE_BASE_URL"
+    },
+    "python": {
+      "credential": "EXPANDABLE_API_KEY",
+      "baseUrl": "EXPANDABLE_BASE_URL"
+    },
+    "go": {
+      "credential": "EXPANDABLE_API_KEY",
+      "baseUrl": "EXPANDABLE_BASE_URL"
+    },
+    "cli": {
+      "credential": "EXPANDABLE_API_KEY",
+      "baseUrl": "EXPANDABLE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "EXPANDABLE_API_KEY",
+      "baseUrl": "EXPANDABLE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "expandable",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ExpandableClient"
+    },
+    "python": {
+      "name": "expandable",
+      "importRoot": "src",
+      "module": "expandable",
+      "clientClass": "ExpandableClient",
+      "asyncClientClass": "AsyncExpandableClient"
+    },
+    "go": {
+      "module": "example.com/expandable",
+      "dir": "go",
+      "pkg": "expandable",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "expandable",
+      "entry": "bin/expandable.mjs"
+    },
+    "mcp": {
+      "bin": "expandable-mcp",
+      "entry": "bin/expandable-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /customers/{id}",
+      "operationId": "getCustomer",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "asyncPath": [
+          "customers",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "expandable_customers_get"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "get"
+      }
+    }
+  ]
+}

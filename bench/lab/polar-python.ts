@@ -5,7 +5,7 @@ import { officialPolarRoutes } from "../../src/adapt.js";
 import { jsonEqual } from "../../src/normalize.js";
 import { polarToken } from "./polar-token.js";
 import { firstId, firstSlug, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
-import { parseOpenApi } from "../../src/parse.js";
+import { parseOpenApi } from "./compat.js";
 import type { Schema } from "../../src/ir.js";
 import { specWireFindings, type SpecWireFinding } from "../../src/spec-wire.js";
 

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 // A schema that references itself through oneOf. Before the cycle guard in asObject,
 // expanding this union recursed forever and generation died with a stack overflow.

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 function irForResponses(responses: Record<string, unknown>) {
   return parseOpenApi("success-responses.json", JSON.stringify({

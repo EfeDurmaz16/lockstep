@@ -1,0 +1,192 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "From List Title",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "FROM_LIST_TITLE_API_KEY",
+      "baseUrl": "FROM_LIST_TITLE_BASE_URL"
+    },
+    "python": {
+      "credential": "FROM_LIST_TITLE_API_KEY",
+      "baseUrl": "FROM_LIST_TITLE_BASE_URL"
+    },
+    "go": {
+      "credential": "FROMLISTTITLE_API_KEY",
+      "baseUrl": "FROMLISTTITLE_BASE_URL"
+    },
+    "cli": {
+      "credential": "FROM_LIST_TITLE_API_KEY",
+      "baseUrl": "FROM_LIST_TITLE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "FROM_LIST_TITLE_API_KEY",
+      "baseUrl": "FROM_LIST_TITLE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "from-list-title",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "FromListTitleClient"
+    },
+    "python": {
+      "name": "from-list-title",
+      "importRoot": "src",
+      "module": "from_list_title",
+      "clientClass": "FromListTitleClient",
+      "asyncClientClass": "AsyncFromListTitleClient"
+    },
+    "go": {
+      "module": "example.com/fromlisttitle",
+      "dir": "go",
+      "pkg": "fromlisttitle",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "from-list-title",
+      "entry": "bin/from-list-title.mjs"
+    },
+    "mcp": {
+      "bin": "from-list-title-mcp",
+      "entry": "bin/from-list-title-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /pages",
+      "operationId": "listPages",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pages",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pages",
+          "list"
+        ],
+        "asyncPath": [
+          "pages",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pages",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pages",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "from_list_title_pages_list"
+      },
+      "docs": {
+        "resource": "pages",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /pages/{title}",
+      "operationId": "getPage",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "pages",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "title"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "pages",
+          "get"
+        ],
+        "asyncPath": [
+          "pages",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "title",
+              "name": "title"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Pages",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "title",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "pages",
+          "get"
+        ],
+        "positionals": [
+          "title"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "from_list_title_pages_get"
+      },
+      "docs": {
+        "resource": "pages",
+        "method": "get"
+      }
+    }
+  ]
+}

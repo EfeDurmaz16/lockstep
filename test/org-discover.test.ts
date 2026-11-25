@@ -1,7 +1,7 @@
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_DISCOVERY_BUDGET, discoverRepos, discoveryBudget, runLimits, scoreListing } from "../src/org/discover.js";
-import { createGitHubReader, RateLimited } from "../src/org/github.js";
+import { createGitHubReader, RateLimited, type GitHubReader } from "../src/org/github.js";
 import { memoryFactStore } from "../src/org/store.js";
 import { BudgetSpent, createRunMeter } from "../src/org/types.js";
 import type { RuntimeContext } from "../src/runtime/index.js";
@@ -81,6 +81,29 @@ describe("org discovery over the recorded GitHub listings", () => {
     expect(archived.score).toBe(4);
   });
 
+  it("scores the listing words of SDKs the first rules missed, and only with the company named where a word is common", () => {
+    const repo = (name: string, description: string) => ({ owner: "acme", name, description, language: null, topics: [], archived: false, fork: false, disabled: false, sizeKb: 10, pushedAt: "2020-01-01T00:00:00Z", defaultBranch: "main", homepage: "", stars: 0 });
+    const score = (name: string, description: string, options = {}) => scoreListing(repo(name, description), NOW, options).score;
+    const company = { orgTokens: ["acme"] };
+    // A plural role word and a platform word are name tokens: livekit/node-sdks, GetResponse/Android-Developer-Kit.
+    expect(score("server-clients", "")).toBe(3);
+    expect(score("Android-Developer-Kit", "Android Developer kit for Acme API v3")).toBe(5);
+    expect(score("rivet-javascript", "")).toBe(3);
+    // "iOS" in camel case still names the platform.
+    expect(score("iOS-Developer-Kit", "")).toBe(3);
+    // "wrapper for the PagerDuty API", and "The Datadog Python library" or "A CLI for managing Grafana" with the company named.
+    expect(score("pdjs", "JavaScript wrapper for the Acme API")).toBe(2);
+    expect(score("acmepy", "The Acme Python library", company)).toBe(2);
+    expect(score("gcx", "A CLI for managing Acme resources", company)).toBe(2);
+    expect(score("parser", "A Python library for parsing SSH certificates", company)).toBe(0);
+    expect(score("ember-deploy", "Deploy with ember-cli to Acme", company)).toBe(0);
+    // "website" in a description is what a crawler reads (firecrawl-py), not what the repository is; in the name it counts.
+    expect(score("acme-py", "Crawl and convert any website into markdown")).toBe(3);
+    expect(score("acme-website", "")).toBe(-3);
+    // The company's own name with language and role words only ranks first under a budget.
+    expect(score("acme-cli", "", { companyName: (name: string) => name === "acme-cli" })).toBe(5);
+  });
+
   it("lists a large org across two pages, following GitHub's /organizations/<id> next link", async () => {
     const { server, ctx } = await github((api) => orgScript("github/stripe-listing.json", { api }));
     const reader = createGitHubReader(ctx, memoryFactStore(() => NOW));
@@ -145,6 +168,24 @@ describe("org discovery over the recorded GitHub listings", () => {
     await expect(reader.profile("one-more")).rejects.toBeInstanceOf(RateLimited);
     await expect(reader.profile("one-more")).rejects.toMatchObject({ resetAt: RESET });
     expect(server.exchanges()).toHaveLength(61);
+  });
+
+  // Review of 2026-11-25: discovery read every error as stoppedBy "network", a reader bug included. Stops are now
+  // classified once (src/org/stops.ts), and a fault in the code is thrown.
+  it("reads a failed listing as a network stop, and throws a fault in the code", async () => {
+    const failing = (error: Error): GitHubReader => ({
+      authenticated: false,
+      listRepos: () => Promise.reject(error),
+      repo: () => Promise.reject(new Error("not used")),
+      tree: () => Promise.reject(new Error("not used")),
+      compare: () => Promise.resolve(undefined),
+      profile: () => Promise.resolve(undefined),
+      limits: () => ({ calls: 0 }),
+      budgetLeft: () => 1,
+    });
+    const network = await discoverRepos(["acme"], failing(new Error("GitHub answered 502 to /orgs/acme/repos")), discoveryBudget(false), { now: NOW });
+    expect(network).toMatchObject({ stoppedBy: "network", detail: "GitHub answered 502 to /orgs/acme/repos" });
+    await expect(discoverRepos(["acme"], failing(new TypeError("cannot read properties of undefined")), discoveryBudget(false), { now: NOW })).rejects.toBeInstanceOf(TypeError);
   });
 
   it("stops at its own REST budget before GitHub's, and says so", async () => {

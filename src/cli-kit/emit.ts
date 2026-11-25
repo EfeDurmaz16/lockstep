@@ -11,6 +11,8 @@ import { CLI_RUNTIME } from "./runtime.js";
 export interface CliEmitInput extends CliModelInput {
   /** The generated SDK client class. */
   className: string;
+  /** The command of the golden path's first operation (`<group> <command>`): CLI.md's first example. */
+  quickstart?: string;
   /** File name of the spec the kit came from, for the header comment. */
   source: string;
 }
@@ -46,13 +48,19 @@ function pagerArgs(row: CliOperationInput): string {
 function specLiteral(model: CliModel): string {
   const { commands, ...rest } = model;
   const head = JSON.stringify(rest, null, 2).replace(/\n}$/, "");
-  const rows = commands.map((command) => `    ${JSON.stringify(command)}`).join(",\n");
+  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
+  const rows = commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
   return `${head},\n  "commands": [\n${rows}\n  ]\n}`;
 }
 
 export function emitCli(input: CliEmitInput): CliEmitResult {
   const model = buildCliModel(input);
-  const rows = input.operations.map((row, index) => ({ row, command: model.commands[index] as CliCommand }));
+  const own = input.operations.map((row, index) => ({ row, command: model.commands[index] as CliCommand }));
+  // A deprecated alias row runs the call of the command it names.
+  const rows = [...own, ...model.commands.flatMap((command) => {
+    const original = command.aliasOf ? own.find((entry) => entry.command.key === command.aliasOf) : undefined;
+    return original ? [{ row: original.row, command }] : [];
+  })];
   const calls = rows
     .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client.${row.sdkMethod}(${callArgs(row)}),`)
     .join("\n");
@@ -94,7 +102,7 @@ const STREAMS: Record<string, (client: ${input.className}, input: CallInput) => 
 ${streams}
 };
 ${CLI_RUNTIME}`;
-  return { model, cliTs, reference: emitCliReference(model) };
+  return { model, cliTs, reference: emitCliReference(model, input.quickstart) };
 }
 
 function flagLine(option: CliCommand["options"][number]): string {
@@ -104,9 +112,11 @@ function flagLine(option: CliCommand["options"][number]): string {
 }
 
 /** The CLI reference page. Generated from the same table as --help, so the two cannot disagree. */
-export function emitCliReference(model: CliModel): string {
+export function emitCliReference(model: CliModel, quickstart?: string): string {
   const bin = model.bin;
-  const first = model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
+  // The golden path's first operation (design-pr3 4.14), else the first list that takes no path argument.
+  const quickstartRow = quickstart ? model.commands.find((command) => command.key === quickstart) : undefined;
+  const first = quickstartRow ?? model.commands.find((command) => command.output === "list" && !command.options.some((option) => option.positional)) ?? model.commands[0];
   const get = model.commands.find((command) => command.kind === "get" && command.options.some((option) => option.positional));
   const write = model.commands.find((command) => command.body?.fields && command.method === "POST");
   const lines: string[] = [
