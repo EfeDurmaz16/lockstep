@@ -201,6 +201,8 @@ describe("kitSubjects on the generated Harbor kit", () => {
     const seen = session.records().length;
     expect(await ts.invoke({ callId: "nope", operationKey: "GET /v1/nothing", input: { path: {}, query: {}, headers: {}, cookies: {} }, mode: "call" })).toMatchObject({ kind: "not-provable", reason: "no-binding" });
     expect(await ts.invoke({ callId: "pager", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "iterate" })).toMatchObject({ kind: "not-provable", reason: "unsupported-mode" });
+    // A kit holds its credential in the loaded client: a call that must go out without one is not sent.
+    expect(await ts.invoke({ callId: "bare", operationKey: GET_CUSTOMER, input: { path: { id: "cus_1" }, query: {}, headers: {}, cookies: {} }, mode: "call", auth: false })).toMatchObject({ kind: "not-provable", reason: "unsupported-mode" });
     expect(session.records()).toHaveLength(seen);
   });
 

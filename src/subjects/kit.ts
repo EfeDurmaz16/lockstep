@@ -40,9 +40,9 @@ import type {
   TempKitOptions,
   Unbound,
 } from "./types.js";
+import { FAKE_CREDENTIAL, clip, words } from "./text.js";
 
-/** What a subject is configured with when the engine hands it no placeholder. Never a real secret. */
-export const FAKE_CREDENTIAL = "lockstep-check";
+export { FAKE_CREDENTIAL, clip, words };
 
 const SURFACE: Record<KitSubjectId, SurfaceName> = { ts: "ts", python: "python", "python-async": "python", go: "go", cli: "cli", mcp: "mcp" };
 /** Sync and async Python are one package, so they share the finding subject; SubjectSpec.id tells them apart. */
@@ -52,7 +52,6 @@ const BLAME: Record<KitSubjectId, SubjectSpec["blame"]> = { ts: "sdk", python: "
 const TOOLCHAIN: Partial<Record<SurfaceName, string>> = { python: "uv", go: "go" };
 /** The client option a kit takes its credential in, for a manifest that names no credential env. */
 const CREDENTIAL_OPTION: Record<SurfaceName, string> = { ts: "apiKey", python: "api_key", go: "apiKey", cli: "apiKey", mcp: "apiKey" };
-const DETAIL_LIMIT = 4_000;
 
 type HostFailure = { reason: Extract<NotProvable, "toolchain-missing" | "load-failed" | "no-binding">; detail: string };
 
@@ -93,17 +92,6 @@ function addressOnly(address: { url: string }): RecordingServer {
     reset() {},
     close: async () => {},
   };
-}
-
-/** Not public: shared with docs.ts. A detail string cut to a length a finding can carry. */
-export function clip(text: string, limit: number = DETAIL_LIMIT): string {
-  const trimmed = text.trim();
-  return trimmed.length > limit ? `${trimmed.slice(0, limit)} ...` : trimmed;
-}
-
-/** Not public: shared with docs.ts. The message of whatever was thrown, clipped. */
-export function words(error: unknown, limit: number = DETAIL_LIMIT): string {
-  return clip(error instanceof Error ? error.message : String(error), limit);
 }
 
 /** Where the kit is and how its client is built, with the credential and base URL the subject gets. */
@@ -236,6 +224,7 @@ function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: Subject
       if (!worker || closed) return Promise.resolve(notProvable("load-failed", `the ${id} subject is closed`));
       if (!host.modes.includes(call.mode)) return Promise.resolve(notProvable("unsupported-mode", `the ${surface} host has no ${call.mode} mode`));
       const row = rows.get(call.operationKey);
+      if (call.auth === false) return Promise.resolve(notProvable("unsupported-mode", `the ${id} subject cannot send a call without its credential`));
       if (call.mode === "iterate" && !row?.pageable) return Promise.resolve(notProvable("unsupported-mode", `${call.operationKey} has no pager on this kit`));
       if (call.mode === "stream" && !row?.streaming) return Promise.resolve(notProvable("unsupported-mode", `${call.operationKey} is not a stream on this kit`));
       return serialized(host, async () => {

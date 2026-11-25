@@ -77,6 +77,12 @@ export interface SubjectCall {
   limit?: number;
   options?: CallOptions;
   script?: Script;
+  /**
+   * false: send the call without the credential, as an authored step with `auth: false` asks
+   * (FlowStep.auth). The control honors it; a kit subject holds its credential in the loaded
+   * client and answers not-provable.
+   */
+  auth?: false;
 }
 
 export type SubjectResult =
