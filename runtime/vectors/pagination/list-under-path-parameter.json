@@ -1,0 +1,108 @@
+{
+  "id": "pagination/list-under-path-parameter",
+  "area": "pagination",
+  "title": "A list under a path parameter (/v1/projects/{project_id}/members) is iterable and keeps the path on every page.",
+  "spec": "pagination",
+  "opKey": "GET /v1/projects/{project_id}/members",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "path": {
+        "project_id": "prj_1"
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/list-under-path-parameter",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/projects/prj_1/members",
+          "query": {
+            "cursor": "^m2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "m3"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/projects/prj_1/members"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "m1"
+                  },
+                  {
+                    "id": "m2"
+                  }
+                ],
+                "next_cursor": "m2",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "path": "/v1/projects/prj_1/members",
+        "query": {
+          "cursor": null
+        }
+      },
+      {
+        "path": "/v1/projects/prj_1/members",
+        "query": {
+          "cursor": "m2"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "m1"
+        },
+        {
+          "id": "m2"
+        },
+        {
+          "id": "m3"
+        }
+      ],
+      "itemCount": 3,
+      "pages": 2
+    }
+  },
+  "covers": [
+    "ts-sdk/P1",
+    "go-sdk/P1",
+    "py-sdk/P1"
+  ]
+}

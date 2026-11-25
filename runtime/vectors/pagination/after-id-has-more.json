@@ -1,0 +1,98 @@
+{
+  "id": "pagination/after-id-has-more",
+  "area": "pagination",
+  "title": "An after-id list with has_more: true and no cursor field asks for the second page with the last item id.",
+  "spec": "pagination",
+  "opKey": "GET /v1/after-items",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/after-id-has-more",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/after-items",
+          "query": {
+            "starting_after": "^a2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "a3"
+                  }
+                ],
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/after-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "a1"
+                  },
+                  {
+                    "id": "a2"
+                  }
+                ],
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "query": {
+          "starting_after": null
+        }
+      },
+      {
+        "query": {
+          "starting_after": "a2"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "a1"
+        },
+        {
+          "id": "a2"
+        },
+        {
+          "id": "a3"
+        }
+      ],
+      "itemCount": 3,
+      "pages": 2
+    }
+  },
+  "covers": [
+    "py-sdk/P2",
+    "go-sdk/P3"
+  ]
+}

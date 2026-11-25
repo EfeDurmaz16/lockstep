@@ -1,0 +1,70 @@
+{
+  "id": "pagination/next-url-other-origin-refused",
+  "area": "pagination",
+  "title": "A next URL on another origin is refused with a redirect-refused error and nothing is sent to that origin.",
+  "spec": "pagination",
+  "opKey": "GET /v1/next-url",
+  "call": {
+    "mode": "iterate"
+  },
+  "script": {
+    "name": "pagination/next-url-other-origin-refused",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/next-url"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "u1"
+                  }
+                ],
+                "next": "{{second}}/v1/next-url?after=u1"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "error": {
+      "kind": "redirect-refused"
+    },
+    "secondOriginRequests": 0
+  },
+  "covers": [
+    "ts-sdk/A4",
+    "ts-sdk/P3"
+  ],
+  "secondScript": {
+    "name": "pagination/next-url-other-origin-refused second",
+    "steps": [
+      {
+        "match": {},
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "evil"
+                  }
+                ],
+                "next": null
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

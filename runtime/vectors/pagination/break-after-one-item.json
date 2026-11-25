@@ -1,0 +1,56 @@
+{
+  "id": "pagination/break-after-one-item",
+  "area": "pagination",
+  "title": "Stopping the iteration after the first item sends exactly one request, even though more pages exist.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate",
+    "limit": 1
+  },
+  "script": {
+    "name": "pagination/break-after-one-item",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "result": {
+      "items": [
+        {
+          "id": "i1"
+        }
+      ],
+      "itemCount": 1
+    }
+  },
+  "covers": [
+    "ts-sdk/P1",
+    "go-sdk/P3"
+  ]
+}

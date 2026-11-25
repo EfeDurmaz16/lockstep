@@ -1,0 +1,141 @@
+{
+  "id": "pagination/filters-kept",
+  "area": "pagination",
+  "title": "Filters and the page size the caller sent (status=open, limit=2) are sent again with every next cursor.",
+  "spec": "pagination",
+  "opKey": "GET /v1/cursor-items",
+  "call": {
+    "mode": "iterate",
+    "args": {
+      "query": {
+        "status": "open",
+        "limit": 2
+      }
+    }
+  },
+  "script": {
+    "name": "pagination/filters-kept",
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c3$",
+            "status": "^open$",
+            "limit": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i5"
+                  }
+                ],
+                "next_cursor": null,
+                "has_more": false
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "cursor": "^c2$",
+            "status": "^open$",
+            "limit": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i3"
+                  },
+                  {
+                    "id": "i4"
+                  }
+                ],
+                "next_cursor": "c3",
+                "has_more": true
+              }
+            }
+          }
+        ]
+      },
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/cursor-items",
+          "query": {
+            "status": "^open$",
+            "limit": "^2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "i1"
+                  },
+                  {
+                    "id": "i2"
+                  }
+                ],
+                "next_cursor": "c2",
+                "has_more": true
+              }
+            }
+          }
+        ],
+        "times": 1
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "query": {
+          "status": "open",
+          "limit": "2",
+          "cursor": null
+        }
+      },
+      {
+        "query": {
+          "status": "open",
+          "limit": "2",
+          "cursor": "c2"
+        }
+      },
+      {
+        "query": {
+          "status": "open",
+          "limit": "2",
+          "cursor": "c3"
+        }
+      }
+    ],
+    "result": {
+      "itemCount": 5
+    }
+  },
+  "covers": [
+    "ts-sdk/P3",
+    "go-sdk/P1"
+  ]
+}
