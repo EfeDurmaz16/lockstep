@@ -39,6 +39,8 @@ interface GoEmit {
   readonly result: EmitResult;
   readonly methods: ReadonlyMap<OperationKey, GoMethod>;
   readonly apiMd: string;
+  /** Go struct name to the wire members its schema declares, for the check harness. */
+  readonly declared: Readonly<Record<string, readonly string[]>>;
 }
 
 const EMITS = new WeakMap<EmitContext, GoEmit>();
@@ -83,9 +85,15 @@ function build(ctx: EmitContext): GoEmit {
     result: { files, emitted, stamp: runtime.stamp, stats },
     methods: new Map(resources.methods.map((method) => [method.key, method] as const)),
     apiMd: emitApiMd(resources.methods),
+    declared: models.declaredMembers(),
   };
   EMITS.set(ctx, out);
   return out;
+}
+
+/** One pack run's methods and declared struct members, for the check harness plan (harness-plan.ts). */
+export function goEmitOf(ctx: EmitContext): Pick<GoEmit, "methods" | "declared"> {
+  return build(ctx);
 }
 
 /** The api.md section of the Go SDK, for stage I's api.md. */

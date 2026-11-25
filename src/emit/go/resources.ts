@@ -330,7 +330,9 @@ function buildMethod(kit: GoKit, models: GoModels, root: GoRoot, input: BuildInp
 
   let pager: GoMethod["pager"];
   const pagerPath = contract.page?.symbols.go?.path;
-  if (contract.page && pagerPath && descriptor.page && (result.kind === "pointer" || result.kind === "value")) {
+  // The pager decodes its own items from each page, so it does not need a typed result: a list whose answer the
+  // spec leaves undeclared still gets the pager the model plans, with items of type any.
+  if (contract.page && pagerPath && descriptor.page) {
     const pagerName = pagerPath.at(-1)!;
     members.declare(pagerName, module, "value", `${contract.key} pager`);
     const item = contract.page.item ? models.typeOf(contract.page.item, "output") : { expr: "any", text: "any", kind: "any" as const };

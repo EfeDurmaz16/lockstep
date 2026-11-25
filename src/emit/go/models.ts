@@ -332,7 +332,7 @@ export class GoModels {
     const shape = entry.decl.shape as Extract<TypeDecl["shape"], { kind: "object" }>;
     const own = entry.emitted.variant;
     const split = this.kit.ctx.types.types.get(`${entry.emitted.id}|input`) !== this.kit.ctx.types.types.get(`${entry.emitted.id}|output`);
-    const used = new Set<string>([EXTRA_FIELDS]);
+    const used = new Set<string>([EXTRA_FIELDS, "MarshalJSON"]);
     for (const field of shape.fields) {
       if (!goTagName(field.wire)) continue;
       if (split && own === "input" && field.access === "readOnly") continue;
@@ -345,6 +345,16 @@ export class GoModels {
     }
     void variant;
     return info;
+  }
+
+  /** Each declared struct's name and the wire members its schema declares that a struct tag can carry. */
+  declaredMembers(): Record<string, string[]> {
+    const out: Record<string, string[]> = {};
+    for (const entry of this.entries.values()) {
+      if (entry.as !== "struct" || entry.decl.shape.kind !== "object") continue;
+      out[entry.sym.name] = entry.decl.shape.fields.filter((field) => goTagName(field.wire)).map((field) => field.wire);
+    }
+    return out;
   }
 
   /** The declared struct a type names, if any. */
@@ -411,7 +421,9 @@ export class GoModels {
     const doc = this.typeDoc(entry, entry.decl.origin === "component" ? "an object" : "an object the API description declares inline");
     const note = skipped.length ? `${skipped.map((wire) => JSON.stringify(wire)).join(", ")} ${skipped.length === 1 ? "is a member name" : "are member names"} a Go struct tag cannot carry: ${skipped.length === 1 ? "it rides" : "they ride"} in ExtraFields.` : undefined;
     const full: DocBlock = { ...doc, ...(note ? { description: [doc.description, note].filter(Boolean).join("\n\n") } : {}) };
-    return lines([this.kit.writer.doc(full), goStruct(entry.sym.name, fields)]);
+    // The runtime decoder fills ExtraFields; the encoder writes them back, so an undeclared member survives a round trip.
+    const marshal = code`// MarshalJSON implements json.Marshaler and writes ExtraFields back.\nfunc (v ${entry.sym.name}) MarshalJSON() ([]byte, error) {\n\ttype plain ${entry.sym.name}\n\treturn ${rt("MarshalObject")}(plain(v), v.${EXTRA_FIELDS})\n}`;
+    return lines([this.kit.writer.doc(full), goStruct(entry.sym.name, fields), "", marshal]);
   }
 
   private enumDecl(entry: Entry): Code {
