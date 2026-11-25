@@ -1,0 +1,791 @@
+{"schema":"lockstep.red-at-start/v1","stage":"v-close (design-pr6 6.2)","subject":"kit","emitters":"legacy","head":"50fef9c8","command":"lockstep vectors run --subject kit --json (all four targets, both mint modes)","note":"One JSON object per line. Line 1 is this header; then one line per (vector, target, mint) that was not green, sorted by id, target, mint. cause: sdk (the legacy kit behaves wrong), harness (the runner or a kit host cannot run the vector yet), subject-build (the kit did not build or bind). greenEverywhere lists vectors that passed on every target and mode; G6-03 mutations must make them bite.","triples":1468,"totals":{"go":{"pass":170,"fail":196,"skipped":0},"python":{"pass":160,"fail":208,"skipped":0},"python-async":{"pass":160,"fail":208,"skipped":0},"ts":{"pass":188,"fail":178,"skipped":0}},"causes":{"go":{"sdk":162,"harness":30,"subject-build":4},"python":{"sdk":100,"harness":104,"subject-build":4},"python-async":{"sdk":100,"harness":104,"subject-build":4},"ts":{"sdk":144,"harness":30,"subject-build":4}},"knownRed":[{"id":"streaming/json-or-sse-flag-off-returns-json","named":["ts"],"red":["go","ts"],"green":["python","python-async"]},{"id":"auth/no-scheme-declared-sends-fallback","named":["ts","python","go"],"red":["go","python","python-async","ts"],"green":[]},{"id":"pagination/after-id-has-more","named":["go"],"red":["go"],"green":["python","python-async","ts"]},{"id":"pagination/cursor-null-stops","named":["go"],"red":["go","python","python-async","ts"],"green":[]},{"id":"pagination/link-header-next","named":["ts","python","go"],"red":["go","python","python-async","ts"],"green":[]},{"id":"decode/undeclared-binary-is-bytes","named":["ts"],"red":["go","ts"],"green":["python","python-async"]},{"id":"errors/request-id-github-header","named":["ts","python"],"red":["go","python","python-async","ts"],"green":[]}],"greenEverywhere":["auth/bearer-placement","auth/env-credential-read","auth/fallback-none-sends-nothing","auth/option-beats-env","auth/seed-bearer-sent","decode/empty-204","decode/new-enum-value-kept","decode/seed-unknown-fields-kept","decode/text-is-text","decode/unknown-fields-kept","decode/vendor-json-decoded","errors/seed-404-not-found","idempotency/caller-key-on-patch-retried","idempotency/caller-key-on-undeclared-operation","idempotency/caller-key-wins","idempotency/undeclared-post-never-minted","options/api-version-default","options/platform-headers-off","options/user-agent-names-sdk-and-version","pagination/bounded-collect","pagination/break-after-one-item","pagination/cursor-empty-string-stops","pagination/cursor-three-pages","pagination/filters-kept","pagination/first-page-call","pagination/no-request-before-iteration","pagination/offset-empty-page-stops","pagination/offset-three-pages","pagination/page-number-empty-page-stops","pagination/resume-from-cursor","pagination/seed-cursor-two-pages","request/dispatch-constants-sent","request/form-urlencoded-body","request/header-parameter-sent","request/json-body","request/multipart-text-fields","request/null-sent-absent-omitted","request/path-reserved-characters-encoded","request/query-absent-not-sent","request/query-form-explode-repeats-key","request/query-zero-and-false-sent","request/vendor-json-accept","retry/backoff-within-bounds","retry/connection-reset-then-200","retry/get-408-retried","retry/get-409-retried","retry/get-429-retried","retry/get-503-503-200","retry/per-request-max-retries-zero","retry/raw-mode-retries-too","retry/retry-after-http-date-read","retry/retry-after-ms-honored","retry/retry-after-seconds-honored","retry/seed-get-503-503-200","security/path-slash-cannot-change-route","security/same-origin-redirect-followed-with-auth","streaming/multi-line-data","streaming/sse-events-typed","upload/form-urlencoded-array","upload/form-urlencoded-nesting"]}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind missing-credential: expected IsMissingCredential, got errorString"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind missing-credential: expected IsMissingCredential, got errorString"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-missing-partner-fails-before-send","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind missing-credential: expected MissingCredentialError, got AuthProviderError (status 0)"}
+{"id":"auth/and-requirement-sends-both","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/and-requirement-sends-both","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/and-requirement-sends-both","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/and-requirement-sends-both","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/and-requirement-sends-both","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/and-requirement-sends-both","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-cookie-placement","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'cookie_key'"}
+{"id":"auth/api-key-cookie-placement","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'cookie_key'"}
+{"id":"auth/api-key-cookie-placement","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'cookie_key'"}
+{"id":"auth/api-key-cookie-placement","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'cookie_key'"}
+{"id":"auth/api-key-cookie-placement","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-cookie-placement","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-header-placement","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/api-key-header-placement","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/api-key-header-placement","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/api-key-header-placement","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/api-key-header-placement","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-header-placement","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-query-placement","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/api-key-query-placement","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/api-key-query-placement","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/api-key-query-placement","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/api-key-query-placement","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/api-key-query-placement","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/basic-placement","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/basic-placement","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/basic-placement","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'username'"}
+{"id":"auth/basic-placement","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'username'"}
+{"id":"auth/basic-placement","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'username'"}
+{"id":"auth/basic-placement","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'username'"}
+{"id":"auth/basic-placement","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/basic-placement","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/fallback-reads-env","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/fallback-reads-env","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"Bearer vk_env\", got nothing"}
+{"id":"auth/missing-credential-fails-at-construction","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/missing-credential-fails-at-construction","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.error.at yet"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/no-scheme-declared-sends-fallback","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got nothing"}
+{"id":"auth/operation-without-security-sends-nothing","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/operation-without-security-sends-nothing","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/operation-without-security-sends-nothing","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/operation-without-security-sends-nothing","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-falls-to-next-alternative","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-falls-to-next-alternative","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-falls-to-next-alternative","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-falls-to-next-alternative","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-falls-to-next-alternative","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/or-falls-to-next-alternative","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got \"Basic dmtfdGVzdDo=\""}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got \"Basic dmtfdGVzdDo=\""}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'header_key'"}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got \"Basic dmtfdGVzdDo=\""}
+{"id":"auth/or-picks-first-satisfied-alternative","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header authorization: expected \"/^Bearer vk_test$/\", got \"Basic dmtfdGVzdDo=\""}
+{"id":"auth/per-operation-scheme","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/per-operation-scheme","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/per-operation-scheme","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/per-operation-scheme","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"auth/per-operation-scheme","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 query api_key: expected \"qk_1\", got \"vk_test\""}
+{"id":"auth/per-operation-scheme","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query api_key: expected \"qk_1\", got \"vk_test\""}
+{"id":"compat/deprecated-alias-warns","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-alias-warns","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecated-operation-warns-at-call","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/deprecation-header-warns-once","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/renamed-operation-old-name-calls-new-route","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via yet"}
+{"id":"compat/sunset-header-warns-once","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"compat/sunset-header-warns-once","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then, expect.result.warnings yet"}
+{"id":"decode/declared-binary-is-bytes","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"bytes: expected base64 \"iVBORw0KGgr//gCAwyg=\", got {}"}
+{"id":"decode/declared-binary-is-bytes","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"bytes: expected base64 \"iVBORw0KGgr//gCAwyg=\", got {}"}
+{"id":"decode/integer-above-2-53","target":"go","mint":"never","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"python","mint":"never","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/integer-above-2-53","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"count\":\"9007199254740993\"} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"u_1\",\"count\":9007199254740992}"}
+{"id":"decode/malformed-json-is-decode","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind decode: expected IsDecodeError, got DecodeError (status 200)"}
+{"id":"decode/malformed-json-is-decode","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind decode: expected IsDecodeError, got DecodeError (status 200)"}
+{"id":"decode/null-for-non-nullable-kept","target":"go","mint":"never","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"owner\":null} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"\",\"count\":3}"}
+{"id":"decode/null-for-non-nullable-kept","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"value: expected {\"id\":\"w_1\",\"owner\":null} within {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":\"\",\"count\":3}"}
+{"id":"decode/null-for-non-nullable-strict-raises","target":"python","mint":"never","status":"fail","cause":"sdk","first":"expected a validation error, got a value {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":null,\"count\":3}"}
+{"id":"decode/null-for-non-nullable-strict-raises","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a validation error, got a value {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":null,\"count\":3}"}
+{"id":"decode/null-for-non-nullable-strict-raises","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"expected a validation error, got a value {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":null,\"count\":3}"}
+{"id":"decode/null-for-non-nullable-strict-raises","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a validation error, got a value {\"id\":\"w_1\",\"name\":\"Gear\",\"status\":\"active\",\"owner\":null,\"count\":3}"}
+{"id":"decode/undeclared-binary-is-bytes","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got DecodeError: vectordecode: GET /v1/files/{file_id}: 200 response did not decode: invalid character '\\u0089' looking for beginning of value"}
+{"id":"decode/undeclared-binary-is-bytes","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got DecodeError: vectordecode: GET /v1/files/{file_id}: 200 response did not decode: invalid character '\\u0089' looking for beginning of value"}
+{"id":"decode/undeclared-binary-is-bytes","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"bytes: expected base64 \"iVBORw0KGgr//gCAwyg=\", got \"�PNG\\r\\n\\u001a\\n��\\u0000��(\""}
+{"id":"decode/undeclared-binary-is-bytes","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"bytes: expected base64 \"iVBORw0KGgr//gCAwyg=\", got \"�PNG\\r\\n\\u001a\\n��\\u0000��(\""}
+{"id":"errors/code-and-message-from-declared-paths","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"errors/code-and-message-from-declared-paths","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"errors/code-and-message-from-declared-paths","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/code-and-message-from-declared-paths","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/code-and-message-from-declared-paths","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/code-and-message-from-declared-paths","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/code-and-message-from-declared-paths","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error code: expected \"version_conflict\", got undefined"}
+{"id":"errors/code-and-message-from-declared-paths","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error code: expected \"version_conflict\", got undefined"}
+{"id":"errors/connection-error","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"errors/connection-error","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"errors/connection-error","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/connection-error","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/connection-error","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/connection-error","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/credential-not-in-message","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/credential-not-in-message","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/credential-not-in-message","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/credential-not-in-message","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/nested-error-type","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error message must include \"amount is too small\": \"vectorerrors: POST /v1/charges: 400 Bad Request (code invalid_request_error)\""}
+{"id":"errors/nested-error-type","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error message must include \"amount is too small\": \"vectorerrors: POST /v1/charges: 400 Bad Request (code invalid_request_error)\""}
+{"id":"errors/nested-error-type","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/nested-error-type","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/nested-error-type","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/nested-error-type","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/nested-error-type","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error code: expected \"invalid_request_error\", got undefined"}
+{"id":"errors/nested-error-type","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error code: expected \"invalid_request_error\", got undefined"}
+{"id":"errors/request-id-github-header","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error request id: expected \"C0DE:1234:ABCD\", got undefined"}
+{"id":"errors/request-id-github-header","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error request id: expected \"C0DE:1234:ABCD\", got undefined"}
+{"id":"errors/request-id-github-header","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/request-id-github-header","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/request-id-github-header","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/request-id-github-header","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/request-id-github-header","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error request id: expected \"C0DE:1234:ABCD\", got undefined"}
+{"id":"errors/request-id-github-header","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error request id: expected \"C0DE:1234:ABCD\", got undefined"}
+{"id":"errors/status-400-bad-request","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error message must include \"limit must be positive\": \"vectorerrors: GET /v1/accounts/{account_id}: 400 Bad Request (code invalid_param) request req_400\""}
+{"id":"errors/status-400-bad-request","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error message must include \"limit must be positive\": \"vectorerrors: GET /v1/accounts/{account_id}: 400 Bad Request (code invalid_param) request req_400\""}
+{"id":"errors/status-400-bad-request","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-400-bad-request","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-400-bad-request","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-400-bad-request","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-400-bad-request","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error code: expected \"invalid_param\", got undefined"}
+{"id":"errors/status-400-bad-request","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error code: expected \"invalid_param\", got undefined"}
+{"id":"errors/status-401-authentication","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-401-authentication","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-401-authentication","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-401-authentication","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-401-authentication","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error code: expected \"invalid_key\", got undefined"}
+{"id":"errors/status-401-authentication","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error code: expected \"invalid_key\", got undefined"}
+{"id":"errors/status-403-permission-denied","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error request id: expected \"amz_403\", got undefined"}
+{"id":"errors/status-403-permission-denied","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error request id: expected \"amz_403\", got undefined"}
+{"id":"errors/status-403-permission-denied","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-403-permission-denied","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-403-permission-denied","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-403-permission-denied","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-404-not-found","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error message must include \"No such account\": \"vectorerrors: GET /v1/accounts/{account_id}: 404 Not Found (code not_found) request req_404\""}
+{"id":"errors/status-404-not-found","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error message must include \"No such account\": \"vectorerrors: GET /v1/accounts/{account_id}: 404 Not Found (code not_found) request req_404\""}
+{"id":"errors/status-404-not-found","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-404-not-found","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-404-not-found","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-404-not-found","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-404-not-found","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error code: expected \"not_found\", got undefined"}
+{"id":"errors/status-404-not-found","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error code: expected \"not_found\", got undefined"}
+{"id":"errors/status-422-unprocessable","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-422-unprocessable","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-422-unprocessable","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-422-unprocessable","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-429-rate-limit-retryable","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-429-rate-limit-retryable","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-429-rate-limit-retryable","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-429-rate-limit-retryable","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-500-server-retryable","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-500-server-retryable","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-500-server-retryable","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"errors/status-500-server-retryable","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"idempotency/delete-retried-without-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header idempotency-key must be absent, got \"go-1b8dff08de3948b05b6de3ae757bde5d\""}
+{"id":"idempotency/delete-retried-without-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-19f0e19e8455073fda46e03546e67e4e\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/delete-retried-without-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/delete-retried-without-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/delete-retried-without-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/minted-key-has-contract-prefix","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header idempotency-key must be absent, got \"go-9c445c58de8901484510a17975d21594\""}
+{"id":"idempotency/minted-key-has-contract-prefix","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header idempotency-key: expected \"/^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/\", got \"go-843c13c14cf53bccc6eb12800434eee2\""}
+{"id":"idempotency/minted-key-has-contract-prefix","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header idempotency-key: expected \"/^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/\", got nothing"}
+{"id":"idempotency/minted-key-has-contract-prefix","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header idempotency-key: expected \"/^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/\", got nothing"}
+{"id":"idempotency/minted-key-has-contract-prefix","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header idempotency-key: expected \"/^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/\", got nothing"}
+{"id":"idempotency/minted-key-reused-across-attempts","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"idempotency/minted-key-reused-across-attempts","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-e678255db37fe3ea2317d7716acbb19f\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/minted-key-reused-across-attempts","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/minted-key-reused-across-attempts","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/minted-key-reused-across-attempts","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/patch-not-retried-without-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"idempotency/patch-not-retried-without-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-ed6f4a2d8a7f8c1e021c1239e4278807\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/patch-not-retried-without-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"idempotency/patch-not-retried-without-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"idempotency/patch-not-retried-without-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"idempotency/put-retried-without-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header idempotency-key must be absent, got \"go-4f3956919b7da13d8d530c4112ed67b6\""}
+{"id":"idempotency/put-retried-without-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-d2e47457b8476fb2a34726636db476cf\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/put-retried-without-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/put-retried-without-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/put-retried-without-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key is missing on attempt 0"}
+{"id":"idempotency/unkeyed-post-sent-once","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"idempotency/unkeyed-post-sent-once","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-4cedadbec6c064628c03cf0f14c9735c\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/unkeyed-post-sent-once","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/unkeyed-post-sent-once","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/unkeyed-post-sent-once","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-4636e44f66dc48700ddeab1b91e409e4\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind timeout: expected TimeoutError, got ApiConnectionError (status 0)"}
+{"id":"idempotency/unkeyed-post-timeout-not-retried","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/401-drops-token-and-retries-once","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/second-401-is-returned","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/second-401-is-returned","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/second-401-is-returned","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/second-401-is-returned","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/second-401-is-returned","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/second-401-is-returned","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/second-401-is-returned","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/second-401-is-returned","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 4, got 0"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent yet"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent yet"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent yet"}
+{"id":"oauth/single-flight-under-two-concurrent-calls","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent yet"}
+{"id":"oauth/token-fetched-before-first-call","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 0"}
+{"id":"oauth/token-fetched-before-first-call","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 0"}
+{"id":"oauth/token-fetched-before-first-call","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-fetched-before-first-call","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-fetched-before-first-call","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-fetched-before-first-call","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-fetched-before-first-call","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 0"}
+{"id":"oauth/token-fetched-before-first-call","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 0"}
+{"id":"oauth/token-refreshed-after-expiry","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-refreshed-after-expiry","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-refreshed-after-expiry","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-refreshed-after-expiry","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-refreshed-after-expiry","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-refreshed-after-expiry","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-refreshed-after-expiry","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-refreshed-after-expiry","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-reused-across-calls","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-reused-across-calls","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-reused-across-calls","target":"python","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-reused-across-calls","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-reused-across-calls","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-reused-across-calls","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host did not start: TypeError: __init__() got an unexpected keyword argument 'client_id'"}
+{"id":"oauth/token-reused-across-calls","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"oauth/token-reused-across-calls","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.then yet"}
+{"id":"options/api-version-override","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-version: expected \"2025-01-01\", got \"2024-06-01\""}
+{"id":"options/api-version-override","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-version: expected \"2025-01-01\", got \"2024-06-01\""}
+{"id":"options/api-version-override","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'apiVersion'"}
+{"id":"options/api-version-override","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'apiVersion'"}
+{"id":"options/api-version-override","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'apiVersion'"}
+{"id":"options/api-version-override","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'apiVersion'"}
+{"id":"options/api-version-override","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-version: expected \"2025-01-01\", got \"2024-06-01\""}
+{"id":"options/api-version-override","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-version: expected \"2025-01-01\", got \"2024-06-01\""}
+{"id":"options/default-headers-sent","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-team: expected \"core\", got nothing"}
+{"id":"options/default-headers-sent","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-team: expected \"core\", got nothing"}
+{"id":"options/default-headers-sent","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/default-headers-sent","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/default-headers-sent","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/default-headers-sent","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/default-headers-sent","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-team: expected \"core\", got nothing"}
+{"id":"options/default-headers-sent","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-team: expected \"core\", got nothing"}
+{"id":"options/default-query-sent","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 query region: expected \"eu\", got nothing"}
+{"id":"options/default-query-sent","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query region: expected \"eu\", got nothing"}
+{"id":"options/default-query-sent","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultQuery'"}
+{"id":"options/default-query-sent","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultQuery'"}
+{"id":"options/default-query-sent","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultQuery'"}
+{"id":"options/default-query-sent","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultQuery'"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/no-shared-last-response-under-concurrency","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.concurrent, expect.result.requestIds yet"}
+{"id":"options/null-deletes-default-header","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/null-deletes-default-header","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.headers.x-team (null) yet"}
+{"id":"options/per-call-extra-headers","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"options/per-call-extra-headers","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"options/per-call-extra-headers","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"options/per-call-extra-headers","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"options/per-call-extra-query","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-extra-query","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.options.query yet"}
+{"id":"options/per-call-header-beats-default","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/per-call-header-beats-default","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/per-call-header-beats-default","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/per-call-header-beats-default","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'defaultHeaders'"}
+{"id":"options/platform-headers-sent","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/platform-headers-sent","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header x-vopts-client-lang: expected \"/^[a-z]+/\", got nothing"}
+{"id":"options/request-id-on-result","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/request-id-on-result","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support expect.result.requestId yet"}
+{"id":"options/with-options-does-not-change-original","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"options/with-options-does-not-change-original","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.via, call.then, client.derive yet"}
+{"id":"pagination/after-id-has-more","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/after-id-has-more","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/after-id-three-pages","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"pagination/after-id-three-pages","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 1"}
+{"id":"pagination/body-cursor","target":"go","mint":"never","status":"fail","cause":"sdk","first":"host: unsupported-mode: the binding names no pager and Create does not return an iterator"}
+{"id":"pagination/body-cursor","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"host: unsupported-mode: the binding names no pager and Create does not return an iterator"}
+{"id":"pagination/body-cursor","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/body-cursor","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/body-cursor","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/body-cursor","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/body-cursor","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/body-cursor","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-has-more-false-stops","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-has-more-false-stops","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/cursor-null-stops","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 5"}
+{"id":"pagination/cursor-null-stops","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 5"}
+{"id":"pagination/cursor-null-stops","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-null-stops","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-null-stops","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-null-stops","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-null-stops","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/cursor-null-stops","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/items-not-an-array-ends","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/items-not-an-array-ends","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/items-not-an-array-ends","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/items-not-an-array-ends","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/items-not-an-array-ends","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got TypeError: yield* (intermediate value) is not async iterable"}
+{"id":"pagination/items-not-an-array-ends","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got TypeError: yield* (intermediate value) is not async iterable"}
+{"id":"pagination/link-header-next","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-next","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/link-header-other-origin-stops","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 5000"}
+{"id":"pagination/link-header-other-origin-stops","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 5000"}
+{"id":"pagination/link-header-other-origin-stops","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-other-origin-stops","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-other-origin-stops","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-other-origin-stops","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-other-origin-stops","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-other-origin-stops","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 10000"}
+{"id":"pagination/link-header-without-next-stops","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 10000"}
+{"id":"pagination/link-header-without-next-stops","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/link-header-without-next-stops","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"pagination/list-under-path-parameter","target":"go","mint":"never","status":"fail","cause":"sdk","first":"host: unsupported-mode: the binding names no pager and GetMembers does not return an iterator"}
+{"id":"pagination/list-under-path-parameter","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"host: unsupported-mode: the binding names no pager and GetMembers does not return an iterator"}
+{"id":"pagination/list-under-path-parameter","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/list-under-path-parameter","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/list-under-path-parameter","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/list-under-path-parameter","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/list-under-path-parameter","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/list-under-path-parameter","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"pagination/next-url-other-origin-refused","target":"go","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"go","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"python","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"python","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"python-async","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"ts","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-other-origin-refused","target":"ts","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"go","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"go","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"python","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"python","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"python-async","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"python-async","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"ts","mint":"never","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/next-url-three-pages","target":"ts","mint":"when-declared","status":"fail","cause":"subject-build","first":"subject did not build: the emitters did not write the planned names:"}
+{"id":"pagination/page-number-three-pages","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/page-number-three-pages","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 6"}
+{"id":"pagination/page-size-kept","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 5"}
+{"id":"pagination/page-size-kept","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 5"}
+{"id":"pagination/repeat-guard","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got errorString: vectorpagination: pagination returned a page it already returned"}
+{"id":"pagination/repeat-guard","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got errorString: vectorpagination: pagination returned a page it already returned"}
+{"id":"request/path-dot-dot-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 3"}
+{"id":"request/path-dot-dot-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 3"}
+{"id":"request/path-dot-dot-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-dot-dot-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-dot-dot-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-dot-dot-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-dot-dot-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/path-dot-dot-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/path-empty-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected IsValidationError, got wrapError"}
+{"id":"request/path-empty-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected IsValidationError, got wrapError"}
+{"id":"request/path-empty-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-empty-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-empty-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-empty-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-empty-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/path-empty-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/path-single-dot-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 3"}
+{"id":"request/path-single-dot-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 3"}
+{"id":"request/path-single-dot-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-single-dot-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-single-dot-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-single-dot-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got ValueError"}
+{"id":"request/path-single-dot-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/path-single-dot-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind validation: expected ValidationError, got TypeError"}
+{"id":"request/query-deep-object","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-deep-object","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query filter[status]: expected \"open\", got nothing"}
+{"id":"request/query-form-no-explode-joins-commas","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-form-no-explode-joins-commas","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query ids: expected \"1,2\", got [\"1\",\"2\"]"}
+{"id":"request/query-pipe-delimited","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-pipe-delimited","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query colors: expected \"red|blue\", got [\"red\",\"blue\"]"}
+{"id":"request/query-space-delimited","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/query-space-delimited","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 query words: expected \"hello world\", got [\"hello\",\"world\"]"}
+{"id":"request/text-body","target":"go","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"python","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"request/text-body","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for POST /v1/texts"}
+{"id":"retry/attempt-header-counts-retries","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/attempt-header-counts-retries","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/attempt-header-counts-retries","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/attempt-header-counts-retries","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/attempt-header-counts-retries","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/attempt-header-counts-retries","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 1 header x-retry-count: expected \"1\", got nothing"}
+{"id":"retry/budget-caps-retries","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 21, got 11"}
+{"id":"retry/budget-caps-retries","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 21, got 11"}
+{"id":"retry/budget-caps-retries","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/budget-caps-retries","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/budget-caps-retries","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/budget-caps-retries","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/budget-caps-retries","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/budget-caps-retries","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 21, got 31"}
+{"id":"retry/client-max-retries","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 5, got 3"}
+{"id":"retry/client-max-retries","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 5, got 3"}
+{"id":"retry/client-max-retries","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/client-max-retries","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/client-max-retries","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/client-max-retries","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/get-400-not-retried","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/get-400-not-retried","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/get-400-not-retried","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/get-400-not-retried","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/get-500-exhausted-fails-retryable","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected true, got undefined"}
+{"id":"retry/get-500-exhausted-fails-retryable","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected true, got undefined"}
+{"id":"retry/get-500-exhausted-fails-retryable","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected true, got undefined"}
+{"id":"retry/get-500-exhausted-fails-retryable","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected true, got undefined"}
+{"id":"retry/patch-500-retried-only-with-minted-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"retry/patch-500-retried-only-with-minted-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-9dff443650ed9350ba83ebe4e7d2896e\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"retry/patch-500-retried-only-with-minted-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/patch-500-retried-only-with-minted-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/patch-500-retried-only-with-minted-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/per-request-beats-client","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/per-request-beats-client","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/per-request-beats-client","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/per-request-beats-client","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'maxRetries'"}
+{"id":"retry/post-429-retried-only-with-minted-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"retry/post-429-retried-only-with-minted-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-2790d6ff0e8d476d82b14229f5af3668\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"retry/post-429-retried-only-with-minted-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-429-retried-only-with-minted-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-429-retried-only-with-minted-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-503-retried-only-with-minted-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"retry/post-503-retried-only-with-minted-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-7b2f7150466997bea44f642f5f319e30\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"retry/post-503-retried-only-with-minted-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-503-retried-only-with-minted-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-503-retried-only-with-minted-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-connection-reset-retried-only-with-minted-key","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"retry/post-connection-reset-retried-only-with-minted-key","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"header idempotency-key \"go-5b01dbcc0cd65fc97cc47d848fd87b06\" does not match /^[a-z0-9-]+-retry-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/"}
+{"id":"retry/post-connection-reset-retried-only-with-minted-key","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-connection-reset-retried-only-with-minted-key","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/post-connection-reset-retried-only-with-minted-key","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/retry-after-capped","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/should-retry-false-stops","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected false, got true"}
+{"id":"retry/should-retry-false-stops","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected false, got true"}
+{"id":"retry/should-retry-false-stops","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/should-retry-false-stops","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/should-retry-false-stops","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/should-retry-false-stops","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error retryable: expected false, got undefined"}
+{"id":"retry/should-retry-true-retries-400","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"retry/should-retry-true-retries-400","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got APIError: vsec: GET /v1/files/{id}/download: 403 Forbidden (code credential_leaked)"}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got APIError: vsec: GET /v1/files/{id}/download: 403 Forbidden (code credential_leaked)"}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"python","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got ApiConnectionError: Connection error (ValueError): no response from the server."}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got ApiConnectionError: Connection error (ValueError): no response from the server."}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got ApiConnectionError: Connection error (ValueError): no response from the server."}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got ApiConnectionError: Connection error (ValueError): no response from the server."}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"security/cross-origin-redirect-drops-credentials","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a redirect-refused error, got a value {\"id\":\"t_1\",\"name\":\"ok\"}"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a redirect-refused error, got a value {\"id\":\"t_1\",\"name\":\"ok\"}"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"security/cross-origin-redirect-refused-for-json","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"security/path-encoded-dot-dot-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-encoded-dot-dot-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/path-upper-case-encoded-dot-dot-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 2"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"security/query-secret-redacted-in-connection-error","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"security/query-secret-redacted-in-error","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-error","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-error","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-error","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'query_key'"}
+{"id":"security/query-secret-redacted-in-error","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"security/query-secret-redacted-in-error","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"security/redirect-refusal-not-retried","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a redirect-refused error, got a value {\"id\":\"t_1\",\"name\":\"ok\"}"}
+{"id":"security/redirect-refusal-not-retried","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a redirect-refused error, got a value {\"id\":\"t_1\",\"name\":\"ok\"}"}
+{"id":"security/redirect-refusal-not-retried","target":"python","mint":"never","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/redirect-refusal-not-retried","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/redirect-refusal-not-retried","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/redirect-refusal-not-retried","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind redirect-refused: expected RedirectRefusedError, got ApiConnectionError (status 0)"}
+{"id":"security/redirect-refusal-not-retried","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"security/redirect-refusal-not-retried","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 3"}
+{"id":"streaming/break-closes","target":"python","mint":"never","status":"fail","cause":"sdk","first":"timing: the call took 6004 ms, expected at most 4000"}
+{"id":"streaming/break-closes","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"timing: the call took 6005 ms, expected at most 4000"}
+{"id":"streaming/break-closes","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"timing: the call took 6004 ms, expected at most 4000"}
+{"id":"streaming/break-closes","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"timing: the call took 6006 ms, expected at most 4000"}
+{"id":"streaming/break-closes","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"timing: the call took 6014 ms, expected at most 4000"}
+{"id":"streaming/break-closes","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"timing: the call took 6022 ms, expected at most 4000"}
+{"id":"streaming/data-not-json-yields-text","target":"go","mint":"never","status":"fail","cause":"sdk","first":"expected a value, got DecodeError: vectorstreaming: GET /v1/events: 200 response did not decode: invalid character 'p' looking for beginning of value"}
+{"id":"streaming/data-not-json-yields-text","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a value, got DecodeError: vectorstreaming: GET /v1/events: 200 response did not decode: invalid character 'p' looking for beginning of value"}
+{"id":"streaming/done-sentinel-ends","target":"python","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/done-sentinel-ends","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/done-sentinel-ends","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/done-sentinel-ends","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/done-sentinel-ends","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/done-sentinel-ends","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2},{\"type\":\"tick\",\"value\":99}]"}
+{"id":"streaming/error-event-raises","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind stream: expected IsStreamError, got APIError (status 200)"}
+{"id":"streaming/error-event-raises","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind stream: expected IsStreamError, got APIError (status 200)"}
+{"id":"streaming/error-event-raises","target":"python","mint":"never","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/error-event-raises","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/error-event-raises","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/error-event-raises","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/error-event-raises","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/error-event-raises","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"expected a stream error, got a value null"}
+{"id":"streaming/json-or-sse-flag-false-returns-json","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-false-returns-json","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-false-returns-json","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-false-returns-json","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-off-returns-json","target":"go","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-off-returns-json","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-off-returns-json","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-off-returns-json","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/^application\\\\/json/\", got \"text/event-stream\""}
+{"id":"streaming/json-or-sse-flag-on-streams","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/text\\\\/event-stream/\", got \"application/json\""}
+{"id":"streaming/json-or-sse-flag-on-streams","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/text\\\\/event-stream/\", got \"application/json\""}
+{"id":"streaming/json-or-sse-flag-on-streams","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/text\\\\/event-stream/\", got \"application/json\""}
+{"id":"streaming/json-or-sse-flag-on-streams","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 header accept: expected \"/text\\\\/event-stream/\", got \"application/json\""}
+{"id":"streaming/ping-dropped","target":"go","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"\"},{\"type\":\"tick\",\"value\":2},{\"type\":\"\"}]"}
+{"id":"streaming/ping-dropped","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{\"type\":\"\"},{\"type\":\"tick\",\"value\":2},{\"type\":\"\"}]"}
+{"id":"streaming/ping-dropped","target":"python","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/ping-dropped","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/ping-dropped","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/ping-dropped","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/ping-dropped","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/ping-dropped","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"chunks: expected [{\"type\":\"tick\",\"value\":1},{\"type\":\"tick\",\"value\":2}], got [{\"type\":\"tick\",\"value\":1},{},{\"type\":\"tick\",\"value\":2},{}]"}
+{"id":"streaming/reconnect-last-event-id","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"streaming/reconnect-last-event-id","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"streaming/reconnect-last-event-id","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 3"}
+{"id":"streaming/reconnect-last-event-id","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 3"}
+{"id":"streaming/reconnect-last-event-id","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 3"}
+{"id":"streaming/reconnect-last-event-id","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 3"}
+{"id":"streaming/reconnect-last-event-id","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"streaming/reconnect-last-event-id","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 2, got 1"}
+{"id":"streaming/server-drop-raises","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind connection: expected IsConnectionError, got DecodeError (status 200)"}
+{"id":"streaming/server-drop-raises","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind connection: expected IsConnectionError, got DecodeError (status 200)"}
+{"id":"streaming/server-drop-raises","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind connection: expected ApiConnectionError, got TypeError"}
+{"id":"streaming/server-drop-raises","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind connection: expected ApiConnectionError, got TypeError"}
+{"id":"timeout/caller-abort-not-retried","target":"go","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"go","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"python","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"ts","mint":"never","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/caller-abort-not-retried","target":"ts","mint":"when-declared","status":"fail","cause":"harness","first":"the runner does not support call.abortAfterMs yet"}
+{"id":"timeout/every-attempt-times-out","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 3, got 4"}
+{"id":"timeout/every-attempt-times-out","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 3, got 4"}
+{"id":"timeout/every-attempt-times-out","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/every-attempt-times-out","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/every-attempt-times-out","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/every-attempt-times-out","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/every-attempt-times-out","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"error kind timeout: expected TimeoutError, got ApiConnectionError (status 0)"}
+{"id":"timeout/every-attempt-times-out","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind timeout: expected TimeoutError, got ApiConnectionError (status 0)"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"go","mint":"never","status":"fail","cause":"sdk","first":"timing: the call took 3001 ms, expected at most 2900"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"timing: the call took 3003 ms, expected at most 2900"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"timing: the call took 3929 ms, expected at most 2900"}
+{"id":"timeout/per-attempt-timeout-then-retry-succeeds","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"timing: the call took 3817 ms, expected at most 2900"}
+{"id":"timeout/per-request-timeout-beats-client","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-request-timeout-beats-client","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-request-timeout-beats-client","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-request-timeout-beats-client","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/per-request-timeout-option","target":"go","mint":"never","status":"fail","cause":"sdk","first":"error kind timeout: expected IsTimeout, got wrapError"}
+{"id":"timeout/per-request-timeout-option","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"error kind timeout: expected IsTimeout, got wrapError"}
+{"id":"timeout/slow-response-within-timeout","target":"python","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/slow-response-within-timeout","target":"python","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/slow-response-within-timeout","target":"python-async","mint":"never","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"timeout/slow-response-within-timeout","target":"python-async","mint":"when-declared","status":"fail","cause":"harness","first":"host: load-failed: TypeError: __init__() got an unexpected keyword argument 'timeoutMs'"}
+{"id":"upload/file-part-from-bytes","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-from-bytes","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-from-bytes","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-bytes","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-bytes","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-bytes","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-bytes","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-bytes","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 3"}
+{"id":"upload/file-part-from-stream","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-from-stream","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-from-stream","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-from-stream","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-from-stream","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-from-stream","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-from-stream","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-from-stream","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"go","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-name-and-content-type","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 1, got 0"}
+{"id":"upload/file-part-name-and-content-type","target":"python","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/file-part-name-and-content-type","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"request 0 multipart: expected 2 parts, got 5"}
+{"id":"upload/octet-stream-body","target":"go","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"python","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/octet-stream-body","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"the kit has no binding for PUT /v1/objects/{object_key}"}
+{"id":"upload/unknown-object-refused","target":"go","mint":"never","status":"fail","cause":"sdk","first":"the host failed before the SDK answered: HostArgError: body: json: cannot unmarshal object into Go struct field plain.file of type string"}
+{"id":"upload/unknown-object-refused","target":"go","mint":"when-declared","status":"fail","cause":"sdk","first":"the host failed before the SDK answered: HostArgError: body: json: cannot unmarshal object into Go struct field plain.file of type string"}
+{"id":"upload/unknown-object-refused","target":"python","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"upload/unknown-object-refused","target":"python","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"upload/unknown-object-refused","target":"python-async","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"upload/unknown-object-refused","target":"python-async","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"upload/unknown-object-refused","target":"ts","mint":"never","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
+{"id":"upload/unknown-object-refused","target":"ts","mint":"when-declared","status":"fail","cause":"sdk","first":"attempts: expected 0, got 1"}
