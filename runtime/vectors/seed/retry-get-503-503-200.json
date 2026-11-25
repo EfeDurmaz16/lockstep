@@ -1,0 +1,84 @@
+{
+  "id": "retry/seed-get-503-503-200",
+  "area": "retry",
+  "title": "A GET that gets 503, 503, then 200 succeeds after three attempts.",
+  "spec": "seed",
+  "opKey": "GET /v1/items/{item_id}",
+  "call": {
+    "args": {
+      "path": {
+        "item_id": "it_1"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/items/it_1"
+        },
+        "respond": [
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 503,
+            "body": {
+              "json": {
+                "error": {
+                  "type": "status_503",
+                  "message": "status 503"
+                }
+              }
+            }
+          },
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "it_1",
+                "name": "First"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 3,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/items/it_1"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/items/it_1"
+      },
+      {
+        "method": "GET",
+        "path": "/v1/items/it_1"
+      }
+    ],
+    "result": {
+      "value": {
+        "id": "it_1"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/R1",
+    "py-sdk/R1",
+    "go-sdk/R1"
+  ]
+}

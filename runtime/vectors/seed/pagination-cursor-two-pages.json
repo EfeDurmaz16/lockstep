@@ -1,0 +1,111 @@
+{
+  "id": "pagination/seed-cursor-two-pages",
+  "area": "pagination",
+  "title": "Iterating a cursor list walks both pages and sends the cursor the first page named.",
+  "spec": "seed",
+  "opKey": "GET /v1/items",
+  "call": {
+    "args": {
+      "query": {
+        "limit": 2
+      }
+    },
+    "mode": "iterate",
+    "limit": 10
+  },
+  "script": {
+    "steps": [
+      {
+        "id": "page-2",
+        "match": {
+          "method": "GET",
+          "path": "/v1/items",
+          "query": {
+            "cursor": "^c2$"
+          }
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "it_3",
+                    "name": "Third"
+                  }
+                ],
+                "next_cursor": null
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "page-1",
+        "match": {
+          "method": "GET",
+          "path": "/v1/items"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "data": [
+                  {
+                    "id": "it_1",
+                    "name": "First"
+                  },
+                  {
+                    "id": "it_2",
+                    "name": "Second"
+                  }
+                ],
+                "next_cursor": "c2"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 2,
+    "requests": [
+      {
+        "path": "/v1/items",
+        "query": {
+          "cursor": null,
+          "limit": "2"
+        }
+      },
+      {
+        "path": "/v1/items",
+        "query": {
+          "cursor": "c2",
+          "limit": "2"
+        }
+      }
+    ],
+    "result": {
+      "items": [
+        {
+          "id": "it_1"
+        },
+        {
+          "id": "it_2"
+        },
+        {
+          "id": "it_3"
+        }
+      ],
+      "itemCount": 3
+    }
+  },
+  "covers": [
+    "ts-sdk/P1",
+    "py-sdk/P1",
+    "go-sdk/P1"
+  ]
+}
