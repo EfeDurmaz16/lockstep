@@ -11,7 +11,7 @@ import { templatePattern } from "../match/route.js";
 import { isRecord, type JsonValue } from "../source/json.js";
 import type { Respond, Script, Step, StepMatch } from "../wirekit/script.js";
 import type { BuiltMap, CaseInput, EvolveChange, ExpectedBody, ExpectedPart, ExpectedRequest, Generated, Variant } from "./types.js";
-import { buildUnchecked, chosenMedia, concretePath, flatNode, generateValue, nodeType, pointerInto } from "./values.js";
+import { buildUnchecked, chosenMedia, concretePath, flatNode, generateValue, nodeType, pointerInto, sameJson } from "./values.js";
 
 type Node = Readonly<Record<string, unknown>>;
 
@@ -439,6 +439,7 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
   const out: Page[] = [];
   const refuse = (what: string): { ok: false; reason: string; pointer: `#${string}` } => ({ ok: false, reason: `no page that passes the response schema could be written: ${what}`, pointer });
   const total = pages * perPage;
+  const shown: JsonValue[][] = [];
   for (let page = 0; page < pages; page += 1) {
     const last = page === pages - 1;
     let items = itemsOf(page);
@@ -448,6 +449,10 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
       body = bodyOf(items);
     }
     if (!valid(body)) return refuse("the items do not fit the list schema");
+    // A pager that checks for progress stops when a page repeats. Pages whose items are the same value
+    // (rows the schema leaves empty) cannot be told apart, so a walk over them would test nothing but that check.
+    if (page > 0 && sameJson(items, shown[page - 1])) return refuse("every item the schema allows is the same value, so two pages cannot be told apart");
+    shown.push(items);
     const headers: Record<string, string> = {};
     let match: Partial<StepMatch> = {};
     if (scheme.kind === "cursor") {

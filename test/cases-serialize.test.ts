@@ -144,6 +144,17 @@ describe("caseScript", () => {
     expect((await fetch(`${server.url}/elsewhere${expected.path}`)).status).toBe(501);
   });
 
+  it("refuses a page walk when every item the schema allows is the same value, since such pages cannot be told apart", () => {
+    const blank = openContract("test/fixtures/cases/blank-rows.yaml");
+    const operation = blank.operation("GET /rows" as never)!;
+    expect(operation.node.pagination?.value.scheme.kind).toBe("cursor");
+    const made = caseScript(operation, input({}), 1, { kind: "pages", pages: 3, perPage: 2 });
+    expect(made).toMatchObject({ ok: false });
+    expect(made.ok ? "" : made.reason).toMatch(/two pages cannot be told apart/);
+    // The plain script of the same operation is still made.
+    expect(caseScript(operation, input({}), 1, { kind: "none" }).ok).toBe(true);
+  });
+
   it("pages(3, 2) serves three pages of two items at the path the PaginationFact names, each reached by the cursor of the page before", async () => {
     const operation = op("GET /orders");
     const fact = operation.node.pagination!.value;
