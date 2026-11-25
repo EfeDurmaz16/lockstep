@@ -335,6 +335,37 @@ function headersOf(code: string, language: LanguageId): Header[] {
       if (match[0].length === 0) re.lastIndex += 1;
     }
   };
+  /**
+   * The same as add for a pattern whose every match lies inside one line and holds a "(": only lines with a "("
+   * are tried, each on its own. A line of spaces (a comment, blanked) never matches, and trying one cost the
+   * pattern's lazy prefix a scan per split of its spaces.
+   */
+  const addPerLine = (re: RegExp, build: (match: RegExpExecArray) => Header | undefined, statementWords = false): void => {
+    // Global and multiline still: `^` also matches after a \r or \u2028 inside a line, as it does on the whole text.
+    const one = new RegExp(re.source, re.flags.includes("g") ? re.flags : `${re.flags}g`);
+    let start = 0;
+    while (start <= code.length) {
+      let end = code.indexOf("\n", start);
+      if (end === -1) end = code.length;
+      const paren = code.indexOf("(", start);
+      if (paren !== -1 && paren < end) {
+        const line = code.slice(start, end);
+        one.lastIndex = 0;
+        for (let match = one.exec(line); match; match = one.exec(line)) {
+          if (match[0].length === 0) one.lastIndex += 1;
+          match.index += start;
+          const header = build(match);
+          if (header && !(statementWords && words?.has(header.name))) out.push(header);
+        }
+      } else if (paren === -1) {
+        break;
+      } else {
+        // The next "(" is lines away: go straight to the line that holds it.
+        end = code.lastIndexOf("\n", paren);
+      }
+      start = end + 1;
+    }
+  };
   const openOf = (match: RegExpExecArray): number => match.index + match[0].length - 1;
   if (language === "ts" || language === "js") {
     add(/\bfunction\b\s*\*?\s*([A-Za-z_$][\w$]*)?\s*(?:<[^>{};]*>)?\s*\(/g, (m) => {
@@ -350,7 +381,9 @@ function headersOf(code: string, language: LanguageId): Header[] {
       }
       return { at: m.index, kind: "function", name, ...(owner ? { owner } : {}), open: openOf(m) };
     });
-    add(/^[ \t]*(?:(?:public|private|protected|static|async|override|readonly|abstract|declare|get|set|accessor)[ \t]+)*\*?[ \t]*(#?[A-Za-z_$][\w$]*)[ \t]*(?:<[^>{};]*>)?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
+    // `(?:\*[ \t]*)?`, not `\*?[ \t]*`: two blank runs side by side made every line of spaces (a comment, blanked)
+    // try each split of its spaces, quadratic in the line's length. The matches are the same.
+    add(/^[ \t]*(?:(?:public|private|protected|static|async|override|readonly|abstract|declare|get|set|accessor)[ \t]+)*(?:\*[ \t]*)?(#?[A-Za-z_$][\w$]*)[ \t]*(?:<[^>{};]*>)?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
     add(/^[ \t]*(?:export[ \t]+)?(?:(?:const|let|var)[ \t]+|(?:(?:public|private|protected|static|readonly)[ \t]+)*)([A-Za-z_$][\w$]*)[ \t]*(?::[^=;\n]+)?=[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }));
     // An arrow function as an object literal property: `deleteToken: async (id: string) => {` (typescript-axios).
     add(/^[ \t]*([A-Za-z_$][\w$]*)[ \t]*:[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }), true);
@@ -364,7 +397,7 @@ function headersOf(code: string, language: LanguageId): Header[] {
   } else {
     // java, csharp
     // An anonymous class (`new Callback() {`) is not a method.
-    add(/^[ \t]*(?:[\w.$<>[\],?@ \t]*?[\w>\]?][ \t]+)?([A-Za-z_$][\w$]*)[ \t]*(?:<[^>;{}()\n]*>)?[ \t]*\(/gm, (m) => (/\bnew\s+[\w.$<>]*$/.test(m[0].slice(0, m[0].lastIndexOf(m[1]!) + m[1]!.length)) ? undefined : { at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
+    addPerLine(/^[ \t]*(?:[\w.$<>[\],?@ \t]*?[\w>\]?][ \t]+)?([A-Za-z_$][\w$]*)[ \t]*(?:<[^>;{}()\n]*>)?[ \t]*\(/gm, (m) => (/\bnew\s+[\w.$<>]*$/.test(m[0].slice(0, m[0].lastIndexOf(m[1]!) + m[1]!.length)) ? undefined : { at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
     add(/\b(?:class|interface|enum|record|struct)\s+([A-Za-z_]\w*)/g, (m) => ({ at: m.index, kind: "class", name: m[1]!, open: m.index + m[0].length }));
   }
   return out;
