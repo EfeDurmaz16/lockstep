@@ -4,6 +4,21 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 ## [Unreleased]
 
+### SDKs on native runtimes (breaking)
+
+- The TypeScript, Python and Go SDKs are now thin code over a runtime that each kit vendors byte for byte (`sdk/core`, `src/<pkg>/_runtime`, `go/internal/runtime`), stamped in `.lockstep/runtime.json`. Each method is one operation descriptor and one runtime call. Retries, timeouts, redirects, decode, pagination, streams, uploads, errors, logging, hooks and the tracer bridge behave the same in the three languages, checked by the shared vectors in `runtime/vectors`. See `docs/typescript-sdk.md`, `docs/python-sdk.md` and `docs/go-sdk.md`.
+- Python results are pydantic models, not dicts. Code that indexed a result (`result["id"]`) uses attributes (`result.id`) or `result.to_dict()`. Unknown fields are kept. There is no dict mode.
+- Python clients take keyword arguments only (`HarborClient(api_key=..., base_url=...)`), and a misspelled keyword raises `TypeError` instead of being taken as a credential. `token=`, `auth=`, `last_response`, `last_request`, `AuthProviderError` and the flat `client.raw` methods are gone; use `with_raw_response`.
+- Go no longer makes an `Idempotency-Key` by default. An unsafe call is retried only when the caller passes `WithIdempotencyKey`, as TypeScript and Python already did. `idempotency.mint: when-declared` in `lockstep.yaml` makes all three SDKs mint `<slug>-retry-<uuid>` for operations that declare the header. `generate` prints one line when the spec declares the header and the kit mints nothing.
+- Go: `NewClient` returns one value and keeps a construction error on `client.Err()`; `WithQueryParam` is `WithQuery`; `Nullable` is `Opt[T]` with `Some` and `Null`; response structs keep undeclared members in `ExtraFields`; errors are one `*APIError` with a `Kind`, tested with predicates such as `IsNotFound`.
+- TypeScript: the client takes `apiKey`, `defaultHeaders` and `credentials` (no `token` or `auth`); a method takes its path values, then one params object, then `RequestOptions`. `validate: true` response validation and the `ok: false` LogicalError are gone. `sdk.ts` and `sdk.py` are re-exports of the module trees.
+- Defaults now come from `runtime/contract.json`: 60 s per attempt (was 80 s), backoff from 500 ms (was 1 s) with 25 percent jitter, a 120 s cap on waiting per call, and a client-wide retry budget. `Retry-After` above 60 s waits 60 s.
+- When the API requires auth and no credential resolves, the client constructor raises `MissingCredentialError`. A spec with no security scheme gets the credential sent as a bearer when it is set (`auth.fallback: none` turns it off), with one `generate` notice.
+- Platform headers (`x-<slug>-client-lang` and five more) are sent by default; `sdk.platformHeaders: false` turns them off. The new `sdk:` block in `lockstep.yaml` holds this and the other SDK settings (`docs/config.md`).
+- `generate` runs each SDK's gate: strict tsc for TypeScript, compile and import for Python, gofmt, vet and build for Go. `--gate=full` adds the kit's own tests; `--skip-gates` or `--skip-gates=ts,python,go` skips them.
+- Each kit's `api.md` has one section per SDK, and `.lockstep.stats.yml` records the endpoint count and the runtime version.
+- Known gap: GraphQL kits do not work on the native SDKs yet (a call sends only the variables).
+
 ### Environment, tokens and network (breaking)
 
 - `.env` and `.env.local` are no longer read. `--env-file <path>` reads one file; a line without `=` is an error, so a bare token line is never promoted. `LOCKSTEP_DISABLE_ENV_FILE` has no effect and is gone from the docs.
