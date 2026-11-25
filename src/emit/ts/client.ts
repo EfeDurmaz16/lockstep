@@ -18,7 +18,7 @@ import type { JsonValue } from "../../source/json.js";
 import type { ErrorKind } from "../contract.js";
 import type { EmitContext } from "../pack.js";
 import {
-  CLIENT_MODULE, CORE, CORE_ROOT, ERRORS_MODULE, HOOKS_FILE, INDEX_MODULE, SDK_REEXPORT_FILE, TS_KIT_WRITER, coreValue, tsPath,
+  CLIENT_MODULE, CORE, CORE_ROOT, ERRORS_MODULE, HOOKS_FILE, INDEX_MODULE, SDK_REEXPORT_FILE, TS_KIT_WRITER, coreValue, isIdentifier, tsPath,
 } from "./layout.js";
 import { classParts, CLIENT_SELF } from "./resources.js";
 import { kitPlan } from "./plan.js";
@@ -93,8 +93,8 @@ export function emitClient(ctx: EmitContext, resourceModules: readonly string[])
   const module = CLIENT_MODULE;
   const file = new SourceFile({ path: tsPath(module), module, writer });
   const scope = new Scope(`class ${root.classes.ts}`, { reserved: BASE_CLIENT_MEMBERS });
-  const children = root.children.filter((child) => child.symbols.ts && plan.chains.has(child));
-  for (const child of children) scope.declare(child.symbols.ts!.name, module, "value", `resource ${child.path.join(".")}`);
+  const children = root.children.filter((child) => plan.chains.has(child));
+  for (const child of children) scope.declare(plan.accessorOf(child), module, "value", `resource ${child.path.join(".")}`);
   const parts = classParts(ctx, plan, root, CLIENT_SELF, scope);
   const errors = errorCodesFile(ctx, plan.exports);
   const errorSyms = errors ? errors.declared : [];
@@ -103,7 +103,7 @@ export function emitClient(ctx: EmitContext, resourceModules: readonly string[])
     : "";
   const hooks = sym(HOOKS_MODULE, "hooks", "value");
   const accessors = children.map((child) => {
-    const name = child.symbols.ts!.name;
+    const name = plan.accessorOf(child);
     const cls = sym(plan.moduleOf(child), child.classes.ts, "value");
     return lines([
       code`get ${name}(): ${cls} {`,
@@ -142,7 +142,14 @@ export function emitClient(ctx: EmitContext, resourceModules: readonly string[])
 function indexFile(ctx: EmitContext, resourceModules: readonly string[], errors: boolean): SourceFile {
   const file = new SourceFile({ path: tsPath(INDEX_MODULE), module: INDEX_MODULE, writer });
   const from = (to: string): string => specifierOf(INDEX_MODULE, to);
-  const errorNames = [...new Set(Object.values(ctx.contract.errors.names).map((names) => names.ts))].sort();
+  // naming.errors in lockstep.yaml renames an error class at the package root: the kit exports the runtime class
+  // under the user's name (the class itself keeps its contract name, so sdk/core and the runtime agree).
+  const renamed = ctx.inputs.options.errorNames ?? {};
+  const errorNames = [...new Set(Object.values(ctx.contract.errors.names).map((names) => names.ts))].sort()
+    .map((name) => {
+      const to = renamed[name];
+      return to && to !== name && isIdentifier(to) ? `${name} as ${to}` : name;
+    });
   const core = `${CORE_ROOT}/index`;
   const out: Part[] = [
     `export { ${ctx.model.resources.classes.ts} } from ${from(CLIENT_MODULE)};`,

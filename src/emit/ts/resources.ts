@@ -313,7 +313,7 @@ function lazyLines(method: MethodPlan, pager: readonly string[] | undefined, par
 
 /** The lazy accessor of a child resource inside a resource class. */
 function childAccessor(plan: KitPlan, child: ResourceNode): { field: Part; getter: Part } {
-  const name = child.symbols.ts!.name;
+  const name = plan.accessorOf(child);
   const cls = sym(plan.moduleOf(child), child.classes.ts, "value");
   return {
     field: code`#${name}: ${cls} | undefined;`,
@@ -334,8 +334,8 @@ export function emitResources(ctx: EmitContext): ResourceFiles {
     const file = new SourceFile({ path: tsPath(module), module, writer });
     const reserved = ["constructor"];
     const scope = new Scope(`class ${node.classes.ts}`, { reserved });
-    const children = node.children.filter((child) => child.symbols.ts && plan.chains.has(child));
-    for (const child of children) scope.declare(child.symbols.ts!.name, module, "value", `resource ${child.path.join(".")}`);
+    const children = node.children.filter((child) => plan.chains.has(child));
+    for (const child of children) scope.declare(plan.accessorOf(child), module, "value", `resource ${child.path.join(".")}`);
     const parts = classParts(ctx, plan, node, RESOURCE_SELF, scope);
     methods.push(...parts.methods);
     const client = clientSym(ctx, plan.moduleOf(ctx.model.resources));

@@ -14,7 +14,7 @@ import { PROFILES } from "../../client/targets/registry.js";
 import type { EmittedSymbols } from "../../client/bind.js";
 import type { KitFile } from "../../kit/generate.js";
 import type { OperationKey } from "../../match/key.js";
-import type { ArgSlot, KwField, OpBinding } from "../../wirekit/protocol.js";
+import type { OpBinding } from "../../wirekit/protocol.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack, PackGate } from "../pack.js";
 import { vendorRuntime } from "../vendor.js";
 import { constantsText, emitClient } from "./client.js";
@@ -22,7 +22,8 @@ import { CHECK_CONFIG, emitPackage } from "./package.js";
 import { lineCount } from "../stats.js";
 import { CLIENT_MODULE, CORE_ROOT, RESOURCES_ROOT, TESTS_ROOT, TESTS_SUPPORT, TS_KIT_WRITER, tsPath } from "./layout.js";
 import { emitModels } from "./models.js";
-import { fieldName, kitPlan, type MethodPlan } from "./plan.js";
+import { tsBindingOf } from "./calls.js";
+import { kitPlan, type MethodPlan } from "./plan.js";
 import { emitResources } from "./resources.js";
 import { emitTests, invocation } from "./tests.js";
 
@@ -33,17 +34,7 @@ const GATE_TIMEOUT_MS = 600_000;
 
 /** How the kernel's TypeScript host calls a method: path values, then one params object (slot `params`, A1 and A2). */
 function bindingOf(method: MethodPlan): OpBinding {
-  const args: ArgSlot[] = method.pathFields.map((field) => ({ slot: "path", name: field.wire }));
-  if (method.params) {
-    const fields: KwField[] = method.paramFields
-      .filter((field) => field !== method.valueBody && fieldName(field) !== field.wire)
-      .map((field) => ({ wire: field.wire, name: fieldName(field) }));
-    const body = method.contract.body
-      ? method.valueBody ? { mode: "value" as const, name: fieldName(method.valueBody) } : { mode: "fields" as const }
-      : undefined;
-    args.push({ slot: "params", fields, ...(body ? { body } : {}) });
-  }
-  return { kind: "ts", path: [...method.path], args };
+  return tsBindingOf(method.contract, method.path);
 }
 
 function methodOf(ctx: EmitContext, key: OperationKey): MethodPlan {
@@ -95,7 +86,7 @@ function emit(ctx: EmitContext): EmitResult {
     get stats(): EmitStats {
       return (stats ??= statsOf(files, plan.methods.length));
     },
-    packageFiles: emitPackage(ctx),
+    packageFiles: emitPackage(ctx, files),
   };
 }
 
@@ -135,4 +126,5 @@ export { emitModels } from "./models.js";
 export { emitResources, type EmittedMethod } from "./resources.js";
 export { emitClient } from "./client.js";
 export { emitTests } from "./tests.js";
+export { nativeNewClient, tsBindingOf, tsCallExpression, type TsBinding, type TsCallSources } from "./calls.js";
 export { emitPackage } from "./package.js";

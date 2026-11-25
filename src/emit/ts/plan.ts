@@ -15,6 +15,7 @@ import type { OperationKey } from "../../match/key.js";
 import type { OperationDescriptorData } from "../descriptor.js";
 import type { EmitContext } from "../pack.js";
 import { descriptorConstName } from "../descriptor.js";
+import { fieldName, valueBodyOf } from "./calls.js";
 import { CLIENT_MODULE, isIdentifier, paramsTypeName, resourceModule } from "./layout.js";
 
 export type RuntimeEntry = "call" | "list" | "stream" | "callOrStream";
@@ -48,6 +49,8 @@ export interface KitPlan {
   readonly byKey: ReadonlyMap<OperationKey, MethodPlan>;
   /** Accessor chain of each node ([] for the root). */
   readonly chains: ReadonlyMap<ResourceNode, readonly string[]>;
+  /** The accessor name of a non-root node: the last segment of its chain. */
+  accessorOf(node: ResourceNode): string;
   readonly nodes: readonly ResourceNode[];
   /** The kit's exported names (models, params types, resource and client classes): one namespace, re-exported by sdk/index.ts. */
   readonly exports: Scope;
@@ -76,6 +79,24 @@ function entryOf(contract: OperationContract): RuntimeEntry {
   return "call";
 }
 
+/**
+ * The accessor the model's operation names give a node: segment `depth` of the TypeScript path of an operation
+ * under it. bind checks every method against that path, so it is the authority when the node's own symbol spells
+ * the accessor differently (the compat plan spells a keyword resource `class` on the node and `class_` on its
+ * operations; a GraphQL group is `issue_labels` on its operations). Undefined for a node with no operation.
+ */
+function plannedAccessor(ctx: EmitContext, node: ResourceNode, depth: number): string | undefined {
+  for (const key of node.operations) {
+    const segment = ctx.model.operations.get(key)?.names.ts?.path[depth];
+    if (segment !== undefined) return segment;
+  }
+  for (const child of node.children) {
+    const segment = plannedAccessor(ctx, child, depth);
+    if (segment !== undefined) return segment;
+  }
+  return undefined;
+}
+
 const plans = new WeakMap<EmitContext, KitPlan>();
 
 /** The plan of `ctx`, built once. Throws CodegenCollision when two exported names are the same. */
@@ -97,7 +118,7 @@ function buildPlan(ctx: EmitContext): KitPlan {
     nodes.push(node);
     byChain.set(chain.join("."), node);
     for (const child of node.children) {
-      const accessor = child.symbols.ts?.name;
+      const accessor = plannedAccessor(ctx, child, chain.length) ?? child.symbols.ts?.name;
       if (!accessor) continue;
       walk(child, [...chain, accessor]);
     }
@@ -125,7 +146,7 @@ function buildPlan(ctx: EmitContext): KitPlan {
     if (node === root) continue;
     const label = `resource ${node.path.join(".")}`;
     exports.declare(identifier(node.classes.ts, label), moduleOf(node), "value", label);
-    identifier(node.symbols.ts!.name, `the accessor of ${label}`);
+    identifier(chains.get(node)!.at(-1)!, `the accessor of ${label}`);
   }
 
   const methods: MethodPlan[] = [];
@@ -141,7 +162,7 @@ function buildPlan(ctx: EmitContext): KitPlan {
       const pathFields = contract.fields.filter((field) => field.in === "path");
       for (const field of pathFields) identifier(fieldName(field), `the path parameter ${field.id} of ${key}`);
       const paramFields = contract.fields.filter((field) => field.in !== "path");
-      const valueBody = contract.body?.mode === "value" ? paramFields.find((field) => field.id === "body") : undefined;
+      const valueBody = valueBodyOf(contract);
       const required = paramFields.some((field) => field.required) || (contract.body?.required ?? false);
       const module = moduleOf(node);
       const params = paramFields.length
@@ -167,10 +188,8 @@ function buildPlan(ctx: EmitContext): KitPlan {
       });
     }
   }
-  return { methods, byKey: new Map(methods.map((method) => [method.contract.key, method] as const)), chains, nodes, exports, moduleOf };
+  const accessorOf = (node: ResourceNode): string => chains.get(node)!.at(-1)!;
+  return { methods, byKey: new Map(methods.map((method) => [method.contract.key, method] as const)), chains, nodes, exports, moduleOf, accessorOf };
 }
 
-/** The SDK spelling of a field: its TypeScript symbol, else its wire name. */
-export function fieldName(field: WireField): string {
-  return field.symbols.ts?.name ?? field.wire;
-}
+export { fieldName } from "./calls.js";

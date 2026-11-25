@@ -5,11 +5,14 @@
  *
  *   package.json         license, repository, homepage, engines, ESM exports of the module tree, a runtime-only
  *                        `files` list (dist and bins: no sources, no tests), build, typecheck and test scripts
- *   tsconfig.build.json  emits dist/ with declarations and source maps (sources inlined, so none are shipped);
- *                        `.ts` specifiers are rewritten to `.js` by the compiler, not by Lockstep
+ *   tsconfig.build.json  rebuilds dist/ with declarations and source maps from the sources, for a maintainer
  *   tsconfig.sdk.json    the strictest consumer settings (5.15) over the SDK and its tests, no emit
+ *   dist/sdk/**          the module tree compiled to ESM (.mjs and .d.mts), one file per module, so the kit
+ *                        is runnable as generated: the package entry, the wirekit host entry and the CLI read it
+ *   dist/sdk.{mjs,cjs}   the package-root entry files of earlier kits, re-exporting the tree
  */
 import type { KitFile } from "../../kit/generate.js";
+import { compileTsSdkModules } from "../../ts-sdk-modules.js";
 import type { EmitContext } from "../pack.js";
 import { SDK_REEXPORT_FILE, TESTS_ROOT } from "./layout.js";
 
@@ -38,8 +41,7 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
   const identity = ctx.model.identity;
   const publish = ctx.inputs.client.identity.publish;
   const bins = identity.bins;
-  const mcpServer = Boolean(ctx.inputs.options.mcpServer);
-  const entry = { types: "./dist/sdk/index.d.ts", default: "./dist/sdk/index.js" };
+  const entry = { types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" };
   const repository = publish?.repository;
   return {
     name: identity.packages.npm,
@@ -51,24 +53,24 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
     type: "module",
     exports: {
       ".": entry,
-      "./core": { types: "./dist/sdk/core/index.d.ts", default: "./dist/sdk/core/index.js" },
-      "./resources/*": { types: "./dist/sdk/resources/*.d.ts", default: "./dist/sdk/resources/*.js" },
+      "./core": { types: "./dist/sdk/core/index.d.mts", default: "./dist/sdk/core/index.mjs" },
+      "./resources/*": { types: "./dist/sdk/resources/*.d.mts", default: "./dist/sdk/resources/*.mjs" },
       "./cli": { types: "./dist/cli.d.mts", import: "./dist/cli.mjs" },
       "./mcp": { types: "./dist/mcp.d.mts", import: "./dist/mcp.mjs" },
-      ...(mcpServer ? { "./mcp-server": { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" } } : {}),
+      // The mcp group writes the MCP server and its bin into every kit.
+      "./mcp-server": { types: "./dist/mcp-server.d.mts", import: "./dist/mcp-server.mjs" },
     },
     main: entry.default,
     types: entry.types,
     bin: {
       [bins.cli]: `./bin/${bins.cli}.mjs`,
-      ...(mcpServer ? { [bins.mcp]: `./bin/${bins.mcp}.mjs` } : {}),
+      [bins.mcp]: `./bin/${bins.mcp}.mjs`,
     },
     files: ["dist", "bin", "README.md", "CHANGELOG.md"],
     scripts: {
       build: `tsc -p ${BUILD_CONFIG}`,
       typecheck: `tsc -p ${CHECK_CONFIG}`,
       test: `node --experimental-strip-types --test "${TESTS_ROOT}/**/*.test.ts"`,
-      prepack: `tsc -p ${BUILD_CONFIG}`,
     },
     devDependencies: { "@types/node": NODE_TYPES, typescript: TYPESCRIPT_RANGE },
     sideEffects: false,
@@ -115,11 +117,29 @@ export function checkConfig(): Record<string, unknown> {
   };
 }
 
-/** The package files of a native TypeScript kit. */
-export function emitPackage(ctx: EmitContext): KitFile[] {
+/** The root entry files of earlier kits (dist/sdk.mjs, .d.mts, .cjs, .d.cts), now one re-export of the tree. */
+const ROOT_ENTRY: Readonly<Record<string, string>> = {
+  "dist/sdk.mjs": 'export * from "./sdk/index.mjs";\n',
+  "dist/sdk.d.mts": 'export * from "./sdk/index.mjs";\n',
+  // require(esm): the tree is ESM only, and Node 22.12 (the engines floor) loads it from require().
+  "dist/sdk.cjs": '"use strict";\nmodule.exports = require("./sdk/index.mjs");\n',
+  "dist/sdk.d.cts": 'export * from "./sdk/index.mjs";\n',
+};
+
+/**
+ * The package files of a native TypeScript kit. `sources` are the pack's kit files: the sdk/** modules among
+ * them are compiled once, when the first compiled file is read.
+ */
+export function emitPackage(ctx: EmitContext, sources: readonly KitFile[] = []): KitFile[] {
+  let compiled: Readonly<Record<string, string>> | undefined;
+  const compile = (): Readonly<Record<string, string>> =>
+    (compiled ??= compileTsSdkModules(Object.fromEntries(sources.filter((file) => file.path.startsWith("sdk/")).map((file) => [file.path, file.text()] as const))));
+  const sdkPaths = sources.filter((file) => file.path.startsWith("sdk/") && file.path.endsWith(".ts")).map((file) => file.path.slice(0, -3));
   return [
     { path: "package.json", text: () => json(packageJson(ctx)) },
     { path: BUILD_CONFIG, text: () => json(buildConfig()) },
     { path: CHECK_CONFIG, text: () => json(checkConfig()) },
+    ...sdkPaths.flatMap((base): KitFile[] => [`dist/${base}.mjs`, `dist/${base}.d.mts`].map((path) => ({ path, text: () => compile()[path] ?? "" }))),
+    ...Object.entries(ROOT_ENTRY).map(([path, text]): KitFile => ({ path, text: () => text })),
   ];
 }
