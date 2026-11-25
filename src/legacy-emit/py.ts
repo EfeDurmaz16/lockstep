@@ -14,7 +14,8 @@ import type { SurfaceOperationPlan, PythonSemanticFieldPlan } from "./plan.js";
 import { PAGER_DEPRECATED, authOf, credentialNames, aliasIdent, opKey, groupSurfaceEntries, camelToSnake, pageFieldKind } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyPathParams, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
-import { pyType, emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
+import { pyType } from "./docs-helpers.js";
+import { emitPyTypes, pyListItemType, escapePyDoc, pyDoc, pyRaisesLines, pythonWireDocParameters, pythonSemanticDocParameters } from "./py-types.js";
 
 /** "$.pagination.next_cursor" -> '(page.get("pagination") or {}).get("next_cursor")' */
 function pyPathRead(path: string): string {

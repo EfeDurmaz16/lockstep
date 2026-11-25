@@ -1,88 +1,17 @@
 import { type ApiIR, type Operation, type Resource, type Schema, IDEMPOTENCY_HEADER } from "../ir.js";
 import { jsIdent } from "../ident.js";
 import { renderTs, tsPropertyKey, type TypeNode } from "../typenode.js";
-import { asObject, isAfterParam, resolveSchema, UNRESOLVED_REF_TYPE } from "../schema.js";
+import { asObject, isAfterParam, resolveSchema } from "../schema.js";
 import { type ExampleHints, tsLiteral } from "../example-synth.js";
 import { buildDocCall } from "../doc-calls.js";
 import type { LockDocs } from "../lock/v2.js";
 import type { DocsLookup } from "./shared.js";
 import type { GenerateStyle } from "../kit/options.js";
-import { schemaTypeName, pascalTypeName, namedType, withTsNull, type TypeRegistry, type Hoist, newTypeRegistry, nestHoist, takeTypeName, type InputTypeContext, schemaContainsBinary, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
+import { schemaTypeName, pascalTypeName, type TypeRegistry, type Hoist, nestHoist, docText, wrapDocLines, lockDocsFor, pathSegments } from "./shared.js";
 import { PAGER_PRIMARY, PAGER_DEPRECATED, pageFieldKind } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
 import { legacyPageable, legacyPathParams, legacyRawId, legacyRawPager, type LegacyNames } from "./adapter.js";
-
-export function tsType(schema: Schema, aliases: Map<string, string>, expand = false, hoist?: Hoist, input?: InputTypeContext): string {
-  if (!expand && !(input && schemaContainsBinary(schema, input.schemas))) {
-    const named = namedType(schema, aliases);
-    if (named) return withTsNull(schema, named);
-  }
-  const ctx: Hoist = hoist ?? { name: "", reg: newTypeRegistry() };
-  let inner = "unknown";
-  switch (schema.kind) {
-    case "string":
-      inner = input && schema.format === "binary"
-        ? input.binaryType
-        : schema.enum?.map((v) => JSON.stringify(v)).join(" | ") || "string";
-      break;
-    case "number":
-    case "integer":
-      inner = "number";
-      break;
-    case "boolean":
-      inner = "boolean";
-      break;
-    case "array":
-      inner = `Array<${tsType(schema.items, aliases, false, nestHoist(ctx, "Item"), input)}>`;
-      break;
-    case "object": {
-      const entries = Object.entries(schema.properties);
-      if (!entries.length) {
-        inner = "Record<string, unknown>";
-        break;
-      }
-      const open = ctx.reg.open.get(schema);
-      // A schema already open on this path is a cycle. It closes on its own name when it has
-      // one, which is what replaced the depth cap.
-      if (open) return withTsNull(schema, open);
-      // Named at module level when the caller asked for a name, so the body is written once.
-      const ident = expand || !ctx.name ? undefined : takeTypeName(ctx.reg, ctx.name);
-      ctx.reg.open.set(schema, ident ?? "unknown");
-      const fields = entries.map(([key, value]) => {
-        const optional = schema.required.includes(key) ? "" : "?";
-        const child = ident ? { name: `${ident}${pascalTypeName(key)}`, reg: ctx.reg } : nestHoist(ctx, pascalTypeName(key));
-        const field = `  ${tsPropertyKey(key)}${optional}: ${tsType(value, aliases, false, child, input)};`;
-        return `${tsFieldDoc(schema.descriptions?.[key])}${field}`;
-      });
-      ctx.reg.open.delete(schema);
-      inner = `{\n${fields.join("\n")}\n}`;
-      if (ident) {
-        ctx.reg.types.set(ident, inner);
-        inner = ident;
-      }
-      break;
-    }
-    case "union":
-      // Variants stay inline: a union member has no property name to be named after.
-      inner = schema.variants.map((variant) => tsType(variant, aliases, false, { name: "", reg: ctx.reg }, input)).join(" | ") || "unknown";
-      break;
-    case "ref": {
-      const target = input?.schemas[schema.name];
-      if (input && target && !input.refs?.has(schema.name) && schemaContainsBinary(target, input.schemas)) {
-        const refs = new Set(input.refs);
-        refs.add(schema.name);
-        inner = tsType(target, aliases, true, ctx, { ...input, refs });
-      } else {
-        inner = aliases.get(schema.name) ?? UNRESOLVED_REF_TYPE.ts;
-      }
-      break;
-    }
-    case "any":
-      inner = "unknown";
-      break;
-  }
-  return withTsNull(schema, inner);
-}
+import { tsType } from "./docs-helpers.js";
 
 export function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeRegistry): string {
   const parts: string[] = [];
@@ -102,15 +31,6 @@ export function emitTsTypes(api: ApiIR, aliases: Map<string, string>, reg: TypeR
 
 function tsHeadersType(params: { name: string; required: boolean }[]): string {
   return `{ ${params.map((param) => `${JSON.stringify(param.name)}${param.required ? "" : "?"}: string | number | boolean`).join("; ")} }`;
-}
-
-/** One line when it fits, a wrapped block when it does not. Empty when the spec said nothing. */
-function tsFieldDoc(raw: string | undefined): string {
-  const text = raw ? docText(raw) : "";
-  if (!text) return "";
-  const lines = wrapDocLines(text, "  ");
-  if (lines.length === 1) return `  /** ${text} */\n`;
-  return `  /**\n${lines.join("\n")}\n   */\n`;
 }
 
 /** True only when the TypeScript type is a single object literal, not `{...} | T`. */

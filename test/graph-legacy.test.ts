@@ -184,8 +184,9 @@ describe("legacyExampleHints equals v1's side reader", () => {
 
 describe("legacy-emit modes", () => {
   it("names every legacy emitter file and gives each the resolved view", () => {
-    // shared.ts holds helpers; modes.ts is this table; adapter.ts (M1) holds the model lookups.
-    const emitters = readdirSync("src/legacy-emit").filter((name) => name.endsWith(".ts") && !["shared.ts", "modes.ts", "adapter.ts"].includes(name)).map((name) => name.slice(0, -3)).sort();
+    // shared.ts and docs-helpers.ts (the type printers PR 6 moved out of ts.ts and py-types.ts) hold helpers;
+    // modes.ts is this table; adapter.ts (M1) holds the model lookups.
+    const emitters = readdirSync("src/legacy-emit").filter((name) => name.endsWith(".ts") && !["shared.ts", "docs-helpers.ts", "modes.ts", "adapter.ts"].includes(name)).map((name) => name.slice(0, -3)).sort();
     expect(Object.keys(LEGACY_MODES).sort()).toEqual(emitters);
     expect(new Set(Object.values(LEGACY_MODES))).toEqual(new Set(["resolved"]));
   });

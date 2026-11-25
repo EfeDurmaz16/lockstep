@@ -3,8 +3,7 @@ import { pyIdent, PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "../ident.js";
 import { parsePythonFloor, pyOptional, pyUnion, usesPep604 } from "../python-floor.js";
 import { schemaTypeName, pascalTypeName, collectSchemaRefs, uniqueIdent, docText } from "./shared.js";
 import type { LegacyNames } from "./adapter.js";
-import { tsType } from "./ts.js";
-import { pyType } from "./py-types.js";
+import { pyType, tsType } from "./docs-helpers.js";
 
 const WEBHOOK_DIGESTS: Record<WebhookAlgorithm, { hash: string; hexLength: number }> = {
   "hmac-sha256": { hash: "sha256", hexLength: 64 },

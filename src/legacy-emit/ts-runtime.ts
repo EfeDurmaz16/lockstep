@@ -11,7 +11,8 @@ import type { SurfaceNamespacePlan } from "./plan.js";
 import { PAGER_DEPRECATED, authOf, credentialNames, groupSurfaceEntries } from "./shared.js";
 import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
 import { legacyAliases, legacyChain, legacyKeyOf, legacyMember, legacyPageable, legacyPager, legacyRawId, legacyRawPager, legacyRow, type LegacyNames } from "./adapter.js";
-import { tsType, emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
+import { tsType } from "./docs-helpers.js";
+import { emitTsTypes, tsListItemType, tsProp, tsOpContract, tsContractReturn, tsPagesWalker, type TsExampleContext, tsSurfaceDoc, hasPaginatedOps, tsListAll, tsQueryType, emitParamTypes, TS_MODULE_MARK, type TsSdkBrand, tsResponseKind, tsSseItemType } from "./ts.js";
 
 export function generateTsSdkMarked(api: ApiIR, planned: LegacyNames, style: GenerateStyle | undefined, lock: DocsLookup | undefined, brand: TsSdkBrand, hints?: ExampleHints, emitted?: EmittedSymbols[]): string {
   const resolved = resolveStyle(style);
