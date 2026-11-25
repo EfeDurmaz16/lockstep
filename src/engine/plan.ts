@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { deriveCases, parseCaseFile } from "../cases/derive.js";
 import type { CaseFile, WireCase } from "../cases/types.js";
-import { DEFAULT_MAX_OMITTED, parseOmissionThreshold, withinOmissionThreshold } from "../check-coverage.js";
+import { DEFAULT_MAX_OMITTED, parseOmissionThreshold, withinOmissionThreshold } from "../subjects/omitted.js";
 import { ContractRefused, openContract } from "../contract/doc.js";
 import type { Contract } from "../contract/types.js";
 import { parseAuthoredFlows, toFlow } from "../flows/authored.js";

@@ -13,7 +13,7 @@
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { parseOmissionThreshold, withinOmissionThreshold } from "../check-coverage.js";
+import { parseOmissionThreshold, withinOmissionThreshold } from "./omitted.js";
 import { toLegacyIr } from "../graph/legacy.js";
 import { generateKit, writeKit } from "../kit/generate.js";
 import { PROJECT_FILE, inputsOf } from "../kit/inputs.js";
