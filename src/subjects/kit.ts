@@ -53,6 +53,19 @@ const TOOLCHAIN: Partial<Record<SurfaceName, string>> = { python: "uv", go: "go"
 /** The client option a kit takes its credential in, for a manifest that names no credential env. */
 const CREDENTIAL_OPTION: Record<SurfaceName, string> = { ts: "apiKey", python: "api_key", go: "apiKey", cli: "apiKey", mcp: "apiKey" };
 
+/** The kit subject ids, in the order reports name them. */
+export const KIT_SUBJECT_IDS: readonly KitSubjectId[] = ["ts", "python", "python-async", "go", "cli", "mcp"];
+
+/** Subjects that share one host process run one after the other; hosts run side by side. */
+export function hostOf(id: KitSubjectId): SurfaceName {
+  return SURFACE[id];
+}
+
+/** What is known about a kit subject before its host is started: who it is and who is blamed. The modes come with the host. */
+export function plannedKitSpec(id: KitSubjectId, kitDir: string, source: "generated" | "committed"): SubjectSpec {
+  return { id, target: id, source, root: kitDir, findingSubject: FINDING_SUBJECT[id], blame: BLAME[id], capabilities: capabilitiesOf(SURFACE[id], ["call"]), idempotency: "never" };
+}
+
 type HostFailure = { reason: Extract<NotProvable, "toolchain-missing" | "load-failed" | "no-binding">; detail: string };
 
 /** One host process and what it has loaded. Python sync and async hold the same Host. */
