@@ -35,7 +35,6 @@ export const SLOW_SUITE: readonly string[] = [
   "test/check-robustness.test.ts", // 7.8
   "test/cases-property.test.ts", // 1.1 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty)
   "test/cases-specs.test.ts", // 4.6 warm; same specs
-  "test/check.test.ts", // 139.3
   "test/cold-start-probe.test.ts", // 8.6
   "test/contract-specs.test.ts", // 5.0 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty) and builds Stripe in a child
   "test/corpus-aggregate.test.ts", // 23.5
@@ -44,7 +43,6 @@ export const SLOW_SUITE: readonly string[] = [
   "test/customer-findings.test.ts", // 6.8
   "test/demo-lies.test.ts", // two kits generated and checked (needs dist and uv)
   "test/dispatch-path.test.ts", // 7.0
-  "test/docs-run.test.ts", // 18.7
   "test/envelope.test.ts", // 8.0
   "test/commands-replay.test.ts", // replay of a planted finding through real workers (needs dist, go and uv)
   "test/commands-check.test.ts", // 13; the built CLI in a child process, three runs with real workers
@@ -66,7 +64,6 @@ export const SLOW_SUITE: readonly string[] = [
   "test/mcp-classic.test.ts", // 7.5
   "test/mcp-sandbox.test.ts", // 5.2
   "test/multipart-write.test.ts", // 13.9
-  "test/oracle-check.test.ts", // 14.6
   "test/pager-coverage.test.ts", // 11.5
   "test/paginate.test.ts", // 15.8
   "test/parse-generate.test.ts", // 5.8

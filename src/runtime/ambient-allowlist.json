@@ -45,27 +45,6 @@
       "why": "check engine (PLAN 14: PR 5)"
     },
     {
-      "file": "src/check.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/check.ts",
-      "kind": "process.env",
-      "max": 9,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/commands/check.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
       "file": "src/corpus-check.ts",
       "kind": "child_process",
       "max": 1,
@@ -146,20 +125,6 @@
       "file": "src/docs-check/command.ts",
       "kind": "process.env",
       "max": 2,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
-    },
-    {
-      "file": "src/docs-run.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 9,
-      "why": "docs truth (PLAN 14: PR 9)"
-    },
-    {
-      "file": "src/docs-run.ts",
-      "kind": "process.env",
-      "max": 1,
       "ownerPr": 9,
       "why": "docs truth (PLAN 14: PR 9)"
     },
@@ -204,27 +169,6 @@
       "max": 1,
       "ownerPr": 6,
       "why": "native runtimes and SDK gates (PR 6)"
-    },
-    {
-      "file": "src/go/harness.ts",
-      "kind": "child_process",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/harness.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/harness.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
     },
     {
       "file": "src/mcp-client.ts",
