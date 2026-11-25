@@ -27,7 +27,7 @@ import { declaredSurface, entryOf } from "./graph/entry.js";
 import { inputsOf, type GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
-import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
+import { hasNameGuess, type RequestFact, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
 import type { ReferenceModel } from "./reference.js";
 import { sinkRowsOf } from "./sinks/index.js";
 import { readAnnotationRoutes, readTables, TABLE_RULES } from "./tables.js";
@@ -77,6 +77,55 @@ function publicPassThrough(legacy: LegacyExtraction | undefined): SourceRef[] {
       return !name.startsWith("_") && !name.startsWith("#") && !folders.some((folder) => folder === "internal" || folder.startsWith("_"));
     })
     .map((entry) => ({ file: entry.file, line: entry.line }));
+}
+
+/**
+ * The old extractors' facts less the ones a syntax frontend read in full: the same method and verb, where the
+ * frontend's path is the old one behind literal segments the code adds (Jotform's base `/v1`: the old reader
+ * saw GET /user/submissions, the evaluator the GET /v1/user/submissions the code sends). Kept, both spellings
+ * were two requests, so every undocumented operation was two sdk-only findings and a fleet column counted a
+ * route twice.
+ */
+function withoutShorterSpellings(legacy: readonly RequestFact[], read: readonly RequestFact[]): RequestFact[] {
+  const longer = new Map<string, string[]>();
+  for (const fact of read) {
+    const key = `${fact.impl}|${fact.verb}`;
+    const paths = longer.get(key) ?? [];
+    paths.push(shapePath(fact));
+    longer.set(key, paths);
+  }
+  return legacy.filter((fact) => {
+    const path = shapePath(fact);
+    if (path === "/" || path === "") return true;
+    return !(longer.get(`${fact.impl}|${fact.verb}`) ?? []).some((other) => {
+      if (other.length <= path.length || !other.endsWith(path) || !path.startsWith("/")) return false;
+      const prefix = other.slice(0, other.length - path.length);
+      return prefix.startsWith("/") && !prefix.includes("{");
+    });
+  });
+}
+
+/** A response-format suffix on the last segment: `/user/forms.xml` next to `/user/forms`. */
+const FORMAT_SUFFIX = /\.(xml|json)$/;
+
+/**
+ * A producer's facts less the response-format variants of another of its facts: the same call site, method
+ * and verb, the path with `.xml` or `.json` added to its last segment. jotform-api-php appends `.xml` when an
+ * output-type option is not "json" (the constructor's default); the reader cannot decide that branch, and
+ * kept, each operation was a second route GET /v1/user.xml that no spec declares.
+ */
+function withoutFormatVariants(facts: readonly RequestFact[]): RequestFact[] {
+  const plain = new Set(facts.map((fact) => `${fact.site.file}:${fact.site.line}|${fact.impl}|${fact.verb}|${shapePath(fact)}`));
+  return facts.filter((fact) => {
+    const path = shapePath(fact);
+    return !FORMAT_SUFFIX.test(path) || !plain.has(`${fact.site.file}:${fact.site.line}|${fact.impl}|${fact.verb}|${path.replace(FORMAT_SUFFIX, "")}`);
+  });
+}
+
+/** The path of a fact's shape ("GET /v1/form/{}/submissions" gives "/v1/form/{}/submissions"). */
+function shapePath(fact: RequestFact): string {
+  const cut = fact.shape.indexOf(" ");
+  return cut === -1 ? fact.shape : fact.shape.slice(cut + 1);
 }
 
 /** True when the old extractors read a fact or an unread site in one of the languages. */
@@ -344,8 +393,12 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       notes.push(`${program.languages.join(", ")}: the evaluator failed (${error instanceof Error ? error.message : String(error)}); read by the old extractors only`);
     }
   }
+  for (const output of outputs) output.requests = withoutFormatVariants(output.requests);
   // The old extractors are a producer only when they ran for at least one language.
-  if (legacyOutput && legacyLanguages.some((language) => !notRead.has(language))) outputs.push(legacyOutput);
+  if (legacyOutput && legacyLanguages.some((language) => !notRead.has(language))) {
+    legacyOutput.requests = withoutShorterSpellings(legacyOutput.requests, outputs.flatMap((output) => output.requests));
+    outputs.push(legacyOutput);
+  }
   if (repeated.size) {
     for (const output of outputs) {
       output.requests = output.requests.filter((fact) => !repeated.has(fact.via[0]?.at.file ?? fact.site.file));
