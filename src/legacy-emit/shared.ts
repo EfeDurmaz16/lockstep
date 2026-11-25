@@ -5,7 +5,7 @@ import { legacyMember, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 import { typePascalOf } from "../client/names/collisions.js";
 import { asObject, declaredArg, dispatchParams, listItemsPath, pickUnionVariant, resolveSchema, scalarKind, unionArraySchema, UNRESOLVED_REF_TYPE } from "../schema.js";
-import { seedId } from "../serve.js";
+import { seedId } from "./reference-values.js";
 import type { LockDocs } from "../lock/v2.js";
 import type { GenerateStyle } from "../kit/options.js";
 

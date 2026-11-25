@@ -8,7 +8,7 @@ import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
 import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
 import { docsAuthScheme } from "./legacy-emit/shared.js";
-import { seedId } from "./serve.js";
+import { seedId } from "./legacy-emit/reference-values.js";
 import { declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./graph/values.js";
 import {

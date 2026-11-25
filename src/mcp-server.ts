@@ -15,7 +15,7 @@ import type { KitIdentity } from "./client/model.js";
 import type { ApiIR, Operation, Param, Schema } from "./ir.js";
 import { SAFE_METHODS } from "./ir.js";
 import type { McpOperationSeed } from "./legacy-emit/mcp-code.js";
-import { exampleBody, exampleValue } from "./serve.js";
+import { exampleBody, exampleValue } from "./legacy-emit/reference-values.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
 import { legacyOrigin } from "./graph/legacy.js";
 
