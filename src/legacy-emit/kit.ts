@@ -27,23 +27,21 @@ import { contentDigest, filesDigest } from "../source/document.js";
 import type { ApiIR } from "../ir.js";
 import type { PublishConfig } from "../project.js";
 import { formatLock, LOCKFILE_NAME, type LockV2 } from "../lock/v2.js";
-import { operationUnitKeys } from "../client/units.js";
 import { bind, type EmittedSymbols } from "../client/bind.js";
 import { surfaceContractOf, surfaceManifestOf, SURFACE_CONTRACT_FILE } from "../client/manifest.js";
 import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { McpMode } from "../kit/options.js";
 import type { ReleaseState } from "../kit/release.js";
-import { authOf, declaredRegistries, defaultOperationDocs, kitSourceName, type DocsLookup } from "./shared.js";
+import { authOf, declaredRegistries, kitSourceName } from "./shared.js";
 import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
-import { adapterAuthView, legacyKeyOf, type LegacyNames } from "./adapter.js";
+import { adapterAuthView, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 import type { GraphIndex } from "../graph/types.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { sdkGroups, type SdkGroupRun } from "../emit/registry.js";
-import type { LegacySdkBuild } from "../emit/legacy/shared.js";
 import type { SdkTarget } from "../emit/contract.js";
 import { formatStats, kitStats, STATS_FILE } from "../emit/stats.js";
 import { formatRuntimeStamp, RUNTIME_STAMP_FILE } from "../emit/vendor.js";
@@ -195,20 +193,6 @@ function generateTsConfig(): string {
   )}\n`;
 }
 
-/**
- * The docs an operation's comments print: the written lock's docs for the operation (carried there only while
- * its contract is unchanged, so they are current), else the spec's default docs.
- */
-function lockDocs(planned: LegacyNames, lock: LockV2): DocsLookup {
-  const units = operationUnitKeys(planned.graph);
-  return (op) => {
-    const unitKey = units.get(legacyKeyOf(planned, op));
-    const unit = unitKey ? lock.units[unitKey] : undefined;
-    if (unit?.docs) return { docs: unit.docs, polished: Boolean(unit.polishVersion) };
-    return { docs: defaultOperationDocs(op), polished: false };
-  };
-}
-
 /** The spec copy a kit stores: the text as given, with one trailing newline. */
 function storedSpec(text: string | undefined): string | undefined {
   if (text === undefined) return undefined;
@@ -264,7 +248,6 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const pythonFloor = parsePythonFloor(options.pythonFloor).text;
   const identity = planned.model.identity;
   const emitted: EmittedSymbols[] = [];
-  const docs = lockDocs(planned, build.lock);
   const version = identity.version;
   const resolvedNames = packageNamesOf(identity);
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
@@ -273,10 +256,9 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   // reads the view itself and sends the fallback on its own.
   const sent = adapterAuthView(api, planned.model);
 
-  // The three SDKs, each legacy or native as its switch says (src/emit/registry.ts). Each renders once; a native
-  // pack's account of what it wrote joins the collectors when it renders, a legacy emitter records as it renders.
-  const legacyBuild: LegacySdkBuild = { api, planned, options, docs, hints, identity, pythonFloor, emitted };
-  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs, legacyBuild).map((entry) => [entry.target, entry] as const));
+  // The three SDK packs (src/emit/registry.ts). Each renders once; its account of what it wrote joins the
+  // collectors when it renders.
+  const sdk = new Map(sdkGroups(planned.model, build.graph, build.index, build.inputs).map((entry) => [entry.target, entry] as const));
   const reported = new Set<SdkTarget>();
   const sdkOf = (target: SdkTarget): SdkGroupRun => {
     const run = sdk.get(target)!.run();
@@ -298,26 +280,18 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     ...(api.webhooks?.events.length ? { "webhooks.py": generateWebhooksPy(api, planned, pythonFloor) } : {}),
   }), () => sdkOf("python").userOwned);
   const go = group("go", () => ({ ...sdkOf("go").files }), () => sdkOf("go").userOwned);
-  // What only the Go emitter decides (the body and params types, the path argument scalars), for the v2 manifest.
-  const goExtras = () => {
-    go.files();
-    return sdkOf("go").extras;
-  };
   // The kit's lockstep.yaml: the user's, else the one this generate writes. The stats stamp hashes it.
   const projectText = build.projectFileText !== undefined
     ? build.projectFileText
     : options.specText !== undefined && build.writeProjectFile
       ? generateKitProject(api, pythonFloor, mode, identity.credentialEnv, declaredPublish(options))
       : undefined;
-  // The vendoring stamp and the stats stamp, written once any SDK is native (a legacy SDK vendors no runtime).
+  // The vendoring stamp and the stats stamp.
   const runtimeFiles = group("runtime", (): Record<string, string> => {
     const runs = (["ts", "python", "go"] as const).map((target) => sdkOf(target));
-    const stamps = runs.flatMap((run) => (run.stamp ? [run.stamp] : []));
-    if (!stamps.length) return {};
-    const results = runs.flatMap((run) => (run.result ? [run.result] : []));
     return {
-      [RUNTIME_STAMP_FILE]: formatRuntimeStamp(stamps, runs.flatMap((run) => run.userOwned)),
-      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, results, projectText)),
+      [RUNTIME_STAMP_FILE]: formatRuntimeStamp(runs.map((run) => run.stamp), runs.flatMap((run) => run.userOwned)),
+      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs.map((run) => run.result), projectText)),
     };
   });
   const cli = group("cli", () => {
@@ -362,13 +336,11 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     return packageArtifactFiles(
       api,
       {
-        sdkTs: tsRun.package.sdkTs ?? tsFiles["sdk.ts"] ?? "",
-        sdkPy: pyRun.package.sdkPy ?? pyFiles["sdk.py"] ?? "",
-        ...(pyRun.package.pyModules ? { pyModules: pyRun.package.pyModules } : {}),
+        sdkTs: tsFiles["sdk.ts"] ?? "",
+        sdkPy: pyFiles["sdk.py"] ?? "",
         cliTs: cli.files()["cli.ts"]!,
         mcpTs: mcp.files()["mcp.ts"]!,
         mcpServerTs: mcp.files()["mcp-server.ts"]!,
-        ...(tsRun.package.sdkModules ? { sdkModules: tsRun.package.sdkModules } : {}),
         ...(tsFiles["webhooks.ts"] !== undefined ? { webhooksTs: tsFiles["webhooks.ts"] } : {}),
         ...(pyFiles["webhooks.py"] !== undefined ? { webhooksPy: pyFiles["webhooks.py"] } : {}),
         ...(native.ts || native.python ? { native } : {}),
@@ -406,7 +378,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     const surfacePlan = planned.surface;
     return {
       "surface-manifest.json": `${JSON.stringify({ version: surfacePlan.version, operations: surfacePlan.operations, ...(surfacePlan.namespaces ? { namespaces: surfacePlan.namespaces } : {}) }, null, 2)}\n`,
-      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted, goExtras()), null, 2)}\n`,
+      [SURFACE_MANIFEST_V2_FILE]: `${JSON.stringify(surfaceManifestOf(planned.model, planned.graph, emitted), null, 2)}\n`,
       [SURFACE_CONTRACT_FILE]: `${JSON.stringify(surfaceContractOf(planned.model), null, 2)}\n`,
     };
   });

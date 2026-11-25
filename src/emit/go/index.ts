@@ -5,8 +5,8 @@
  * runtime vendored byte for byte at go/internal/runtime with its generated
  * constants.go, and go/otel only when sdk.otel is on.
  *
- * The switch (src/emit/switch/go.ts) stays legacy until stage flip-go; tests
- * call this pack directly. The vector host for the runtime subject is the
+ * generateKit reaches it through sdkGroups (src/emit/registry.ts); tests call
+ * it directly. The vector host for the runtime subject is the
  * runtime's own program (`go run ./cmd/vectorhost` in runtime/go).
  *
  * Pure: gates() only builds a command list.

@@ -5,8 +5,8 @@
  * file per ResourceNode, the client, the vendored runtime under sdk/core plus
  * the generated constants module, the user's hooks stub, the sdk.ts
  * re-export, the per-method and mechanics tests, and the package files. Every
- * file renders when first read. The switch (src/emit/switch/ts.ts) stays
- * legacy until lane TS flips it; tests call this pack directly.
+ * file renders when first read. generateKit reaches it through sdkGroups
+ * (src/emit/registry.ts); tests call it directly.
  */
 import { join } from "node:path";
 import { kitFile, renderPart } from "../../codegen/file.js";

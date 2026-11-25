@@ -1,26 +1,18 @@
 /**
- * The SDK pack registry and the per-language switch (design-pr6 4.5, A6).
+ * The SDK pack registry (design-pr6 4.5, A6).
  *
- * kitGroups (src/legacy-emit/kit.ts) reaches the three SDK emitters only
- * through sdkGroups. Each language is legacy or native as its switch file
- * (src/emit/switch/<lang>.ts) says, never both in one kit. Legacy runs the
- * moved group body in src/emit/legacy/<lang>.ts; native builds the EmitContext
- * once and calls the pack's emit. Each group renders when first reached.
+ * kitGroups (src/legacy-emit/kit.ts) reaches the three SDK packs only through
+ * sdkGroups. Each group builds the EmitContext once and calls its pack's emit
+ * when first reached.
  */
 import type { EmittedSymbols } from "../client/bind.js";
-import type { SurfaceBindingExtras } from "../client/manifest.js";
 import type { ClientModel } from "../client/model.js";
 import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { packageNamesOf } from "../package-artifacts.js";
 import { kitConstants, SDK_TARGETS, type SdkTarget } from "./contract.js";
 import { descriptorsOf } from "./descriptor.js";
-import type { LegacySdkBuild, SdkPackageSources } from "./legacy/shared.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack } from "./pack.js";
-import { SWITCH as GO_SWITCH } from "./switch/go.js";
-import { SWITCH as PYTHON_SWITCH } from "./switch/python.js";
-import { SWITCH as TS_SWITCH } from "./switch/ts.js";
-import type { SdkSwitch } from "./switch/types.js";
 import { planTypes } from "./types.js";
 import type { RuntimeStampEntry } from "./vendor.js";
 import { goPack } from "./go/index.js";
@@ -48,14 +40,6 @@ export const PACKS: readonly LanguagePack[] = REGISTRY.packs;
 export function packOf(id: string): LanguagePack | undefined {
   return REGISTRY.packOf(id);
 }
-
-export const SWITCHES: Readonly<Record<SdkTarget, SdkSwitch>> = Object.freeze({ ts: TS_SWITCH, python: PYTHON_SWITCH, go: GO_SWITCH });
-/** Built from src/emit/switch/{ts,python,go}.ts. "legacy" until the lane flips its file. The switch files and this constant are deleted in stage X. */
-export const SDK_EMITTER: Readonly<Record<SdkTarget, "legacy" | "native">> = Object.freeze({
-  ts: TS_SWITCH.emitter,
-  python: PYTHON_SWITCH.emitter,
-  go: GO_SWITCH.emitter,
-});
 
 /** Where each language's type modules go (planTypes layout). */
 function modelLayout(model: ClientModel, target: SdkTarget): { modelsRoot: string; maxLinesPerModule: number } {
@@ -89,20 +73,16 @@ export interface SdkGroupRun {
   readonly files: Readonly<Record<string, string>>;
   /** Paths of `files` with ownership "user". */
   readonly userOwned: readonly string[];
-  /** Native only: the pack's account. A legacy emitter records into LegacySdkBuild.emitted as it renders. */
+  /** The pack's account of what it wrote, for bind. */
   readonly emitted: readonly EmittedSymbols[];
-  /** Legacy: the SDK inputs of the packages group. */
-  readonly package: SdkPackageSources;
-  /** Native: the package files the packages group takes in place of its own rendering for this language. */
+  /** The package files the packages group takes in place of its own rendering for this language. */
   readonly packageFiles?: Readonly<Record<string, string>>;
-  readonly extras?: SurfaceBindingExtras;
-  readonly stamp?: RuntimeStampEntry;
-  readonly stats?: EmitStats;
-  readonly result?: EmitResult;
+  readonly stamp: RuntimeStampEntry;
+  readonly stats: EmitStats;
+  readonly result: EmitResult;
 }
 export interface SdkGroup {
   readonly target: SdkTarget;
-  readonly emitter: "legacy" | "native";
   run(): SdkGroupRun;
 }
 
@@ -125,7 +105,6 @@ function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
     files,
     userOwned,
     emitted: [result.emitted],
-    package: {},
     ...(packageFiles ? { packageFiles } : {}),
     stamp: result.stamp,
     stats: result.stats,
@@ -134,35 +113,21 @@ function nativeRun(pack: LanguagePack, ctx: EmitContext): SdkGroupRun {
 }
 
 /**
- * The SDK emitter groups generateKit renders (A6), in target order. `legacy` is what the moved legacy bodies
- * read; `index` is read only by a native group. Each group renders when first reached and keeps its result.
+ * The SDK groups generateKit renders (A6), in target order. Each group renders when first reached and keeps its
+ * result. `registry` lets a test put a pack of its own in place of the product's.
  */
 export function sdkGroups(
   model: ClientModel,
   graph: ApiGraph,
   index: GraphIndex,
   inputs: GenerationInputs,
-  legacy: LegacySdkBuild,
-  options: { switches?: Readonly<Record<SdkTarget, SdkSwitch>>; registry?: PackRegistry } = {},
+  options: { registry?: PackRegistry } = {},
 ): readonly SdkGroup[] {
-  const switches = options.switches ?? SWITCHES;
   const registry = options.registry ?? REGISTRY;
   return SDK_TARGETS.map((target): SdkGroup => {
-    const chosen = switches[target];
-    if (chosen.emitter === "legacy") {
-      const legacyRender = chosen.legacy;
-      return {
-        target,
-        emitter: "legacy",
-        run: memo(() => {
-          const out = legacyRender(legacy);
-          return { files: out.files, userOwned: [], emitted: [], package: out.package, ...(out.extras ? { extras: out.extras } : {}) };
-        }),
-      };
-    }
     const pack = registry.packOf(target);
-    if (!pack) throw new Error(`sdkGroups: ${target} is native but no pack is registered for it`);
-    return { target, emitter: "native", run: memo(() => nativeRun(pack, emitContextOf(model, graph, index, inputs, target))) };
+    if (!pack) throw new Error(`sdkGroups: no pack is registered for ${target}`);
+    return { target, run: memo(() => nativeRun(pack, emitContextOf(model, graph, index, inputs, target))) };
   });
 }
 

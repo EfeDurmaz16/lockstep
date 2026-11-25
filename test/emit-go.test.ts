@@ -3,7 +3,7 @@
 // go vet, go build and go test pass (the emitted tests run against the runtime's loopback server, real
 // sockets). bind accepts the pack's account, the surface manifest carries the pack's bindings, the
 // resource files stay within 40 lines per operation and no file passes 50,000 lines. The pack is called
-// directly, the way the native switch (src/emit/switch/go.ts) calls it inside generate.
+// directly, the way sdkGroups (src/emit/registry.ts) calls it inside generate.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";

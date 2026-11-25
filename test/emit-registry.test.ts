@@ -2,8 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SDK_TARGETS } from "../src/emit/contract.js";
-import type { LegacySdkBuild } from "../src/emit/legacy/shared.js";
-import { emitContextOf, packOf, packRegistry, PACKS, SDK_EMITTER, sdkGroups, SWITCHES } from "../src/emit/registry.js";
+import { emitContextOf, packOf, packRegistry, PACKS, sdkGroups } from "../src/emit/registry.js";
 import type { LanguagePack } from "../src/emit/pack.js";
 import { stubPack } from "../src/emit/packs-test/stub/index.js";
 import { generateKit, kitFiles } from "../src/kit/generate.js";
@@ -24,14 +23,12 @@ function harbor() {
   return { inputs, view, graph, kit };
 }
 
-describe("the pack registry and the switch", () => {
-  test("three built-in packs, every language native since its lane flipped it", () => {
+describe("the pack registry", () => {
+  test("three built-in packs, one per SDK target", () => {
     expect(PACKS.map((pack) => pack.id)).toEqual(["ts", "python", "go"]);
     for (const target of SDK_TARGETS) {
       expect(packOf(target)?.id).toBe(target);
-      expect(SDK_EMITTER[target]).toBe(SWITCHES[target].emitter);
     }
-    expect(SDK_EMITTER).toEqual({ ts: "native", python: "native", go: "native" });
     expect(packOf("ruby")).toBeUndefined();
   });
 
@@ -54,11 +51,10 @@ describe("the pack registry and the switch", () => {
 
 describe("sdkGroups", () => {
   test("native groups give the SDK files the kit holds, render once, and report a binding per operation", () => {
-    const { inputs, view, graph, kit } = harbor();
+    const { inputs, graph, kit } = harbor();
     const files = kitFiles(kit);
-    const build = { api: view } as unknown as LegacySdkBuild;
-    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build);
-    expect(groups.map((group) => [group.target, group.emitter])).toEqual([["ts", "native"], ["python", "native"], ["go", "native"]]);
+    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs);
+    expect(groups.map((group) => group.target)).toEqual(["ts", "python", "go"]);
     for (const group of groups) {
       const run = group.run();
       expect(group.run(), group.target).toBe(run);
@@ -71,10 +67,8 @@ describe("sdkGroups", () => {
     }
   });
 
-  test("a native switch runs the registered pack with one EmitContext, and fails loudly without a pack", () => {
-    const { inputs, view, graph, kit } = harbor();
-    const build = { api: view } as unknown as LegacySdkBuild;
-    const native = { ...SWITCHES, ts: { emitter: "native" as const } };
+  test("a group runs the registered pack with one EmitContext, and fails loudly without a pack", () => {
+    const { inputs, graph, kit } = harbor();
     const fake: LanguagePack = {
       ...stubPack,
       id: "ts",
@@ -84,15 +78,14 @@ describe("sdkGroups", () => {
       },
     };
     const others = PACKS.filter((pack) => pack.id !== "ts");
-    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build, { switches: native, registry: packRegistry([fake, ...others]) });
-    expect(groups[0]!.emitter).toBe("native");
+    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, { registry: packRegistry([fake, ...others]) });
     const run = groups[0]!.run();
     expect(Object.keys(run.files)).toEqual(["stub/operations.txt", "sdk/lib/hooks.ts"]);
     expect(run.userOwned).toEqual(["sdk/lib/hooks.ts"]);
     expect(run.packageFiles).toEqual({ "package.json": "{}\n" });
     expect(run.emitted).toHaveLength(1);
     expect(run.stamp?.target).toBe("ts");
-    expect(() => sdkGroups(kit.model, graph, indexGraph(graph), inputs, build, { switches: native, registry: packRegistry([]) })[0]!.run()).toThrow(/no pack is registered/);
+    expect(() => sdkGroups(kit.model, graph, indexGraph(graph), inputs, { registry: packRegistry([]) })[0]!.run()).toThrow(/no pack is registered/);
   });
 
   test("emitContextOf: constants, descriptors and the type plan of one target, from the inputs' runtime packs", () => {
