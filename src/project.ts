@@ -9,7 +9,7 @@ import type { NamesConfig } from "./client/names/solve.js";
 import { packageRoot } from "./package-root.js";
 import { DEFAULT_PYTHON_FLOOR, parsePythonFloor } from "./python-floor.js";
 import type { GenerateStyle, McpMode } from "./kit/options.js";
-import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server.js";
+import { parseMcpServerConfig, type McpServerConfig } from "./mcp-server-config.js";
 import type { PaginationFact, PaginationScheme, ParamSlot, ValuePath } from "./graph/types.js";
 
 export interface ProjectEvolve {
@@ -501,4 +501,18 @@ export function customerTemplateDir(): string {
 
 export function customerTemplatePath(): string {
   return join(customerTemplateDir(), "lockstep.yaml");
+}
+
+/**
+ * What a product path loads the project's spec with: its overlay, its webhook signature and its `hints:`
+ * setting (design-pr3 decision 2). Every loader that builds the graph a kit is generated, verified or proved
+ * from passes these, so `hints: off` reaches the lowerer (no owner-hint fact in graph.ndjson) and not only the
+ * name solver, and the graph a v1 lock is migrated against is the graph generation reads.
+ */
+export function projectLoadOptions(project: ProjectConfig | null | undefined): { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; readOwnerHints?: boolean } {
+  return {
+    ...(project?.overlay ? { overlay: project.overlay } : {}),
+    ...(project?.webhookSignature ? { webhookSignature: project.webhookSignature } : {}),
+    ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
+  };
 }

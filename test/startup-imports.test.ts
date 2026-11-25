@@ -33,8 +33,35 @@ describe("what a command loads when it starts", () => {
   it.each(["inspect", "names", "generate", "check", "diff", "serve"])("%s does not load the TypeScript compiler until it compiles something", (command) => {
     const { modules, importers } = importersOf(`src/commands/${command}.ts`, "typescript");
     // The walk found the command's real import graph, not an empty one.
-    expect(modules).toBeGreaterThan(50);
+    expect(modules).toBeGreaterThan(20);
     expect(importers).toEqual([]);
+  });
+
+  it("inspect loads what reads a spec and nothing that generates, names, serves or writes the graph file", () => {
+    // inspect loaded 92 modules and 1.4 MB of JavaScript, 56 ms before it read a byte of the spec: the project
+    // file's reader imported the MCP server emitter (and through it the reference server and node:http), and
+    // src/commands/shared.ts imported the generation inputs (the planner, the lock, the CI workflow text).
+    // Reading a spec is src/commands/spec-load.ts; the table's formatter and the graph file's writer load in
+    // the branch that needs them.
+    const { files, modules } = importersOf("src/commands/inspect.ts", "typescript");
+    const generation = ["src/commands/shared.ts", "src/kit/inputs.ts", "src/client/plan.ts", "src/lock/v2.ts", "src/ci-workflow.ts"];
+    const serving = ["src/mcp-server.ts", "src/mcp-server-runtime.ts", "src/serve.ts"];
+    const lazy = ["src/adapter.ts", "src/client/names/solve.ts", "src/graph/serialize.ts", "src/remote-refs.ts"];
+    expect(files.filter((file) => [...generation, ...serving, ...lazy].includes(file))).toEqual([]);
+    expect(modules).toBeLessThanOrEqual(55);
+  });
+
+  it("the command line's dispatch reads specs through spec-load, not through shared", () => {
+    // dispatch imported shared.ts to prefetch spec URLs, so every command loaded the generation inputs.
+    const dispatch = readFileSync("src/commands/registry.ts", "utf8");
+    expect(dispatch).toContain('await import("./spec-load.js")');
+    expect(importersOf("src/commands/spec-load.ts", "typescript").files).not.toContain("src/commands/shared.ts");
+  });
+
+  it.each(["inspect", "names", "generate", "check"])("%s does not load the yaml package until YAML is read", (command) => {
+    // The package is 10 ms of every start. src/source/yaml.ts is its one importer and loads it on first use.
+    expect(importersOf(`src/commands/${command}.ts`, "yaml").importers).toEqual([]);
+    expect(readFileSync("src/source/yaml.ts", "utf8")).toContain('createRequire(import.meta.url)("yaml")');
   });
 
   it.each(["inspect", "names", "serve"])("%s does not load the GitHub commands, the audit, the harness or an emitter", (command) => {

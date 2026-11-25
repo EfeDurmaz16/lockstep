@@ -61,11 +61,6 @@ export class CanonicalHasher {
     return this.result;
   }
 
-  private emit(text: string): void {
-    this.buffer += text;
-    if (this.buffer.length >= CHUNK) this.flush();
-  }
-
   private flush(): void {
     if (!this.buffer) return;
     (this.hash ??= createHash("sha256")).update(this.buffer, "utf8");
@@ -76,73 +71,104 @@ export class CanonicalHasher {
    * `ancestors` is the chain of containers from the root to here. It is searched only past CYCLE_DEPTH: a
    * cycle never ends, so it reaches that depth and is found there, and a value that is not that deep pays
    * one push and one pop per container instead of a set insert and delete.
+   *
+   * This runs once per value of every node of a graph, mostly before the engine has optimized it, so it
+   * appends to the buffer itself, tests a plain object before a Map or a Set, sorts keys only when they are
+   * out of order, and hands the buffer to the hash once per container instead of asking after every token.
    */
   private write(input: unknown, ancestors: object[]): void {
     if (typeof input === "string") {
-      this.emit(JSON.stringify(input));
+      this.buffer += JSON.stringify(input);
       return;
     }
-    const value = toJsonValue(input);
-    if (value === null || typeof value === "boolean") {
-      this.emit(value === null ? "null" : value ? "true" : "false");
-      return;
+    let value = input;
+    if (value !== null && typeof value === "object" && typeof (value as { toJSON?: unknown }).toJSON === "function") {
+      // `toJSON`, as JSON.stringify applies it.
+      value = (value as { toJSON(): unknown }).toJSON();
     }
-    if (typeof value === "number") {
-      this.emit(Number.isFinite(value) ? JSON.stringify(value) : "null");
-      return;
-    }
-    if (typeof value === "string") {
-      this.emit(JSON.stringify(value));
-      return;
-    }
-    if (typeof value === "bigint") throw new TypeError("CanonicalHasher: a bigint has no JSON form");
-    if (typeof value !== "object") {
-      // undefined, a function or a symbol at the top or in an array.
-      this.emit("null");
+    if (value === null || typeof value !== "object") {
+      if (typeof value === "string") this.buffer += JSON.stringify(value);
+      else if (typeof value === "number") this.buffer += Number.isFinite(value) ? JSON.stringify(value) : "null";
+      else if (typeof value === "boolean") this.buffer += value ? "true" : "false";
+      else if (typeof value === "bigint") throw new TypeError("CanonicalHasher: a bigint has no JSON form");
+      // null, and undefined, a function or a symbol at the top or in an array.
+      else this.buffer += "null";
       return;
     }
     if (ancestors.length >= CYCLE_DEPTH && ancestors.includes(value)) throw new TypeError("CanonicalHasher: the value holds a cycle");
     ancestors.push(value);
-    if (Array.isArray(value) || value instanceof Set) {
+    const plain = !Array.isArray(value) && isPlainObject(value);
+    if (plain) {
+      // The default sort orders strings by UTF-16 code unit, which is the order the Map branch spells out.
+      const keys = Object.keys(value);
+      for (let index = 1; index < keys.length; index += 1) {
+        if (keys[index - 1]! > keys[index]!) {
+          keys.sort();
+          break;
+        }
+      }
+      let open = "{";
+      for (let index = 0; index < keys.length; index += 1) {
+        const key = keys[index]!;
+        const item = (value as Record<string, unknown>)[key];
+        if (item === undefined || typeof item === "function" || typeof item === "symbol") continue;
+        let label = KEY_LABELS.get(key);
+        if (label === undefined) label = keyLabel(key);
+        if (typeof item === "string") {
+          this.buffer += open + label + JSON.stringify(item);
+        } else {
+          this.buffer += open + label;
+          this.write(item, ancestors);
+        }
+        open = ",";
+      }
+      this.buffer += open === "{" ? "{}" : "}";
+    } else if (Array.isArray(value) || value instanceof Set) {
       const items = value instanceof Set ? sortedValues(value) : value;
-      this.emit("[");
+      this.buffer += "[";
       let first = true;
       for (const item of items) {
-        if (!first) this.emit(",");
+        if (!first) this.buffer += ",";
         first = false;
         this.write(skippable(item) ? null : item, ancestors);
       }
-      this.emit("]");
+      this.buffer += "]";
     } else if (value instanceof Map) {
       const entries: Array<[string, unknown]> = [...value].map(([key, item]) => [String(key), item]);
       entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-      this.emit("{");
+      this.buffer += "{";
       let first = true;
       for (const [key, item] of entries) {
         if (skippable(item)) continue;
-        this.emit(first ? `${JSON.stringify(key)}:` : `,${JSON.stringify(key)}:`);
+        this.buffer += first ? `${JSON.stringify(key)}:` : `,${JSON.stringify(key)}:`;
         first = false;
         this.write(item, ancestors);
       }
-      this.emit("}");
+      this.buffer += "}";
     } else {
-      // The default sort orders strings by UTF-16 code unit, which is the order the Map branch spells out.
+      // An object with another prototype (a class instance, Object.create(null)): its own keys, like any object's.
       const keys = Object.keys(value);
       if (keys.length > 1) keys.sort();
-      this.emit("{");
+      this.buffer += "{";
       let first = true;
       for (const key of keys) {
         const item = (value as Record<string, unknown>)[key];
         if (skippable(item)) continue;
         const label = keyLabel(key);
-        this.emit(first ? label : `,${label}`);
+        this.buffer += first ? label : `,${label}`;
         first = false;
         this.write(item, ancestors);
       }
-      this.emit("}");
+      this.buffer += "}";
     }
     ancestors.pop();
+    if (this.buffer.length >= CHUNK) this.flush();
   }
+}
+
+/** An object literal or a JSON.parse object: not an array, a Map, a Set or an instance of anything else. */
+function isPlainObject(value: object): boolean {
+  return Object.getPrototypeOf(value) === Object.prototype;
 }
 
 /** Depth past which the ancestor chain is searched for a cycle. Graph nodes are a handful of levels deep. */
@@ -163,14 +189,6 @@ function keyLabel(key: string): string {
 
 /** Characters buffered before they are handed to the hash. */
 const CHUNK = 64 * 1024;
-
-/** `toJSON`, as JSON.stringify applies it. */
-function toJsonValue(value: unknown): unknown {
-  if (value !== null && typeof value === "object" && typeof (value as { toJSON?: unknown }).toJSON === "function") {
-    return (value as { toJSON(): unknown }).toJSON();
-  }
-  return value;
-}
 
 /** Left out of an object, `null` in an array: what JSON.stringify drops. */
 function skippable(value: unknown): boolean {

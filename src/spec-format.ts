@@ -214,10 +214,31 @@ function sniffText(text: string, ext: string): SpecSniff | undefined {
 }
 
 /**
+ * A sniff and, when naming the format took a JSON read of the whole text, the value that read gave.
+ * `json` is set only where `parseSpecText` would give an equal value (an object, no byte order mark), so
+ * the loader can take it instead of parsing a multi-megabyte spec a second time.
+ */
+export interface SniffedSpec {
+  sniff: SpecSniff;
+  json?: unknown;
+}
+
+/**
  * Name the format of `text`. Cheap: JSON is parsed natively, YAML is scanned line by
  * line for top-level keys, and nothing else is parsed.
  */
 export function sniffSpecFormat(rawText: string, hints: SniffHints = {}): SpecSniff {
+  return sniffSpec(rawText, hints).sniff;
+}
+
+/** sniffSpecFormat, keeping the JSON value it read on the way. */
+export function sniffSpec(rawText: string, hints: SniffHints = {}): SniffedSpec {
+  const kept: { json?: unknown } = {};
+  const sniff = sniffWith(rawText, hints, kept);
+  return "json" in kept ? { sniff, json: kept.json } : { sniff };
+}
+
+function sniffWith(rawText: string, hints: SniffHints, kept: { json?: unknown }): SpecSniff {
   const text = stripBom(rawText);
   const ext = extensionOf(hints.path);
   const contentType = (hints.contentType ?? "").toLowerCase();
@@ -250,6 +271,8 @@ export function sniffSpecFormat(rawText: string, hints: SniffHints = {}): SpecSn
   if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
     try {
       const doc = JSON.parse(text) as unknown;
+      // parseSpecText reads the same text with JSON.parse when it opens with "{" and has no byte order mark.
+      if (text === rawText && trimmed.startsWith("{")) kept.json = doc;
       return sniffJson(doc) ?? result("unknown", "JSON", "JSON with no format marker Lockstep knows");
     } catch {
       // YAML flow style or broken JSON. The parser reports it.
@@ -336,7 +359,12 @@ export class SpecFormatError extends Error {
 
 /** Sniff, and refuse a format Lockstep does not read. Returns the sniff for readable input. */
 export function assertReadableSpec(source: string, text: string, hints: SniffHints = {}): SpecSniff {
-  const sniff = sniffSpecFormat(text, { path: hints.path ?? source, contentType: hints.contentType });
-  if (!sniff.readable) throw new SpecFormatError(source, sniff);
-  return sniff;
+  return readableSpec(source, text, hints).sniff;
+}
+
+/** assertReadableSpec, keeping the JSON value the sniff read (see SniffedSpec). */
+export function readableSpec(source: string, text: string, hints: SniffHints = {}): SniffedSpec {
+  const sniffed = sniffSpec(text, { path: hints.path ?? source, contentType: hints.contentType });
+  if (!sniffed.sniff.readable) throw new SpecFormatError(source, sniffed.sniff);
+  return sniffed;
 }

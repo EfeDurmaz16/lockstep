@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node } from "./yaml.js";
+import { isMap, isScalar, isSeq, lineCounter, parseDocument, type Node } from "./yaml.js";
 
 /**
  * A spec text read with its line numbers, for readers that point at the line a
@@ -13,7 +13,7 @@ export interface SpecLines {
 }
 
 export function specLines(text: string): SpecLines {
-  const counter = new LineCounter();
+  const counter = lineCounter();
   const doc = parseDocument(text, { lineCounter: counter, keepSourceTokens: false });
   const top = doc.contents as Node | null;
   const lineAt = (offset: number): number => counter.linePos(offset).line;

@@ -139,7 +139,80 @@ function legacySchemeName(id: SchemeId): string {
   return id === INFERRED_HEADER_SCHEME ? LEGACY_INFERRED_HEADER : id;
 }
 
+/** Which resource each operation of the graph belongs to, and the resources in the view's order. */
+interface ViewGrouping {
+  readonly names: readonly string[];
+  readonly order: readonly string[];
+  readonly methods?: readonly (string | undefined)[];
+  readonly singulars?: readonly (string | undefined)[];
+}
+
+function viewGrouping(list: readonly OperationNode[], model: ClientModel | undefined): ViewGrouping {
+  const v1Grouping = v1ResourceGrouping(list);
+  if (model) return modelGrouping(model, list, v1Grouping);
+  return recordedGrouping(list) ?? v1Grouping;
+}
+
+/** The view's `omitted` and `degraded`: v1's rows when the document is in hand (legacyRows), else the graph's own. */
+function viewRows(graph: ApiGraph, doc: SourceDocument | undefined): { omitted: Omission[]; degraded: Omission[] } {
+  return doc ? legacyRows(graph, doc) : {
+    omitted: graph.diagnostics.filter((row) => row.severity === "operation").map(omissionOf),
+    degraded: graph.diagnostics.filter((row) => row.severity !== "operation" && !NOT_LEGACY_ROWS.has(row.code)).map(omissionOf),
+  };
+}
+
+/** `source.operationCount`: the operations the graph holds and the ones it found no address for. */
+function declaredOperationCount(graph: ApiGraph): number {
+  return graph.operations.size + graph.diagnostics.filter((row) => row.code === "operation.unaddressable").length;
+}
+
+/** The names `api.schemas` is keyed by: each component decl's authored name, in the graph's order. */
+function viewSchemaIds(graph: ApiGraph): Map<string, TypeId> {
+  const out = new Map<string, TypeId>();
+  for (const decl of graph.types.values()) {
+    if (decl.origin === "component" && decl.hint.authored !== undefined) out.set(decl.hint.authored, decl.id);
+  }
+  return out;
+}
+
+/** What `inspect --json` prints from the legacy view. */
+export interface LegacySummary {
+  readonly name: ApiIR["name"];
+  readonly version: ApiIR["version"];
+  readonly baseUrl: ApiIR["baseUrl"];
+  readonly auth: ApiIR["auth"];
+  readonly operations: number;
+  readonly resources: number;
+  readonly schemas: number;
+  readonly omitted: readonly Omission[];
+  readonly degraded: readonly Omission[];
+}
+
+/**
+ * The counts and lists of toLegacyIr(graph, options), read without building the view: no legacy operation,
+ * parameter or schema node is made. A command that only counts (`inspect --json`) asks this, so a large spec
+ * does not pay for a tree nothing reads. Every value comes from the helper toLegacyIr itself calls.
+ */
+export function legacySummary(graph: ApiGraph, options: Pick<LegacyOptions, "model" | "doc"> = {}): LegacySummary {
+  const { omitted, degraded } = viewRows(graph, options.doc);
+  return {
+    name: graph.api.title,
+    version: graph.api.version,
+    baseUrl: graph.api.baseUrl,
+    auth: singleSchemeAuth(graph.auth.default.map(requirementOf), authSchemesOf(graph)).kind,
+    operations: declaredOperationCount(graph),
+    resources: viewGrouping([...graph.operations.values()], options.model).order.length,
+    schemas: viewSchemaIds(graph).size,
+    omitted,
+    degraded,
+  };
+}
+
+/** How many times toLegacyIr has built a view in this process. Read by the test that holds `inspect --json` to none. */
+export const legacyViews = { built: 0 };
+
 export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR {
+  legacyViews.built += 1;
   // GraphQL enters the graph from parseGraphql's IR (graphFromLegacyIr, cut C3), so its view keeps that IR's
   // conventions: no stamped discriminator tags, `deprecated` only when true, no per-operation or API-level
   // requirement lists (parseGraphql records the one scheme), and pagination after the document.
@@ -148,16 +221,10 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
   const nodes = new LegacyNodes(graph, mode === "by-reference", options.doc, !graphql);
   const pages: PaginationIndex = graphReader((id) => graph.types.get(id), graph.responses.byId, "toLegacyIr");
   const schemas: Record<string, Schema> = {};
-  for (const decl of graph.types.values()) {
-    if (decl.origin === "component" && decl.hint.authored !== undefined) schemas[decl.hint.authored] = nodes.node(decl.id);
-  }
+  for (const [name, id] of viewSchemaIds(graph)) schemas[name] = nodes.node(id);
 
   const list = [...graph.operations.values()];
-  const v1Grouping = v1ResourceGrouping(list);
-  const recorded = options.model ? undefined : recordedGrouping(list);
-  const grouping: { names: readonly string[]; order: readonly string[]; methods?: readonly (string | undefined)[]; singulars?: readonly (string | undefined)[] } = options.model
-    ? modelGrouping(options.model, list, v1Grouping)
-    : recorded ?? v1Grouping;
+  const grouping = viewGrouping(list, options.model);
   const resources = new Map<string, Resource>();
   list.forEach((node, index) => {
     const name = grouping.names[index]!;
@@ -166,11 +233,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     resources.set(name, resource);
   });
 
-  const { omitted, degraded } = options.doc ? legacyRows(graph, options.doc) : {
-    omitted: graph.diagnostics.filter((row) => row.severity === "operation").map(omissionOf),
-    degraded: graph.diagnostics.filter((row) => row.severity !== "operation" && !NOT_LEGACY_ROWS.has(row.code)).map(omissionOf),
-  };
-  const unaddressable = graph.diagnostics.filter((row) => row.code === "operation.unaddressable").length;
+  const { omitted, degraded } = viewRows(graph, options.doc);
   const authSchemes = authSchemesOf(graph);
   const authRequirements = graph.auth.default.map(requirementOf);
   const authScheme = singleSchemeAuth(authRequirements, authSchemes);
@@ -200,7 +263,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     source: {
       openapi: graph.source.specVersion,
       pathCount: graph.source.paths,
-      operationCount: graph.operations.size + unaddressable,
+      operationCount: declaredOperationCount(graph),
     },
   };
   const origin: LegacyOrigin = { graph, ...(options.model ? { model: options.model } : {}), mode, ...(options.doc ? { doc: options.doc } : {}) };
@@ -238,9 +301,21 @@ export interface LegacyApiOptions extends LoadOptions, LowerOptions {
  * call that replaced the v1 parser (design-pr3 G4.4) and parseGraphql as an entry point (G4.2).
  */
 export function legacyApi(input: string, options: LegacyApiOptions = {}): ApiIR {
+  const { graph, doc } = loadedGraph(input, options);
+  return toLegacyIr(graph, { ...(doc ? { doc } : {}), ...(options.mode ? { mode: options.mode } : {}) });
+}
+
+/** A spec's graph and the document the legacy view's loss pass and projections read (none for GraphQL SDL). */
+export interface LoadedGraph {
+  readonly graph: ApiGraph;
+  readonly doc?: SourceDocument;
+}
+
+/** legacyApi up to the view: loadApi, then the graph. What a command that reads the graph alone loads. */
+export function loadedGraph(input: string, options: LegacyApiOptions = {}): LoadedGraph {
   const doc = loadApi(input, options);
   // An SDL view keeps no document: the loss pass and the projections read raw OpenAPI nodes, and SDL has none.
-  return toLegacyIr(graphOfDocument(doc, options), { ...(doc.dialect === "graphql" ? {} : { doc }), ...(options.mode ? { mode: options.mode } : {}) });
+  return { graph: graphOfDocument(doc, options), ...(doc.dialect === "graphql" ? {} : { doc }) };
 }
 
 /** A model resource chain as one legacy resource name: ["terminal", "readers"] is "terminal_readers". */
