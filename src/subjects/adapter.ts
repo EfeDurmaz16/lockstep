@@ -19,7 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { typescript } from "../typescript-lazy.js";
 import { routesFromIr, type AdapterRoute, type CallStyle } from "../adapter.js";
 import type { Contract } from "../contract/types.js";
 import { toLegacyIr } from "../graph/legacy.js";
@@ -261,6 +261,7 @@ export function classClientRef(client: ClassClient, contract: Contract, scratch:
   // A file that is not there is the host's to report: the subject then says it did not load, and why.
   if (!client.path.endsWith(".ts") || !existsSync(client.path)) return { ...facts, target: "ts", entry: client.path, adapter };
   const source = readFileSync(client.path, "utf8");
+  const ts = typescript();
   const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }, fileName: client.path }).outputText;
   const entry = join(dirname(client.path), `.lockstep-sdk-${process.pid}-${written}-${Math.random().toString(16).slice(2)}.mjs`);
   writeFileSync(entry, js);

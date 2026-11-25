@@ -17,7 +17,6 @@ import type { AuthoredFlow as Scenario } from "./flows/types.js";
 import { LOOPBACK_RPS } from "./engine/plan.js";
 import { observeAgainst } from "./engine/run.js";
 import type { Finding } from "./findings/types.js";
-import { defaultRuntime } from "./runtime/bootstrap.js";
 import { isLoopbackHost } from "./runtime/credentials.js";
 import { contractOfApi, startReferenceServer } from "./serve.js";
 import type { Verdict } from "./verdict/types.js";
@@ -683,6 +682,9 @@ async function observePass(api: ApiIR, baseUrl: string, token: string | undefine
   } catch {
     return undefined;
   }
+  // Loaded here, not at the top: the bootstrap reads project files with the yaml package, and this module is on the
+  // start path of generate and check (test/startup-imports.test.ts).
+  const { defaultRuntime } = await import("./runtime/bootstrap.js");
   const runtime = defaultRuntime();
   try {
     if (token !== undefined) runtime.creds.add(OBSERVE_CREDENTIAL, token, { from: "env" });
