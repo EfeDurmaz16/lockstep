@@ -382,14 +382,14 @@ still runs the old extractors: --legacy off|dual says whether the old
 extractors read the languages that have a syntax frontend (default dual).
 See docs/cli.md.
 `,
-  routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java] [--json] [--out routes.json]
+  routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java,cs] [--json] [--out routes.json]
 
 Read every HTTP call site out of SDK source: verb, path template, query and
 body parameter names, file and line, and the SDK method that makes the call.
-TypeScript and JavaScript are read with the TypeScript compiler, Python and Go
-with tree-sitter (the old python3 -I and tokenizer readers still run next to
-them), PHP, Ruby and Java with a tokenizer, each followed through locals,
-constants and helpers by one evaluator. Nothing is installed, imported or
+TypeScript and JavaScript are read with the TypeScript compiler, Python, Go,
+Java, PHP, Ruby and C# with tree-sitter (the old python3 -I and tokenizer
+readers still run next to Python, Go, Java, PHP and Ruby), each followed
+through locals, constants and helpers by one evaluator. Nothing is installed, imported or
 executed. Call sites that look like HTTP calls but could not be read are listed
 as unparsed, never guessed; a verb guessed from a name is never a call site.
 The source is judged when 80% of its call sites were read (or its own answer
