@@ -16,7 +16,7 @@ import { omissionLine } from "../adapter.js";
 import { parseOmissionThreshold } from "../check-coverage.js";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../check.js";
 import type { EmulatorFixtureEvidence } from "../emulator-driver.js";
-import { judgeCheckScope, judgeOracleCheck } from "../exit-policy.js";
+import { formatCannotJudge, judgeCheckScope, judgeOracleCheck } from "../exit-policy.js";
 import { clientClassName } from "../legacy-emit/plan.js";
 import { viewKitFiles } from "../kit/generate.js";
 import { readGraph } from "../graph/serialize.js";
@@ -170,6 +170,12 @@ function refuse(message: string): number {
   return 2;
 }
 
+/** The message every command prints when it cannot judge (docs/cli.md, exit codes): the reason, then what to run next. Exit 2. */
+function cannotJudge(reason: string): number {
+  process.stderr.write(formatCannotJudge({ command: "check", reason: reason.replace(/[.\s]+$/, ""), next: ["lockstep check --plan    what would be sent, without sending it", "lockstep help check"] }));
+  return 2;
+}
+
 /** A flag the engine does not take: the message names what to use instead. Never ignored (DESIGN decision 7). */
 function removedFlag(argv: readonly string[]): string | undefined {
   if (argv.includes("--ir")) return "check --ir was removed: a graph file holds no raw document to judge against. Pass the spec, and --kit <dir> for a kit that is already generated.";
@@ -313,7 +319,7 @@ export async function run(ctx: CommandContext): Promise<number | void> {
   const once = async (url: string | undefined): Promise<number> => {
     const options = build(url);
     const plan = await planCheck(options, runtime);
-    if ("cannotJudge" in plan) return refuse(`lockstep check: cannot judge. ${plan.cannotJudge}`);
+    if ("cannotJudge" in plan) return cannotJudge(plan.cannotJudge);
     if (options.planOnly) {
       process.stdout.write(options.json ? `${JSON.stringify({ schema: "lockstep.check-plan/v1", subjects: [...(plan.subjectIds ?? []), "control"], target: plan.target, cases: plan.cases.cases.length, skipped: plan.cases.skipped, flows: plan.flows.flows.map((flow) => ({ id: flow.id, kind: flow.kind, writes: flow.writes, steps: flow.steps.map((step) => step.operationKey), teardown: flow.teardown.map((step) => step.operationKey) })), unplanned: plan.flows.unplanned, requestsPlanned: plan.requestsPlanned, notes: plan.notes ?? [] }, null, 2)}\n` : planText(plan, options));
       return 0;
@@ -338,7 +344,7 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     if (emulate !== undefined) return await withEmulator(emulate, (url) => once(url));
     return await once(liveUrl);
   } catch (error) {
-    return refuse(`lockstep check: cannot judge. ${runtime.creds.redact(error instanceof Error ? error.message : String(error))}`);
+    return cannotJudge(runtime.creds.redact(error instanceof Error ? error.message : String(error)));
   } finally {
     await runtime.workspace.dispose().catch(() => undefined);
   }

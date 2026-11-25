@@ -108,7 +108,7 @@ describe("lockstep check --base-url, on the independent Harbor API", () => {
     server.load(harborApiScript());
     const result = await lockstep(box, ["check", HARBOR, "--base-url", server.url]);
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/cannot judge.*LOCKSTEP_TOKEN/);
+    expect(result.stderr).toMatch(/lockstep check cannot judge: .*LOCKSTEP_TOKEN/);
     expect(server.exchanges()).toEqual([]);
   }, 60_000);
 

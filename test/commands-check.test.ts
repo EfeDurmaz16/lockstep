@@ -83,7 +83,7 @@ describe("check: what it refuses to judge", () => {
   it("GraphQL exits 2 with 'REST judgments only'", async () => {
     const result = await lockstep(box, ["check", GRAPHQL]);
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/cannot judge\. REST judgments only/);
+    expect(result.stderr).toMatch(/lockstep check cannot judge: REST judgments only/);
   });
 
   it("more omitted operations than --max-omitted allows: exit 2 before anything is generated", async () => {
