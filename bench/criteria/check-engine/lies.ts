@@ -11,6 +11,7 @@ import { listFiles, repoRoot } from "../../core/paths.js";
 import { pool } from "../../core/runner.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { checkDoc } from "./local.js";
+import { scoreServerMutant, scoreSpecMutant, serverControls, specControls, type MutantVerdict, type ServerMutant, type SpecMutant } from "./mutants.js";
 import { canned, cannedTree, criteriaFile, exitLine, firstLine, harborSpec, labelsOf, plantedBuild, plantedFixture, printed, runOnce, SYSTEM, TS_RETRIES_KEYLESS_POST } from "./support.js";
 
 // ------------------------------------------------------------------------------------------------
@@ -32,6 +33,13 @@ export interface Mutant {
 interface MutantLabels {
   schema?: string;
   mutants: Mutant[];
+  /** Kit edits added after the first list (PR 5); same shape and kill rule. */
+  kitMutants?: Mutant[];
+  /** Lies in what a live API answers, and kits generated from an edited spec (mutants.ts). */
+  serverMutants?: ServerMutant[];
+  specMutants?: SpecMutant[];
+  /** Mutant ids of the payment classes (wrong id, double POST, dropped amount), over every list. */
+  paymentClasses?: Record<string, string[]>;
 }
 
 /** Used when the catalog is not committed: one wrong route on an operation the README does not show. */
@@ -80,21 +88,36 @@ function applyEdits(kit: string, mutant: Mutant): number {
 export const ce02 = defineCriterion({
   id: "check-engine/CE-02",
   area: "check-engine",
-  version: 1,
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: true,
   tier: "merge",
+  timeoutMs: 900_000,
   subjectKinds: SYSTEM,
   exemplarRefs: [],
   applies: () => true,
   async run(ctx) {
     const labels = labelsOf<MutantLabels>(ctx, "wire/check-engine/mutants");
-    const mutants = labels?.mutants ?? [BUILT_IN];
+    const mutants = labels ? [...labels.mutants, ...(labels.kitMutants ?? [])] : [BUILT_IN];
+    // The lists that name no emitter text run on a real build only: a canned fixture has one answer per command.
+    const live = ctx.subject.kind === "tool";
+    const serverMutants = live ? (labels?.serverMutants ?? []) : [];
+    const specMutants = live ? (labels?.specMutants ?? []) : [];
+    const classOf = new Map<string, string>([...mutants, ...serverMutants, ...specMutants].map((mutant) => [mutant.id, mutant.class]));
     const evidence: EvidenceRef[] = [];
     const killed = new Map<string, boolean>();
     let notRun = 0;
-    await pool(mutants, 4, async (mutant) => {
+    const settle = (mutant: { id: string; class: string; operation: string }, verdict: MutantVerdict): void => {
+      if (verdict.killed === undefined) {
+        notRun += 1;
+        evidence.push({ kind: "exit", summary: `${mutant.id}: ${verdict.note}` });
+        return;
+      }
+      killed.set(mutant.id, verdict.killed);
+      evidence.push({ kind: "result", summary: `${mutant.id} (${mutant.class}, ${mutant.operation}): ${verdict.note}, ${verdict.killed ? "killed" : "survived"}` });
+    };
+    const kitMutant = async (mutant: Mutant): Promise<void> => {
       const dir = join(ctx.scratch, `mutant-${mutant.id.replace(/[^a-z0-9-]/gi, "_")}`);
       if (ctx.subject.kind !== "fixture") {
         const spec = await specFile(ctx, mutant.spec);
@@ -122,10 +145,20 @@ export const ce02 = defineCriterion({
       const kill = result.exit === 1 && named;
       killed.set(mutant.id, kill);
       evidence.push({ kind: "result", summary: `${mutant.id} (${mutant.class}, ${mutant.operation}): exit ${result.exit}, ${kill ? "killed" : "survived"}` });
-    });
+    };
+    const serverControl = serverControls(ctx, harborSpec(ctx));
+    const specControl = specControls(ctx);
+    const jobs: Array<() => Promise<void>> = [
+      ...mutants.map((mutant) => () => kitMutant(mutant)),
+      ...serverMutants.map((mutant) => async () => settle(mutant, await scoreServerMutant(ctx, harborSpec(ctx), mutant, serverControl))),
+      ...specMutants.map((mutant) => async () => settle(mutant, await scoreSpecMutant(ctx, mutant, specControl))),
+    ];
+    await pool(jobs, 4, (job) => job());
     const judged = [...killed.values()];
     const rate = judged.length ? judged.filter(Boolean).length / judged.length : 0;
-    const classMiss = MUST_KILL.filter((name) => mutants.some((mutant) => mutant.class === name && killed.get(mutant.id) === false));
+    const classMiss = MUST_KILL.filter((name) => [...killed].some(([id, kill]) => classOf.get(id) === name && kill === false));
+    const paymentMiss = Object.entries(labels?.paymentClasses ?? {}).filter(([, ids]) => ids.some((id) => killed.get(id) === false)).map(([name]) => name);
+    if (labels?.paymentClasses) evidence.push({ kind: "result", summary: `payment classes (gate G5-01 asks 100%): ${paymentMiss.length ? `not fully killed: ${paymentMiss.join(", ")}` : "every judged mutant killed"}` });
     const line = `${judged.filter(Boolean).length} of ${judged.length} mutants killed${notRun ? `, ${notRun} not run` : ""}`;
     if (!labels) {
       if (judged.length && rate < 1) return ctx.fail(`check does not kill the built-in wrong-route mutant on a kit it should be judging (${line}); the catalog wire/check-engine/mutants is not committed`, evidence);

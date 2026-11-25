@@ -169,6 +169,18 @@
       ],
       "requiredBy": 1,
       "source": "design-pr1.md:1377"
+    },
+    {
+      "id": "security/SEC-13",
+      "title": "A published package subject that audit runs against a live target gets no real credenti...",
+      "rule": "A published package subject that `audit` runs against a live target gets no real credential (0 times in its environment, its arguments and its client options) and no environment variable outside the allowlist (3 planted foreign variables reach it 0 times), while the target still receives the real credential.",
+      "section": "security",
+      "buyerFirst": false,
+      "owner": 5,
+      "mode": "machine",
+      "tags": [],
+      "requiredBy": "owner",
+      "source": "design-pr5.md 7.2"
     }
   ]
 }
