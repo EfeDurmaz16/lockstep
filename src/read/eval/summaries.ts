@@ -27,6 +27,8 @@ import {
   MAX_DEPTH,
   absent,
   applyFn,
+  contextReads,
+  depthMark,
   evaluate,
   isAbsent,
   isKnownAlt,
@@ -36,6 +38,9 @@ import {
   litStr,
   makeStr,
   navigate,
+  mendedMembers,
+  noteDepthCut,
+  noteDepth,
   objectBuiltBy,
   own,
   provenanceOf,
@@ -404,6 +409,21 @@ function extend(current: Value | undefined, add: Value): Value {
   return { t: "str", v: makeStr(alts, open, weakestProvenance([left.from, right.from]), [...left.chain, ...right.chain]) };
 }
 
+/** A result `closed` keeps, with what its reading depended on. */
+interface KeptResult {
+  result: BodyResult;
+  /** The functions the reading called, one bit each. */
+  reach: Uint32Array;
+  /** How far below its own depth the reading went. */
+  below: number;
+  /** The lowest component above the one being iterated that the reading reached. */
+  until: number;
+  /** The reading used a summary. */
+  touched: boolean;
+  /** The depth cap cut something: the result is kept for the depth it was read at only (its key ends in @depth). */
+  cut: boolean;
+}
+
 class Engine {
   readonly facts: ProgramFacts;
   readonly graph: CallGraph;
@@ -430,12 +450,42 @@ class Engine {
   readonly quiet = new Set<string>();
   /** Name-guess sites whose path is still the caller's parameter: reported by the callers, not here. */
   readonly bareSites = new WeakSet<UnreadSite>();
+  /**
+   * Results that used a summary only through cycles closed inside their own reading (a helper pair that calls
+   * itself, below the component being iterated), by the memo's key. `memo` never keeps a touched result, so
+   * every caller of such a helper read its whole body again. One is reused only where reading again must give
+   * the same: no function it reached is on the stack, and the depth cap is as far away as it needs.
+   */
+  readonly closed = new Map<string, KeptResult>();
+  /** mendedMembers() when `closed` was last looked at. */
+  private mended = mendedMembers();
+  /** How many times `closed` was dropped. */
+  private drops = 0;
+  /** Keys read at least once with a result `memo` did not keep. */
+  readonly unkept = new Set<string>();
+  /** Each function's bit in a reach set. */
+  readonly slotOf = new Map<string, number>();
+  readonly words: number;
+  /** The slots of the functions being read, outermost first (the same functions as `stack`). */
+  readonly frames: number[] = [];
+  private readonly reachSets: Uint32Array[] = [];
+  /** The result so far used a summary whose value depends on where it was read from. */
+  tied = false;
+  /** The outermost stack position a cycle closed on, in the reading so far. */
+  lowest = Number.POSITIVE_INFINITY;
+  /** The lowest component above the one being iterated that the reading so far reached: it holds until that one is iterated. */
+  until = Number.POSITIVE_INFINITY;
+  bodies = 0;
+  reuses = 0;
+  audit: ((kept: BodyResult, again: BodyResult, key: string) => void) | undefined;
 
   constructor(facts: ProgramFacts, graph: CallGraph, sinks: readonly SinkRow[]) {
     this.facts = facts;
     this.graph = graph;
     this.index = programIndex(facts);
     this.resolve = callResolver(facts, sinks);
+    facts.fns.forEach((fn, at) => this.slotOf.set(fn.id, at));
+    this.words = (facts.fns.length >>> 5) + 1;
     this.rows = new Map(sinks.map((row) => [row.id, row]));
     this.generators = new Set(sinks.flatMap((row) => (row.generator ? [row.generator] : [])));
     graph.sccs.forEach((component, at) => {
@@ -686,35 +736,166 @@ class Engine {
 
   /** The callee's sends and return value with these bindings; a closure fills the names the parameters leave. */
   instantiateWith(callee: FnIR, bindings: Map<string, Value>, env: EvalEnv, closure?: ReadonlyMap<string, Value>): BodyResult {
-    if (env.depth + 1 > MAX_DEPTH) return { sends: [], unread: [], pending: [], complete: false, budget: true };
+    const depth = env.depth + 1;
+    if (depth > MAX_DEPTH) {
+      noteDepthCut();
+      return { sends: [], unread: [], pending: [], complete: false, budget: true };
+    }
+    // The cap above is checked before anything kept is looked up, so every call counts toward the depth reached.
+    noteDepth(depth);
     if (closure) for (const [name, value] of closure) if (!bindings.has(name)) bindings.set(name, value);
-    const inComponent = this.componentOf.get(callee.id) === this.current;
+    const component = this.componentOf.get(callee.id);
+    const inComponent = component === this.current;
+    const slot = this.slotOf.get(callee.id);
     if (inComponent || this.stack.has(callee.id)) {
       // Inside the component being iterated (or a cycle): the member's current summary, arguments substituted.
       this.touched = true;
       const summary = this.summaries.get(callee.id);
+      // A cycle outside the component being iterated reads a summary that is settled (a component below) or
+      // not there yet (one above, until it is iterated: `until`), and the result then depends on nothing above
+      // the frame the cycle closes on. A summary of the component being iterated is tied to this reading.
+      const position = slot === undefined ? -1 : this.frames.indexOf(slot);
+      if (inComponent || position < 0 || component === undefined || (component > this.current) !== (summary === undefined)) this.tied = true;
+      else {
+        if (position < this.lowest) this.lowest = position;
+        if (component > this.current && component < this.until) this.until = component;
+      }
       if (!summary) return { sends: [], unread: [], pending: [], complete: false, budget: false };
       const bind = (ref: ParamRef): Value | undefined => bindings.get(ref.name);
       const sends = summary.sends.flatMap((send) => substituteSend(send, bind));
       return { sends, ...(summary.returns ? { returns: substitute(summary.returns, bind) } : {}), unread: [], pending: inComponent ? [...(summary.pending ?? [])] : [], complete: summary.complete, budget: !summary.complete && summary.unread.some((site) => site.reason === "budget") };
     }
+    const height = this.frames.length;
+    const reach = this.reachAt(height);
+    // A function of a component above the one being iterated is read through its summary once that component
+    // is iterated, and may be quiet after it: what is read here holds until then.
+    if (slot === undefined || component === undefined) this.tied = true;
+    else {
+      reach[slot >>> 5]! |= 1 << (slot & 31);
+      if (component > this.current && component < this.until) this.until = component;
+    }
     const key = `${callee.id}|${[...bindings].map(([name, value]) => `${name}=${valueKey(value)}`).join(",")}`;
-    const cached = key.length <= 4000 ? this.memo.get(key) : undefined;
+    const short = key.length <= 4000;
+    const cached = short ? this.memo.get(key) : undefined;
     if (cached) return cached;
-    this.stack.add(callee.id);
-    const outer = this.touched;
+    const kept = short ? this.keptFor(key, depth) : undefined;
+    if (kept) {
+      this.reuses += 1;
+      if (!this.audit) {
+        // What reading the body again would leave behind: touched or not, the functions it reached, its depth.
+        if (kept.touched) {
+          this.touched = true;
+          if (height < this.lowest) this.lowest = height;
+        }
+        if (kept.until < this.until) this.until = kept.until;
+        for (let word = 0; word < reach.length; word += 1) reach[word]! |= kept.reach[word]!;
+        if (kept.cut) noteDepthCut();
+        noteDepth(depth + kept.below);
+        return kept.result;
+      }
+    }
+    const outerTouched = this.touched;
+    const outerTied = this.tied;
+    const outerLowest = this.lowest;
+    const outerUntil = this.until;
+    const outerDeepest = depthMark(depth);
+    const counts = contextReads();
+    const cycles = counts.cycles;
+    const cuts = counts.cuts;
+    const drops = this.drops;
+    const mended = mendedMembers();
     this.touched = false;
+    this.tied = false;
+    this.lowest = Number.POSITIVE_INFINITY;
+    this.until = Number.POSITIVE_INFINITY;
+    const inner = this.reachAt(height + 1);
+    inner.fill(0);
+    this.stack.add(callee.id);
+    this.frames.push(slot ?? -1);
     let result: BodyResult;
     let touched: boolean;
+    let tied: boolean;
+    let lowest: number;
+    let until: number;
+    let deepest: number;
     try {
-      result = this.body(callee, bindings, env.depth + 1, false);
+      this.bodies += 1;
+      result = this.body(callee, bindings, depth, false);
     } finally {
       this.stack.delete(callee.id);
+      this.frames.pop();
       touched = this.touched;
-      this.touched = outer || touched;
+      tied = this.tied || counts.cycles !== cycles;
+      lowest = this.lowest;
+      until = this.until;
+      deepest = depthMark(outerDeepest);
+      noteDepth(deepest);
+      this.touched = outerTouched || touched;
+      this.tied = outerTied || tied;
+      this.lowest = Math.min(outerLowest, lowest);
+      this.until = Math.min(outerUntil, until);
+      for (let word = 0; word < reach.length; word += 1) reach[word]! |= inner[word]!;
     }
-    if (!result.budget && !touched && key.length <= 4000) this.memo.set(key, result);
+    if (kept && this.audit) this.audit(kept.result, result, key);
+    if (short) {
+      if (!result.budget && !touched) {
+        // A key read before with a result the memo did not keep is now in the memo: whatever was built on the
+        // earlier readings may no longer be what reading again gives.
+        if (this.unkept.has(key)) this.dropKept();
+        this.memo.set(key, result);
+      } else {
+        this.unkept.add(key);
+        // Every cycle closed at or below this frame, on settled summaries, and nothing read was a member still
+        // being computed: the result is this key's alone, at this depth when the depth cap cut anything.
+        // Not when something kept was dropped while this body was read: part of it was read before the drop.
+        if (!tied && lowest >= height && !kept && this.drops === drops && mendedMembers() === mended) {
+          const cut = counts.cuts !== cuts;
+          this.closed.set(cut ? `${key}@${depth}` : key, { result, reach: inner.slice(), below: deepest - depth, until, touched, cut });
+        }
+      }
+    }
     return result;
+  }
+
+  /**
+   * The kept result that reading this key's body again, here and now, would give: none of the functions it
+   * reached is on the stack, no component it reached has been iterated since, and the depth cap is where it
+   * was (the same depth for a result the cap cut, far enough for one it did not).
+   */
+  private keptFor(key: string, depth: number): KeptResult | undefined {
+    if (this.closed.size === 0) return undefined;
+    const mended = mendedMembers();
+    if (mended !== this.mended) {
+      this.mended = mended;
+      this.dropKept();
+      return undefined;
+    }
+    const whole = this.closed.get(key);
+    if (whole && this.current < whole.until && depth + whole.below <= MAX_DEPTH && !this.onStack(whole.reach)) return whole;
+    const cut = this.closed.get(`${key}@${depth}`);
+    return cut && this.current < cut.until && !this.onStack(cut.reach) ? cut : undefined;
+  }
+
+  /** What was kept may no longer be what reading again gives: none of it is used, and no body being read now is kept. */
+  private dropKept(): void {
+    this.closed.clear();
+    this.drops += 1;
+  }
+
+  /** The functions-reached bitset of the frame at this height of the stack; one per height, reused. */
+  private reachAt(height: number): Uint32Array {
+    let set = this.reachSets[height];
+    if (!set) {
+      set = new Uint32Array(this.words);
+      this.reachSets[height] = set;
+    }
+    return set;
+  }
+
+  /** True when a function on the stack is one a kept result reached: reading again would stop at it. */
+  private onStack(reach: Uint32Array): boolean {
+    for (const slot of this.frames) if (slot >= 0 && (reach[slot >>> 5]! & (1 << (slot & 31))) !== 0) return true;
+    return false;
   }
 
   /** Read a value a sink row names: an argument, an option inside one, the callee's own name, a constant. */
@@ -1302,7 +1483,55 @@ function substituteSend(send: SummarySend, bind: (ref: ParamRef) => Value | unde
 
 /** Summaries of every function, bottom-up over the call graph's components. */
 export function summarize(facts: ProgramFacts, graph: CallGraph, sinks: readonly SinkRow[]): Map<string, Summary> {
-  return new Engine(facts, graph, sinks).run();
+  const engine = new Engine(facts, graph, sinks);
+  const audit = reuseAudit;
+  if (audit?.again) {
+    engine.audit = (kept, again, key) => {
+      if (resultText(kept) !== resultText(again)) audit.differences.push(key);
+    };
+  }
+  const summaries = engine.run();
+  if (audit) {
+    audit.bodies += engine.bodies;
+    audit.reuses += engine.reuses;
+  }
+  return summaries;
+}
+
+/**
+ * A count of the work summarize does, for the tests that prove a kept result is what reading the body again
+ * gives. With `again`, every result that would be reused is read again instead (what the evaluator did before
+ * it kept any), and a key whose two readings differ is listed in `differences`.
+ */
+export interface ReuseAudit {
+  again: boolean;
+  /** Bodies read for a call (not the one reading per function and round of the fixpoint). */
+  bodies: number;
+  /** Calls answered, or with `again` answerable, by a kept result. */
+  reuses: number;
+  differences: string[];
+}
+
+let reuseAudit: ReuseAudit | undefined;
+
+/** Test seam: counts into `audit` until called with undefined. Nothing in the product calls it. */
+export function auditReuse(audit: ReuseAudit | undefined): void {
+  reuseAudit = audit;
+}
+
+/**
+ * Everything a body result says, as text. Left out, as in the memo's keys: chains (never read), and the order
+ * the keys of an object value or a closure were written in (two calls that pass the same keys in another order
+ * share one memo key, and every reader of the keys sorts them).
+ */
+function resultText(result: BodyResult): string {
+  const byName = (a: [string, unknown], b: [string, unknown]): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return JSON.stringify(result, (key, value: unknown) => {
+    if (key === "chain") return undefined;
+    if (value instanceof Map) return [...(value as Map<string, unknown>)].sort(byName);
+    if ((key === "entries" || key === "fields" || key === "stored") && typeof value === "object" && value !== null && !Array.isArray(value)) return Object.fromEntries(Object.entries(value).sort(byName));
+    return value;
+  });
 }
 
 /** One cleaned template of a path alternative, with the parameters that fill its holes in order. */
