@@ -16,8 +16,8 @@
 // - A method's annotations, and its parameters' annotations, are in FnIR.annotations (parameter
 //   annotations carry the parameter name as an argument named "param"). An annotation's array value
 //   (@Headers({"a: b"})) is an arr.
-// - A constructor is named "<init>". `this(...)` and `super(...)` in a constructor lower their
-//   arguments only (the calls they hold are recorded); they are not calls of their own.
+// - A constructor is named "<init>". `super(...)` in a constructor is the call super.<init>(args).
+//   `this(...)` lowers its arguments only (the calls they hold are recorded); it is not a call of its own.
 // - ImportIR: `import a.b.C;` binds C from "a.b" (imported "C"); `import a.b.*;` binds "*" from
 //   "a.b"; `import static a.b.C.m;` binds m from "a.b.C". The package declaration names nothing.
 // - The verb constants of an HTTP method enum (HttpMethod.GET, Method.POST) are the literal verbs, as
@@ -321,9 +321,23 @@ const returnStatement: StmtRule = (node, cx) => {
   if (value) cx.ret(cx.expr(value));
 };
 
-/** `this(...)` and `super(...)`: their arguments, so the calls inside them are recorded. */
+/**
+ * `super(...)` is a call of the base constructor, `super.<init>(args)`, so the fields the base stores from
+ * its arguments are this constructor's too. `this(...)` lowers its arguments only (the calls inside them
+ * are recorded); delegating to an overload of the same class is not followed.
+ */
 const explicitConstructorInvocation: StmtRule = (node, cx) => {
-  for (const arg of named(node.childForFieldName("arguments"))) cx.expr(arg);
+  if (node.childForFieldName("constructor")?.type === "super") cx.expr(node);
+  else for (const arg of named(node.childForFieldName("arguments"))) cx.expr(arg);
+};
+
+/** super(args) in a constructor: the base class's "<init>" run with the arguments. */
+const superConstructorCall: ExprRule = {
+  kids: (node) => named(node.childForFieldName("arguments")),
+  build(node, kids, cx) {
+    const at = cx.at(node);
+    return { k: "call", callee: { k: "field", obj: { k: "var", name: "super", at }, name: "<init>", at }, args: argsOf(kids), at };
+  },
 };
 
 const nothing: StmtRule = () => {};
@@ -827,6 +841,7 @@ export const JAVA_MAP: NodeMap = {
     ternary_expression: ternary,
     method_invocation: methodInvocation,
     object_creation_expression: objectCreation,
+    explicit_constructor_invocation: superConstructorCall,
     field_access: fieldAccess,
     array_initializer: arrayItems,
     element_value_array_initializer: arrayItems,

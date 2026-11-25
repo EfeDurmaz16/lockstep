@@ -109,6 +109,8 @@ export interface FnSpec {
   /** FnIR.returnType: the return annotation as written. */
   returnType?: string;
   body: Node | null | undefined;
+  /** Nodes walked as statements in the function's scope ahead of its body (a C# constructor initializer `: base(x)`). */
+  before?: ReadonlyArray<Node | null | undefined>;
   /** The body is one expression (a Python lambda): it is lowered as the return value. */
   bodyIsExpression?: boolean;
 }
@@ -638,6 +640,7 @@ class Walker implements LowerCx {
       scope.cls = scopeClass;
       builder.cls = scopeClass;
     }
+    for (const node of spec.before ?? []) if (node) this.pending.push({ node, scope });
     if (spec.body) {
       if (!spec.bodyIsExpression) {
         const previous = this.scope;

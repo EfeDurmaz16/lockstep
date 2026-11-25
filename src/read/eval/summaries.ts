@@ -18,6 +18,7 @@ import type { Arg, CallGuard, ClassIR, Expr, FnIR, ProgramFacts } from "../facts
 import { requestId, weakestProvenance, type ParamRef, type Provenance, type RequestFact, type Segment, type SourceRef, type UnreadReason, type UnreadSite, type ViaStep } from "../model.js";
 import type { SinkRow, ValueSource } from "../sinks/types.js";
 import { clip, SNIPPET_MAX } from "../text.js";
+import { languageInfo } from "../../lang.js";
 import { isBareVerb, isDataReceiver, isServerReceiver } from "../../routes/normalize.js";
 import { CTOR_NAMES, callResolver, locallyBound, looksLikeTransport, type CallBinding, type CallGraph, type CallResolver } from "./callgraph.js";
 import { dottedText, exprText, isSelfExpr, isSuperExpr, lastName, programIndex, typeName, type ProgramIndex } from "./program.js";
@@ -137,6 +138,16 @@ function armKey(assign: FnIR["assigns"][number]): string {
 }
 
 /** The names a method body uses for its own instance: this, self, $this, and a Go receiver's name. */
+/**
+ * The name a body uses for its own instance when the frontend set no FnIR.selfName. Every tree-sitter
+ * frontend lowers the instance to `self` (Java and C# `this`, PHP `$this`, Ruby `self`, a Go receiver),
+ * so a base constructor's stored fields must land on `self.<key>` there; the TypeScript compiler
+ * frontend keeps `this`.
+ */
+function instanceVar(language: ProgramFacts["language"]): string {
+  return languageInfo(language).frontend === "tree-sitter" ? "self" : "this";
+}
+
 function selfNamesOf(fn: FnIR): string[] {
   return fn.selfName !== undefined ? ["this", "self", "$this", fn.selfName] : ["this", "self", "$this"];
 }
@@ -864,7 +875,7 @@ class Engine {
     const events = eventsOf(fn);
     const env = (): EvalEnv => this.env(fn, state, depth);
     const ctor = fn.owner !== undefined && CTOR_NAMES.has(fn.name);
-    const selfVar = fn.selfName ?? (this.facts.language === "python" ? "self" : this.facts.language === "php" ? "$this" : "this");
+    const selfVar = fn.selfName ?? instanceVar(this.facts.language);
 
     for (const event of events) {
       if (event.assign) {
@@ -946,7 +957,9 @@ class Engine {
       const target = this.targetOf(expr, here);
       const runs: Array<{ target: Target; result: BodyResult }> = [];
       if (target) {
-        if (!this.isQuiet(target.fn) || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
+        // A quiet base constructor still runs from a constructor (super(path)): its stored fields are this one's.
+        const baseCtor = ctor && CTOR_NAMES.has(target.fn.name);
+        if (!this.isQuiet(target.fn) || baseCtor || this.handsFunction(expr, here)) runs.push({ target, result: this.instantiateTarget(target, expr, here) });
         // A function the callee keeps and runs later (stripe-go GetIter(params, func(...) { c.B.CallRaw(...) })
         // stores the query in an Iter that its next() calls): when the callee's own sends never went through the
         // lambda, the lambda's sends are this function's, with the closure it was written in.

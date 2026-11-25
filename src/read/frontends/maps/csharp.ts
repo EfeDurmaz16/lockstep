@@ -287,7 +287,23 @@ const methodDeclaration: StmtRule = (node, cx) => {
     annotations: attributesOf(node, cx),
     body: arrow ? named(body)[0] : body,
     ...(arrow ? { bodyIsExpression: true } : {}),
+    before: named(node).filter((kid) => kid.type === "constructor_initializer"),
   });
+};
+
+/** `: base(args)` on a constructor is a call of the base constructor; `: this(args)` lowers its arguments only. */
+const constructorInitializer: StmtRule = (node, cx) => {
+  if (/^:\s*base\b/.test(cx.text(node, 16))) cx.expr(node);
+  else for (const arg of argNodes(named(node).find((kid) => kid.type === "argument_list") ?? null)) cx.expr(arg.node);
+};
+
+/** base(args) in a constructor initializer: the base class's "<init>" run with the arguments. */
+const baseConstructorCall: ExprRule = {
+  kids: (node) => argNodes(named(node).find((kid) => kid.type === "argument_list") ?? null).map((arg) => arg.node),
+  build: (node, kids, cx) => {
+    const at = cx.at(node);
+    return { k: "call", callee: { k: "field", obj: { k: "var", name: "super", at }, name: "<init>", at }, args: argsOf(argNodes(named(node).find((kid) => kid.type === "argument_list") ?? null), kids), at };
+  },
 };
 
 /** A local function: a function of its own, private to the method that holds it. */
@@ -993,6 +1009,7 @@ export const CSHARP_MAP: NodeMap = {
     indexer_declaration: nothing,
     method_declaration: methodDeclaration,
     constructor_declaration: methodDeclaration,
+    constructor_initializer: constructorInitializer,
     operator_declaration: nothing,
     conversion_operator_declaration: nothing,
     destructor_declaration: nothing,
@@ -1045,6 +1062,7 @@ export const CSHARP_MAP: NodeMap = {
     cast_expression: castRule,
     as_expression: asRule,
     invocation_expression: invocation,
+    constructor_initializer: baseConstructorCall,
     object_creation_expression: objectCreation,
     implicit_object_creation_expression: implicitObjectCreation,
     anonymous_object_creation_expression: anonymousObject,

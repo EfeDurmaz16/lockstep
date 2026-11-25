@@ -1529,6 +1529,13 @@ function withCtorDefault(cls: ClassIR, value: Expr, read: Value, env: EvalEnv): 
   return joinValues([read, fallback]);
 }
 
+/** True when the class's constructor calls its base's with arguments (Java super("/v1"), C# : base(p), Ruby super(p), PHP parent::__construct(p)). */
+function passesToBase(cls: ClassIR, env: EvalEnv): boolean {
+  const index = programIndex(env.facts);
+  const ctor = [...CTOR_NAMES].map((name) => index.methodOf(cls, name)).find((fn) => fn !== undefined);
+  return ctor !== undefined && ctor.calls.some(({ expr }) => expr.k === "call" && expr.args.length > 0 && expr.callee.k === "field" && isSuperExpr(expr.callee.obj) && CTOR_NAMES.has(expr.callee.name));
+}
+
 /** A static entity a name or a dotted name refers to, without evaluating any value. */
 type StaticRef = { enumIR: EnumIR } | { cls: ClassIR } | undefined;
 
@@ -1613,6 +1620,11 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
       return weaken(value, "constant", { at: expr.at, symbol: `${expr.obj.name}.${expr.name}`, rule: "constant" });
     }
     if (member?.fn) return { t: "fn", fn: member.fn.id };
+  }
+  // self.prefix after `self.prefix = p` (or after super(p) stored it) in the body being run: the value it holds now.
+  if ((expr.obj.k === "var" || expr.obj.k === "param") && isSelfExpr(expr.obj, env.fn)) {
+    const held = env.bindings.get(`${expr.obj.name}.${expr.name}`);
+    if (held !== undefined) return held;
   }
   const obj = isSuperExpr(expr.obj) ? superOf(env) : evaluate(expr.obj, env);
   switch (obj.t) {
@@ -1780,7 +1792,9 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
     const url = urlValue(expr, env);
     if (url) return url;
     // A package class whose constructor stores its arguments (self.path = path): the instance with them.
-    const ctorCls = expr.args.length > 0 && env.construct ? programIndex(env.facts).classByName(expr.type, env.fn.file) : undefined;
+    // `new Widgets()` with no arguments runs its constructor only when that hands arguments to the base's (super("/v1/widgets")).
+    const named = env.construct ? programIndex(env.facts).classByName(expr.type, env.fn.file) : undefined;
+    const ctorCls = named && (expr.args.length > 0 || passesToBase(named, env)) ? named : undefined;
     const fields = ctorCls ? env.construct!(expr, ctorCls, env) : undefined;
     if (ctorCls && fields) return { t: "instance", cls: ctorCls.id, fields };
     // A record literal with named fields (Go &Request{Method: "GET", Path: p}): the fields are the value.
