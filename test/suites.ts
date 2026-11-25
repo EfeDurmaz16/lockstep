@@ -65,6 +65,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/security-canaries.test.ts", // the six canaries drive the built CLI (check, audit, trust) as child processes
   "test/semantic-conformance.test.ts", // 6.1
   "test/sse-stream.test.ts", // 9.3
+  "test/subjects-kit.test.ts", // 2.5 warm; builds the Go host and a uv environment when cold
   "test/transport-behavior.test.ts", // 7.4
   "test/ts-typecheck.test.ts", // 42.2
   "test/typeless-enum.test.ts", // 5.1

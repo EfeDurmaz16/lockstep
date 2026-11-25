@@ -1,0 +1,347 @@
+/**
+ * Generated and committed kits as subjects: one long-lived wirekit worker per surface, loaded from
+ * surface-manifest.v2.json. Nothing here names a kit file: where the client lives, which class it
+ * exports and how each operation is called all come from the manifest (readSurfaceManifest,
+ * loadSpecFor, bindingsFor), so a kit may lay its files out any way its manifest says.
+ *
+ * Python sync and async are two subjects on one host process (the protocol's `variant`). The Go
+ * host is built once per module content and kept in `deps.goCacheDir`.
+ *
+ * A subject that cannot be started (no toolchain, a kit that does not build or import) is still a
+ * Subject: every operation is not-provable with the reason, and `loadFailure()` holds what the
+ * engine needs for the load finding. Starting subjects never throws for one subject's sake.
+ */
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { parseOmissionThreshold, withinOmissionThreshold } from "../check-coverage.js";
+import { toLegacyIr } from "../graph/legacy.js";
+import { generateKit, writeKit } from "../kit/generate.js";
+import { PROJECT_FILE, inputsOf } from "../kit/inputs.js";
+import { loadProjectFile } from "../project.js";
+import type { RuntimeContext } from "../runtime/context.js";
+import { bindingsFor, loadSpecFor, readSurfaceManifest, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
+import type { CallMode, OpBinding, Outcome } from "../wirekit/protocol.js";
+import { WirekitError } from "../wirekit/protocol.js";
+import type { RecordingServer } from "../wirekit/server.js";
+import { startWorker, type LoadSpec, type WorkerClient, type WorkerTarget } from "../wirekit/worker.js";
+import type { Contract } from "../contract/types.js";
+import type {
+  KitLoadFailure,
+  KitSubject,
+  KitSubjectId,
+  NotProvable,
+  SubjectCall,
+  SubjectCapabilities,
+  SubjectDeps,
+  SubjectId,
+  SubjectResult,
+  SubjectSpec,
+  TempKit,
+  TempKitOptions,
+  Unbound,
+} from "./types.js";
+
+/** What a subject is configured with when the engine hands it no placeholder. Never a real secret. */
+export const FAKE_CREDENTIAL = "lockstep-check";
+
+const SURFACE: Record<KitSubjectId, SurfaceName> = { ts: "ts", python: "python", "python-async": "python", go: "go", cli: "cli", mcp: "mcp" };
+/** Sync and async Python are one package, so they share the finding subject; SubjectSpec.id tells them apart. */
+const FINDING_SUBJECT: Record<KitSubjectId, string> = { ts: "sdk:typescript", python: "sdk:python", "python-async": "sdk:python", go: "sdk:go", cli: "kit:cli", mcp: "kit:mcp-server" };
+const BLAME: Record<KitSubjectId, SubjectSpec["blame"]> = { ts: "sdk", python: "sdk", "python-async": "sdk", go: "sdk", cli: "cli", mcp: "mcp" };
+/** The program a surface cannot run without. The Node hosts run on the Node that runs Lockstep. */
+const TOOLCHAIN: Partial<Record<SurfaceName, string>> = { python: "uv", go: "go" };
+/** The client option a kit takes its credential in, for a manifest that names no credential env. */
+const CREDENTIAL_OPTION: Record<SurfaceName, string> = { ts: "apiKey", python: "api_key", go: "apiKey", cli: "apiKey", mcp: "apiKey" };
+const DETAIL_LIMIT = 4_000;
+
+type HostFailure = { reason: Extract<NotProvable, "toolchain-missing" | "load-failed" | "no-binding">; detail: string };
+
+/** One host process and what it has loaded. Python sync and async hold the same Host. */
+interface Host {
+  surface: SurfaceName;
+  worker?: WorkerClient;
+  failure?: HostFailure;
+  /** Operation keys whose binding did not resolve on the loaded client. */
+  missing: Set<string>;
+  modes: readonly CallMode[];
+  /** What the worker reads as the recording server's URL: the session of the subject that loaded last. */
+  address: { url: string };
+  /** The load the host holds now, as text, so a call from the other Python subject reloads only when it differs. */
+  loaded: string;
+  queue: Promise<unknown>;
+  users: number;
+}
+
+/**
+ * The RecordingServer a worker is started on. The worker opens and closes its own windows on the
+ * server it is given, but here the ProxySession owns the windows (begin and end), so this one
+ * only tells the worker where to point the client. The wire comes from session.end().
+ */
+function addressOnly(address: { url: string }): RecordingServer {
+  return {
+    get url() {
+      return address.url;
+    },
+    get port() {
+      return Number(new URL(address.url).port);
+    },
+    load() {},
+    openWindow() {},
+    closeWindow: async () => [],
+    exchanges: () => [],
+    unmatched: () => [],
+    reset() {},
+    close: async () => {},
+  };
+}
+
+/** Not public: shared with docs.ts. A detail string cut to a length a finding can carry. */
+export function clip(text: string, limit: number = DETAIL_LIMIT): string {
+  const trimmed = text.trim();
+  return trimmed.length > limit ? `${trimmed.slice(0, limit)} ...` : trimmed;
+}
+
+/** Not public: shared with docs.ts. The message of whatever was thrown, clipped. */
+export function words(error: unknown, limit: number = DETAIL_LIMIT): string {
+  return clip(error instanceof Error ? error.message : String(error), limit);
+}
+
+/** Where the kit is and how its client is built, with the credential and base URL the subject gets. */
+function loadSpecOf(manifest: SurfaceManifestV2, surface: SurfaceName, kitDir: string, deps: SubjectDeps): LoadSpec {
+  const target: WorkerTarget = surface;
+  const token = deps.credential ?? FAKE_CREDENTIAL;
+  const credentialEnv = manifest.env[surface]?.credential;
+  return {
+    ...loadSpecFor(manifest, target, kitDir),
+    // The kit's own env name when the manifest has one: every surface reads it, and no option name is guessed.
+    ...(credentialEnv ? { credentials: {}, env: { [credentialEnv]: token } } : { credentials: { [CREDENTIAL_OPTION[surface]]: token } }),
+    bindings: bindingsFor(manifest, target),
+  };
+}
+
+async function startHost(surface: SurfaceName, id: KitSubjectId, manifest: SurfaceManifestV2, kitDir: string, deps: SubjectDeps): Promise<Host> {
+  const host: Host = { surface, missing: new Set(), modes: [], address: { url: deps.session.baseUrl }, loaded: "", queue: Promise.resolve(), users: 0 };
+  const fail = (reason: HostFailure["reason"], detail: string): Host => ({ ...host, failure: { reason, detail } });
+  if (!manifest.packages[surface]) return fail("no-binding", `the kit's surface manifest names no ${surface} package`);
+  const tool = TOOLCHAIN[surface];
+  if (tool && !deps.runtime.spawn.which(tool)) return fail("toolchain-missing", `${tool} is not on the PATH Lockstep gives child processes`);
+  let spec: LoadSpec;
+  try {
+    spec = loadSpecOf(manifest, surface, kitDir, deps);
+  } catch (error) {
+    return fail("load-failed", words(error));
+  }
+  const scratch = join(deps.scratch, `host-${id}`);
+  try {
+    mkdirSync(scratch, { recursive: true });
+    host.worker = await startWorker(addressOnly(host.address), spec, { scratch, cacheDir: deps.goCacheDir });
+    // startWorker keeps the first load's answer to itself; a second load of the same spec returns it.
+    const loaded = await host.worker.load(spec);
+    host.missing = new Set(loaded.missing);
+    host.modes = host.worker.ready.modes;
+    host.loaded = loadKey(host.address.url, spec);
+    return host;
+  } catch (error) {
+    await host.worker?.close().catch(() => undefined);
+    host.worker = undefined;
+    const missingTool = error instanceof WirekitError && error.code === "toolchain-missing";
+    return fail(missingTool ? "toolchain-missing" : "load-failed", words(error));
+  }
+}
+
+function loadKey(url: string, spec: LoadSpec): string {
+  return JSON.stringify([url, spec.credentials ?? {}, spec.env ?? {}]);
+}
+
+function serialized<T>(host: Host, work: () => Promise<T>): Promise<T> {
+  const run = host.queue.then(work, work);
+  host.queue = run.catch(() => undefined);
+  return run;
+}
+
+function capabilitiesOf(surface: SurfaceName, modes: readonly CallMode[]): SubjectCapabilities {
+  return {
+    pager: "walks",
+    // The MCP server answers in tool results (code mode: whatever the script returns), so its mapping is not known up front.
+    responseMap: surface === "mcp" ? "unknown" : "identity",
+    bodyComplete: true,
+    modes,
+  };
+}
+
+/** `idempotency.mint` of the kit's own lockstep.yaml: the setting its client model was planned with. Default "never". */
+function mintOf(kitDir: string): SubjectSpec["idempotency"] {
+  const file = join(kitDir, PROJECT_FILE);
+  if (!existsSync(file)) return "never";
+  try {
+    return loadProjectFile(file).idempotency?.mint ?? "never";
+  } catch {
+    return "never";
+  }
+}
+
+interface KitFacts {
+  kitDir: string;
+  source: "generated" | "committed";
+  manifest?: SurfaceManifestV2;
+  idempotency: SubjectSpec["idempotency"];
+}
+
+function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: SubjectDeps): KitSubject {
+  const surface = SURFACE[id];
+  const rows = new Map<string, SurfaceOperationV2>((facts.manifest?.operations ?? []).map((row) => [row.key, row]));
+  const bindings: Record<string, OpBinding> = facts.manifest ? bindingsFor(facts.manifest, surface) : {};
+  const spec: SubjectSpec = {
+    id,
+    target: id,
+    source: facts.source,
+    root: facts.kitDir,
+    findingSubject: FINDING_SUBJECT[id],
+    blame: BLAME[id],
+    capabilities: capabilitiesOf(surface, host.modes),
+    idempotency: facts.idempotency,
+  };
+  const whyNot = (key: string): Unbound | undefined => {
+    if (host.failure) return host.failure;
+    if (!bindings[key]) return { reason: "no-binding", detail: `the surface manifest has no ${surface} binding for ${key}` };
+    if (host.missing.has(key)) return { reason: "no-binding", detail: `the surface manifest names a ${surface} binding for ${key}, but the loaded client has nothing there` };
+    return undefined;
+  };
+  const universe = (): string[] => [...new Set<string>([...deps.contract.keys(), ...rows.keys()])];
+  const notProvable = (reason: NotProvable, detail: string): SubjectResult => ({ kind: "not-provable", reason, detail });
+  let closed = false;
+  let load: LoadSpec | undefined;
+
+  return {
+    spec,
+    bound() {
+      return new Set(Object.keys(bindings).filter((key) => !whyNot(key)));
+    },
+    unbound() {
+      const out = new Map<string, Unbound>();
+      for (const key of universe()) {
+        const why = whyNot(key);
+        if (why) out.set(key, why);
+      }
+      return out;
+    },
+    loadFailure(): KitLoadFailure | undefined {
+      const failure = host.failure;
+      return failure && failure.reason !== "no-binding" ? { subject: id, reason: failure.reason, detail: failure.detail } : undefined;
+    },
+    invoke(call: SubjectCall): Promise<SubjectResult> {
+      const why = whyNot(call.operationKey);
+      if (why) return Promise.resolve(notProvable(why.reason, why.detail));
+      const worker = host.worker;
+      if (!worker || closed) return Promise.resolve(notProvable("load-failed", `the ${id} subject is closed`));
+      if (!host.modes.includes(call.mode)) return Promise.resolve(notProvable("unsupported-mode", `the ${surface} host has no ${call.mode} mode`));
+      const row = rows.get(call.operationKey);
+      if (call.mode === "iterate" && !row?.pageable) return Promise.resolve(notProvable("unsupported-mode", `${call.operationKey} has no pager on this kit`));
+      if (call.mode === "stream" && !row?.streaming) return Promise.resolve(notProvable("unsupported-mode", `${call.operationKey} is not a stream on this kit`));
+      return serialized(host, async () => {
+        // The other Python subject may have pointed the shared host at its own session since.
+        const mine = (load ??= loadSpecOf(facts.manifest!, surface, facts.kitDir, deps));
+        const key = loadKey(deps.session.baseUrl, mine);
+        if (host.loaded !== key) {
+          host.address.url = deps.session.baseUrl;
+          try {
+            host.missing = new Set((await worker.load(mine)).missing);
+            host.loaded = key;
+          } catch (error) {
+            host.loaded = "";
+            return notProvable("load-failed", words(error));
+          }
+        }
+        deps.session.begin(call.callId, call.script);
+        const started = Date.now();
+        let outcome: Outcome | undefined;
+        let refused: SubjectResult | undefined;
+        let ms = 0;
+        try {
+          const result = await worker.call(call.operationKey, call.input, call.mode, {
+            ...(call.limit !== undefined ? { limit: call.limit } : {}),
+            ...(call.options !== undefined ? { options: call.options } : {}),
+            ...(surface === "python" ? { variant: id === "python-async" ? ("async" as const) : ("sync" as const) } : {}),
+          });
+          outcome = result.outcome;
+          ms = result.ms;
+        } catch (error) {
+          ms = Date.now() - started;
+          if (error instanceof WirekitError && error.code === "unknown-op") refused = notProvable("no-binding", words(error));
+          else if (error instanceof WirekitError && error.code === "unsupported-mode") refused = notProvable("unsupported-mode", words(error));
+          // The host died or broke the protocol in the middle of the call. What it sent before that is still evidence.
+          else outcome = { kind: "error", error: { className: error instanceof WirekitError ? `Host:${error.code}` : "HostError", isSdkError: false, message: words(error) } };
+        }
+        const records = await deps.session.end();
+        if (refused) return refused;
+        return { kind: "ran", outcome: outcome!, records, ms };
+      });
+    },
+    async close() {
+      if (closed) return;
+      closed = true;
+      host.users -= 1;
+      if (host.users > 0) return;
+      await serialized(host, async () => {
+        await host.worker?.close().catch(() => undefined);
+        host.worker = undefined;
+      });
+    },
+  };
+}
+
+/**
+ * Reads surface-manifest.v2.json, builds a LoadSpec per target with loadSpecFor and bindingsFor, starts one worker each.
+ * A missing toolchain or a failed build gives a Subject whose every operation is not-provable, plus the data for a load finding.
+ */
+export async function kitSubjects(kitDir: string, source: "generated" | "committed", which: readonly KitSubjectId[], deps: (id: SubjectId) => SubjectDeps): Promise<KitSubject[]> {
+  const ids = [...new Set(which)];
+  const facts: KitFacts = { kitDir, source, idempotency: mintOf(kitDir) };
+  let unreadable: string | undefined;
+  try {
+    facts.manifest = readSurfaceManifest(kitDir).manifest;
+  } catch (error) {
+    unreadable = words(error);
+  }
+  const depsOf = new Map(ids.map((id) => [id, deps(id)]));
+  // One host per surface: the first Python subject named starts it, the second joins it.
+  const starting = new Map<SurfaceName, Promise<Host>>();
+  for (const id of ids) {
+    const surface = SURFACE[id];
+    if (starting.has(surface)) continue;
+    const mine = depsOf.get(id)!;
+    starting.set(
+      surface,
+      facts.manifest
+        ? startHost(surface, id, facts.manifest, kitDir, mine)
+        : Promise.resolve<Host>({ surface, failure: { reason: "load-failed", detail: `the kit has no readable surface manifest: ${unreadable}` }, missing: new Set(), modes: [], address: { url: mine.session.baseUrl }, loaded: "", queue: Promise.resolve(), users: 0 }),
+    );
+  }
+  const subjects: KitSubject[] = [];
+  for (const id of ids) {
+    const host = await starting.get(SURFACE[id])!;
+    host.users += 1;
+    subjects.push(kitSubject(id, host, facts, depsOf.get(id)!));
+  }
+  return subjects;
+}
+
+/**
+ * Generates into runtime.workspace.scratch("check-kit"), which dispose() removes. Refuses before generating when
+ * the operations the compiler omits exceed maxOmitted: nothing is planned, rendered or written then.
+ * Reads contract.doc and contract.graph only; the project file in `cwd`, when there is one, sets what
+ * `lockstep generate` would take from it (MCP mode, names, idempotency).
+ */
+export async function generateTempKit(contract: Contract, cwd: string, options: TempKitOptions, runtime: RuntimeContext): Promise<TempKit> {
+  const threshold = parseOmissionThreshold(options.maxOmitted);
+  const omitted = contract.graph.diagnostics.filter((row) => row.severity === "operation").length;
+  const declared = contract.graph.operations.size + omitted;
+  if (!withinOmissionThreshold(threshold, omitted, declared)) {
+    return { refused: `${omitted} of ${declared} declared operations are omitted, above --max-omitted ${threshold.text}; no kit was generated` };
+  }
+  const inputs = inputsOf({}, { cwd, specOverride: contract.doc.input, specText: contract.doc.text });
+  const kit = generateKit(contract.graph, inputs, { view: toLegacyIr(contract.graph, { doc: contract.doc }) });
+  const kitDir = runtime.workspace.scratch("check-kit");
+  writeKit(kit, kitDir);
+  return { kitDir };
+}

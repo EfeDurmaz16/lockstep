@@ -1,0 +1,40 @@
+# One operation the compiler keeps and two it omits (a success response given only as a range).
+openapi: 3.0.3
+info:
+  title: Omitted
+  version: "1"
+servers:
+  - url: http://127.0.0.1:8799
+paths:
+  /things:
+    get:
+      operationId: listThings
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        2XX:
+          description: a range, not a status
+          content:
+            application/json:
+              schema:
+                type: object
+  /gadgets:
+    get:
+      operationId: listGadgets
+      responses:
+        2XX:
+          description: a range, not a status
+          content:
+            application/json:
+              schema:
+                type: object
