@@ -1404,3 +1404,27 @@ hold gigabytes there. Setting that constant to 0 puts every run back to one gate
 
 What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
 `--graph`, or the writer's packing is made cheap enough to print the size by default again.
+
+## A kit of a spec with no scheme sends the credential when set and still says it declares none (2026-11-25)
+
+Decision 3 of the 2026-11-22 entry said a client sends `Authorization: Bearer` only when the credential is set,
+when the spec declares no scheme. Until now only the MCP server did. The TypeScript, Python and Go SDKs, the CLI
+and the HTTP baseline of `check` sent nothing, so `credential.env` read `(none)` on those surfaces. They now send
+`<PREFIX>_API_KEY` (or `api.tokenEnv`) as a bearer, or in the `auth.fallback` header, when it is set, and call
+without it when it is not. `auth.fallback: none` still turns all of it off. The CLI's command table now records
+`auth: bearer` for such a kit, where it recorded `none`.
+
+What did not change is what the docs say about the API. Since 2026-08-24 a kit of a spec with no scheme has said
+"This API does not declare authentication", and the first version of the fix dropped that line and printed an
+Authentication section that read as if a key were required. README, AGENTS.md and MAINTAINING.md keep the line,
+and README and AGENTS.md add one sentence naming the optional credential and saying it is sent only when set.
+The docs tell this case apart from a declared scheme by the view's one scheme being the fallback (`$default`,
+which an OpenAPI component name cannot spell). Kits of specs that declare a scheme do not change.
+
+Kit bytes of no-scheme specs change, so `test/fixtures/quality/golden.json` is re-captured: four of the seven
+tracked kits (customer, jikan, widget, kit-cold) change in their SDKs, CLI and docs, with identity, operation IDs
+and surface check IDs unchanged.
+
+What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
+header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
+credential becomes opt in.
