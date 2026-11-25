@@ -627,47 +627,6 @@ export function valueHasField(value: unknown, field: string): boolean {
 }
 
 /** One read a change can be probed with: the operation and the values a scenario gives it. */
-export interface Step {
-  name: string;
-  operationId: string;
-  args: Record<string, unknown>;
-  query?: Record<string, unknown>;
-}
-
-export function removedGetProbe(before: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
-  if (change.category !== "removed-operation") return undefined;
-  const op = findOp(before, change.operationId);
-  if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios
-    .flatMap((scenario) => scenario.steps)
-    .find((step) => operationMatchesRef(before, op, step.operation));
-  const args = { ...(fromScenario?.args ?? {}) };
-  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
-  return {
-    name: `probe-removed ${change.id}`,
-    operationId: operationRef(before, op),
-    args,
-    query: fromScenario?.query,
-  };
-}
-
-export function responseProbeFor(after: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
-  if (change.category !== "field-removed") return undefined;
-  const op = findOp(after, change.operationId);
-  if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios
-    .flatMap((scenario) => scenario.steps)
-    .find((step) => operationMatchesRef(after, op, step.operation));
-  const args = { ...(fromScenario?.args ?? {}) };
-  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
-  return {
-    name: `probe-field ${change.id}`,
-    operationId: operationRef(after, op),
-    args,
-    query: fromScenario?.query,
-  };
-}
-
 const OBSERVE_CREDENTIAL = "LOCKSTEP_OBSERVE_TOKEN";
 
 /**

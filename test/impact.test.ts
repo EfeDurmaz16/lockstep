@@ -10,7 +10,6 @@ import {
   formatImpact,
   impactExitCode,
   observeDiff,
-  responseProbeFor,
   valueHasField,
   valueHasPath,
 } from "../src/impact.js";
@@ -484,10 +483,6 @@ paths:
     const report = diffIr(before, after, scenarios);
     const extra = report.changes.find((item) => item.category === "field-removed" && item.path.endsWith(".extra"));
     expect(extra?.surfaces).toContainEqual({ surface: "scenarios", name: "get agent" });
-    expect(responseProbeFor(after, extra!, scenarios)).toMatchObject({
-      operationId: "GET /projects/{project_id}/agents/{agent_id}",
-      args: { project_id: "project_1", agent_id: "agent_1" },
-    });
   });
 
   it("pairs unique operation ids before paths when routes move", () => {
