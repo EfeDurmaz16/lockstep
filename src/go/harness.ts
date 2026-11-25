@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
+import { declaresAuth, foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
 import type { GoKitPlan, GoOperationPlan } from "../emit/go/harness-plan.js";
@@ -722,7 +722,9 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
   });
   const payload = {
     baseUrl: options.baseUrl,
-    token: options.token ?? "",
+    // The native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
+    // sends nothing there, so such a kit gets no key.
+    token: declaresAuth(api) ? options.token ?? "" : "",
     credentials: options.credentials ?? {},
     headers: options.headers ?? {},
     steps: prepared.map(({ input }) => input?.input ?? { op: -1, path: {}, hasBody: false, query: [], headers: {} }),

@@ -943,7 +943,7 @@ export async function runTs(
 }
 
 /** Whether the spec declares a security scheme a client could send a credential for. */
-function declaresAuth(api: ApiIR): boolean {
+export function declaresAuth(api: ApiIR): boolean {
   return Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind !== "none");
 }
 
