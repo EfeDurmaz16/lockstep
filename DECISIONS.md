@@ -1421,3 +1421,18 @@ Open for the founder, nothing decided here: accept partial clones and reword des
 Two readers name packages today: src/org/packages.ts (manifestsIn, used by `lockstep org`) and src/routes/extract.ts packageIdentity (used by `lockstep fleet`). They read the same seven manifest kinds with different rules (module constants, Gradle version files, example folders, the not-published rule), so the two commands can name a different package and release state for one SDK; FR-08 v1 failed on exactly that.
 
 Rule: packages.ts is the reader. New manifest rules go there only. routes/extract.ts packageIdentity is deleted with fleet (PR 10), or delegates to manifestsIn over a localRepoView before then; it gets no new rule of its own.
+
+## ajv is the one JSON Schema validator, imported by one file (2026-11-25)
+
+The check engine judges a request and a response by compiling the raw schema node of the spec, never the lowered shape, so a misread in the model cannot hide on both sides (design-pr5 decision 2). That needs a JSON Schema validator. Writing one is a second product; `ajv` is the accepted dependency (founder default for campaign 2), pinned to the exact version 8.20.0 with no caret.
+
+Rules:
+- `src/contract/validators.ts` is the only file that imports `ajv`. Every other file asks the contract for a `SchemaHandle`. A second importer is a review failure.
+- No `ajv-formats`. The formats the engine asserts (date, date-time, uuid, email, uri, ipv4, ipv6, int32, int64, byte) are hand-written functions registered on the instance; a format the engine does not know passes and is never a finding.
+- The validator never fetches: no `loadSchema`, no remote `$ref`. The document is already bundled by the loader.
+- `$data` stays off. The two security fixes in 8.18.0 (CVE-2025-69873, `pattern` with `$data`) and 8.19.0 (prototype pollution through `format` with `$data`) are both on that path, and a spec is input from outside.
+- No generated validator code is written to a kit. ajv runs inside Lockstep only; the generated kit still imports nothing new.
+
+What was read before pinning (2026-11-25): the ajv release notes through 8.20.0, `docs/json-schema.md` and the options page at that tag, and the published package manifest. 8.20.0 drops Node 16 and 21 and adds 22 and 24; Lockstep needs Node 22 or later. The package is CommonJS with no `exports` map and four small dependencies (fast-deep-equal, fast-uri, json-schema-traverse, require-from-string).
+
+What would flip it: a measured compile cost on the 612-operation Stripe spec that per-pointer lazy compilation cannot bring under the CE-10 memory and time limits would move the choice to a validator that interprets instead of compiling; a spec dialect ajv cannot be taught with one node rewrite (`dialectNode`) would add a second class behind the same file, not a second importer.
