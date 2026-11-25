@@ -40,6 +40,9 @@ export const SLOW_SUITE: readonly string[] = [
   "test/customer-findings.test.ts", // 6.8
   "test/dispatch-path.test.ts", // 7.0
   "test/docs-run.test.ts", // 18.7
+  "test/emit-go.test.ts", // 2026-11-25 PR 6: Go kits through gofmt, vet, build and go test
+  "test/emit-py.test.ts", // 2026-11-25 PR 6: Python kits through pyright and pytest, about 60
+  "test/emit-ts.test.ts", // 2026-11-25 PR 6: TypeScript kits through strict tsc and node --test, about 27
   "test/envelope.test.ts", // 8.0
   "test/graphql-kit.test.ts", // 13.0
   "test/harbor-demo.test.ts", // 17.0
