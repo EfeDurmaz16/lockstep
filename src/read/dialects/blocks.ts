@@ -350,7 +350,7 @@ function headersOf(code: string, language: LanguageId): Header[] {
       }
       return { at: m.index, kind: "function", name, ...(owner ? { owner } : {}), open: openOf(m) };
     });
-    add(/^[ \t]*(?:(?:public|private|protected|static|async|override|readonly|abstract|declare|get|set|accessor)[ \t]+)*\*?[ \t]*(#?[A-Za-z_$][\w$]*)[ \t]*(?:<[^>{};]*>)?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
+    add(/^[ \t]*(?:(?:public|private|protected|static|async|override|readonly|abstract|declare|get|set|accessor)[ \t]+)*(?:\*[ \t]*)?(#?[A-Za-z_$][\w$]*)[ \t]*(?:<[^>{};]*>)?[ \t]*\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
     add(/^[ \t]*(?:export[ \t]+)?(?:(?:const|let|var)[ \t]+|(?:(?:public|private|protected|static|readonly)[ \t]+)*)([A-Za-z_$][\w$]*)[ \t]*(?::[^=;\n]+)?=[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }));
     // An arrow function as an object literal property: `deleteToken: async (id: string) => {` (typescript-axios).
     add(/^[ \t]*([A-Za-z_$][\w$]*)[ \t]*:[ \t]*(?:async[ \t]*)?(?:<[^>{};\n]*>[ \t]*)?\(/gm, (m) => ({ at: m.index, kind: "function", name: m[1]!, open: openOf(m), arrow: true }), true);
@@ -364,7 +364,7 @@ function headersOf(code: string, language: LanguageId): Header[] {
   } else {
     // java, csharp
     // An anonymous class (`new Callback() {`) is not a method.
-    add(/^[ \t]*(?:[\w.$<>[\],?@ \t]*?[\w>\]?][ \t]+)?([A-Za-z_$][\w$]*)[ \t]*(?:<[^>;{}()\n]*>)?[ \t]*\(/gm, (m) => (/\bnew\s+[\w.$<>]*$/.test(m[0].slice(0, m[0].lastIndexOf(m[1]!) + m[1]!.length)) ? undefined : { at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
+    add(/^[ \t]*(?:(?:[\w.$<>[\],?@][\w.$<>[\],?@ \t]*?)?[\w>\]?][ \t]+)?([A-Za-z_$][\w$]*)[ \t]*(?:<[^>;{}()\n]*>)?[ \t]*\(/gm, (m) => (/\bnew\s+[\w.$<>]*$/.test(m[0].slice(0, m[0].lastIndexOf(m[1]!) + m[1]!.length)) ? undefined : { at: m.index, kind: "function", name: m[1]!, open: openOf(m) }), true);
     add(/\b(?:class|interface|enum|record|struct)\s+([A-Za-z_]\w*)/g, (m) => ({ at: m.index, kind: "class", name: m[1]!, open: m.index + m[0].length }));
   }
   return out;
