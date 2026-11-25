@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "lockstep_runtime"
 SOURCES = sorted(PACKAGE.rglob("*.py"))
 # The standard library modules the runtime may use. A new one is a reviewed change to this list.
-STDLIB = {"__future__", "asyncio", "base64", "binascii", "contextvars", "dataclasses", "email", "hashlib", "hmac", "http", "inspect", "json", "logging", "math", "os", "random", "secrets", "threading", "time", "typing", "urllib"}
+STDLIB = {"__future__", "asyncio", "base64", "binascii", "collections", "contextlib", "dataclasses", "email", "hashlib", "hmac", "http", "inspect", "json", "logging", "math", "os", "platform", "random", "re", "secrets", "socket", "sys", "threading", "time", "typing", "urllib", "uuid", "warnings"}
 THIRD_PARTY = {"httpx", "pydantic", "typing_extensions"}
 
 
@@ -36,12 +36,19 @@ def test_imports_are_relative_or_allowed() -> None:
 
 
 def test_no_template_interpolation_and_no_kit_values_outside_constants() -> None:
-    kit_values = re.compile(r"harbor|HARBOR|8788|x-request-id|idempotency-key", re.IGNORECASE)
+    kit_values = re.compile(r"harbor|8788|x-request-id|retry-after|x-should-retry|x-retry-count", re.IGNORECASE)
     for path in SOURCES:
         text = path.read_text(encoding="utf-8")
         assert "${" not in text, f"{path.name}: template interpolation"
-        if path.name != "_constants.py" and path.name != "_testing.py":
-            assert not kit_values.search(text), f"{path.name}: a kit value outside the constants module"
+        if path.name != "_constants.py":
+            assert not kit_values.search(text), f"{path.name}: a kit or contract value outside the constants module"
+
+
+def test_the_default_idempotency_header_is_named_once() -> None:
+    # The generator-wide name a caller's key goes in when an operation declares none; every other header name
+    # the runtime sends comes from the constants module.
+    named = [path.name for path in SOURCES if re.search(r"idempotency-key", path.read_text(encoding="utf-8"), re.IGNORECASE) and path.name != "_constants.py"]
+    assert named == ["_retry.py"]
 
 
 def test_one_typing_style_for_python_3_9() -> None:
@@ -55,9 +62,9 @@ def test_one_typing_style_for_python_3_9() -> None:
 
 
 def test_import_starts_no_thread_and_works_on_this_interpreter() -> None:
-    script = "import threading, lockstep_runtime, lockstep_runtime._testing; print(threading.active_count())"
+    script = "import sys, threading, lockstep_runtime, lockstep_runtime._testing; print(threading.active_count(), any('opentelemetry' in name for name in sys.modules))"
     result = subprocess.run([sys.executable, "-c", script], cwd=ROOT, capture_output=True, text=True, check=True)
-    assert result.stdout.strip() == "1"
+    assert result.stdout.strip() == "1 False"
 
 
 def test_sync_twin_is_current() -> None:

@@ -1,20 +1,32 @@
-"""Builders shared by the tests: clients pointed at a loopback server, with no real sleeping."""
+"""Builders shared by the tests: kit constants for a loopback server, descriptors, and both clients."""
 
 from __future__ import annotations
 
-from typing import Optional
+import copy
+from typing import Any, Dict, Optional
 
-from lockstep_runtime import AsyncAPIClient, SyncAPIClient
-
-ANY_AUTH = [{"schemes": [{"name": "bearer"}]}]
-
-
-def sync_client(base_url: str, token: Optional[str] = "sk_test", max_retries: Optional[int] = None) -> SyncAPIClient:
-    return SyncAPIClient(base_url=base_url, token=token, max_retries=max_retries, timeout=5.0, validate=False, strict_response_validation=False, headers=None, max_elapsed_time=None, auth=None, http_client=None, backoff=lambda _context: 0.0, sleep=lambda _seconds: None)
+from lockstep_runtime import AsyncAPIClient, KitConstants, OperationDescriptor, SyncAPIClient, kit_constants
+from lockstep_runtime._constants import CONSTANTS_DATA
 
 
-def async_client(base_url: str, token: Optional[str] = "sk_test", max_retries: Optional[int] = None) -> AsyncAPIClient:
-    async def no_sleep(_seconds: float) -> None:
-        return None
+def constants(**changes: Any) -> KitConstants:
+    """The Harbor fixture constants with top-level keys replaced (camelCase, as Lockstep renders them)."""
+    data: Dict[str, Any] = copy.deepcopy(CONSTANTS_DATA)
+    data.update(changes)
+    return kit_constants(data)
 
-    return AsyncAPIClient(base_url=base_url, token=token, max_retries=max_retries, timeout=5.0, validate=False, strict_response_validation=False, headers=None, max_elapsed_time=None, auth=None, http_client=None, backoff=lambda _context: 0.0, sleep=no_sleep)
+
+def op(method: str = "get", path: str = "/v1/items", **fields: Any) -> OperationDescriptor:
+    base: Dict[str, Any] = {"id": "items.call", "method": method, "path": path, "fields": [], "response": {"kind": "json"}, "retry": "safe" if method == "get" else "never"}
+    base.update(fields)
+    return base  # type: ignore[return-value]
+
+
+def sync_client(base_url: str, kit: Optional[KitConstants] = None, **options: Any) -> SyncAPIClient:
+    options.setdefault("api_key", "sk_test")
+    return SyncAPIClient(constants=kit or constants(), base_url=base_url, **options)
+
+
+def async_client(base_url: str, kit: Optional[KitConstants] = None, **options: Any) -> AsyncAPIClient:
+    options.setdefault("api_key", "sk_test")
+    return AsyncAPIClient(constants=kit or constants(), base_url=base_url, **options)
