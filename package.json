@@ -37,6 +37,7 @@
     "runtime/ts/src",
     "runtime/python/lockstep_runtime",
     "runtime/go/internal/runtime",
+    "runtime/go/otel",
     "LICENSE",
     "CHANGELOG.md",
     "dist/examples/widget/server.js",
