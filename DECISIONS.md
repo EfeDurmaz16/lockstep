@@ -1393,5 +1393,13 @@ longer copied whole by the bundler; and a command that reads a spec no longer lo
 MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
 `test/startup-imports.test.ts`).
 
+`generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
+this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
+typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
+its line prints where it always did. On petstore that is 0.66 to 0.76 times main's wall time. It is not free:
+the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
+with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
+hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
+
 What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
 `--graph`, or the writer's packing is made cheap enough to print the size by default again.
