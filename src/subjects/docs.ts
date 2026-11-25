@@ -23,7 +23,7 @@ import type { JsonValue } from "../source/json.js";
 import { readSurfaceManifest, type SurfaceManifestV2, type SurfaceName } from "../surface/manifest.js";
 import { strictTypeErrors } from "../typecheck.js";
 import type { Outcome } from "../wirekit/protocol.js";
-import { FAKE_CREDENTIAL, clip as clipTo, words as wordsTo } from "./kit.js";
+import { FAKE_CREDENTIAL, clip as clipTo, words as wordsTo } from "./text.js";
 import type { DocsFence, DocsSubject, NotProvable, SubjectCall, SubjectDeps, SubjectResult, SubjectSource, SubjectSpec, Unbound } from "./types.js";
 
 /** The kit files whose fences are examples. The README holds the quickstart; the others are read when a kit has them. */
