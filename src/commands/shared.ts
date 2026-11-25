@@ -86,13 +86,17 @@ export function checkKitCompiles(out: string): KitCompile {
   const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
   if (errors === undefined) return { status: "skipped" };
   if (errors.length === 0) return { status: "clean" };
+  return { status: "errors", count: errors.length, top: topErrorCodes(errors), errors };
+}
+
+/** The four most frequent TypeScript error codes, `TS2307 x3`: the one tally COMPILE.md and checkKitCompiles print. */
+export function topErrorCodes(errors: readonly { message: string }[]): string[] {
   const byCode = new Map<string, number>();
   for (const e of errors) {
     const code = /TS\d+/.exec(e.message)?.[0] ?? "TS?";
     byCode.set(code, (byCode.get(code) ?? 0) + 1);
   }
-  const top = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${c} x${n}`);
-  return { status: "errors", count: errors.length, top, errors };
+  return [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${c} x${n}`);
 }
 
 /** The summary `stats` and `analyze` print: name, version, counts and auth. */
