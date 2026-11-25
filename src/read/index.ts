@@ -232,6 +232,12 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const legacyMode = options.legacy ?? "dual";
   const notes: string[] = [];
   const files = listed.files;
+  // The python3 reader first: it is the longest single step of a Python SDK (algoliasearch-client-python: 2.6 s
+  // of 3), and nothing below needs its answer before step 4 collects it.
+  const present = [...new Set(files.map((file) => file.language))].sort();
+  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
+  const pythonFiles = legacyLanguages.includes("python") ? legacyPythonFiles(files, legacyLanguages) : [];
+  const pythonRun = pythonFiles.length ? extractPythonFilesAsync(pythonFiles) : undefined;
   const repeated = new Set([...repeatedFiles(files, (language) => hasSyntaxFrontend(language) && !legacyReads(language, legacyMode))].map((file) => file.rel));
   if (repeated.size) {
     const names = [...repeated].sort();
@@ -239,7 +245,6 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   }
   const { witness, signals } = scanSources(repeated.size ? files.filter((file) => !repeated.has(file.rel)) : files);
   const { generator, answerKeys } = await inputsOf(absolute);
-  const present = [...new Set(files.map((file) => file.language))].sort();
   const kind = options.kind ?? "sdk";
   const outputs: ProducerOutput[] = [];
   const passThrough: SourceRef[] = [];
@@ -272,11 +277,8 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   }
 
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file. The
-  // python3 reader is a child process: it is started here and collected after step 5, so it runs while the
-  // tree-sitter frontend and the evaluator read the same files instead of before them.
-  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
-  const pythonFiles = legacyLanguages.includes("python") ? legacyPythonFiles(files, legacyLanguages) : [];
-  const pythonRun = pythonFiles.length ? extractPythonFilesAsync(pythonFiles) : undefined;
+  // python3 reader is a child process, started above as soon as the files were listed and collected after
+  // step 5, so it runs while every other producer reads the same files instead of before or between them.
 
   // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
   // Each program is read first as if its old reader runs (python3 found and done in time); a language whose old
