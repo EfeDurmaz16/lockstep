@@ -1,32 +1,183 @@
 /**
- * The Python pack, as a stub (design-pr6 S0.3): the emitter is not built, and
- * the vector host is the runtime's own program at a fixed path that lane PY
- * builds. One host serves both Python subjects: `--mode sync` or `--mode async`.
- * Lane PY replaces this file with the real pack.
+ * The native Python pack (design-pr6 4.5, 4.7 and 6.4 E.1/E.2). It reads the
+ * ClientModel and the ApiGraph by reference (decision 0.2) and writes, on top
+ * of the vendored runtime at `<import>/_runtime`:
+ *
+ *   src/<import>/__init__.py, _client.py, _types.py, resources/**, types/**   generated
+ *   src/<import>/_runtime/**                                                   vendored, plus _runtime/_constants.py
+ *   src/<import>/lib/hooks.py                                                  user-owned (written only when absent)
+ *   sdk.py                                                                     `from <import> import *` (decision 0.13)
+ *   tests/python/**                                                            three tests per operation and a mechanics file
+ *   pyproject.toml                                                             through EmitResult.packageFiles
+ *
+ * The vector host is the runtime's own program at a fixed path; one host
+ * serves both Python subjects with `--mode sync` or `--mode async`.
  */
+import { createRequire } from "node:module";
 import { join } from "node:path";
+import { kitFile, renderPart } from "../../codegen/file.js";
+import { pyWriter } from "../../codegen/writers/py.js";
+import type { EmittedSymbols } from "../../client/bind.js";
 import { PROFILES } from "../../client/targets/registry.js";
+import type { KitFile } from "../../kit/generate.js";
 import { isolatedPythonEnv, pythonArgv } from "../../python-floor.js";
-import { PackNotBuilt, type LanguagePack } from "../pack.js";
+import type { JsonValue } from "../../source/json.js";
+import { exampleCall } from "../examples.js";
+import type { EmitContext, EmitResult, EmitStats, LanguagePack, PackGate } from "../pack.js";
+import { vendorRuntime } from "../vendor.js";
+import { emitClient, optionsTypeOf } from "./client.js";
+import { PY_SRC, PY_TESTS, pyLayout, type PyLayout } from "./layout.js";
+import { emitModels } from "./models.js";
+import { emitPackage } from "./package.js";
+import { bindingOf, emitResources, resourceBases, type PyResources } from "./resources.js";
+import { emitTests } from "./tests.js";
+import { pyTyping } from "./typing.js";
+
+export { emitApiMd } from "./apimd.js";
 
 /** The `runtime` subject host: speaks the wirekit worker protocol, bindings of kind "adapter". */
 export const PYTHON_VECTOR_HOST = "runtime/python/tests/vector_host.py";
 
+export function countLines(text: string): number {
+  let count = 0;
+  for (const ch of text) if (ch === "\n") count += 1;
+  return text.length && !text.endsWith("\n") ? count + 1 : count;
+}
+
+/** An __init__.py for every package directory under the import root that holds generated modules and has none. */
+function packageMarkers(files: readonly KitFile[]): KitFile[] {
+  const have = new Set(files.map((file) => file.path));
+  const dirs = new Set<string>();
+  for (const file of files) {
+    if (!file.path.startsWith(`${PY_SRC}/`) || !file.path.endsWith(".py")) continue;
+    for (let dir = file.path.slice(0, file.path.lastIndexOf("/")); dir.length > PY_SRC.length; dir = dir.slice(0, dir.lastIndexOf("/"))) dirs.add(dir);
+  }
+  const text = `${pyWriter.fileHeader}\n`;
+  return [...dirs].sort().filter((dir) => !have.has(`${dir}/__init__.py`)).map((dir) => ({ path: `${dir}/__init__.py`, text: () => text }));
+}
+
+export interface PythonEmit extends EmitResult {
+  readonly resources: PyResources;
+  readonly layout: PyLayout;
+  /** Planned type names Python cannot spell (a model bug): written out structurally instead of declared. */
+  readonly unspellable: readonly { id: string; name: string }[];
+}
+
+export function emitPython(ctx: EmitContext): PythonEmit {
+  const layout = pyLayout(ctx, ctx.types.modules.keys());
+  const typing = pyTyping(ctx, layout);
+  const models = emitModels(ctx, layout, typing);
+  const bases = resourceBases(layout);
+  const isModel = (id: string): boolean => ctx.graph.types.get(id as never)?.shape.kind === "object";
+  const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bases, isModel });
+  const client = emitClient(ctx, layout, resources, models.exports);
+  const tests = ctx.inputs.client.sdk?.tests === false ? [] : emitTests(ctx, layout, resources);
+  const vendored = vendorRuntime(ctx.runtime, { runtime: `${PY_SRC}/${layout.pkg}/_runtime` }, client.constantsText, { tests: true, otel: false });
+  const generated: KitFile[] = [...models.files.map(kitFile), kitFile(bases.file), ...resources.files.map(kitFile), ...client.files, ...vendored.files, ...client.userOwned];
+  const files: KitFile[] = [...generated, ...packageMarkers(generated), ...tests];
+  const resourcePaths = new Set(resources.files.map((file) => file.path));
+  const modelPaths = new Set(models.files.map((file) => file.path));
+  const emitted: EmittedSymbols = { target: "python", operations: resources.emitted };
+  let stats: EmitStats | undefined;
+  return {
+    files,
+    emitted,
+    stamp: vendored.stamp,
+    packageFiles: emitPackage(ctx, layout),
+    resources,
+    layout,
+    unspellable: models.unspellable,
+    // Rendering every file to count it: read only when the stats stamp is written.
+    get stats(): EmitStats {
+      if (stats) return stats;
+      let resourceLines = 0;
+      let modelLines = 0;
+      let largest = { path: "", lines: 0 };
+      for (const file of files) {
+        const lines = countLines(file.text());
+        if (resourcePaths.has(file.path)) resourceLines += lines;
+        if (modelPaths.has(file.path)) modelLines += lines;
+        if (lines > largest.lines) largest = { path: file.path, lines };
+      }
+      stats = { operations: resources.emitted.length, resourceLines, modelLines, files: files.length, largestFile: largest };
+      return stats;
+    },
+  };
+}
+
+function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]): string {
+  const contract = ctx.model.operations.get(key);
+  const python = contract?.names.python;
+  if (!contract || !python) throw new Error(`python pack: ${key} has no Python method`);
+  const example = exampleCall(contract);
+  const literal = (value: JsonValue): string => renderPart(pyWriter.literal(value), pyWriter);
+  const args: string[] = [];
+  let pathIndex = 0;
+  for (const field of contract.fields) {
+    const name = field.symbols.python?.name;
+    if (!name || field.in === "body") continue;
+    if (field.in === "path") {
+      const value = example.path[pathIndex++];
+      if (value !== undefined) args.push(literal(value));
+      continue;
+    }
+    const value = example.params[field.id];
+    if (value !== undefined) args.push(`${name}=${literal(value)}`);
+  }
+  if (contract.body && example.body !== undefined) {
+    if (contract.body.mode === "value") {
+      const whole = contract.fields.find((field) => field.id === "body")?.symbols.python?.name;
+      if (whole) args.push(`${whole}=${literal(example.body)}`);
+    } else if (example.body && typeof example.body === "object" && !Array.isArray(example.body)) {
+      const body = example.body as Readonly<Record<string, JsonValue>>;
+      for (const field of contract.fields) {
+        const name = field.symbols.python?.name;
+        const value = body[field.wire];
+        if (field.in === "body" && name && value !== undefined) args.push(`${name}=${literal(value)}`);
+      }
+    }
+  }
+  return `client.${python.path.join(".")}(${args.join(", ")})`;
+}
+
+const requireHere = createRequire(import.meta.url);
+
+/** The uv interpreter command with the kit's runtime dependencies and `extra` packages; `tail` replaces `python`. */
+function uvPython(floor: string, extra: readonly string[] = [], tail: readonly string[] = ["python"]): { command: string; args: string[] } {
+  const base = pythonArgv(floor, true);
+  const at = base.args.indexOf("python");
+  // --no-project: the kit's own pyproject.toml is not built or installed; src/ is put on the path by each gate.
+  return { command: base.command, args: [base.args[0]!, "--no-project", ...base.args.slice(1, at), ...extra.flatMap((name) => ["--with", name]), ...tail, ...base.args.slice(at + 1)] };
+}
+
+/** Toolchain commands for a written kit (design-pr6 5.15). Pure: builds the list, runs nothing. */
+export function pythonGates(kitDir: string, importName: string, floor = "3.9"): PackGate[] {
+  const python = uvPython(floor);
+  const tested = uvPython(floor, ["pytest==8.3.5"]);
+  // pyright (the pinned copy Lockstep depends on) picks the interpreter uv puts first on PATH, so the dependencies resolve.
+  const pyright = uvPython(floor, [], [process.execPath, requireHere.resolve("pyright"), "-p", "pyproject.toml"]);
+  const top = importName.includes(".") ? importName.slice(0, importName.indexOf(".")) : importName;
+  return [
+    { id: "py-compile", command: python.command, args: [...python.args, "-m", "compileall", "-q", `${PY_SRC}/${top}`], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
+    { id: "py-import", command: python.command, args: [...python.args, "-c", `import sys; sys.path.insert(0, ${JSON.stringify(PY_SRC)}); import ${importName}`], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
+    { id: "pyright", command: pyright.command, args: pyright.args, cwd: kitDir, timeoutMs: 600_000, level: "full" },
+    { id: "pytest", command: tested.command, args: [...tested.args, "-m", "pytest", "-q", "-p", "no:cacheprovider", PY_TESTS], cwd: kitDir, timeoutMs: 600_000, level: "full" },
+  ];
+}
+
 export const pythonPack: LanguagePack = {
   id: "python",
   profile: PROFILES.python,
-  writer: { language: "python" },
-  emit() {
-    throw new PackNotBuilt("python", "emit");
+  writer: pyWriter,
+  emit: emitPython,
+  example: exampleOf,
+  binding(ctx, key) {
+    const contract = ctx.model.operations.get(key);
+    if (!contract?.names.python) throw new Error(`python pack: ${key} has no Python method`);
+    return bindingOf(contract);
   },
-  example() {
-    throw new PackNotBuilt("python", "example");
-  },
-  binding() {
-    throw new PackNotBuilt("python", "binding");
-  },
-  gates() {
-    return [];
+  gates(kitDir, identity) {
+    return pythonGates(kitDir, identity.packages.pyImport);
   },
   vectors: {
     targets: ["python", "python-async"],

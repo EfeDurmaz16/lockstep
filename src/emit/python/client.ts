@@ -1,0 +1,205 @@
+/**
+ * The Python client modules (design-pr6 1.3 and 5.11): `_client.py` (the sync
+ * and async client classes over the runtime's clients, the constants passed
+ * in, top-level resources as lazy cached properties), the package
+ * `__init__.py` (clients, errors and version eager, every type through a lazy
+ * table), `_types.py` (the per-call keyword arguments), the generated
+ * `_runtime/_constants.py`, the user-owned `lib/hooks.py`, and the kit-root
+ * `sdk.py` re-export (decision 0.13).
+ */
+import { code, indent, join, kitFile, lines, SourceFile, type Part } from "../../codegen/file.js";
+import { Scope } from "../../codegen/scope.js";
+import { sym, type Sym } from "../../codegen/sym.js";
+import { pyString, pyWriter } from "../../codegen/writers/py.js";
+import { PROFILES } from "../../client/targets/registry.js";
+import type { KitFile } from "../../kit/generate.js";
+import type { JsonValue } from "../../source/json.js";
+import type { EmitContext } from "../pack.js";
+import { T, type PyLayout } from "./layout.js";
+import { rootExports } from "./models.js";
+import { childAccessors, lazyAccessor, typeCheckingBlock, type PyResources } from "./resources.js";
+
+/** The runtime's error classes a kit exports from its package root (contract.errors.names, Python column). */
+function errorNames(ctx: EmitContext): string[] {
+  const names = new Set<string>(["ApiError"]);
+  for (const row of Object.values(ctx.contract.errors.names)) {
+    const python = (row as { python?: string }).python;
+    if (python) names.add(python);
+  }
+  return [...names].sort();
+}
+
+/**
+ * Public members of the runtime's SyncAPIClient and AsyncAPIClient that the profile's runtimeNames.client does not
+ * list yet (read from runtime/python/lockstep_runtime/_async/_client.py). A resource accessor may not shadow one: the
+ * runtime reads `self.constants` itself. A clash throws CodegenCollision (change request: add them to
+ * PY_RUNTIME_CLIENT_MEMBERS so the model never plans one).
+ */
+export const RUNTIME_CLIENT_MEMBERS: readonly string[] = ["constants", "call", "list", "stream", "warn_renamed", "error_classes"];
+
+export interface PyClient {
+  readonly files: KitFile[];
+  /** User-owned files (written only when absent). */
+  readonly userOwned: KitFile[];
+  /** The text of `_runtime/_constants.py`: vendorRuntime writes it. */
+  readonly constantsText: string;
+  readonly optionsType: Sym;
+}
+
+export function optionsTypeOf(layout: PyLayout): Sym {
+  return sym(`${layout.pkg}/_types`, "RequestOptionsArgs", "type");
+}
+
+export function constantsText(ctx: EmitContext, layout: PyLayout): string {
+  const module = `${layout.pkg}/_runtime/_constants`;
+  const file = new SourceFile({ path: `src/${module}.py`, module, writer: pyWriter });
+  const build = sym(`${layout.pkg}/_runtime/_descriptor`, "kit_constants", "value");
+  file.add(lines([
+    `"""The KitConstants Lockstep renders for this kit. The one generated file under _runtime/."""`,
+    "",
+    code`CONSTANTS_DATA: ${T.Dict}[str, object] = ${pyWriter.literal(ctx.constants as unknown as JsonValue)}`,
+    "",
+    code`CONSTANTS = ${build}(CONSTANTS_DATA)`,
+  ]));
+  return file.render();
+}
+
+export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyResources, types: ReadonlyMap<string, Sym>): PyClient {
+  const identity = ctx.model.identity;
+  const files: KitFile[] = [];
+  const optionsType = optionsTypeOf(layout);
+
+  // _types.py: the keyword arguments every method takes (the runtime's make_options, as one TypedDict).
+  const typesModule = `${layout.pkg}/_types`;
+  const typesFile = new SourceFile({ path: `src/${typesModule}.py`, module: typesModule, writer: pyWriter });
+  typesFile.declare(optionsType, lines([
+    code`class RequestOptionsArgs(${T.TypedDict}, total=False):`,
+    indent(lines([
+      `"""Per-call options: extra headers (None deletes one), query and body members, timeout in seconds, retries and the idempotency key."""`,
+      "",
+      code`extra_headers: ${T.Mapping}[str, ${T.Optional}[str]]`,
+      code`extra_query: ${T.Mapping}[str, object]`,
+      code`extra_body: ${T.Mapping}[str, object]`,
+      code`timeout: ${T.Union}[float, None, ${layout.rt("NotGiven", "type")}]`,
+      code`max_retries: ${T.Union}[int, ${layout.rt("NotGiven", "type")}]`,
+      code`idempotency_key: ${T.Optional}[str]`,
+    ])),
+  ]));
+  files.push(kitFile(typesFile));
+
+  // lib/hooks.py is the user's; lib/__init__.py marks the package.
+  const hooksModule = `${layout.pkg}/lib/hooks`;
+  const hooksSym = sym(hooksModule, "HOOKS", "value");
+  const hooksFile = new SourceFile({ path: `src/${hooksModule}.py`, module: hooksModule, writer: pyWriter });
+  hooksFile.declare(hooksSym, lines([
+    `"""Your hooks. Lockstep writes this file once, when it is absent, and never changes it again.`,
+    "",
+    "The client calls them around every request: before_request, after_response, on_retry, on_error.",
+    `A hooks= argument to the client replaces these."""`,
+    "",
+    code`HOOKS: ${layout.rt("Hooks", "type")} = {}`,
+  ]));
+  const libInit = new SourceFile({ path: `src/${layout.pkg}/lib/__init__.py`, module: `${layout.pkg}/lib/__init__`, writer: pyWriter });
+  libInit.add(`"""Code that is yours: Lockstep never overwrites a file in this folder once it exists."""`);
+  files.push(kitFile(libInit));
+
+  // _client.py
+  const clientModule = `${layout.pkg}/_client`;
+  const clientFile = new SourceFile({ path: `src/${clientModule}.py`, module: clientModule, writer: pyWriter });
+  const sync = sym(clientModule, identity.clientClass.python, "both");
+  const asyncCls = sym(clientModule, identity.clientClass.pythonAsync, "both");
+  const reserved = [...(PROFILES.python.runtimeNames.client ?? []), ...RUNTIME_CLIENT_MEMBERS];
+  const top = childAccessors(ctx.model.resources.children, resources.classes);
+  const scope = new Scope(identity.clientClass.python, { reserved });
+  for (const child of top) scope.declare(child.name, clientModule, "value", `resource ${child.name}`);
+  clientFile.add(typeCheckingBlock(clientModule, top.flatMap((child) => [child.sync, child.async])));
+  const strict = ctx.inputs.client.sdk?.strictResponses ?? false;
+  for (const mode of ["sync", "async"] as const) {
+    const cls = mode === "sync" ? sync : asyncCls;
+    const base = layout.rt(mode === "sync" ? "SyncAPIClient" : "AsyncAPIClient", "type");
+    const http = mode === "sync" ? T.httpx : T.httpxAsync;
+    const notGiven = layout.rt("NotGiven", "type");
+    const params: Part[] = [
+      "self",
+      "*",
+      code`api_key: ${T.Optional}[str] = None`,
+      code`base_url: ${T.Optional}[str] = None`,
+      code`timeout: ${T.Union}[float, None, ${notGiven}] = ${layout.rt("NOT_GIVEN")}`,
+      code`max_retries: ${T.Optional}[int] = None`,
+      code`default_headers: ${T.Optional}[${T.Mapping}[str, ${T.Optional}[str]]] = None`,
+      code`default_query: ${T.Optional}[${T.Mapping}[str, object]] = None`,
+      code`http_client: ${T.Optional}[${http}] = None`,
+      code`api_version: ${T.Optional}[str] = None`,
+      code`hooks: ${T.Optional}[${layout.rt("Hooks", "type")}] = None`,
+      code`tracer: ${T.Optional}[${layout.rt("TracerLike", "type")}] = None`,
+      code`log_level: ${T.Optional}[str] = None`,
+      `strict_responses: bool = ${strict ? "True" : "False"}`,
+      code`constants: ${layout.rt("KitConstants", "type")} = ${layout.rt("CONSTANTS")}`,
+      "**credentials: object",
+    ];
+    const args: Part[] = [
+      "constants=constants", "base_url=base_url", "timeout=timeout", "max_retries=max_retries", "default_headers=default_headers",
+      "default_query=default_query", "http_client=http_client", "api_version=api_version", code`hooks=${hooksSym} if hooks is None else hooks`,
+      "tracer=tracer", "log_level=log_level", "strict_responses=strict_responses", "api_key=api_key", "**credentials",
+    ];
+    const init = lines([
+      code`def __init__(\n${indent(lines(params.map((param) => code`${param},`)))}\n) -> None:`,
+      indent(lines([
+        `"""Credentials come from the arguments, else from ${identity.credentialEnv}; the base URL from base_url, else ${identity.baseUrlEnv}."""`,
+        code`super().__init__(\n${indent(lines(args.map((arg) => code`${arg},`)))}\n)`,
+      ])),
+    ]);
+    const members: Part[] = [init];
+    for (const child of top) {
+      members.push(lazyAccessor(child.name, mode === "sync" ? child.sync : child.async, clientModule, (name) => code`${name}(self)`));
+    }
+    const doc = mode === "sync" ? `The ${identity.product} client.` : `The ${identity.product} client for asyncio.`;
+    clientFile.declare(cls, code`\n\nclass ${cls.name}(${base}):\n${indent(lines([`"""${doc}"""`, "", join(members, "\n\n")]))}`);
+  }
+  files.push(kitFile(clientFile));
+
+  // The package __init__.py: clients, errors and version eager; types lazy.
+  const initModule = `${layout.pkg}/__init__`;
+  const initFile = new SourceFile({ path: `src/${initModule}.py`, module: initModule, writer: pyWriter });
+  const errors = errorNames(ctx).map((name) => layout.rt(name, "both"));
+  const eager: Sym[] = [sync, asyncCls, ...errors, layout.rt("NOT_GIVEN"), layout.rt("NotGiven", "type"), layout.rt("BaseModel", "type"),
+    layout.rt("SyncPage", "type"), layout.rt("AsyncPage", "type"), layout.rt("SyncPaginator", "type"), layout.rt("AsyncPaginator", "type"),
+    layout.rt("Stream", "type"), layout.rt("AsyncStream", "type"), layout.rt("Upload", "type"), layout.rt("verify_webhook")];
+  const packageScope = new Scope(initModule, { reserved: ["__version__", "__all__"] });
+  for (const symbol of eager) packageScope.declare(symbol.name, initModule, symbol.kind, symbol.module);
+  // Types are not re-exported here: `<import>.types` is their lazy table, so the root stays small.
+  void types;
+  initFile.add(rootExports(initModule, eager, [
+    "",
+    `"""Python SDK for ${identity.product}. ${sync.name} is the client, ${asyncCls.name} the asyncio client."""`,
+    "",
+    code`__version__ = ${pyString(identity.version)}`,
+  ]));
+  files.push(kitFile(initFile));
+
+  const resourcesInit = new SourceFile({ path: `src/${layout.pkg}/resources/__init__.py`, module: `${layout.pkg}/resources/__init__`, writer: pyWriter });
+  resourcesInit.add(`"""The resource classes. The client imports each one on first use."""`);
+  files.push(kitFile(resourcesInit));
+
+  // sdk.py at the kit root: the single-file entry kept until PR 5 stage 3, now a re-export of the package.
+  const sdkText = [
+    "# Generated by Lockstep. Do not edit by hand.",
+    `"""The ${identity.product} SDK. The package under src/ is what ships; this file re-exports it."""`,
+    "",
+    "from __future__ import annotations",
+    "",
+    "import os as _os",
+    "import sys as _sys",
+    "",
+    "_SRC = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), \"src\")",
+    "if _SRC not in _sys.path:",
+    "    _sys.path.insert(0, _SRC)",
+    "",
+    `from ${layout.importName} import *  # noqa: E402,F401,F403`,
+    `from ${layout.importName}.types import *  # noqa: E402,F401,F403`,
+    "",
+  ].join("\n");
+  files.push({ path: "sdk.py", text: () => sdkText });
+
+  return { files, userOwned: [{ ...kitFile(hooksFile), ownership: "user" }], constantsText: constantsText(ctx, layout), optionsType };
+}
