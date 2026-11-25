@@ -1,0 +1,220 @@
+/**
+ * The kit gates `generate` runs on a written kit (design-pr6 4.10, 5.15).
+ *
+ * Each pack lists its toolchain commands (LanguagePack.gates). Here they run
+ * through PR 2's Spawner, the three languages at the same time; within a
+ * language the commands run in order and a red build stops the rest. The kit
+ * also gets one gate no pack owns: the strict compile of the TypeScript CLI,
+ * MCP and MCP server modules, which call into the SDK (`kit-surfaces`).
+ *
+ * A missing toolchain is `skipped` with the reason; it is never reported as a
+ * pass. Fast is what `generate` runs by default; full adds the packs' own test
+ * runners, pyright and go test.
+ */
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import type { KitIdentity } from "../client/model.js";
+import type { Spawner, SpawnOptions } from "../runtime/spawn.js";
+import { SDK_TARGETS, type SdkTarget } from "./contract.js";
+import type { PackGate } from "./pack.js";
+import { packOf } from "./registry.js";
+
+export interface GateOutcome {
+  readonly id: string;
+  readonly target: SdkTarget;
+  readonly ok: boolean;
+  /** Why the command did not run: no toolchain, no folder, or an earlier command of the language failed. */
+  readonly skipped?: string;
+  readonly ms: number;
+  readonly output: string;
+}
+
+export type GateLevel = "fast" | "full";
+
+export interface RunKitGatesOptions {
+  readonly level: GateLevel;
+  readonly spawn: Spawner;
+  /** Default: every language. `--skip-gates=go` leaves go out. */
+  readonly targets?: readonly SdkTarget[];
+}
+
+/** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
+const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR", "UV_PYTHON", "XDG_CACHE_HOME", "VIRTUAL_ENV"];
+
+/** Fixed values for the Go toolchain: offline, the installed toolchain, no workspace. */
+const GO_ENV: Readonly<Record<string, string>> = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", CGO_ENABLED: "0", GOMEMLIMIT: "2GiB" };
+
+/** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
+const SURFACE_FILES = ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts"] as const;
+
+const requireHere = createRequire(import.meta.url);
+
+function resolved(id: string): string | undefined {
+  try {
+    return requireHere.resolve(id);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Lockstep's own tsc and the @types folder that holds node's types: a written kit has no node_modules. */
+function typescriptTools(): { tsc: string; typeRoot: string } | undefined {
+  const tsc = resolved("typescript/bin/tsc");
+  const nodeTypes = resolved("@types/node/package.json");
+  return tsc && nodeTypes ? { tsc, typeRoot: dirname(dirname(nodeTypes)) } : undefined;
+}
+
+/**
+ * The commands of one language at `level`. The TypeScript pack's tsc runs as Lockstep's own copy with node's
+ * types from Lockstep's install, and the kit gate `kit-surfaces` strict-compiles the CLI and MCP modules.
+ */
+export function kitGateCommands(kitDir: string, identity: KitIdentity, target: SdkTarget, level: GateLevel): readonly PackGate[] | string {
+  const pack = packOf(target);
+  if (!pack) return `no ${target} pack`;
+  const wanted = pack.gates(kitDir, identity).filter((gate) => level === "full" || gate.level === "fast");
+  if (target !== "ts") return wanted;
+  const tools = typescriptTools();
+  if (!tools) return "typescript or @types/node is not installed beside Lockstep";
+  const node = process.execPath;
+  const gates: PackGate[] = wanted.map((gate) =>
+    gate.id === "tsc-strict"
+      ? { ...gate, command: node, args: [tools.tsc, ...gate.args.slice(gate.args.indexOf("tsc") + 1), "--typeRoots", tools.typeRoot, "--pretty", "false"] }
+      : gate.command === "node" ? { ...gate, command: node } : gate,
+  );
+  const surfaces = SURFACE_FILES.filter((file) => existsSync(join(kitDir, file)));
+  if (surfaces.length > 0) {
+    gates.push({
+      id: "kit-surfaces",
+      command: node,
+      args: [
+        tools.tsc, "--noEmit", "--strict", "--pretty", "false", "--skipLibCheck", "--allowImportingTsExtensions",
+        "--module", "nodenext", "--moduleResolution", "nodenext", "--target", "es2022",
+        "--typeRoots", tools.typeRoot, "--types", "node", ...surfaces,
+      ],
+      cwd: kitDir,
+      timeoutMs: 600_000,
+      level: "fast",
+    });
+  }
+  return gates;
+}
+
+/** The folder a language's gates need, or why they cannot run. */
+function missingFolder(kitDir: string, target: SdkTarget): string | undefined {
+  const marker = target === "ts" ? "sdk" : target === "python" ? "pyproject.toml" : "go/go.mod";
+  return existsSync(join(kitDir, marker)) ? undefined : `no ${marker} in ${kitDir}`;
+}
+
+async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTarget, options: RunKitGatesOptions): Promise<GateOutcome[]> {
+  const missing = missingFolder(kitDir, target);
+  const commands = missing ?? kitGateCommands(kitDir, identity, target, options.level);
+  if (typeof commands === "string") return [{ id: target, target, ok: true, skipped: commands, ms: 0, output: "" }];
+  const absent = [...new Set(commands.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
+  if (absent) return [{ id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
+  const outcomes: GateOutcome[] = [];
+  let stopped: string | undefined;
+  for (const gate of commands) {
+    if (stopped) {
+      outcomes.push({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" });
+      continue;
+    }
+    const spawnOptions: SpawnOptions = {
+      cwd: gate.cwd,
+      envAllow: TOOLCHAIN_ENV,
+      ...(target === "go" ? { env: GO_ENV } : {}),
+      timeoutMs: gate.timeoutMs,
+    };
+    const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
+    const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
+    // gofmt -l lists the files that are not formatted and still exits 0.
+    const ok = result.exit === 0 && !result.timedOut && !(gate.id === "gofmt" && result.stdout.trim() !== "");
+    outcomes.push({ id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output });
+    // A formatting or vet finding is reported and the build still runs; a red compile or import ends the language.
+    if (!ok && gate.id !== "gofmt" && gate.id !== "go-vet") stopped = gate.id;
+  }
+  return outcomes;
+}
+
+/** Run the packs' gates for a written kit, the three languages concurrently. */
+export async function runKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): Promise<GateOutcome[]> {
+  const targets = options.targets ?? SDK_TARGETS;
+  const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
+  return runs.flat();
+}
+
+/** True when a gate ran and failed. */
+export function gatesFailed(outcomes: readonly GateOutcome[]): boolean {
+  return outcomes.some((outcome) => !outcome.ok && !outcome.skipped);
+}
+
+const LABEL: Readonly<Record<SdkTarget, string>> = { ts: "strict typecheck", python: "python gate", go: "go gate" };
+
+function firstLines(text: string, count = 8): string {
+  return text.split("\n").map((line) => line.trimEnd()).filter(Boolean).slice(0, count).join("\n    ");
+}
+
+function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/**
+ * One line per language: `strict typecheck clean: tsc-strict, kit-surfaces (1.2 s)`, `python gate skipped: no
+ * uv on PATH`, `go gate FAILED: ...` with the failing commands' first lines under it.
+ */
+export function formatGates(outcomes: readonly GateOutcome[]): string {
+  const lines: string[] = [];
+  for (const target of SDK_TARGETS) {
+    const mine = outcomes.filter((outcome) => outcome.target === target);
+    if (mine.length === 0) continue;
+    const label = LABEL[target];
+    const ran = mine.filter((outcome) => !outcome.skipped);
+    if (ran.length === 0) {
+      lines.push(`${label} skipped: ${mine[0]!.skipped}`);
+      continue;
+    }
+    const ms = ran.reduce((total, outcome) => total + outcome.ms, 0);
+    const failed = ran.filter((outcome) => !outcome.ok);
+    if (failed.length === 0) {
+      lines.push(`${label} clean: ${ran.map((outcome) => outcome.id).join(", ")} (${seconds(ms)})`);
+      continue;
+    }
+    lines.push(`${label} FAILED: ${failed.map((outcome) => outcome.id).join(", ")} (${seconds(ms)})`);
+    for (const outcome of failed) lines.push(`  ${outcome.id}: ${firstLines(outcome.output) || "no output"}`);
+  }
+  return lines.join("\n");
+}
+
+/** A tsc diagnostic line, `file(line,col): error TS1234: message`. */
+export interface TscError {
+  readonly file: string;
+  readonly line: number;
+  readonly message: string;
+}
+
+export function tscErrors(outcomes: readonly GateOutcome[]): TscError[] {
+  const errors: TscError[] = [];
+  for (const outcome of outcomes) {
+    if (outcome.target !== "ts" || outcome.ok || outcome.skipped) continue;
+    for (const line of outcome.output.split("\n")) {
+      const match = /^(.+?)\((\d+),\d+\): error (TS\d+: .*)$/.exec(line.trim());
+      if (match) errors.push({ file: match[1]!, line: Number(match[2]), message: match[3]! });
+    }
+  }
+  return errors;
+}
+
+/** `--skip-gates` (every language), `--skip-gates=ts,go`, and `--skip-go-gate` (an alias of `--skip-gates=go`). */
+export function gateTargets(argv: readonly string[]): { targets: readonly SdkTarget[] } | { error: string } {
+  const skipped = new Set<SdkTarget>();
+  for (const value of argv) {
+    if (value === "--skip-go-gate") skipped.add("go");
+    if (value === "--skip-gates") for (const target of SDK_TARGETS) skipped.add(target);
+    if (!value.startsWith("--skip-gates=")) continue;
+    for (const name of value.slice("--skip-gates=".length).split(",")) {
+      if (!(SDK_TARGETS as readonly string[]).includes(name)) return { error: `--skip-gates takes ts, python or go, got ${JSON.stringify(name)}` };
+      skipped.add(name as SdkTarget);
+    }
+  }
+  return { targets: SDK_TARGETS.filter((target) => !skipped.has(target)) };
+}
