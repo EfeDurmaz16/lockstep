@@ -386,6 +386,21 @@ function decodeQuery(param: ContractParam, request: WireRequest, node: Node, der
   const kind = kindOf(node, deref);
   const bracketed = pairs.filter(([name]) => name.startsWith(`${decl.wire}[`));
 
+  if (style === "deepObject" && kind === "array") {
+    // OpenAPI defines deepObject for objects only. For an array the spellings in use are a[0]=x,
+    // a[]=x and a=x repeated; none is wrong by the document, so all three are read.
+    if (own.length === 0 && bracketed.length === 0) return absent;
+    const items = itemsOf(node, deref);
+    const rows: Row[] = [];
+    for (const [name, value] of bracketed) {
+      const tokens = bracketPath(name);
+      if (!tokens) throw new Malformed(`"${name}" is not a bracket path`);
+      rows.push({ tokens: tokens.slice(1), text: decode(value) });
+    }
+    const listed = rows.length === 0 ? [] : finalize(buildTree(rows), node, deref);
+    return { ok: true, present: true, value: [...own.map((text) => coerce(decode(text), items, deref)), ...(Array.isArray(listed) ? listed : [listed])] };
+  }
+
   if (style === "deepObject" && kind !== "primitive") {
     if (bracketed.length === 0) {
       if (own.length === 0) return absent;
@@ -577,6 +592,20 @@ export function decodeParam(param: ContractParam, request: WireRequest, pathValu
  * its properties on the wire as top-level keys). An object parameter that allows additional
  * properties accounts for every key. Credentials sent in the query are the caller's to subtract.
  */
+/**
+ * True when the document does not fix one wire spelling for this parameter: a deepObject array.
+ * Its value is compared after decoding, never pair by pair.
+ */
+export function wireFormIsOpen(param: ContractParam): boolean {
+  if (param.decl.style.style !== "deepObject" || param.contentMediaType !== undefined) return false;
+  return kindOf(param.schema.node(), (value) => param.schema.deref(value)) === "array";
+}
+
+/** An urlencoded body read by the media's schema and encoding, as `decodeBody` reads one off the wire. */
+export function decodeFormText(media: ContractMedia, text: string): unknown {
+  return decodeForm(media, text);
+}
+
 export function undeclaredQueryKeys(params: readonly ContractParam[], request: WireRequest): string[] {
   const names = new Set<string>();
   const prefixes: string[] = [];
@@ -586,8 +615,10 @@ export function undeclaredQueryKeys(params: readonly ContractParam[], request: W
     if (param.contentMediaType !== undefined) continue;
     const node = param.schema.node();
     const deref: Deref = (value) => param.schema.deref(value);
-    if (kindOf(node, deref) !== "object") continue;
-    if (param.decl.style.style === "deepObject") prefixes.push(`${param.decl.wire}[`);
+    const kind = kindOf(node, deref);
+    if (param.decl.style.style === "deepObject" && kind !== "primitive") prefixes.push(`${param.decl.wire}[`);
+    if (kind !== "object") continue;
+    if (param.decl.style.style === "deepObject") continue;
     else if (param.decl.style.style === "form" && param.decl.style.explode) {
       if (node.additionalProperties !== undefined && node.additionalProperties !== false) return [];
       for (const name of Object.keys(propertiesOf(node, deref))) names.add(name);

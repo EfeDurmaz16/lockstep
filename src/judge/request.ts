@@ -15,7 +15,7 @@ import { bodyText, header, type Exchange, type WireRequest } from "../wirekit/ex
 import type { OperationKey } from "../match/key.js";
 import { isRecord } from "../source/json.js";
 import { decodePointerPart as unescapePart, escapePointerPart as escapePart } from "../source/pointers.js";
-import { decodeBody, decodeParam, queryPairs, undeclaredQueryKeys } from "../contract/params.js";
+import { decodeBody, decodeFormText, decodeParam, queryPairs, undeclaredQueryKeys, wireFormIsOpen } from "../contract/params.js";
 import { placementsOf, readSecurity } from "../contract/security.js";
 import type { Contract, ContractMedia, ContractOperation, ContractParam, SchemaHandle, SchemaIssue, WirePlacement } from "../contract/types.js";
 import type { ExpectedBody, ExpectedRequest } from "../cases/types.js";
@@ -154,6 +154,12 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return scalar(a) && scalar(b) && String(a) === String(b);
 }
 
+/** Equal once every scalar is read as text: what a query or a form can carry. */
+function sameText(a: unknown, b: unknown): boolean {
+  const text = (value: unknown): unknown => (Array.isArray(value) ? value.map(text) : isRecord(value) ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => (x < y ? -1 : 1)).map(([name, item]) => [name, text(item)])) : value === null || value === undefined ? value : String(value));
+  return isDeepStrictEqual(text(a), text(b));
+}
+
 const SLOT = { query: "query", path: "path", header: "headers", cookie: "cookies" } as const;
 
 /* --------------------------------------------------------------- result */
@@ -264,6 +270,9 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
     }
   }
 
+  /** Query parameters compared by decoded value (lower case wire names): no pair-by-pair intent check for them. */
+  const looseQuery = new Set<string>();
+
   /* ---- shared by headers and query: one declared parameter */
   const judgeParam = (param: ContractParam, stage: "headers" | "query"): void => {
     const location = param.decl.in;
@@ -273,6 +282,7 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
     const key = `${location}:${wire.toLowerCase()}`;
     const given = inputValue(ctx, slot, wire);
     const headerLike = location === "header" || location === "cookie";
+    if (location === "query" && wireFormIsOpen(param)) looseQuery.add(wire.toLowerCase());
     const decoded = decodeParam(param, request, pathValues);
     if (!decoded.ok) {
       flagged.add(key);
@@ -289,7 +299,8 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
       return;
     }
     if (!decoded.present) {
-      if (!param.decl.required) return;
+      const dropped = location === "query" && wireFormIsOpen(param) && given.found && asked?.key === op.key && Array.isArray(given.value) && given.value.length > 0;
+      if (!param.decl.required && !dropped) return;
       flagged.add(key);
       push(stage, {
         code: headerLike ? "LS-REQ-HEADER-MISSING" : "LS-REQ-PARAM-MISSING",
@@ -318,6 +329,13 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
         ...(words.expected !== undefined ? { expected: words.expected, observed: words.observed } : {}),
         wireEqualsInput: given.found && mine.found === theirs.found && (!mine.found || sameValue(mine.value, theirs.value)),
       });
+    }
+    // A parameter whose wire spelling the document leaves open (a deepObject array) is compared by value.
+    if (location === "query" && wireFormIsOpen(param)) {
+      if (!flagged.has(key) && given.found && asked?.key === op.key && !sameText(decoded.value, given.value)) {
+        flagged.add(key);
+        push(stage, { code: "LS-REQ-QUERY-VALUE", kind: "query-value", at: { in: "query", name: wire, pointer }, schemaPointer: param.decl.pointer, ...pair(short(given.value, 100), short(decoded.value, 100)), wireEqualsInput: false });
+      }
     }
     // Intent: a path value that passes its schema and is not the one the call was given addresses
     // another record. Only scalars are compared (an id), and only when the call names this operation.
@@ -387,6 +405,8 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
   for (const name of names("header:", expect?.require)) {
     const lower = name.toLowerCase();
     if (flagged.has(`header:${lower}`) || header(request, lower) !== undefined) continue;
+    // A request with no body has no content type to state: the body stage owns that one cause.
+    if (lower === "content-type" && !hasBody) continue;
     flagged.add(`header:${lower}`);
     push("headers", { code: "LS-REQ-HEADER-MISSING", kind: "header-missing", at: { in: "header", name: lower, pointer: `/headers/${escapePart(lower)}` }, ...pair(`header ${lower}`, `no header ${lower}`), wireEqualsInput: false });
   }
@@ -421,7 +441,7 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
   }
   /** The declared parameter a query key belongs to: its own name, or the name in front of "[" for deepObject. */
   const owner = (name: string): string => name.split("[")[0]!.toLowerCase();
-  const isFlagged = (name: string): boolean => flagged.has(`query:${name.toLowerCase()}`) || flagged.has(`query:${owner(name)}`);
+  const isFlagged = (name: string): boolean => flagged.has(`query:${name.toLowerCase()}`) || flagged.has(`query:${owner(name)}`) || looseQuery.has(owner(name));
   if (expect && !followsUrl) {
     for (const name of names("query:", expect.require)) {
       if (isFlagged(name) || observed.some(([key]) => key === name || key.startsWith(`${name}[`))) continue;
@@ -462,8 +482,12 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
     // An urlencoded body with no field is zero bytes: there is nothing a client could have sent.
     stages.body = "pass";
   } else if (!hasBody) {
-    if (op.body.required || expectedBody !== undefined) {
+    // Two causes only: the spec requires a body, or the call was given content that never left.
+    // An optional body the call left empty (`{}`) and the subject did not send is not a fault.
+    if (op.body.required) {
       push("body", { code: "LS-REQ-BODY-MISSING", kind: "body-missing", at: { in: "body", pointer: "/body" }, schemaPointer: op.body.media[0]?.pointer ?? op.node.pointer, keyword: "required", ...pair("a request body", "no body"), wireEqualsInput: ctx.call.input.body === undefined });
+    } else if (expectedBody !== undefined && !emptyBody(expectedBody)) {
+      push("body", { code: "LS-REQ-BODY-MISSING", kind: "body-missing", at: { in: "body", pointer: "/body" }, schemaPointer: op.body.media[0]?.pointer ?? op.node.pointer, ...pair("the body the call was given (the spec makes it optional)", "no body"), wireEqualsInput: false });
     } else stages.body = "not-applicable";
   } else if (decodedBody && !decodedBody.ok) {
     push("body", { code: "LS-REQ-BODY-MALFORMED", kind: "body-malformed", at: { in: "body", pointer: "/body" }, keyword: "malformed", ...pair(`a readable ${header(request, "content-type")?.split(";")[0]?.trim() ?? "declared"} body`, short(decodedBody.detail, 120)), wireEqualsInput: false });
@@ -491,7 +515,15 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
         });
       }
     }
-    if (expectedBody) bodyIntent(expectedBody, media, value, request, ctx, (issue) => push("body", issue));
+    // One cause, one finding: a field the schema stage already named ("True" where a boolean is declared)
+    // is not reported a second time as a changed field.
+    const named = (pointer: string | undefined): boolean => {
+      if (pointer === undefined) return false;
+      const path = pointer.startsWith("/body") ? pointer.slice("/body".length) : pointer;
+      for (const flaggedPath of schemaFlagged) if (flaggedPath === path || flaggedPath.startsWith(`${path}/`) || (flaggedPath !== "" && path.startsWith(`${flaggedPath}/`))) return true;
+      return false;
+    };
+    if (expectedBody) bodyIntent(expectedBody, media, value, request, ctx, (issue) => { if (!named(issue.at.pointer)) push("body", issue); });
   }
 
   return { operation: op, issues, stages };
@@ -502,6 +534,15 @@ function emptyForm(operation: ContractOperation, expected: ExpectedBody | undefi
   if (expected !== undefined) return expected.form !== undefined && expected.form.length === 0;
   const media = operation.body?.media ?? [];
   return media.length > 0 && media.every((entry) => entry.kind === "form") && isRecord(input) && Object.keys(input).length === 0;
+}
+
+/** The expected body carries nothing: no JSON member, no form pair, no part. */
+function emptyBody(expected: ExpectedBody): boolean {
+  if (expected.sha256 !== undefined) return false;
+  if (expected.parts !== undefined) return expected.parts.length === 0;
+  if (expected.form !== undefined) return expected.form.length === 0;
+  const json = expected.json;
+  return json === undefined || json === null || (Array.isArray(json) ? json.length === 0 : isRecord(json) && Object.keys(json).length === 0);
 }
 
 function hasJsonMedia(operation: ContractOperation): boolean {
@@ -581,6 +622,19 @@ function bodyIntent(expected: ExpectedBody, media: ContractMedia, value: unknown
       for (const values of out.values()) values.sort();
       return out;
     };
+    // A declared form media: both sides are read by the same decoder, so a[0]=x, a[]=x and a=x are one value.
+    if (media.kind === "form" && isRecord(value)) {
+      let wanted: unknown;
+      try {
+        wanted = decodeFormText(media, expected.form.map(([name, text]) => `${name}=${text}`).join("&"));
+      } catch {
+        wanted = undefined;
+      }
+      if (isRecord(wanted)) {
+        diffJson(wanted, value, "", media.schema, media.schema?.node(), complete, emit, count);
+        return;
+      }
+    }
     const want = sorted(queryPairs(expected.form.map(([name, text]) => `${name}=${text}`).join("&")));
     const got = sorted(queryPairs(bodyText(request)));
     for (const name of [...new Set([...want.keys(), ...got.keys()])].sort()) {

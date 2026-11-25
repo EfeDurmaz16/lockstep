@@ -96,3 +96,8 @@ export function readSecurity(operation: ContractOperation, request: WireRequest)
   }
   return { satisfied: false, missing, misplaced };
 }
+
+/** True when every security alternative of the operation names a scheme: a call without a credential is not accepted. */
+export function needsCredential(operation: Pick<ContractOperation, "security">): boolean {
+  return operation.security.some((alternative) => alternative.schemes.length > 0) && !operation.security.some((alternative) => alternative.schemes.length === 0);
+}

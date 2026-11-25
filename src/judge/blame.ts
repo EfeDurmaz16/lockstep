@@ -67,7 +67,8 @@ function decide(issue: RawIssue, ctx: JudgeContext): Decision {
   if (issue.code === "LS-KIT-CONSTRUCT-DROPPED") return { blame: subject.blame, confidence: "high", why: `the input type of ${who} cannot express what the spec requires`, mayGate: false };
 
   /* ---- attempts, decode, flow: what the subject did with the wire */
-  if (issue.stage === "attempts" || issue.stage === "decode" || issue.stage === "flow" || issue.side === "result") {
+  // A flow expectation is about the answer (side "response"): it falls through to the response rows below.
+  if (issue.stage === "attempts" || issue.stage === "decode" || (issue.stage === "flow" && issue.side !== "response") || issue.side === "result") {
     if (isControl) return { blame: "lockstep", confidence: "certain", why: "the control sender is the engine's own", mayGate: false };
     // An empty result for a non-empty answer, and fewer rows than the pages held, do not depend on how
     // keys map: under an unknown map they are the two things the decode judge still raises, at full confidence.
@@ -88,6 +89,10 @@ function decide(issue: RawIssue, ctx: JudgeContext): Decision {
     if (issue.wireEqualsInput === true) {
       if (covers(ctx.built.invented, issue.at.pointer) || covers(ctx.built.fromExample, issue.at.pointer)) {
         return { blame: "input", confidence: "certain", why: "the value on the wire is the value the engine put in the input", mayGate: false };
+      }
+      // A value an earlier answer of the target handed out (an id from the pool or a flow step), passed on unchanged.
+      if (covers(ctx.built.fromPool, issue.at.pointer)) {
+        return { blame: "input", confidence: "certain", why: "the value on the wire is one the target itself returned earlier in the run, which the engine put in the input", mayGate: false };
       }
       return { blame: "ambiguous", confidence: "low", why: `${who} sent the value it was given unchanged, and the engine did not make that value: the input or the spec may be wrong`, mayGate: false };
     }
@@ -193,7 +198,8 @@ export function evidenceFor(issue: RawIssue, exchanges: readonly Exchange[], ctx
 
 /* --------------------------------------------------------------- finding */
 
-function shellQuote(text: string): string {
+/** POSIX single-quote one shell word. The one copy for the judge and the exporter. */
+export function shellQuote(text: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`;
 }
 
@@ -207,8 +213,9 @@ function controlCurl(ctx: JudgeContext): string | undefined {
   const first = operation?.security[0];
   for (const placement of first ? placementsOf(first) : []) {
     if (placement.in !== "header") continue;
-    const value = placement.scheme === "bearer" ? "Bearer $LOCKSTEP_TOKEN" : placement.scheme === "basic" ? "Basic $LOCKSTEP_TOKEN" : "$LOCKSTEP_TOKEN";
-    parts.push("-H", `"${placement.name}: ${value}"`);
+    // The header name is the spec author's text: it is quoted like every other word, and only the variable sits in double quotes.
+    const prefix = placement.scheme === "bearer" ? "Bearer " : placement.scheme === "basic" ? "Basic " : "";
+    parts.push("-H", `${shellQuote(`${placement.name}: ${prefix}`)}"$LOCKSTEP_TOKEN"`);
   }
   if (expect.body) {
     parts.push("-H", shellQuote(`content-type: ${expect.body.mediaType}`));

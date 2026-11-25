@@ -16,3 +16,6 @@ export const STANDIN_INVALID_HEADER = "x-lockstep-standin-invalid";
  * still judged. It travels with the recorded exchange, so a replay reads it the same way.
  */
 export const PLANTED_HEADER = "x-lockstep-planted";
+
+/** The header an idempotency key travels in when the operation declares none. Senders and the attempts judge read this one name. */
+export const DEFAULT_IDEMPOTENCY_HEADER = "idempotency-key";

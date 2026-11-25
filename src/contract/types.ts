@@ -195,6 +195,12 @@ export interface Contract {
   route(method: string, rawPath: string): RouteMatch<OperationKey>;
   /** Added to DESIGN 3.1. The declared examples of one operation that fail their own schema. Compiles what it checks. */
   exampleIssues(key: OperationKey): readonly ExampleIssue[];
+  /**
+   * Added to DESIGN 3.1. The keywords the validators did not assert in the schemas used so far
+   * (and schemas the validator refused, keyword "compile"). A run reports them: a value judged
+   * under one of them was judged without it.
+   */
+  notJudged(): readonly NotJudged[];
   stats(): ContractStats;
 }
 
@@ -216,6 +222,8 @@ export interface ValidatorPool {
   compiled(): number;
   /** Added to DESIGN 3.2: milliseconds spent compiling, for `Contract.stats`. */
   compileMs(): number;
+  /** Added to DESIGN 3.2: every keyword left unasserted in a schema that was compiled so far. */
+  notJudgedAll(): readonly NotJudged[];
 }
 
 /* ---------------------------------------------------------------- params */

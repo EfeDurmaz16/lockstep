@@ -343,6 +343,19 @@ class Pool implements ValidatorPool {
     return this.ms;
   }
 
+  /** Every keyword left unasserted in a schema this pool compiled, once each, in pointer order. */
+  notJudgedAll(): readonly NotJudged[] {
+    const seen = new Map<string, NotJudged>();
+    for (const entry of this.entries.values()) {
+      if (entry.compiled === undefined) continue;
+      for (const item of this.notJudged(entry.pointer, entry.direction)) {
+        const id = `${item.pointer}\u0000${item.keyword}`;
+        if (!seen.has(id)) seen.set(id, item);
+      }
+    }
+    return [...seen.values()].sort((a, b) => (a.pointer < b.pointer ? -1 : a.pointer > b.pointer ? 1 : a.keyword < b.keyword ? -1 : a.keyword > b.keyword ? 1 : 0));
+  }
+
   /** `value` with a chain of local `$ref` followed, and where it ended. Undefined when a reference does not resolve. */
   private follow(value: unknown, at?: string): { node: Node; pointer?: string } | undefined {
     let node = value;

@@ -224,7 +224,7 @@ describe("toFinding: the kernel Finding with its proof", () => {
       { class: "declared", source: "spec", file: expect.stringMatching(/shop\.yaml$/), anchor: "#/components/schemas/NewOrder/properties/total/type" },
     ]);
     expect(finding.claim).toBe('Request body breaks the declared schema on POST /orders (at /body/total): expected type integer, observed string "1200" [type at #/components/schemas/NewOrder/properties/total/type].');
-    expect(finding.repro!.curl).toBe(`curl -X POST "$LOCKSTEP_BASE_ORIGIN"/v1/orders -H "authorization: Bearer $LOCKSTEP_TOKEN" -H 'content-type: application/json' --data-raw '{"total":1200,"currency":"usd","note":"gift"}'`);
+    expect(finding.repro!.curl).toBe(`curl -X POST "$LOCKSTEP_BASE_ORIGIN"/v1/orders -H 'authorization: Bearer '"$LOCKSTEP_TOKEN" -H 'content-type: application/json' --data-raw '{"total":1200,"currency":"usd","note":"gift"}'`);
     expect(finding.fix!.summary).toContain("SDK");
     expect(finding.fingerprint).toBe(fingerprint(finding));
   });

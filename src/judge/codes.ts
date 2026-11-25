@@ -102,8 +102,18 @@ const ROWS: Array<[string, CodeInfo]> = [
     "SDK, CLI, MCP or docs: send only declared parameters, under their wire names. Spec: declare the parameter if the API reads it.",
   ),
   row(
-    "LS-REQ-BODY-MISSING", "body-missing", "Request has no body where one is required", "high", "gating",
-    `The operation requires a request body, or the call was given one, and the request has no body bytes. ${WIRE} Usual causes: the client takes the body argument and never writes it, or writes it only for some methods.`,
+    "LS-REQ-NOT-SENT", "not-sent", "The call ended in an error before any request was sent", "high", "gating",
+    "The subject was given a call the spec accepts, raised an error of its own, and no request reached the wire. The proof is the returned error and an empty call window. Confirm by hand: make the same call with the subject and watch the network. Usual causes: a client that fails while building the request (a missing import, a broken serializer), client-side validation stricter than the spec, a CLI that rejects a declared flag.",
+    "SDK, CLI, MCP or docs: build and send the request for every input the spec accepts.",
+  ),
+  row(
+    "LS-REQ-INPUT-REFUSED", "input-refused", "The subject refused an input the spec accepts, and sent nothing", "medium", "advisory",
+    "A CLI exited with its usage code, or an MCP server answered invalid params, for a call the spec accepts, and no request reached the wire. Advisory: the surface says itself that it does not take this input (a CLI without file upload, a flag it does not have), and the arguments were built by the engine's host for that surface. Confirm by hand: run the command in the evidence. Usual causes: the surface leaves an input kind out by design, a declared parameter with no flag, validation stricter than the spec.",
+    "SDK, CLI, MCP or docs: accept every input the spec accepts, or say in the docs which operations the surface leaves out.",
+  ),
+  row(
+    "LS-REQ-BODY-MISSING", "body-missing", "Request has no body where one is required or was given", "high", "gating",
+    `The operation requires a request body, or the call was given a body with content, and the request has no body bytes. An optional body the call left empty is not reported. ${WIRE} Usual causes: the client takes the body argument and never writes it, or writes it only for some methods.`,
     "SDK, CLI, MCP or docs: write the body the caller gave.",
   ),
   row(
@@ -304,13 +314,23 @@ const ROWS: Array<[string, CodeInfo]> = [
     "Input: give a bindings file for the package, or audit a version the reader covers.",
   ),
   row(
+    "LS-FLOW-STATUS", "flow-status", "A scenario step got another status than the one it expects", "high", "gating",
+    "A step of an authored scenario states the status it expects (expect.status) and the answer carried another one. The proof is the exchange. On the stand-in the answer is the stand-in's own and the finding is set aside. Confirm by hand: send the step's request and read the status. Usual causes: the API's behavior changed, the scenario was written for other data, a credential with other rights.",
+    "API or scenario: make the two agree; the scenario states what the author holds to be right.",
+  ),
+  row(
+    "LS-FLOW-NOT-GONE", "flow-not-gone", "A record the run deleted still answers", "medium", "advisory",
+    "The flow deleted a record it had created, the delete was accepted, and the read that follows did not answer 404 or 410. Advisory: an API that keeps deleted records readable (a soft delete) answers like this by design. Confirm by hand: delete a record and read it. Usual causes: a soft delete, a delete that is queued, a cache in front of the read.",
+    "API or spec: say in the spec what a read after a delete answers.",
+  ),
+  row(
     "LS-SPEC-KEYWORD-NOT-JUDGED", "keyword-not-judged", "A schema keyword of the spec is not asserted by the engine", "info", "advisory",
     "A schema that was used holds a keyword this engine does not assert (unevaluatedProperties, unevaluatedItems, $dynamicRef, contentSchema), a reference that does not resolve, or a schema the validator refused to compile. Values under it were judged without that keyword, so an empty result there is not a proof. Confirm by hand: read the pointer in the evidence. Usual cause: an OpenAPI 3.1 document that uses the newer JSON Schema keywords.",
     "Lockstep: assert the keyword. Spec: none needed.",
   ),
   row(
     "LS-SPEC-EXAMPLE-INVALID", "example-invalid", "An example in the spec fails its own schema", "low", "advisory",
-    "An example or default the spec declares for a parameter, a request body or a response does not pass the schema it sits under. The example is not used as an input. Docs and mock servers built from the spec show a value the API's own contract rejects. Confirm by hand: validate the example at the pointer against the schema beside it. Usual causes: a schema that was tightened after the example was written, a copied example of another type.",
+    "An example or default the spec declares for a parameter, a request body or a response does not pass the schema it sits under. The example is not used as an input. A run reports these as one count in its notes (real specs carry hundreds), not as one finding each; blame reads them when an answer breaks the same keyword. Docs and mock servers built from the spec show a value the API's own contract rejects. Confirm by hand: validate the example at the pointer against the schema beside it. Usual causes: a schema that was tightened after the example was written, a copied example of another type.",
     "Spec: correct the example or the schema.",
   ),
 ];

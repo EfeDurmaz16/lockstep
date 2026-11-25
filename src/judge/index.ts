@@ -27,6 +27,7 @@ export { attribute, evidenceFor, toFinding } from "./blame.js";
 export { attemptReport, idempotencyHeaderOf, judgeAttempts } from "./attempts.js";
 export { judgeDecode } from "./decode.js";
 export { judgeTsTypes } from "./types-ts.js";
+export { judgeFlowStep, type StepExpectation } from "./flow.js";
 export { judgeRequest, type RequestJudgement, type RequestStage } from "./request.js";
 export { isRefusal, judgeResponse, type ResponseJudgement, type ResponseStage } from "./response.js";
 export type * from "./types.js";
@@ -62,6 +63,32 @@ export function judgeExchange(exchange: Exchange, contract: Contract, ctx: Judge
 export function judge(exchange: Exchange, contract: Contract, ctx: JudgeContext): Finding[] {
   const context = ctx.contract === contract ? ctx : { ...ctx, contract };
   return judgeExchange(exchange, contract, context).issues.map((issue) => toFinding(issue, attribute(issue, context), context, evidenceFor(issue, [exchange], context)));
+}
+
+const SLOTS = { path: "path", query: "query", header: "headers", cookie: "cookies" } as const;
+
+/**
+ * Every value the call gives passes the schema the operation declares for it. A subject that
+ * refuses an input the contract itself rejects (an id the target handed out that breaks the
+ * parameter's type) is right to refuse, so nothing is raised for it.
+ */
+function inputAccepted(operation: ContractOperation, input: JudgeContext["call"]["input"]): boolean {
+  for (const param of operation.params) {
+    const group = input[SLOTS[param.decl.in]] as Record<string, unknown> | undefined;
+    const value = group?.[param.decl.wire];
+    if (value === undefined) {
+      if (param.decl.required) return false;
+      continue;
+    }
+    // A header or cookie value of the input is wire text: its schema is read after decoding, not here.
+    if (param.decl.in === "header" || param.decl.in === "cookie") continue;
+    if (param.schema.validate(value, "request").length > 0) return false;
+  }
+  if (input.body !== undefined && operation.body) {
+    const media = operation.body.media.find((entry) => entry.mediaType === input.mediaType) ?? operation.body.media.find((entry) => entry.kind === "json") ?? operation.body.media[0];
+    if (media?.schema && media.schema.validate(input.body, "request").length > 0) return false;
+  } else if (input.body === undefined && operation.body?.required) return false;
+  return true;
 }
 
 const RESPONSE_STAGES: ReadonlySet<JudgeStage> = new Set(["status", "content-type", "response-body"]);
@@ -126,12 +153,16 @@ export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome |
   const last = exchanges.at(-1);
 
   const brokenAnswer = stages["content-type"] === "fail" || stages["response-body"] === "fail";
+  const wireOnly = ctx.subject.target === "docs";
   let attemptIssues: RawIssue[] = [];
   let decodeIssues: RawIssue[] = [];
   if (operation && last && !refused) {
     attemptIssues = judgeAttempts(attemptReport(ordered, operation), context);
     stages = { ...stages, attempts: attemptIssues.length ? "fail" : "pass" };
-    if (outcome !== undefined && brokenAnswer) {
+    if (wireOnly) {
+      // A README example prints what its author chose to print, not the answer: only its wire is judged.
+      stages = { ...stages, decode: "not-applicable" };
+    } else if (outcome !== undefined && brokenAnswer) {
       // The subject was handed an answer that breaks the contract. Whatever it did with it (threw, dropped a
       // field it could not type) says nothing about the subject: the finding is the answer's own, raised above.
       stages = { ...stages, decode: "skipped" };
@@ -144,17 +175,36 @@ export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome |
     stages = { ...stages, attempts: "skipped", ...(outcome !== undefined ? { decode: "skipped" as const } : {}) };
   }
 
+  // Nothing on the wire and an error of the subject's own, for a call the contract accepts: the
+  // subject cannot make this call. Not raised for a host that failed (isSdkError false), for a
+  // call sent without a credential on purpose, or for a case that plants a fault in its input.
+  let notSent: RawIssue | undefined;
+  const plantedInput = ctx.case?.tags?.some((tag) => tag.startsWith("negative")) === true;
+  const asked = contract.operation(ctx.call.operationKey as ContractOperation["key"]);
+  if (ordered.length === 0 && outcome?.kind === "error" && outcome.error.isSdkError && ctx.subject.target !== "control" && ctx.subject.target !== "docs" && !ctx.withoutCredential && !plantedInput && asked && inputAccepted(asked, ctx.call.input)) {
+    // A CLI that exits with its usage code, or an MCP server that answers "invalid params", states that
+    // it does not take this input the way the host handed it over. That is shown and not gating: the
+    // host builds the arguments, and a surface may leave an input out by design (a CLI with no file upload).
+    const refusedInput = (ctx.subject.target === "cli" && outcome.error.className === "exit:2") || (ctx.subject.target === "mcp" && (outcome.error.code === "-32602" || outcome.error.code === "invalid_arguments"));
+    notSent = {
+      code: refusedInput ? "LS-REQ-INPUT-REFUSED" : "LS-REQ-NOT-SENT", kind: refusedInput ? "input-refused" : "not-sent", stage: "route", side: "request", operationKey: ctx.call.operationKey,
+      at: { in: "route" }, wireEqualsInput: false,
+      expected: "one request on the wire", observed: `${outcome.error.className}: ${short(outcome.error.message, 160)} (no request sent)`,
+    };
+    stages = { ...stages, route: "fail" };
+  }
+
   const returned: Evidence[] =
     outcome === undefined ? [] : [{ class: "executed-result", source: ctx.subject.findingSubject, excerpt: short(outcome.kind === "value" ? outcome.value : outcome.error, 240) }];
   const finding = (issue: RawIssue, extra: Evidence[] = []): Finding =>
     toFinding(issue, attribute(issue, context), context, [...evidenceFor(issue, exchanges, context), ...extra]);
-  const findings = [...issues.map((issue) => finding(issue)), ...attemptIssues.map((issue) => finding(issue)), ...decodeIssues.map((issue) => finding(issue, returned))];
+  const findings = [...(notSent ? [finding(notSent, returned)] : []), ...issues.map((issue) => finding(issue)), ...attemptIssues.map((issue) => finding(issue)), ...decodeIssues.map((issue) => finding(issue, returned))];
 
   const failed = Object.values(stages).includes("fail");
   const status = last?.response?.status;
   const answered = !refused && status !== undefined;
   // The control returns nothing, so its call is proven by the wire alone; a subject's needs its returned value judged.
-  const valueJudged = outcome === undefined ? ctx.subject.target === "control" : outcome.kind === "value" && stages.decode !== "skipped";
+  const valueJudged = wireOnly ? true : outcome === undefined ? ctx.subject.target === "control" : outcome.kind === "value" && stages.decode !== "skipped";
   const proven = answered && !failed && status >= 200 && status < 300 && valueJudged;
   const errorPathOnly = answered && !failed && status >= 400 && stages.status === "pass" && (outcome === undefined || outcome.kind === "error");
   return { findings, stages, proven, errorPathOnly };

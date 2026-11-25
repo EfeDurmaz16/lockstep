@@ -31,8 +31,10 @@ const VALUE_KEYS = new Set([
  *  it carries no `Bearer ` prefix for SECRET_PATTERN to find. */
 const SENSITIVE_KEY_PATTERN = /(^|[_-])signature([_-]|$)|^(id[_-]token|session[_-]token|jwt)$/;
 
+// A vendor prefix counts only at the start of a word: "departure_date" and "capture_method"
+// hold "re_" in the middle and are field names, not keys.
 const SECRET_PATTERN =
-  /(?:Bearer\s+)?(?:polar_oat_|polar_pat_|harbor_test_|sk_|pk_|rk_|re_|oat_|pat_)[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]+=*/g;
+  /(?:Bearer\s+)?(?<![A-Za-z0-9])(?:polar_oat_|polar_pat_|harbor_test_|sk_|pk_|rk_|re_|oat_|pat_)[A-Za-z0-9_-]{8,}|Bearer\s+[A-Za-z0-9._~+/-]+=*/g;
 
 export const REDACTED = "[REDACTED]";
 

@@ -15,11 +15,11 @@
 import type { ContractOperation } from "../contract/types.js";
 import { contentDigest } from "../source/document.js";
 import type { EvidenceRecord } from "../targets/types.js";
+import { DEFAULT_IDEMPOTENCY_HEADER } from "../contract/marks.js";
 import { header } from "../wirekit/exchange.js";
 import type { Attempt, AttemptReport, JudgeContext, RawIssue } from "./types.js";
 
-/** The header name read when the operation declares none. */
-export const DEFAULT_IDEMPOTENCY_HEADER = "idempotency-key";
+export { DEFAULT_IDEMPOTENCY_HEADER };
 
 /** Statuses a client is expected to send again after (LS-ATT-NO-RETRY). */
 const RETRYABLE: ReadonlySet<number> = new Set([408, 429, 500, 502, 503, 504]);

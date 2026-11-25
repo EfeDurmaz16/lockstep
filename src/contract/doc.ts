@@ -292,6 +292,7 @@ export function contractOf(doc: SourceDocument, graph: ApiGraph, index: GraphInd
     operation,
     route: (method: string, rawPath: string): RouteMatch<OperationKey> => matchRoute(table, method, rawPath),
     exampleIssues: examplesOf,
+    notJudged: () => pool.notJudgedAll(),
     stats: () => ({ operationsBuilt: built.size, validatorsCompiled: pool.compiled(), compileMs: Math.round(pool.compileMs()) }),
   };
 }

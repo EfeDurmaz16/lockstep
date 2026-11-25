@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { basename, dirname, join, relative, resolve } from "node:path";
 import type { CaseInput, ExpectedRequest, WireCase } from "../cases/types.js";
 import type { Finding } from "../findings/types.js";
+import { shellQuote } from "../judge/blame.js";
 import { isRecord } from "../source/json.js";
 import type { SubjectSpec } from "../subjects/types.js";
 import type { Contract } from "../contract/types.js";
@@ -132,7 +133,7 @@ function goString(text: string): string {
   return text.includes("`") ? JSON.stringify(text) : `\`${text}\``;
 }
 
-const shell = (text: string): string => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(text) ? text : `'${text.replace(/'/g, `'\\''`)}'`);
+const shell = shellQuote;
 
 function has(group: Record<string, unknown> | undefined): boolean {
   return group !== undefined && Object.values(group).some((value) => value !== undefined);
@@ -600,7 +601,9 @@ function curlOf(finding: Finding, record: EvidenceRecord, wireCase: WireCase | u
   }
   lines.push("");
   const file = join(dir, `${nameOf(finding, subject, wireCase)}.curl.sh`);
-  return { kind: "curl", path: file, text: lines.join("\n"), runWith: `sh ${shell(file)}` };
+  // A comment line holds text from the spec and the wire: a line break in it would start a command.
+  const safe = lines.map((line) => (line.startsWith("#") ? line.replace(/[\r\n\u2028\u2029]+/g, " ") : line));
+  return { kind: "curl", path: file, text: safe.join("\n"), runWith: `sh ${shell(file)}` };
 }
 
 /* ------------------------------------------------------------ the entry */
