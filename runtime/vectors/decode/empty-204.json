@@ -6,8 +6,10 @@
   "opKey": "DELETE /v1/widgets/{widget_id}",
   "call": {
     "mode": "call",
-    "path": {
-      "widget_id": "w_1"
+    "args": {
+      "path": {
+        "widget_id": "w_1"
+      }
     }
   },
   "script": {
