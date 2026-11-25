@@ -66,6 +66,15 @@ export const FAULT_PLANS: ReadonlyArray<{ name: string; plan: FaultPlan }> = [
   { name: "timeout", plan: [{ kind: "timeout", ms: 150, times: 1 }] },
 ];
 
+/**
+ * The CLI host starts one process per call (about 60 ms each), so a large run is spent waiting on
+ * it. On the stand-in, above SHARD_MIN_CALLS calls, the CLI's work is split over CLI_SHARDS hosts,
+ * each with its own proxy session. A live target is never sharded: its rate and its one resource
+ * per subject are counted per subject. A replay is not sharded either: it answers in recorded order.
+ */
+export const CLI_SHARDS = 4;
+export const SHARD_MIN_CALLS = 300;
+
 const EMPTY_BUILT: BuiltMap = { invented: [], fromExample: [], fromPool: [] };
 const EMPTY_BASELINE: Baseline = { schema: "lockstep.baseline/v1", entries: [] };
 /** Statuses that say nothing about whether the API accepts the request. */
@@ -582,18 +591,36 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
         cannotJudge = `the target answered every request with 401 or 403: the credential is missing or wrong`;
       } else {
         /* ---- then the subjects: hosts side by side, the subjects of one host one after the other */
-        const lanes = new Map<string, Sender[]>();
+        const faults = scriptedFaults && !options.scenarios ? faultOperations(contract) : [];
+        interface Work { sender: Sender; cases: readonly WireCase[]; flows: readonly Flow[]; faults: boolean }
+        const lanes = new Map<string, Work[]>();
         for (const sender of senders) {
           const host = hostOf(sender.spec.id as KitSubjectId);
-          lanes.set(host, [...(lanes.get(host) ?? []), sender]);
+          lanes.set(host, [...(lanes.get(host) ?? []), { sender, cases: plan.cases.cases, flows: plan.flows.flows, faults: true }]);
         }
-        const faults = scriptedFaults && !options.scenarios ? faultOperations(contract) : [];
+        const cli = senders.find((sender) => sender.spec.id === "cli");
+        const calls = plan.cases.cases.length + plan.flows.flows.reduce((sum, flow) => sum + flow.steps.length + flow.teardown.length, 0);
+        if (cli && plan.kit && plan.target.kind === "stand-in" && calls > SHARD_MIN_CALLS && (cli.subject as KitSubject).loadFailure() === undefined) {
+          const shards: Sender[] = [cli];
+          for (let n = 1; n < CLI_SHARDS; n += 1) {
+            const session = await startProxy({ target, contract, subject: "cli", ledger, budget, runtime, placeholder });
+            closers.unshift(() => session.close());
+            const [subject] = await kitSubjects(plan.kit.dir, plan.kit.source, ["cli"], () => ({ ...depsOf("cli"), session }));
+            if (!subject) continue;
+            closers.unshift(() => subject.close());
+            if (subject.loadFailure() === undefined) shards.push({ subject, spec: cli.spec, session });
+          }
+          lanes.delete("cli");
+          shards.forEach((sender, n) => {
+            lanes.set(`cli#${n}`, [{ sender, cases: plan.cases.cases.filter((_one, at) => at % shards.length === n), flows: plan.flows.flows.filter((_one, at) => at % shards.length === n), faults: n === 0 }]);
+          });
+        }
         await Promise.all(
           [...lanes.values()].map(async (lane) => {
-            for (const sender of lane) {
-              await runCases(state, sender, plan.cases.cases);
-              for (const flow of plan.flows.flows) await runFlow(state, sender, flow);
-              await runFaults(state, sender, faults);
+            for (const work of lane) {
+              await runCases(state, work.sender, work.cases);
+              for (const flow of work.flows) await runFlow(state, work.sender, flow);
+              if (work.faults) await runFaults(state, work.sender, faults);
             }
           }),
         );
