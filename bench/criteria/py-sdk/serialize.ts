@@ -31,10 +31,18 @@ function covers(got: unknown, want: Record<string, unknown>): boolean {
   return Object.entries(want).every(([key, value]) => key in (got as Record<string, unknown>) && JSON.stringify((got as Record<string, unknown>)[key]) === JSON.stringify(value));
 }
 
+/** Client options that make an SDK return its model classes when the default return value is a plain dict. */
+const MODEL_OPTIONS: Array<Record<string, unknown>> = [{ validate: true }, { strict_response_validation: true }];
+
+// v2: when the default return value has none of the helpers (a plain dict), the SDK's model mode is
+// tried (a client built with validate=True) and its models are judged, with the plain default named as
+// a gap. v1 stopped at the dict and failed an SDK that does have models behind an option; the rubric
+// row grades that state PARTIAL (rubric-py-sdk.md, T6: "With validate=True, pydantic model_dump and a
+// full repr exist. No to_dict or to_json; default dicts have none of it").
 export const t6 = defineCriterion({
   id: "py-sdk/T6",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -81,18 +89,56 @@ export const t6 = defineCriterion({
     const long = longKey ? { ...body, [longKey]: "x".repeat(4_000) } : undefined;
     const idValue = Object.values(body).find((value) => typeof value === "string" && value.length >= 3) as string | undefined;
 
-    const worker = await pyWorker(ctx, { probes: { "probe:call": { kind: "call", binding, serialize: true } } }, { env: NO_EGRESS });
-    const first = await runProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [{ ...ok, body: { json: sent } }] }] } });
+    const probes = { "probe:call": { kind: "call" as const, binding, serialize: true } };
+    const script = { steps: [{ match: role.match, respond: [{ ...ok, body: { json: sent } }] }] };
+    let worker = await pyWorker(ctx, { probes }, { env: NO_EGRESS });
+    const first = await runProbe(worker, "probe:call", role.args, { script });
     if (!first.report) return ctx.unknown(`the probe did not run: ${first.failure}`);
     if (!first.report.ok) return ctx.unknown(`the main call raised ${first.report.name}: ${String(first.report.str).slice(0, 160)}`);
-    const ser = first.report.serialize as Serialized;
+    const judge = (ser: Serialized) => {
+      const toDict = Boolean(ser.to_dict && !("error" in ser.to_dict) && ser.to_dict.isDict && covers(ser.to_dict.plain, sent));
+      const toJson = Boolean(ser.to_json && !("error" in ser.to_json) && ser.to_json.type === "str" && covers(ser.to_json.parsed, sent));
+      const fieldsSet = ser.model_fields_set;
+      const tellsApart = Boolean(fieldsSet && nulled && dropped && fieldsSet.includes(nulled) && !fieldsSet.includes(dropped));
+      const reprNames = ser.repr.includes(ser.type) && (!idValue || ser.repr.includes(idValue));
+      const summary = `${ser.type}: to_dict ${ser.to_dict ? ("error" in ser.to_dict ? ser.to_dict.error : toDict ? "matches the body" : "differs from the body") : "absent"}; to_json ${ser.to_json ? ("error" in ser.to_json ? ser.to_json.error : toJson ? "matches" : "differs") : "absent"}; model_fields_set ${fieldsSet ? `has ${nulled ?? "-"} (null) ${fieldsSet.includes(nulled ?? "") ? "yes" : "no"}, ${dropped ?? "-"} (missing) ${fieldsSet.includes(dropped ?? "") ? "yes" : "no"}` : "absent"}; repr ${JSON.stringify(ser.repr.slice(0, 160))}`;
+      return { ser, toDict, toJson, fieldsSet, tellsApart, reprNames, summary };
+    };
     const evidence: EvidenceRef[] = [];
-    const toDict = ser.to_dict && !("error" in ser.to_dict) && ser.to_dict.isDict && covers(ser.to_dict.plain, sent);
-    const toJson = ser.to_json && !("error" in ser.to_json) && ser.to_json.type === "str" && covers(ser.to_json.parsed, sent);
-    const fieldsSet = ser.model_fields_set;
-    const tellsApart = Boolean(fieldsSet && nulled && dropped && fieldsSet.includes(nulled) && !fieldsSet.includes(dropped));
-    const reprNames = ser.repr.includes(ser.type) && (!idValue || ser.repr.includes(idValue));
-    evidence.push({ kind: "result", summary: `${ser.type}: to_dict ${ser.to_dict ? ("error" in ser.to_dict ? ser.to_dict.error : toDict ? "matches the body" : "differs from the body") : "absent"}; to_json ${ser.to_json ? ("error" in ser.to_json ? ser.to_json.error : toJson ? "matches" : "differs") : "absent"}; model_fields_set ${fieldsSet ? `has ${nulled ?? "-"} (null) ${fieldsSet.includes(nulled ?? "") ? "yes" : "no"}, ${dropped ?? "-"} (missing) ${fieldsSet.includes(dropped ?? "") ? "yes" : "no"}` : "absent"}; repr ${JSON.stringify(ser.repr.slice(0, 120))}` });
+    let judged = judge(first.report.serialize as Serialized);
+    evidence.push({ kind: "result", summary: judged.summary });
+    const plainDefault = !judged.toDict && !judged.toJson && !judged.fieldsSet;
+    let modelMode: string | undefined;
+    let nullRejected = false;
+    if (plainDefault) {
+      // A model mode that validates may reject the null bench sends for a field the spec does not make
+      // nullable; the helpers are then read on a body with that field left out as well.
+      const { [nulled ?? ""]: _nulledValue, ...withoutNull } = sent;
+      void _nulledValue;
+      const noNullScript = { steps: [{ match: role.match, respond: [{ ...ok, body: { json: withoutNull } }] }] };
+      search: for (const options of MODEL_OPTIONS) {
+        const name = Object.keys(options)[0]!;
+        const modelWorker = await pyWorker(ctx, { probes }, { env: NO_EGRESS, clientOptions: options }).catch(() => undefined);
+        if (!modelWorker) continue;
+        for (const [attempt, attemptScript] of [["null sent", script], ["null left out", noNullScript]] as const) {
+          const again = await runProbe(modelWorker, "probe:call", role.args, { script: attemptScript }).catch(() => undefined);
+          if (!again?.report?.ok) {
+            evidence.push({ kind: "result", summary: `with ${name}=True (${attempt}): ${again?.report ? `${again.report.name}: ${String(again.report.str).slice(0, 140)}` : (again?.failure ?? "the host did not take the option")}` });
+            if (!again?.report) continue search;
+            continue;
+          }
+          const candidate = judge(again.report.serialize as Serialized);
+          evidence.push({ kind: "result", summary: `with ${name}=True (${attempt}), ${candidate.summary}` });
+          if (!candidate.toDict && !candidate.toJson && !candidate.fieldsSet) continue search;
+          judged = candidate;
+          worker = modelWorker;
+          modelMode = name;
+          nullRejected = attempt === "null left out";
+          break search;
+        }
+      }
+    }
+    const { ser, toDict, toJson, fieldsSet, tellsApart, reprNames } = judged;
 
     let short: boolean | undefined;
     if (long) {
@@ -103,9 +149,11 @@ export const t6 = defineCriterion({
     }
     if (!toDict && !toJson && !fieldsSet) return ctx.fail(`the default return value (${ser.type}) has no to_dict(), no to_json() and no model_fields_set`, evidence);
     const gaps: string[] = [];
+    if (modelMode) gaps.push(`the default return value (${(first.report.serialize as Serialized).type}) has none of it; the model returned with ${modelMode}=True is judged`);
     if (!toDict) gaps.push("no to_dict() that returns the body");
     if (!toJson) gaps.push("no to_json() that returns the body");
     if (!nulled || !dropped) gaps.push("the response has too few optional fields to tell null from missing");
+    else if (nullRejected) gaps.push(`a null ${nulled} is rejected with ${modelMode}=True, so null against missing was not compared`);
     else if (!tellsApart) gaps.push(`model_fields_set does not tell a null ${nulled} from a missing ${dropped}`);
     if (!reprNames) gaps.push("repr does not show the type name and a key field");
     if (short === false) gaps.push(`repr of a large model is not cut near 1024 characters`);

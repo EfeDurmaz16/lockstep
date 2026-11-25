@@ -85,3 +85,20 @@ export function formattedFields(model: SpecModel, op: SpecOperation, test: (fiel
 
 export const isInt64 = (field: Json): boolean => field.type === "integer" && field.format === "int64";
 export const isDecimal = (field: Json): boolean => typeof field.format === "string" && /^decimal|^money$/.test(field.format);
+
+/**
+ * The first of an exemplar's named roles whose operation passes `test`. A kit finds an operation with a
+ * property in its own manifest (core/roles.ts roleWhere); an exemplar's roles.json is taken as written, so
+ * a row that needs an operation with a property (a multipart file field, an int64 or decimal response
+ * field) asks its roles by name: the usual ones, then a role the file names for that property
+ * (bench.roles/v1 keeps any role key: "upload", "int64", "decimal"). The test reads the pinned spec, so a
+ * role that names an operation without the property is not used.
+ */
+export function namedRoleWhere<Role extends { opKey: string }>(ctx: { role(name: never): Role | undefined }, names: readonly string[], test: (opKey: string) => boolean): Role | undefined {
+  const lookup = ctx.role as unknown as (name: string) => Role | undefined;
+  for (const name of names) {
+    const role = lookup(name);
+    if (role && test(role.opKey)) return role;
+  }
+  return undefined;
+}

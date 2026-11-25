@@ -82,25 +82,41 @@ function specOf(ctx: Pick<ApplyContext, "spec" | "subject">, opKey: string) {
   return model ? specOperationFor(model, opKey, new Set((ctx.subject.manifest?.operations ?? []).map((row) => row.key.split("#")[0]!))) : undefined;
 }
 
-/** The upload: an operation whose multipart body has a file field, and that field. */
+/** The "upload" role of a roles.json: the role and the body field whose value is "$file". */
+function namedUpload(ctx: Pick<ApplyContext, "role">): { role: RoleBinding; field: string } | undefined {
+  const role = (ctx.role as unknown as (name: string) => RoleBinding | undefined)("upload");
+  const body = role?.args.body;
+  const field = isObject(body) ? Object.entries(body).find(([, value]) => value === "$file")?.[0] : undefined;
+  return role && field ? { role, field } : undefined;
+}
+
+/**
+ * The upload: an operation whose multipart body has a file field, and that field. With a spec, the
+ * create or update role when the spec gives its body a file field; else (v2) the "upload" role a
+ * roles.json names, when the spec gives that operation a multipart file field too. v1 stopped at the
+ * create and update roles, so a subject whose create role is a JSON operation and whose upload is
+ * bound under its own role had "no upload operation is bound" although both the spec and the roles
+ * name one.
+ */
 function uploadOf(ctx: Pick<ApplyContext, "spec" | "subject" | "role">): { role: RoleBinding; field: string } | undefined {
   const model = ctx.spec();
-  if (!model) {
-    const role = (ctx.role as unknown as (name: string) => RoleBinding | undefined)("upload");
-    const body = role?.args.body;
-    const field = isObject(body) ? Object.entries(body).find(([, value]) => value === "$file")?.[0] : undefined;
-    return role && field ? { role, field } : undefined;
-  }
-  const fieldOf = (opKey: string): string | undefined => {
+  if (!model) return namedUpload(ctx);
+  const fieldsOf = (opKey: string): string[] | undefined => {
     const op = specOf(ctx, opKey);
-    return op ? multipartFileFields(model, op.method, op.path)[0] : undefined;
+    return op ? multipartFileFields(model, op.method, op.path) : undefined;
   };
   for (const name of ["create", "update"] as const) {
-    const role = roleWhere(ctx, name, (opKey) => Boolean(fieldOf(opKey)));
-    const field = role ? fieldOf(role.opKey) : undefined;
+    const role = roleWhere(ctx, name, (opKey) => Boolean(fieldsOf(opKey)?.length));
+    const field = role ? fieldsOf(role.opKey)?.[0] : undefined;
     if (role && field) return { role, field };
   }
-  return undefined;
+  const named = namedUpload(ctx);
+  if (!named) return undefined;
+  const fields = fieldsOf(named.role.opKey);
+  // The spec does not list the operation: the role is taken as written. It lists it with no file field: not an upload.
+  if (!fields) return named;
+  if (!fields.length) return undefined;
+  return { role: named.role, field: fields.includes(named.field) ? named.field : fields[0]! };
 }
 
 /** The download: an operation whose first 2xx answer is bytes, and its media type. */
@@ -549,7 +565,7 @@ function goFiles(ctx: RunContext, upload: { role: RoleBinding; field: string } |
 export const s2 = defineCriterion({
   id: "docs/S2",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,

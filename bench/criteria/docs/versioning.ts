@@ -13,9 +13,9 @@ import type { SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { operationOf, regenerate, type SpecDoc } from "../mcp/regen.js";
 import { clientPrelude, hover } from "./hover.js";
-import { carriesRepo, docRoot, LABEL, REPO_SCOPE, scriptOf, sdkTargets, tryWorker } from "./probe.js";
+import { carriesRepo, docRoot, LABEL, REPO_SCOPE, scriptOf, sdkTargets, tryWorker, tsEntry } from "./probe.js";
 import { ref } from "./refs.js";
-import { fences, tscCheck } from "./support.js";
+import { declarationFiles, fences, tscCheck } from "./support.js";
 
 const FIELD = "bench_required_field";
 
@@ -47,10 +47,97 @@ function pairs(text: string): Array<{ before: string; after: string; lang: strin
   return out;
 }
 
+interface MajorRelease {
+  major: number;
+  /** 1-based line of the release heading in the changelog. */
+  line: number;
+  /** Code identifiers (backticked) the release's breaking group names. */
+  identifiers: string[];
+  /** The release entry itself points at the migration guide. */
+  linksGuide: boolean;
+  breaking: boolean;
+}
+
+/** Major releases (N.0.0, N at least 2) of a shipped changelog, with what each breaking group names. */
+export function majorReleases(changelog: string): MajorRelease[] {
+  const lines = changelog.split("\n");
+  const starts = lines.map((line, index) => (/^##\s/.test(line) ? index : -1)).filter((index) => index >= 0);
+  const out: MajorRelease[] = [];
+  for (const [position, start] of starts.entries()) {
+    const version = /^##\s+\[?v?(\d+)\.0\.0\]?(?![\w.-])/.exec(lines[start]!);
+    if (!version || Number(version[1]) < 2) continue;
+    const body = lines.slice(start, starts[position + 1] ?? lines.length);
+    let group = "";
+    let breaking = false;
+    const identifiers: string[] = [];
+    for (const line of body) {
+      const trimmed = line.trim();
+      if (/^###\s|^\*\*[^*]+\*\*:?\s*$/.test(trimmed)) {
+        group = trimmed;
+        if (/break/i.test(group)) breaking = true;
+        continue;
+      }
+      if (!/break/i.test(group)) continue;
+      for (const match of trimmed.matchAll(/`([^`]+)`/g)) {
+        const name = match[1]!.trim();
+        // A name a reader can search for: a member path, or one identifier with an underscore or an inner capital (not a plain word such as `string`).
+        if (/^[A-Za-z_$][\w$]*([.#][A-Za-z_$][\w$]*)*(\(\))?$/.test(name) && (/[.#_]/.test(name) || /[a-z0-9][A-Z]/.test(name))) identifiers.push(name.replace(/\(\)$/, ""));
+      }
+    }
+    out.push({ major: Number(version[1]), line: start + 1, identifiers: [...new Set(identifiers)], linksGuide: /\b(MIGRATION|MIGRATING|UPGRADING|UPGRADE)(_?GUIDE)?\.md\b|migration guide/i.test(body.join("\n")), breaking });
+  }
+  return out;
+}
+
+/** Whether a migration guide covers a major: it names the version, or one of the identifiers (or their owning type) its breaking group names. */
+function guideCovers(guide: string, release: MajorRelease): boolean {
+  const n = release.major;
+  if (new RegExp(`(?<![\\w.])v${n}\\b|(?<![\\d.])${n}\\.0(\\.0)?\\b|(?<![\\d.])${n}\\.x\\b|\\bversion ${n}\\b`, "i").test(guide)) return true;
+  return release.identifiers.some((name) => guide.includes(name) || (name.split(/[.#]/)[0]!.length >= 6 && guide.includes(name.split(/[.#]/)[0]!)));
+}
+
+/** Every @deprecated tag of the shipped declarations: its file, line and text (to the end of the comment or the next tag). */
+function deprecationMarkers(dir: string): Array<{ file: string; line: number; text: string }> {
+  const out: Array<{ file: string; line: number; text: string }> = [];
+  const seen = new Set<string>();
+  for (const file of declarationFiles(dir)) {
+    // One declaration per module: a package ships the same text as .d.ts and .d.mts.
+    const key = file.replace(/\.d\.(m|c)?ts$/, "");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const lines = readFileSync(file, "utf8").split("\n");
+    for (const [index, line] of lines.entries()) {
+      const at = line.indexOf("@deprecated");
+      if (at < 0) continue;
+      let text = line.slice(at + "@deprecated".length);
+      for (let next = index + 1; next < lines.length && next < index + 8; next += 1) {
+        const more = lines[next]!;
+        if (/\*\/|^\s*\*\s*@\w+/.test(more) || text.includes("*/")) break;
+        text += ` ${more.replace(/^\s*\*\s?/, "")}`;
+      }
+      out.push({ file, line: index + 1, text: text.replace(/\*\/.*$/, "").replace(/\s+/g, " ").trim() });
+    }
+  }
+  return out;
+}
+
+const GUIDED = /\buse\b|\binstead\b|\breplace|\bprefer\b|\bmigrate\b|\bin favou?r of\b|\bsee\b|https?:\/\/|\{@link/i;
+
+// v2: a subject that cannot be regenerated (a published SDK) is read from what it ships, in the three
+// places the rule names. v1 counted the guide's before and after pairs and stopped at unknown.
+// - "Every major": the shipped changelog lists the major releases (N.0.0). A major whose breaking
+//   group names code identifiers the migration guide never mentions, in a guide that does not name
+//   that version and an entry that does not point at the guide, has no migration guide.
+// - "Announce with replacement and link": every @deprecated tag of the shipped declarations is read;
+//   one that names no replacement and no link does not tell the caller what to do.
+// A guide that covers none of the majors bench can look for fails (the regenerated-kit path fails a
+// guide that does not mention the breaking change); any other found miss is partial. With none found
+// the row stays unknown: whether every breaking change has a pair that compiles still needs the
+// releases themselves. The kit path now reads a marker's guidance with the same words (GUIDED).
 export const v3 = defineCriterion({
   id: "docs/V3",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -62,12 +149,30 @@ export const v3 = defineCriterion({
     return ctx.subject.manifest?.packages.ts || ctx.subject.manifest?.packages.python ? true : { na: "the subject ships no SDK to migrate" };
   },
   async run(ctx) {
-    if (ctx.subject.kind !== "kit") {
+    if (ctx.subject.kind !== "kit" || !ctx.subject.lockstepCli) {
       const guide = migrationGuide(ctx.subject.root);
       if (!guide) return carriesRepo(ctx.subject) ? ctx.fail("the subject ships no migration guide") : ctx.unknown(`no migration guide ships in the package; ${REPO_SCOPE}`);
       const found = pairs(guide.text);
       const evidence: EvidenceRef[] = [{ kind: "file", summary: `${guide.file}: ${found.length} before and after pairs` }];
       if (!found.length) return ctx.fail(`${guide.file} has no before and after code`, evidence);
+      const dir = docRoot(ctx.subject.root);
+      const changelogFile = ["CHANGELOG.md", "CHANGES.md", "HISTORY.md"].find((name) => existsSync(join(dir, name)));
+      const majors = changelogFile ? majorReleases(readFileSync(join(dir, changelogFile), "utf8")) : [];
+      // A major is judged when bench can look for it: its breaking group names code, or its entry points at the guide.
+      const judged = majors.filter((release) => release.linksGuide || (release.breaking && release.identifiers.length > 0));
+      const uncovered = judged.filter((release) => !release.linksGuide && !guideCovers(guide.text, release));
+      if (changelogFile) evidence.push({ kind: "file", summary: `${changelogFile}: major releases ${majors.map((release) => `${release.major}.0.0 (line ${release.line}${release.breaking ? "" : ", no breaking group"}${release.linksGuide ? ", points at the guide" : ""})`).join(", ") || "none"}; ${judged.length} can be looked for in the guide; not in ${guide.file}: ${uncovered.map((release) => `${release.major}.0.0 (${release.identifiers.slice(0, 3).join(", ")})`).join("; ") || "none"}` });
+      const pkg = tsEntry(ctx.subject);
+      const markers = pkg ? deprecationMarkers(pkg.dir) : [];
+      const bare = markers.filter((marker) => !GUIDED.test(marker.text));
+      if (pkg) evidence.push({ kind: "file", summary: `${markers.length} @deprecated tags in the shipped TypeScript declarations; ${bare.length} name no replacement and no link${bare.length ? ` (first: ${bare[0]!.file.slice(ctx.subject.root.length + 1)}:${bare[0]!.line} "${bare[0]!.text.slice(0, 90)}")` : ""}` });
+      const gaps = [
+        ...(uncovered.length ? [`${uncovered.length} of ${judged.length} major releases bench can look for are not in the migration guide (${uncovered.map((release) => `${release.major}.0.0`).join(", ")})`] : []),
+        ...(bare.length ? [`${bare.length} of ${markers.length} @deprecated markers name no replacement and no link`] : []),
+      ];
+      // As on a regenerated kit, a guide that covers none of the breaking releases bench can look for fails the row's core.
+      if (judged.length && uncovered.length === judged.length) return ctx.fail(`${guide.file} has ${found.length} before and after pairs; ${gaps.join("; ")}`, evidence);
+      if (gaps.length) return ctx.partial(`${guide.file} has ${found.length} before and after pairs; ${gaps.join("; ")}`, evidence);
       return ctx.unknown(`${guide.file} has ${found.length} before and after pairs; an exemplar cannot be regenerated, so whether every breaking change gets a pair that compiles is not measured`, evidence);
     }
     const create = ctx.role("create");
@@ -117,7 +222,7 @@ export const v3 = defineCriterion({
     if (pkg && binding && existsSync(join(regenerated.dir, pkg.entry))) {
       const hovered = await hover(ctx.scratch, clientPrelude(join(regenerated.dir, pkg.entry), pkg.clientExport), [`client.${binding.join(".")}`]);
       const tag = hovered.results?.[0]?.tags.find((candidate) => candidate.name === "deprecated");
-      marker = { tagged: Boolean(tag), guided: Boolean(tag && /\buse\b|\binstead\b|\breplace|https?:\/\//i.test(tag.text)) };
+      marker = { tagged: Boolean(tag), guided: Boolean(tag && GUIDED.test(tag.text)) };
     }
     evidence.push({ kind: "file", summary: `${guide.file.split("/").pop()}: names ${FIELD} ${named}; ${found.length} before and after pairs${ts ? " (one in TypeScript)" : ""}; deprecated ${other.key}: TS @deprecated ${marker?.tagged ?? "not read"}, names a replacement or link ${marker?.guided ?? "not read"}` });
     if (!named) return ctx.fail(`the migration guide does not mention the newly required ${FIELD}`, evidence);
@@ -128,6 +233,21 @@ export const v3 = defineCriterion({
     return ctx.pass("the migration guide covers the breaking change with before and after code that compiles, and the deprecation marker names a replacement or link", evidence);
   },
   redFixtures: [
+    {
+      id: "major-not-in-shipped-guide",
+      describe: "a subject with no generator ships a changelog with a breaking 2.0.0 and a migration guide that never mentions it",
+      async build(fx) {
+        const base = await fx.base({ kind: "kit", specId: "harbor" });
+        const mutated = await fx.mutate(
+          base,
+          writeFile("CHANGELOG.md", ["# Changelog", "", "## 2.0.0 (2026-11-01)", "", "### Breaking changes", "", "* `orders.cancel` was removed; `Order.total_cents` replaces `Order.total`.", "", "## 1.0.0 (2026-10-01)", "", "First release.", ""].join("\n"), "a changelog with a breaking major"),
+          writeFile("MIGRATION.md", ["# Migration guide", "", "## Client options", "", "Before:", "", "```ts", "const client = new Client({ key });", "```", "", "After:", "", "```ts", "const client = new Client({ apiKey: key });", "```", ""].join("\n"), "a migration guide that covers another change"),
+        );
+        // No generator: the subject is judged from the guide and changelog it ships.
+        const { lockstepCli: _generator, ...shipped } = mutated;
+        return shipped;
+      },
+    },
     {
       id: "no-migration-guide",
       describe: "the generator writes no migration guide",

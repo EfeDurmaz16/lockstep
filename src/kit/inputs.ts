@@ -21,9 +21,9 @@ import type { ApiGraph } from "../graph/types.js";
 import { LOCKFILE_NAME, lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
 import type { LockfileV1 } from "../lock/v1-types.js";
 import type { McpServerConfig } from "../mcp-server.js";
-import type { SpecOverlay } from "../overlay.js";
-import { resolveProject, type ProjectConfig } from "../project.js";
-import type { WebhookSignature } from "../ir.js";
+import { projectLoadOptions, resolveProject, type ProjectConfig } from "../project.js";
+
+export { projectLoadOptions };
 import { DEFAULT_PYTHON_FLOOR } from "../python-floor.js";
 import { contentDigest, specInfoVersion, type Digest } from "../source/document.js";
 import { resolveStyle, type GenerateStyle, type McpMode } from "./options.js";
@@ -92,20 +92,6 @@ export interface GenerationInputs {
 export const PROJECT_FILE = "lockstep.yaml";
 /** The names a kit stores its spec copy under (the generate rule). */
 const STORED_SPECS = ["openapi.yaml", "schema.graphql"] as const;
-
-/**
- * What a product path loads the project's spec with: its overlay, its webhook signature and its `hints:`
- * setting (design-pr3 decision 2). Every loader that builds the graph a kit is generated, verified or proved
- * from passes these, so `hints: off` reaches the lowerer (no owner-hint fact in graph.ndjson) and not only the
- * name solver, and the graph a v1 lock is migrated against is the graph generation reads.
- */
-export function projectLoadOptions(project: ProjectConfig | null | undefined): { overlay?: SpecOverlay; webhookSignature?: WebhookSignature; readOwnerHints?: boolean } {
-  return {
-    ...(project?.overlay ? { overlay: project.overlay } : {}),
-    ...(project?.webhookSignature ? { webhookSignature: project.webhookSignature } : {}),
-    ...(project?.hints !== undefined ? { readOwnerHints: project.hints } : {}),
-  };
-}
 
 /** The graph of a spec text, through openApi for both dialects (SDL enters through graphqlGraphOf, cut C3). */
 function graphOfText(input: string, text: string, project: ProjectConfig | undefined, graphqlName: string | undefined): ApiGraph {

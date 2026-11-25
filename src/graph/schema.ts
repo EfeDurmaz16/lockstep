@@ -389,6 +389,7 @@ class Table implements LoweringTypeTable {
     for (const [id, decl] of this.decls) {
       if (!decl) throw new Error(`type table: component ${id} was declared and never lowered`);
       decl.structural = structuralDigest(decl);
+      LOWERED_STRUCTURAL.set(decl.shape, { nullable: decl.nullable, digest: decl.structural });
     }
     for (const [id, first] of sameAsGroups(this.decls.values())) this.decls.get(id)!.sameAs = first;
     for (const decl of this.decls.values()) deepFreeze(decl);
@@ -1220,8 +1221,17 @@ export function objectLike(shape: Shape | undefined, lookup: (id: TypeId) => Typ
 
 /** CanonicalHasher over the shape with children named by id; pointers, origins, docs and examples left out. */
 export function structuralDigest(decl: Pick<TypeDecl, "shape" | "nullable">): TypeDecl["structural"] {
+  const lowered = LOWERED_STRUCTURAL.get(decl.shape);
+  if (lowered && lowered.nullable === decl.nullable && Object.isFrozen(decl.shape)) return lowered.digest;
   return new CanonicalHasher().update({ nullable: decl.nullable, shape: structuralShape(decl.shape) }).digest();
 }
+
+/**
+ * The digest the type table computed for a shape it then froze with its decl (`finish`), by the shape object.
+ * The graph writer asks for every decl's structural digest again, to leave out the ones it can predict, and a
+ * frozen shape cannot have changed since. Only `finish` writes here, so a shape built anywhere else is hashed.
+ */
+const LOWERED_STRUCTURAL = new WeakMap<object, { nullable: boolean; digest: TypeDecl["structural"] }>();
 
 function structuralUse(use: Use): unknown {
   if ("id" in use) return { ref: use.id, nullable: use.nullable };

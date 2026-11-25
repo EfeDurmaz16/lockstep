@@ -19,6 +19,7 @@ import { omissionLine } from "./adapter.js";
 import { fidelityReadme } from "./fidelity.js";
 import { IR_FORMAT, irSha256Of } from "./release-artifacts.js";
 import { docsAuthScheme } from "./legacy-emit/shared.js";
+import { isAuthFallbackView } from "./legacy-emit/adapter.js";
 import { buildDocCall, cliLine, seededPathValue, synthOptionsFor, type DocCall, type DocCallNames } from "./doc-calls.js";
 import { containsFile, synthesizeParam, type ExampleHints, type Scalar } from "./example-synth.js";
 import { renderLlmsTxt, renderSkillFrontmatter, skillName, type LlmsLink } from "./llms-txt.js";
@@ -115,6 +116,19 @@ function authKind(api: ApiIR): string {
 
 function hasAuth(api: ApiIR): boolean {
   return authKind(api) !== "none";
+}
+
+/**
+ * The spec declares no scheme, but the kit carries the auth fallback (DECISIONS.md 2026-11-22, decision 3):
+ * every surface sends the one credential only when it is set. The docs still say the API declares no
+ * authentication, as they did before the fallback, and name the credential as optional.
+ */
+function fallbackAuthOnly(api: ApiIR): boolean {
+  return hasAuth(api) && isAuthFallbackView(api);
+}
+
+function fallbackCredentialSentence(api: ApiIR, env: string): string {
+  return `If your deployment needs a key anyway, set \`${env}\`. The SDKs, the CLI and the MCP server send it only when it is set. ${authSentence(api)}`;
 }
 
 function namesOf(input: KitDocsInput, plan: SurfaceOperationPlan): DocCallNames {
@@ -480,12 +494,13 @@ function authSentence(api: ApiIR): string {
 }
 
 function authSection(input: KitDocsInput, brand: KitBrand): string[] {
-  if (!hasAuth(input.api)) {
+  if (!hasAuth(input.api) || fallbackAuthOnly(input.api)) {
     return [
       "## Configuration",
       "",
       `This API does not declare authentication. Requests go to \`${input.api.baseUrl}\`. Set \`${brand.baseUrlEnv}\` to send them somewhere else, such as a sandbox.`,
       "",
+      ...(fallbackAuthOnly(input.api) ? [fallbackCredentialSentence(input.api, brand.apiKeyEnv), ""] : []),
     ];
   }
   return [
@@ -1006,7 +1021,7 @@ export function renderMaintaining(input: KitDocsInput): string {
     "",
     "## Ownership",
     "",
-    hasAuth(input.api)
+    hasAuth(input.api) && !fallbackAuthOnly(input.api)
       ? "You own this folder. Nothing here requires calling Lockstep. Keep API keys in the environment and out of this folder."
       : "You own this folder. Nothing here requires calling Lockstep. This API does not declare authentication.",
     "",
@@ -1212,7 +1227,9 @@ function renderAgentsMd(input: KitDocsInput, write: DocExample | undefined, read
     "",
     `When a task needs the ${brand.product} API, call it through these surfaces, not raw HTTP. Do not invent operations or ids: list or create first, or ask the user. Confirm with the user before any delete.`,
     "",
-    ...(hasAuth(input.api)
+    ...(fallbackAuthOnly(input.api)
+      ? [`- This API does not declare authentication. If a key is needed anyway, read it from \`${brand.apiKeyEnv}\` and pass it as \`apiKey\` (TypeScript) or \`api_key\` (Python); the CLI reads \`${cliKeyEnv(input, brand)}\` itself. Every surface sends it only when it is set. Never print it, log it, or write it into this folder, reports, or traces.`]
+      : hasAuth(input.api)
       ? [`- Credentials: read the key from \`${brand.apiKeyEnv}\` and pass it as \`apiKey\` (TypeScript) or \`api_key\` (Python). The CLI reads \`${cliKeyEnv(input, brand)}\` itself. Never print it, log it, or write it into this folder, reports, or traces.`]
       : ["- This API does not declare authentication."]),
     `- Base URL: \`${input.api.baseUrl}\`. \`${brand.baseUrlEnv}\` points the examples at a sandbox.`,
@@ -1380,7 +1397,7 @@ export function renderKitDocs(rawInput: KitDocsInput, skillPerResourceMax: numbe
   const brand = input.brand;
   const summary = `Typed TypeScript and Python SDKs, the \`${input.names.npmBin}\` CLI and MCP tools for the ${brand.product} API: ${modeledCount(input.api)} operations across ${input.api.resources.length} resources.`;
   const details = [
-    `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`token\`.` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
+    `Install with \`${installCommand(input, "ts")}\` or \`${installCommand(input, "py")}\`${unpublished(input).length ? ` (not on ${unpublished(input).join(" or ")} yet; the path is this folder)` : ""}.${hasAuth(input.api) ? ` Authenticate by passing the key from \`${brand.apiKeyEnv}\` as \`apiKey\` (TypeScript) or \`api_key\` (Python).` : ""} Requests go to \`${input.api.baseUrl}\` unless \`${brand.baseUrlEnv}\` says otherwise.`,
   ];
   const docsLinks: LlmsLink[] = [
     { title: "README", url: "README.md", notes: "install, authentication, the first call, pagination, errors, retries, CLI" },

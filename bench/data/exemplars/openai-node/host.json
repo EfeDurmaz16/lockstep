@@ -5,8 +5,9 @@
     "export": "OpenAI"
   },
   "credentials": {
-    "apiKey": "bench-canary-0"
+    "apiKey": "bench-canary-0",
+    "adminAPIKey": "bench-canary-1"
   },
   "baseUrlEnv": "OPENAI_BASE_URL",
-  "note": "openai-node takes the base URL as baseURL (or OPENAI_BASE_URL), not baseUrl; the run context sets OPENAI_BASE_URL to the recording server on every load, so the host and every criterion's probe adapter reach the recording server. The host runs behind NO_EGRESS."
+  "note": "openai-node takes the base URL as baseURL (or OPENAI_BASE_URL), not baseUrl; the run context sets OPENAI_BASE_URL to the recording server on every load, so the host and every criterion's probe adapter reach the recording server. The host runs behind NO_EGRESS. adminAPIKey is the option of the spec's second scheme (AdminApiKeyAuth), set so ts-sdk/A2 can see where the SDK puts it on an operation that requires it."
 }

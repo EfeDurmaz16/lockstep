@@ -25,6 +25,8 @@ import {
   readText,
   runProbe,
   schemaProperties,
+  specBoundBinding,
+  specOpOf,
   type PyBinding,
 } from "./support.js";
 
@@ -249,7 +251,7 @@ function deprecatedOperations(ctx: RunContext): Array<{ key: string; binding: Py
 export const d4 = defineCriterion({
   id: "py-sdk/D4",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -274,20 +276,28 @@ export const d4 = defineCriterion({
     // Run time: call a deprecated operation that is a role, and record the warnings.
     let warned: boolean | undefined;
     const evidence: EvidenceRef[] = [];
-    for (const name of ["delete", "get", "list", "create", "update"] as const) {
+    // v2: when no role's operation is deprecated, the first deprecated operation the manifest binds is
+    // called through a binding built from the spec (v1 left the run-time warning unchecked there).
+    const roleCall = (["delete", "get", "list", "create", "update"] as const).flatMap((name) => {
       const role = ctx.role(name);
       const entry = role ? deprecated.find((candidate) => candidate.key === role.opKey.split("#")[0]) : undefined;
-      if (!role || !entry) continue;
+      return role && entry ? [{ role, entry }] : [];
+    })[0];
+    const like = ctx.role("get") ?? ctx.role("list") ?? ctx.role("create");
+    const specCall = !roleCall && like ? deprecated.flatMap((entry) => { const role = specBoundBinding(ctx, entry.key, like); return role && !specOpOf(ctx, entry.key)?.body?.required ? [{ role, entry }] : []; })[0] : undefined;
+    for (const { role, entry } of [roleCall ?? specCall].filter((call) => call !== undefined)) {
       const worker = await pyWorker(ctx, { probes: { "probe:call": { kind: "call", binding: entry.binding, warnings: true } } }, { env: NO_EGRESS });
       const { report } = await runProbe(worker, "probe:call", role.args, { script: { steps: [{ match: role.match, respond: [role.ok()] }] }, options: { maxRetries: 0 } });
       const caught = (report?.warnings as string[] | undefined) ?? [];
       warned = caught.some((line) => /^(DeprecationWarning|PendingDeprecationWarning|FutureWarning)\b/.test(line));
       evidence.push({ kind: "result", summary: `calling ${entry.binding.path.join(".")}: ${caught.length ? caught.slice(0, 2).join(" | ") : "no warning"}` });
-      break;
     }
     const total = docs.methods.length;
     evidence.unshift({ kind: "text", summary: `${total} deprecated operations bound (${deprecated.map((entry) => entry.binding.path.join(".")).join(", ")}): PEP 702 marker on ${marked}, docstring says deprecated on ${noted}` });
-    if (marked === 0 && noted === 0 && !warned) return ctx.fail(`none of the ${total} deprecated operations is marked, warns or says so in its docstring`, evidence);
+    // v2: the row's test is the marker and the warning (pyright reportDeprecated fires; a
+    // DeprecationWarning is captured). With neither, the row fails even when a docstring carries the
+    // word, which is the spec's own description copied through (v1 gave partial for that alone).
+    if (marked === 0 && !warned) return ctx.fail(noted === 0 ? `none of the ${total} deprecated operations is marked, warns or says so in its docstring` : `none of the ${total} deprecated operations carries @deprecated or warns when called (${noted} docstrings repeat the spec's deprecation note)`, evidence);
     const gaps: string[] = [];
     if (marked < total) gaps.push(`${total - marked} have no @deprecated marker`);
     if (noted < total) gaps.push(`${total - noted} docstrings do not say deprecated`);

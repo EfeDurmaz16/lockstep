@@ -38,7 +38,7 @@ import { generateCli } from "./cli.js";
 import { generateMcp, mcpServerAuthSchemes, mcpOperationSeeds, generateClassicMcp } from "./mcp-code.js";
 import { generateQuickstarts, kitDocFiles, type PreviousKit } from "./docs.js";
 import { generateWebhooksTs, generateWebhooksPy } from "./webhooks.js";
-import { legacyKeyOf, type LegacyNames } from "./adapter.js";
+import { adapterAuthView, legacyKeyOf, type LegacyNames } from "./adapter.js";
 import type { GenerateOptions } from "./plan.js";
 import type { GraphIndex } from "../graph/types.js";
 import type { GenerationInputs } from "../kit/inputs.js";
@@ -269,6 +269,9 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
   const resolvedNames = packageNamesOf(identity);
   // Read once: the TSDoc examples and the docs share these hints (the projection of the view's graph).
   const hints = options.exampleHints ?? viewExampleHints(api, options.specText);
+  // What the SDKs, the CLI and the docs send: the view with the model's auth fallback in it. The MCP server plan
+  // reads the view itself and sends the fallback on its own.
+  const sent = adapterAuthView(api, planned.model);
 
   // The three SDKs, each legacy or native as its switch says (src/emit/registry.ts). Each renders once; a native
   // pack's account of what it wrote joins the collectors when it renders, a legacy emitter records as it renders.
@@ -318,7 +321,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     };
   });
   const cli = group("cli", () => {
-    const out = generateCli(api, planned, resolvedNames.npmBin, version, emitted);
+    const out = generateCli(sent, planned, resolvedNames.npmBin, version, emitted);
     return { "cli.ts": out.cliTs, "CLI.md": out.reference };
   });
   let mcpPlan: McpServerPlan | undefined;
@@ -380,8 +383,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     );
   });
   const docsGroup = group("docs", () => ({
-    ...generateQuickstarts(api, options.publish, planned),
-    ...kitDocFiles(api, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
+    ...generateQuickstarts(sent, options.publish, planned),
+    ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
   }));
   // Every emitter's own account of what it wrote, against the model: a missing or different name fails here,
   // before the manifests are written (design-pr3 4.16).

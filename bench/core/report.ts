@@ -35,6 +35,13 @@ export function formatScorecard(result: RunResult, options: { rows?: boolean } =
   const total = result.areas.reduce((sum, score) => sum + score.rows, 0);
   const missing = result.areas.reduce((sum, score) => sum + score.missingCriteria.length, 0);
   lines.push(`${"total".padEnd(16)} ${String(total).padStart(4)}   rows with no criterion: ${missing}`);
+  // Old run files (before the reference line) have no references.
+  const references = result.references ?? [];
+  if (references.length) {
+    lines.push("");
+    lines.push("reference (the same rubric and criteria on the best public SDK of the surface; not a bar):");
+    for (const reference of references) lines.push(`  ${reference.area.padEnd(16)} ${reference.line}`);
+  }
   const warnings = result.areas.flatMap((score) => score.warnings.map((warning) => `${score.area}: ${warning}`));
   if (warnings.length) {
     lines.push("");

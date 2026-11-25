@@ -39,10 +39,27 @@ function readmeOf(entry: string): string | undefined {
   return dir && existsSync(join(dir, "README.md")) ? join(dir, "README.md") : undefined;
 }
 
+/** The README without its fenced code blocks: a `# comment` line of a shell block is not a heading. */
+function withoutFences(text: string): string {
+  const out: string[] = [];
+  let fence: string | undefined;
+  for (const line of text.split("\n")) {
+    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence === undefined) {
+      if (mark) fence = mark[0]!.repeat(3);
+      else out.push(line);
+    } else if (mark && mark.startsWith(fence)) fence = undefined;
+  }
+  return out.join("\n");
+}
+
+// v2: headings are read outside fenced code blocks. v1 took every line starting with # as a heading, so
+// a shell comment inside a code block counted as a section (stripe-node's `# or: yarn test
+// test/Error.spec.ts` was read as its errors section).
 export const d1 = defineCriterion({
   id: "ts-sdk/D1",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: true,
@@ -57,7 +74,7 @@ export const d1 = defineCriterion({
     const path = readmeOf(tsPackage(ctx.subject)!.entry);
     if (!path) return ctx.fail("the package ships no README.md");
     const text = readFileSync(path, "utf8");
-    const headings = [...text.matchAll(/^#{1,4}\s+(.+?)\s*#*\s*$/gm)].map((match) => match[1]!.replace(/[`*_]/g, "").toLowerCase());
+    const headings = [...withoutFences(text).matchAll(/^#{1,4}\s+(.+?)\s*#*\s*$/gm)].map((match) => match[1]!.replace(/[`*_]/g, "").toLowerCase());
     const pages = Boolean(ctx.role("list")?.pagesScript);
     const streams = Boolean(ctx.role("stream"));
     const required = README_TOPICS.filter((topic) => !topic.when || (topic.when === "pages" ? pages : streams));

@@ -9,9 +9,10 @@ import { fromAuditJson, fromCheckJson } from "../../src/findings/legacy/index.js
 import { cliToolRunner } from "../core/tools.js";
 import type { BenchEnv, Verdict } from "../core/types.js";
 import { adaptFindings, ADAPT_MAPPING, ADAPT_MISSING, mappingKey, type AdaptReport } from "./tools/adapt.js";
-import { adaptLive, auditLive, bumpLive, checkSpecsLive, fleetLive, knownDriftLive, mutantsLive, releaseStateLive, type KitMutant, type PinnedOrg } from "./tools/live.js";
+import { adaptLive, auditLive, bumpLive, checkSpecsLive, fleetLive, knownDriftLive, mutantsLive, releaseStateLive, reviewedAuditLive, type KitMutant, type PinnedOrg } from "./tools/live.js";
 import { fleetUnits } from "./tools/fleet.js";
 import { diffFindings, oasdiffFindings, type OasdiffRow } from "./tools/impact.js";
+import { PLANT_SOURCES, readCell } from "./tools/plants.js";
 import type { ExpectedFinding, JudgedFinding, LabelCase, LabelClass, LabelEnvelope, LabelFile, ScoredFinding, TruthOutput, TruthTool } from "./types.js";
 
 export interface ScoredSet {
@@ -487,12 +488,6 @@ const CELL_TOOL: Record<string, TruthTool> = {
   "published-vs-generated": "fleet",
 };
 
-/** The drift-matrix criterion whose evidence re-measures each plant of a cell (DM-01 toggles, DM-02 tampers). */
-const PLANT_CRITERION: Record<string, Verdict["criterion"]> = {
-  "spec-vs-api": "drift-matrix/DM-01",
-  "spec-vs-kit": "drift-matrix/DM-02",
-};
-
 const plants: Dataset = {
   id: "wire/drift-matrix/plants",
   path: "wire/drift-matrix/plants.json",
@@ -503,21 +498,19 @@ const plants: Dataset = {
     const sets: ScoredSet[] = cells.map((cell) => {
       const rows = raw.cases.filter((row) => row.cell === cell);
       const recorded = verdicts(rows.map((row) => ({ id: row.id, caught: row.recorded.caught })));
-      const criterion = PLANT_CRITERION[cell];
-      if (!criterion) return { file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`), recorded };
+      // A cell no drift-matrix criterion re-plants has no live source (tools/plants.ts says which).
+      if (!PLANT_SOURCES[cell]) return { file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`), recorded };
       return {
         file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`),
         recorded,
-        // Live from the same bench run: the drift-matrix criterion re-plants every plant of this cell
-        // on the build under test, and its evidence says per plant whether a command reported it.
+        // Live from the same bench run: the drift-matrix criteria re-plant the plants of this cell on
+        // the build under test, and their verdicts say per plant whether a command reported it. A
+        // plant no criterion re-plants keeps the regrade's verdict, with the reason.
         live: async (_env, run) => {
-          const verdict = run?.verdicts?.find((entry) => entry.criterion === criterion);
+          const reading = readCell(cell, rows.map((row) => row.id), run?.verdicts);
           const out = new Map<string, TruthOutput>();
-          for (const item of verdict?.evidence ?? []) {
-            const data = item.data as { plant?: unknown; caught?: unknown } | undefined;
-            if (typeof data?.plant === "string" && typeof data.caught === "boolean" && rows.some((row) => row.id === data.plant)) out.set(data.plant, { caught: { [`${data.plant}/reported`]: data.caught } });
-          }
-          return withRecorded(out, recorded(), verdict ? `${criterion} did not measure this plant in this run (${verdict.status})` : `${criterion} did not run in this bench run`);
+          for (const [plant, caught] of reading.measured) out.set(plant, { caught: { [`${plant}/reported`]: caught } });
+          return withRecorded(out, recorded(), reading.why);
         },
         liveTiers: ["merge", "nightly"],
       };
@@ -530,7 +523,14 @@ const plants: Dataset = {
       raw.findings.map((row) => ({ id: `reviewed/${row.recordedId}`, match: { fingerprint: row.fingerprint }, class: "defect" })),
       raw.findings.map((row) => ({ match: { fingerprint: row.fingerprint }, class: row.class, kind: row.kind, evidenceClass: row.evidenceClass, note: row.recordedId })),
     );
-    sets.push({ file: labelFile(raw, "audit", [reviewed], "#reviewed-audit"), recorded: recordedFrom(root, [{ id: "reviewed-hand-sdk", file: join("recorded", "audit-reviewed.audit.json") }], (json) => fromAuditJson(json).map((finding) => ({ ...finding, tool: "audit" as const }))) });
+    const readAudit = (json: unknown): ScoredFinding[] => fromAuditJson(json).map((finding) => ({ ...finding, tool: "audit" as const }));
+    sets.push({
+      file: labelFile(raw, "audit", [reviewed], "#reviewed-audit"),
+      recorded: recordedFrom(root, [{ id: "reviewed-hand-sdk", file: join("recorded", "audit-reviewed.audit.json") }], readAudit),
+      // The hand-written SDKs, the reviewed adapters and the scenarios are committed fixtures, so the
+      // audit re-runs with the build under test (a few seconds).
+      live: (env) => reviewedAuditLive(env, "reviewed-hand-sdk", readAudit),
+    });
     return sets;
   },
 };

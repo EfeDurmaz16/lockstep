@@ -1,7 +1,10 @@
 // The gold-exemplar control (PLAN section 3): the same criteria, through the same drivers, on
-// published SDKs everyone agrees are good. A row a gold exemplar fails is a broken criterion until
-// shown otherwise: it is fixed (version bump) or settled in writing (settlements.json and a ledger
-// settlement entry). bench/data/exemplars/<id>/ holds bindings.json (a lockstep.surface/v2 manifest
+// published SDKs everyone agrees are good. The control does not ask an exemplar to score A (the
+// rubric asks more than the best public SDKs deliver; founder decision, 2026-11-23). It asks that
+// the instrument reads the SDK correctly: every row below pass has a current written ruling in
+// settlements.json, and the rows bench could not read (instrument-gap) stay within the ceiling of
+// control.ts. A row a gold exemplar fails is a broken criterion until shown otherwise: it is fixed
+// (version bump) or ruled with evidence. The exemplar's score is the area's reference line. bench/data/exemplars/<id>/ holds bindings.json (a lockstep.surface/v2 manifest
 // for the operations the roles use), roles.json (bench.roles/v1) and host.json (how the host loads
 // this SDK: client export, credentials, a Python interpreter and its requirements).
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -18,7 +21,8 @@ import { pool, runCriterionOn } from "../core/runner.js";
 import { scoreArea, type AreaScore } from "../core/scorecard.js";
 import { resolveSubject } from "../core/subject.js";
 import type { BenchEnv, HostHints, Subject, SurfaceArea, Verdict } from "../core/types.js";
-import { exemplarSettlementFor, loadSettlements } from "./settle.js";
+import { controlLine, exemplarControl, type ExemplarControl } from "./control.js";
+import { exemplarSettlementFor, loadSettlements, type ExemplarRuling, type SettlementsFile } from "./settle.js";
 
 export interface ExemplarHostFile {
   schema: "bench.exemplar-host/v1";
@@ -48,8 +52,10 @@ export interface ExemplarRun {
   loaded: boolean;
   note: string;
   /** settled: the written ruling; open: a ruling not written yet; stale: a ruling written against another note. Only settled counts as settled. */
-  verdicts: Array<Verdict & { settled?: string; open?: string; stale?: string }>;
+  verdicts: Array<Verdict & { settled?: string; open?: string; stale?: string; ruling?: ExemplarRuling | "open" }>;
   score?: AreaScore;
+  /** The control rule on this run (control.ts): every below-pass row ruled, instrument gaps within the ceiling. */
+  control: ExemplarControl;
   ms: number;
 }
 
@@ -124,12 +130,12 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
       if (prepared) throw new Error(prepared);
       subject = applyHostFile(await resolveSubject({ kind: "exemplar", exemplar: id }, env), host, env.repoRoot, id);
     } catch (error) {
-      runs.push({ exemplar: id, area, loaded: false, note: `could not load: ${error instanceof Error ? error.message : String(error)}`, verdicts: [], ms: Math.round(performance.now() - started) });
+      runs.push(notRun(id, area, `could not load: ${error instanceof Error ? error.message : String(error)}`, started));
       log(`exemplar ${id}: could not load`);
       continue;
     }
     if (!subject.manifest) {
-      runs.push({ exemplar: id, area, loaded: false, note: `no bindings: bench/data/exemplars/${id}/bindings.json is not written`, verdicts: [], ms: Math.round(performance.now() - started) });
+      runs.push(notRun(id, area, `no bindings: bench/data/exemplars/${id}/bindings.json is not written`, started));
       log(`exemplar ${id}: no bindings.json`);
       continue;
     }
@@ -142,16 +148,15 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
       const verdicts: ExemplarRun["verdicts"] = [];
       await pool(criteria, options.jobs ?? env.jobs, async (criterion) => {
         const verdict = await runCriterionOn(criterion, subject, { env, timeoutMs: 180_000, scratchRoot, exemplarId: id });
-        const match = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, id, verdict.status, verdict.note);
-        const ruling = match ? `${match.entry.ruling}: ${match.entry.why}` : undefined;
-        verdicts.push(!match ? verdict : match.state === "settled" ? { ...verdict, settled: ruling } : match.state === "open" ? { ...verdict, open: ruling } : { ...verdict, stale: `${ruling} (written against: ${match.entry.note ?? "no stored note"})` });
+        verdicts.push(withRuling(verdict, id, settlements));
         log(`exemplar ${id} ${verdict.status.padEnd(14)} ${criterion.id} (${verdict.ms} ms): ${verdict.note}`);
       });
       verdicts.sort((a, b) => a.criterion.localeCompare(b.criterion));
       rmSync(scratchRoot, { recursive: true, force: true });
       const withCriterion = new Set(every.map((criterion) => criterion.id));
       const score = scoreArea(loadRubric(runArea, env.repoRoot), verdicts, [subject], policy, { withCriterion, ran: new Set(criteria.map((criterion) => criterion.id)) });
-      runs.push({ exemplar: id, area: runArea, loaded: true, note: `${criteria.length} criteria of ${runArea} run`, verdicts, score, ms: Math.round(performance.now() - areaStarted) });
+      const run = { exemplar: id, area: runArea, loaded: true, note: `${criteria.length} criteria of ${runArea} run`, verdicts, score };
+      runs.push({ ...run, control: exemplarControl(run), ms: Math.round(performance.now() - areaStarted) });
     }
   }
   mkdirSync(env.cacheDir, { recursive: true });
@@ -159,24 +164,43 @@ export async function runExemplars(env: BenchEnv, options: ExemplarOptions = {})
   return runs;
 }
 
+/** One exemplar verdict with its ruling from settlements.json: settled, open or stale; a pass or a not-applicable row needs none. */
+export function withRuling(verdict: Verdict, exemplar: string, settlements: SettlementsFile): ExemplarRun["verdicts"][number] {
+  const match = verdict.status === "pass" || verdict.status === "not-applicable" ? undefined : exemplarSettlementFor(settlements, verdict.criterion, exemplar, verdict.status, verdict.note);
+  if (!match) return verdict;
+  const text = `${match.entry.ruling}: ${match.entry.why}`;
+  const ruled = { ...verdict, ruling: match.entry.ruling };
+  return match.state === "settled" ? { ...ruled, settled: text } : match.state === "open" ? { ...ruled, open: text } : { ...ruled, stale: `${text} (written against: ${match.entry.note ?? "no stored note"})` };
+}
+
+function notRun(exemplar: string, area: SurfaceArea, note: string, started: number): ExemplarRun {
+  const run = { exemplar, area, loaded: false, note, verdicts: [] };
+  return { ...run, control: exemplarControl(run), ms: Math.round(performance.now() - started) };
+}
+
+/** The control over a whole run: every exemplar that was asked for passes it. An exemplar that could not be run does not. */
+export function controlPasses(runs: readonly ExemplarRun[]): boolean {
+  return runs.length > 0 && runs.every((run) => run.control.ok);
+}
+
 export function formatExemplars(runs: readonly ExemplarRun[]): string {
-  const lines = ["bench exemplars: the gold control (the same criteria through the same drivers)", ""];
+  const lines = ["bench exemplars: the gold control (the same criteria through the same drivers)", "passes for an exemplar when every below-pass row has a current ruling and instrument gaps stay within the ceiling; the score is the area's reference line, not a bar", ""];
   for (const run of runs) {
     if (!run.loaded) {
-      lines.push(`${run.exemplar} (${run.area}): not run: ${run.note}`);
+      lines.push(`${run.exemplar} (${run.area}): ${controlLine(run.control)}`);
       continue;
     }
     const count = (status: string) => run.verdicts.filter((verdict) => verdict.status === status).length;
-    const failing = run.verdicts.filter((verdict) => verdict.status === "fail" || verdict.status === "partial");
-    const unsettled = failing.filter((verdict) => !verdict.settled);
-    const open = failing.filter((verdict) => verdict.open).length;
-    const stale = run.verdicts.filter((verdict) => verdict.stale).length;
-    const unknownUnsettled = run.verdicts.filter((verdict) => verdict.status === "unknown" && !verdict.settled).length;
-    lines.push(`${run.exemplar} (${run.area}): ${count("pass")} pass, ${count("partial")} partial, ${count("fail")} fail, ${count("unknown")} unknown, ${count("not-applicable")} n/a of ${run.verdicts.length} run; score ${run.score ? (run.score.score * 100).toFixed(0) : "?"}% (grade ${run.score?.grade ?? "?"}); ${unsettled.length} failing rows unsettled (${open} open, ${failing.filter((verdict) => verdict.stale).length} stale, ${unsettled.length - open - failing.filter((verdict) => verdict.stale).length} with no ruling); ${unknownUnsettled} unknown rows unsettled; ${stale} stale rulings in all`);
+    lines.push(`${run.exemplar} (${run.area}): ${count("pass")} pass, ${count("partial")} partial, ${count("fail")} fail, ${count("unknown")} unknown, ${count("not-applicable")} n/a of ${run.verdicts.length} run; reference score ${run.score ? (run.score.score * 100).toFixed(1) : "?"}% (grade ${run.score?.grade ?? "?"})`);
+    lines.push(`  ${controlLine(run.control)}`);
+    for (const row of run.control.unruled.filter((id) => !run.verdicts.some((verdict) => verdict.criterion === id))) lines.push(`  unknown  ${row.padEnd(16)} not run on this exemplar  [NO ruling]`);
     for (const verdict of run.verdicts.filter((entry) => entry.status !== "pass" && entry.status !== "not-applicable")) {
       const tag = verdict.settled ? `  [${verdict.settled.slice(0, 60)}]` : verdict.open ? "  [OPEN]" : verdict.stale ? "  [STALE ruling]" : "  [NO ruling]";
       lines.push(`  ${verdict.status.padEnd(8)} ${verdict.criterion.padEnd(16)} ${verdict.note.slice(0, 150)}${tag}`);
     }
   }
+  const failed = runs.filter((run) => !run.control.ok);
+  lines.push("");
+  lines.push(controlPasses(runs) ? `exemplar control: PASS on ${runs.length} of ${runs.length} runs` : `exemplar control: FAIL on ${failed.length} of ${runs.length} runs (${failed.map((run) => `${run.exemplar}/${run.area}`).join(", ")})`);
   return `${lines.join("\n")}\n`;
 }

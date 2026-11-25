@@ -1,0 +1,8 @@
+{
+  "name": "@acme/plugin-api",
+  "version": "1.3.0",
+  "description": "A plugin that adds the api command to the Acme CLI",
+  "main": "lib/index.js",
+  "dependencies": { "@oclif/core": "^4.0.0" },
+  "oclif": { "commands": "./lib/commands", "topicSeparator": " " }
+}

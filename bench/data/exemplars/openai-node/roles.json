@@ -1,6 +1,6 @@
 {
   "schema": "bench.roles/v1",
-  "note": "openai-node 7.57.0: the operations each role uses, in the OpenAI API's own shapes (api.openai.com/v1; paths relative to the base URL the host passes). files.list is a last-id cursor page (after, has_more).",
+  "note": "openai-node 7.57.0: the operations each role uses, in the OpenAI API's own shapes (api.openai.com/v1; paths relative to the base URL the host passes). files.list is a last-id cursor page (after, has_more). int64 is a get whose response the pinned spec gives an int64 field (ts-sdk/T5). scheme:AdminApiKeyAuth is a get that requires the spec's second security scheme (ts-sdk/A2).",
   "roles": {
     "list": {
       "opKey": "GET /files",
@@ -295,6 +295,78 @@
       "match": {
         "method": "POST",
         "pathPattern": "^/files$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "scheme:AdminApiKeyAuth": {
+      "opKey": "GET /organization/projects/{project_id}",
+      "args": {
+        "path": {
+          "project_id": "proj_abc"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "proj_abc",
+            "object": "organization.project",
+            "name": "bench",
+            "created_at": 1711471533,
+            "archived_at": null,
+            "status": "active"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/organization/projects/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "param": null,
+          "code": null
+        }
+      }
+    },
+    "int64": {
+      "opKey": "GET /vaults/{vault_id}",
+      "args": {
+        "path": {
+          "vault_id": "vault_abc123"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "vault_abc123",
+            "object": "vault",
+            "created_at": 1699061776,
+            "name": "bench",
+            "status": "active",
+            "metadata": {}
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/vaults/[^/]+$"
       },
       "error": {
         "error": {

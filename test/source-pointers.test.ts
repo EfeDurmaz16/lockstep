@@ -7,6 +7,7 @@ import {
   pointerOf,
   pointerParent,
   pointerParts,
+  pointerReader,
 } from "../src/source/pointers.js";
 
 // RFC 6901 section 5, the example document and its fragment pointers.
@@ -83,5 +84,29 @@ describe("source pointers", () => {
     const awkward = { "a/b": { "~": { "": ["x"] } } };
     const at = pointerOf("a/b", "~", "", 0);
     expect(pointerGet(awkward, at)).toBe("x");
+  });
+  it("pointerReader answers as pointerGet does, in any order, and sees a key set after a read", () => {
+    const doc = {
+      ...RFC_DOC,
+      paths: { "/v1/orders": { get: { parameters: [{ name: "a" }, { name: "b" }] } } },
+      components: { schemas: { Order: { properties: { id: { type: "string" }, "a/b": { deprecated: true } } } } },
+      text: "leaf",
+    } as Record<string, unknown>;
+    const pointers = [
+      "#", "", "#/", "#/foo", "#/foo/0", "#/foo/1", "/foo/1", "#/foo/2", "#/foo/-", "#/foo/01", "#/foo/0/x", "#/a~1b", "#/m~0n", "#/nope", "#/nope/deeper",
+      "#foo", "#/constructor", "#/text/length", "#/text/0",
+      "#/components/schemas/Order/properties/id", "#/components/schemas/Order/properties/id/type", "#/components/schemas/Order/properties/a~1b/deprecated",
+      "#/components/schemas/Order/properties/missing", "#/components/schemas/Order/properties/missing/deprecated",
+      "#/paths/~1v1~1orders/get/parameters/1/name", "#/paths/~1v1~1orders/get/parameters/2", "#/paths/~1v1~1orders/get/parameters/0",
+    ];
+    const read = pointerReader(doc);
+    // Twice, the second time backwards, so every pointer is read both before and after its containers are remembered.
+    for (const pointer of [...pointers, ...[...pointers].reverse()]) expect(read(pointer), pointer).toBe(pointerGet(doc, pointer));
+    // Only containers are remembered, never a value under them.
+    const properties = (pointerGet(doc, "#/components/schemas/Order/properties") as Record<string, unknown>);
+    properties.added = { type: "integer" };
+    delete properties.id;
+    expect(read("#/components/schemas/Order/properties/added/type")).toBe("integer");
+    expect(read("#/components/schemas/Order/properties/id")).toBeUndefined();
   });
 });

@@ -182,3 +182,45 @@ describe("NodeCursor", () => {
     expect(cursorAt(doc, "#/nowhere", "schema").rest()).toEqual([]);
   });
 });
+
+describe("a JSON spec is parsed once", () => {
+  const SPEC = JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Once", version: "1" },
+    paths: { "/x": { get: { operationId: "getX", responses: { "200": { description: "ok" } } } } },
+  });
+
+  it("the command path hands the sniff's JSON value to the loader", async () => {
+    // The format sniff parses JSON text whole to name it, and the loader then parsed the same text again:
+    // 9 ms and 20 MB of garbage on a 2.8 MB spec, in every command.
+    const { parseApiSource } = await import("../src/commands/spec-load.js");
+    const { vi } = await import("vitest");
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      const api = parseApiSource("once.json", SPEC);
+      expect(parse.mock.calls.filter(([text]) => text === SPEC).length).toBe(1);
+      expect(api.resources.flatMap((resource) => resource.operations).map((op) => op.path)).toEqual(["/x"]);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it("the loader reads `parsed` in place of the text, and a self-contained JSON tree is not copied", () => {
+    const parsed = JSON.parse(SPEC) as Record<string, unknown>;
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-load-"));
+    const file = join(dir, "once.json");
+    writeFileSync(file, SPEC);
+    const doc = loadApi(file, { text: SPEC, parsed });
+    expect(doc.root).toBe(parsed);
+    expect(loadApi(file, { text: SPEC }).root).toEqual(parsed);
+  });
+
+  it("the sniff keeps the value only where parseSpecText would read the same text with JSON.parse", async () => {
+    const { sniffSpec } = await import("../src/spec-format.js");
+    expect(sniffSpec(SPEC).json).toEqual(JSON.parse(SPEC));
+    expect("json" in sniffSpec(`\uFEFF${SPEC}`)).toBe(false);
+    expect("json" in sniffSpec("[1, 2]")).toBe(false);
+    expect("json" in sniffSpec("openapi: 3.0.3\npaths: {}\n")).toBe(false);
+    expect(sniffSpec(SPEC).sniff.format).toBe("openapi");
+  });
+});

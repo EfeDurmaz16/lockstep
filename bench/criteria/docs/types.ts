@@ -1,6 +1,7 @@
 // docs type rows. T2 reads what an editor shows: the TypeScript language service's hover for every
-// bound method and for the fields of a response, compared with the spec's own descriptions, plus the
-// deprecation marker each language uses on the spec's deprecated operations. T3 changes a response the
+// bound method, for the fields of a response and (v2) for the described path and query parameters of
+// the role operations, compared with the spec's own descriptions, plus the deprecation marker each
+// language uses on the spec's deprecated operations. T3 changes a response the
 // way an API evolves (a new field, a new value in a string field) and calls every SDK, then asks tsc
 // whether the new value is assignable to the field's type. T4 sends null and an omitted field and
 // reads both back, in every SDK.
@@ -46,6 +47,36 @@ function successProperties(model: SpecModel, op: SpecOperation): Record<string, 
   return out;
 }
 
+/** The path and query parameters of an operation that the spec describes (the operation's own, then the path item's). */
+function describedParams(model: SpecModel, op: SpecOperation): Array<{ name: string; description: string }> {
+  const paths = (model.root as { paths?: Record<string, Record<string, unknown>> }).paths ?? {};
+  const item = paths[op.path] ?? Object.entries(paths).find(([path]) => op.path.endsWith(path))?.[1];
+  const out: Array<{ name: string; description: string }> = [];
+  for (const list of [specOpObject(model, op)?.parameters, item?.parameters]) {
+    if (!Array.isArray(list)) continue;
+    for (const raw of list) {
+      const param = deref(model, raw);
+      if (!param || (param.in !== "path" && param.in !== "query") || typeof param.name !== "string" || typeof param.description !== "string" || !param.description.trim()) continue;
+      const name = param.name;
+      if (!out.some((entry) => entry.name === name)) out.push({ name, description: param.description });
+    }
+  }
+  return out;
+}
+
+/**
+ * Consumer types that find a parameter property through every overload of a method: the tuple of each
+ * overload's parameters, then the members of parameter P (null and undefined dropped) that have key K.
+ * Parameters<> alone reads the last overload only, which on an overloaded list method is the
+ * options-only form.
+ */
+const PARAM_TYPES = `type BenchOverloads<T> = T extends { (...a: infer A1): unknown; (...a: infer A2): unknown; (...a: infer A3): unknown; (...a: infer A4): unknown } ? A1 | A2 | A3 | A4 : T extends (...a: infer A) => unknown ? A : never;
+type BenchHas<V, K extends string> = V extends unknown ? (K extends keyof V ? V : never) : never;
+type BenchParamWith<T, P extends number, K extends string> = BenchOverloads<T> extends infer A ? (A extends readonly unknown[] ? BenchHas<NonNullable<A[P]>, K> : never) : never;
+`;
+
+const camel = (name: string): string => name.replace(/[_-]+([A-Za-z0-9])/g, (_, letter: string) => letter.toUpperCase());
+
 const firstWords = (text: string, count = 6): string =>
   text
     .replace(/[`*_[\]()]/g, " ")
@@ -79,10 +110,20 @@ function goDeprecated(source: string, name: string): boolean {
   return new RegExp(`//\\s*Deprecated:[^\\n]*\\n(//[^\\n]*\\n)*func \\([^)]*\\) ${name}\\(`).test(source);
 }
 
+/**
+ * The text an editor shows for a symbol: its doc comment and, on a deprecated symbol, the text of its
+ * @deprecated tag (v2: a field the spec marks deprecated often carries the spec's description there,
+ * "@deprecated Deprecated. The current status of the file, ...", and the hover prints it).
+ */
+function shown(result: { doc: string; tags: Array<{ name: string; text: string }> } | undefined): string {
+  if (!result) return "";
+  return [result.doc, ...result.tags.filter((tag) => tag.name === "deprecated").map((tag) => tag.text)].join(" ");
+}
+
 export const t2 = defineCriterion({
   id: "docs/T2",
   area: "docs",
-  version: 1,
+  version: 2,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -103,14 +144,37 @@ export const t2 = defineCriterion({
     const sample = get ? jsonBody(get.ok()) : undefined;
     const fieldNames = isObject(sample) ? Object.keys(sample).filter((name) => /^[A-Za-z_$][\w$]*$/.test(name)).slice(0, 12) : [];
     const fieldExprs = getBinding ? fieldNames.map((name) => `(null as unknown as Awaited<ReturnType<typeof client.${getBinding.path.join(".")}>>).${name}`) : [];
-    const hovered = await hover(ctx.scratch, clientPrelude(pkg.entry, pkg.clientExport), [...exprs, ...fieldExprs]);
+    const model = ctx.spec();
+    // v2: the rule names params too. For the operations the roles use, every path and query parameter
+    // the spec describes is looked for where an editor shows it: as a property of one of the method's
+    // first three parameter types (a params object), by its wire name or its camelCase form, or in
+    // the method's own doc comment and @param tags (a positional parameter).
+    const paramSlots: Array<{ opKey: string; name: string; want: string; method: number; start: number; count: number }> = [];
+    const paramExprs: string[] = [];
+    if (model) {
+      const seen = new Set<string>();
+      for (const name of ["list", "get", "create", "update", "delete"] as const) {
+        const role = ctx.role(name);
+        if (!role || seen.has(role.opKey)) continue;
+        seen.add(role.opKey);
+        const method = rows.findIndex((row) => row.key === role.opKey);
+        const op = model.operations.find((candidate) => candidate.key === role.opKey.split("#")[0]);
+        if (method < 0 || !op) continue;
+        for (const param of describedParams(model, op).slice(0, 6)) {
+          const start = paramExprs.length;
+          for (const position of [0, 1, 2]) for (const key of new Set([param.name, camel(param.name)])) if (/^[A-Za-z_$][\w$]*$/.test(key)) paramExprs.push(`(null as unknown as BenchParamWith<typeof ${exprs[method]}, ${position}, ${JSON.stringify(key)}>).${key}`);
+          paramSlots.push({ opKey: role.opKey, name: param.name, want: param.description, method, start, count: paramExprs.length - start });
+        }
+      }
+    }
+    const hovered = await hover(ctx.scratch, `${clientPrelude(pkg.entry, pkg.clientExport)}${PARAM_TYPES}`, [...exprs, ...fieldExprs, ...paramExprs]);
     if (!hovered.results) return ctx.unknown(hovered.error ?? "the language service gave no hover");
     const methods = hovered.results.slice(0, exprs.length);
-    const fields = hovered.results.slice(exprs.length);
-    const model = ctx.spec();
+    const fields = hovered.results.slice(exprs.length, exprs.length + fieldExprs.length);
+    const params = hovered.results.slice(exprs.length + fieldExprs.length);
     const evidence: EvidenceRef[] = [];
     const resolved = methods.filter((result) => result.found);
-    const documented = resolved.filter((result) => !filler(result.doc));
+    const documented = resolved.filter((result) => !filler(shown(result)));
     // Agreement with the spec, where the spec describes the operation.
     let described = 0;
     let agreeing = 0;
@@ -123,11 +187,15 @@ export const t2 = defineCriterion({
         const op = model.operations.find((candidate) => candidate.key === row.key.split("#")[0]);
         if (!op) continue;
         const object = specOpObject(model, op);
-        const text = [object?.summary, object?.description].find((value): value is string => typeof value === "string" && value.trim().length > 0);
-        if (text) {
+        // v2: the spec's text for an operation is its description or its summary; a hover that carries
+        // either agrees. v1 compared with the summary alone whenever the spec had one, so an SDK that
+        // shows the description of an operation the spec also gives a summary ("List files" beside
+        // "Returns a list of files.") was counted as missing the spec's text.
+        const texts = [object?.description, object?.summary].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+        if (texts.length) {
           described += 1;
-          const doc = norm(methods[index]?.doc ?? "");
-          if (doc.includes(firstWords(text))) agreeing += 1;
+          const doc = norm(shown(methods[index]));
+          if (texts.some((text) => doc.includes(firstWords(text)))) agreeing += 1;
           else disagree.push(row.key);
         }
         if (op.deprecated) {
@@ -149,14 +217,29 @@ export const t2 = defineCriterion({
           const want = props[name]?.description;
           if (typeof want !== "string" || !want.trim()) continue;
           described += 1;
-          if (norm(fields[index]?.doc ?? "").includes(firstWords(want))) agreeing += 1;
+          if (norm(shown(fields[index])).includes(firstWords(want))) agreeing += 1;
           else disagree.push(`${get.opKey} field ${name}`);
         }
       }
     }
-    const fieldDocs = fields.filter((result) => result.found && !filler(result.doc)).length;
-    evidence.push({ kind: "typecheck", summary: `hover on ${methods.length} bound methods: ${resolved.length} resolve, ${documented.length} carry a description; ${fields.length} response fields of the get role: ${fieldDocs} documented` });
-    if (model) evidence.push({ kind: "typecheck", summary: `${agreeing} of ${described} spec descriptions show in the hover${disagree.length ? ` (missing: ${disagree.slice(0, 4).join(", ")})` : ""}; ${deprecatedOps.length} deprecated operations: ${deprecatedOps.map((op) => `${op.key} ts ${op.ts}${op.python !== undefined ? ` python ${op.python}` : ""}${op.go !== undefined ? ` go ${op.go}` : ""}`).slice(0, 4).join("; ") || "none"}` });
+    // Parameter descriptions of the role operations, against the spec's.
+    let paramsDescribed = 0;
+    let paramsShown = 0;
+    for (const slot of paramSlots) {
+      described += 1;
+      paramsDescribed += 1;
+      const want = firstWords(slot.want);
+      const method = methods[slot.method];
+      const inMethod = norm([method?.doc ?? "", ...(method?.tags ?? []).filter((tag) => tag.name === "param").map((tag) => tag.text)].join(" ")).includes(want);
+      const inProperty = params.slice(slot.start, slot.start + slot.count).some((result) => result.found && norm(shown(result)).includes(want));
+      if (inMethod || inProperty) {
+        agreeing += 1;
+        paramsShown += 1;
+      } else disagree.push(`${slot.opKey} param ${slot.name}`);
+    }
+    const fieldDocs = fields.filter((result) => result.found && !filler(shown(result))).length;
+    evidence.push({ kind: "typecheck", summary: `hover on ${methods.length} bound methods: ${resolved.length} resolve, ${documented.length} carry a description; ${fields.length} response fields of the get role: ${fieldDocs} documented${paramsDescribed ? `; ${paramsShown} of ${paramsDescribed} described path and query parameters of the role operations show their description` : ""}` });
+    if (model) evidence.push({ kind: "typecheck", summary: `${agreeing} of ${described} spec descriptions show in the hover${disagree.length ? ` (missing: ${disagree.slice(0, 8).join(", ")})` : ""}; ${deprecatedOps.length} deprecated operations: ${deprecatedOps.map((op) => `${op.key} ts ${op.ts}${op.python !== undefined ? ` python ${op.python}` : ""}${op.go !== undefined ? ` go ${op.go}` : ""}`).slice(0, 4).join("; ") || "none"}` });
     if (!resolved.length) return ctx.unknown("no bound method resolved in the language service", evidence);
     const undocumented = resolved.length - documented.length;
     if (documented.length < resolved.length / 2) return ctx.fail(`${undocumented} of ${resolved.length} bound methods show no description in the editor`, evidence);
@@ -167,7 +250,7 @@ export const t2 = defineCriterion({
     if (unmarked.length) gaps.push(`${unmarked.length} of ${deprecatedOps.length} deprecated operations miss a marker (${unmarked.slice(0, 3).map((op) => `${op.key}: ${[!op.ts ? "TS @deprecated" : "", op.python === false ? "Python DeprecationWarning" : "", op.go === false ? "Go // Deprecated:" : ""].filter(Boolean).join(", ")}`).join("; ")})`);
     if (gaps.length) return ctx.partial(gaps.join("; "), evidence);
     if (!model) return ctx.unknown(`every bound method and response field shows a description, but no spec is pinned for this subject, so agreement with the spec and the deprecation markers are not measured`, evidence);
-    return ctx.pass(`every bound method and field shows the spec's description in the editor${deprecatedOps.length ? `, and all ${deprecatedOps.length} deprecated operations carry the marker of each language` : " (the spec deprecates no bound operation)"}`, evidence);
+    return ctx.pass(`every bound method, response field and described parameter shows the spec's description in the editor${deprecatedOps.length ? `, and all ${deprecatedOps.length} deprecated operations carry the marker of each language` : " (the spec deprecates no bound operation)"}`, evidence);
   },
   redFixtures: [
     {

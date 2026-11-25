@@ -197,6 +197,12 @@ export interface BundleOptions {
   remoteRedirects?: Record<string, string>;
   /** Override of `BUNDLE_NODE_BUDGET`, for tests. */
   nodeBudget?: number;
+  /**
+   * The caller owns `doc` and no node of it sits in two places (JSON.parse gives such a tree; a YAML alias does
+   * not). A tree with nothing to bundle is then returned as it is, where the walk would hand back an equal copy:
+   * on a 3 MB spec that copy cost as much as reading the text.
+   */
+  tree?: boolean;
 }
 
 /** A file or remote document the bundler read, besides the entry. */
@@ -293,6 +299,31 @@ function atKeys(at: At): string[] {
   return keys.reverse();
 }
 
+/**
+ * Whether the walk below would change `doc`: a `$ref` that does not start with "#" (a file or a URL, which the
+ * walk resolves), or an own key "__proto__" (which the walk's copy does not keep as a key). Reads every node
+ * once and builds nothing.
+ */
+function leavesDocument(doc: unknown): boolean {
+  const stack: unknown[] = [doc];
+  while (stack.length) {
+    const node = stack.pop();
+    if (Array.isArray(node)) {
+      for (const item of node) if (item !== null && typeof item === "object") stack.push(item);
+      continue;
+    }
+    if (!isRecord(node)) continue;
+    if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) return true;
+    for (const key in node) {
+      if (!Object.hasOwn(node, key)) continue;
+      if (key === "__proto__") return true;
+      const value = node[key];
+      if (value !== null && typeof value === "object") stack.push(value);
+    }
+  }
+  return false;
+}
+
 /** Inline relative `$ref` files next to the entry spec, and remote ones the caller fetched. `#/` refs of the entry stay for later deref. */
 export function bundleExternalRefs(doc: Json, entryFile: string, options: BundleOptions = {}): Json {
   return bundleWithTrace(doc, entryFile, options).document;
@@ -304,6 +335,9 @@ export function bundleWithTrace(doc: Json, entryFile: string, options: BundleOpt
   let budget = options.nodeBudget ?? BUNDLE_NODE_BUDGET;
   const entryAbs = resolve(entryFile);
   const rootDir = dirname(entryAbs);
+  // A document with no ref out of itself bundles to a copy of itself: nothing is read, hoisted or inlined.
+  // The caller of a tree (`tree`) is handed the document it gave instead of that copy.
+  if (options.tree && !refs && !leavesDocument(doc)) return { document: doc, entryAbs, rootDir, files: [], origins: new Map() };
   const files = new Map<string, unknown>([[entryAbs, doc]]);
   const read: BundledFile[] = [];
   const remoteRead = new Set<string>();

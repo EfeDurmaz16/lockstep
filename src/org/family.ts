@@ -31,9 +31,23 @@ export function orgTokensOf(logins: readonly string[], extra: readonly string[] 
   return [...out].sort();
 }
 
+/**
+ * The name's tokens, with a company token joined to a language word split in two: "datadogpy" reads "datadog" and "py".
+ * Only a company token of four or more letters is split off, so a short login does not cut ordinary words.
+ */
+export function companyNameTokens(name: string, orgTokens: ReadonlySet<string>): string[] {
+  return nameTokens(name).flatMap((token) => {
+    if (orgTokens.has(token)) return [token];
+    for (const company of orgTokens) {
+      if (company.length >= 4 && token.startsWith(company) && LANGUAGE_TOKENS.has(token.slice(company.length))) return [company, token.slice(company.length)];
+    }
+    return [token];
+  });
+}
+
 function stemOf(name: string, orgTokens: ReadonlySet<string>): string {
   const bare = name.replace(/^@[^/]+\//, "");
-  const tokens = nameTokens(bare).filter((token) => !orgTokens.has(token) && !LANGUAGE_TOKENS.has(token) && !PLATFORM_TOKENS.has(token) && !ROLE_TOKENS.has(token) && !/^\d+$/.test(token));
+  const tokens = companyNameTokens(bare, orgTokens).filter((token) => !orgTokens.has(token) && !LANGUAGE_TOKENS.has(token) && !PLATFORM_TOKENS.has(token) && !ROLE_TOKENS.has(token) && !/^\d+$/.test(token));
   return tokens.join("-");
 }
 
@@ -46,8 +60,8 @@ function stemOf(name: string, orgTokens: ReadonlySet<string>): string {
  * elsewhere, in the package name.
  */
 export function languageLibraryName(repoName: string, orgTokens: readonly string[]): "named" | "bare" | undefined {
-  const tokens = nameTokens(repoName);
   const company = new Set(orgTokens.map((token) => token.toLowerCase()));
+  const tokens = companyNameTokens(repoName, company);
   const language = (token: string): boolean => LANGUAGE_TOKENS.has(token) || PLATFORM_TOKENS.has(token);
   if (!tokens.some(language) || !tokens.every((token) => company.has(token) || language(token) || ROLE_TOKENS.has(token))) return undefined;
   if (tokens.some((token) => company.has(token) || SDK_WORDS.has(token))) return "named";

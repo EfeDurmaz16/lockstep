@@ -1,4 +1,5 @@
-import ts from "typescript";
+import { collectGrowth } from "./memory.js";
+import { typescript } from "./typescript-lazy.js";
 
 /**
  * Compile a kit's TypeScript module tree (`sdk/**`) to ESM with declarations, one output file per module, in
@@ -20,13 +21,16 @@ export function compileTsSdkModules(files: Record<string, string>): Record<strin
     if (!path.startsWith("sdk/") || !path.endsWith(".ts")) continue;
     const base = `dist/${path.slice(0, -3)}`;
     const text = rewriteImportExtensions(source, ".mjs");
-    emitted[`${base}.mjs`] = ts.transpileModule(text, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, verbatimModuleSyntax: true },
+    // Each pass parses the module again and leaves the tree behind (src/memory.ts).
+    collectGrowth();
+    emitted[`${base}.mjs`] = typescript().transpileModule(text, {
+      compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022, verbatimModuleSyntax: true },
       fileName: `${path.slice(0, -3)}.mts`,
       reportDiagnostics: false,
     }).outputText;
-    const declaration = ts.transpileDeclaration(text, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    collectGrowth();
+    const declaration = typescript().transpileDeclaration(text, {
+      compilerOptions: { target: typescript().ScriptTarget.ES2022 },
       fileName: `${path.slice(0, -3)}.mts`,
       reportDiagnostics: false,
     }).outputText;

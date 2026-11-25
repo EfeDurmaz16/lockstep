@@ -605,8 +605,11 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         view = result.view;
       }
       let nativeGone = false;
+      // Every answer the native registry gave in this lookup, so the POM below is not asked for twice.
+      const nativeAnswers: Answer[] = [];
       if (!view) {
         const result = await fromNative(ref);
+        nativeAnswers.push(...result.answers);
         for (const answer of result.answers) {
           sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
           if (answer.error) errors.push(answer.error);
@@ -618,6 +621,7 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         // deps.dev often names no source repository for a gem or a Python package that states one: the registry's own
         // metadata (homepage, source_code_uri, project_urls, repository, the POM's scm) is asked for that alone.
         const result = await fromNative(ref);
+        nativeAnswers.push(...result.answers);
         for (const answer of result.answers) sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
         if (result.view?.sourceRepo) view.sourceRepo = result.view.sourceRepo;
       }
@@ -632,9 +636,12 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
       // Maven Central's own publish time is the Last-Modified of the release's POM on repo1; deps.dev's date can be a
       // day later.
       const pomUrl = ref.system === "maven" && view?.defaultVersion && mavenBase(endpoints, ref.name) ? `${mavenBase(endpoints, ref.name)}/${encodeURIComponent(view.defaultVersion)}/${encodeURIComponent(mavenCoordinates(ref.name)!.artifact)}-${encodeURIComponent(view.defaultVersion)}.pom` : undefined;
-      if (view && pomUrl && !sources.some((source) => source.url === pomUrl)) {
-        const pom = await ask(pomUrl, "text");
-        sources.push({ name: "maven-repo1", url: pom.url, status: pom.status });
+      // The POM may already be in hand: the native lookup for a source repository reads it too (com.vonage:server-sdk
+      // kept deps.dev's day, one after the POM's, because the POM was skipped as already asked).
+      const askedPom = pomUrl ? nativeAnswers.find((answer) => answer.url === pomUrl) : undefined;
+      if (view && pomUrl) {
+        const pom = askedPom ?? (await ask(pomUrl, "text"));
+        if (!askedPom) sources.push({ name: "maven-repo1", url: pom.url, status: pom.status });
         const published = isoInstant(pom.lastModified);
         if (published) {
           view.defaultPublishedAt = published;

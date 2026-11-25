@@ -6,6 +6,7 @@ import {
   dialectOf,
   contentDigest,
   filesDigest,
+  isJsonSpecText,
   parseSpecText,
   sniffDialect,
   type Dialect,
@@ -14,7 +15,7 @@ import {
   type SourceFile,
 } from "./document.js";
 import { isRecord, type JsonObject } from "./json.js";
-import { pointerGet, pointerParent, type JsonPointer } from "./pointers.js";
+import { pointerGet, pointerParent, pointerReader, type JsonPointer } from "./pointers.js";
 
 export interface LoadOptions {
   overlay?: SpecOverlay;
@@ -23,6 +24,11 @@ export interface LoadOptions {
   remoteRedirects?: Record<string, string>;
   /** Text already in hand (tests, `--previous`, a kit's stored copy). When absent the loader reads `input` from disk. */
   text?: string;
+  /**
+   * What parseSpecText gives for the text, when the caller has read it already (the format sniff reads JSON
+   * whole to name it). The loader takes the value over and may change it in place; the caller must not read it again.
+   */
+  parsed?: unknown;
 }
 
 /**
@@ -40,7 +46,7 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
   if (sniffed === "graphql") return sourceDocument({ input, dialect: "graphql", root: {}, sdl: text, text, files: [entry] });
 
   const { overlay } = options;
-  let doc = parseSpecText(text) as unknown;
+  let doc = options.parsed !== undefined ? options.parsed : (parseSpecText(text) as unknown);
   if (overlay) doc = applyOverlay(isRecord(doc) ? doc : {}, overlay);
   // Bundling runs when the entry is a file on disk (siblings resolve against
   // it) or when remote documents were prefetched, exactly as the v1 parser did.
@@ -51,6 +57,8 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
       refs: overlay?.refs,
       remoteDocs: options.remoteDocs,
       remoteRedirects: options.remoteRedirects,
+      // JSON text read here (or by the sniff, for this call) is a tree nothing else holds; an overlay may have put one value in two places.
+      tree: !overlay && isJsonSpecText(text),
     });
     doc = trace.document;
   }
@@ -168,7 +176,7 @@ function sourceDocument(parts: {
     get digest(): Digest {
       return (digest ??= filesDigest(files));
     },
-    get: (pointer: string) => pointerGet(root, pointer),
+    get: pointerReader(root),
     origin(pointer: string) {
       if (pointerGet(root, pointer) === undefined) return undefined;
       const at = (pointer.startsWith("#") ? pointer : `#${pointer}`) as JsonPointer;

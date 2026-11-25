@@ -227,6 +227,29 @@ describe("bench guard after the F1 review", () => {
     expect(reasons.some((reason) => reason.includes("ts-sdk/R1"))).toBe(false);
   });
 
+  it("s7: a factory-registered criterion rewritten as a defineCriterion block needs a criterion-change entry", () => {
+    setup();
+    write("bench/criteria/pending-rows.json", `${JSON.stringify({ schema: "bench.pending-rows/v1", rows: [] })}\n`);
+    write("bench/criteria/ts-sdk/a1.ts", `export const a1 = wireCorrectness({\n  area: "ts-sdk",\n  owner: 6,\n});\n`);
+    const base = commit("factory");
+    write("bench/criteria/ts-sdk/a1.ts", block(3, "ts-sdk/A1", "run() { return 3; }"));
+    commit("rewritten as a block");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G3:") && reason.includes("ts-sdk/A1") && reason.includes("in place of the criterion it had at base"))).toBe(true);
+    appendEntry({ kind: "criterion-change", at: "x", commit: "c", row: "ts-sdk/A1", fromVersion: 2, toVersion: 3, why: "w", by: "founder" });
+    commit("entry");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G3:"))).toBe(false);
+  });
+
+  it("s8: a new criterion for a row pending at base is free", () => {
+    setup();
+    write("bench/criteria/pending-rows.json", `${JSON.stringify({ schema: "bench.pending-rows/v1", rows: [{ id: "ts-sdk/Z9", owner: 5, mode: "machine", reason: "t" }] })}\n`);
+    const base = commit("pending Z9");
+    write("bench/criteria/ts-sdk/a1.ts", `${criterion(1)}${block(1, "ts-sdk/Z9")}`);
+    write("bench/criteria/pending-rows.json", `${JSON.stringify({ schema: "bench.pending-rows/v1", rows: [] })}\n`);
+    commit("Z9 implemented");
+    expect(guard(base).reasons.some((reason) => reason.startsWith("G3:"))).toBe(false);
+  });
+
   it("s5: a helper file change needs a stick-change entry, and passes with one", () => {
     setup();
     write("bench/criteria/ts-sdk/support.ts", "export const tolerance = 1;\n");

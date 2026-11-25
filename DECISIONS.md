@@ -1241,72 +1241,6 @@ What would flip it: a buyer whose existing hand-written CLI already ships differ
 can override them once an overlay field exists; the derivation stays the default.
 
 
-## Lockstep runs with an allowlisted environment and a guarded network (2026-11-18)
-
-The regrade found Lockstep's own run was the leak: `.env` was read on every command, a bare `sk_` line became `LOCKSTEP_TOKEN`, `POLAR_ACCESS_TOKEN` was copied into it, every child inherited the whole shell (`NODE_OPTIONS` and `PYTHONPATH` ran a marker in 32 children of one `check`), a token went to another origin on a redirect, and `[::ffff:169.254.169.254]` passed for a public address. One runtime (`src/runtime`) now owns the environment, the network, child processes and the disk for untrusted content, and the CLI entry builds it once.
-
-First, `.env` is read only with `--env-file <path>`. Bare-line promotion and Polar aliasing are gone. A name that can make a child load code (`NODE_OPTIONS`, `PYTHONPATH` and the rest of `ENV_NEVER` in `src/runtime/env.ts`) is refused even from that file. What would flip it: a measured support cost from users who relied on `.env`, larger than the cost of one more leaked token. Even then the injection-class names stay refused.
-
-Second, Lockstep cuts its own environment down to an allowlist at start, and every child inherits only that. `--pass-env <NAME>` lets one more name through and `--explain-env` lists what was dropped. A deny list would miss the next `NODE_OPTIONS`. What would flip it: a toolchain that needs a variable we cannot name in advance on every run; the answer then is a row in `ENV_ALLOW` with a reason, not a deny list.
-
-Third, `--token <value>` on the command line is refused; `--token-env <NAME>` and `--token-stdin` replace it, and commands that read `--token` still get the value in memory only. A token written into `lockstep.yaml`, the `--config` file or a scenario file is refused with its file and line, and a token over plain http to a host that is not loopback is refused before any request. This breaks anyone who scripted `--token`. What would flip it: none expected; the argv value is visible to every process on the machine.
-
-Fourth, a URL on a private address needs `--allow-private-hosts`; link-local, metadata, unspecified, multicast and reserved addresses, and IPv6 forms of a non-public IPv4 address, are never fetched. Loopback keeps working with no flag when the first URL is loopback (`localhost`, `127.0.0.0/8`, `[::1]`), and a public URL that redirects to loopback is refused. What would flip it: local staging users on private ranges who find the flag too costly; the flag stays, a project-file setting could be added.
-
-Eleventh in the PR 2 design's list, the cache: fetched sources live outside the project, under `$XDG_CACHE_HOME/lockstep` or `~/.cache/lockstep` (`--cache-dir` overrides), with a 2 GiB quota per run and caps per download, unpacked archive and clone, so a second run reuses a clone by its commit. What would flip it: a user who cannot write to the home folder; `--cache-dir` already covers that.
-
-Thirteenth, the legacy bridge. About 45 files written before the runtime still read `process.env`, call the global `fetch` or start children on their own, and most belong to other PRs. Two process-wide guards, installed at the CLI entry, cover them: `process.env` is cut down to the allowlisted view, and the global `fetch` follows the runtime's address and redirect rules, writing one line per refusal. `src/runtime/ambient-allowlist.json` names each file, its count per kind and the owner PR; the lint test fails on a new site and on a count that went down without its row, so the list only shrinks. The guard checks a name before the request and the request resolves it again, so DNS rebinding is closed only in `src/runtime/net.ts`. What would flip it: nothing; it is a bridge and ends when the list is empty at campaign close.
-
-Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gains `runtime`; `dispatch(argv, { runtime })` builds one from the process when it is not handed one, so library callers and old tests keep working. What would flip it: a second runtime per process, which nothing needs.
-
-Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.
-
-## The org report states facts, not judgments (2026-11-18)
-
-`lockstep org` reports on a named company that did not ask for it. A wrong or loaded sentence about a named company costs more than no report, so the report states facts and nothing else.
-
-First, a fact is a statement a person checks by opening two links: two answer-key lines, a manifest and a registry page, a registry page and a 404, a probe answer and the docs line that lists the route. A fact without two https links is kept in the JSON and not shown. Every fact is a kernel finding with tool `org` and severity `info`; its fingerprint holds no version and no date, so it keeps its identity when the versions move.
-
-Second, no judgment words. Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails when one holds stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor or fail. A difference between two SDKs says what each file states, never which one is right. Text from outside (an error, a README line) is shown only when it passes the same check. The founder reads `wording.ts` and `REPORT_NOTES` once before any report is sent; agents never send one.
-
-Third, a comparison the rules will not make is a row under "What was not compared, and why", never a fact: two generators, answer keys that cover different parts of the API, different path prefixes, a package that was not matched, a registry that gave no clear answer, a run that stopped early.
-
-Hold-back rules added on 2026-11-22, after replays of the first 19 org snapshots showed facts a reader could not trust (Adyen, Algolia, Anthropic, Atlassian, Clerk). Each one holds a fact back in the JSON with `hiddenBecause`, or leaves the comparison out with a "not compared" row:
-- the registry names another GitHub repository as the source of the default version (the package is published from somewhere else): release lag, version mismatch and archived-still-installable are held back;
-- semantic-release runs the releases, or the manifest holds a `0.0.0` placeholder: a registry that is ahead of the repository is held back, because the version is never written back;
-- the registry's default version is a prerelease: no mismatch fact, because two prereleases do not order reliably and a prerelease-only default often belongs to another artifact;
-- the repository is ahead but holds a prerelease or `0.0.0`: kept, held back;
-- a surface whose own files state two different API versions or generator inputs in one scope is left out of that comparison;
-- generator inputs compare only inside one scope and only between values from one kind of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things), and dates of a different number of parts (a month and a day) are different forms.
-
-Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/labels/wire/org/facts.json, 33 of 200 false). Each false fact was rebuilt as a test; the rule now holds it back, or states only what is true:
-- the registry names no source repository for the package (deps.dev, then the registry's own metadata), or one that is not on GitHub: release lag, version mismatch and archived-still-installable are held back, because a registry package that shares a manifest's name may be another project's (ssf, stagger, sprocket, liquid-spec, rest-api-description were);
-- a version that orders above the registry's default version was published after it: release lag is held back, because the default is then not the last release (a Go pseudo-version or a lower canary is not such a version);
-- the repository is ahead of the default version, but the registry lists the repository's version: held back;
-- PyPI versions compare by PEP 440; a Gradle version set in code is not read from gradle.properties;
-- a README line counts as the SDK's deprecation only when the SDK, library or project is its subject, or it is a deprecation heading; a quote is the line or the part of it that says so, never a word that is not there;
-- commits since a release are counted over the whole commit graph and stated as a lower bound when the walk stops at 200; a version-only tag in a repository of several packages is not taken as the release.
-A fact whose sentence these rules corrected keeps its fingerprint, so the frozen label of the old sentence still counts against G2-05 until a new hand check reads the new sentence.
-
-Rules added on 2026-11-25, after two adversarial reviews of PR 2 (a truth lens and a structure lens):
-- "not published" is a statement about the repository: it needs every registry source to answer not found for the manifest's name, no package under the repository's own name on that registry that names this repository as its source, no dev-tooling-only manifest and no manifest of a registry Lockstep does not read in the folder, and deps.dev to tie no package to the repository; otherwise unknown;
-- a Gradle group or version is read only where it sets the project (the top level, or an `allprojects` or `subprojects` block), never from a task block;
-- a pin fact is held back when the declared range admits the SDK's default version, and a release-lag fact when the default version is a Go pseudo-version;
-- G2-05 and G2-06 judge a fact by the sentence its label judged, not by fingerprint alone, and G2-05 cannot score when under 0.9 of the labels, or under 0.2 of the shown facts, still match a judged sentence.
-
-Discovery rules added on 2026-11-23, after the G2-01 replay listed the labeled surfaces the name alone did not find. There is still no hand-kept login table (design-pr2 decision 9):
-- an organization with two public repositories or fewer takes a second login only when two or more registries' packages named exactly like it lead there (after GitHub's redirect of a moved repository); one registry is not enough, because a package name is free to take. postmark gets ActiveCampaign; gitlab gets nothing, because npm and RubyGems lead to two community owners;
-- a repository named for the company (or an SDK word: server-sdk-kotlin) and a language and nothing else is an SDK sign, like a role word; a repository named only a language word needs its package to name the company; a name of language words only is not one;
-- a CLI the listing names (cli in the name or a topic, command line in the description, with the company named) that builds a bin or a Go main is a CLI without a README command;
-- in a monorepo with no published package at its root, every package is a part in its own folder (a root Gradle build that names no artifact, or a parent POM, is one SDK of modules, not a monorepo); a monorepo that is not itself a surface lists only the parts whose own name or folder says sdk, client or cli, or that depend on MCP;
-- a name that says it shows, teaches or documents something (demo, sample, cookbook, playground, course, docs) gets no listing rule and no MCP rule, and a package under an example, tutorial or test folder is not a part;
-- a name of the company's, language and role words only ranks first, so a run that spends its raw-read budget reads the company's own surfaces before the rest.
-Labeled held-out orgs (ably, cloudinary, greipio, huggingface, loops-so, messagebird) were among the misses these rules were written from; the G2-01 held-out line is therefore not an untuned number for this round.
-
-Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
-
-What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
-
 ## The graph is the model, one planner names every surface, and the lock is format 2 (2026-11-22)
 
 `ApiIR` stops being the source of truth. Lockstep now loads a spec once into a graph
@@ -1406,6 +1340,72 @@ oracle, the loss scan) sees the same refs.
 What would flip it: a spec that names a key with a literal `%xx` and also has another key equal to its
 decoded form; the written pointer wins there already.
 
+## Lockstep runs with an allowlisted environment and a guarded network (2026-11-18)
+
+The regrade found Lockstep's own run was the leak: `.env` was read on every command, a bare `sk_` line became `LOCKSTEP_TOKEN`, `POLAR_ACCESS_TOKEN` was copied into it, every child inherited the whole shell (`NODE_OPTIONS` and `PYTHONPATH` ran a marker in 32 children of one `check`), a token went to another origin on a redirect, and `[::ffff:169.254.169.254]` passed for a public address. One runtime (`src/runtime`) now owns the environment, the network, child processes and the disk for untrusted content, and the CLI entry builds it once.
+
+First, `.env` is read only with `--env-file <path>`. Bare-line promotion and Polar aliasing are gone. A name that can make a child load code (`NODE_OPTIONS`, `PYTHONPATH` and the rest of `ENV_NEVER` in `src/runtime/env.ts`) is refused even from that file. What would flip it: a measured support cost from users who relied on `.env`, larger than the cost of one more leaked token. Even then the injection-class names stay refused.
+
+Second, Lockstep cuts its own environment down to an allowlist at start, and every child inherits only that. `--pass-env <NAME>` lets one more name through and `--explain-env` lists what was dropped. A deny list would miss the next `NODE_OPTIONS`. What would flip it: a toolchain that needs a variable we cannot name in advance on every run; the answer then is a row in `ENV_ALLOW` with a reason, not a deny list.
+
+Third, `--token <value>` on the command line is refused; `--token-env <NAME>` and `--token-stdin` replace it, and commands that read `--token` still get the value in memory only. A token written into `lockstep.yaml`, the `--config` file or a scenario file is refused with its file and line, and a token over plain http to a host that is not loopback is refused before any request. This breaks anyone who scripted `--token`. What would flip it: none expected; the argv value is visible to every process on the machine.
+
+Fourth, a URL on a private address needs `--allow-private-hosts`; link-local, metadata, unspecified, multicast and reserved addresses, and IPv6 forms of a non-public IPv4 address, are never fetched. Loopback keeps working with no flag when the first URL is loopback (`localhost`, `127.0.0.0/8`, `[::1]`), and a public URL that redirects to loopback is refused. What would flip it: local staging users on private ranges who find the flag too costly; the flag stays, a project-file setting could be added.
+
+Eleventh in the PR 2 design's list, the cache: fetched sources live outside the project, under `$XDG_CACHE_HOME/lockstep` or `~/.cache/lockstep` (`--cache-dir` overrides), with a 2 GiB quota per run and caps per download, unpacked archive and clone, so a second run reuses a clone by its commit. What would flip it: a user who cannot write to the home folder; `--cache-dir` already covers that.
+
+Thirteenth, the legacy bridge. About 45 files written before the runtime still read `process.env`, call the global `fetch` or start children on their own, and most belong to other PRs. Two process-wide guards, installed at the CLI entry, cover them: `process.env` is cut down to the allowlisted view, and the global `fetch` follows the runtime's address and redirect rules, writing one line per refusal. `src/runtime/ambient-allowlist.json` names each file, its count per kind and the owner PR; the lint test fails on a new site and on a count that went down without its row, so the list only shrinks. The guard checks a name before the request and the request resolves it again, so DNS rebinding is closed only in `src/runtime/net.ts`. What would flip it: nothing; it is a bridge and ends when the list is empty at campaign close.
+
+Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gains `runtime`; `dispatch(argv, { runtime })` builds one from the process when it is not handed one, so library callers and old tests keep working. What would flip it: a second runtime per process, which nothing needs.
+
+Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.
+
+## The org report states facts, not judgments (2026-11-18)
+
+`lockstep org` reports on a named company that did not ask for it. A wrong or loaded sentence about a named company costs more than no report, so the report states facts and nothing else.
+
+First, a fact is a statement a person checks by opening two links: two answer-key lines, a manifest and a registry page, a registry page and a 404, a probe answer and the docs line that lists the route. A fact without two https links is kept in the JSON and not shown. Every fact is a kernel finding with tool `org` and severity `info`; its fingerprint holds no version and no date, so it keeps its identity when the versions move.
+
+Second, no judgment words. Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails when one holds stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor or fail. A difference between two SDKs says what each file states, never which one is right. Text from outside (an error, a README line) is shown only when it passes the same check. The founder reads `wording.ts` and `REPORT_NOTES` once before any report is sent; agents never send one.
+
+Third, a comparison the rules will not make is a row under "What was not compared, and why", never a fact: two generators, answer keys that cover different parts of the API, different path prefixes, a package that was not matched, a registry that gave no clear answer, a run that stopped early.
+
+Hold-back rules added on 2026-11-22, after replays of the first 19 org snapshots showed facts a reader could not trust (Adyen, Algolia, Anthropic, Atlassian, Clerk). Each one holds a fact back in the JSON with `hiddenBecause`, or leaves the comparison out with a "not compared" row:
+- the registry names another GitHub repository as the source of the default version (the package is published from somewhere else): release lag, version mismatch and archived-still-installable are held back;
+- semantic-release runs the releases, or the manifest holds a `0.0.0` placeholder: a registry that is ahead of the repository is held back, because the version is never written back;
+- the registry's default version is a prerelease: no mismatch fact, because two prereleases do not order reliably and a prerelease-only default often belongs to another artifact;
+- the repository is ahead but holds a prerelease or `0.0.0`: kept, held back;
+- a surface whose own files state two different API versions or generator inputs in one scope is left out of that comparison;
+- generator inputs compare only inside one scope and only between values from one kind of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things), and dates of a different number of parts (a month and a day) are different forms.
+
+Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/labels/wire/org/facts.json, 33 of 200 false). Each false fact was rebuilt as a test; the rule now holds it back, or states only what is true:
+- the registry names no source repository for the package (deps.dev, then the registry's own metadata), or one that is not on GitHub: release lag, version mismatch and archived-still-installable are held back, because a registry package that shares a manifest's name may be another project's (ssf, stagger, sprocket, liquid-spec, rest-api-description were);
+- a version that orders above the registry's default version was published after it: release lag is held back, because the default is then not the last release (a Go pseudo-version or a lower canary is not such a version);
+- the repository is ahead of the default version, but the registry lists the repository's version: held back;
+- PyPI versions compare by PEP 440; a Gradle version set in code is not read from gradle.properties;
+- a README line counts as the SDK's deprecation only when the SDK, library or project is its subject, or it is a deprecation heading; a quote is the line or the part of it that says so, never a word that is not there;
+- commits since a release are counted over the whole commit graph and stated as a lower bound when the walk stops at 200; a version-only tag in a repository of several packages is not taken as the release.
+A fact whose sentence these rules corrected keeps its fingerprint, so the frozen label of the old sentence still counts against G2-05 until a new hand check reads the new sentence.
+
+Rules added on 2026-11-25, after two adversarial reviews of PR 2 (a truth lens and a structure lens):
+- "not published" is a statement about the repository: it needs every registry source to answer not found for the manifest's name, no package under the repository's own name on that registry that names this repository as its source, no dev-tooling-only manifest and no manifest of a registry Lockstep does not read in the folder, and deps.dev to tie no package to the repository; otherwise unknown;
+- a Gradle group or version is read only where it sets the project (the top level, or an `allprojects` or `subprojects` block), never from a task block;
+- a pin fact is held back when the declared range admits the SDK's default version, and a release-lag fact when the default version is a Go pseudo-version;
+- G2-05 and G2-06 judge a fact by the sentence its label judged, not by fingerprint alone, and G2-05 cannot score when under 0.9 of the labels, or under 0.2 of the shown facts, still match a judged sentence.
+
+Discovery rules added on 2026-11-23, after the G2-01 replay listed the labeled surfaces the name alone did not find. There is still no hand-kept login table (design-pr2 decision 9):
+- an organization with two public repositories or fewer takes a second login only when two or more registries' packages named exactly like it lead there (after GitHub's redirect of a moved repository); one registry is not enough, because a package name is free to take. postmark gets ActiveCampaign; gitlab gets nothing, because npm and RubyGems lead to two community owners;
+- a repository named for the company (or an SDK word: server-sdk-kotlin) and a language and nothing else is an SDK sign, like a role word; a repository named only a language word needs its package to name the company; a name of language words only is not one;
+- a CLI the listing names (cli in the name or a topic, command line in the description, with the company named) that builds a bin or a Go main is a CLI without a README command;
+- in a monorepo with no published package at its root, every package is a part in its own folder (a root Gradle build that names no artifact, or a parent POM, is one SDK of modules, not a monorepo); a monorepo that is not itself a surface lists only the parts whose own name or folder says sdk, client or cli, or that depend on MCP;
+- a name that says it shows, teaches or documents something (demo, sample, cookbook, playground, course, docs) gets no listing rule and no MCP rule, and a package under an example, tutorial or test folder is not a part;
+- a name of the company's, language and role words only ranks first, so a run that spends its raw-read budget reads the company's own surfaces before the rest.
+Labeled held-out orgs (ably, cloudinary, greipio, huggingface, loops-so, messagebird) were among the misses these rules were written from; the G2-01 held-out line is therefore not an untuned number for this round.
+
+Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
+
+What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
+
 ## The org facts tier lists trees through blobless partial clones (2026-11-25). This reverses design-pr2 decision 4 ("the facts tier makes no clone"), pending the founder
 
 What is built: with no GitHub token, or with the REST budget spent, or with a tree GitHub truncates, every repository's tree is listed and its files are read through a blobless partial clone (`clone --filter=blob:none --depth 1`, src/org/repo-view.ts remoteRepoView). Tags, the commit walk since a release (src/runtime/workspace.ts commitsSince) and the dead-pointer check use git in every case. `--depth artifacts` adds only full clones of SDKs for the probe's routes, and is refused without `--probe`. The help page and docs/org.md say "no full clone"; until 2026-11-23 they said "no clone", which was not true of the code.
@@ -1422,3 +1422,91 @@ Two readers name packages today: src/org/packages.ts (manifestsIn, used by `lock
 
 Rule: packages.ts is the reader. New manifest rules go there only. routes/extract.ts packageIdentity is deleted with fleet (PR 10), or delegates to manifestsIn over a localRepoView before then; it gets no new rule of its own.
 
+## The exemplar control proves the instrument, not an A (2026-11-23)
+
+Founder decision, final. The bench rubric asks more than the best public SDKs deliver. Measured at
+main 8759f219: none of the eight exemplar runs scores A (openai-node 66.7 percent on the TypeScript
+SDK rubric is the best; sentry-mcp 31.3 the lowest). The rubric stays that strict. A is still at
+least 85 percent of the applicable rows and 9 of 10 buyer-first rows, and `bench/data/policy.json`
+is unchanged.
+
+What changes is the gold-exemplar control. It used to require every exemplar to score A, which the
+rubric makes impossible. It now proves that the instrument reads a real SDK correctly. The control
+passes for an exemplar when both hold:
+
+1. Every row below pass (fail, partial or unknown) has a current written ruling. None without a
+   ruling, none stale (the ruling was written against another note), none open.
+2. Rows ruled `instrument-gap` (bench could not read that SDK on that row) are at most 10 percent of
+   that exemplar's applicable rows. The ceiling is the constant `INSTRUMENT_GAP_CEILING` in
+   `bench/calibrate/control.ts`.
+
+`bench exemplars` exits 0 only when every exemplar passes. An exemplar that cannot be loaded fails.
+
+The exemplar's score is kept and shown as a reference line next to Lockstep's grade for the same
+area: "best public SDK scores X on this rubric". `bench exemplars --write` stores it in
+`bench/data/exemplars/reference.json`; `bench grade`, the run JSON and the ledger run entry carry it.
+
+Rejected: lowering the A bar to what exemplars reach. The bar is what a buyer needs, not what exists.
+Rejected: dropping the control. Without it nothing shows that a failed row is the SDK's fault and
+not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
+when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
+breaks the rule, the row stays failed and the ruling names the file and line.
+
+## `inspect --json` leaves the graph's size to `inspect --graph` (2026-11-25)
+
+Founder rule: no command is slower than it was before campaign 2 (`fa44b9b`) on any spec, in wall time or in
+CPU time. `inspect --json` was, on the three largest smoke specs (PagerDuty 1.35 times the wall time and 1.65
+times the CPU time), and a third of that was one number: `model.graphBytes`, the size `graph.ndjson` would
+have. Counting it means packing every record of the graph the way the file writes it, which on PagerDuty took
+longer than reading the spec. Nothing but the size gate reads the number.
+
+So the model block of `inspect --json` no longer has `graphBytes`. It keeps the digest, which hashes every
+node once and packs nothing. `inspect --graph` prints the model block alone with `graphBytes`, as the design
+said it would (design-pr3 3.15, G2.2), and the flag check now accepts it; before, the command read `--graph`
+but the check in front of it refused the flag, so no run reached it. The size gate is measured where it was:
+`test/graph-corpus.test.ts` counts the bytes the writer writes for every corpus spec, and a bench row that
+wants the number runs `inspect <spec> --graph` and reads `graphBytes`. No bench file read it from
+`inspect --json`, so no stick file changes with this.
+
+The same rule moved four other costs out of `inspect --json`, none of which changes a byte it prints: the
+legacy view is no longer built to print nine counts (`legacySummary` reads them from the graph); JSON text is
+parsed once, not once to name its format and once to load it; a JSON document that names no other file is no
+longer copied whole by the bundler; and a command that reads a spec no longer loads the generation inputs, the
+MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
+`test/startup-imports.test.ts`).
+
+`generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
+this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
+typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
+its line prints where it always did. On petstore that is 0.76 times main's wall time (95% 0.74 to 0.78, nine
+paired rounds, run the way bench perf runs them). It is not free:
+the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
+with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
+hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
+
+What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
+`--graph`, or the writer's packing is made cheap enough to print the size by default again.
+
+## A kit of a spec with no scheme sends the credential when set and still says it declares none (2026-11-25)
+
+Decision 3 of the 2026-11-22 entry said a client sends `Authorization: Bearer` only when the credential is set,
+when the spec declares no scheme. Until now only the MCP server did. The TypeScript, Python and Go SDKs, the CLI
+and the HTTP baseline of `check` sent nothing, so `credential.env` read `(none)` on those surfaces. They now send
+`<PREFIX>_API_KEY` (or `api.tokenEnv`) as a bearer, or in the `auth.fallback` header, when it is set, and call
+without it when it is not. `auth.fallback: none` still turns all of it off. The CLI's command table now records
+`auth: bearer` for such a kit, where it recorded `none`.
+
+What did not change is what the docs say about the API. Since 2026-08-24 a kit of a spec with no scheme has said
+"This API does not declare authentication", and the first version of the fix dropped that line and printed an
+Authentication section that read as if a key were required. README, AGENTS.md and MAINTAINING.md keep the line,
+and README and AGENTS.md add one sentence naming the optional credential and saying it is sent only when set.
+The docs tell this case apart from a declared scheme by the view's one scheme being the fallback (`$default`,
+which an OpenAPI component name cannot spell). Kits of specs that declare a scheme do not change.
+
+Kit bytes of no-scheme specs change, so `test/fixtures/quality/golden.json` is re-captured: four of the seven
+tracked kits (customer, jikan, widget, kit-cold) change in their SDKs, CLI and docs, with identity, operation IDs
+and surface check IDs unchanged.
+
+What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
+header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
+credential becomes opt in.

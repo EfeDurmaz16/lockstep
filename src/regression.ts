@@ -5,7 +5,8 @@ import { builtinModules } from "node:module";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseYaml } from "./source/yaml.js";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import type { AuditConfig, AuditResult } from "./audit.js";
 import { packageRoot } from "./project.js";
 import { DEFAULT_PYTHON_FLOOR, isolatedPythonEnv, spawnSyncPython } from "./python-floor.js";
@@ -552,7 +553,7 @@ function validateLocalJavaScriptGraph(client: ClientTarget, artifact: string): v
       throw new Error(`local client ${client.id} imports an unsupported executable module`);
     }
     const source = readFileSync(exact, "utf8");
-    const file = ts.createSourceFile(exact, source, ts.ScriptTarget.Latest, true);
+    const file = typescript().createSourceFile(exact, source, typescript().ScriptTarget.Latest, true);
     const validateSpecifier = (specifier: string): void => {
       if (!specifier.startsWith(".")) {
         if (!builtins.has(specifier)) {
@@ -566,38 +567,38 @@ function validateLocalJavaScriptGraph(client: ClientTarget, artifact: string): v
       visitModule(resolveLocal(exact, specifier));
     };
     const visit = (node: ts.Node): void => {
-      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) {
-        if (!ts.isStringLiteral(node.moduleSpecifier)) {
+      if ((typescript().isImportDeclaration(node) || typescript().isExportDeclaration(node)) && node.moduleSpecifier) {
+        if (!typescript().isStringLiteral(node.moduleSpecifier)) {
           throw new Error(`local client ${client.id} uses a dynamic module import outside exact provenance`);
         }
         validateSpecifier(node.moduleSpecifier.text);
-      } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      } else if (typescript().isImportEqualsDeclaration(node) && typescript().isExternalModuleReference(node.moduleReference)) {
         const expression = node.moduleReference.expression;
-        if (!expression || !ts.isStringLiteral(expression)) {
+        if (!expression || !typescript().isStringLiteral(expression)) {
           throw new Error(`local client ${client.id} uses a dynamic module import outside exact provenance`);
         }
         validateSpecifier(expression.text);
-      } else if (ts.isCallExpression(node)) {
-        const directImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-        const directRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
+      } else if (typescript().isCallExpression(node)) {
+        const directImport = node.expression.kind === typescript().SyntaxKind.ImportKeyword;
+        const directRequire = typescript().isIdentifier(node.expression) && node.expression.text === "require";
         if (directImport || directRequire) {
           const arg = node.arguments[0];
-          if (!arg || !ts.isStringLiteral(arg)) {
+          if (!arg || !typescript().isStringLiteral(arg)) {
             throw new Error(`local client ${client.id} uses a dynamic module import outside exact provenance`);
           }
           validateSpecifier(arg.text);
-        } else if ((ts.isIdentifier(node.expression) && ["eval", "Function", "createRequire"].includes(node.expression.text))
-          || (ts.isPropertyAccessExpression(node.expression)
+        } else if ((typescript().isIdentifier(node.expression) && ["eval", "Function", "createRequire"].includes(node.expression.text))
+          || (typescript().isPropertyAccessExpression(node.expression)
             && (["compileFunction", "createRequire", "dlopen", "getBuiltinModule", "runInContext", "runInNewContext", "runInThisContext"].includes(node.expression.name.text)
               || (node.expression.name.text === "resolve"
-                && ts.isIdentifier(node.expression.expression)
+                && typescript().isIdentifier(node.expression.expression)
                 && node.expression.expression.text === "require")))) {
           throw new Error(`local client ${client.id} uses runtime code loading outside exact provenance`);
         }
-      } else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "Function") {
+      } else if (typescript().isNewExpression(node) && typescript().isIdentifier(node.expression) && node.expression.text === "Function") {
         throw new Error(`local client ${client.id} uses runtime code loading outside exact provenance`);
       }
-      ts.forEachChild(node, visit);
+      typescript().forEachChild(node, visit);
     };
     visit(file);
   };

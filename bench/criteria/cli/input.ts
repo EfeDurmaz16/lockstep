@@ -8,7 +8,7 @@ import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { ref } from "./refs.js";
-import { argvFor, authLoginBlocked, bodyFields, cliBindingFor, freshHome, hasCli, jsonArgs, kebab, opFacts, pageSteps, rejectsOption, runCli, type CliRun } from "./support.js";
+import { argvFor, authLoginBlocked, bodyFields, bodyShape, boundSpecOps, cliBindingFor, freshHome, hasCli, isScalarUnion, jsonArgs, kebab, opFacts, pageSteps, rejectsOption, runCli, type CliRun } from "./support.js";
 
 function sorted(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sorted);
@@ -23,6 +23,9 @@ function sentBody(run: CliRun): unknown {
   return parsed.ok ? parsed.value : undefined;
 }
 
+/** How many text-or-number body fields INP-4 tries with a plain word before it stops looking. */
+const UNION_FIELDS_TRIED = 40;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 
 // v2: a body field goes where the CLI's binding puts it (a positional such as gh label create <name>,
@@ -30,10 +33,17 @@ const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stri
 // positional name accepts. Nullable fields come from the spec (bench's reading), not the kit's model;
 // with no spec the omitted-versus-null part is not measured. No --json on the runs (the row reads the
 // wire).
+// v3: one more part of "per-field flags generated from the schema". When the API types a body field
+// as text or a number (a oneOf or anyOf of scalars, as GitHub's issue title), the field's flag must
+// take a plain word. v2 sent only the create role's fields, so a CLI that demands JSON for such a
+// field on another command (the regrade's finding on the GitHub kit, grade-cli.md:83) passed. The
+// write commands in the manifest that have such a field (the text alternative with no enum, pattern
+// or format; at most 40 of them) are run with a plain word; it is a gap only when the CLI sends
+// nothing and its refusal is about that flag.
 export const inp4 = defineCriterion({
   id: "cli/INP-4",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: true,
@@ -104,6 +114,31 @@ export const inp4 = defineCriterion({
       if (!(clearedBody && clearedBody[nullable] === null)) gaps.push(`${nullFlag} null does not send an explicit null`);
       if (!(omittedBody && !(nullable in omittedBody))) gaps.push(`an omitted ${nullable} is still sent`);
     }
+    // A field the API types as text or a number takes a plain word.
+    const root = ctx.spec()?.root;
+    const unions = boundSpecOps(ctx)
+      .filter((row) => row.op.method !== "GET" && row.op.method !== "DELETE")
+      .flatMap((row) => {
+        const shape = bodyShape(root, row.op);
+        const field = shape ? Object.keys(shape.properties).find((name) => isScalarUnion(root, shape.properties[name])) : undefined;
+        return field ? [{ ...row, field }] : [];
+      });
+    let unionTried = 0;
+    for (const union of unions.slice(0, UNION_FIELDS_TRIED)) {
+      unionTried += 1;
+      const flag = bodyFields(union.binding).flags[union.field] ?? `--${kebab(union.field)}`;
+      const line = [...union.binding.argv, ...union.binding.positionals.map((name) => `${name}_1`), flag, "bench-word"];
+      const plain = await runCli(ctx, line, { script: { steps: [], fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } } });
+      const sent = sentBody(plain) as Record<string, unknown> | undefined;
+      // Refused, nothing sent, and the refusal is about this flag: the plain word was not taken.
+      const refusedWord = !plain.wire.length && plain.exit !== 0 && plain.stderr.includes(`${flag} `);
+      if (unionTried === 1 || refusedWord) evidence.push({ kind: "wire", summary: `${plain.line} (${union.field} is text or a number in the spec): exit ${plain.exit}, ${plain.wire.length} requests, sent ${JSON.stringify(sent?.[union.field])}; ${plain.stderr.trim().slice(0, 140)}` });
+      if (refusedWord) {
+        gaps.push(`${union.binding.argv.join(" ")} ${flag} does not take a plain word for a field the API types as text or a number (exit ${plain.exit}: ${plain.stderr.trim().split("\n")[0]!.slice(0, 120)})`);
+        break;
+      }
+    }
+    if (unions.length) evidence.push({ kind: "text", summary: `${unions.length} write commands have a body field that is text or a number; ${unionTried} tried with a plain word` });
     if (gaps.length) return ctx.partial(`field flags build the body, but ${gaps.join("; ")}`, evidence);
     if (unmeasured.length) return ctx.unknown(`field flags, ${dataFlag} @file and ${dataFlag} - send the same body; not measured: ${unmeasured.join("; ")}`, evidence);
     return ctx.pass(`field flags, ${dataFlag} @file and ${dataFlag} - send the same body${nullable ? `; ${nullable} null is sent as null and an omitted field is not sent` : ""}`, evidence);
@@ -260,13 +295,25 @@ export const inp2 = defineCriterion({
   ],
 });
 
+/** The body fields the spec requires on the create role's operation (bench's reading of the spec). */
+function requiredCreateFields(ctx: Pick<RunContext, "role" | "spec">): string[] {
+  const create = ctx.role("create");
+  if (!create?.spec) return [];
+  return bodyShape(ctx.spec()?.root, create.spec)?.required ?? [];
+}
+
 // v2: the parameter types come from the spec (bench's reading), with the kit's ir.json as a fallback;
 // v1 read only ir.json, so on an exemplar every list looked untyped and the row was not-applicable.
 // With no spec the row is unknown. No --json on the runs.
+// v3: "required" is checked on a write too. The rule lists required next to the types, and the
+// regrade's second pass found a kit that sends a write with no input at all (grade-cli.md:367); v2
+// only tried a get with no id. When the spec names required fields in the create role's body, the
+// create command is run with no body input: it must send nothing and exit 2. The row now also applies
+// to an API with no typed list flag when its create body has required fields.
 export const inp3 = defineCriterion({
   id: "cli/INP-3",
   area: "cli",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -276,22 +323,42 @@ export const inp3 = defineCriterion({
   applies(ctx) {
     if (!hasCli(ctx.subject)) return { na: "the subject has no CLI" };
     const list = ctx.role("list");
-    if (!list) return { na: "the API has no list operation" };
+    const requiredBody = requiredCreateFields(ctx).length > 0;
+    if (!list) return requiredBody ? true : { na: "the API has no list operation and no create body with required fields" };
     const facts = opFacts(ctx, list);
     if (!facts) return true;
-    return facts.query.some((param) => param.kind === "integer" || (param.kind === "string" && param.enum?.length)) ? true : { na: "the list command has no typed (integer or enum) query flag" };
+    return requiredBody || facts.query.some((param) => param.kind === "integer" || (param.kind === "string" && param.enum?.length)) ? true : { na: "the list command has no typed (integer or enum) query flag" };
   },
   async run(ctx) {
-    const list = ctx.role("list")!;
-    const binding = cliBindingFor(ctx.subject, list.opKey);
-    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
-    const facts = opFacts(ctx, list);
-    if (!facts) return ctx.unknown("no spec is pinned for this subject, so the query parameter types are unknown");
-    const server = await ctx.server();
-    const script = { steps: list.pagesScript ? (pageSteps(list, 1, 2, server.url) ?? []) : [{ match: list.match, respond: [list.ok()] }] };
-    const base = argvFor(binding, { ...list.args, query: {} });
+    const list = ctx.role("list");
+    const binding = list ? cliBindingFor(ctx.subject, list.opKey) : undefined;
     const evidence: EvidenceRef[] = [];
     const bad: string[][] = [];
+    const server = await ctx.server();
+    const script = list ? { steps: list.pagesScript ? (pageSteps(list, 1, 2, server.url) ?? []) : [{ match: list.match, respond: [list.ok()] }] } : { steps: [] };
+    const base = list && binding ? argvFor(binding, { ...list.args, query: {} }) : [];
+    const facts = list ? opFacts(ctx, list) : undefined;
+    const required = requiredCreateFields(ctx);
+    const create = ctx.role("create");
+    const createBinding = create ? cliBindingFor(ctx.subject, create.opKey) : undefined;
+    /** A write with none of its required body fields sends nothing and exits 2. */
+    const bareWrite = async (): Promise<string | undefined> => {
+      if (!create || !createBinding || !required.length) return undefined;
+      const line = [...createBinding.argv, ...createBinding.positionals.map((name) => String(create.args.path[name] ?? `${name}_1`))];
+      const bare = await runCli(ctx, line, { script: { steps: [{ match: create.match, respond: [create.ok()] }] } });
+      evidence.push({ kind: "exit", summary: `${bare.line} with no body input (the spec requires ${required.slice(0, 3).join(", ")}): exit ${bare.exit}, ${bare.wire.length} requests` });
+      if (bare.wire.length) return `a write with none of its required body fields (${required.slice(0, 3).join(", ")}) is sent (${createBinding.argv.join(" ")}: ${bare.wire.length} requests, exit ${bare.exit})`;
+      return bare.exit === 2 ? undefined : `a write with none of its required body fields exits ${bare.exit}, not 2`;
+    };
+    if (!list || (facts && !facts.query.some((param) => binding?.flags[param.name] && (param.kind === "integer" || (param.kind === "string" && param.enum?.length))) && required.length)) {
+      // No typed list flag to try: the row is the required-body check alone.
+      if (!createBinding) return ctx.unknown(`the manifest has no CLI binding for ${create?.opKey ?? "the create operation"}`);
+      const problem = await bareWrite();
+      if (problem) return ctx.partial(problem, evidence);
+      return ctx.pass("a write with none of its required body fields exits 2 before any request (the API has no typed list flag to try)", evidence);
+    }
+    if (!binding) return ctx.unknown(`the manifest has no CLI binding for ${list.opKey}`);
+    if (!facts) return ctx.unknown("no spec is pinned for this subject, so the query parameter types are unknown");
     for (const param of facts.query) {
       const flag = binding.flags[param.name];
       if (!flag) continue;
@@ -321,6 +388,8 @@ export const inp3 = defineCriterion({
       evidence.push({ kind: "exit", summary: `get with no id: exit ${bare.exit}, ${bare.wire.length} requests` });
       if (bare.exit !== 2 || bare.wire.length) problems.push(`a missing id exits ${bare.exit} with ${bare.wire.length} requests`);
     }
+    const writeProblem = await bareWrite();
+    if (writeProblem) problems.push(writeProblem);
     if (problems.length) return ctx.partial(problems.join("; "), evidence);
     return ctx.pass(`${bad.length} invalid typed values and a missing id each exit 2 before any request, all problems at once`, evidence);
   },
