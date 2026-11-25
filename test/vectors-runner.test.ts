@@ -168,4 +168,24 @@ describe("runVectors on the legacy kits", () => {
       ["go", "skipped", expect.stringMatching(/go runtime host runtime\/go\/cmd\/vectorhost is not built yet|go is not on the PATH/)],
     ]);
   });
+
+  it("runs the seed vectors on the three runtime hosts in this repo, and their pure entries", async () => {
+    const root = resolve(".");
+    const targets = ["ts", "python", "python-async", "go"] as const;
+    const run = await runVectors({ subject: "runtime", targets: [...targets], mint: ["never"], ids: SEED_IDS, cacheDir, packageRootDir: root, spawn });
+    expect(run.hostErrors).toEqual([]);
+    const toolchain = { ts: true, python: Boolean(spawn.which("uv")), "python-async": Boolean(spawn.which("uv")), go: Boolean(spawn.which("go")) };
+    for (const target of targets) {
+      const rows = run.results.filter((row) => row.target === target);
+      expect(rows).toHaveLength(SEED_IDS.length);
+      const expected = toolchain[target] ? "pass" : "skipped";
+      expect(rows.filter((row) => row.status !== expected).map((row) => `${row.id}: ${row.diffs.join("; ")}`)).toEqual([]);
+    }
+    const pure = await runPure({ targets: ["ts", "python", "go"], packageRootDir: root, spawn });
+    expect(pure.map((row) => [row.id, row.status])).toEqual([
+      ["pure/ts", "pass"],
+      ["pure/python", toolchain.python ? "pass" : "skipped"],
+      ["pure/go", toolchain.go ? "pass" : "skipped"],
+    ]);
+  }, 300_000);
 });
