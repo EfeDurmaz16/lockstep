@@ -27,13 +27,15 @@ interface Tally {
   proven: number;
   errorPath: number;
   blamed: boolean;
+  /** A call of the pair carries a finding that fails the run. */
+  gated: boolean;
   reason?: NotProvable;
   detail?: string;
   stages: Partial<Record<JudgeStage, StageState>>;
 }
 
 function emptyTally(): Tally {
-  return { calls: 0, judged: 0, proven: 0, errorPath: 0, blamed: false, stages: {} };
+  return { calls: 0, judged: 0, proven: 0, errorPath: 0, blamed: false, gated: false, stages: {} };
 }
 
 /**
@@ -59,6 +61,8 @@ function stateOf(tally: Tally | undefined, planned: { reason: NotProvable; detai
     if (planned) return { state: planned.reason === "no-binding" ? "not-implemented" : "not-provable", reason: planned.reason, detail: planned.detail };
     return { state: "not-run" };
   }
+  // A finding that fails the run on one call of the pair: the pair is not proven, whatever its other calls showed.
+  if (tally.gated) return { state: "failed" };
   if (tally.proven > 0) return { state: "proven" };
   if (tally.blamed) return { state: "failed" };
   if (tally.judged > 0 && tally.errorPath === tally.judged) return { state: "error-path-only", detail: "every judged call ended in a declared error answer" };
@@ -90,7 +94,11 @@ function subjectsOf(plan: CheckPlan, calls: readonly CoverageCall[]): SubjectId[
   return out;
 }
 
-export function buildCoverage(plan: CheckPlan, calls: readonly CoverageCall[]): Coverage {
+/**
+ * `failing` holds the judge's fingerprints of the findings that fail the run (verdict.ts
+ * `failingFingerprints`). Without it no pair is failed for a finding next to a proven call.
+ */
+export function buildCoverage(plan: CheckPlan, calls: readonly CoverageCall[], failing: ReadonlySet<string> = new Set()): Coverage {
   const keys = plan.contract.keys();
   const known = new Set<string>(keys);
   const subjects = subjectsOf(plan, calls);
@@ -120,6 +128,7 @@ export function buildCoverage(plan: CheckPlan, calls: readonly CoverageCall[]): 
     if (judged.proven) tally.proven += 1;
     if (judged.errorPathOnly) tally.errorPath += 1;
     if (judged.findings.some((finding) => PARTY_BLAMES.includes(finding.blame))) tally.blamed = true;
+    if (judged.findings.some((finding) => failing.has(finding.fingerprint))) tally.gated = true;
     for (const stage of Object.keys(judged.stages) as JudgeStage[]) {
       const next = judged.stages[stage];
       const before = tally.stages[stage];

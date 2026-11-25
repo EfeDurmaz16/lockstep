@@ -3,7 +3,7 @@ import { BLAMES, CONFIDENCES, type Blame, type Finding } from "../src/findings/t
 import { isFinding } from "../src/findings/fingerprint.js";
 import { applyBaseline, type Baseline } from "../src/suppress/baseline.js";
 import { buildCoverage } from "../src/verdict/coverage.js";
-import { buildVerdict, causeAnchors, exitCodeOf, formatVerdict, gates, mergeByCause, nextBaseline } from "../src/verdict/verdict.js";
+import { buildVerdict, causeAnchors, exitCodeOf, failingFingerprints, formatVerdict, gates, mergeByCause, nextBaseline } from "../src/verdict/verdict.js";
 import type { ControlState, VerdictInput } from "../src/verdict/types.js";
 import { finding, KEYS, manifest, notProvable, plan, PROVEN, ran, retyped, SIX, stages, TODAY } from "./fixtures/verdict/support.js";
 
@@ -367,5 +367,42 @@ describe("the text report", () => {
 
   it("holds no em dash", () => {
     expect(formatVerdict(verdictOf([finding()]))).not.toContain(String.fromCharCode(0x2014));
+  });
+});
+
+describe("review fixes: a pair with a failing finding, and a subject nothing was proven for", () => {
+  const OP = KEYS[0]!;
+  const failing = finding({ operationKey: OP });
+  const failedCall = { findings: [failing], stages: stages("pass", { body: "fail" }), proven: false, errorPathOnly: false };
+
+  it("a pair with one proven call and one call with a finding that fails the run is failed, not proven (Clerk: PATCH proven with a gating finding)", () => {
+    const thePlan = plan(["ts"]);
+    const calls = [...allProven(["ts"]), ran("ts", OP, failedCall)];
+    const gateInput = { plan: thePlan, findings: [failing], baseline: EMPTY, today: TODAY };
+    const failingSet = failingFingerprints(gateInput);
+    expect([...failingSet]).toEqual([failing.fingerprint]);
+    const coverage = buildCoverage(thePlan, calls, failingSet);
+    expect(coverage.cells.find((cell) => cell.operationKey === OP)).toMatchObject({ state: "failed", proven: 2 });
+    expect(coverage.operations.find((row) => row.operation === OP)!.status).toBe("failed");
+    // Without the set (the rule before the fix) the same pair read as proven.
+    expect(buildCoverage(thePlan, calls).cells.find((cell) => cell.operationKey === OP)!.state).toBe("proven");
+    // An advisory finding on a call does not fail a pair that has a proven call.
+    const advisory = finding({ operationKey: OP, confidence: "low" });
+    const soft = buildCoverage(thePlan, [...allProven(["ts"]), ran("ts", OP, { ...failedCall, findings: [advisory] })], failingFingerprints({ ...gateInput, findings: [advisory] }));
+    expect(soft.cells.find((cell) => cell.operationKey === OP)!.state).toBe("proven");
+  });
+
+  it("a subject that made calls, proved none and has no finding cannot be judged: exit 2, not a pass", () => {
+    const unproven = { findings: [], stages: stages("pass", { decode: "skipped" }), proven: false, errorPathOnly: false };
+    const calls = [...allProven(["ts"]), ...KEYS.map((key) => ran("go", key, unproven))];
+    const verdict = verdictOf([], { plan: plan(["ts", "go"]) }, calls);
+    expect(verdict.result).toBe("cannot-judge");
+    expect(exitCodeOf(verdict)).toBe(2);
+    expect(verdict.cannotJudge).toMatch(/no call of go \(\d+\) could be proven/);
+  });
+
+  it("a subject that did not run at all (a missing toolchain) still leaves the run a pass", () => {
+    const calls = [...allProven(["ts"]), ...KEYS.map((key) => notProvable("go", key, "toolchain-missing"))];
+    expect(verdictOf([], { plan: plan(["ts", "go"]) }, calls).result).toBe("pass");
   });
 });

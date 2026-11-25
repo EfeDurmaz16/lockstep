@@ -16,6 +16,7 @@ import { codeInfo } from "../judge/codes.js";
 import { EXCHANGES_FILE, readExchanges } from "../targets/replay.js";
 import type { TeardownReport } from "../targets/types.js";
 import type { AccessReport, AccessReportFinding, AccessReportOptions, Verdict } from "./types.js";
+import { plural } from "./verdict.js";
 
 /** Where the engine writes the TeardownReport of a run that created something: <run dir>/teardown.json. */
 export const TEARDOWN_FILE = "teardown.json";
@@ -112,9 +113,6 @@ export function buildAccessReport(verdict: Verdict, runDir: string, options: Acc
 
 const RESULT_WORDS: Record<AccessReport["result"], string> = { pass: "Pass", fail: "Fail", "cannot-judge": "Cannot judge" };
 
-function plural(n: number, one: string, many: string = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
 
 function methodsOf(report: AccessReport): Array<[string, number]> {
   return Object.entries(report.requests.byMethod).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));

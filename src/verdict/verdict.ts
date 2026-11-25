@@ -77,6 +77,8 @@ export interface MergedFinding {
   operations: string[];
   /** The best control result among the members. */
   control: ControlState;
+  /** The fingerprints the judge gave the members, before the merge. */
+  memberFingerprints: string[];
 }
 
 const CONTROL_RANK: Record<ControlState, number> = { accepted: 0, "not-needed": 1, "not-sent": 2, rejected: 3 };
@@ -167,7 +169,7 @@ export function mergeByCause(
       ...(anchors.length ? { anchors } : {}),
     });
     const control = members.map((member) => controls[member.fingerprint] ?? "not-needed").sort((a, b) => CONTROL_RANK[a] - CONTROL_RANK[b])[0]!;
-    out.push({ finding, members: members.length, operations, control });
+    out.push({ finding, members: members.length, operations, control, memberFingerprints: [...new Set(members.map((member) => member.fingerprint))] });
   }
   return out.sort((a, b) => rankOf(a.finding) - rankOf(b.finding) || compareText(a.finding.code, b.finding.code) || compareText(a.finding.fingerprint, b.finding.fingerprint));
 }
@@ -182,7 +184,7 @@ function bySeverity(a: Finding, b: Finding): number {
   return SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity);
 }
 
-function plural(n: number, one: string, many: string = `${one}s`): string {
+export function plural(n: number, one: string, many: string = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
@@ -204,8 +206,26 @@ function unprovenNotes(operations: readonly OperationRow[]): string[] {
   );
 }
 
-export function buildVerdict(input: VerdictInput): Verdict {
-  const { plan, coverage, manifest, baseline, today } = input;
+type GateInput = Pick<VerdictInput, "plan" | "findings" | "baseline" | "today" | "controls" | "tiers">;
+
+interface Gated {
+  quarantined: Finding[];
+  split: ReturnType<typeof applyBaseline>;
+  gating: Finding[];
+  advisory: Finding[];
+  unknownCodes: Set<string>;
+  /** The judge's own fingerprints (before the merge) of every finding that fails the run. */
+  failing: Set<string>;
+}
+
+/** One pass per findings list: `failingFingerprints` and `buildVerdict` of the same run share it. */
+const GATED = new WeakMap<readonly Finding[], { input: GateInput; out: Gated }>();
+
+/** Merge, quarantine, baseline and the gating rule: the one place a run's failing findings are decided. */
+function gate(input: GateInput): Gated {
+  const held = GATED.get(input.findings);
+  if (held && held.input.plan.contract === input.plan.contract && held.input.baseline === input.baseline && held.input.today === input.today && held.input.controls === input.controls && held.input.tiers === input.tiers) return held.out;
+  const { plan, baseline, today } = input;
   const order = plan.contract.keys();
   const controlSources = new Set(plan.subjects.filter((subject) => subject.target === "control").map((subject) => subject.findingSubject));
   const merged = mergeByCause(input.findings, order, controlSources, input.controls ?? {});
@@ -219,14 +239,35 @@ export function buildVerdict(input: VerdictInput): Verdict {
   const gating: Finding[] = [];
   const advisory: Finding[] = [];
   const unknownCodes = new Set<string>();
+  const failing = new Set<string>();
   for (const row of shown) {
     const finding = row.finding;
     const tier = tierOf(finding.code);
     if (tier === undefined) unknownCodes.add(finding.code);
     const isSuppressed = suppressed.has(finding.fingerprint);
-    if (gates(finding, { tier, control: row.control, suppressed: isSuppressed })) gating.push(finding);
-    else if (!isSuppressed) advisory.push(finding);
+    if (gates(finding, { tier, control: row.control, suppressed: isSuppressed })) {
+      gating.push(finding);
+      for (const fingerprint of row.memberFingerprints) failing.add(fingerprint);
+    } else if (!isSuppressed) advisory.push(finding);
   }
+  const out: Gated = { quarantined, split, gating, advisory, unknownCodes, failing };
+  GATED.set(input.findings, { input, out });
+  return out;
+}
+
+/**
+ * The judge's fingerprints of the findings that fail this run. Coverage reads it: a pair with a
+ * failing finding on one of its calls is "failed", whatever its other calls proved.
+ */
+export function failingFingerprints(input: GateInput): ReadonlySet<string> {
+  return gate(input).failing;
+}
+
+export function buildVerdict(input: VerdictInput): Verdict {
+  const { coverage, manifest } = input;
+  const { quarantined, split, unknownCodes } = gate(input);
+  const gating = [...gate(input).gating];
+  const advisory = [...gate(input).advisory];
   // Stable sort: document order is kept inside one severity.
   gating.sort(bySeverity);
   advisory.sort(bySeverity);
@@ -247,6 +288,14 @@ export function buildVerdict(input: VerdictInput): Verdict {
   let cannotJudge = input.cannotJudge;
   if (cannotJudge === undefined && gating.length === 0 && pairsJudged === 0) {
     cannotJudge = "no operation was judged on any subject: no subject could be loaded, or no call could be made";
+  }
+  // A subject that made calls and proved none of them, with no finding that says why and no
+  // declared error answer to show for it, was not judged: a pass would vouch for nothing.
+  if (cannotJudge === undefined && gating.length === 0) {
+    const stuck = Object.entries(coverage.summary.bySubject)
+      .filter(([subject, row]) => row.judged > 0 && row.proven === 0 && !coverage.cells.some((cell) => cell.subject === subject && (cell.state === "error-path-only" || cell.state === "failed")))
+      .map(([subject, row]) => `${subject} (${row.judged})`);
+    if (stuck.length > 0) cannotJudge = `no call of ${stuck.join(", ")} could be proven, on the operations counted in brackets, and no finding explains it: the subject was not judged`;
   }
   const result: Verdict["result"] = cannotJudge !== undefined ? "cannot-judge" : gating.length > 0 ? "fail" : "pass";
 
