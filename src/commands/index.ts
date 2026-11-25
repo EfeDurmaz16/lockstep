@@ -14,6 +14,63 @@ const SURFACE_MANIFEST_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-private-spec-url", kind: "boolean" },
 ];
 
+/** Every flag `check` takes. The registry refuses anything else before the command loads. */
+export const CHECK_FLAGS: readonly FlagSpec[] = [
+  // subjects
+  { name: "--kit", kind: "value", summary: "check the kit in this directory (default: the kit in the working directory, else one generated into scratch)" },
+  { name: "--gen", kind: "boolean", summary: "generate a kit into scratch even when the working directory holds one" },
+  { name: "--subject", kind: "value", summary: "run only this subject (ts, python, python-async, go, cli, mcp, control); may be repeated" },
+  { name: "--published", kind: "value", summary: "a published package as a subject (not available in this build)" },
+  // target
+  { name: "--base-url", kind: "value", summary: "a live target, read-only unless --allow-writes names its host" },
+  { name: "--against", kind: "value", summary: "alias of --base-url" },
+  { name: "--allow-writes", kind: "value", summary: "a host that may receive writes; may be repeated" },
+  { name: "--replay", kind: "value", summary: "answer from a recorded run directory or a HAR file" },
+  { name: "--emulate", kind: "value", summary: "start a local emulator fixture and use it as the live target" },
+  // input
+  { name: "--scenarios", kind: "value", summary: "run the flows of this scenario file and nothing else" },
+  { name: "--cases", kind: "value", summary: "read the cases from this lockstep.cases.json" },
+  { name: "--write-cases", kind: "boolean", summary: "write the cases of this run to lockstep.cases.json" },
+  { name: "--seed", kind: "value", summary: "the seed values are drawn from (default 1)" },
+  { name: "--limit", kind: "value", summary: "at most this many cases and this many flows" },
+  { name: "--evolve", kind: "boolean", summary: "forward-compatibility cases (not available in this build)" },
+  // safety
+  { name: "--plan", kind: "boolean", summary: "print what would be sent and send nothing" },
+  { name: "--max-requests", kind: "value", summary: "requests a live target may receive in this run (default 500)" },
+  { name: "--rps", kind: "value", summary: "requests per second to a live target (default 2)" },
+  { name: "--teardown", kind: "value", summary: "remove what the run in this directory left on the live target" },
+  { name: "--keep-values", kind: "boolean", summary: "store response values of a live run, not only their shapes" },
+  { name: "--trust-subjects", kind: "boolean", summary: "hand the real credential to kit subjects (signing schemes)" },
+  { name: "--no-tag", kind: "boolean", summary: "do not tag requests to a live target with the run and the subject" },
+  // verdict
+  { name: "--baseline", kind: "value", summary: "the baseline file (default lockstep-baseline.json in the working directory)" },
+  { name: "--update-baseline", kind: "boolean", summary: "accept this run's failing findings into the baseline; needs --reason" },
+  { name: "--reason", kind: "value" },
+  { name: "--ticket", kind: "value" },
+  { name: "--expires", kind: "value" },
+  { name: "--self-test", kind: "boolean", summary: "planted lies (not available in this build)" },
+  // output
+  { name: "--record", kind: "value", summary: "keep the run directory here" },
+  { name: "--report", kind: "value", summary: "the HTML access report (not available in this build)" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.check/v3" },
+  { name: "--max-omitted", kind: "value", summary: "refuse when more declared operations than this are omitted (a count or a share, default 10%)" },
+  // the project
+  { name: "--config", kind: "value" },
+  { name: "--allow-stub", kind: "boolean" },
+  { name: "--allow-private-spec-url", kind: "boolean" },
+  { name: "--fetch-refs", kind: "boolean" },
+  // the old engine, for this stage only
+  { name: "--legacy", kind: "boolean", summary: "run the engine check used before (removed with the old modules)" },
+  // read by --legacy; refused by the engine with the replacement named
+  { name: "--ir", kind: "value" },
+  { name: "--no-sweep", kind: "boolean" },
+  { name: "--require-oracle", kind: "boolean" },
+  { name: "--header", kind: "value" },
+  { name: "--mcp", kind: "value" },
+  // bootstrap puts a token read from --token-env or --token-stdin here, in memory; a token typed on argv is refused before any command runs
+  { name: "--token", kind: "value" },
+];
+
 export const COMMANDS: readonly Command[] = [
   // Provider loop
   { name: "inspect", group: "provider", summary: "read the model", flags: legacy, load: lazy(() => import("./inspect.js")) },
@@ -23,7 +80,7 @@ export const COMMANDS: readonly Command[] = [
   { name: "publish", group: "provider", summary: "prove then upload; dry run unless --live", flags: legacy, load: lazy(() => import("./publish.js")) },
   { name: "polish", group: "provider", summary: "prose-only docs into lockstep.lock", flags: legacy, load: lazy(() => import("./polish.js")) },
   { name: "upgrade", group: "provider", summary: "apply a frozen naming bump", flags: legacy, load: lazy(() => import("./upgrade.js")) },
-  { name: "check", group: "provider", summary: "sampled temporary-surface checks vs local HTTP", flags: legacy, load: lazy(() => import("./check.js")) },
+  { name: "check", group: "provider", summary: "kit, CLI and MCP calls judged against the spec on real HTTP", flags: CHECK_FLAGS, load: lazy(() => import("./check.js")) },
   { name: "propose", group: "provider", summary: "high-signal scenarios", flags: legacy, load: lazy(() => import("./propose.js")) },
   { name: "serve", group: "provider", summary: "reference server from the model", flags: legacy, load: lazy(() => import("./serve.js")) },
   { name: "diff", group: "provider", summary: "predicted, or observed with --observe, impact of a spec change", flags: legacy, load: lazy(() => import("./diff.js")) },
