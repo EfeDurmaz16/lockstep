@@ -277,6 +277,17 @@ export function adapterIdentity(model: ClientModel): AdapterIdentity {
 /** The name the legacy emitters already give the one scheme of a spec that declares none. */
 const FALLBACK_SCHEME = "$default";
 
+/**
+ * Whether `api` is the view `adapterAuthView` wrote a fallback into: its one scheme is the fallback,
+ * so the spec itself declares none. A declared scheme cannot carry this name, because OpenAPI
+ * component names do not allow `$`. The docs read it to keep saying the API declares no
+ * authentication while they name the one optional credential.
+ */
+export function isAuthFallbackView(api: ApiIR): boolean {
+  const names = Object.keys(api.authSchemes ?? {});
+  return names.length === 1 && names[0] === FALLBACK_SCHEME;
+}
+
 /** A copy with `patch` applied that keeps every own property, the non-enumerable graph links included. */
 function withPatch<T extends object>(value: T, patch: Partial<T>): T {
   return Object.assign(Object.create(Object.getPrototypeOf(value) as object | null, Object.getOwnPropertyDescriptors(value)) as T, patch);
