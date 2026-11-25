@@ -30,6 +30,7 @@ export const RELEASE_SUITE: readonly string[] = [
 
 export const SLOW_SUITE: readonly string[] = [
   "test/adapt.test.ts", // 7.5
+  "test/audit-engine.test.ts", // audit with client subjects against a local API (needs dist and uv)
   "test/body-pagination-default-server.test.ts", // 9.4
   "test/check-robustness.test.ts", // 7.8
   "test/cases-property.test.ts", // 1.1 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty)
@@ -41,12 +42,16 @@ export const SLOW_SUITE: readonly string[] = [
   "test/corpus-compile.test.ts", // 6.1
   "test/corpus-launcher.test.ts", // 33.7
   "test/customer-findings.test.ts", // 6.8
+  "test/demo-lies.test.ts", // two kits generated and checked (needs dist and uv)
   "test/dispatch-path.test.ts", // 7.0
   "test/docs-run.test.ts", // 18.7
   "test/envelope.test.ts", // 8.0
+  "test/commands-replay.test.ts", // replay of a planted finding through real workers (needs dist, go and uv)
   "test/commands-check.test.ts", // 13; the built CLI in a child process, three runs with real workers
+  "test/engine-evolve.test.ts", // check --evolve on a strict SDK (needs dist)
   "test/engine-harbor.test.ts", // 63; check on Harbor with six subjects, three times, and on the anyOf trap (needs dist, go and uv)
   "test/engine-live.test.ts", // 3; check against a local API with writes allowed (needs dist)
+  "test/engine-report.test.ts", // check --report writes one static HTML file (needs dist)
   "test/engine-readonly.test.ts", // 12; check against the independent Harbor script with six subjects (needs dist, go and uv)
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs
   "test/flows-plan-specs.test.ts", // 1.5 warm; plans the pinned regrade specs
@@ -73,8 +78,11 @@ export const SLOW_SUITE: readonly string[] = [
   "test/sdk-quality-surface.test.ts", // 12.3
   "test/security-canaries.test.ts", // the six canaries drive the built CLI (check, audit, trust) as child processes
   "test/semantic-conformance.test.ts", // 6.1
+  "test/selftest-command.test.ts", // check --self-test through the command (needs dist, go and uv)
+  "test/selftest.test.ts", // every lie planted on six subjects (needs dist, go and uv)
   "test/sse-stream.test.ts", // 9.3
   "test/standin-run-specs.test.ts", // 3.7 warm; control to stand-in to judge to verdict on the pinned regrade specs
+  "test/subjects-adapter.test.ts", // a client class on a wirekit worker (needs dist and uv)
   "test/subjects-docs.test.ts", // 2.5 warm; runs curl, node and uv per README fence
   "test/subjects-kit.test.ts", // 2.5 warm; builds the Go host and a uv environment when cold
   "test/targets-ledger-crash.test.ts", // kills a child that runs the built proxy (needs dist)
@@ -82,6 +90,8 @@ export const SLOW_SUITE: readonly string[] = [
   "test/targets-policy.test.ts", // 7.8 with the bench cache
   "test/targets-standin-specs.test.ts", // 5.5 warm; the stand-in on the pinned regrade specs through the proxy
   "test/transport-behavior.test.ts", // 7.4
+  "test/trust.test.ts", // trust with client subjects against a local API (needs dist and uv)
   "test/ts-typecheck.test.ts", // 42.2
   "test/typeless-enum.test.ts", // 5.1
+  "test/verdict-export.test.ts", // exported vitest, pytest and go tests run before and after the fix (needs go and uv)
 ];
