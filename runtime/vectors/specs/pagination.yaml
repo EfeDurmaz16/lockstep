@@ -1,0 +1,329 @@
+openapi: 3.1.0
+info:
+  title: Vector Pagination
+  version: 1.0.0
+  description: Fixture for the pagination vectors. One list per stepper kind.
+servers:
+  - url: https://api.pagination.example.test
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Item:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+    CursorPage:
+      type: object
+      required: [data, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next_cursor:
+          type: [string, "null"]
+        has_more:
+          type: boolean
+    NotePage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next_page:
+          type: [string, "null"]
+    AfterPage:
+      type: object
+      required: [data, has_more]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        has_more:
+          type: boolean
+    NumberedPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        page:
+          type: integer
+        total_pages:
+          type: integer
+    OpenNumberedPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+    OffsetPage:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        total:
+          type: integer
+    NextUrlPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next:
+          type: [string, "null"]
+          format: uri
+    SearchRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+        cursor:
+          type: string
+        limit:
+          type: integer
+    SearchPage:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        next_cursor:
+          type: [string, "null"]
+paths:
+  /v1/cursor-items:
+    get:
+      operationId: listCursorItems
+      summary: List items with a cursor and a has_more flag
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, closed]
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPage"
+  /v1/notes:
+    get:
+      operationId: listNotes
+      summary: List notes with a nullable next_page cursor and no has_more flag
+      parameters:
+        - name: page_token
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotePage"
+  /v1/after-items:
+    get:
+      operationId: listAfterItems
+      summary: List items continued by the id of the last item
+      parameters:
+        - name: starting_after
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AfterPage"
+  /v1/numbered:
+    get:
+      operationId: listNumbered
+      summary: List items by page number with a page count
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NumberedPage"
+  /v1/numbered-open:
+    get:
+      operationId: listNumberedOpen
+      summary: List items by page number with no page count
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenNumberedPage"
+  /v1/offset-items:
+    get:
+      operationId: listOffsetItems
+      summary: List items by offset with a total count
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OffsetPage"
+  /v1/linked:
+    get:
+      operationId: listLinked
+      summary: List items with a Link header that points at the next page
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          headers:
+            Link:
+              description: RFC 8288 links to the next and previous pages
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Item"
+  /v1/next-url:
+    get:
+      operationId: listNextUrl
+      summary: List items with the URL of the next page in the body
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NextUrlPage"
+  /v1/projects/{project_id}/members:
+    get:
+      operationId: listProjectMembers
+      summary: List the members of one project with a cursor
+      parameters:
+        - name: project_id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorPage"
+  /v1/search:
+    post:
+      operationId: searchItems
+      summary: Search items with the cursor in the request body
+      x-fern-pagination:
+        cursor: $request.body#/cursor
+        next_cursor: $response.next_cursor
+        results: $response.data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SearchRequest"
+      responses:
+        "200":
+          description: One page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchPage"
