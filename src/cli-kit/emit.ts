@@ -57,7 +57,10 @@ function nativeSources(row: CliOperationInput): TsCallSources {
 function callExpression(row: CliOperationInput): string {
   if (!row.ts) return `client.${row.sdkMethod}(${callArgs(row)})`;
   const call = tsCallExpression("client", row.ts.binding, nativeSources(row));
-  return row.ts.entry === "list" ? `${call}.then((page: { body: unknown }) => page.body)` : call;
+  if (row.ts.entry === "list") return `${call}.then((page: { body: unknown }) => page.body)`;
+  // An event stream answers --json with every event once the stream ends.
+  if (row.ts.entry === "stream") return `(async () => { const events: unknown[] = []; for await (const event of (await ${call}) as AsyncIterable<unknown>) events.push(event); return events; })()`;
+  return call;
 }
 
 /** The PAGERS entry: a native list is its own pager (iterate it for every item). */
