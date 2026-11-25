@@ -1,3 +1,4 @@
+import { RUNTIME_STAMP_FILE } from "./emit/vendor.js";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -174,6 +175,9 @@ function packageTreeFiles(root: string, prefix = ""): string[] {
  */
 export function pythonPackageDrift(dir: string, packageRoot: string): string[] {
   const root = join(dir, packageRoot);
+  // A native package (design-pr6) vendors its runtime and sdk.py only re-exports it (D4): there is no second copy of
+  // the classes to compare; pythonPackageByteDrift checks the package bytes against artifact-manifest.json.
+  if (existsSync(join(root, "_runtime", "__init__.py"))) return [];
   const single = readFileSync(join(dir, "sdk.py"), "utf8");
   const files = packageSourceFiles(root).filter((file) => file.endsWith(".py"));
   // A kit from before the package split ships the single file as __init__.py.
@@ -197,6 +201,24 @@ export function pythonPackageDrift(dir: string, packageRoot: string): string[] {
  * generation, even a comment, is drift the wheel must not carry. A kit from
  * before the package split is covered by the single-file comparison instead.
  */
+/**
+ * The kit files the runtime stamp names as the user's (hook stubs), read only when the stamp's bytes are the ones
+ * artifact-manifest.json records: a stamp edited to wave a file through names nothing.
+ */
+function userOwnedFiles(dir: string, recorded: ReadonlyMap<string, string>): ReadonlySet<string> {
+  const path = join(dir, RUNTIME_STAMP_FILE);
+  const want = recorded.get(RUNTIME_STAMP_FILE);
+  if (!want || !existsSync(path)) return new Set();
+  const bytes = readFileSync(path);
+  if (createHash("sha256").update(bytes).digest("hex") !== want) return new Set();
+  try {
+    const stamp = JSON.parse(bytes.toString("utf8")) as { userOwned?: unknown };
+    return new Set(Array.isArray(stamp.userOwned) ? stamp.userOwned.filter((entry): entry is string => typeof entry === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
 export function pythonPackageByteDrift(dir: string, packageRoot: string): string[] {
   const root = join(dir, packageRoot);
   if (!existsSync(join(root, "_client.py"))) return [];
@@ -209,7 +231,8 @@ export function pythonPackageByteDrift(dir: string, packageRoot: string): string
   } catch (error) {
     return [`artifact-manifest.json is unreadable (${error instanceof Error ? error.message : String(error)}): run lockstep generate first`];
   }
-  const onDisk = packageTreeFiles(root).map((file) => `${packageRoot}/${file}`);
+  const userOwned = userOwnedFiles(dir, recorded);
+  const onDisk = packageTreeFiles(root).map((file) => `${packageRoot}/${file}`).filter((path) => !userOwned.has(path));
   const expected = [...recorded.keys()].filter((path) => path.startsWith(`${packageRoot}/`));
   const problems = expected.filter((path) => !onDisk.includes(path)).map((path) => `${path} is missing; run lockstep generate first`);
   for (const path of onDisk) {
