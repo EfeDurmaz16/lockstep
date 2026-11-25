@@ -13,21 +13,16 @@
  * No client process holds the real credential: subjects get the run's placeholder and the proxy
  * swaps it on requests it admits. Nothing written here may hold the secret; it is checked on write.
  */
-import { randomBytes } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
 import { formatSurfaceLag, installedPackageVersion, registryEntriesFor, surfaceLag, type AdaptRegistry, type SurfaceLag } from "./adapt.js";
 import { loadReviewedRegistry } from "./adapt/registry.js";
 import type { Difference } from "./audit-difference.js";
-import type { CaseInput } from "./cases/types.js";
-import type { Contract } from "./contract/types.js";
-import { callKey, normalizedRow, readRunDir } from "./engine/evidence.js";
+import { OUTCOMES_FILE, readRunDir } from "./engine/evidence.js";
 import { planCheck } from "./engine/plan.js";
-import { judgeRun } from "./engine/rejudge.js";
-import { bindInput, resolveValue, runCheck, teardownRun } from "./engine/run.js";
-import type { CallRow, CheckOptions, CheckPlan, JudgeFacts, RunManifest } from "./engine/types.js";
+import { runCheck } from "./engine/run.js";
+import type { CheckOptions, ExtraSubjects, RunManifest } from "./engine/types.js";
 import type { Finding } from "./findings/types.js";
-import type { FlowStep } from "./flows/types.js";
 import { toLegacyIr } from "./graph/legacy.js";
 import type { FindingClass } from "./harness.js";
 import type { ApiIR } from "./ir.js";
@@ -41,16 +36,10 @@ import type { Severity } from "./severity.js";
 import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import { PAGINATION_NOT_COMPARED, adapterSubject, classClientRef, type AdapterRef, type ClassClient } from "./subjects/adapter.js";
 import { CONTROL_ID } from "./subjects/control.js";
-import type { KitSubject, KitSubjectId, SubjectCall, SubjectId, SubjectSpec } from "./subjects/types.js";
+import type { KitSubject, KitSubjectId, SubjectId, SubjectSpec } from "./subjects/types.js";
 import { SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
-import { closeLedger, openLedger } from "./targets/ledger.js";
-import { liveTarget } from "./targets/live.js";
-import { PLACEHOLDER_PREFIX, refusedReason } from "./targets/policy.js";
-import { makePlaceholders, startProxy } from "./targets/proxy.js";
-import { standInTarget } from "./targets/standin.js";
-import type { BudgetState, EvidenceRecord, PlaceholderMap, Target, TeardownReport } from "./targets/types.js";
 import { explainCode } from "./verdict/explain.js";
-import { TEARDOWN_FILE, buildAccessReport, renderAccessHtml, renderAccessText } from "./verdict/report.js";
+import { buildAccessReport, renderAccessHtml, renderAccessText } from "./verdict/report.js";
 import type { Verdict } from "./verdict/types.js";
 import { exitCodeOf } from "./verdict/verdict.js";
 
@@ -370,12 +359,6 @@ function classClientOf(client: AuditClient, headers: Record<string, string>): Cl
   };
 }
 
-/** The adapter ref of every client class file, written into the runtime's scratch. */
-export function clientRefs(clients: readonly AuditClient[], headers: Record<string, string>, contract: Contract, runtime: RuntimeContext): AdapterRef[] {
-  const scratch = runtime.workspace.scratch("audit-adapters");
-  return clients.map((client) => classClientRef(classClientOf(client, headers), contract, scratch));
-}
-
 /** The report row of every configured client: who it is, its version, and whether it started. */
 export function clientRows(clients: readonly AuditClient[], unloaded: ReadonlyArray<{ subject: SubjectId; detail: string }>, inKit: (client: AuditClient) => boolean = () => false): AuditClientRow[] {
   const failed = new Map(unloaded.map((row) => [row.subject, row]));
@@ -393,184 +376,63 @@ export function clientRows(clients: readonly AuditClient[], unloaded: ReadonlyAr
   });
 }
 
-/* --------------------------------------------------------------------------------------------------
- * Clients beside the engine's own subjects.
- *
- * WORKAROUND, to be removed: `runCheck` starts only the control and kit subjects, and takes no other
- * subject. Until it does (the change request is in the stage report), the clients run here, after
- * `runCheck`, against the same kind of target and policy: each client is asked for exactly the calls
- * the control made (the inputs are read from the control's rows, so nothing is generated twice), a
- * value an earlier step returned is taken from the client's own answer, and the rows are judged
- * together with the control's by `judgeRun`. Planted faults are not replayed for clients.
- * ------------------------------------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ clients as the engine's subjects */
 
+/** What a run says about the configured clients besides its verdict. */
 export interface ClientRun {
-  verdict: Verdict;
   /** Page walks a client could not be asked for, per client. */
   notCompared: Array<{ subject: SubjectId; walks: number }>;
   /** Clients that did not start, with the host's words. */
   unloaded: Array<{ subject: SubjectId; reason: string; detail: string }>;
 }
 
-type NotRun = Extract<CallRow["result"], { kind: "not-provable" }>;
-const NO_INPUT: CaseInput = { path: {}, query: {}, headers: {}, cookies: {} };
-const NO_VALUE: NotRun = { kind: "not-provable", reason: "needs-value", detail: "an earlier step of the flow returned no value for this call" };
-
-function answered(records: readonly EvidenceRecord[]): EvidenceRecord | undefined {
-  return [...records].reverse().find((record) => record.exchange.response !== undefined && refusedReason(record.exchange) === undefined);
+/** The configured clients as subjects `runCheck` starts beside the control and the kit surfaces. */
+export interface ClientSubjects {
+  /** For CheckOptions.extra; undefined when no client is configured. */
+  extra: ExtraSubjects | undefined;
+  /** After the run: which clients did not start, and the page walks they were not asked for. */
+  report(runDir: string): ClientRun;
+  /** Removes the transpiled copy of a .ts client, which sits next to its source. Call when the run ends, however it ends. */
+  cleanup(): void;
 }
 
-function readTeardown(file: string): TeardownReport | undefined {
-  if (!existsSync(file)) return undefined;
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as TeardownReport;
-  return { removed: parsed.removed, failed: parsed.failed, skipped: parsed.skipped };
-}
-
-export async function runWithClients(plan: CheckPlan, options: CheckOptions, refs: readonly AdapterRef[], runtime: RuntimeContext): Promise<ClientRun> {
-  const first = await runCheck(plan, options, runtime);
-  if (refs.length === 0 || first.result === "cannot-judge") return { verdict: first, notCompared: [], unloaded: [] };
-  if (plan.target.kind === "replay") throw new Error("a recording cannot be replayed to configured clients");
-  const contract = plan.contract;
-  const base = readRunDir(plan.runDir);
-  const facts = base.manifest.judge as JudgeFacts;
-  const live = plan.target.kind === "live" ? plan.target : undefined;
-  const redact = (text: string): string => runtime.creds.redact(text);
-  const dir = join(plan.runDir, "clients");
-  mkdirSync(dir, { recursive: true });
-
-  const target: Target = live ? liveTarget(live, runtime) : standInTarget(contract, { seed: plan.seed, pageSize: 2 });
-  const ledger = openLedger(dir);
-  // One budget for the whole audit: the clients start where the control stopped.
-  const budget: BudgetState = { sent: base.manifest.requests.sent, startedMs: runtime.now().getTime(), lastSentMs: 0 };
-  let placeholder: PlaceholderMap = new Map();
-  let token: string | undefined;
-  if (live && live.credentials.length > 0) {
-    token = `${PLACEHOLDER_PREFIX}${randomBytes(16).toString("hex")}`;
-    placeholder = new Map([[token, { credential: live.credentials[0]!.env, placements: [...makePlaceholders(live.credentials, contract).values()].flatMap((entry) => entry.placements) }]]);
-  }
-  const controlRows = new Map<string, CallRow>();
-  for (const row of base.rows) if (row.kind === "call" && row.subject === CONTROL_ID) controlRows.set(row.callId, row);
-
-  const rows: CallRow[] = [];
-  const records = new Map<string, EvidenceRecord[]>();
-  const requests = { sent: base.manifest.requests.sent, refused: base.manifest.requests.refused, byMethod: { ...base.manifest.requests.byMethod } };
-  const closers: Array<() => Promise<unknown> | unknown> = [() => target.close()];
-  const subjects: KitSubject[] = [];
-  const unloaded: ClientRun["unloaded"] = [];
-  type Meta = Pick<CallRow, "callId" | "phase"> & Partial<Pick<CallRow, "caseId" | "flow">>;
-
-  /** One call of one client: the row, its records, and the answer a later step may read a value from. */
-  const put = async (subject: KitSubject, call: Omit<SubjectCall, "callId" | "script">, from: CallRow | undefined, meta: Meta & Pick<CallRow, "built">, script?: SubjectCall["script"]): Promise<EvidenceRecord | undefined> => {
-    let result;
-    try {
-      result = await subject.invoke({ ...call, callId: meta.callId, ...(script ? { script } : {}) });
-    } catch (error) {
-      result = { kind: "not-provable" as const, reason: "load-failed" as const, detail: error instanceof Error ? error.message : String(error) };
-    }
-    const made = result.kind === "ran" ? result.records : [];
-    rows.push(normalizedRow({
-      kind: "call", subject: subject.spec.id, ...meta, call: { ...call, callId: meta.callId },
-      result: result.kind === "ran" ? { kind: "ran", outcome: result.outcome, ms: result.ms } : result,
-      ...(from?.control && !facts.target.deterministic ? { control: from.control } : {}),
-      ...(from?.withoutCredential ? { withoutCredential: true } : {}),
-    }));
-    records.set(callKey(subject.spec.id, meta.callId), JSON.parse(JSON.stringify(made)) as EvidenceRecord[]);
-    for (const record of made) {
-      if (!record.admitted) requests.refused += 1;
-      else {
-        requests.sent += 1;
-        const method = record.exchange.request.method.toUpperCase();
-        requests.byMethod[method] = (requests.byMethod[method] ?? 0) + 1;
+/** Every client class file behind its adapter module (written into the runtime's scratch), started on the run's own proxy sessions. */
+export function clientSubjects(clients: readonly AuditClient[], headers: Record<string, string>, runtime: RuntimeContext): ClientSubjects {
+  const refs: AdapterRef[] = [];
+  const started: KitSubject[] = [];
+  const extra: ExtraSubjects = {
+    ids: clients.map((client) => client.id),
+    async start(deps) {
+      const scratch = runtime.workspace.scratch("audit-adapters");
+      for (const client of clients) {
+        const ref = classClientRef(classClientOf(client, headers), deps(client.id).contract, scratch);
+        refs.push(ref);
+        started.push(await adapterSubject(ref, deps(client.id)));
       }
-    }
-    return answered(made);
+      return started;
+    },
   };
-  const skip = (subject: KitSubject, step: FlowStep, meta: Meta, result: NotRun): void => {
-    rows.push(normalizedRow({ kind: "call", subject: subject.spec.id, ...meta, call: { callId: meta.callId, operationKey: step.operationKey, input: NO_INPUT, mode: step.mode }, built: { invented: [], fromExample: [], fromPool: [] }, result }));
-  };
-
-  const drive = async (subject: KitSubject): Promise<void> => {
-    for (const one of plan.cases.cases) {
-      const callId = `case:${one.id}`;
-      await put(subject, { operationKey: one.operationKey, input: one.input, mode: one.mode }, controlRows.get(callId), { callId, phase: "case", caseId: one.id, built: one.built }, live ? undefined : one.respond);
-    }
-    for (const flow of plan.flows.flows) {
-      const steps: Array<{ step: FlowStep; phase: CallRow["phase"] }> = [...flow.steps.map((step) => ({ step, phase: "flow" as const })), ...flow.teardown.map((step) => ({ step, phase: "teardown" as const }))];
-      const earlier: Array<EvidenceRecord | undefined> = [];
-      const inputs: Array<CaseInput | undefined> = [];
-      for (const [index, { step, phase }] of steps.entries()) {
-        earlier[index] = undefined;
-        const meta: Meta = { callId: `${phase}:${flow.id}#${index + 1}`, phase, flow: { id: flow.id, step: index } };
-        const from = controlRows.get(meta.callId);
-        if (from?.result.kind === "not-provable") {
-          skip(subject, step, meta, from.result);
-          continue;
-        }
-        // The control makes no page walk; a walk step takes the input of the same operation's call before it.
-        let input = from?.call.input ?? steps.map((other, at) => (at < index && other.step.operationKey === step.operationKey ? inputs[at] : undefined)).filter((found) => found !== undefined).pop();
-        for (const [pointer, bound] of Object.entries(step.bind)) {
-          const value = resolveValue(bound.value, earlier[bound.step]);
-          input = input === undefined || value === undefined || value === null ? undefined : bindInput(input, pointer, value);
-        }
-        if (!input) {
-          skip(subject, step, meta, NO_VALUE);
-          continue;
-        }
-        inputs[index] = input;
-        const call = { operationKey: step.operationKey, input, mode: step.mode, ...(from?.call.auth === false ? { auth: false as const } : {}) };
-        earlier[index] = await put(subject, call, from, { ...meta, built: from?.built ?? { invented: [], fromExample: [], fromPool: Object.keys(step.bind) } });
+  return {
+    extra: clients.length > 0 ? extra : undefined,
+    report(runDir) {
+      const unloaded: ClientRun["unloaded"] = [];
+      for (const subject of started) {
+        const failure = subject.loadFailure();
+        if (failure) unloaded.push({ subject: subject.spec.id, reason: failure.reason, detail: failure.detail });
       }
-    }
+      const ids = new Set<string>(clients.map((client) => client.id));
+      const walks = new Map<SubjectId, number>();
+      if (runDir !== "" && existsSync(join(runDir, OUTCOMES_FILE))) {
+        for (const row of readRunDir(runDir).rows) {
+          if (row.kind === "call" && ids.has(row.subject) && row.result.kind === "not-provable" && row.result.detail.startsWith(PAGINATION_NOT_COMPARED)) walks.set(row.subject, (walks.get(row.subject) ?? 0) + 1);
+        }
+      }
+      return { unloaded, notCompared: [...walks].map(([subject, count]) => ({ subject, walks: count })) };
+    },
+    cleanup() {
+      for (const ref of refs) for (const file of ref.temporary ?? []) rmSync(file, { force: true });
+    },
   };
-
-  let leftover = 0;
-  try {
-    const scratch = runtime.workspace.scratch("audit-hosts");
-    for (const ref of refs) {
-      const session = await startProxy({ target, contract, subject: ref.id, ...(live ? { policy: live.policy } : {}), ledger, budget, runtime, placeholder });
-      closers.unshift(() => session.close());
-      const subject = await adapterSubject(ref, { contract, session, runtime, scratch, goCacheDir: join(runtime.workspace.root, "go-hosts"), ...(token !== undefined ? { credential: token } : {}) });
-      closers.unshift(() => subject.close());
-      subjects.push(subject);
-      const failure = subject.loadFailure();
-      if (failure) unloaded.push({ subject: ref.id, reason: failure.reason, detail: failure.detail });
-    }
-    await Promise.all(subjects.map((subject) => drive(subject)));
-    leftover = ledger.pending().length;
-  } finally {
-    for (const close of closers) await Promise.resolve().then(close).catch(() => undefined);
-    closeLedger(ledger);
-    // The transpiled copy of a .ts client sits next to its source; it never outlives the run.
-    for (const ref of refs) for (const file of ref.temporary ?? []) rmSync(file, { force: true });
-  }
-  // What a client created and its flow did not remove: from the ledger, through the control, as check --teardown does.
-  if (live && leftover > 0) {
-    const mine = await teardownRun(dir, plan, runtime);
-    const theirs = readTeardown(join(plan.runDir, TEARDOWN_FILE));
-    const total: TeardownReport = { removed: mine.removed + (theirs?.removed ?? 0), failed: [...(theirs?.failed ?? []), ...mine.failed], skipped: mine.skipped + (theirs?.skipped ?? 0) };
-    writeFileSync(join(plan.runDir, TEARDOWN_FILE), `${JSON.stringify(total, null, 2)}\n`);
-  }
-
-  const specs = subjects.map((subject) => subject.spec);
-  const loaded = subjects.filter((subject) => subject.loadFailure() === undefined).map((subject) => subject.spec.id);
-  const counted = [...facts.counted.filter((id) => id !== CONTROL_ID), ...loaded];
-  const judge: JudgeFacts = {
-    ...facts,
-    subjects: [...facts.subjects, ...specs],
-    counted: counted.length > 0 ? counted : [CONTROL_ID],
-    ...(counted.length === 0 ? { cannotJudge: `no configured client could be loaded (${unloaded.map((row) => `${row.subject}: ${row.detail.split("\n")[0]}`).join("; ")})` } : {}),
-  };
-  const manifest: RunManifest = {
-    ...base.manifest,
-    subjects: [...base.manifest.subjects, ...specs.map((spec) => ({ id: spec.id, source: spec.source, findingSubject: spec.findingSubject, ...(spec.version !== undefined ? { version: spec.version } : {}), ...(spec.latest ? { latest: spec.latest } : {}) }))],
-    requests,
-    judge,
-  };
-  const { verdict } = judgeRun({ manifest, rows: [...base.rows, ...rows], records: new Map([...base.records, ...records]), cases: base.cases }, contract, redact);
-  const walks = new Map<SubjectId, number>();
-  for (const row of rows) if (row.result.kind === "not-provable" && row.result.detail.startsWith(PAGINATION_NOT_COMPARED)) walks.set(row.subject, (walks.get(row.subject) ?? 0) + 1);
-  const extra = first.notes.filter((note) => !verdict.notes.includes(note));
-  return { verdict: extra.length ? { ...verdict, notes: [...verdict.notes, ...extra] } : verdict, notCompared: [...walks].map(([subject, count]) => ({ subject, walks: count })), unloaded };
 }
 
 /* ------------------------------------------------------------------------------------------ audit */
@@ -701,6 +563,7 @@ async function audit(config: AuditConfig, options: AuditRunOptions, runtime: Run
   const adapted = clients.filter((client) => !inKit(client));
 
   const cwd = config.sourcePath ? dirname(config.sourcePath) : runtime.cwd;
+  const subjects = clientSubjects(adapted, { ...config.headers, ...options.headers }, runtime);
   const shared: CheckOptions = {
     spec: config.spec, cwd, tool: "audit",
     ...(baseUrl !== undefined ? { baseUrl, allowWrites, ...(held ? { credential } : {}) } : {}),
@@ -708,9 +571,7 @@ async function audit(config: AuditConfig, options: AuditRunOptions, runtime: Run
     ...(options.rps !== undefined ? { rps: options.rps } : {}),
     ...(options.seed !== undefined ? { seed: options.seed } : {}),
     ...(config.overlay ? { load: { overlay: config.overlay } } : {}),
-    // The clients are judged from the control's rows, which are read back from the run directory.
-    // It is in the runtime's scratch and is removed with it; nothing of it is copied to the audit folder.
-    keepValues: true,
+    ...(subjects.extra ? { extra: subjects.extra } : {}),
   };
   const withSubjects: CheckOptions = { ...shared, subjects: [CONTROL_ID, ...kitIds], ...(kitClient ? { kit: kitClient.path } : {}) };
   const planned = await planCheck({ ...withSubjects, ...(scenarios ? { scenarios } : {}) }, runtime);
@@ -727,7 +588,13 @@ async function audit(config: AuditConfig, options: AuditRunOptions, runtime: Run
     }
   }
 
-  const run = await runWithClients(plan, withSubjects, clientRefs(adapted, { ...config.headers, ...options.headers }, plan.contract, runtime), runtime);
+  let verdict: Verdict;
+  try {
+    verdict = await runCheck(plan, withSubjects, runtime);
+  } finally {
+    subjects.cleanup();
+  }
+  const run = { verdict, ...subjects.report(plan.runDir) };
   const rows = clientRows(clients, run.unloaded, inKit);
   const ir = toLegacyIr(plan.contract.graph, { doc: plan.contract.doc });
   return {

@@ -14,8 +14,9 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { formatSurfaceLag, loadRegistry, matchingRegistryPackages, surfaceLag, type AdaptPackageEntry, type SurfaceLag } from "./adapt.js";
 import { loadReviewedRegistry, projectRegistryFile } from "./adapt/registry.js";
-import { clientLines, clientRefs, clientRows, notComparedLines, runWithClients, type AuditClient, type AuditClientRow, type ClientRun } from "./audit.js";
+import { clientLines, clientRows, clientSubjects, notComparedLines, type AuditClient, type AuditClientRow, type ClientRun } from "./audit.js";
 import { planCheck } from "./engine/plan.js";
+import { runCheck } from "./engine/run.js";
 import type { CheckOptions } from "./engine/types.js";
 import { toLegacyIr } from "./graph/legacy.js";
 import type { RuntimeContext } from "./runtime/context.js";
@@ -89,8 +90,7 @@ function cannotTrust(options: TrustOptions, runtime: RuntimeContext, reason: str
 /** Every 401 and 403 the API itself answered, in the order they came. */
 function authRefusals(runDir: string): AuthRefusal[] {
   const out: AuthRefusal[] = [];
-  for (const dir of [runDir, join(runDir, "clients")]) {
-    const file = join(dir, EXCHANGES_FILE);
+  for (const file of [join(runDir, EXCHANGES_FILE)]) {
     if (!existsSync(file)) continue;
     for (const record of readExchanges(file)) {
       const status = record.exchange.response?.status;
@@ -102,19 +102,25 @@ function authRefusals(runDir: string): AuthRefusal[] {
 
 export async function runTrust(options: TrustOptions, runtime: RuntimeContext): Promise<TrustRun> {
   const limit = trustLimit(options.limit);
+  const clients = (options.clients ?? []).filter((client) => client.kind === "published");
+  const subjects = clientSubjects(clients, options.headers ?? {}, runtime);
   // Read-only by construction: no host is ever allowed a write, so the policy admits GET and HEAD only.
   const check: CheckOptions = {
     spec: options.spec, cwd: options.cwd, tool: "trust", subjects: [CONTROL_ID], baseUrl: options.baseUrl, allowWrites: [], limit,
     ...(options.credential !== undefined ? { credential: options.credential } : {}),
     ...(options.load ? { load: options.load } : {}),
-    // The clients are judged from the control's rows, read back from the run directory in scratch.
-    keepValues: true,
+    ...(subjects.extra ? { extra: subjects.extra } : {}),
   };
   const plan = await planCheck(check, runtime);
   if ("cannotJudge" in plan) return cannotTrust(options, runtime, plan.cannotJudge, limit);
   const contract = plan.contract;
-  const clients = (options.clients ?? []).filter((client) => client.kind === "published");
-  const run = await runWithClients(plan, check, clientRefs(clients, options.headers ?? {}, contract, runtime), runtime);
+  let verdict: Verdict;
+  try {
+    verdict = await runCheck(plan, check, runtime);
+  } finally {
+    subjects.cleanup();
+  }
+  const run = { verdict, ...subjects.report(plan.runDir) };
 
   const ir = toLegacyIr(contract.graph, { doc: contract.doc });
   // --registry names one file; otherwise the project's reviewed mappings and the package copy, project first.
