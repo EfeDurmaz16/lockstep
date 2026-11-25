@@ -1,0 +1,2242 @@
+{
+ "name": "GET /orgs/stripe/repos, recorded 2026-11-18, 103 repositories in 2 pages",
+ "steps": [
+  {
+   "id": "page-2",
+   "match": {
+    "method": "GET",
+    "path": "/organizations/856813/repos",
+    "query": {
+     "page": "^2$"
+    }
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "53",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"d1876dee9e59c22e9f1a5a519a5f0f3aa508401f0e3cf25b881c6e562c36f60e\"",
+      "link": "<{{api}}/organizations/856813/repos?per_page=100&type=public&page=1>; rel=\"prev\", <{{api}}/organizations/856813/repos?per_page=100&type=public&page=1>; rel=\"first\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "hark",
+        "description": null,
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 138,
+        "pushed_at": "2026-10-30T16:10:25Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "identity-ios-mediapipe",
+        "description": null,
+        "language": "C",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 32,
+        "pushed_at": "2026-11-03T18:25:25Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 0,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "radar-better-auth-plugin",
+        "description": "Stripe account risk checks for Better Auth email/password signup and login, with a Next.js example.",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 100,
+        "pushed_at": "2026-11-17T22:29:45Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 0,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "page-1",
+   "match": {
+    "method": "GET",
+    "path": "/orgs/stripe/repos"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "x-ratelimit-limit": "60",
+      "x-ratelimit-remaining": "54",
+      "x-ratelimit-reset": "1794994065",
+      "x-ratelimit-resource": "core",
+      "etag": "W/\"b489a66e4becb60a5933225f32b489ecdc3ee42f9d2cb007e31f481277c86b05\"",
+      "link": "<{{api}}/organizations/856813/repos?per_page=100&type=public&page=2>; rel=\"next\", <{{api}}/organizations/856813/repos?per_page=100&type=public&page=2>; rel=\"last\""
+     },
+     "body": {
+      "json": [
+       {
+        "name": "stripe-ruby",
+        "description": "Ruby library for the Stripe API.    ",
+        "language": "Ruby",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 127248,
+        "pushed_at": "2026-11-18T05:30:08Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 2187,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-php",
+        "description": "PHP library for the Stripe API.    ",
+        "language": "PHP",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 14542,
+        "pushed_at": "2026-11-18T05:27:17Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 4032,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-python",
+        "description": "Python library for the Stripe API.    ",
+        "language": "Python",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 45574,
+        "pushed_at": "2026-11-18T05:29:11Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 2058,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-java",
+        "description": "Java library for the Stripe API.    ",
+        "language": "Java",
+        "topics": [
+         "java",
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1392700,
+        "pushed_at": "2026-11-18T05:31:49Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 1014,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-node",
+        "description": "Node.js library for the Stripe API.    ",
+        "language": "TypeScript",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 44364,
+        "pushed_at": "2026-11-18T05:26:47Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 4573,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-dotnet",
+        "description": "Stripe.net is a sync/async .NET 4.6.1+ client, and a portable class library for stripe.com.",
+        "language": "C#",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 56487,
+        "pushed_at": "2026-11-18T05:29:19Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 1533,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "stripe-ios",
+        "description": "Stripe iOS SDK    ",
+        "language": "Swift",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1679022,
+        "pushed_at": "2026-11-18T03:28:42Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 2578,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-android",
+        "description": "Stripe Android SDK    ",
+        "language": "Kotlin",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 998909,
+        "pushed_at": "2026-11-17T22:43:32Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/mobile/android",
+        "stargazers_count": 1553,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "poncho",
+        "description": "Easily create REST APIs      ",
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 124,
+        "pushed_at": "2023-05-05T15:21:40Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 517,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "subprocess",
+        "description": "A port of Python's subprocess module to Ruby    ",
+        "language": "Ruby",
+        "topics": [
+         "ruby",
+         "subprocess"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 123,
+        "pushed_at": "2026-01-07T06:37:07Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 209,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-reachability",
+        "description": "A bash script to test access to the Stripe API    ",
+        "language": "Shell",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 18,
+        "pushed_at": "2025-10-24T00:15:32Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 34,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-go",
+        "description": "Go library for the Stripe API.    ",
+        "language": "Go",
+        "topics": [
+         "stripe",
+         "stripe-sdk"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 51492,
+        "pushed_at": "2026-11-18T05:29:58Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 2652,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "unilog",
+        "description": "A logger for use with daemontools.    ",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 480,
+        "pushed_at": "2023-05-05T15:29:34Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 78,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "example-mobile-backend",
+        "description": "A simple, easy-to-deploy backend that you can use to demo our example mobile apps.           ",
+        "language": "Ruby",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 4778,
+        "pushed_at": "2022-09-13T23:41:14Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 109,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "bonsai",
+        "description": "Beautiful trees, without the landscaping.                          ",
+        "language": "Scala",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 115,
+        "pushed_at": "2022-09-20T01:55:12Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 142,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "veneur",
+        "description": "A distributed, fault-tolerant pipeline for observability data",
+        "language": "Go",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 69150,
+        "pushed_at": "2024-03-20T18:01:51Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 1742,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "smokescreen",
+        "description": "A simple HTTP proxy that fogs over naughty URLs    ",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 20775,
+        "pushed_at": "2026-11-17T11:21:12Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 1409,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "krl",
+        "description": "OpenSSH Key Revocation List support for Go          ",
+        "language": "Go",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 17,
+        "pushed_at": "2025-04-03T16:48:48Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 30,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "ios-dashboard-ui",
+        "description": "[DEPRECATED] UI components from the Stripe Dashboard iOS app          ",
+        "language": "Swift",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1334,
+        "pushed_at": "2023-05-05T15:22:17Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 141,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "goforit",
+        "description": "A feature flags client library for Go          ",
+        "language": "Go",
+        "topics": [],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 539,
+        "pushed_at": "2025-10-14T11:06:14Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 73,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "openapi",
+        "description": "An OpenAPI specification for the Stripe API.        ",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1151316,
+        "pushed_at": "2026-11-17T22:29:46Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 511,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "goproxy",
+        "description": "An HTTP proxy library for Go          ",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 1113,
+        "pushed_at": "2026-09-22T18:42:39Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 26,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "BSD-3-Clause"
+        }
+       },
+       {
+        "name": "stripe-connect-rocketrides",
+        "description": "Sample on-demand platform built on Stripe: Connect onboarding for pilots, iOS app for passengers to request rides.",
+        "language": "Swift",
+        "topics": [
+         "demo",
+         "demo-app",
+         "instant-payouts",
+         "ios",
+         "marketplace",
+         "nodejs",
+         "payments",
+         "stripe",
+         "stripe-api",
+         "stripe-connect",
+         "swift"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 21986,
+        "pushed_at": "2024-03-13T04:21:55Z",
+        "default_branch": "master",
+        "homepage": "https://rocketrides.io",
+        "stargazers_count": 653,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "ssf-ruby",
+        "description": "A Ruby client for the Sensor Sensibility Format",
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 409,
+        "pushed_at": "2023-05-05T15:24:08Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 5,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-mock",
+        "description": "stripe-mock is a mock HTTP server that responds like the real Stripe API. It can be used instead of Stripe's testmode to make test suites integrating with Stripe faster and less brittle.",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 114557,
+        "pushed_at": "2026-11-17T22:32:34Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 1664,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "homebrew-stripe-mock",
+        "description": "Homebrew tap for stripestub",
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 114,
+        "pushed_at": "2026-10-01T18:14:43Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 7,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "dagon",
+        "description": "Tools for rewriting and optimizing DAGs (directed-acyclic graphs) in Scala",
+        "language": "Scala",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 284,
+        "pushed_at": "2022-03-20T18:15:11Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 152,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "elements-examples",
+        "description": "Stripe Elements examples.",
+        "language": "HTML",
+        "topics": [
+         "card",
+         "examples",
+         "form",
+         "payments",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 154,
+        "pushed_at": "2024-08-20T06:06:00Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.github.io/elements-examples",
+        "stargazers_count": 1010,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "rainier",
+        "description": "Bayesian inference in Scala.",
+        "language": "Scala",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 5680,
+        "pushed_at": "2026-09-14T18:08:12Z",
+        "default_branch": "develop",
+        "homepage": "https://rainier.fit",
+        "stargazers_count": 455,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "stripe-billing-typographic",
+        "description": "⚡️Typographic is a webfont service (and demo) built with Stripe Billing.",
+        "language": "JavaScript",
+        "topics": [
+         "billing",
+         "javascript",
+         "nodejs",
+         "payments",
+         "recurring-payments",
+         "stripe",
+         "stripe-elements",
+         "stripe-subscriptions",
+         "vue"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1314,
+        "pushed_at": "2023-10-03T17:28:01Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 222,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-terminal-ios",
+        "description": "Stripe Terminal iOS SDK",
+        "language": "Objective-C",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1495942,
+        "pushed_at": "2026-11-04T01:18:17Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/terminal/sdk/ios",
+        "stargazers_count": 133,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "NOASSERTION"
+        }
+       },
+       {
+        "name": "stripe.github.io",
+        "description": "A landing page for Stripe's GitHub organization",
+        "language": "HTML",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 5716,
+        "pushed_at": "2024-09-03T14:25:12Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.dev",
+        "stargazers_count": 160,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "skycfg",
+        "description": "Skycfg is an extension library for the Starlark language that adds support for constructing Protocol Buffer messages.",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4834,
+        "pushed_at": "2026-08-14T19:11:47Z",
+        "default_branch": "trunk",
+        "homepage": "",
+        "stargazers_count": 676,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "stripe-terminal-android",
+        "description": "Stripe Terminal Android SDK",
+        "language": "Java",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 24900,
+        "pushed_at": "2026-11-12T17:25:39Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.dev/stripe-terminal-android/",
+        "stargazers_count": 131,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "NOASSERTION"
+        }
+       },
+       {
+        "name": "stripe-terminal-js-demo",
+        "description": "Demo app for the Stripe Terminal JS SDK",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 30791,
+        "pushed_at": "2026-05-29T17:46:27Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/terminal/sdk/js",
+        "stargazers_count": 89,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "NOASSERTION"
+        }
+       },
+       {
+        "name": "example-terminal-backend",
+        "description": "A simple, easy-to-deploy backend that you can use to run the Stripe Terminal example apps",
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 103,
+        "pushed_at": "2026-11-18T06:45:34Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/terminal",
+        "stargazers_count": 108,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "tracer-objc",
+        "description": "Generic record & playback framework for Objective-C",
+        "language": "Objective-C",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 135,
+        "pushed_at": "2026-09-03T06:21:26Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 53,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-cli",
+        "description": "A command-line tool for Stripe",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 27662,
+        "pushed_at": "2026-11-18T02:18:33Z",
+        "default_branch": "master",
+        "homepage": "https://docs.stripe.com/cli",
+        "stargazers_count": 2240,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "scoop-stripe-cli",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 123,
+        "pushed_at": "2026-11-17T20:48:34Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 15,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "homebrew-stripe-cli",
+        "description": null,
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 143,
+        "pushed_at": "2026-11-17T00:25:14Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 8,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "stripe-mirakl-connector",
+        "description": "Official Stripe Mirakl Connector",
+        "language": "PHP",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 15992,
+        "pushed_at": "2026-11-16T08:26:09Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 11,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-stripe-js",
+        "description": "React components for Stripe.js and Stripe Elements",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 3326,
+        "pushed_at": "2026-11-13T18:45:54Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/stripe-js/react",
+        "stargazers_count": 2046,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-js",
+        "description": "Loading wrapper for Stripe.js",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 15896,
+        "pushed_at": "2026-11-16T23:16:37Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/js",
+        "stargazers_count": 756,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-connect-custom-rocketdeliveries",
+        "description": "Sample on-demand platform built on Stripe Connect: Custom Accounts and Connect Onboarding for deliveries. https://rocketdeliveries.io",
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 26178,
+        "pushed_at": "2023-07-10T17:51:56Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 77,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "checkout-sales-demo",
+        "description": "Sales demo of Stripe Checkout with different locales around the world. ",
+        "language": "HTML",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 903,
+        "pushed_at": "2025-04-01T03:27:40Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/checkout",
+        "stargazers_count": 12,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "vscode-stripe",
+        "description": "Stripe for Visual Studio Code",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11914,
+        "pushed_at": "2026-06-04T15:26:05Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 139,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": ".github",
+        "description": "Stripe uses the Contributor Covenant Code of Conduct for our open-source community.",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11,
+        "pushed_at": "2025-07-04T23:11:20Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 11,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "terminal-js",
+        "description": "Loading wrapper for the Terminal JS SDK",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 757,
+        "pushed_at": "2026-11-02T17:58:25Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/terminal/sdk/js",
+        "stargazers_count": 40,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "carbon-removal-source-materials",
+        "description": "Source materials supporting Stripe Climate carbon removal purchases (http://stripe.com/climate)",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 45750,
+        "pushed_at": "2022-01-03T17:20:15Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 194,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "CC0-1.0"
+        }
+       },
+       {
+        "name": "stripe-react-native",
+        "description": "React Native library for Stripe.",
+        "language": "TypeScript",
+        "topics": [
+         "payments",
+         "react-native",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11487,
+        "pushed_at": "2026-11-18T07:43:28Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.dev/stripe-react-native",
+        "stargazers_count": 1433,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-postman",
+        "description": "Postman collection for Stripe's API",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 14522,
+        "pushed_at": "2025-06-05T19:10:00Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 90,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "sync-engine",
+        "description": "Sync your Stripe account to you Postgres database.",
+        "language": "TypeScript",
+        "topics": [
+         "fastify",
+         "postgres",
+         "postgresql",
+         "stripe",
+         "stripe-api",
+         "stripe-payments",
+         "stripe-subscriptions",
+         "typescript"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 10280,
+        "pushed_at": "2026-09-14T18:25:32Z",
+        "default_branch": "dev",
+        "homepage": "https://supabase.github.io/stripe-sync-engine",
+        "stargazers_count": 1089,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "stripe-apps",
+        "description": "Stripe Apps lets you embed custom user experiences directly in the Stripe Dashboard and orchestrate the Stripe API.",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2916,
+        "pushed_at": "2026-11-03T14:22:31Z",
+        "default_branch": "main",
+        "homepage": "https://stripe.com/docs/stripe-apps",
+        "stargazers_count": 178,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-ios-spm",
+        "description": "Swift Package Manager mirror for the Stripe iOS SDK. See http://github.com/stripe/stripe-ios for details.",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 65586,
+        "pushed_at": "2026-11-09T23:24:32Z",
+        "default_branch": "main",
+        "homepage": "https://github.com/stripe/stripe-ios",
+        "stargazers_count": 18,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-magento2-releases",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 291272,
+        "pushed_at": "2026-11-13T14:48:12Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 37,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "NOASSERTION"
+        }
+       },
+       {
+        "name": "stripe-terminal-react-native",
+        "description": "React Native SDK for Stripe Terminal",
+        "language": "TypeScript",
+        "topics": [
+         "react-native",
+         "stripe",
+         "stripe-terminal"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 11283,
+        "pushed_at": "2026-11-05T21:24:08Z",
+        "default_branch": "main",
+        "homepage": "https://stripe.com/docs/terminal/payments/setup-integration?terminal-sdk-platform=react-native",
+        "stargazers_count": 165,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "log4j-remediation-tools",
+        "description": "Tools for remediating the recent log4j2 RCE vulnerability (CVE-2021-44228)",
+        "language": "Go",
+        "topics": [
+         "log4j2",
+         "remediation",
+         "tools"
+        ],
+        "archived": true,
+        "fork": false,
+        "disabled": false,
+        "size": 31,
+        "pushed_at": "2025-12-19T22:36:08Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 40,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-identity-react-native",
+        "description": "React Native library for Stripe Identity",
+        "language": "Ruby",
+        "topics": [
+         "identity",
+         "react-native",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 3691,
+        "pushed_at": "2026-11-12T15:50:33Z",
+        "default_branch": "main",
+        "homepage": "https://stripe.dev/stripe-identity-react-native",
+        "stargazers_count": 40,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-salesforce-ai-context",
+        "description": "Build Stripe-Salesforce automations faster with AI coding tools. AI-native context files that reduce the hallucinations",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4495,
+        "pushed_at": "2026-05-22T18:55:59Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 31,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-connect-furever-demo",
+        "description": "Code sample demo built on Stripe Connect embedded components.",
+        "language": "TypeScript",
+        "topics": [
+         "demo",
+         "demo-app",
+         "nodejs",
+         "platform",
+         "stripe",
+         "stripe-api",
+         "stripe-connect"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 32749,
+        "pushed_at": "2026-11-09T18:08:33Z",
+        "default_branch": "master",
+        "homepage": "https://www.furever.dev",
+        "stargazers_count": 147,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-sfcc-b2c-connector",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 45978,
+        "pushed_at": "2026-10-30T12:39:58Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 11,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "connect-js",
+        "description": "Loading wrapper for Connect.js",
+        "language": "TypeScript",
+        "topics": [
+         "connectjs",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1377,
+        "pushed_at": "2026-11-16T18:11:25Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/connect/get-started-connect-embedded-components",
+        "stargazers_count": 40,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "react-connect-js",
+        "description": "React components for Connect.js and Connect embedded components",
+        "language": "TypeScript",
+        "topics": [
+         "connectjs",
+         "react",
+         "stripe",
+         "stripe-connect"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1796,
+        "pushed_at": "2026-11-16T18:16:13Z",
+        "default_branch": "master",
+        "homepage": "https://stripe.com/docs/connect/get-started-connect-embedded-components",
+        "stargazers_count": 40,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "pg-schema-diff",
+        "description": "Go library for diffing Postgres schemas and generating SQL migrations",
+        "language": "Go",
+        "topics": [
+         "golang",
+         "postgres",
+         "postgres-schema",
+         "postgres-schema-diff"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 524,
+        "pushed_at": "2026-11-09T12:36:43Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 909,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "vscode-endsmart",
+        "description": "vscode extension to smartly add `end` keywords",
+        "language": "TypeScript",
+        "topics": [
+         "ruby",
+         "vscode",
+         "vscode-extension"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 331,
+        "pushed_at": "2025-02-11T14:31:14Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 3,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-terminal-ios-spm",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 6,
+        "pushed_at": "2026-10-09T00:19:33Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "stripe-commercetools-connect-app",
+        "description": "Stripe payments integration with commercetools Connect",
+        "language": "TypeScript",
+        "topics": [
+         "commercetools",
+         "payments",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 14490,
+        "pushed_at": "2026-11-12T20:25:57Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 19,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "open-banking-v2-docs",
+        "description": "Open banking docs for V2 APIs",
+        "language": "CSS",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 5940,
+        "pushed_at": "2026-05-15T00:29:37Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 8,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "ai",
+        "description": "One-stop shop for building AI-powered products and businesses with Stripe.",
+        "language": "TypeScript",
+        "topics": [
+         "ai",
+         "gemini-cli-extension",
+         "llm",
+         "llm-agents",
+         "mcp",
+         "python",
+         "typescript",
+         "workflows"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 15492,
+        "pushed_at": "2026-11-18T00:30:58Z",
+        "default_branch": "main",
+        "homepage": "https://docs.stripe.com/agents",
+        "stargazers_count": 2072,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-commercetools-checkout-app",
+        "description": "Stripe payments integration with commercetools Checkout",
+        "language": "TypeScript",
+        "topics": [
+         "commercetools",
+         "payments",
+         "stripe"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 3549,
+        "pushed_at": "2026-10-28T00:32:42Z",
+        "default_branch": "main",
+        "homepage": "https://stripe.com/",
+        "stargazers_count": 8,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "scripts",
+        "description": "Stripe Scripts SDK - Types and validations for authoring Stripe Scripts",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 42,
+        "pushed_at": "2026-10-31T20:03:17Z",
+        "default_branch": "main",
+        "homepage": "https://docs.stripe.com/billing/scripts",
+        "stargazers_count": 10,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "munkisrv",
+        "description": "A lightweight Go web server for serving Munki repositories with AWS CloudFront signed URL support for secure package downloads. ",
+        "language": "Go",
+        "topics": [
+         "cloudfront",
+         "golang",
+         "munki"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 619,
+        "pushed_at": "2026-06-20T07:38:06Z",
+        "default_branch": "main",
+        "homepage": "https://pkg.go.dev/github.com/stripe/munkisrv",
+        "stargazers_count": 13,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "memlink",
+        "description": "Memlink library for memcache",
+        "language": "Go",
+        "topics": [
+         "memcache",
+         "tcp-client"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 87,
+        "pushed_at": "2026-11-10T22:11:06Z",
+        "default_branch": "main",
+        "homepage": "https://pkg.go.dev/github.com/stripe/memlink",
+        "stargazers_count": 7,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "ft3",
+        "description": "FT3: Fraud Tools, Tactics, and Techniques Framework",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 28,
+        "pushed_at": "2026-11-10T05:34:16Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 121,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "billing-ios-sdk",
+        "description": "Billing iOS SDK and Example App",
+        "language": "Swift",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 74,
+        "pushed_at": "2026-05-01T19:29:55Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 5,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "sdk-migrator",
+        "description": "Stripe SDK migrator to upgrade versions",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 102,
+        "pushed_at": "2025-11-19T00:01:32Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 7,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "codesandbox-client",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": true,
+        "fork": true,
+        "disabled": false,
+        "size": 791647,
+        "pushed_at": "2025-11-18T18:08:09Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "NOASSERTION"
+        }
+       },
+       {
+        "name": "sync-engine-fork",
+        "description": "This repository will be merged into stripe/sync-engine.",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 12810,
+        "pushed_at": "2026-09-13T17:34:26Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 37,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "terminal-cegid-app",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2,
+        "pushed_at": "2026-04-20T15:26:35Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "terminal-oracle-opera-app",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2,
+        "pushed_at": "2026-11-05T21:55:55Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "terminal-oracle-simphony-app",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4,
+        "pushed_at": "2026-11-05T21:56:48Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "terminal-oracle-xstore-app",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2,
+        "pushed_at": "2026-11-05T21:57:05Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "stripe-commercetools-tax-app",
+        "description": null,
+        "language": "JavaScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 1896,
+        "pushed_at": "2026-11-10T15:49:32Z",
+        "default_branch": "tax",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "ITCCF",
+        "description": "Resources for Stripe's Insider Threat Common Controls Framework",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 412,
+        "pushed_at": "2026-04-09T21:37:51Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 5,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "claude-code-patches",
+        "description": null,
+        "language": "Shell",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 33,
+        "pushed_at": "2026-11-03T07:15:09Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 6,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "terraform-provider-stripe",
+        "description": "About Terraform SDK for the Stripe API",
+        "language": "Go",
+        "topics": [
+         "stripe",
+         "terraform"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 4837,
+        "pushed_at": "2026-11-17T23:35:58Z",
+        "default_branch": "main",
+        "homepage": "https://stripe.com",
+        "stargazers_count": 44,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "purl",
+        "description": null,
+        "language": "Rust",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2921,
+        "pushed_at": "2026-11-17T13:54:41Z",
+        "default_branch": "main",
+        "homepage": "https://purl.dev",
+        "stargazers_count": 201,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "homebrew-purl",
+        "description": null,
+        "language": "Ruby",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 25,
+        "pushed_at": "2026-11-06T15:24:04Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "billing-extensions",
+        "description": null,
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 389,
+        "pushed_at": "2026-11-04T22:13:19Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 1,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "winget-pkgs",
+        "description": "The Microsoft community Windows Package Manager manifest repository",
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 976832,
+        "pushed_at": "2026-11-17T20:48:29Z",
+        "default_branch": "master",
+        "homepage": "",
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "mpp-rb",
+        "description": "Ruby SDK for the Machine Payments Protocol",
+        "language": "Ruby",
+        "topics": [
+         "machine-payments",
+         "machine-payments-protocol",
+         "mpp",
+         "payments",
+         "tempo"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 2747,
+        "pushed_at": "2026-11-13T17:09:30Z",
+        "default_branch": "main",
+        "homepage": "https://mpp.dev",
+        "stargazers_count": 17,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "link-cli",
+        "description": "Let your agents spend on your behalf. Your payment credentials are never exposed. You approve every purchase.",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 3552,
+        "pushed_at": "2026-11-17T21:55:18Z",
+        "default_branch": "main",
+        "homepage": "https://link.com/agents",
+        "stargazers_count": 913,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "mpp-java",
+        "description": "Java SDK for the Machine Payments Protocol",
+        "language": "Java",
+        "topics": [
+         "machine-payments",
+         "machine-payments-protocol",
+         "mpp",
+         "payments",
+         "tempo"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 261,
+        "pushed_at": "2026-09-29T14:44:29Z",
+        "default_branch": "main",
+        "homepage": "https://mpp.dev",
+        "stargazers_count": 10,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "stripe-cli-go-plugin-bootstrap",
+        "description": null,
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 157,
+        "pushed_at": "2026-11-03T00:37:12Z",
+        "default_branch": "master",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "Apache-2.0"
+        }
+       },
+       {
+        "name": "glamour",
+        "description": "Stylesheet-based markdown rendering for your CLI apps 💇🏻‍♀️",
+        "language": "Go",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 6852,
+        "pushed_at": "2026-07-04T06:26:21Z",
+        "default_branch": "main",
+        "homepage": "",
+        "stargazers_count": 3,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "bun-toolkit",
+        "description": "Shared Bun binary infrastructure: asset embedding, manifest generation, and cross-compilation",
+        "language": "Shell",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 91,
+        "pushed_at": "2026-09-10T23:57:17Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "projects-templates",
+        "description": null,
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 469,
+        "pushed_at": "2026-10-19T16:26:11Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 8,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "projects-template-registry",
+        "description": null,
+        "language": null,
+        "topics": [],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 64,
+        "pushed_at": "2026-08-31T16:21:07Z",
+        "default_branch": "main",
+        "homepage": null,
+        "stargazers_count": 22,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       },
+       {
+        "name": "detect-agent",
+        "description": "Agent detection definitions and lightweight utility",
+        "language": "TypeScript",
+        "topics": [],
+        "archived": false,
+        "fork": true,
+        "disabled": false,
+        "size": 150,
+        "pushed_at": "2026-10-22T07:47:13Z",
+        "default_branch": "main",
+        "homepage": "https://vercel.com",
+        "stargazers_count": 2,
+        "owner": {
+         "login": "stripe"
+        }
+       },
+       {
+        "name": "coupon-extensions",
+        "description": "Contains Stripe authored coupon extensions enabling custom coupons in Stripe beyond 'percent off' and 'amount off'.",
+        "language": "TypeScript",
+        "topics": [
+         "stripe",
+         "stripe-api",
+         "stripe-checkout",
+         "stripe-subscriptions"
+        ],
+        "archived": false,
+        "fork": false,
+        "disabled": false,
+        "size": 233,
+        "pushed_at": "2026-10-18T17:34:41Z",
+        "default_branch": "main",
+        "homepage": "https://docs.stripe.com/billing/scripts/stripe-authored/discount-calculation",
+        "stargazers_count": 0,
+        "owner": {
+         "login": "stripe"
+        },
+        "license": {
+         "spdx_id": "MIT"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

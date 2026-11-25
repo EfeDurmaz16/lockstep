@@ -1,0 +1,7 @@
+{
+  "name": "acme",
+  "version": "48.0.0",
+  "bin": {
+    "acme": "dist/index.js"
+  }
+}

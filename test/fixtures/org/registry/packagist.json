@@ -1,0 +1,100 @@
+{
+ "name": "repo.packagist.org p2 and packagist.org package pages, recorded 2026-11-18",
+ "steps": [
+  {
+   "id": "jotform-api-php",
+   "match": {
+    "method": "GET",
+    "path": "/p2/jotform/jotform-api-php.json"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "minified": "composer/2.0",
+       "packages": {
+        "jotform/jotform-api-php": []
+       },
+       "security-advisories": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "jotform-api-php-dev",
+   "match": {
+    "method": "GET",
+    "path": "/p2/jotform/jotform-api-php~dev.json"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "minified": "composer/2.0",
+       "packages": {
+        "jotform/jotform-api-php": [
+         {
+          "name": "jotform/jotform-api-php",
+          "description": "",
+          "homepage": "http://api.jotform.com",
+          "version": "dev-master",
+          "version_normalized": "dev-master",
+          "license": [
+           "GPL-3.0+"
+          ],
+          "source": {
+           "url": "https://github.com/jotform/jotform-api-php.git",
+           "type": "git",
+           "reference": "1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6"
+          },
+          "type": "library",
+          "funding": [],
+          "time": "2022-02-16T08:47:58+00:00",
+          "published-time": "2025-09-13T19:36:02+00:00",
+          "default-branch": true
+         }
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "missing",
+   "match": {
+    "method": "GET",
+    "pathPattern": "^/p2/jotform/no-such-package-lockstep(~dev)?\\.json$"
+   },
+   "respond": [
+    {
+     "status": 404,
+     "body": {
+      "text": "\"404 not found, no packages here\"\n\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "missing-page",
+   "match": {
+    "method": "GET",
+    "path": "/packages/jotform/no-such-package-lockstep.json"
+   },
+   "respond": [
+    {
+     "status": 404,
+     "body": {
+      "json": {
+       "status": "error",
+       "message": "Package not found"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

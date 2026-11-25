@@ -1,0 +1,2101 @@
+{
+  "command": "lockstep org jotform --probe --api-base-url https://api.jotform.com --docs https://api.jotform.com/docs/ --json --out /tmp/lockstep-c2/scratch-pr2/live-gates/jotform",
+  "facts": [
+    {
+      "detail": {
+        "ageDays": 1740,
+        "kind": "release-lag",
+        "package": {
+          "name": "github.com/jotform/jotform-api-go/v2",
+          "system": "go"
+        },
+        "publishedAt": "2022-02-16T08:47:19.000Z",
+        "registryLink": "https://pkg.go.dev/github.com/jotform/jotform-api-go/v2@v2.0.0-20220216084719-035fd932c865",
+        "surface": "jotform/jotform-api-go",
+        "version": "v2.0.0-20220216084719-035fd932c865"
+      },
+      "finding": {
+        "anchors": [
+          "repo:jotform/jotform-api-go",
+          "pkg:go/github.com/jotform/jotform-api-go/v2"
+        ],
+        "blame": "sdk",
+        "claim": "github.com/jotform/jotform-api-go/v2 v2.0.0-20220216084719-035fd932c865 on the Go module proxy was published on 2022-02-16, 1740 days before this scan. No release tag for it was found in jotform/jotform-api-go, so commits since were not counted.",
+        "code": "LS-ORG-RELEASE-LAG",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "registry-fact",
+            "excerpt": "v2.0.0-20220216084719-035fd932c865 published 2022-02-16",
+            "file": "https://pkg.go.dev/github.com/jotform/jotform-api-go/v2@v2.0.0-20220216084719-035fd932c865",
+            "source": "registry:go"
+          },
+          {
+            "class": "registry-fact",
+            "excerpt": "default branch at 035fd932c865",
+            "file": "https://github.com/jotform/jotform-api-go/tree/035fd932c865bcc97e9d54a8273f0518a2929812",
+            "source": "sdk:go"
+          }
+        ],
+        "evidenceClass": "registry-fact",
+        "fingerprint": "lsf_e6a9ab01a7f9f752",
+        "kind": "release-lag",
+        "repro": {
+          "curl": "curl -sS 'https://proxy.golang.org/github.com/jotform/jotform-api-go/v2/@latest'"
+        },
+        "severity": "info",
+        "subject": "sdk:go",
+        "tool": "org"
+      },
+      "kind": "release-lag",
+      "shown": true
+    },
+    {
+      "detail": {
+        "ageDays": 1061,
+        "codeCommitsSince": 0,
+        "compareLink": "https://github.com/jotform/jotform-api-nodejs/compare/v1.0.1...2d5f235414a16815a08e5c640abd1fc752dc4747",
+        "docOnlyCommitsSince": 1,
+        "kind": "release-lag",
+        "package": {
+          "name": "jotform",
+          "system": "npm"
+        },
+        "publishedAt": "2023-12-27T14:06:49.000Z",
+        "registryLink": "https://www.npmjs.com/package/jotform/v/1.0.1",
+        "surface": "jotform/jotform-api-nodejs",
+        "tag": "v1.0.1",
+        "version": "1.0.1"
+      },
+      "finding": {
+        "anchors": [
+          "repo:jotform/jotform-api-nodejs",
+          "pkg:npm/jotform"
+        ],
+        "blame": "sdk",
+        "claim": "jotform 1.0.1 on npm was published on 2023-12-27, 1061 days before this scan, and jotform/jotform-api-nodejs has 0 commits that change code after tag v1.0.1.",
+        "code": "LS-ORG-RELEASE-LAG",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "registry-fact",
+            "excerpt": "1.0.1 published 2023-12-27",
+            "file": "https://www.npmjs.com/package/jotform/v/1.0.1",
+            "source": "registry:npm"
+          },
+          {
+            "class": "registry-fact",
+            "excerpt": "0 code commits since v1.0.1",
+            "file": "https://github.com/jotform/jotform-api-nodejs/compare/v1.0.1...2d5f235414a16815a08e5c640abd1fc752dc4747",
+            "source": "sdk:typescript"
+          }
+        ],
+        "evidenceClass": "registry-fact",
+        "fingerprint": "lsf_ec0a87cdc3b67a9b",
+        "kind": "release-lag",
+        "repro": {
+          "curl": "curl -sS 'https://registry.npmjs.org/jotform'"
+        },
+        "severity": "info",
+        "subject": "sdk:typescript",
+        "tool": "org"
+      },
+      "kind": "release-lag",
+      "shown": true
+    },
+    {
+      "detail": {
+        "ageDays": 1740,
+        "kind": "release-lag",
+        "package": {
+          "name": "jotform/jotform-api-php",
+          "system": "packagist"
+        },
+        "publishedAt": "2022-02-16T08:47:58.000Z",
+        "registryLink": "https://packagist.org/packages/jotform/jotform-api-php#dev-master",
+        "surface": "jotform/jotform-api-php",
+        "version": "dev-master"
+      },
+      "finding": {
+        "anchors": [
+          "repo:jotform/jotform-api-php",
+          "pkg:packagist/jotform/jotform-api-php"
+        ],
+        "blame": "sdk",
+        "claim": "jotform/jotform-api-php dev-master on Packagist was published on 2022-02-16, 1740 days before this scan. No release tag for it was found in jotform/jotform-api-php, so commits since were not counted.",
+        "code": "LS-ORG-RELEASE-LAG",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "registry-fact",
+            "excerpt": "dev-master published 2022-02-16",
+            "file": "https://packagist.org/packages/jotform/jotform-api-php#dev-master",
+            "source": "registry:packagist"
+          },
+          {
+            "class": "registry-fact",
+            "excerpt": "default branch at 1abac89b83bb",
+            "file": "https://github.com/jotform/jotform-api-php/tree/1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6",
+            "source": "sdk:php"
+          }
+        ],
+        "evidenceClass": "registry-fact",
+        "fingerprint": "lsf_c75bdc16da67bce5",
+        "kind": "release-lag",
+        "repro": {
+          "curl": "curl -sS 'https://repo.packagist.org/p2/jotform/jotform-api-php.json'"
+        },
+        "severity": "info",
+        "subject": "sdk:php",
+        "tool": "org"
+      },
+      "kind": "release-lag",
+      "shown": true
+    },
+    {
+      "detail": {
+        "ageDays": 1570,
+        "kind": "release-lag",
+        "package": {
+          "name": "jotform",
+          "system": "pypi"
+        },
+        "publishedAt": "2022-08-05T12:55:32.000Z",
+        "registryLink": "https://pypi.org/project/jotform/1.2.0/",
+        "surface": "jotform/jotform-api-python",
+        "version": "1.2.0"
+      },
+      "finding": {
+        "anchors": [
+          "repo:jotform/jotform-api-python",
+          "pkg:pypi/jotform"
+        ],
+        "blame": "sdk",
+        "claim": "jotform 1.2.0 on PyPI was published on 2022-08-05, 1570 days before this scan. No release tag for it was found in jotform/jotform-api-python, so commits since were not counted.",
+        "code": "LS-ORG-RELEASE-LAG",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "registry-fact",
+            "excerpt": "1.2.0 published 2022-08-05",
+            "file": "https://pypi.org/project/jotform/1.2.0/",
+            "source": "registry:pypi"
+          },
+          {
+            "class": "registry-fact",
+            "excerpt": "default branch at 492db1de6a38",
+            "file": "https://github.com/jotform/jotform-api-python/tree/492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e",
+            "source": "sdk:python"
+          }
+        ],
+        "evidenceClass": "registry-fact",
+        "fingerprint": "lsf_62c6ad91fe631a53",
+        "kind": "release-lag",
+        "repro": {
+          "curl": "curl -sS 'https://pypi.org/pypi/jotform/json'"
+        },
+        "severity": "info",
+        "subject": "sdk:python",
+        "tool": "org"
+      },
+      "kind": "release-lag",
+      "shown": true
+    },
+    {
+      "detail": {
+        "calledBy": [],
+        "kind": "endpoint-deprecated-live",
+        "listedAt": "https://api.jotform.com/docs/#folder-id-curl",
+        "operationKey": "GET /folder/{folderID}",
+        "replacement": "Label feature endpoints",
+        "signal": "body-text",
+        "status": 400,
+        "text": "This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-label-id",
+        "url": "https://api.jotform.com/folder/1"
+      },
+      "finding": {
+        "blame": "api",
+        "claim": "GET /folder/{folderID} sent without credentials to https://api.jotform.com/folder/1 answered 400 with a body that says \"This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-label-id\". The answer points to Label feature endpoints.",
+        "code": "LS-ORG-ENDPOINT-DEPRECATED-LIVE",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "executed-wire",
+            "excerpt": "HTTP 400: This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-label-id",
+            "file": "https://api.jotform.com/folder/1",
+            "source": "api"
+          },
+          {
+            "class": "executed-wire",
+            "excerpt": "GET /folder/{folderID} is listed here",
+            "file": "https://api.jotform.com/docs/#folder-id-curl",
+            "source": "docs"
+          }
+        ],
+        "evidenceClass": "executed-wire",
+        "fingerprint": "lsf_a9ccf6c4e8395963",
+        "kind": "endpoint-deprecated-live",
+        "operationKey": "GET /folder/{folderID}",
+        "repro": {
+          "curl": "curl -sS -H 'accept: application/json' 'https://api.jotform.com/folder/1'"
+        },
+        "severity": "info",
+        "subject": "api",
+        "tool": "org"
+      },
+      "kind": "endpoint-deprecated-live",
+      "shown": true
+    },
+    {
+      "detail": {
+        "calledBy": [],
+        "kind": "endpoint-deprecated-live",
+        "listedAt": "https://api.jotform.com/docs/#user-folders-curl",
+        "operationKey": "GET /user/folders",
+        "replacement": "Label feature endpoints",
+        "signal": "body-text",
+        "status": 400,
+        "text": "This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-user-labels",
+        "url": "https://api.jotform.com/user/folders"
+      },
+      "finding": {
+        "blame": "api",
+        "claim": "GET /user/folders sent without credentials to https://api.jotform.com/user/folders answered 400 with a body that says \"This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-user-labels\". The answer points to Label feature endpoints.",
+        "code": "LS-ORG-ENDPOINT-DEPRECATED-LIVE",
+        "confidence": "certain",
+        "evidence": [
+          {
+            "class": "executed-wire",
+            "excerpt": "HTTP 400: This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-user-labels",
+            "file": "https://api.jotform.com/user/folders",
+            "source": "api"
+          },
+          {
+            "class": "executed-wire",
+            "excerpt": "GET /user/folders is listed here",
+            "file": "https://api.jotform.com/docs/#user-folders-curl",
+            "source": "docs"
+          }
+        ],
+        "evidenceClass": "executed-wire",
+        "fingerprint": "lsf_01d56592e239e7f3",
+        "kind": "endpoint-deprecated-live",
+        "operationKey": "GET /user/folders",
+        "repro": {
+          "curl": "curl -sS -H 'accept: application/json' 'https://api.jotform.com/user/folders'"
+        },
+        "severity": "info",
+        "subject": "api",
+        "tool": "org"
+      },
+      "kind": "endpoint-deprecated-live",
+      "shown": true
+    }
+  ],
+  "generatedAt": "2026-11-22T20:16:51.999Z",
+  "inventory": {
+    "apis": [
+      {
+        "id": "",
+        "name": "jotform",
+        "specs": [],
+        "surfaces": [
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "https://github.com/jotform/jotform-api-android",
+                "rule": "kind:sdk-listing-and-source",
+                "text": "JotForm API - Android Client; 25 source files"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language Java"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Android Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-android",
+            "kind": "sdk",
+            "language": "java",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2021-06-04T12:54:19Z",
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-android, and deps.dev ties no package to github.com/jotform/jotform-api-android"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-android",
+              "owner": "jotform",
+              "sha": "372731c715650e8f18d48cfcb4cf9ebdf4e4f627"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "JotForm/JotForm.csproj",
+                "rule": "kind:sdk-library-manifest",
+                "text": "nuget:JotForm, listing score 5"
+              },
+              {
+                "rule": "language",
+                "text": "nuget package"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - C# Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-csharp",
+            "kind": "sdk",
+            "language": "csharp",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2025-04-17T15:02:26Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-csharp, and deps.dev ties no package to github.com/jotform/jotform-api-csharp"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-csharp",
+              "owner": "jotform",
+              "sha": "b5cdd8cba641bcc5792f558877211ed747a68d60"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "JotForm/JotForm.csproj",
+                "rule": "part:sdk",
+                "text": "nuget:JotForm"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - C# Client",
+            "dir": "JotForm",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-csharp#JotForm",
+            "kind": "sdk",
+            "language": "csharp",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2025-04-17T15:02:26Z",
+            "release": {
+              "state": "unknown",
+              "why": "JotForm/JotForm.csproj sets no PackageId; JotForm is the AssemblyName MSBuild would use"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-csharp",
+              "owner": "jotform",
+              "sha": "b5cdd8cba641bcc5792f558877211ed747a68d60"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "v2/go.mod",
+                "rule": "kind:sdk-library-manifest",
+                "text": "go:github.com/jotform/jotform-api-go/v2, listing score 4"
+              },
+              {
+                "rule": "language",
+                "text": "go package"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Go Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-go",
+            "kind": "sdk",
+            "language": "go",
+            "manifests": [],
+            "otherPackages": [],
+            "package": {
+              "manifest": "v2/go.mod",
+              "name": "github.com/jotform/jotform-api-go/v2",
+              "system": "go",
+              "version": "v2.0.0-20220216084719-035fd932c865"
+            },
+            "provenance": "first-party",
+            "pushedAt": "2024-07-05T17:39:30Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "registry": {
+              "checkedAt": "2026-11-22T20:16:57.898Z",
+              "defaultPublishedAt": "2022-02-16T08:47:19.000Z",
+              "defaultVersion": "v2.0.0-20220216084719-035fd932c865",
+              "deprecated": false,
+              "latestAny": {
+                "publishedAt": "2022-02-16T08:47:19.000Z",
+                "version": "v2.0.0-20220216084719-035fd932c865"
+              },
+              "ref": {
+                "name": "github.com/jotform/jotform-api-go/v2",
+                "system": "go"
+              },
+              "sourceRepo": {
+                "provenance": "GO_ORIGIN",
+                "url": "https://github.com/jotform/jotform-api-go"
+              },
+              "sources": [
+                {
+                  "name": "deps.dev",
+                  "status": 200,
+                  "url": "https://api.deps.dev/v3/systems/go/packages/github.com%2Fjotform%2Fjotform-api-go%2Fv2"
+                }
+              ],
+              "status": "published",
+              "versions": 2
+            },
+            "release": {
+              "publishedAt": "2022-02-16T08:47:19.000Z",
+              "state": "unknown",
+              "version": "v2.0.0-20220216084719-035fd932c865",
+              "why": "no tag for v2.0.0-20220216084719-035fd932c865 among 0 tags"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-go",
+              "owner": "jotform",
+              "sha": "035fd932c865bcc97e9d54a8273f0518a2929812"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "https://github.com/jotform/jotform-api-ios",
+                "rule": "kind:sdk-listing-and-source",
+                "text": "JotForm API - iOS Client; 44 source files"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language Objective-C"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - iOS Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-ios",
+            "kind": "sdk",
+            "language": "other",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2019-01-08T19:49:36Z",
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-ios, and deps.dev ties no package to github.com/jotform/jotform-api-ios"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-ios",
+              "owner": "jotform",
+              "sha": "1dccd2339896906a8b701fd26bf3009b50d50c80"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "https://github.com/jotform/jotform-api-java",
+                "rule": "kind:sdk-listing-and-source",
+                "text": "JotForm API - Java Client; 14 source files"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language Java"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Java Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-java",
+            "kind": "sdk",
+            "language": "java",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2024-01-08T17:46:52Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-java, and deps.dev ties no package to github.com/jotform/jotform-api-java"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-java",
+              "owner": "jotform",
+              "sha": "98cf4753146f3153c0cca2ae99d5738672c87777"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "package.json",
+                "rule": "kind:sdk-library-manifest",
+                "text": "npm:jotform, listing score 5"
+              },
+              {
+                "rule": "language",
+                "text": "npm package"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - NodeJS Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-nodejs",
+            "kind": "sdk",
+            "language": "typescript",
+            "manifests": [],
+            "otherPackages": [],
+            "package": {
+              "declaredVersion": "1.0.1",
+              "manifest": "package.json",
+              "name": "jotform",
+              "system": "npm",
+              "version": "1.0.1"
+            },
+            "provenance": "first-party",
+            "pushedAt": "2025-12-15T08:38:30Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "registry": {
+              "checkedAt": "2026-11-22T20:16:58.363Z",
+              "defaultPublishedAt": "2023-12-27T14:06:49.000Z",
+              "defaultVersion": "1.0.1",
+              "deprecated": false,
+              "latestAny": {
+                "publishedAt": "2023-12-27T14:06:49.000Z",
+                "version": "1.0.1"
+              },
+              "ref": {
+                "name": "jotform",
+                "system": "npm"
+              },
+              "sourceRepo": {
+                "provenance": "UNVERIFIED_METADATA",
+                "url": "git://github.com/jotform/jotform-api-nodejs.git"
+              },
+              "sources": [
+                {
+                  "name": "deps.dev",
+                  "status": 200,
+                  "url": "https://api.deps.dev/v3/systems/npm/packages/jotform"
+                }
+              ],
+              "status": "published",
+              "versions": 16
+            },
+            "release": {
+              "codeCommitsSince": 0,
+              "compareLink": "https://github.com/jotform/jotform-api-nodejs/compare/v1.0.1...2d5f235414a16815a08e5c640abd1fc752dc4747",
+              "docOnlyCommitsSince": 1,
+              "publishedAt": "2023-12-27T14:06:49.000Z",
+              "state": "released-no-code-since",
+              "tag": "v1.0.1",
+              "version": "1.0.1",
+              "why": "no code commit after v1.0.1"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-nodejs",
+              "owner": "jotform",
+              "sha": "2d5f235414a16815a08e5c640abd1fc752dc4747"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "composer.json",
+                "rule": "kind:sdk-library-manifest",
+                "text": "packagist:jotform/jotform-api-php, listing score 4"
+              },
+              {
+                "rule": "language",
+                "text": "packagist package"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - PHP Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-php",
+            "kind": "sdk",
+            "language": "php",
+            "manifests": [],
+            "otherPackages": [],
+            "package": {
+              "declaredVersion": "1.0.0-dev",
+              "manifest": "composer.json",
+              "name": "jotform/jotform-api-php",
+              "system": "packagist",
+              "version": "dev-master"
+            },
+            "provenance": "first-party",
+            "pushedAt": "2022-02-16T08:47:58Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "registry": {
+              "checkedAt": "2026-11-22T20:17:01.792Z",
+              "defaultPublishedAt": "2022-02-16T08:47:58.000Z",
+              "defaultVersion": "dev-master",
+              "deprecated": false,
+              "detail": "only branch versions are published; no tagged release",
+              "latestAny": {
+                "publishedAt": "2022-02-16T08:47:58.000Z",
+                "version": "dev-master"
+              },
+              "ref": {
+                "name": "jotform/jotform-api-php",
+                "system": "packagist"
+              },
+              "sourceRepo": {
+                "url": "https://github.com/jotform/jotform-api-php.git"
+              },
+              "sources": [
+                {
+                  "name": "packagist",
+                  "status": 200,
+                  "url": "https://repo.packagist.org/p2/jotform/jotform-api-php.json"
+                },
+                {
+                  "name": "packagist",
+                  "status": 200,
+                  "url": "https://repo.packagist.org/p2/jotform/jotform-api-php~dev.json"
+                }
+              ],
+              "status": "published",
+              "versions": 1
+            },
+            "release": {
+              "publishedAt": "2022-02-16T08:47:58.000Z",
+              "state": "unknown",
+              "version": "dev-master",
+              "why": "no tag for dev-master among 0 tags"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-php",
+              "owner": "jotform",
+              "sha": "1abac89b83bbb46e82ab1474b6bf75b0be2b8fe6"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "setup.py",
+                "rule": "kind:sdk-library-manifest",
+                "text": "pypi:jotform, listing score 4"
+              },
+              {
+                "rule": "language",
+                "text": "pypi package"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Python Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-python",
+            "kind": "sdk",
+            "language": "python",
+            "manifests": [],
+            "otherPackages": [],
+            "package": {
+              "declaredVersion": "1.2",
+              "manifest": "setup.py",
+              "name": "jotform",
+              "system": "pypi",
+              "version": "1.2.0"
+            },
+            "provenance": "first-party",
+            "pushedAt": "2024-02-23T14:34:02Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "registry": {
+              "checkedAt": "2026-11-22T20:16:58.988Z",
+              "defaultPublishedAt": "2022-08-05T12:55:32.000Z",
+              "defaultVersion": "1.2.0",
+              "deprecated": false,
+              "latestAny": {
+                "publishedAt": "2022-08-05T12:55:32.000Z",
+                "version": "1.2.0"
+              },
+              "ref": {
+                "name": "jotform",
+                "system": "pypi"
+              },
+              "sources": [
+                {
+                  "name": "deps.dev",
+                  "status": 200,
+                  "url": "https://api.deps.dev/v3/systems/pypi/packages/jotform"
+                }
+              ],
+              "status": "published",
+              "versions": 3
+            },
+            "release": {
+              "publishedAt": "2022-08-05T12:55:32.000Z",
+              "state": "unknown",
+              "version": "1.2.0",
+              "why": "no tag for 1.2.0 among 0 tags"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-python",
+              "owner": "jotform",
+              "sha": "492db1de6a386aa5dcc9e9ee4fa275a4ba25b88e"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "https://github.com/jotform/jotform-api-ruby",
+                "rule": "kind:sdk-listing-and-source",
+                "text": "JotForm API - Ruby Client; 1 source files"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language Ruby"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Ruby Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-ruby",
+            "kind": "sdk",
+            "language": "ruby",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2024-01-30T11:57:04Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-ruby, and deps.dev ties no package to github.com/jotform/jotform-api-ruby"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-ruby",
+              "owner": "jotform",
+              "sha": "4dab968eac37d499d19c1830ac18b819a34e490d"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "https://github.com/jotform/jotform-api-scala",
+                "rule": "kind:sdk-listing-and-source",
+                "text": "JotForm API - Scala Client; 14 source files"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language Java"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "JotForm API - Scala Client",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/jotform-api-scala",
+            "kind": "sdk",
+            "language": "java",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2022-02-16T08:45:01Z",
+            "readmeApiOrigins": [
+              "https://api.jotform.com"
+            ],
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/jotform-api-scala, and deps.dev ties no package to github.com/jotform/jotform-api-scala"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "jotform-api-scala",
+              "owner": "jotform",
+              "sha": "9bab32e464322a70a5117f0611ea51ac81ccc7bb"
+            }
+          },
+          {
+            "archived": false,
+            "because": [
+              {
+                "file": "gemini-extension.json",
+                "line": 6,
+                "rule": "kind:mcp-name-and-server-config",
+                "text": "\"mcpServers\": {"
+              },
+              {
+                "rule": "language",
+                "text": "GitHub language none"
+              },
+              {
+                "rule": "provenance:first-party",
+                "text": "under the company's login, no vendor generator marker"
+              }
+            ],
+            "description": "",
+            "dir": "",
+            "generator": {
+              "also": [],
+              "confidence": "none",
+              "generator": "none",
+              "markers": []
+            },
+            "id": "jotform/mcp-server",
+            "kind": "mcp",
+            "language": "other",
+            "manifests": [],
+            "otherPackages": [],
+            "provenance": "first-party",
+            "pushedAt": "2026-11-03T06:50:00Z",
+            "release": {
+              "state": "not-published",
+              "why": "no package manifest in jotform/mcp-server, and deps.dev ties no package to github.com/jotform/mcp-server"
+            },
+            "repo": {
+              "defaultBranch": "master",
+              "host": "github.com",
+              "name": "mcp-server",
+              "owner": "jotform",
+              "sha": "5a16f7be74c72cb9ca20381005183148f90fd1cd"
+            }
+          }
+        ]
+      }
+    ],
+    "input": {
+      "kind": "org",
+      "login": "jotform"
+    },
+    "limits": {
+      "clones": 15,
+      "complete": true,
+      "gitFetches": 40,
+      "offline": false,
+      "rawFetches": 85,
+      "registryCalls": 28,
+      "restCalls": 2,
+      "restRemaining": 24,
+      "restResetAt": "2026-11-22T21:08:00.000Z",
+      "wallMs": 16190
+    },
+    "logins": [
+      "jotform"
+    ],
+    "org": "jotform",
+    "scannedAt": "2026-11-22T20:16:52.000Z",
+    "schema": "lockstep.inventory/v1",
+    "skipped": [
+      {
+        "detail": "no generator marker, no package manifest that names a package",
+        "reason": "not-a-surface",
+        "repo": "jotform/api-use-cases"
+      },
+      {
+        "detail": "listing score 1 (name-token, language, not-a-surface-word)",
+        "reason": "not-a-surface",
+        "repo": "jotform/before-after.js"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/Chart.js"
+      },
+      {
+        "detail": "listing score 4 with a package manifest",
+        "reason": "not-a-surface",
+        "repo": "jotform/css.js"
+      },
+      {
+        "detail": "listing score 2 with a package manifest",
+        "reason": "not-a-surface",
+        "repo": "jotform/dnd-builder"
+      },
+      {
+        "reason": "empty-repo",
+        "repo": "jotform/jotform-api-swagger"
+      },
+      {
+        "detail": "listing score 1 (language)",
+        "reason": "not-a-surface",
+        "repo": "jotform/jotform-linter-configs"
+      },
+      {
+        "detail": "listing score 1 (pushed-within-24-months)",
+        "reason": "not-a-surface",
+        "repo": "jotform/mobile-patches"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-bootstrap"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-color"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-datepicker"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-native-relative-popup"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-native-sqlite-storage"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-native-webview"
+      },
+      {
+        "reason": "fork",
+        "repo": "jotform/react-zeroclipboard"
+      },
+      {
+        "detail": "listing score 1 (language)",
+        "reason": "not-a-surface",
+        "repo": "jotform/webhook-nodejs-test-app"
+      },
+      {
+        "detail": "listing score -1 (language, pushed-within-24-months, not-a-surface-word)",
+        "reason": "not-a-surface",
+        "repo": "jotform/wordpress-embed-plugin"
+      },
+      {
+        "detail": "listing score -1 (language, pushed-within-24-months, not-a-surface-word)",
+        "reason": "not-a-surface",
+        "repo": "jotform/wordpress-feedback-plugin"
+      },
+      {
+        "detail": "listing score -1 (language, pushed-within-24-months, not-a-surface-word)",
+        "reason": "not-a-surface",
+        "repo": "jotform/wordpress-oembed-plugin"
+      },
+      {
+        "detail": "listing score -1 (language, pushed-within-24-months, not-a-surface-word)",
+        "reason": "not-a-surface",
+        "repo": "jotform/wordpress-store-plugin"
+      },
+      {
+        "detail": "listing score 5 with a package manifest",
+        "reason": "not-a-surface",
+        "repo": "jotform/zenith"
+      }
+    ],
+    "via": [
+      {
+        "how": "the name is a GitHub organization",
+        "login": "jotform",
+        "url": "https://github.com/jotform"
+      }
+    ]
+  },
+  "notCompared": [
+    {
+      "detail": "JotForm/JotForm.csproj sets no PackageId; JotForm is the AssemblyName MSBuild would use",
+      "family": "",
+      "reason": "package-unresolved",
+      "surfaces": [
+        "jotform/jotform-api-csharp#JotForm"
+      ],
+      "what": "release-lag"
+    },
+    {
+      "detail": "25 requests sent, 1 routes left for the request budget",
+      "family": "",
+      "reason": "budget",
+      "surfaces": [],
+      "what": "endpoint-deprecated-live"
+    }
+  ],
+  "notes": [
+    "No source code was read for call sites. An operation an SDK does not list in its answer key may still be callable through it.",
+    "A difference between two surfaces is a statement about two files. It does not say which one is right.",
+    "Registry data comes from deps.dev and the registries' own APIs and may be up to a day behind.",
+    "A count is a count of what a file lists, not of what the API serves.",
+    "There is no score and no verdict here. Every fact has two links: open both to check it.",
+    "A repository that was left out is listed with the reason. Leaving it out says nothing about it."
+  ],
+  "probe": {
+    "baseUrl": "https://api.jotform.com",
+    "baseUrlFrom": "--api-base-url",
+    "observations": [
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":200,\"message\":\"success\",\"content\":{\"name\":\"FREE\",\"currency\":\"USD\",\"limits\":{\"submissions\":100,\"overSubmissions\":200,\"sslSubmissions\":100,\"payments\":10,\"uploads\":104857600,\"tickets\":0,\"subusers\":1,\"api-daily-limit\":1000,\"views\":10000,\"formCount\":5,\"hipaaCompliance\":false,\"emails\":{\"reminderEmailBlocks\":1},\"fieldPerForm\":100,\"totalSubmissions\":500,\"signedDocuments\":10,\"elementPerWorkflow\":100,\"aiAgents\":5,\"aiConversations\":100,\"aiSessions\":10000,\"aiPhoneCall\":3000,\"aiKnowledgeBase\":10000000,\"aiAgentSms\":250},\"prices\":{\"monthly\":0,\"yearly\":0,\"biyearly\":0},\"plimusIDs\":{\"monthly\":0,\"yearly\":0,\"biyearly\":0},\"fastSpringURLs\":{\"monthly\":\"\",\"yearly\":\"\",\"biyearly\":\"\"},\"planType\":\"2022\",\"currentPlanType\":\"2022\",\"isVisible\":true},\"duration\":\"196.65ms\",\"info\":null}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-cache",
+            "connection": "close",
+            "content-encoding": "gzip",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:09 GMT",
+            "expires": "Thu, 01 Jan 1970 00:00:01 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "274c9a71913a7f44",
+            "last-modified": "Sun, 22 Nov 2026 20:17:09 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "transfer-encoding": "chunked",
+            "vary": "Accept-Encoding",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-c980-74f4-ad45-a86a37eda16b",
+            "x-raw-uri": "system/plan/#planName"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#system-plan-planName-curl",
+        "operationKey": "GET /system/plan/FREE",
+        "outcome": "public",
+        "status": 200,
+        "url": "https://api.jotform.com/system/plan/FREE"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user) \",\"content\":\"\",\"duration\":\"26.21ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "151",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:10 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "a5437998a04c150d",
+            "last-modified": "Sun, 22 Nov 2026 20:17:10 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-cd58-7f6c-bad6-f6fe3a526194",
+            "x-raw-uri": "user"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-curl",
+        "operationKey": "GET /user",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https:\\/\\/api.jotform.com\\/docs\\/#get-user-labels\",\"content\":\"\",\"duration\":\"19.45ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-folders\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "278",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:11 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "97245e6f2d4c56b7",
+            "last-modified": "Sun, 22 Nov 2026 20:17:11 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-d143-7b2d-9498-dcbbac7fe8bc",
+            "x-raw-uri": "user/folders"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-folders-curl",
+        "operationKey": "GET /user/folders",
+        "outcome": "deprecated",
+        "replacement": "Label feature endpoints",
+        "signal": "body-text",
+        "status": 400,
+        "text": "This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-user-labels",
+        "url": "https://api.jotform.com/user/folders"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-forms) \",\"content\":\"\",\"duration\":\"23.74ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-forms\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "163",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:12 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "718a71cbe46fd5ca",
+            "last-modified": "Sun, 22 Nov 2026 20:17:12 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-d534-7ca8-a720-2c5921841946",
+            "x-raw-uri": "user/forms"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-forms-curl",
+        "operationKey": "GET /user/forms",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/forms"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-history) \",\"content\":\"\",\"duration\":\"19.90ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-history\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "167",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:13 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "151cad9b91e37a66",
+            "last-modified": "Sun, 22 Nov 2026 20:17:13 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-d91a-75d7-a845-91b36e27592a",
+            "x-raw-uri": "user/history"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-history-curl",
+        "operationKey": "GET /user/history",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/history"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-invoices) \",\"content\":\"\",\"duration\":\"38.34ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-invoices\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "169",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:14 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "ef67630cdc28b078025c31cda1b7c070",
+            "jf-trace-id": "161518006820b651",
+            "last-modified": "Sun, 22 Nov 2026 20:17:14 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-dd02-770f-b455-fb981f85364b",
+            "x-raw-uri": "user/#username"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-invoices-curl",
+        "operationKey": "GET /user/invoices",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/invoices"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"User is not logged in.\",\"content\":\"\",\"duration\":\"22.89ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-labels\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "142",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:15 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "fed79a3c6a6a4553",
+            "last-modified": "Sun, 22 Nov 2026 20:17:15 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-e0ed-7dad-9bee-f11568ef2987",
+            "x-raw-uri": "user/labels"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#get-user-labels-curl",
+        "operationKey": "GET /user/labels",
+        "outcome": "other",
+        "status": 400,
+        "url": "https://api.jotform.com/user/labels"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-reports) \",\"content\":\"\",\"duration\":\"19.68ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-reports\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "167",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:16 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "62428adff04c7e8c",
+            "last-modified": "Sun, 22 Nov 2026 20:17:16 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-e4d4-760e-b2a2-ea8d2b5951a6",
+            "x-raw-uri": "user/reports"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-reports-curl",
+        "operationKey": "GET /user/reports",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/reports"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-settings) \",\"content\":\"\",\"duration\":\"35.58ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-settings\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "169",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:17 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "553ccd0f8287a86d530167b4eb9a7453",
+            "jf-trace-id": "9a93c9bce06e3d1d",
+            "last-modified": "Sun, 22 Nov 2026 20:17:17 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-e8bf-7db9-98a6-b5e788e50fdb",
+            "x-raw-uri": "user/settings"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-settings-curl",
+        "operationKey": "GET /user/settings",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/settings"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-submissions) \",\"content\":\"\",\"duration\":\"22.99ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-submissions\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "175",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:18 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "35c8f1c5d487bffe0bc74191ba14b4af",
+            "jf-trace-id": "588ca65a5bd6d3e0",
+            "last-modified": "Sun, 22 Nov 2026 20:17:18 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-eca7-7f2e-938b-c605bd2c2e3c",
+            "x-raw-uri": "user/submissions"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-submissions-curl",
+        "operationKey": "GET /user/submissions",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/submissions"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"User is not Allowed\",\"content\":\"\",\"duration\":\"24.72ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-subusers\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "141",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:19 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "a047137327a802f2",
+            "last-modified": "Sun, 22 Nov 2026 20:17:19 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-f0a2-710b-ae37-a0246e38292e",
+            "x-raw-uri": "user/subusers"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-subusers-curl",
+        "operationKey": "GET /user/subusers",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/subusers"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/user-usage) \",\"content\":\"\",\"duration\":\"22.60ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-usage\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "163",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:20 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "1b07037b0c8d4acd3ae25a475f060245",
+            "jf-trace-id": "671a0165e1f56710",
+            "last-modified": "Sun, 22 Nov 2026 20:17:20 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-f481-7521-848e-3a3cfa9eb568",
+            "x-raw-uri": "user/usage"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-usage-curl",
+        "operationKey": "GET /user/usage",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/user/usage"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"You're not logged in\",\"content\":\"\",\"duration\":\"19.84ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#user-logout\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "140",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:21 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "ec905364fe57e8c0",
+            "last-modified": "Sun, 22 Nov 2026 20:17:21 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-f868-750a-8584-40f05a26b7ab",
+            "x-raw-uri": "user/logout"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#user-logout-curl",
+        "operationKey": "GET /v1/user/logout",
+        "outcome": "other",
+        "status": 400,
+        "url": "https://api.jotform.com/v1/user/logout"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https:\\/\\/api.jotform.com\\/docs\\/#get-label-id\",\"content\":\"\",\"duration\":\"19.92ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#folder-id\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "272",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:22 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "adf9843aca0d664a",
+            "last-modified": "Sun, 22 Nov 2026 20:17:22 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e7-fc58-77ba-ab96-6afe1496a5bf",
+            "x-raw-uri": "folder/#folderID"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#folder-id-curl",
+        "operationKey": "GET /folder/{folderID}",
+        "outcome": "deprecated",
+        "replacement": "Label feature endpoints",
+        "signal": "body-text",
+        "status": 400,
+        "text": "This endpoint is deprecated. Please refer to the Label feature endpoints. More information is available at: https://api.jotform.com/docs/#get-label-id",
+        "url": "https://api.jotform.com/folder/1"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id) \",\"content\":\"\",\"duration\":\"61.59ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "157",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:23 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "63917604fa58d1f0",
+            "last-modified": "Sun, 22 Nov 2026 20:17:23 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-003d-7d1b-90f4-b32b79fde5d5",
+            "x-raw-uri": "form/:id"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-curl",
+        "operationKey": "GET /form/{formID}",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-files) \",\"content\":\"\",\"duration\":\"58.19ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-files\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "169",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:24 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "d397728689b9e2a4",
+            "last-modified": "Sun, 22 Nov 2026 20:17:24 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-0439-7b5c-9fe6-305425fdd630",
+            "x-raw-uri": "form/:id/files"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-files-curl",
+        "operationKey": "GET /form/{formID}/files",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/files"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-properties) \",\"content\":\"\",\"duration\":\"70.63ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-properties\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "179",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:25 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "b305f7e3ebb303de1e9652066c7f5d7d",
+            "jf-trace-id": "ed7f337d7d492017",
+            "last-modified": "Sun, 22 Nov 2026 20:17:25 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-081c-747d-a550-56e6bc324e2a",
+            "x-raw-uri": "form/:id/properties"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-properties-curl",
+        "operationKey": "GET /form/{formID}/properties",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/properties"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-questions) \",\"content\":\"\",\"duration\":\"55.42ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-questions\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "177",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:26 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "41e95db6c4b8d1ad",
+            "last-modified": "Sun, 22 Nov 2026 20:17:26 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-0bf9-732a-ac46-2375e55ea01b",
+            "x-raw-uri": "form/:id/questions"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-questions-curl",
+        "operationKey": "GET /form/{formID}/questions",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/questions"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-reports) \",\"content\":\"\",\"duration\":\"58.42ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-reports\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "173",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:27 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "fae043ea7a0661ab",
+            "last-modified": "Sun, 22 Nov 2026 20:17:27 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-0fe4-7073-a77a-2d4bee6f6abb",
+            "x-raw-uri": "form/:formID/reports"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-reports-curl",
+        "operationKey": "GET /form/{formID}/reports",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/reports"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-submissions) \",\"content\":\"\",\"duration\":\"54.65ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-submissions\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "181",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:28 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "1c3ad9293a6c3331",
+            "last-modified": "Sun, 22 Nov 2026 20:17:28 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-13d2-73a5-a0d0-af9d59660359",
+            "x-raw-uri": "form/:id/submissions"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-submissions-curl",
+        "operationKey": "GET /form/{formID}/submissions",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/submissions"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/form-id-webhooks) \",\"content\":\"\",\"duration\":\"57.66ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#form-id-webhooks\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "175",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:29 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "1088ecef933acc51",
+            "last-modified": "Sun, 22 Nov 2026 20:17:29 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-17bb-726e-98d1-a2403d3177f3",
+            "x-raw-uri": "form/:formID/webhooks"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#form-id-webhooks-curl",
+        "operationKey": "GET /form/{formID}/webhooks",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/form/1/webhooks"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"Invalid or missing label ID.\",\"content\":\"\",\"duration\":\"26.72ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#label-id\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "145",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:30 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "b782a93c3e2bbcfe",
+            "last-modified": "Sun, 22 Nov 2026 20:17:30 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-1ba2-7cd0-81d8-eec5e07c9442",
+            "x-raw-uri": "label/#labelId"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#get-label-id-curl",
+        "operationKey": "GET /label/{id}",
+        "outcome": "other",
+        "status": 400,
+        "url": "https://api.jotform.com/label/1"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":400,\"message\":\"Invalid or missing label ID.\",\"content\":\"\",\"duration\":\"28.01ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#label-id-resources\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "155",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:31 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "dedcf80c0412ad4a",
+            "last-modified": "Sun, 22 Nov 2026 20:17:31 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-1f92-7a1e-a417-d8f044b5de68",
+            "x-raw-uri": "label/#labelId/resources"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#get-label-id-resources-curl",
+        "operationKey": "GET /label/{id}/resources",
+        "outcome": "other",
+        "status": 400,
+        "url": "https://api.jotform.com/label/1/resources"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":401,\"message\":\"You're not authorized to use (\\/report-id) \",\"content\":\"\",\"duration\":\"24.26ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs#report-id\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-length": "161",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:32 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-trace-id": "b6f1f9df7e618cda",
+            "last-modified": "Sun, 22 Nov 2026 20:17:32 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-2382-7ae4-91a5-4077cab69cc0",
+            "x-raw-uri": "report/:id"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#report-id-curl",
+        "operationKey": "GET /report/{reportID}",
+        "outcome": "auth-required",
+        "status": 401,
+        "url": "https://api.jotform.com/report/1"
+      },
+      {
+        "calledBy": [],
+        "exchange": {
+          "bodyExcerpt": "{\"responseCode\":404,\"message\":\"Submission(1) not found\",\"content\":\"\",\"duration\":\"23.75ms\",\"info\":\"https:\\/\\/api.jotform.com\\/docs\"}",
+          "requestHeaders": {
+            "accept": "application/json",
+            "user-agent": "lockstep/0.2.0 (facts probe; GET only)"
+          },
+          "responseHeaders": {
+            "access-control-allow-methods": "PUT, POST, GET, OPTIONS, DELETE",
+            "access-control-allow-origin": "*",
+            "alt-svc": "h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000",
+            "cache-control": "no-store, no-cache, must-revalidate, max-age=0,post-check=0, pre-check=0",
+            "connection": "close",
+            "content-encoding": "gzip",
+            "content-type": "application/json",
+            "date": "Sun, 22 Nov 2026 20:17:33 GMT",
+            "expires": "Tue, 03 Jul 1970 06:00:00 GMT",
+            "jf-entrypoint": "1",
+            "jf-telemetry-id": "49ec4137fc6366527c77f106cbd284e0",
+            "jf-trace-id": "8dba1ac368b23d0c",
+            "last-modified": "Sun, 22 Nov 2026 20:17:33 GMT",
+            "p3p": "CP=\"NOI ADM DEV PSAi COM NAV OUR OTRo STP IND DEM\"",
+            "pragma": "no-cache",
+            "strict-transport-security": "max-age=31536000;",
+            "transfer-encoding": "chunked",
+            "vary": "Accept-Encoding",
+            "via": "1.1 google",
+            "x-httpx-dc": "ew8",
+            "x-httpx-id": "01a204e8-275d-78c7-af0c-265eaf324ffb",
+            "x-raw-uri": "submission/:id"
+          }
+        },
+        "listedAt": "https://api.jotform.com/docs/#submission-id-curl",
+        "operationKey": "GET /submission/{submissionID}",
+        "outcome": "not-found",
+        "status": 404,
+        "url": "https://api.jotform.com/submission/1"
+      }
+    ],
+    "sent": 25,
+    "skipped": 1,
+    "stoppedBy": "budget"
+  },
+  "schema": "lockstep.org-facts/v1",
+  "surfaces": [
+    "jotform/jotform-api-android",
+    "jotform/jotform-api-csharp",
+    "jotform/jotform-api-csharp#JotForm",
+    "jotform/jotform-api-go",
+    "jotform/jotform-api-ios",
+    "jotform/jotform-api-java",
+    "jotform/jotform-api-nodejs",
+    "jotform/jotform-api-php",
+    "jotform/jotform-api-python",
+    "jotform/jotform-api-ruby",
+    "jotform/jotform-api-scala",
+    "jotform/mcp-server"
+  ],
+  "tool": {
+    "name": "lockstep",
+    "version": "0.2.0"
+  }
+}

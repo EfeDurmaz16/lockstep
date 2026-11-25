@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { packageRoot } from "../package-root.js";
+import type { RuntimeContext } from "../runtime/context.js";
 import { COMMANDS } from "./index.js";
 
 export type CommandGroup = "provider" | "no-spec" | "integrator" | "also" | "infra" | "demo";
@@ -22,6 +23,8 @@ export interface CommandContext {
   argv: string[];
   stdout: NodeJS.WriteStream;
   stderr: NodeJS.WriteStream;
+  /** The environment view, credentials, network, child processes and workspace, built once at the CLI entry. */
+  runtime: RuntimeContext;
 }
 
 export interface CommandModule {
@@ -67,8 +70,15 @@ export function commandUsage(entry: Command): string {
   return [`lockstep ${entry.name}${aliases}`, `  ${entry.summary}`, ...(flags.length ? ["", "Flags:", ...flags] : []), "", "Run lockstep help --all for every command.", ""].join("\n");
 }
 
-function context(command: string, argv: string[]): CommandContext {
-  return { command, argv, stdout: process.stdout, stderr: process.stderr };
+function context(command: string, argv: string[], runtime: RuntimeContext): CommandContext {
+  return { command, argv, stdout: process.stdout, stderr: process.stderr, runtime };
+}
+
+/** The context handed in, or one built from the process when a library caller or a test calls dispatch directly. */
+async function runtimeFor(options: { runtime?: RuntimeContext }): Promise<RuntimeContext> {
+  if (options.runtime) return options.runtime;
+  const { defaultRuntime } = await import("../runtime/bootstrap.js");
+  return defaultRuntime();
 }
 
 /** The exit code of a finished command: what it returned, else what it set on process.exitCode. */
@@ -77,8 +87,9 @@ function exitOf(returned: number | void): number {
   return typeof process.exitCode === "number" ? process.exitCode : 0;
 }
 
-/** Returns the exit code. Never calls process.exit itself except through a command that already did. */
-export async function dispatch(argv: readonly string[]): Promise<number> {
+/** Returns the exit code. Never calls process.exit itself except through a command that already did. Without
+ *  `options.runtime` the command gets a context built from the process (src/cli.ts always passes one). */
+export async function dispatch(argv: readonly string[], options: { runtime?: RuntimeContext } = {}): Promise<number> {
   const [command, ...rest] = argv;
   if (command === "--version" || command === "-V") {
     process.stdout.write(`lockstep ${lockstepVersion()}\n`);
@@ -111,12 +122,12 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
   }
   const { rejectFlagsOutside, rejectUnknownFlags, usage } = await import("./flags.js");
   const entry = findCommand(command);
-  if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args)));
+  if (entry?.flags === "own") return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
   if (entry?.rawAfterDoubleDash) {
     // record runs the customer's test command after "--"; its flags are not ours to check.
     const split = args.indexOf("--");
     rejectUnknownFlags(command, split === -1 ? args : args.slice(0, split));
-    return exitOf(await (await entry.load()).run(context(command, args)));
+    return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
   }
   if (entry && Array.isArray(entry.flags)) rejectFlagsOutside(command, args, entry.flags);
   else rejectUnknownFlags(command, args);
@@ -124,7 +135,7 @@ export async function dispatch(argv: readonly string[]): Promise<number> {
   const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs } = await import("./spec-load.js");
   await prefetchSpecs(command, args);
   if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
-  if (entry) return exitOf(await (await entry.load()).run(context(command, args)));
+  if (entry) return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
   if (looksLikeSpec(command)) {
     const { runSpec } = await import("./shared.js");
     await runSpec(command);

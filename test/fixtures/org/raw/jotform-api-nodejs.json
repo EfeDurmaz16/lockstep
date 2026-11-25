@@ -1,0 +1,50 @@
+{
+ "name": "raw.githubusercontent.com jotform/jotform-api-nodejs@2d5f235, recorded 2026-11-18",
+ "steps": [
+  {
+   "id": "package.json",
+   "match": {
+    "method": "GET",
+    "path": "/jotform/jotform-api-nodejs/2d5f235414a16815a08e5c640abd1fc752dc4747/package.json"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/plain; charset=utf-8"
+     },
+     "body": {
+      "text": "{\n  \"readmeFilename\": \"README.md\",\n  \"gitHead\": \"0faea06f81f0b3c533ec569c5e8f25a9152f444c\",\n  \"name\": \"jotform\",\n  \"description\": \"jotform API nodejs client\",\n  \"version\": \"1.0.1\",\n  \"directories\": {\n    \"test\": \"test\"\n  },\n  \"devDependencies\": {\n    \"@types/jest\": \"^29.5.11\",\n    \"@types/node\": \"^20.10.4\",\n    \"jest\": \"^29.7.0\",\n    \"ts-jest\": \"^29.1.1\",\n    \"typescript\": \"^5.3.3\"\n  },\n  \"scripts\": {\n    \"test\": \"npm run build && jest --testRegex=\\\"[^\\\\.]+\\\\user.test\\\\.ts$\\\" --passWithNoTests -w 1\",\n    \"tsc\": \"tsc\",\n    \"build\": \"npm run tsc\"\n  },\n  \"repository\": {\n    \"type\": \"git\",\n    \"url\": \"git://github.com/jotform/jotform-api-nodejs.git\"\n  },\n  \"author\": \"mustafa dikici\",\n  \"license\": \"MIT\",\n  \"bugs\": {\n    \"url\": \"https://github.com/jotform/jotform-api-nodejs/issues\"\n  },\n  \"main\": \"dist/index.js\",\n  \"types\": \"dist/index.d.ts\",\n  \"dependencies\": {\n    \"axios\": \"^1.6.2\",\n    \"tslib\": \"^2.6.2\"\n  }\n}\n"
+     }
+    }
+   ]
+  },
+  {
+   "id": "README.md",
+   "match": {
+    "method": "GET",
+    "path": "/jotform/jotform-api-nodejs/2d5f235414a16815a08e5c640abd1fc752dc4747/README.md"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "headers": {
+      "content-type": "text/plain; charset=utf-8"
+     },
+     "body": {
+      "text": "<p align=\"center\">\n\t<img src=\"https://cdn.jotfor.ms/assets/resources/logo-nb/jotform-logo-transparent-400x100.png\" alt=\"logo\" height=\"70\">\n</p>\n<br />\n\n# Jotform Node.js SDK\n\n### Installation\n\n```sh\n$ npm install jotform\n```\n\n#\n\n### Usage\n\n- Initialize the SDK.\n\n```ts\nimport Jotform from \"jotform\";\n\nconst client = new Jotform('YOUR_API_KEY');\n```\n\n- Simple examples.\n\n```ts\nconst response = await client.form.createForm();\nconst formId = response.content.id;\n```\n\n```ts\nconst questions = await client.form.addQuestions(formId, [\n\t{\n\t\ttype: 'control_email',\n\t\tname: 'emailfield',\n\t\ttext: 'My email field',\n\t\torder: '1'\n\t}, {\n\t\ttype: 'control_email',\n\t\tname: 'emailfield2',\n\t\ttext: 'My email field 2',\n\t\torder: '2'\n\t}\n]);\n```\n\n- Detailed information of API: [https://api.jotform.com/docs](https://api.jotform.com/docs).\n- Properties reference: [https://api.jotform.com/docs/properties/index.php](https://api.jotform.com/docs/properties/index.php)\n\n#\n\n### License\n\n- This project is under the [GPLv2 license](LICENSE.md). Copyright (c) 2023 Jotform and it's contributors.\n"
+     }
+    }
+   ]
+  }
+ ],
+ "fallback": {
+  "status": 404,
+  "headers": {
+   "content-type": "text/plain; charset=utf-8"
+  },
+  "body": {
+   "text": "404: Not Found"
+  }
+ }
+}

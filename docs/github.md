@@ -118,15 +118,18 @@ on:
     paths: [openapi.yaml]
 permissions:
   contents: read
-  pull-requests: write
-  checks: write
 jobs:
   pr-check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write   # the pull request comment
+      checks: write          # the check run
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0   # the base commit must be present to read the old spec
+          persist-credentials: false
       # Install the lockstep CLI here. See docs/install.md.
       - run: lockstep pr-check openapi.yaml --write
         env:
@@ -327,14 +330,17 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0   # the commit before the push must be present to read the old spec
-      - uses: actions/checkout@v4        # only for hand-written SDKs
+          persist-credentials: false
+      # Only for hand-written SDKs:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: acme/acme-python
           path: sdks/acme-python
           token: ${{ secrets.LOCKSTEP_GITHUB_TOKEN }}
+          persist-credentials: false
       # Install the lockstep CLI here. See docs/install.md.
       - run: lockstep sync openapi.yaml --write
         env:

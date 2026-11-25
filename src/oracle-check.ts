@@ -266,7 +266,7 @@ function validateOracleUrl(raw: string): void {
     throw new Error("oracle URL must use HTTP or HTTPS");
   }
   if (url.username || url.password) {
-    throw new Error("oracle URL must not include userinfo; pass credentials with --token or --header");
+    throw new Error("oracle URL must not include userinfo; pass credentials with --token-env, --token-stdin or --header");
   }
 }
 

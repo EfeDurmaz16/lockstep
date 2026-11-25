@@ -1,0 +1,17 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Acme API",
+    "version": "2.4.0"
+  },
+  "paths": {
+    "/forms": {
+      "get": { "operationId": "listForms" },
+      "post": { "operationId": "createForm" }
+    },
+    "/forms/{id}": {
+      "get": { "operationId": "getForm" },
+      "parameters": []
+    }
+  }
+}

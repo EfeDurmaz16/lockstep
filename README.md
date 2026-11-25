@@ -98,6 +98,14 @@ See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verif
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
 
+## No spec: what a company already ships
+
+```bash
+pnpm lockstep org jotform --out report
+```
+
+`lockstep org` takes an org name, a domain, a package (`npm:postmark`) or a docs URL and finds the company's SDKs, CLIs and MCP servers on GitHub and the package registries. It reports facts with two links each: which API version each SDK targets, which spec hash each answer key records, what one SDK lists and another does not, how long since the last release and how many code commits followed it, packages still installable from archived repositories. No judgment words, no score. `--probe` adds at most 25 GET requests to the live API, without credentials, to see which routes answer that they are deprecated. Without a GitHub token, GitHub allows about one org an hour. See `docs/org.md`.
+
 ## What we do not do
 
 We do not invent testimonials. We do not claim we beat a hand-written vendor SDK. We do not claim we catch Stripe drift. We do not hide the 43% detect rate on 70 unfiltered incidents (30% partial, 27% miss). M3C is 24/24 on the easy band, 23/23 on the 31 to 100 band, and 51/51 on every spec over 100 operations. Default code mode exposes two tool definitions over the full catalog, not one per endpoint. Opt-in classic mode exposes one definition per modeled operation and refuses more than 15 modeled operations. We do not treat a predicted 73-break report as equal to an observed break.

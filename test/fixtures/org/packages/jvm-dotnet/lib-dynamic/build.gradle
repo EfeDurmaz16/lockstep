@@ -1,0 +1,2 @@
+group = rootProject.ext.publishGroup
+version = rootProject.version

@@ -16,6 +16,7 @@ import { loadApi } from "../src/source/load.js";
 import { formatInspect } from "../src/adapter.js";
 import { parseV1 } from "./support/parse-v1/index.js";
 import { corpusSpecs } from "./support/corpus.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 
@@ -30,7 +31,7 @@ async function inspect(argv: string[]): Promise<string> {
     return true;
   });
   try {
-    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr });
+    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr, runtime: createRuntimeContext() });
   } finally {
     write.mockRestore();
   }
