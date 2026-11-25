@@ -18,7 +18,8 @@ import { GRAPH_FILE } from "./graph/serialize.js";
 import { cliProcessEnv } from "./cli-kit/model.js";
 import { jsIdent } from "./ident.js";
 import { writeGenerated } from "./write.js";
-import { compare, isRequestCause, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
+import { callTsBinding, compare, generatedTsBindings, isRequestCause, runHttp, runPython, runTs, tsBindingOf, tsBindingSource, type Mismatch, type Observation, type Step } from "./harness.js";
+import type { TsBinding } from "./emit/ts/calls.js";
 import { specWireFindings } from "./spec-wire.js";
 import { coverageOf, operationProbes, proposeScenarios, scenarioInputGaps, type ProposedScenario } from "./propose.js";
 import { seedId, startReferenceServer, type ServeHandle } from "./serve.js";
@@ -222,7 +223,15 @@ function runProcess(command: string, args: string[], env: NodeJS.ProcessEnv): Pr
 
 type SdkClient = Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>;
 
-async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[number]): Promise<unknown> {
+/** The values of a kit call as the harness binds them: path values by name, the body; check sends no query. */
+function boundValues(call: ReturnType<typeof kitCalls>[number]) {
+  return { args: Object.fromEntries(call.pathArgs.map((value, index) => [call.pathNames[index]!, value])), ...(call.body ? { body: call.body } : {}), query: {} };
+}
+
+async function sdkValue(client: SdkClient, call: ReturnType<typeof kitCalls>[number], bindings?: ReadonlyMap<string, TsBinding>): Promise<unknown> {
+  // A native kit is called through the binding its surface manifest records (path values, then one params object).
+  const binding = tsBindingOf(bindings, call.op);
+  if (binding) return callTsBinding(client as unknown as Record<string, unknown>, binding, boundValues(call));
   const ns = client[call.resource] ?? client[jsIdent(call.resource)];
   const fn = ns?.[call.verb];
   if (!fn) throw new Error(`SDK missing ${call.resource}.${call.verb}`);
@@ -598,8 +607,10 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-        const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => SdkClient;
-        const client = new Client({ baseUrl: server.url, token: server.token });
+        const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; apiKey?: string }) => SdkClient;
+        // token is an earlier kit's option, apiKey the native runtime's (runtime/ts ClientOptions).
+        const client = new Client({ baseUrl: server.url, token: server.token, apiKey: server.token });
+        const bindings = generatedTsBindings(join(dir, "sdk.ts"));
         // The kit CLI reads its own product-named variables, never the generator's, and the
         // README examples read the API's own names: a key or base URL the user exported for
         // the real API must not leak into a reference-server run.
@@ -626,7 +637,7 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
             let got: unknown;
             try {
               if (call.body) await server.reset?.();
-              got = await sdkValue(client, call);
+              got = await sdkValue(client, call, bindings);
             } catch (error) {
               const cause = `${call.resource} ${call.verb} threw ${error instanceof Error ? error.message : String(error)}`;
               cliFails.push(cause);
@@ -648,7 +659,8 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
                 const text = result?.isError ? undefined : result?.content[0]?.text;
                 if (text !== JSON.stringify(got ?? null)) mcpFails.push(`${call.toolName} tool JSON did not match the SDK`);
               } else {
-                const exec = await mcpMod.execute?.(`async () => ${call.tsExpr}`);
+                const binding = tsBindingOf(bindings, call.op);
+                const exec = await mcpMod.execute?.(`async () => ${binding ? tsBindingSource(binding, boundValues(call)) : call.tsExpr}`);
                 if (JSON.stringify(exec) !== JSON.stringify(got)) mcpFails.push(`${call.resource} ${call.verb} execute JSON did not match the SDK`);
               }
             } catch (error) {

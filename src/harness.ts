@@ -1,6 +1,6 @@
 import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
 import { randomBytes } from "node:crypto";
-import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,6 +31,8 @@ import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactV
 import type { ForeignWireExchange } from "./go/harness.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
+import { bindingsFor, parseSurfaceManifest, SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
+import type { TsBinding } from "./emit/ts/calls.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
 import { confidenceFor, judge, renderCause, worstFirst, type Confidence, type Difference } from "./audit-difference.js";
@@ -208,12 +210,16 @@ async function walkGeneratedListAll(
   op: Operation,
   step: Step,
   surfacePlan: SurfacePlan,
+  binding?: TsBinding,
 ): Promise<PageWalk | undefined> {
+  // A native kit's list method is its pager: the PagePromise it returns iterates every item.
+  const bound = binding ? boundTsMethod(client, binding) : undefined;
   const planned = surfaceOperation(surfacePlan, op);
-  const handle = client[planned.semantic.ts.resource];
+  const handle = bound?.owner ?? client[planned.semantic.ts.resource];
   if (!handle || typeof handle !== "object") return undefined;
   const record = handle as Record<string, unknown>;
-  const listAll = record.paginate
+  const listAll = bound?.fn
+    ?? record.paginate
     ?? record[nsPagerName("js", planned.semantic.ts.method, false)]
     ?? record.listAll;
   if (typeof listAll !== "function") return undefined;
@@ -243,7 +249,7 @@ async function walkGeneratedListAll(
   }) as typeof fetch;
   // paginate streams; listAll collects into an array. Either shape walks.
   try {
-    const produced = listAll.call(handle, step.query ?? {}) as AsyncIterable<unknown> | Promise<unknown[]>;
+    const produced = listAll.call(handle, ...(binding ? boundTsArgs(binding, step) : [step.query ?? {}])) as AsyncIterable<unknown> | Promise<unknown[]>;
     const iterable = typeof (produced as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
       ? (produced as AsyncIterable<unknown>)
       : ((await (produced as Promise<unknown[]>)) as unknown[]);
@@ -291,12 +297,99 @@ function generatedTsArgs(op: Operation, step: Step): unknown[] {
   ];
 }
 
+/**
+ * A native kit's TypeScript bindings, read from the surface-manifest.v2.json beside its sdk.ts: the method path on
+ * the client and the argument slots (path values, then one params object). Absent for a kit without the file.
+ */
+export function generatedTsBindings(sdkPath: string): ReadonlyMap<string, TsBinding> | undefined {
+  const file = join(dirname(sdkPath), SURFACE_MANIFEST_V2_FILE);
+  if (!existsSync(file)) return undefined;
+  const out = new Map<string, TsBinding>();
+  for (const [key, binding] of Object.entries(bindingsFor(parseSurfaceManifest(readFileSync(file, "utf8")), "ts"))) {
+    if (binding.kind === "ts") out.set(key, binding);
+  }
+  return out.size ? out : undefined;
+}
+
+/** The binding of `op`: keyed by method and path, or with "#<operationId>" when two operations share them. */
+export function tsBindingOf(bindings: ReadonlyMap<string, TsBinding> | undefined, op: Pick<Operation, "method" | "path" | "id">): TsBinding | undefined {
+  const key = `${op.method.toUpperCase()} ${op.path}`;
+  return bindings?.get(`${key}#${op.id}`) ?? bindings?.get(key);
+}
+
+function boundTsMethod(client: Record<string, unknown>, binding: TsBinding): { owner: Record<string, unknown>; fn: (...args: unknown[]) => unknown } | undefined {
+  let owner: unknown = client;
+  for (const part of binding.path.slice(0, -1)) {
+    owner = owner && typeof owner === "object" ? (owner as Record<string, unknown>)[part] : undefined;
+  }
+  if (!owner || typeof owner !== "object") return undefined;
+  const fn = (owner as Record<string, unknown>)[binding.path[binding.path.length - 1]!];
+  return typeof fn === "function" ? { owner: owner as Record<string, unknown>, fn: fn as (...args: unknown[]) => unknown } : undefined;
+}
+
+/** The step's values in the binding's slots; a params slot is one object of query, header, cookie and body fields. */
+type BoundValues = Pick<Step, "args" | "body" | "query" | "headers" | "cookies">;
+
+function boundTsArgs(binding: TsBinding, step: BoundValues): unknown[] {
+  return binding.args.map((slot) => {
+    switch (slot.slot) {
+      case "path":
+        return step.args[slot.name];
+      case "body":
+        return step.body;
+      case "query":
+        return step.query ?? {};
+      case "headers":
+        return step.headers ?? {};
+      case "cookies":
+        return step.cookies ?? {};
+      case "params": {
+        const rename = new Map(slot.fields.map((field) => [field.wire, field.name] as const));
+        const out: Record<string, unknown> = {};
+        const put = (wire: string, value: unknown): void => {
+          if (value !== undefined) out[rename.get(wire) ?? wire] = value;
+        };
+        for (const fields of [step.query, step.headers, step.cookies]) for (const [wire, value] of Object.entries(fields ?? {})) put(wire, value);
+        if (slot.body && step.body !== undefined) {
+          if (slot.body.mode === "value") put(slot.body.name, step.body);
+          else if (typeof step.body === "object" && step.body !== null && !Array.isArray(step.body)) for (const [wire, value] of Object.entries(step.body)) put(wire, value);
+          else throw new Error(`generated TypeScript takes the body of ${binding.path.join(".")} as fields; the step body is not an object`);
+        }
+        return out;
+      }
+    }
+  });
+}
+
+/** Call a native kit's method through its binding with these values; a list answers with its first page's body. */
+export async function callTsBinding(client: Record<string, unknown>, binding: TsBinding, values: BoundValues): Promise<unknown> {
+  const bound = boundTsMethod(client, binding);
+  if (!bound) throw new Error(`generated SDK missing ${binding.path.join(".")}`);
+  return pageBody(await bound.fn.call(bound.owner, ...boundTsArgs(binding, values)));
+}
+
+/** The same call as JavaScript source on a variable named `client`, for code that runs the SDK elsewhere (mcp.ts execute). */
+export function tsBindingSource(binding: TsBinding, values: BoundValues): string {
+  const args = boundTsArgs(binding, values).map((value) => (value === undefined ? "undefined" : JSON.stringify(value)));
+  const member = binding.path.map((part) => `[${JSON.stringify(part)}]`).join("");
+  return `client${member}(${args.join(", ")}).then((value) => (value && typeof value.getNextPage === "function" && Array.isArray(value.items) ? value.body : value))`;
+}
+
+/** A native list returns its first Page; the step compares that page's body. Any other result is the value. */
+function pageBody(returned: unknown): unknown {
+  if (returned === null || typeof returned !== "object") return returned;
+  const page = returned as { body?: unknown; items?: unknown; getNextPage?: unknown };
+  return typeof page.getNextPage === "function" && Array.isArray(page.items) && "body" in page ? page.body : returned;
+}
+
 async function invokeGeneratedTs(
   client: Record<string, unknown>,
   planned: SurfaceOperationPlan,
   op: Operation,
   step: Step,
+  binding?: TsBinding,
 ): Promise<unknown> {
+  if (binding) return callTsBinding(client, binding, step);
   const resource = client[planned.semantic.ts.resource];
   if (!resource || typeof resource !== "object") {
     throw new Error(`generated SDK missing ${planned.semantic.ts.resource}`);
@@ -368,6 +461,22 @@ function namedAuthConfig(api: ApiIR, options: RunOptions): Record<string, unknow
     return [[name, { kind: "bearer", token: value }]];
   });
   return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** The native TypeScript client's credential options: the token as apiKey, one per scheme id, basic as username and password. */
+function nativeTsCredentials(api: ApiIR, options: RunOptions): Record<string, unknown> {
+  const credentials: Record<string, string> = {};
+  const out: Record<string, unknown> = { ...(options.token ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
+  for (const [name, value] of Object.entries(options.credentials ?? {})) {
+    const scheme = api.authSchemes?.[name];
+    if (!scheme || scheme.kind === "none") continue;
+    if (scheme.kind === "basic") {
+      const cut = value.indexOf(":");
+      out.username = cut < 0 ? value : value.slice(0, cut);
+      out.password = cut < 0 ? "" : value.slice(cut + 1);
+    } else credentials[name] = value;
+  }
+  return Object.keys(credentials).length ? { ...out, credentials } : out;
 }
 
 function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
@@ -728,8 +837,18 @@ export async function runTs(
     loadable.cleanup();
   }
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
-  const client = new Client({ baseUrl: options.baseUrl, token: options.token, auth: namedAuthConfig(api, options), headers: options.headers });
+  // token, auth and headers are the published and earlier generated clients' options; apiKey, credentials and
+  // defaultHeaders are the native runtime's (runtime/ts ClientOptions). Each client reads its own.
+  const client = new Client({
+    baseUrl: options.baseUrl,
+    token: options.token,
+    auth: namedAuthConfig(api, options),
+    headers: options.headers,
+    ...nativeTsCredentials(api, options),
+  });
   const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;
+  // A Lockstep kit records how each method is called beside its sdk.ts; a published client has no such file.
+  const bindings = generatedTsBindings(sdkPath);
   const out: Observation[] = [];
   for (const step of steps) {
     const op = operationForRef(api, step.operationId);
@@ -739,8 +858,9 @@ export async function runTs(
       // validateValue runs inside the traced region: a throw there is about a call that
       // really went out, and outside it the wire trace would be lost with the error.
       const { value: returnedValue, traces } = await withFetchTrace(async () => {
-        const returned = options.target === "generated-semantic"
-          ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step)
+        const binding = tsBindingOf(bindings, op);
+        const returned = options.target === "generated-semantic" || binding
+          ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step, binding)
           : route
           ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers, cookies: step.cookies }, options.callStyle ?? "lockstep")
           : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[surfaceOperation(surfacePlan, op).raw.ts]!(
@@ -764,7 +884,7 @@ export async function runTs(
       let walkError: string | undefined;
       if (shouldWalk(api, op, step)) {
         try {
-          walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, op, step, surfacePlan);
+          walk = await walkGeneratedListAll(client as unknown as Record<string, unknown>, op, step, surfacePlan, tsBindingOf(bindings, op));
         } catch (error) {
           walk = undefined;
           walkError = error instanceof Error ? error.message : String(error);
@@ -884,9 +1004,15 @@ client_params = inspect.signature(Client).parameters
 client_kwargs = {}
 if "headers" in client_params:
     client_kwargs["headers"] = client_headers
+elif "default_headers" in client_params:
+    client_kwargs["default_headers"] = client_headers
 if "max_retries" in client_params:
     client_kwargs["max_retries"] = 0
-client = Client(${JSON.stringify(options.baseUrl)}, token, **client_kwargs)
+# A native Lockstep client takes keywords only (base_url=, api_key=); earlier and published clients take them in order.
+if "base_url" in client_params and client_params["base_url"].kind == inspect.Parameter.KEYWORD_ONLY:
+    client = Client(base_url=${JSON.stringify(options.baseUrl)}, api_key=token, **client_kwargs)
+else:
+    client = Client(${JSON.stringify(options.baseUrl)}, token, **client_kwargs)
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 paths = json.loads(${JSON.stringify(JSON.stringify(pathMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
@@ -950,7 +1076,25 @@ def generated_semantic(route, step):
     for key, value in (step.get("headers") or {}).items():
         if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
             kwargs["idempotency_key"] = value
-    return fn(*positional, **kwargs)
+    return first_page_value(fn(*positional, **kwargs))
+
+async def _awaited(value):
+    return await value
+
+def first_page_value(value):
+    # A native list returns a lazy paginator: the step compares its first page's body, what the API sent.
+    first = getattr(value, "first_page", None)
+    if callable(first):
+        page = first()
+        if inspect.isawaitable(page):
+            page = asyncio.run(_awaited(page))
+        return getattr(page, "body", page)
+    if hasattr(value, "__aiter__") and inspect.isawaitable(value) and not inspect.iscoroutine(value):
+        page = asyncio.run(_awaited(value))
+        return getattr(page, "body", page)
+    if hasattr(value, "iter_pages") and hasattr(value, "body"):
+        return value.body
+    return value
 
 def pick(route):
     op = route["operationId"]
@@ -1046,8 +1190,14 @@ def collect_pager(route, step):
     WIRE_MAX_REQUESTS = int(step.get("walkPages") or 3)
     rows = []
     try:
-        if not inspect.signature(pager).parameters:
+        pager_params = inspect.signature(pager).parameters
+        if not pager_params:
             produced = pager()
+        elif target == "generated-semantic" and "query" not in pager_params:
+            # A native pager takes each query field as its own keyword.
+            query = step.get("query") or {}
+            fields = ((step.get("semantic") or {}).get("py") or {}).get("inputs", {}).get("query", [])
+            produced = pager(**{field["name"]: query[field["wire"]] for field in fields if field["wire"] in query})
         elif target == "generated-semantic":
             produced = pager(query=step.get("query") or {})
         else:
