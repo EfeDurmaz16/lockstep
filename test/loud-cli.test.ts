@@ -539,7 +539,8 @@ const URL_CASES: Record<string, UrlCase> = {
   polish: { args: (url) => ["polish", url, "--out", "kit"], exit: 0, stdout: "polish accepted" },
   upgrade: { before: (url) => [["generate", url, "--out", "kit"]], args: (url) => ["upgrade", url, "--out", "kit"], exit: 0, stdout: "upgrade:" },
   check: { args: (url) => ["check", url, "--subject", "control"], exit: 0, stdout: "lockstep check: PASS" },
-  propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 4 scenarios" },
+  // Two of the four operations take an email id no answer of this spec is typed to return; propose names them as not proposed.
+  propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 2 scenarios\noperations 2/4" },
   serve: { args: (url) => ["serve", url, "--port", "0"], exit: -1, stdout: "Resend reference server", until: "Ctrl-C" },
   trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "no GET returned a 2xx response" },
   diff: { args: (url) => ["diff", url, url], exit: 0, stdout: "Predicted API change impact" },
