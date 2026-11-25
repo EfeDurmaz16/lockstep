@@ -1,5 +1,5 @@
 // Host detection with no Node built-in: every read goes through globalThis, so the same file runs in
-// Node, Deno, Bun, edge workers and browsers. Stage C.1 sends the result as platform headers.
+// Node, Deno, Bun, edge workers and browsers. platformHeaders turns the result into the D11 headers.
 
 /** One environment variable, or undefined where the host has no process environment. An empty value counts as unset. */
 export function envValue(name: string): string | undefined {
@@ -50,4 +50,22 @@ export function detectPlatform(scope: unknown = globalThis): PlatformInfo {
   if (agent === "Cloudflare-Workers") return { runtime: "edge", runtimeVersion: "unknown", os: "unknown", arch: "unknown" };
   if (agent && host.document !== undefined) return { runtime: "browser", runtimeVersion: "unknown", os: "unknown", arch: "unknown" };
   return { runtime: "unknown", runtimeVersion: "unknown", os: "unknown", arch: "unknown" };
+}
+
+/** The platform headers of design D11: <prefix>lang, package-version, os, arch, runtime, runtime-version. */
+export function platformHeaders(prefix: string, suffixes: { readonly lang: string; readonly packageVersion: string; readonly os: string; readonly arch: string; readonly runtime: string; readonly runtimeVersion: string }, packageVersion: string, info: PlatformInfo = detectPlatform()): Record<string, string> {
+  return {
+    [`${prefix}${suffixes.lang}`]: "js",
+    [`${prefix}${suffixes.packageVersion}`]: packageVersion,
+    [`${prefix}${suffixes.os}`]: info.os,
+    [`${prefix}${suffixes.arch}`]: info.arch,
+    [`${prefix}${suffixes.runtime}`]: info.runtime,
+    [`${prefix}${suffixes.runtimeVersion}`]: info.runtimeVersion,
+  };
+}
+
+/** True in a browser page (a window with a document), where an API key would be exposed to every visitor. */
+export function isBrowser(scope: unknown = globalThis): boolean {
+  const host = (scope ?? {}) as { window?: unknown; document?: unknown; process?: { versions?: { node?: string } } };
+  return host.window !== undefined && host.document !== undefined && !host.process?.versions?.node;
 }

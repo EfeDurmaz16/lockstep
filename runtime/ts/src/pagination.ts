@@ -1,11 +1,36 @@
-import { APIPromise, type APIResponseHandle } from "./api-promise.ts";
+import { APIPromise, type CallHandle } from "./api-promise.ts";
+import type { DescriptorPage, DescriptorSlot, OperationDescriptor, ValuePath } from "./descriptor.ts";
+import { RedirectRefusedError, ValidationError } from "./errors.ts";
 
-// List calls: the page promise a list method returns, and the helpers the generated page walkers use to
-// find the next cursor, follow a next link, detect a repeated page and read rows from an envelope.
-// The key tables are generator-wide (src/graph/semantics/pagination.ts, src/schema.ts) and the same for
-// every kit, so they are literal here. Stage R.2 replaces the walkers with one page type and six steppers.
+// Lists (design 5.4): one Page type and one stepper per page kind. A stepper answers one question: given the
+// request that produced this page and its response, what edit makes the next request, or is this the last
+// page. The edit is also the continuation token, so a list can resume from Page.nextPageToken().
 
-/** Cursor field names seen on the wire, most specific first, both casings (CURSOR_KEYS). */
+/** The parts of a list request a stepper may change. `url` replaces the path and query (link and next URL pages). */
+export interface PageRequest {
+  readonly params: Readonly<Record<string, unknown>>;
+  readonly body: unknown;
+  readonly url?: string;
+}
+
+export type PageEdit =
+  | { readonly kind: "set"; readonly slot: DescriptorSlot; readonly value: unknown }
+  | { readonly kind: "url"; readonly url: string };
+
+export type NextStep = { readonly done: true } | { readonly done: false; readonly edit: PageEdit } | { readonly done: false; readonly error: Error };
+
+/** A value at a path; an array met before the path ends is read at its last element. */
+export function pathValue(value: unknown, path: ValuePath): unknown {
+  let at = value;
+  for (const key of path) {
+    if (Array.isArray(at) && typeof key === "string") at = at[at.length - 1];
+    if (at === null || typeof at !== "object") return undefined;
+    at = (at as Record<string | number, unknown>)[key];
+  }
+  return at;
+}
+
+/** Cursor field names seen on the wire, most specific first (CURSOR_KEYS in src/graph/semantics/pagination.ts). */
 const CURSOR_KEYS: readonly string[] = ["next_cursor","nextCursor","next_page_token","nextPageToken","next_page","nextPage","end_cursor","endCursor","cursor"];
 /** Objects a response hangs its pagination block under, outermost first; "" is the body itself (CURSOR_ENVELOPES). */
 const CURSOR_ENVELOPES: readonly string[] = ["","meta","data"];
@@ -16,53 +41,12 @@ const LOOSE_ROW_KEYS: readonly string[] = ["data","items","results"];
 /** Envelope keys that are never the rows (ENVELOPE_SKIP). */
 const ENVELOPE_SKIP: readonly string[] = ["errors","error","warnings","messages","pagination","meta","metadata","links","cursors","cursor","next_cursor","success","has_more","result_info"];
 
-/** One page of a list call: the response body as the API sent it, and the rows read from it. */
-export interface ListPage<T, Item> {
-  /** The whole response body, so a cursor or a total the API sends is still in reach. */
-  readonly data: T;
-  /** The rows of this page. */
-  readonly items: Item[];
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-/**
- * A list call. Await it for the first page, iterate it with for await for every row
- * across pages, or walk it one page at a time with pages(). Nothing is sent until one of
- * those happens, and iterating never fetches a page twice.
- */
-export class PagePromise<T, Item> extends APIPromise<T> {
-  private readonly iteratePages: () => AsyncIterable<ListPage<T, Item>>;
-  constructor(handlePromise: Promise<APIResponseHandle<T>>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>) {
-    super(handlePromise);
-    this.iteratePages = pages;
-    // Defined here, and typed by the interface below, so the emitted declaration names the iterator once.
-    Object.defineProperty(this, Symbol.asyncIterator, { value: () => iterate()[Symbol.asyncIterator]() });
-  }
-
-  /** Every page, one request each, fetched as the loop asks for it. Break to stop paying for pages. */
-  pages(): AsyncIterable<ListPage<T, Item>> {
-    return this.iteratePages();
-  }
-}
-
-export interface PagePromise<T, Item> extends AsyncIterable<Item> {}
-
-export function pagedPromise<T, Item>(start: () => APIPromise<T>, iterate: () => AsyncIterable<Item>, pages: () => AsyncIterable<ListPage<T, Item>>): PagePromise<T, Item> {
-  let started: Promise<APIResponseHandle<T>> | undefined;
-  const run = (): Promise<APIResponseHandle<T>> => (started ??= start()._handle());
-  const lazy = {
-    then: (ok?: ((value: APIResponseHandle<T>) => unknown) | null, fail?: ((reason: unknown) => unknown) | null) => run().then(ok, fail),
-    catch: (fail?: ((reason: unknown) => unknown) | null) => run().catch(fail),
-    finally: (done?: (() => void) | null) => run().finally(done),
-    [Symbol.toStringTag]: "Promise",
-  };
-  return new PagePromise<T, Item>(lazy as unknown as Promise<APIResponseHandle<T>>, iterate, pages);
-}
-
-export function looseNext(page: unknown): string | number | undefined {
-  if (!page || typeof page !== "object") return undefined;
-  const rec = page as Record<string, unknown>;
-  const obj = (value: unknown): Record<string, unknown> =>
-    value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+/** The cursor of a response that names no cursor field (`next: []`), looked up by the generator-wide key tables. */
+export function looseCursor(body: unknown): string | number | undefined {
   const read = (from: Record<string, unknown>, keys: readonly string[]): string | number | undefined => {
     for (const key of keys) {
       const value = from[key];
@@ -71,96 +55,272 @@ export function looseNext(page: unknown): string | number | undefined {
     }
     return undefined;
   };
-  const top = read(rec, CURSOR_KEYS);
+  const top = read(record(body), CURSOR_KEYS);
   if (top !== undefined) return top;
-  // A nested next is a cursor. A top-level next is usually a link.
   for (const envelope of CURSOR_ENVELOPES) {
-    const nested = read(obj(obj(envelope ? rec[envelope] : rec).pagination), NESTED_CURSOR_KEYS);
+    const nested = read(record(record(envelope ? record(body)[envelope] : body).pagination), NESTED_CURSOR_KEYS);
     if (nested !== undefined) return nested;
   }
   return undefined;
 }
 
-export function continuationQuery(
-  next: unknown,
-  baseUrl: string,
-  path: string,
-  currentQuery: Record<string, unknown>,
-): Record<string, string | string[]> | undefined {
-  if (typeof next !== "string" || !next) return undefined;
-  const lower = next.toLowerCase();
-  const isReference = lower.startsWith("http://") || lower.startsWith("https://") ||
-    next.startsWith("/") || next.startsWith("?") || next.startsWith("./") || next.startsWith("../") ||
-    next.includes("?") || next.includes("/");
-  if (!isReference) return undefined;
-  const root = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-  const expected = new URL(root + (path.startsWith("/") ? path : "/" + path));
-  for (const [key, value] of Object.entries(currentQuery)) {
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value)) for (const item of value) expected.searchParams.append(key, String(item));
-    else expected.searchParams.set(key, String(value));
-  }
-  const linked = new URL(next, expected);
-  if (linked.origin !== expected.origin || linked.pathname !== expected.pathname) return undefined;
-  const out: Record<string, string | string[]> = {};
-  for (const [key, value] of linked.searchParams) {
-    const prior = out[key];
-    out[key] = prior === undefined ? value : Array.isArray(prior) ? [...prior, value] : [prior, value];
-  }
-  return out;
+/** The rows of a page whose items path is undeclared, by the generator-wide envelope tables. */
+export function looseRows(body: unknown): unknown[] | undefined {
+  if (Array.isArray(body)) return body;
+  const rec = record(body);
+  for (const key of LOOSE_ROW_KEYS) if (Array.isArray(rec[key])) return rec[key] as unknown[];
+  const arrays = Object.entries(rec).filter(([key, value]) => !ENVELOPE_SKIP.includes(key) && Array.isArray(value));
+  return arrays.length === 1 ? arrays[0]![1] as unknown[] : undefined;
 }
 
-export function paginationPageKey(value: unknown): string {
-  if (value === undefined) return "undefined";
-  if (Array.isArray(value)) return "[" + value.map(paginationPageKey).join(",") + "]";
-  if (value && typeof value === "object") {
-    return "{" + Object.entries(value as Record<string, unknown>)
-      .sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-      .map(([key, item]) => JSON.stringify(key) + ":" + paginationPageKey(item))
-      .join(",") + "}";
-  }
-  return JSON.stringify(value) ?? "undefined";
+/** The rows of a page; undefined when the items path does not hold an array (the list then ends). */
+export function itemsOf(body: unknown, items: ValuePath): unknown[] | undefined {
+  const value = items.length ? pathValue(body, items) : body;
+  return Array.isArray(value) ? value : undefined;
 }
 
-/**
- * The continuation of a page that says `has_more: true` and carries no cursor field
- * (Resend, Stripe, OpenAI lists): the last row's id, or a `last_id` beside the rows.
- * Only an after-style parameter takes an id, which the generator decides. Ending the
- * walk here would drop every remaining row without a word, so this throws instead.
- */
-export function hasMoreNext(page: unknown, rows: readonly unknown[], byLastId: boolean): string | number | undefined {
-  if (!page || typeof page !== "object" || Array.isArray(page)) return undefined;
-  const rec = page as Record<string, unknown>;
-  if (rec.has_more !== true && rec.hasMore !== true) return undefined;
-  if (byLastId) {
-    const last = rows[rows.length - 1];
-    const id = last && typeof last === "object" && !Array.isArray(last) ? (last as Record<string, unknown>).id : undefined;
-    if ((typeof id === "string" && id) || (typeof id === "number" && Number.isFinite(id))) return id;
-    for (const key of ["last_id", "lastId"]) {
-      const value = rec[key];
-      if (typeof value === "string" && value) return value;
+/** The value a request sent in a slot. */
+export function sentValue(request: PageRequest, slot: DescriptorSlot): unknown {
+  if (request.url !== undefined && slot.in === "query") return new URL(request.url).searchParams.get(slot.name) ?? undefined;
+  if (slot.in === "body") return record(request.body)[slot.name];
+  return request.params[slot.name];
+}
+
+export function applyEdit(request: PageRequest, edit: PageEdit): PageRequest {
+  if (edit.kind === "url") return { ...request, url: edit.url };
+  const { slot, value } = edit;
+  if (slot.in === "body") return { ...request, body: { ...record(request.body), [slot.name]: value } };
+  if (request.url !== undefined && slot.in === "query") {
+    const url = new URL(request.url);
+    url.searchParams.set(slot.name, String(value));
+    return { ...request, url: url.toString() };
+  }
+  return { ...request, params: { ...request.params, [slot.name]: value } };
+}
+
+/** The rel="next" target of an RFC 8288 Link header. */
+export function linkNext(header: string | null): string | undefined {
+  if (!header) return undefined;
+  for (const match of header.matchAll(/<([^>]*)>((?:\s*;\s*[^;,]*)*)/g)) {
+    const rel = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,]+))/i.exec(match[2] ?? "");
+    const names = (rel?.[1] ?? rel?.[2] ?? "").toLowerCase().split(/\s+/);
+    if (names.includes("next")) return match[1];
+  }
+  return undefined;
+}
+
+/** A done flag at the cursor's done path: has_more and its kin end the list when not true; anything else when true. */
+function cursorDone(body: unknown, path: ValuePath): boolean {
+  const value = pathValue(body, path);
+  const key = String(path[path.length - 1] ?? "").toLowerCase().replace(/[-_]/g, "");
+  if (/^(has(more|next|nextpage)|more|hasmoreitems)$/.test(key)) return value !== true;
+  return value === true;
+}
+
+export interface StepInput {
+  readonly step: DescriptorPage;
+  readonly request: PageRequest;
+  /** The URL the page was fetched from. */
+  readonly url: URL;
+  readonly body: unknown;
+  readonly headers: Headers;
+  readonly items: readonly unknown[] | undefined;
+  readonly warn: (message: string) => void;
+}
+
+/** The six steppers. */
+export function nextStep(input: StepInput): NextStep {
+  const { step, request, url, body, items } = input;
+  const done: NextStep = { done: true };
+  if (items === undefined) return done;
+  const set = (slot: DescriptorSlot, value: unknown): NextStep => ({ done: false, edit: { kind: "set", slot, value } });
+  switch (step.kind) {
+    case "cursor": {
+      if (step.done && cursorDone(body, step.done)) return done;
+      const cursor = step.next.length ? pathValue(body, step.next) : looseCursor(body);
+      if (cursor === undefined || cursor === null || cursor === "") return done;
+      return set(step.param, cursor);
+    }
+    case "afterId": {
+      if (pathValue(body, step.hasMore) !== true || !items.length) return done;
+      const id = pathValue(body, step.id);
+      if (id === undefined || id === null || id === "") return done;
+      return set(step.param, id);
+    }
+    case "page": {
+      const sent = Number(sentValue(request, step.param) ?? step.start);
+      const n = Number.isFinite(sent) ? sent : step.start;
+      const total = step.totalPages ? Number(pathValue(body, step.totalPages)) : Number.NaN;
+      const current = step.current ? Number(pathValue(body, step.current)) : Number.NaN;
+      if (!items.length) return done;
+      if (Number.isFinite(total) && (n >= total || (Number.isFinite(current) && current >= total))) return done;
+      return set(step.param, n + 1);
+    }
+    case "offset": {
+      const sent = Number(sentValue(request, step.param) ?? 0);
+      const offset = Number.isFinite(sent) ? sent : 0;
+      if (!items.length) return done;
+      const total = step.total ? Number(pathValue(body, step.total)) : Number.NaN;
+      if (Number.isFinite(total) && offset + items.length >= total) return done;
+      return set(step.param, offset + items.length);
+    }
+    case "linkHeader": {
+      const target = linkNext(input.headers.get("link"));
+      if (!target) return done;
+      const next = new URL(target, url);
+      if (next.origin !== url.origin) {
+        input.warn(`the next page link points at another origin (${next.origin}); the list stops here`);
+        return done;
+      }
+      return { done: false, edit: { kind: "url", url: next.toString() } };
+    }
+    case "nextUrl": {
+      const target = pathValue(body, step.next);
+      if (typeof target !== "string" || !target) return done;
+      const next = new URL(target, url);
+      if (next.origin !== url.origin) return { done: false, error: new RedirectRefusedError({ message: `the next page URL points at another origin (${next.origin}); it is not followed` }) };
+      return { done: false, edit: { kind: "url", url: next.toString() } };
     }
   }
-  throw new Error(byLastId
-    ? "pagination: the page says has_more but carries no cursor and its last row has no id to continue after"
-    : "pagination: the page says has_more but carries no cursor to continue with");
 }
 
-/** The rows of a page whose items path is undeclared ("$"). Shares LOOSE_ROW_KEYS with the harness itemsFromPage fallback. */
-export function looseRows(page: unknown, strict = false): unknown[] {
-  if (Array.isArray(page)) return page;
-  if (!page || typeof page !== "object") return [];
-  const rec = page as Record<string, unknown>;
-  for (const key of LOOSE_ROW_KEYS) {
-    const rows = rec[key];
-    if (Array.isArray(rows)) return rows;
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value !== null && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const entries = Object.keys(record).sort().filter((key) => record[key] !== undefined).map((key) => JSON.stringify(key) + ":" + canonical(record[key]));
+    return "{" + entries.join(",") + "}";
   }
-  // One array-valued field outside the error/meta envelope keys is unambiguously the rows.
-  const skip = ENVELOPE_SKIP;
-  const arrays = Object.entries(rec).filter(([key, value]) => !skip.includes(key) && Array.isArray(value));
-  const only = arrays.length === 1 ? arrays[0] : undefined;
-  if (only) return only[1] as unknown[];
-  // A paginated page whose rows cannot be located must not read as an empty API.
-  if (strict) throw new Error("cannot locate rows in page; keys were [" + Object.keys(rec).join(", ") + "]");
-  return [];
+  return JSON.stringify(value) ?? "null";
+}
+
+export function requestKey(request: PageRequest): string {
+  return canonical({ params: request.params, body: request.body, url: request.url });
+}
+
+function base64Url(text: string): string {
+  let binary = "";
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromBase64Url(token: string): string {
+  const binary = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
+  return new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)));
+}
+
+/** An opaque continuation token for an edit. */
+export function encodePageToken(edit: PageEdit): string {
+  return base64Url(JSON.stringify(edit));
+}
+
+export function decodePageToken(token: string): PageEdit {
+  try {
+    const edit = JSON.parse(fromBase64Url(token)) as PageEdit;
+    if (edit && (edit.kind === "set" || edit.kind === "url")) return edit;
+  } catch {
+    /* refused below */
+  }
+  throw new ValidationError({ message: "pageToken is not a token this client issued" });
+}
+
+/** What a Page needs from the client: send one page request. */
+export interface PageFetch {
+  readonly op: OperationDescriptor;
+  fetch(request: PageRequest): Promise<{ handle: CallHandle<unknown>; url: URL }>;
+  warn(message: string): void;
+}
+
+export interface Page<Item, Body> extends AsyncIterable<Item> {}
+
+export class Page<Item, Body = unknown> {
+  readonly items: Item[];
+  readonly body: Body;
+  readonly response: Response;
+  readonly requestId: string | null;
+  private readonly next: NextStep;
+  private readonly context: PageFetch;
+  private readonly request: PageRequest;
+
+  constructor(context: PageFetch, request: PageRequest, url: URL, body: Body, response: Response, requestId: string | null) {
+    this.context = context;
+    this.request = request;
+    this.body = body;
+    this.response = response;
+    this.requestId = requestId;
+    const page = context.op.page!;
+    const items = itemsOf(body, page.items);
+    this.items = (items ?? []) as Item[];
+    let next = nextStep({ step: page.step, request, url, body, headers: response.headers, items, warn: (message) => context.warn(message) });
+    // A next request equal to the one just sent ends the list (repeat guard).
+    if (!next.done && "edit" in next && requestKey(applyEdit(request, next.edit)) === requestKey(request)) next = { done: true };
+    this.next = next;
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });
+  }
+
+  hasNextPage(): boolean {
+    return !this.next.done;
+  }
+
+  /** Opaque; pass it as RequestOptions.pageToken on the same list call to resume. null when this is the last page. */
+  nextPageToken(): string | null {
+    return !this.next.done && "edit" in this.next ? encodePageToken(this.next.edit) : null;
+  }
+
+  async getNextPage(): Promise<Page<Item, Body>> {
+    const next = this.next;
+    if (next.done) throw new ValidationError({ message: "this is the last page" });
+    if ("error" in next) throw next.error;
+    return fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
+  }
+
+  async *iterPages(): AsyncGenerator<Page<Item, Body>> {
+    let page: Page<Item, Body> = this;
+    for (;;) {
+      yield page;
+      if (!page.hasNextPage()) return;
+      page = await page.getNextPage();
+    }
+  }
+
+  private async *iterItems(): AsyncGenerator<Item> {
+    for await (const page of this.iterPages()) yield* page.items;
+  }
+}
+
+export async function fetchPage<Item, Body>(context: PageFetch, request: PageRequest): Promise<Page<Item, Body>> {
+  const { handle, url } = await context.fetch(request);
+  const body = await handle.parse();
+  return new Page<Item, Body>(context, request, url, body as Body, handle.response(), handle.requestId);
+}
+
+export interface PagePromise<Item, Body> extends AsyncIterable<Item> {}
+
+/** A list call: await it for the first page, iterate it for every item across pages. Nothing is sent before either. */
+export class PagePromise<Item, Body = unknown> extends APIPromise<Page<Item, Body>> {
+  constructor(start: () => Promise<CallHandle<Page<Item, Body>>>) {
+    super(start, true);
+    Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });
+  }
+
+  async *iterPages(): AsyncGenerator<Page<Item, Body>> {
+    const first = await this;
+    yield* first.iterPages();
+  }
+
+  private async *iterItems(): AsyncGenerator<Item> {
+    for await (const page of this.iterPages()) yield* page.items;
+  }
+
+  /** Bounded collect: a limit is required, so a list never loads an unbounded number of items by accident. */
+  async toArray(options: { readonly limit: number }): Promise<Item[]> {
+    if (!Number.isInteger(options.limit) || options.limit < 0) throw new ValidationError({ message: "toArray needs a non-negative integer limit" });
+    const out: Item[] = [];
+    if (options.limit === 0) return out;
+    for await (const item of this) {
+      out.push(item);
+      if (out.length >= options.limit) break;
+    }
+    return out;
+  }
 }

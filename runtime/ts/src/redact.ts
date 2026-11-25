@@ -1,73 +1,82 @@
-import { CONSTANTS } from "./constants.ts";
-import { isUploadValue } from "./multipart.ts";
+import type { KitConstants, RuntimeContract } from "./descriptor.ts";
 
-// Header, query and body redaction for request and response records and error bodies. Moved out of the
-// errors module of the template. The sensitive names come from the kit's auth schemes: every scheme that
-// puts a credential in a header or a cookie adds its name to the header set, a query scheme to the query set.
+// Redaction of headers, query names, body keys and sent credential values (design 5.6, contract.redact).
+// Log lines, error messages, error bodies and request records go through it. Names are matched lower case:
+// the contract's header list plus every header or cookie a kit auth scheme places a credential in; query
+// names and body keys by the contract's patterns.
 
-function credentialNameSets(): { headers: string[]; query: string[] } {
-  const headers = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
-  const query = new Set<string>();
-  for (const scheme of CONSTANTS.authSchemes) {
-    const placement = scheme.placement;
-    if (typeof placement !== "object") continue;
-    if ("query" in placement) query.add(placement.query.toLowerCase());
-    else if ("header" in placement) headers.add(placement.header.toLowerCase());
-    else headers.add(placement.cookie.toLowerCase());
-  }
-  return { headers: [...headers].sort(), query: [...query].sort() };
+export const REDACTED = "[REDACTED]";
+
+export interface RedactRules {
+  readonly headers: ReadonlySet<string>;
+  readonly query: RegExp;
+  readonly body: RegExp;
 }
 
-const CREDENTIAL_NAMES = credentialNameSets();
-export const SENSITIVE_HEADER_NAMES: Set<string> = new Set<string>(CREDENTIAL_NAMES.headers);
-export const SENSITIVE_QUERY_NAMES: Set<string> = new Set<string>(CREDENTIAL_NAMES.query);
-export const ALWAYS_SENSITIVE_HEADER_NAMES: Set<string> = new Set(["authorization", "proxy-authorization", "cookie", "set-cookie"]);
-
-export function credentialLike(name: string): boolean {
-  const compact = name.toLowerCase().replace(/[-_]/g, "");
-  return compact === "password" || compact === "privatekey" || compact.endsWith("secret") || compact.endsWith("key") || compact.includes("token") || compact.includes("credential") || compact.endsWith("signature");
+/** The rules of a contract plus the header names a kit's own credentials use. */
+export function rulesFromContract(contract: RuntimeContract, credentialHeaders: readonly string[] = []): RedactRules {
+  return {
+    headers: new Set([...contract.redact.headers, ...credentialHeaders].map((name) => name.toLowerCase())),
+    query: new RegExp(contract.redact.queryNamePattern),
+    body: new RegExp(contract.redact.bodyKeyPattern),
+  };
 }
 
-export function bodyCredentialLike(name: string): boolean {
-  const compact = name.toLowerCase().replace(/[-_]/g, "");
-  return credentialLike(name) || compact === "password" || compact.endsWith("secret") || compact === "privatekey";
-}
+const RULES = new WeakMap<KitConstants, RedactRules>();
 
-export function redactHeaders(headers: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).map(([key, value]) => [
-    key,
-    ALWAYS_SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || SENSITIVE_HEADER_NAMES.has(key.toLowerCase()) || credentialLike(key) ? "[REDACTED]" : value,
-  ]));
-}
-
-export function redactUrl(url: URL, pathTemplate?: string): string {
-  const copy = new URL(url.toString());
-  if (pathTemplate) {
-    const actual = copy.pathname.split("/");
-    const template = pathTemplate.split("/");
-    const start = actual.length - template.length;
-    for (let index = 0; index < template.length; index += 1) {
-      const match = /^\{([^}]+)\}$/.exec(template[index] ?? "");
-      const actualIndex = start + index;
-      if (!match || actualIndex < 0 || !credentialLike(match[1]!)) continue;
-      actual[actualIndex] = "[REDACTED]";
+/** The rules of one kit, built once per constants value. */
+export function rulesOf(constants: KitConstants): RedactRules {
+  let rules = RULES.get(constants);
+  if (!rules) {
+    const credentialHeaders: string[] = [];
+    for (const scheme of constants.authSchemes) {
+      const placement = scheme.placement;
+      if (typeof placement === "object" && "header" in placement) credentialHeaders.push(placement.header);
     }
-    copy.pathname = actual.join("/");
+    if (constants.authFallback && typeof constants.authFallback.placement === "object") credentialHeaders.push(constants.authFallback.placement.header);
+    rules = rulesFromContract(constants.contract, credentialHeaders);
+    RULES.set(constants, rules);
   }
-  for (const key of [...copy.searchParams.keys()]) {
-    if (SENSITIVE_QUERY_NAMES.has(key.toLowerCase()) || credentialLike(key)) copy.searchParams.set(key, "[REDACTED]");
+  return rules;
+}
+
+function rules(from: KitConstants | RedactRules): RedactRules {
+  return "contract" in from ? rulesOf(from) : from;
+}
+
+/** Every occurrence of a secret in the text replaced. Secrets shorter than 4 characters are left (they would eat words). */
+export function redactText(text: string, secrets: readonly string[]): string {
+  let out = text;
+  for (const secret of secrets) if (secret.length >= 4) out = out.split(secret).join(REDACTED);
+  return out;
+}
+
+export function redactHeaders(headers: Headers | Readonly<Record<string, string>>, from: KitConstants | RedactRules): Record<string, string> {
+  const set = rules(from).headers;
+  const entries: Array<[string, string]> = headers instanceof Headers ? [...headers.entries()] : Object.entries(headers);
+  return Object.fromEntries(entries.map(([name, value]) => [name, set.has(name.toLowerCase()) ? REDACTED : value]));
+}
+
+export function redactUrl(url: string | URL, from: KitConstants | RedactRules): string {
+  const copy = new URL(String(url));
+  const pattern = rules(from).query;
+  for (const name of [...new Set(copy.searchParams.keys())]) {
+    if (pattern.test(name.toLowerCase())) copy.searchParams.set(name, REDACTED);
   }
   return copy.toString();
 }
 
-export function redactBody(value: unknown, seen: WeakSet<object> = new WeakSet<object>()): unknown {
+/** A copy of a JSON value with sensitive keys and every sent secret replaced. */
+export function redactBody(value: unknown, from: KitConstants | RedactRules, secrets: readonly string[] = [], seen: WeakSet<object> = new WeakSet()): unknown {
+  if (typeof value === "string") return redactText(value, secrets);
   if (value === null || typeof value !== "object") return value;
-  if (value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return "[BINARY]";
+  if (value instanceof Uint8Array || value instanceof ArrayBuffer || (typeof Blob !== "undefined" && value instanceof Blob)) return "[BINARY]";
   if (seen.has(value)) return "[CIRCULAR]";
   seen.add(value);
-  if (Array.isArray(value)) return value.map((item) => redactBody(item, seen));
+  const pattern = rules(from).body;
+  if (Array.isArray(value)) return value.map((item) => redactBody(item, from, secrets, seen));
   return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [
     key,
-    bodyCredentialLike(key) ? "[REDACTED]" : key === "data" && isUploadValue(value) ? "[BINARY]" : redactBody(item, seen),
+    pattern.test(key.toLowerCase()) ? REDACTED : redactBody(item, from, secrets, seen),
   ]));
 }

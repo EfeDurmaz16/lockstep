@@ -1,8 +1,10 @@
-import type { AuthProvider } from "./auth.ts";
-import type { RetryPolicy } from "./retry.ts";
+import type { Hooks } from "./hooks.ts";
+import type { LogLevel, Logger } from "./log.ts";
+import type { TracerLike } from "./otel.ts";
 
-// The types every runtime module shares: the kit constants shape, client and request options,
-// and the request a generated method describes. Stage R.2 adds OperationDescriptor and CallInput.
+// The types every runtime module shares: the kit constants shape (design 4.1), the operation descriptor
+// (the TypeScript rendering of OperationDescriptorData, design 4.4), and the client, call and request
+// options (design 4.12). No runtime code lives here.
 
 /** Language-neutral error kinds (design 4.1). A vector expects a kind; each runtime maps it to a class. */
 export type ErrorKind =
@@ -79,10 +81,7 @@ export interface KitConstants {
   readonly requestIdHeaders: readonly string[];
   readonly apiVersion?: { readonly header: string; readonly value: string };
   readonly authSchemes: readonly { readonly id: string; readonly placement: AuthPlacement; readonly env: string }[];
-  /**
-   * The API's default security alternatives (OR of AND, scheme ids), used when an operation names none.
-   * [] means no credential is needed. Not in design 4.1: today's transport needs it (DEFAULT_AUTH_REQUIREMENTS).
-   */
+  /** The API's default security alternatives (OR of AND, scheme ids) for an operation whose descriptor names none. */
   readonly defaultAuth: readonly (readonly string[])[];
   readonly authFallback?: { readonly placement: "bearer" | { readonly header: string }; readonly env: string };
   readonly authRequired: boolean;
@@ -92,76 +91,110 @@ export interface KitConstants {
   readonly contract: RuntimeContract;
 }
 
-export type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+// ---- The operation descriptor: one static value per generated method (design 4.4). ----
 
-export interface TransportContext {
-  /** Zero-based attempt number. A transport may use this for tracing, never for replay policy. */
-  attempt: number;
+export type HttpMethod = "get" | "post" | "put" | "patch" | "delete" | "query";
+/** A path into a JSON value. An array met before the path ends is read at its last element (afterId ids). */
+export type ValuePath = readonly (string | number)[];
+export type StatusKey = number | "1XX" | "2XX" | "3XX" | "4XX" | "5XX" | "default";
+export type ParamStyleName = "simple" | "form" | "spaceDelimited" | "pipeDelimited" | "deepObject" | "label" | "matrix" | "tsv";
+
+export interface DescriptorField {
+  readonly wire: string;
+  readonly in: "path" | "query" | "header" | "cookie";
+  /** Absent: form, explode true for query and cookie; simple, explode false for path and header. */
+  readonly style?: ParamStyleName;
+  readonly explode?: boolean;
+}
+export interface DescriptorSlot { readonly in: "query" | "body" | "header"; readonly name: string }
+export type DescriptorPage =
+  | { readonly kind: "cursor"; readonly param: DescriptorSlot; readonly next: ValuePath; readonly done?: ValuePath }
+  | { readonly kind: "afterId"; readonly param: DescriptorSlot; readonly id: ValuePath; readonly hasMore: ValuePath }
+  | { readonly kind: "page"; readonly param: DescriptorSlot; readonly start: 0 | 1; readonly current?: ValuePath; readonly totalPages?: ValuePath }
+  | { readonly kind: "offset"; readonly param: DescriptorSlot; readonly total?: ValuePath }
+  | { readonly kind: "linkHeader" }
+  | { readonly kind: "nextUrl"; readonly next: ValuePath };
+export type BodyEncoding = "json" | "form" | "multipart" | "bytes" | "text";
+export type ResponseSpec =
+  | { readonly kind: "json" | "empty" | "bytes" | "text" | "sse" }
+  | { readonly kind: "jsonOrSse"; readonly flag: { readonly in: "body" | "query"; readonly name: string } };
+
+/** The TypeScript rendering of OperationDescriptorData. Generated code writes `{ ... } as const satisfies OperationDescriptor`. */
+export interface OperationDescriptor {
+  readonly id: string;
+  readonly key: string;
+  readonly method: HttpMethod;
+  readonly path: string;
+  readonly fields: readonly DescriptorField[];
+  readonly body?: { readonly encoding: BodyEncoding; readonly contentType: string; readonly files?: readonly string[] };
+  readonly response: ResponseSpec;
+  readonly accept?: string;
+  readonly page?: { readonly step: DescriptorPage; readonly items: ValuePath; readonly limit?: DescriptorSlot };
+  readonly retry: "safe" | "idempotent" | "with-key" | "never";
+  readonly idempotency?: { readonly header: string; readonly mint: boolean };
+  readonly auth?: readonly (readonly string[])[] | "none";
+  readonly dispatch?: { readonly query?: Readonly<Record<string, string>>; readonly headers?: Readonly<Record<string, string>> };
+  readonly errorStatuses?: readonly StatusKey[];
+  readonly deprecated?: string | true;
+  readonly renamedFrom?: readonly string[];
 }
 
-export interface Transport {
-  send(request: Request, context: TransportContext): Promise<Response>;
+/**
+ * What one generated method hands the runtime. `path` holds the path values in the order of the descriptor's
+ * path fields. `params` holds query, header and cookie values keyed by wire name; a key no field names goes into
+ * the JSON body (one params object, design A1), or into the query when the operation has no body.
+ */
+export interface CallInput {
+  readonly path?: readonly unknown[];
+  readonly params?: Readonly<Record<string, unknown>>;
+  readonly body?: unknown;
 }
 
-export type AuthSchemeSpec = { kind: "none" | "bearer" | "basic" | "apiKey"; in?: "header" | "query" | "cookie"; name?: string; scheme?: string };
-export type AuthRequirementSpec = { schemes: Array<{ name: string; scopes: string[] }> };
+export type Fetch = (input: Request) => Promise<Response>;
+/** A credential option: a value, or a function asked on every attempt (a rotating token). */
+export type CredentialValue = string | (() => string | Promise<string>);
 
 export interface ClientOptions {
-  /** Explicit override. Defaults to the kit's base URL environment variable, then the first server URL the API declares. */
-  baseUrl?: string;
-  /** The API credential. Defaults to the kit's credential environment variable. Sent the way the API's default auth scheme asks. */
-  apiKey?: string;
-  /** Same credential as apiKey, kept for callers that already pass token. */
-  token?: string;
-  /** One provider for a single-scheme API, or providers keyed by OpenAPI security scheme name. */
-  auth?: AuthProvider | Record<string, AuthProvider>;
-  maxRetries?: number;
-  timeout?: number;
-  validate?: boolean;
-  /** Headers sent on every request. A per-request header of the same name wins. */
-  headers?: Record<string, string>;
-  /** Query parameters sent on every request. A per-request value of the same name wins. */
-  defaultQuery?: Record<string, string | number | boolean | undefined>;
-  fetch?: Fetch;
-  transport?: Transport;
-  retryPolicy?: RetryPolicy;
+  /** Defaults to the kit's base URL environment variable, then the API's first server. */
+  baseUrl?: string | undefined;
+  /** The primary credential. Defaults to the kit's credential environment variable. */
+  apiKey?: CredentialValue | undefined;
+  username?: string | undefined;
+  password?: string | undefined;
+  clientId?: string | undefined;
+  clientSecret?: string | undefined;
+  maxRetries?: number | undefined;
+  /** Milliseconds for one attempt, the body read included. */
+  timeout?: number | undefined;
+  /** Sent on every request. null removes a header the runtime would send. */
+  defaultHeaders?: Readonly<Record<string, string | null>> | undefined;
+  defaultQuery?: Readonly<Record<string, string>> | undefined;
+  /** Overrides the API version the kit pins (KitConstants.apiVersion). */
+  apiVersion?: string | undefined;
+  fetch?: Fetch | undefined;
+  /** Extra RequestInit fields for every request (an agent, a cache mode). */
+  fetchOptions?: RequestInit | undefined;
+  logLevel?: LogLevel | undefined;
+  logger?: Logger | undefined;
+  hooks?: Hooks | undefined;
+  tracer?: TracerLike | undefined;
+  /** The key source in when-declared mode. Default: contract keyPrefix plus a random UUID. */
+  idempotencyKey?: (() => string) | undefined;
+  dangerouslyAllowBrowser?: boolean | undefined;
+  /** Retry sleeps go through this; tests pass one that does not wait. */
+  sleep?: ((ms: number, signal?: AbortSignal) => Promise<void>) | undefined;
+  /** A credential per scheme id the kit names (headerKey, tenantKey, ...). A generated client spells them as options. */
+  credentials?: Readonly<Record<string, CredentialValue>> | undefined;
 }
 
 export interface RequestOptions {
-  maxRetries?: number;
-  /** Milliseconds for one attempt, body read included. */
-  timeout?: number;
-  signal?: AbortSignal;
-  /** Sent as the idempotency key on an unsafe call, and reused on every retry of it. */
-  idempotencyKey?: string;
-  lastEventId?: string;
-  maxElapsedTime?: number;
-  /** Extra headers for this request. undefined removes a default header. */
-  headers?: Record<string, string | undefined>;
-  /** Extra query parameters for this request. */
-  query?: Record<string, string | number | boolean | undefined>;
-}
-
-/** One request, as a generated resource method describes it. */
-export interface RequestSpec {
-  method: string;
-  path: string;
-  body?: unknown;
-  query?: object | undefined;
-  headers?: Record<string, string | number | boolean | undefined>;
-  cookies?: Record<string, string | number | boolean | undefined>;
-  /** The API says a repeat is safe, so a failure may be retried without an idempotency key. */
-  idempotent?: boolean;
-  bodyEncoding?: "form" | "multipart";
-  accept?: string;
-  /** Field of a 200 envelope that reports failure when false. */
-  logicalError?: string;
-  graphql?: { query: string; field: string };
-  /** Security alternatives the operation accepts. Absent means the API's default; empty means no credential is needed. */
-  auth?: AuthRequirementSpec[];
-  /** Operation id whose response schema the decoded value is checked against when validate is on. */
-  check?: string;
-  /** Hand the Response to the caller untouched: binary bodies and event streams. */
-  raw?: boolean;
-  opts?: RequestOptions | undefined;
+  idempotencyKey?: string | undefined;
+  maxRetries?: number | undefined;
+  timeout?: number | undefined;
+  /** Extra headers for this request. null removes a header the client would send. */
+  headers?: Readonly<Record<string, string | null>> | undefined;
+  query?: Readonly<Record<string, unknown>> | undefined;
+  signal?: AbortSignal | undefined;
+  /** Resume a list from Page.nextPageToken(). */
+  pageToken?: string | undefined;
 }

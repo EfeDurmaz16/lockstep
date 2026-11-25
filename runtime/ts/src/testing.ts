@@ -11,6 +11,12 @@ export interface ScriptedResponse {
   readonly body?: string | Uint8Array;
   /** Wait this long before answering. */
   readonly delayMs?: number;
+  /** Written one piece at a time after the headers (an event stream), each after its own delay. */
+  readonly chunks?: readonly { readonly text: string; readonly delayMs?: number }[];
+  /** Destroy the socket instead of answering (a connection reset). */
+  readonly reset?: boolean;
+  /** Destroy the socket after the last chunk instead of ending the body (a dropped stream). */
+  readonly resetAfterChunks?: boolean;
 }
 
 export interface RecordedRequest {
@@ -60,9 +66,29 @@ export async function startScriptedServer(script: Script): Promise<ScriptedServe
       const index = requests.length;
       requests.push(recorded);
       const scripted = answer(recorded, index);
-      const reply = () => {
+      const reply = (): void => {
+        if (scripted.reset) {
+          incoming.socket.destroy();
+          return;
+        }
         outgoing.writeHead(scripted.status ?? 200, scripted.headers ?? {});
-        outgoing.end(scripted.body ?? "");
+        if (!scripted.chunks) {
+          outgoing.end(scripted.body ?? "");
+          return;
+        }
+        const pieces = [...scripted.chunks];
+        const next = (): void => {
+          const piece = pieces.shift();
+          if (!piece) {
+            if (scripted.resetAfterChunks) incoming.socket.destroy();
+            else outgoing.end();
+            return;
+          }
+          setTimeout(() => {
+            if (!outgoing.destroyed) outgoing.write(piece.text, next);
+          }, piece.delayMs ?? 0);
+        };
+        next();
       };
       if (scripted.delayMs) setTimeout(reply, scripted.delayMs);
       else reply();

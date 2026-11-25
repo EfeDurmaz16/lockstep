@@ -1,137 +1,153 @@
-import { CONSTANTS } from "./constants.ts";
-import type { ClientOptions, RequestOptions } from "./descriptor.ts";
-import { appendMultipartBody, formBodyPairs } from "./multipart.ts";
-import { envValue } from "./platform.ts";
+import type { DescriptorField, OperationDescriptor, ParamStyleName } from "./descriptor.ts";
+import { ValidationError } from "./errors.ts";
+import { encodeMultipart, formBodyPairs, isUploadable, type EncodedBody } from "./multipart.ts";
 
-// Everything about one request that does not change between attempts: the URL with its query, the
-// headers before auth, the body encoding, and the path guards that keep a parameter inside its segment.
+// Everything about one request that does not change between attempts (design 5.1): the path with each value
+// encoded as one segment and dot segments refused, the query by style and explode, header and cookie fields,
+// and the body in the operation's encoding.
 
-/** The version of this package. */
-export const VERSION = CONSTANTS.version;
-export const USER_AGENT = CONSTANTS.userAgent;
-
-/** The base URL a client uses when none is passed: the kit's base URL variable, then the API's first server. */
-export function defaultBaseUrl(): string {
-  return envValue(CONSTANTS.baseUrlEnv) ?? CONSTANTS.baseUrl;
+/** A path value must stay one segment: "", "." and ".." (plain or percent-encoded) are refused before anything is sent. */
+export function pathSegment(value: unknown, name: string): string {
+  if (value === undefined || value === null) throw new ValidationError({ message: `path parameter ${name} is required` });
+  const text = Array.isArray(value) ? value.map(String).join(",") : String(value);
+  const plain = text.replace(/%2e/gi, ".");
+  if (plain === "" || plain === "." || plain === "..") throw new ValidationError({ message: `path parameter ${name} cannot be "${text}": it would change the route` });
+  return encodeURIComponent(text);
 }
 
-export type HeaderBag = Record<string, string | number | boolean | undefined>;
-export type BodyEncoding = "" | "form" | "multipart";
+/** The path template with each {name} replaced by its encoded value, values given by wire name. */
+export function fillPath(template: string, values: Readonly<Record<string, unknown>>): string {
+  return template.replace(/\{([^}]+)\}/g, (_whole, name: string) => pathSegment(values[name], name));
+}
 
-/** Build a request path. Each value fills exactly one segment: its slashes are encoded, so it cannot address another endpoint. */
-export function urlPath(parts: TemplateStringsArray, ...values: Array<string | number | boolean>): string {
-  // An empty segment changes the route: get("") would read the collection, delete_("")
-  // would delete it. Refused before anything is sent, like a dot segment.
-  for (const value of values as unknown[]) {
-    if (value === undefined || value === null || value === "") throw new TypeError("path parameter cannot be empty, null or undefined");
+function scalar(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
+const DELIMITER: Partial<Record<ParamStyleName, string>> = { form: ",", spaceDelimited: " ", pipeDelimited: "|" };
+
+/**
+ * The [name, value] pairs one query field sends. undefined is never sent; null only when the field allows null
+ * (sent empty); 0 and false are sent; an empty array sends nothing.
+ */
+export function queryPairs(name: string, value: unknown, style: ParamStyleName = "form", explode = style === "form" || style === "deepObject", nullable = false): Array<[string, string]> {
+  if (value === undefined) return [];
+  if (value === null) return nullable ? [[name, ""]] : [];
+  if (Array.isArray(value)) {
+    const items = value.filter((item) => item !== undefined && item !== null).map(scalar);
+    if (!items.length) return [];
+    if (style === "form" && explode) return items.map((item) => [name, item]);
+    return [[name, items.join(DELIMITER[style] ?? ",")]];
   }
-  return parts.reduce((out, part, index) => out + part + (index < values.length ? encodeURIComponent(String(values[index])) : ""), "");
-}
-
-/** A path parameter must never change the route: "." and ".." segments, plain or percent-encoded, are refused. */
-export function refuseDotSegments(path: string): void {
-  for (const segment of path.split("?")[0]!.split("/")) {
-    const plain = segment.replace(/%2e/gi, ".");
-    if (plain === "." || plain === "..") throw new TypeError("path parameter cannot be a dot segment");
+  if (typeof value === "object" && !(value instanceof Date)) {
+    const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined && item !== null);
+    if (style === "deepObject") return entries.map(([key, item]) => [`${name}[${key}]`, scalar(item)]);
+    if (explode) return entries.map(([key, item]) => [key, scalar(item)]);
+    return entries.length ? [[name, entries.flatMap(([key, item]) => [key, scalar(item)]).join(",")]] : [];
   }
+  return [[name, scalar(value)]];
 }
 
-/** Base URL plus path, with exactly one slash between them. */
-export function joinUrl(baseUrl: string, path: string): URL {
-  const root = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-  return new URL(root + (path.startsWith("/") ? path : `/${path}`));
+/** A header or cookie field value (style simple): arrays joined by commas, objects as key,value pairs. */
+export function simpleValue(value: unknown, explode = false): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (Array.isArray(value)) return value.map(scalar).join(",");
+  if (typeof value === "object" && !(value instanceof Date)) {
+    return Object.entries(value as Record<string, unknown>).map(([key, item]) => (explode ? `${key}=${scalar(item)}` : `${key},${scalar(item)}`)).join(",");
+  }
+  return scalar(value);
+}
+
+export interface SplitInput {
+  readonly pathValues: Record<string, unknown>;
+  readonly query: Array<[string, string]>;
+  readonly headers: Record<string, string>;
+  readonly cookies: Array<[string, string]>;
+  readonly body: unknown;
+}
+
+function fieldsIn(op: OperationDescriptor, where: DescriptorField["in"]): DescriptorField[] {
+  return op.fields.filter((field) => field.in === where);
 }
 
 /**
- * Serialize query values onto a URL. undefined and null are omitted (never the literal "null");
- * 0 and false are sent; an array is one key per item (OpenAPI form, explode true).
+ * Split one call's input into the parts of the request. Params a field names go to that field; any other
+ * param goes into the JSON body (or the query, for an operation without a body).
  */
-export function appendQuery(url: URL, query: object | undefined): void {
-  if (!query) return;
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item !== undefined && item !== null) url.searchParams.append(key, String(item));
-      }
+export function splitInput(op: OperationDescriptor, path: readonly unknown[] | undefined, params: Readonly<Record<string, unknown>> | undefined, body: unknown): SplitInput {
+  const pathValues: Record<string, unknown> = {};
+  fieldsIn(op, "path").forEach((field, index) => {
+    pathValues[field.wire] = path?.[index];
+  });
+  const named = new Map(op.fields.filter((field) => field.in !== "path").map((field) => [field.wire, field]));
+  const query: Array<[string, string]> = [];
+  const headers: Record<string, string> = {};
+  const cookies: Array<[string, string]> = [];
+  let rest: Record<string, unknown> | undefined;
+  for (const [wire, value] of Object.entries(params ?? {})) {
+    const field = named.get(wire);
+    if (!field) {
+      if (value !== undefined) (rest ??= {})[wire] = value;
+      continue;
+    }
+    if (field.in === "query") query.push(...queryPairs(wire, value, field.style ?? "form", field.explode ?? (field.style === undefined || field.style === "form" || field.style === "deepObject")));
+    else if (field.in === "header") {
+      const text = simpleValue(value, field.explode ?? false);
+      if (text !== undefined) headers[wire.toLowerCase()] = text;
     } else {
-      url.searchParams.set(key, String(value));
+      const text = simpleValue(value, field.explode ?? false);
+      if (text !== undefined) cookies.push([wire, text]);
     }
+  }
+  let merged = body;
+  if (rest) {
+    if (op.body && (op.body.encoding === "json" || op.body.encoding === "form" || op.body.encoding === "multipart")) {
+      merged = body !== null && typeof body === "object" && !Array.isArray(body) && !isUploadable(body) ? { ...rest, ...(body as Record<string, unknown>) } : body === undefined ? rest : body;
+    } else {
+      for (const [wire, value] of Object.entries(rest)) query.push(...queryPairs(wire, value));
+    }
+  }
+  return { pathValues, query, headers, cookies, body: merged };
+}
+
+/** The Accept header of an operation: the exact vendor type it declares, else by response kind. */
+export function acceptOf(op: OperationDescriptor, streaming: boolean): string {
+  if (streaming) return "text/event-stream";
+  if (op.accept) return op.accept;
+  switch (op.response.kind) {
+    case "sse": return "text/event-stream";
+    case "bytes": return "application/octet-stream";
+    case "text": return "text/plain";
+    default: return "application/json";
   }
 }
 
-/** Client default query, then the operation's query, then the per-request query: later wins. */
-export function mergeQuery(defaultQuery: object | undefined, query: object | undefined, requestQuery: object | undefined): object | undefined {
-  return defaultQuery || requestQuery ? { ...defaultQuery, ...query, ...requestQuery } : query;
+/** The body in the operation's encoding. Throws ValidationError for a value the encoding cannot carry. */
+export function encodeBody(op: OperationDescriptor, body: unknown, boundary: () => string): EncodedBody | undefined {
+  if (body === undefined) return undefined;
+  const spec = op.body ?? { encoding: "json" as const, contentType: "application/json" };
+  switch (spec.encoding) {
+    case "json":
+      return { body: JSON.stringify(body), contentType: spec.contentType, replayable: true };
+    case "form":
+      if (body === null || typeof body !== "object" || Array.isArray(body)) throw new ValidationError({ message: "a form body must be an object" });
+      return { body: new URLSearchParams(formBodyPairs(body)).toString(), contentType: spec.contentType, replayable: true };
+    case "multipart":
+      if (body === null || typeof body !== "object" || Array.isArray(body)) throw new ValidationError({ message: "a multipart body must be an object" });
+      return encodeMultipart(body as Record<string, unknown>, spec.files ?? [], boundary());
+    case "text":
+      return { body: typeof body === "string" ? body : String(body), contentType: spec.contentType, replayable: true };
+    case "bytes":
+      return bytesBody(body, spec.contentType);
+  }
 }
 
-export interface PreparedRequest {
-  readonly url: URL;
-  /** Lower-case header names, before auth and the attempt header. */
-  readonly headers: Record<string, string>;
-  /** Headers the caller set to undefined: removed again after auth. */
-  readonly dropped: Set<string>;
-  /** The JSON value to send, or the form fields; a GraphQL document wraps the caller's variables. */
-  readonly payload: unknown;
-  /** The encoded form or multipart body, built once and sent on every attempt. */
-  readonly formBody: string | FormData | undefined;
-}
-
-export interface RequestParts {
-  readonly method: string;
-  readonly path: string;
-  readonly body?: unknown;
-  readonly query?: object | undefined;
-  readonly extraHeaders?: HeaderBag | undefined;
-  readonly extraCookies?: HeaderBag | undefined;
-  readonly opts?: RequestOptions | undefined;
-  readonly bodyEncoding: BodyEncoding;
-  readonly accept?: string | undefined;
-  readonly graphql?: { query: string; field: string } | undefined;
-}
-
-export function prepareRequest(options: ClientOptions & { baseUrl: string }, parts: RequestParts): PreparedRequest {
-  const { method, path, body, query, extraHeaders, extraCookies, opts, bodyEncoding, accept, graphql } = parts;
-  refuseDotSegments(path);
-  const url = joinUrl(options.baseUrl, path);
-  appendQuery(url, mergeQuery(options.defaultQuery, query, opts?.query));
-  const headers: Record<string, string> = { accept: accept ?? "application/json", "user-agent": USER_AGENT };
-  const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;
-  // A GraphQL request is a document; the caller's body is the variables.
-  const payload = graphql ? { query: graphql.query, variables: bodyValue ?? {} } : bodyValue;
-  // multipart lets fetch set its own Content-Type (with the boundary); we set the others.
-  const formBody = payload === undefined ? undefined : bodyEncoding === "form" ? new URLSearchParams(formBodyPairs(payload)).toString() : bodyEncoding === "multipart" ? (() => { const fd = new FormData(); appendMultipartBody(fd, payload); return fd; })() : undefined;
-  for (const [key, value] of Object.entries(options.headers ?? {})) headers[key.toLowerCase()] = value;
-  if (payload !== undefined && bodyEncoding !== "multipart") headers["content-type"] = bodyEncoding === "form" ? "application/x-www-form-urlencoded" : "application/json";
-  if (extraHeaders) {
-    for (const [key, value] of Object.entries(extraHeaders)) {
-      // Header names are case-insensitive on the wire; a spec-declared
-      // Content-Type must overwrite the transport default, not join it.
-      if (value !== undefined) headers[key.toLowerCase()] = String(value);
-    }
-  }
-  if (bodyEncoding === "multipart") {
-    for (const key of Object.keys(headers)) {
-      if (key.toLowerCase() === "content-type") delete headers[key];
-    }
-  }
-  if (opts?.lastEventId !== undefined && !Object.keys(headers).some((key) => key.toLowerCase() === "last-event-id")) {
-    headers["Last-Event-ID"] = opts.lastEventId;
-  }
-  // A header the caller set to undefined is removed, including one auth would add.
-  const dropped = new Set<string>();
-  if (opts?.headers) {
-    for (const [key, value] of Object.entries(opts.headers)) {
-      if (value === undefined) {
-        delete headers[key.toLowerCase()];
-        dropped.add(key.toLowerCase());
-      } else headers[key.toLowerCase()] = value;
-    }
-  }
-  if (extraCookies) {
-    const cookieParts = Object.entries(extraCookies).filter(([, value]) => value !== undefined).map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`);
-    // Append: cookie-borne auth may already occupy the header.
-    if (cookieParts.length) headers.cookie = [headers.cookie, ...cookieParts].filter(Boolean).join("; ");
-  }
-  return { url, headers, dropped, payload, formBody };
+function bytesBody(body: unknown, contentType: string): EncodedBody {
+  if (typeof body === "string") return { body, contentType, replayable: true };
+  if (body instanceof Uint8Array) return { body: body as Uint8Array<ArrayBuffer>, contentType, replayable: true };
+  if (body instanceof ArrayBuffer) return { body: new Uint8Array(body), contentType, replayable: true };
+  if (typeof Blob !== "undefined" && body instanceof Blob) return { body, contentType: body.type || contentType, replayable: true };
+  if (typeof ReadableStream !== "undefined" && body instanceof ReadableStream) return { body: body as ReadableStream<Uint8Array>, contentType, replayable: false };
+  throw new ValidationError({ message: "a binary body must be a string, Uint8Array, ArrayBuffer, Blob or ReadableStream" });
 }

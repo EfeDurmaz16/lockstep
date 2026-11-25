@@ -1,19 +1,21 @@
 // Public exports of the runtime. A kit vendors this folder as sdk/core with its own constants.ts.
 export { CONSTANTS } from "./constants.ts";
-export type { AuthPlacement, AuthRequirementSpec, AuthSchemeSpec, ClientOptions, ErrorKind, Fetch, KitConstants, RequestOptions, RequestSpec, RuntimeContract, SdkTarget, StreamDialect, Transport, TransportContext } from "./descriptor.ts";
-export { BaseClient, bindMethods } from "./client.ts";
-export { USER_AGENT, VERSION, appendQuery, defaultBaseUrl, joinUrl, mergeQuery, refuseDotSegments, urlPath } from "./request.ts";
-export { IDEMPOTENCY_HEADER, RETRY_DEFAULTS, backoffDelay, parseRetryAfter, retryableStatus, type RetryContext, type RetryPolicy } from "./retry.ts";
-export { AUTH_SCHEMES, DEFAULT_AUTH_REQUIREMENTS, type ApiKeyAuth, type AuthContext, type AuthCredential, type AuthProvider, type BasicAuth, type BearerAuth } from "./auth.ts";
-export { type APIResponse, APIPromise } from "./api-promise.ts";
-export { type ListPage, PagePromise, continuationQuery, hasMoreNext, looseNext, looseRows, pagedPromise, paginationPageKey } from "./pagination.ts";
-export { SSEStream, readSseStream } from "./streaming.ts";
-export { Upload, type UploadValue, appendMultipartBody, formBodyPairs, isUploadValue } from "./multipart.ts";
-export { ApiConnectionError, ApiError, AuthProviderError, AuthenticationError, BadRequestError, ConflictError, ForbiddenError, GraphqlError, InternalServerError, LogicalError, NotFoundError, RateLimitError, RequestAbortedError, ResponseDecodeError, TimeoutError, UnprocessableEntityError, errorFromStatus, requestIdFrom } from "./errors.ts";
-export { redactBody, redactHeaders, redactUrl } from "./redact.ts";
+export type { AuthPlacement, BodyEncoding, CallInput, ClientOptions, CredentialValue, DescriptorField, DescriptorPage, DescriptorSlot, ErrorKind, Fetch, HttpMethod, KitConstants, OperationDescriptor, ParamStyleName, RequestOptions, ResponseSpec, RuntimeContract, SdkTarget, StatusKey, StreamDialect, ValuePath } from "./descriptor.ts";
+export { BaseClient, bindMethods, type BaseClientExtras } from "./client.ts";
+export { APIPromise, parseJson, type CallHandle, type WithResponse } from "./api-promise.ts";
+export { Page, PagePromise, type PageEdit, type PageRequest } from "./pagination.ts";
+export { Stream, SseDecoder, type SseEvent } from "./streaming.ts";
+export { fileFromStream, isUploadable, toFile, type FileStream, type Uploadable } from "./multipart.ts";
+export {
+  ApiConnectionError, ApiError, AuthenticationError, BadRequestError, ConflictError, ForbiddenError, InternalServerError, KIND_CLASSES,
+  MissingCredentialError, NotFoundError, RateLimitError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, StreamError,
+  TimeoutError, UnprocessableEntityError, ValidationError, type ApiErrorClass, type ApiErrorInit,
+} from "./errors.ts";
+export { IDEMPOTENCY_HEADER, backoffDelay, retryAfterMs } from "./retry.ts";
+export { redactBody, redactHeaders, redactText, redactUrl } from "./redact.ts";
+export { WebhookVerificationError, verifyWebhook, type WebhookFailure, type WebhookScheme, type WebhookVerifyInput } from "./webhooks.ts";
 export type { HookContext, Hooks } from "./hooks.ts";
 export type { LogLevel, Logger } from "./log.ts";
 export type { SpanLike, TracerLike } from "./otel.ts";
 export type { OAuthSettings, OAuthToken } from "./oauth.ts";
-export type { WebhookVerifyInput } from "./webhooks.ts";
 export { type PlatformInfo, type RuntimeName, detectPlatform, envValue } from "./platform.ts";

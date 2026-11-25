@@ -15,7 +15,7 @@ export const CONSTANTS: KitConstants = {
   credentialEnv: "HARBOR_API_KEY",
   extraCredentialEnv: {},
   logEnv: "HARBOR_LOG",
-  userAgent: "harbor/0.1.0",
+  userAgent: "harbor-ts/0.1.0",
   platformHeaderPrefix: "x-harbor-client-",
   requestIdHeaders: ["x-request-id", "request-id", "x-amzn-requestid", "x-github-request-id", "cf-ray", "x-amz-request-id"],
   authSchemes: [{ id: "bearer", placement: "bearer", env: "HARBOR_API_KEY" }],

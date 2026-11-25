@@ -1,80 +1,76 @@
-// The promise every call returns: lazy parse on first await, the raw Response through asResponse(),
-// and the data with its Response and request id through withResponse().
+// The promise every call returns (design 4.12): await it for the decoded value, asResponse() for the raw
+// Response with no decode, withResponse() for the value, the Response and the request id together. The
+// request id travels on the result, never on the client, so concurrent calls cannot see each other's ids.
 
-export interface APIResponse<T> {
-  readonly data: T;
-  /** Untouched clone of the final response. */
-  readonly response: Response;
-  readonly requestId?: string | undefined;
+/** What a finished request hands its promise. */
+export interface CallHandle<T> {
+  readonly requestId: string | null;
+  /** The final response. A buffered body gives a fresh copy on every call. */
+  response(): Response;
+  /** The decoded value, computed once. */
+  parse(): Promise<T>;
 }
 
-export interface APIResponseHandle<T> {
+export interface WithResponse<T> {
+  readonly data: T;
   readonly response: Response;
-  readonly requestId?: string | undefined;
-  readonly ownedStream: boolean;
-  readonly prepareRaw: () => Promise<void>;
-  readonly data: () => Promise<T>;
+  readonly requestId: string | null;
+}
+
+/**
+ * JSON with no lost precision: an integer outside the safe range is returned as its decimal string
+ * (design cut C4). Needs JSON.parse source access; where the engine lacks it the parsed number is kept.
+ */
+export function parseJson(text: string): unknown {
+  return JSON.parse(text, (_key: string, value: unknown, context?: { source?: string }) => {
+    if (typeof value === "number" && !Number.isSafeInteger(value) && typeof context?.source === "string" && /^-?\d+$/.test(context.source)) return context.source;
+    return value;
+  });
 }
 
 export class APIPromise<T> extends Promise<T> {
-  private readonly handlePromise: Promise<APIResponseHandle<T>>;
-  private readonly resultPromise: Promise<APIResponse<T>>;
-  private readonly startResult: () => void;
-  constructor(handlePromise: Promise<APIResponseHandle<T>>) {
-    let startResult = () => {};
-    const gate = new Promise<void>((resolve) => { startResult = resolve; });
-    const resultPromise = gate.then(() => handlePromise.then(async (handle) => Object.freeze({
-      data: await handle.data(),
-      response: handle.ownedStream ? handle.response : handle.response.clone(),
-      requestId: handle.requestId,
-    })));
-    super((resolve, reject) => { void resultPromise.then((result) => resolve(result.data), reject); });
-    this.handlePromise = handlePromise;
-    this.resultPromise = resultPromise;
-    this.startResult = startResult;
+  private readonly start: () => Promise<CallHandle<T>>;
+  private readonly settle: { resolve: (value: T) => void; reject: (reason: unknown) => void };
+  private pending: Promise<CallHandle<T>> | undefined;
+  private begun = false;
+
+  /** Lazy promises send nothing until awaited (list calls); others start at once. */
+  constructor(start: () => Promise<CallHandle<T>>, lazy = false) {
+    let settle!: { resolve: (value: T) => void; reject: (reason: unknown) => void };
+    super((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+    this.settle = settle;
+    this.start = start;
+    if (!lazy) this.begin();
   }
-  private result(): Promise<APIResponse<T>> {
-    this.startResult();
-    return this.resultPromise;
+
+  /** The request, sent once whatever asks for it. */
+  protected handle(): Promise<CallHandle<T>> {
+    return (this.pending ??= this.start());
   }
-  then<TResult1 = T, TResult2 = never>(
-    onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
-    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
-  ): Promise<TResult1 | TResult2> {
-    this.startResult();
+
+  private begin(): void {
+    if (this.begun) return;
+    this.begun = true;
+    this.handle().then((handle) => handle.parse()).then(this.settle.resolve, this.settle.reject);
+  }
+
+  override then<A = T, B = never>(onfulfilled?: ((value: T) => A | PromiseLike<A>) | null, onrejected?: ((reason: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
+    this.begin();
     return super.then(onfulfilled, onrejected);
   }
-  catch<TResult = never>(onrejected?: ((reason: unknown) => TResult | PromiseLike<TResult>) | null): Promise<T | TResult> {
-    return this.then(undefined, onrejected);
-  }
-  finally(onfinally?: (() => void) | null): Promise<T> {
-    return this.then((value) => value).finally(onfinally ?? undefined);
-  }
-  /** The pending transport result. Used by list calls to defer the first request. */
-  _handle(): Promise<APIResponseHandle<T>> {
-    return this.handlePromise;
-  }
-  withResponse(): Promise<APIResponse<T>> {
-    const result = this.result().then((value) => Object.freeze({ ...value, response: value.response.clone() }));
-    // withResponse() is the observed branch. Mark the Promise subclass branch as
-    // handled too so one shared rejection does not surface as an unhandled twin.
-    void this.catch(() => undefined);
-    return result;
-  }
+
+  /** The raw Response, its body unread. Errors still throw; retries still happen. */
   asResponse(): Promise<Response> {
-    return this.handlePromise.then(async (handle) => {
-      // REST raw access transfers body ownership at headers and deliberately skips
-      // parsing. GraphQL must parse first because a non-empty errors array fails on
-      // every surface, including asResponse(). Neither path issues another request.
-      await handle.prepareRaw();
-      return handle.ownedStream ? handle.response : handle.response.clone();
-    });
+    void super.then(undefined, () => undefined);
+    return this.handle().then((handle) => handle.response());
   }
-  map<U>(transform: (value: T) => U | Promise<U>): APIPromise<U> {
-    return new APIPromise(this.handlePromise.then((handle) => Object.freeze({
-      ...handle,
-      data: async () => transform(await handle.data()),
-    })));
+
+  withResponse(): Promise<WithResponse<T>> {
+    this.begin();
+    void super.then(undefined, () => undefined);
+    return this.handle().then(async (handle) => ({ data: await handle.parse(), response: handle.response(), requestId: handle.requestId }));
   }
 }
 

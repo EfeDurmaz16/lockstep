@@ -1,17 +1,38 @@
-import { APIPromise, type APIResponseHandle } from "./api-promise.ts";
-import { AUTH_QUERY_NAMES, DEFAULT_AUTH_REQUIREMENTS, applyAuth } from "./auth.ts";
-import { CONSTANTS } from "./constants.ts";
-import type { AuthRequirementSpec, ClientOptions, RequestOptions, RequestSpec } from "./descriptor.ts";
-import { ApiConnectionError, ApiError, GraphqlError, LogicalError, RequestAbortedError, ResponseDecodeError, TimeoutError, errorFromStatus, requestIdFrom } from "./errors.ts";
-import { envValue } from "./platform.ts";
-import { redactBody, redactHeaders, redactUrl } from "./redact.ts";
-import { type BodyEncoding, type HeaderBag, defaultBaseUrl, prepareRequest } from "./request.ts";
-import { RETRY_DEFAULTS, applyIdempotencyKey, backoffDelay, isUnsafe, parseRetryAfter, responseDelay, retryLimit, retryableStatus, sleep } from "./retry.ts";
+import { APIPromise, parseJson, type CallHandle } from "./api-promise.ts";
+import { Credentials, type Placed } from "./auth.ts";
+import type { CallInput, ClientOptions, KitConstants, OperationDescriptor, RequestOptions } from "./descriptor.ts";
+import { ApiConnectionError, ApiError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, TimeoutError, ValidationError, errorOfResponse, requestIdOf, retryableStatus, transportError, type ApiErrorClass } from "./errors.ts";
+import type { HookContext } from "./hooks.ts";
+import { LevelLogger, consoleLogger, logLevelOf } from "./log.ts";
+import { TokenSource } from "./oauth.ts";
+import { endSpan, startSpan } from "./otel.ts";
+import { PagePromise, applyEdit, decodePageToken, fetchPage, type PageFetch, type PageRequest } from "./pagination.ts";
+import { envValue, isBrowser, platformHeaders } from "./platform.ts";
+import { redactHeaders, redactUrl } from "./redact.ts";
+import { acceptOf, encodeBody, fillPath, queryPairs, splitInput, type SplitInput } from "./request.ts";
+import { IDEMPOTENCY_HEADER, RetryBudget, isSafeMethod, mintIdempotencyKey, retryDelay, sleep } from "./retry.ts";
+import { Stream } from "./streaming.ts";
+import type { EncodedBody } from "./multipart.ts";
 
-/** Milliseconds one attempt may take, body read included, when neither the client nor the call sets timeout. */
-const DEFAULT_TIMEOUT_MS = 80_000;
+// BaseClient (design 4.12 and 5.1 to 5.6): the descriptor entry points a generated method calls, one call each.
+// It owns transport, auth, retries, redirects, decode, errors, hooks, logging and spans. No state of one call is
+// kept on the client: the request id travels on the result and on errors.
 
-/** Methods keep working when pulled off the resource, as in const { list } = client.items. */
+/** What a generated client adds when it builds its BaseClient. */
+export interface BaseClientExtras {
+  /** Per-code error subclasses (TransportPlan.errorCodes), keyed by error code. */
+  readonly errorCodes?: Readonly<Record<string, ApiErrorClass>>;
+}
+
+/** State a client shares with its withOptions copies. */
+interface Shared {
+  readonly budget: RetryBudget;
+  readonly warned: Set<string>;
+  tokens: TokenSource | undefined;
+  tokenKey: string;
+}
+
+/** Methods keep working when pulled off a resource, as in const { list } = client.items. */
 export function bindMethods(target: object): void {
   const proto = Object.getPrototypeOf(target) as Record<string, unknown>;
   for (const name of Object.getOwnPropertyNames(proto)) {
@@ -22,348 +43,429 @@ export function bindMethods(target: object): void {
   }
 }
 
-/**
- * The transport every resource sends through: auth, retries, timeouts and errors.
- * It knows no operation, so a bundle that imports one resource carries only this and that resource.
- */
-export class BaseClient {
-  lastRequest?: { method: string; url: string; headers: Record<string, string>; body?: unknown };
-  lastResponse?: { status: number; headers: Record<string, string>; requestId?: string | undefined; graphqlErrors?: unknown[] | undefined };
-  /** Id of the last SSE event yielded. Pass it back as Last-Event-ID to resume. */
-  lastEventId?: string;
-  readonly options: ClientOptions & { baseUrl: string };
-  /**
-   * Checks a decoded response against the API's schemas. The full client sets it. A core
-   * used on its own leaves it unset, so a bundle of one resource does not carry every schema.
-   */
-  responseValidator?: ((operationId: string, value: unknown) => void) | undefined;
-  constructor(options: ClientOptions = {}) {
-    if (options.maxRetries !== undefined && (!Number.isInteger(options.maxRetries) || options.maxRetries < 0)) throw new TypeError("maxRetries must be a non-negative integer");
-    if (options.timeout !== undefined && (!Number.isFinite(options.timeout) || options.timeout <= 0)) throw new TypeError("timeout must be a positive number");
-    if (options.fetch && options.transport) throw new TypeError("provide fetch or transport, not both");
-    // An explicit credential always wins. The environment is read only when the caller passed none.
-    const token = options.token ?? options.apiKey ?? (options.auth === undefined ? envValue(CONSTANTS.credentialEnv) : undefined);
-    this.options = { ...options, ...(token === undefined ? {} : { token }), baseUrl: options.baseUrl ?? defaultBaseUrl() };
+interface Prepared extends SplitInput {
+  /** Replaces the path and query: a link or next URL page. */
+  readonly url?: string | undefined;
+  /** A literal path (the request() escape hatch), joined to the base URL with the usual query. */
+  readonly rawPath?: string | undefined;
+}
+
+interface Sent {
+  readonly response: Response;
+  /** The body, read inside the attempt for buffered kinds; undefined for a stream or a download. */
+  readonly bytes: Uint8Array<ArrayBuffer> | undefined;
+  readonly url: URL;
+  readonly requestId: string | null;
+  readonly abort: () => void;
+  readonly placed: Placed;
+  readonly signal: AbortSignal | undefined;
+  /** The per-attempt timeout, also the idle limit of one stream read. */
+  readonly timeout: number;
+}
+
+type Outcome = { readonly response: Response; readonly bytes: Uint8Array<ArrayBuffer> | undefined; readonly url: URL; readonly placed: Placed } | { readonly error: ApiError; readonly candidate: boolean };
+
+const BUFFERED = new Set(["json", "empty", "text", "jsonOrSse"]);
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
+
+function joinUrl(baseUrl: string, path: string): URL {
+  return new URL(baseUrl.replace(/\/+$/, "") + (path.startsWith("/") ? path : `/${path}`));
+}
+
+function isJsonType(type: string): boolean {
+  const media = type.split(";")[0]!.trim().toLowerCase();
+  return media === "application/json" || media.endsWith("+json");
+}
+
+function boundary(): string {
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  return `lockstep-${[...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function setHeaders(headers: Headers, values: Readonly<Record<string, string | null>> | undefined): void {
+  for (const [name, value] of Object.entries(values ?? {})) {
+    if (value === null) headers.delete(name);
+    else headers.set(name, value);
+  }
+}
+
+export abstract class BaseClient {
+  readonly baseUrl!: string;
+  protected readonly options!: ClientOptions;
+  protected readonly constants!: KitConstants;
+  private extras!: BaseClientExtras;
+  private shared!: Shared;
+  private credentials!: Credentials;
+  private logger!: LevelLogger;
+
+  /** Throws MissingCredentialError when the API needs a credential and none resolves (design 5.3). */
+  protected constructor(options: ClientOptions | undefined, constants: KitConstants, extras: BaseClientExtras = {}) {
+    this.init(options ?? {}, constants, extras, undefined);
   }
 
-  /** Release client-owned resources. The fetch transport owns no persistent handle. */
-  close(): void {}
-
-  /** Run response validation for one operation when the validate option is on. */
-  checkResponse(operationId: string, value: unknown): void {
-    if (!this.options.validate) return;
-    if (!this.responseValidator) throw new TypeError("validate is on but no response schemas are loaded: use the full client, or set responseValidator");
-    this.responseValidator(operationId, value);
-  }
-
-  /**
-   * A copy of this client with some options replaced. The original is not changed.
-   *
-   * @example
-   * const result = await client.withOptions({ timeout: 10_000 }).call("GET", "/");
-   */
-  withOptions(options: ClientOptions): this {
-    const Self = this.constructor as new (options: ClientOptions) => this;
-    const merged: ClientOptions = { ...this.options, ...options };
-    // The stored token is the resolved credential, so a new apiKey must replace it.
-    if (options.apiKey !== undefined && options.token === undefined) merged.token = options.apiKey;
-    // Headers add to the client's own; a header set to undefined is dropped.
-    if (options.headers) merged.headers = { ...this.options.headers, ...options.headers };
-    // fetch and transport are one choice: setting one replaces the other.
-    if (options.transport) delete merged.fetch;
-    if (options.fetch) delete merged.transport;
-    const next = new Self(merged);
-    next.responseValidator ??= this.responseValidator;
-    return next;
-  }
-
-  /**
-   * Call a path the SDK has no method for yet. Auth, retries, timeouts and typed errors all apply.
-   *
-   * @example
-   * const result = await client.call<{ id: string }>("POST", "/v1/new-thing", { body: { name: "a" } });
-   */
-  call<T = unknown>(method: string, path: string, params: RequestOptions & { body?: unknown } = {}): APIPromise<T> {
-    const { body, ...opts } = params;
-    const verb = method.toUpperCase();
-    return this.request<T>(verb, path, body, undefined, verb === "GET" || verb === "HEAD", undefined, undefined, opts, "", undefined, undefined, undefined, DEFAULT_AUTH_REQUIREMENTS);
-  }
-
-  /** Send one request described by name. The generated resources call this. */
-  execute<T>(spec: RequestSpec): APIPromise<T> {
-    const sent = this.request<T>(spec.method, spec.path, spec.body, spec.query, spec.idempotent ?? false, spec.headers, spec.cookies, spec.opts, spec.bodyEncoding ?? "", spec.accept, spec.logicalError, spec.graphql, spec.auth ?? DEFAULT_AUTH_REQUIREMENTS, spec.raw ?? false);
-    const operationId = spec.check;
-    if (operationId === undefined) return sent;
-    return sent.map((value) => {
-      this.checkResponse(operationId, value);
-      return value;
-    });
-  }
-
-  /** The positional request primitive under execute(). Prefer a resource method, or call() for an undeclared path. */
-  request<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: HeaderBag, extraCookies?: HeaderBag, opts?: RequestOptions, bodyEncoding: BodyEncoding = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): APIPromise<T> {
-    return new APIPromise(this.requestResult<T>(method, path, body, query, retry, extraHeaders, extraCookies, opts, bodyEncoding, accept, logicalError, graphql, authRequirements, ownedStream));
-  }
-
-  private async send(url: URL, init: RequestInit, attempt: number): Promise<Response> {
-    let current = new URL(url);
-    let currentInit = init;
-    for (let redirects = 0; redirects <= 5; redirects += 1) {
-      const request = new Request(current, { ...currentInit, redirect: "manual" });
-      const response = await this.settleOnAbort(this.options.transport
-        ? this.options.transport.send(request, { attempt })
-        : (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);
-      if (![301, 302, 303, 307, 308].includes(response.status)) return response;
-      const location = response.headers.get("location");
-      if (!location) return response;
-      if (redirects === 5) throw new ApiConnectionError(new Error("too many redirects"));
-      const next = new URL(location, current);
-      if (next.origin !== current.origin) {
-        await response.body?.cancel().catch(() => {});
-        throw new ApiConnectionError(new Error("refused cross-origin redirect from authenticated SDK request"));
-      }
-      for (const name of AUTH_QUERY_NAMES) {
-        if (next.searchParams.has(name)) continue;
-        for (const value of current.searchParams.getAll(name)) next.searchParams.append(name, value);
-      }
-      await response.body?.cancel().catch(() => {});
-      if (response.status === 303 || ((response.status === 301 || response.status === 302) && currentInit.method === "POST")) {
-        currentInit = { ...currentInit, method: "GET", body: null };
-      }
-      current = next;
+  private init(options: ClientOptions, constants: KitConstants, extras: BaseClientExtras, shared: Shared | undefined): void {
+    if (isBrowser() && !options.dangerouslyAllowBrowser) {
+      throw new ValidationError({ message: `${constants.product}: this client is running in a browser, where its credential would be visible to every visitor. Pass dangerouslyAllowBrowser: true if that is intended.` });
     }
-    throw new ApiConnectionError(new Error("too many redirects"));
+    const self = this as unknown as { baseUrl: string; options: ClientOptions; constants: KitConstants };
+    self.options = options;
+    self.constants = constants;
+    self.baseUrl = options.baseUrl ?? envValue(constants.baseUrlEnv) ?? constants.baseUrl;
+    this.extras = extras;
+    const clientId = options.clientId ?? (constants.oauth ? envValue(constants.oauth.clientIdEnv) : undefined);
+    const clientSecret = options.clientSecret ?? (constants.oauth ? envValue(constants.oauth.clientSecretEnv) : undefined);
+    const tokenKey = `${self.baseUrl}\0${clientId ?? ""}\0${clientSecret ?? ""}`;
+    this.shared = shared ?? { budget: new RetryBudget(constants.contract), warned: new Set(), tokens: undefined, tokenKey: "" };
+    if (this.shared.tokenKey !== tokenKey || !this.shared.tokens) {
+      this.shared.tokens = constants.oauth && clientId && clientSecret
+        ? new TokenSource(constants, constants.oauth, clientId, clientSecret, () => this.baseUrl, (request) => this.fetchOnce(request))
+        : undefined;
+      this.shared.tokenKey = tokenKey;
+    }
+    this.credentials = new Credentials(constants, options, this.shared.tokens);
+    this.credentials.check();
+    this.logger = new LevelLogger(logLevelOf(constants, options.logLevel), options.logger ?? consoleLogger(), constants.product);
   }
 
-  /**
-   * Settles when the signal aborts, whatever the fetch or transport does. A Request follows
-   * the SDK's signal only through a weak reference, so after a garbage collection a custom
-   * fetch that waits on request.signal never hears the timeout, and a transport may ignore
-   * the signal outright. A response that arrives after the abort has its body cancelled.
-   */
-  private settleOnAbort(pending: Promise<Response>, signal: AbortSignal | null | undefined): Promise<Response> {
-    if (!signal) return pending;
-    return new Promise<Response>((resolve, reject) => {
-      const abort = () => {
-        reject(signal.reason ?? new Error("request aborted"));
-        void pending.then((late) => late.body?.cancel().catch(() => {}), () => {});
+  /** A copy with some options changed. The original is not touched; the retry budget and OAuth token are shared. */
+  withOptions(options: Partial<ClientOptions>): this {
+    const copy = Object.create(Object.getPrototypeOf(this)) as this;
+    const merged: ClientOptions = { ...this.options, ...options, defaultHeaders: { ...this.options.defaultHeaders, ...options.defaultHeaders }, defaultQuery: { ...this.options.defaultQuery, ...options.defaultQuery } };
+    (copy as unknown as BaseClient).init(merged, this.constants, this.extras, this.shared);
+    return copy;
+  }
+
+  /** One JSON (or text, bytes, empty) operation. */
+  call<T>(op: OperationDescriptor, input: CallInput = {}, options: RequestOptions = {}): APIPromise<T> {
+    return new APIPromise<T>(() => this.handle<T>(op, this.prepare(op, input), options, this.flagOn(op, input)));
+  }
+
+  /** An event stream operation (sse, or jsonOrSse with its flag set for you). */
+  stream<Event>(op: OperationDescriptor, input: CallInput = {}, options: RequestOptions = {}): APIPromise<Stream<Event>> {
+    let prepared = this.prepare(op, input);
+    if (op.response.kind === "jsonOrSse") {
+      const flag = op.response.flag;
+      if (flag.in === "body") prepared = { ...prepared, body: { ...(prepared.body as Record<string, unknown> | undefined), [flag.name]: true } };
+      else prepared = { ...prepared, query: [...prepared.query.filter(([name]) => name !== flag.name), [flag.name, "true"]] };
+    }
+    return new APIPromise<Stream<Event>>(() => this.handle<Stream<Event>>(op, prepared, options, true));
+  }
+
+  /** The dual-mode operation (design 5.5): the caller's flag decides between a value and a stream. */
+  callOrStream<T, Event>(op: OperationDescriptor, input: CallInput = {}, options: RequestOptions = {}): APIPromise<T> | APIPromise<Stream<Event>> {
+    return this.flagOn(op, input) ? this.stream<Event>(op, input, options) : this.call<T>(op, input, options);
+  }
+
+  /** A list operation: lazy, a Page per request, every item across pages when iterated. */
+  list<Item, Body = unknown>(op: OperationDescriptor, input: CallInput = {}, options: RequestOptions = {}): PagePromise<Item, Body> {
+    return new PagePromise<Item, Body>(async () => {
+      if (!op.page) throw new ValidationError({ message: `${op.id} is not a list operation` });
+      const context: PageFetch = {
+        op,
+        fetch: async (request) => {
+          const prepared: Prepared = { ...this.prepare(op, { ...input, params: request.params, body: request.body }), url: request.url };
+          const sent = await this.send(op, prepared, options, false);
+          return { handle: this.handleOf<unknown>(op, sent, false), url: sent.url };
+        },
+        warn: (message) => this.logger.log("warn", `${op.id}: ${message}`),
       };
-      if (signal.aborted) {
-        abort();
-        return;
-      }
-      signal.addEventListener("abort", abort, { once: true });
-      pending.then(
-        (response) => { signal.removeEventListener("abort", abort); resolve(response); },
-        (error: unknown) => { signal.removeEventListener("abort", abort); reject(error); },
-      );
+      let first: PageRequest = { params: input.params ?? {}, body: input.body };
+      if (options.pageToken) first = applyEdit(first, decodePageToken(options.pageToken));
+      const page = await fetchPage<Item, Body>(context, first);
+      return { requestId: page.requestId, response: () => page.response, parse: () => Promise.resolve(page) };
     });
   }
 
-  private async requestResult<T>(method: string, path: string, body?: unknown, query?: object, retry = false, extraHeaders?: HeaderBag, extraCookies?: HeaderBag, opts?: RequestOptions, bodyEncoding: BodyEncoding = "", accept?: string, logicalError?: string, graphql?: { query: string; field: string }, authRequirements: AuthRequirementSpec[] = [], ownedStream = false): Promise<APIResponseHandle<T>> {
-    const prepared = prepareRequest(this.options, { method, path, body, query, extraHeaders, extraCookies, opts, bodyEncoding, accept, graphql });
-    const { url: baseUrl, headers: baseHeaders, dropped: droppedHeaders, payload, formBody } = prepared;
-    const unsafe = isUnsafe(method);
-    const hasKey = applyIdempotencyKey(baseHeaders, unsafe, opts?.idempotencyKey) !== undefined;
-    const maxRetries = retryLimit({ unsafe, idempotent: retry, hasKey, requestMaxRetries: opts?.maxRetries, clientMaxRetries: this.options.maxRetries });
-    const timeoutMs = opts?.timeout ?? this.options.timeout ?? DEFAULT_TIMEOUT_MS;
-    if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) throw new TypeError("timeout must be a positive number");
-    const maxElapsedTime = opts?.maxElapsedTime ?? this.options.retryPolicy?.maxElapsedTime ?? Number.POSITIVE_INFINITY;
-    if (Number.isNaN(maxElapsedTime) || maxElapsedTime <= 0) throw new TypeError("maxElapsedTime must be a positive number");
-    const replayable = retry || !unsafe || hasKey;
-    const started = Date.now();
-    let last: ApiError | undefined;
-    for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
-      const url = new URL(baseUrl);
-      const headers = { ...baseHeaders };
-      // Lets the API owner tell a retry from new traffic.
-      if (attempt > 0) headers[RETRY_DEFAULTS.attemptHeader] = String(attempt);
-      const controller = new AbortController();
-      let timedOut = false;
-      const attemptDeadline = Date.now() + timeoutMs;
-      const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
-      const onAbort = () => controller.abort();
-      if (opts?.signal) {
-        if (opts.signal.aborted) {
-          clearTimeout(timer);
-          throw new RequestAbortedError(opts.signal.reason);
-        }
-        opts.signal.addEventListener("abort", onAbort, { once: true });
-      }
+  /** The untyped escape hatch: any method and path, with the same auth, retries and errors. */
+  request<T = unknown>(method: string, path: string, input: { query?: Readonly<Record<string, unknown>>; body?: unknown; headers?: Readonly<Record<string, string>> } = {}, options: RequestOptions = {}): APIPromise<T> {
+    const lower = method.toLowerCase() as OperationDescriptor["method"];
+    const op: OperationDescriptor = { id: "request", key: `${method.toUpperCase()} ${path}`, method: lower, path, fields: [], response: { kind: "json" }, retry: isSafeMethod(method) ? "safe" : "never" };
+    const query: Array<[string, string]> = [];
+    for (const [name, value] of Object.entries(input.query ?? {})) query.push(...queryPairs(name, value));
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(input.headers ?? {})) headers[name.toLowerCase()] = value;
+    const prepared: Prepared = { pathValues: {}, query, headers, cookies: [], body: input.body, rawPath: path };
+    return new APIPromise<T>(() => this.handle<T>(op, prepared, options, false));
+  }
+
+  /** Generated alias methods and deprecated operations warn once per client through this. */
+  protected warnOnce(key: string, message: string): void {
+    if (this.shared.warned.has(key)) return;
+    this.shared.warned.add(key);
+    this.logger.log("warn", message);
+  }
+
+  private flagOn(op: OperationDescriptor, input: CallInput): boolean {
+    if (op.response.kind === "sse") return true;
+    if (op.response.kind !== "jsonOrSse") return false;
+    const flag = op.response.flag;
+    const from = flag.in === "body" ? input.body ?? input.params : input.params;
+    return from !== null && typeof from === "object" && (from as Record<string, unknown>)[flag.name] === true;
+  }
+
+  private prepare(op: OperationDescriptor, input: CallInput): Prepared {
+    return splitInput(op, input.path, input.params, input.body);
+  }
+
+  private async handle<T>(op: OperationDescriptor, prepared: Prepared, options: RequestOptions, streaming: boolean): Promise<CallHandle<T>> {
+    const sent = await this.send(op, prepared, options, streaming);
+    return this.handleOf<T>(op, sent, streaming);
+  }
+
+  private handleOf<T>(op: OperationDescriptor, sent: Sent, streaming: boolean): CallHandle<T> {
+    let parsed: Promise<T> | undefined;
+    const response = (): Response => (sent.bytes === undefined ? sent.response : new Response(sent.bytes.byteLength ? sent.bytes.slice() : null, { status: sent.response.status, statusText: sent.response.statusText, headers: sent.response.headers }));
+    return {
+      requestId: sent.requestId,
+      response,
+      parse: () => (parsed ??= this.decode<T>(op, sent, streaming)),
+    };
+  }
+
+  private async decode<T>(op: OperationDescriptor, sent: Sent, streaming: boolean): Promise<T> {
+    const { response, bytes } = sent;
+    const kind = op.response.kind;
+    if (streaming || kind === "sse") {
+      const reconnect = op.retry === "safe" || op.retry === "idempotent" ? (lastEventId: string) => this.reopen(op, sent, lastEventId) : undefined;
+      return new Stream({ response, requestId: sent.requestId, dialect: this.constants.streamDialect, abort: sent.abort, signal: sent.signal, idleTimeoutMs: sent.timeout, reconnect, secrets: sent.placed.secrets }) as T;
+    }
+    if (kind === "bytes") return response as T;
+    if (kind === "empty" || bytes === undefined || bytes.byteLength === 0) return undefined as T;
+    const text = new TextDecoder().decode(bytes);
+    if (kind === "text") return text as T;
+    const type = response.headers.get("content-type") ?? "";
+    if (isJsonType(type) || (!type && /^\s*[[{"]/.test(text))) {
       try {
-        await applyAuth(this.options, url, headers, authRequirements, { attempt, signal: controller.signal }, () => timedOut);
-        for (const key of Object.keys(headers)) if (droppedHeaders.has(key.toLowerCase())) delete headers[key];
+        return parseJson(text) as T;
       } catch (cause) {
-        clearTimeout(timer);
-        opts?.signal?.removeEventListener("abort", onAbort);
-        throw cause;
+        throw new ResponseDecodeError({ message: `${this.constants.product}: the ${op.id} response is not valid JSON`, status: response.status, requestId: sent.requestId, headers: response.headers, cause });
       }
-      this.lastRequest = { method, url: redactUrl(url, path), headers: redactHeaders(headers), body: redactBody(payload) };
-      let response: Response;
-      try {
-        response = await this.send(url, {
-          method,
-          headers,
-          body: payload === undefined ? null : bodyEncoding !== "" ? formBody ?? null : JSON.stringify(payload),
-          signal: controller.signal,
-        }, attempt);
-      } catch (err) {
-        clearTimeout(timer);
-        opts?.signal?.removeEventListener("abort", onAbort);
-        if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? err);
-        const failure = timedOut ? new TimeoutError(err) : err instanceof ApiError ? err : new ApiConnectionError(err);
-        last = failure;
-        if (!replayable || attempt >= maxRetries) throw failure;
-        const delay = this.options.retryPolicy?.backoff?.({ attempt, error: failure }) ?? backoffDelay(attempt);
-        if (Date.now() - started + delay > maxElapsedTime) throw failure;
-        await sleep(delay, opts?.signal, this.options.retryPolicy);
+    }
+    if (type.toLowerCase().startsWith("text/") || !type) return text as T;
+    // An undeclared binary body is returned as bytes, never decoded as text (design 5.5).
+    return bytes as T;
+  }
+
+  private async reopen(op: OperationDescriptor, sent: Sent, lastEventId: string): Promise<Response> {
+    const headers = new Headers({ "last-event-id": lastEventId, accept: "text/event-stream", "user-agent": this.constants.userAgent });
+    await this.credentials.place(op, new URL(sent.url), headers, sent.signal);
+    const response = await this.fetchOnce(new Request(sent.url, { method: "GET", headers, redirect: "manual", ...(sent.signal ? { signal: sent.signal } : {}) }));
+    if (!response.ok) throw errorOfResponse({ constants: this.constants, status: response.status, statusText: response.statusText, headers: response.headers, body: await response.text().catch(() => ""), secrets: sent.placed.secrets });
+    return response;
+  }
+
+  private timeoutOf(options: RequestOptions): number {
+    return options.timeout ?? this.options.timeout ?? this.constants.contract.timeouts.requestMs;
+  }
+
+  private fetchOnce(request: Request): Promise<Response> {
+    const fetcher = this.options.fetch ?? ((value: Request) => globalThis.fetch(value));
+    return fetcher(request);
+  }
+
+  private buildUrl(op: OperationDescriptor, prepared: Prepared, options: RequestOptions): URL {
+    if (prepared.url !== undefined) return new URL(prepared.url);
+    const url = joinUrl(this.baseUrl, prepared.rawPath ?? fillPath(op.path, prepared.pathValues));
+    const params = url.searchParams;
+    const set = (pairs: Array<[string, string]>, replace: boolean): void => {
+      if (replace) for (const name of new Set(pairs.map(([key]) => key))) params.delete(name);
+      for (const [name, value] of pairs) params.append(name, value);
+    };
+    set(Object.entries(this.options.defaultQuery ?? {}), false);
+    set(Object.entries(op.dispatch?.query ?? {}), true);
+    set(prepared.query, true);
+    const extra: Array<[string, string]> = [];
+    for (const [name, value] of Object.entries(options.query ?? {})) extra.push(...queryPairs(name, value));
+    set(extra, true);
+    return url;
+  }
+
+  private baseHeaders(op: OperationDescriptor, prepared: Prepared, streaming: boolean, encoded: EncodedBody | undefined): Headers {
+    const headers = new Headers();
+    headers.set("user-agent", this.constants.userAgent);
+    if (this.constants.platformHeaderPrefix) {
+      for (const [name, value] of Object.entries(platformHeaders(this.constants.platformHeaderPrefix, this.constants.contract.platform.suffixes, this.constants.version))) headers.set(name, value);
+    }
+    headers.set("accept", acceptOf(op, streaming));
+    if (this.constants.apiVersion) headers.set(this.constants.apiVersion.header, this.options.apiVersion ?? this.constants.apiVersion.value);
+    setHeaders(headers, this.options.defaultHeaders);
+    for (const [name, value] of Object.entries(op.dispatch?.headers ?? {})) headers.set(name, value);
+    for (const [name, value] of Object.entries(prepared.headers)) headers.set(name, value);
+    if (prepared.cookies.length) headers.set("cookie", prepared.cookies.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join("; "));
+    if (encoded) headers.set("content-type", encoded.contentType);
+    return headers;
+  }
+
+  /** 5.1 and 5.2: build the request once, send it with retries, the redirect rule and the per-attempt timeout. */
+  private async send(op: OperationDescriptor, prepared: Prepared, options: RequestOptions, streaming: boolean): Promise<Sent> {
+    const contract = this.constants.contract;
+    const method = op.method.toUpperCase();
+    const url = this.buildUrl(op, prepared, options);
+    const encoded = method === "GET" || method === "HEAD" ? undefined : encodeBody(op, prepared.body, boundary);
+    const base = this.baseHeaders(op, prepared, streaming, encoded);
+    const keyHeader = op.idempotency?.header ?? IDEMPOTENCY_HEADER;
+    const key = options.idempotencyKey ?? base.get(keyHeader) ?? (op.idempotency?.mint ? (this.options.idempotencyKey?.() ?? mintIdempotencyKey(contract)) : undefined);
+    const maxRetries = options.maxRetries ?? this.options.maxRetries ?? contract.retry.maxRetries;
+    const timeout = this.timeoutOf(options);
+    const span = startSpan(this.options.tracer, `${this.constants.slug}.${op.id}`, { "http.request.method": method, "url.template": op.path, "lockstep.operation": op.id });
+    let retries = 0;
+    let slept = 0;
+    let oauthRetried = false;
+    for (let attempt = 0; ; attempt += 1) {
+      const context: HookContext = { operationId: op.id, method, path: op.path, attempt };
+      const attemptSpan = startSpan(this.options.tracer, `${this.constants.slug}.${op.id} attempt`, { "lockstep.attempt": attempt });
+      const outcome = await this.attempt(op, url, base, encoded, options, key, keyHeader, attempt, timeout, streaming, context);
+      if ("response" in outcome) {
+        endSpan(attemptSpan, { "http.response.status_code": outcome.response.status });
+        endSpan(span, { "http.response.status_code": outcome.response.status, "lockstep.attempts": attempt + 1 });
+        this.noticeDeprecation(op, outcome.response.headers);
+        const controller = (outcome as { abort?: () => void }).abort;
+        return { response: outcome.response, bytes: outcome.bytes, url: outcome.url, requestId: requestIdOf(this.constants, outcome.response.headers), abort: controller ?? (() => undefined), placed: outcome.placed, signal: options.signal, timeout };
+      }
+      const { error } = outcome;
+      endSpan(attemptSpan, { "http.response.status_code": error.status }, error);
+      // A 401 on an OAuth token: drop it and send once more, whatever the retry class.
+      if (error.status === 401 && this.shared.tokens && !oauthRetried && (error as ApiError & { oauth?: boolean }).oauth) {
+        oauthRetried = true;
+        this.shared.tokens.invalidate();
         continue;
       }
-      const responseHeaders = Object.fromEntries(response.headers.entries());
-      const requestId = requestIdFrom(response.headers);
-      if (response.ok && accept === "text/event-stream" && !(response.headers.get("content-type") ?? "").toLowerCase().includes("text/event-stream")) {
-        this.lastResponse = { status: response.status, headers: redactHeaders(responseHeaders), requestId };
-        const bodyStream = response.body;
-        // Not awaited: a cloned body never settles its cancel, and the call must still fail.
-        if (bodyStream) void bodyStream.cancel().catch(() => {});
-        clearTimeout(timer);
-        opts?.signal?.removeEventListener("abort", onAbort);
-        throw new ResponseDecodeError(response.status, { error: "expected text/event-stream" }, responseHeaders, requestId);
+      const delay = retryDelay(contract, retries, error.headers);
+      const allowed = outcome.candidate && retries < maxRetries && (encoded?.replayable ?? true)
+        && (op.retry === "safe" || op.retry === "idempotent" || key !== undefined)
+        && slept + delay <= contract.retry.maxTotalDelayMs && this.shared.budget.take();
+      if (!allowed) {
+        endSpan(span, { "http.response.status_code": error.status, "lockstep.attempts": attempt + 1 }, error);
+        this.options.hooks?.onError?.(context, error);
+        this.logger.log("debug", `${op.id} failed: ${error.message}`);
+        throw error;
       }
-      if (response.ok) {
-        const responseMetadata = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: undefined as unknown[] | undefined };
-        this.lastResponse = responseMetadata;
-        clearTimeout(timer);
-        opts?.signal?.removeEventListener("abort", onAbort);
-        const rawResponse = response;
-        let dataPromise: Promise<T> | undefined;
-        const data = (): Promise<T> => {
-          dataPromise ??= (async () => {
-            // Parsing owns a clone for ordinary calls. Raw REST access instead transfers
-            // body ownership at headers. Re-arm only the remaining attempt budget so a
-            // lazy body read cannot double the configured timeout.
-            const response = ownedStream ? rawResponse : rawResponse.clone();
-            const finish = (value: T): T => value;
-            const remaining = attemptDeadline - Date.now();
-            if (opts?.signal?.aborted) {
-              controller.abort();
-              throw new RequestAbortedError(opts.signal.reason);
-            }
-            if (remaining <= 0) {
-              timedOut = true;
-              controller.abort();
-              throw new TimeoutError(new Error("response body read timed out"));
-            }
-            let bodyAbort: "caller" | "timeout" | undefined;
-            const bodyTimer = setTimeout(() => {
-              if (bodyAbort === undefined) bodyAbort = "timeout";
-              timedOut = true;
-              controller.abort();
-            }, remaining);
-            const onBodyAbort = () => {
-              if (bodyAbort === undefined) bodyAbort = "caller";
-              controller.abort();
-            };
-            opts?.signal?.addEventListener("abort", onBodyAbort, { once: true });
-            try {
-              // Only parse JSON when the response says it is JSON. A text/plain or octet-stream 2xx
-              // must come back as text, not throw a SyntaxError. A raw call and an event stream hand
-              // back the Response itself.
-              const ctype = response.headers.get("content-type") ?? "";
-              if (ownedStream) return finish(response as T);
-              if ((response.status === 204 || response.status === 205) && graphql) {
-                throw new GraphqlError(response.status, [{ message: "GraphQL response was empty" }], undefined, Object.fromEntries(response.headers.entries()), requestId);
-              }
-              if (response.status === 204 || response.status === 205) return finish(undefined as T);
-              if (ctype.includes("text/event-stream")) return finish(response as T);
-              if (!graphql && ctype && !/\bjson\b/i.test(ctype)) return finish(await response.text() as T);
-              // The body is read as text first. An empty 2xx body is no body: it resolves to
-              // undefined, never to a decode error raised after the server has done the work.
-              const okText = await response.text();
-              if (!graphql && okText.trim() === "") return finish(undefined as T);
-              const okData = JSON.parse(okText) as unknown;
-              if (graphql) {
-                const envelope = okData && typeof okData === "object" && !Array.isArray(okData)
-                  ? okData as { data?: Record<string, unknown> | null; errors?: unknown[] }
-                  : undefined;
-                const errors = envelope?.errors;
-                const data = envelope?.data;
-                const value = data && typeof data === "object" && !Array.isArray(data)
-                  ? data[graphql.field]
-                  : undefined;
-                if (Array.isArray(errors) && errors.length) {
-                  responseMetadata.graphqlErrors = redactBody(errors) as unknown[];
-                  throw new GraphqlError(response.status, errors, data, Object.fromEntries(response.headers.entries()), requestId);
-                }
-                if (value === undefined) {
-                  throw new GraphqlError(
-                    response.status,
-                    [{ message: `GraphQL response carried neither data for "${graphql.field}" nor an error` }],
-                    data,
-                    Object.fromEntries(response.headers.entries()),
-                    requestId,
-                  );
-                }
-                return finish(value as T);
-              }
-              // A 200 whose declared envelope reports failure (Slack: { ok: false }) is thrown, not returned.
-              if (logicalError && okData !== null && typeof okData === "object" && (okData as Record<string, unknown>)[logicalError] === false) {
-                throw new LogicalError(response.status, okData, Object.fromEntries(response.headers.entries()), requestId);
-              }
-              return finish(okData as T);
-            } catch (cause) {
-              if (cause instanceof ApiError) throw cause;
-              if (bodyAbort === "caller" || (bodyAbort === undefined && opts?.signal?.aborted)) throw new RequestAbortedError(opts?.signal?.reason ?? cause);
-              if (bodyAbort === "timeout" || timedOut) throw new TimeoutError(cause);
-              throw new ResponseDecodeError(response.status, { error: "invalid response body" }, responseHeaders, requestId, cause);
-            } finally {
-              clearTimeout(bodyTimer);
-              opts?.signal?.removeEventListener("abort", onBodyAbort);
-            }
-          })();
-          return dataPromise;
-        };
-        const prepareRaw = graphql
-          ? async (): Promise<void> => { await data(); }
-          : async (): Promise<void> => {};
-        return Object.freeze({ response: rawResponse, requestId, ownedStream, prepareRaw, data });
-      }
-      const responseClone = response.clone();
-      const responseMetadata = { status: response.status, headers: redactHeaders(responseHeaders), requestId, graphqlErrors: undefined as unknown[] | undefined };
-      this.lastResponse = responseMetadata;
-      let parsed: unknown = undefined;
-      let rawError: string;
-      try {
-        rawError = await response.text();
-      } catch (cause) {
-        clearTimeout(timer);
-        opts?.signal?.removeEventListener("abort", onAbort);
-        if (opts?.signal?.aborted) throw new RequestAbortedError(opts.signal.reason ?? cause);
-        if (timedOut) throw new TimeoutError(cause);
-        throw new ApiConnectionError(cause);
-      }
-      if (rawError) {
-        try { parsed = JSON.parse(rawError); } catch { parsed = rawError; }
-      }
+      retries += 1;
+      slept += delay;
+      const reason = error.status !== undefined ? `status ${error.status}` : error.kind;
+      this.options.hooks?.onRetry?.(context, { attempt: retries, delayMs: Math.round(delay), reason });
+      this.logger.log("info", `${op.id}: retrying after ${reason} in ${Math.round(delay)} ms (retry ${retries} of ${maxRetries})`);
+      await (this.options.sleep ?? sleep)(delay, options.signal);
+    }
+  }
+
+  private noticeDeprecation(op: OperationDescriptor, headers: Headers): void {
+    if (op.deprecated !== undefined) {
+      this.warnOnce(`operation:${op.id}`, `${op.id} is deprecated${typeof op.deprecated === "string" ? `: ${op.deprecated}` : ""}`);
+    }
+    const notes = this.constants.contract.deprecation.headers.map((name) => [name, headers.get(name)] as const).filter(([, value]) => value);
+    if (notes.length) this.warnOnce(`header:${op.id}`, `the server reports ${op.id} as deprecated (${notes.map(([name, value]) => `${name}: ${value}`).join(", ")})`);
+  }
+
+  private async attempt(op: OperationDescriptor, url: URL, base: Headers, encoded: EncodedBody | undefined, options: RequestOptions, key: string | undefined, keyHeader: string, attempt: number, timeout: number, streaming: boolean, context: HookContext): Promise<Outcome & { abort?: () => void }> {
+    const controller = new AbortController();
+    const caller = options.signal;
+    const onCallerAbort = (): void => controller.abort(caller?.reason);
+    if (caller?.aborted) return { error: new RequestAbortedError({ message: "the request was aborted before it was sent", cause: caller.reason }), candidate: false };
+    caller?.addEventListener("abort", onCallerAbort, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeout);
+    const release = (): void => {
       clearTimeout(timer);
-      opts?.signal?.removeEventListener("abort", onAbort);
-      if (graphql && parsed && typeof parsed === "object") {
-        const envelope = parsed as { data?: unknown; errors?: unknown[] };
-        if (envelope.errors && envelope.errors.length) {
-          // The errors belong to THIS response: responseMetadata is the lastResponse
-          // record created for this attempt, never a stale one from a previous call.
-          responseMetadata.graphqlErrors = redactBody(envelope.errors) as unknown[];
-          throw new GraphqlError(response.status, envelope.errors, envelope.data, responseHeaders, requestId);
+    };
+    const sentUrl = new URL(url);
+    const headers = new Headers(base);
+    let placed: Placed = { secrets: [], oauth: false };
+    try {
+      placed = await this.credentials.place(op, sentUrl, headers, controller.signal);
+      setHeaders(headers, options.headers);
+      if (key !== undefined) headers.set(keyHeader, key);
+      if (attempt > 0) headers.set(this.constants.contract.retry.attemptHeader, String(attempt));
+      let request = new Request(sentUrl, {
+        ...this.options.fetchOptions,
+        method: op.method.toUpperCase(),
+        headers,
+        redirect: "manual",
+        signal: controller.signal,
+        ...(encoded ? { body: encoded.body, ...(encoded.replayable ? {} : { duplex: "half" }) } : {}),
+      } as RequestInit);
+      const replaced = await this.options.hooks?.beforeRequest?.(context, request);
+      if (replaced) request = replaced;
+      if (this.logger.enabled("debug")) this.logger.log("debug", `${request.method} ${redactUrl(request.url, this.constants)}`, { headers: redactHeaders(request.headers, this.constants) });
+      let response = await this.follow(op, request, placed, encoded);
+      const after = await this.options.hooks?.afterResponse?.(context, response);
+      if (after) response = after;
+      this.logger.log("debug", `${request.method} ${redactUrl(request.url, this.constants)} -> ${response.status}`);
+      const final = new URL(response.url || request.url);
+      if (response.status >= 400) {
+        const text = await response.text();
+        release();
+        let body: unknown = text;
+        if (text) {
+          try {
+            body = parseJson(text);
+          } catch {
+            /* the error body stays text */
+          }
+        }
+        const error = errorOfResponse({ constants: this.constants, status: response.status, statusText: response.statusText, headers: response.headers, body, secrets: placed.secrets, codeClasses: this.extras.errorCodes });
+        if (placed.oauth) Object.defineProperty(error, "oauth", { value: true });
+        return { error, candidate: retryableStatus(this.constants, response.status, response.headers) };
+      }
+      if (!streaming && BUFFERED.has(op.response.kind)) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        release();
+        caller?.removeEventListener("abort", onCallerAbort);
+        return { response, bytes, url: final, placed };
+      }
+      release();
+      return { response, bytes: undefined, url: final, placed, abort: () => controller.abort() };
+    } catch (cause) {
+      release();
+      caller?.removeEventListener("abort", onCallerAbort);
+      if (cause instanceof ApiError && !(cause instanceof ApiConnectionError)) return { error: cause, candidate: false };
+      if (caller?.aborted) return { error: new RequestAbortedError({ message: "the request was aborted", cause: caller.reason }), candidate: false };
+      if (timedOut) return { error: transportError(TimeoutError, `the request timed out after ${timeout} ms`, undefined, placed.secrets), candidate: true };
+      return { error: transportError(ApiConnectionError, "the connection failed", cause, placed.secrets), candidate: true };
+    }
+  }
+
+  /** The redirect rule (design 5.3): same origin followed, at most 5; another origin only for a GET or HEAD download, with no credential. */
+  private async follow(op: OperationDescriptor, first: Request, placed: Placed, encoded: EncodedBody | undefined): Promise<Response> {
+    let request = first;
+    for (let hops = 0; ; hops += 1) {
+      const response = await this.fetchOnce(request);
+      const location = response.headers.get("location");
+      if (!REDIRECTS.has(response.status) || !location) return response;
+      await response.body?.cancel().catch(() => undefined);
+      if (hops >= MAX_REDIRECTS) throw new RedirectRefusedError({ message: `${op.id}: more than ${MAX_REDIRECTS} redirects`, status: response.status });
+      const from = new URL(request.url);
+      const next = new URL(location, from);
+      let method = request.method;
+      let body: EncodedBody["body"] | undefined;
+      if (response.status === 303 || ((response.status === 301 || response.status === 302) && method !== "GET" && method !== "HEAD")) method = "GET";
+      else if (method !== "GET" && method !== "HEAD" && encoded) {
+        if (!encoded.replayable) throw new RedirectRefusedError({ message: `${op.id}: a streamed body cannot be sent again to ${next.origin}`, status: response.status });
+        body = encoded.body;
+      }
+      const headers = new Headers(request.headers);
+      if (next.origin !== from.origin) {
+        const download = op.response.kind === "bytes" || op.response.kind === "text";
+        if ((method !== "GET" && method !== "HEAD") || !download) {
+          throw new RedirectRefusedError({ message: `${op.id}: the server redirected to another origin (${next.origin}); the request was not followed`, status: response.status });
+        }
+        const names = this.credentials.credentialNames();
+        for (const name of names.headers) headers.delete(name);
+        if (this.constants.apiVersion) headers.delete(this.constants.apiVersion.header);
+        for (const name of names.query) next.searchParams.delete(name);
+      } else {
+        for (const name of this.credentials.credentialNames().query) {
+          const value = from.searchParams.get(name);
+          if (value !== null && placed.secrets.includes(value) && !next.searchParams.has(name)) next.searchParams.set(name, value);
         }
       }
-      last = errorFromStatus(response.status, parsed, requestId, responseHeaders);
-      if (!replayable || !retryableStatus(response.status, responseHeaders) || attempt >= maxRetries) break;
-      const retryAfter = parseRetryAfter(responseHeaders);
-      const delay = this.options.retryPolicy?.backoff?.({ attempt, response: responseClone, ...(retryAfter === undefined ? {} : { retryAfter }) })
-        ?? responseDelay(attempt, retryAfter);
-      if (Date.now() - started + delay > maxElapsedTime) break;
-      await sleep(delay, opts?.signal, this.options.retryPolicy);
+      if (method === "GET" || method === "HEAD") headers.delete("content-type");
+      request = new Request(next, { method, headers, redirect: "manual", signal: request.signal, ...(body ? { body } : {}) });
     }
-    throw last ?? new ApiError(0, undefined);
   }
 }

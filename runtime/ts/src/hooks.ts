@@ -1,7 +1,9 @@
 import type { ApiError } from "./errors.ts";
 
-// Lifecycle hooks around one call (design 4.12). R.1 fixes the module and its types; stage C.1 calls
-// them from the transport in this order: beforeRequest, afterResponse, onRetry per retry, onError.
+// Lifecycle hooks around one call (design 4.12), called in this order: beforeRequest before each attempt is
+// sent (it may return a replacement Request), afterResponse when an attempt gets a response (it may return
+// a replacement Response), onRetry before each retry sleeps, onError once when the call fails. A hook that
+// throws fails the call with that error; hooks never change the retry decision.
 
 export interface HookContext {
   readonly operationId: string;
