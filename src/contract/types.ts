@@ -18,10 +18,11 @@ export type Direction = "request" | "response";
  * safe: GET, HEAD, OPTIONS without a side-effect word. idempotent: PUT. destructive: DELETE.
  * unsafe: everything else.
  * This is the wire-level class the admission function reads. PR 3 has a second, client-side
- * vocabulary (`Safety.class` in src/client/model.ts: read, write, destructive, money). The
- * side-effect word lists are the ones in src/client/safety.ts; they are not copied.
+ * vocabulary (`Safety.class` in src/client/model.ts: read, write, destructive, money) with its own
+ * word lists (destructive verbs, money words) in src/client/safety.ts. The contract never imports
+ * src/client; the side-effect words that make a GET unsafe are SIDE_EFFECT_WORDS in doc.ts.
  */
-export type SafetyClass = "safe" | "idempotent" | "unsafe" | "destructive";
+export type WireSafety = "safe" | "idempotent" | "unsafe" | "destructive";
 
 export interface SchemaIssue {
   /** RFC 6901 pointer into the judged value, "" for the root. */
@@ -42,6 +43,26 @@ export interface SchemaHandle {
   validate(value: unknown, direction: Direction): SchemaIssue[];
   /** The raw node with a top-level $ref followed. For the generator and the serializer, never for judging. */
   node(): Readonly<Record<string, unknown>>;
+  /**
+   * Added to DESIGN 3.1. A subschema node read out of `node()` (a property, `items`) with its
+   * `$ref` chain followed; {} when it is not an object or a reference does not resolve. The
+   * serializer and the generator need it to read the type of a nested value.
+   */
+  deref(node: unknown): Readonly<Record<string, unknown>>;
+  /**
+   * Added to DESIGN 3.1 (rule of 4.1). What this schema and everything it references holds that
+   * is not asserted: unevaluatedProperties, unevaluatedItems, $dynamicRef, contentSchema, a `$ref`
+   * that does not resolve, and keyword "compile" when the validator refused the schema (then
+   * `validate` returns no issue at all). Default direction "response".
+   */
+  notJudged(direction?: Direction): readonly NotJudged[];
+}
+
+export interface NotJudged {
+  keyword: string;
+  /** Where the keyword is in the document. */
+  pointer: JsonPointer;
+  detail?: string;
 }
 
 export interface ContractParam {
@@ -58,6 +79,8 @@ export interface ContractParam {
   readonly allowEmptyValue: boolean;
   /** Set when the parameter uses `content` instead of `schema` (a JSON-encoded query value). */
   readonly contentMediaType?: string;
+  /** Added to DESIGN 3.1. `decl.examples` without the ones that fail the parameter's own schema. */
+  readonly examples: readonly JsonValue[];
 }
 
 export interface PartEncoding {
@@ -73,6 +96,7 @@ export interface ContractMedia {
   readonly schema?: SchemaHandle;
   /** Read from the raw media object: the graph does not carry it. */
   readonly encoding?: Readonly<Record<string, PartEncoding>>;
+  /** The declared examples that pass this media type's own schema. A failing one is in `Contract.exampleIssues`. */
   readonly examples: readonly JsonValue[];
   readonly pointer: JsonPointer;
 }
@@ -124,12 +148,28 @@ export interface ContractBody {
 export interface ContractOperation {
   readonly key: OperationKey;
   readonly node: OperationNode;
-  readonly safety: SafetyClass;
+  readonly safety: WireSafety;
   /** Only what `OperationNode.params` holds: a declared Accept, Content-Type or Authorization header is not in it. */
   readonly params: readonly ContractParam[];
   readonly body?: ContractBody;
   readonly responses: readonly ContractResponse[];
   readonly security: readonly SecurityAlternative[];
+}
+
+/**
+ * A declared example that fails the schema it sits under (DESIGN 4.1). The judge raises
+ * LS-SPEC-EXAMPLE-INVALID from it; the example is never used as an input.
+ */
+export interface ExampleIssue {
+  readonly operation: OperationKey;
+  readonly where: "param" | "request-body" | "response";
+  /** The parameter object or the media type object that declares the example. */
+  readonly pointer: JsonPointer;
+  /** Parameter wire name, or the media type. */
+  readonly name: string;
+  readonly status?: StatusKey;
+  readonly example: JsonValue;
+  readonly issues: readonly SchemaIssue[];
 }
 
 export interface ContractStats {
@@ -153,6 +193,8 @@ export interface Contract {
   operation(key: OperationKey): ContractOperation | undefined;
   /** compileRoutes over (route.method, route.path) with basePaths. The value is the OperationKey. */
   route(method: string, rawPath: string): RouteMatch<OperationKey>;
+  /** Added to DESIGN 3.1. The declared examples of one operation that fail their own schema. Compiles what it checks. */
+  exampleIssues(key: OperationKey): readonly ExampleIssue[];
   stats(): ContractStats;
 }
 
@@ -170,11 +212,20 @@ export type ContractRefusedReason = "graphql" | "not-openapi" | "no-operations";
 
 export interface ValidatorPool {
   handle(pointer: JsonPointer): SchemaHandle;
+  /** How many (pointer, direction) validators were asked for and compiled. */
   compiled(): number;
+  /** Added to DESIGN 3.2: milliseconds spent compiling, for `Contract.stats`. */
+  compileMs(): number;
 }
 
 /* ---------------------------------------------------------------- params */
 
+/**
+ * One parameter as it goes on the wire. Every string is wire text, already percent-encoded where
+ * its location needs it: `pathSegment` is the text that replaces `{name}`, a query row is written
+ * `name=value` (a row with an undefined-free empty value is `name=`), `header` is the header value,
+ * `cookie` is one or more `name=value` joined with "; ". An absent value gives {}.
+ */
 export interface EncodedParam {
   pathSegment?: string;
   query?: Array<[name: string, value: string]>;
@@ -204,15 +255,15 @@ export type DecodedBody =
 
 /* -------------------------------------------------------------- security */
 
-export interface CredentialPlacement {
+export interface WirePlacement {
   in: "header" | "query" | "cookie";
   name: string;
   scheme?: "bearer" | "basic";
 }
 
 export type SecurityReading =
-  | { satisfied: true; alternative: SecurityAlternative; found: CredentialPlacement[] }
-  | { satisfied: false; missing: CredentialPlacement[]; misplaced: Array<{ expected: CredentialPlacement; found: CredentialPlacement }> };
+  | { satisfied: true; alternative: SecurityAlternative; found: WirePlacement[] }
+  | { satisfied: false; missing: WirePlacement[]; misplaced: Array<{ expected: WirePlacement; found: WirePlacement }> };
 
 /* ------------------------------------------------------------- responses */
 

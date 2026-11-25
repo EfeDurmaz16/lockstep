@@ -6,7 +6,7 @@
 import type { Exchange, WireRequest } from "../wirekit/exchange.js";
 import type { Fault, Respond, Script } from "../wirekit/script.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import type { Contract, CredentialPlacement } from "../contract/types.js";
+import type { Contract, WirePlacement } from "../contract/types.js";
 import type { FaultPlan } from "../cases/types.js";
 
 export type { FaultPlan } from "../cases/types.js";
@@ -146,7 +146,7 @@ export interface ProxySession {
 }
 
 /** Placeholder token to credential name. The subject is configured with the placeholder; the proxy swaps it on the way out. */
-export type PlaceholderMap = ReadonlyMap<string, { credential: string; placements: readonly CredentialPlacement[] }>;
+export type PlaceholderMap = ReadonlyMap<string, { credential: string; placements: readonly WirePlacement[] }>;
 
 /**
  * What `startProxy` takes. One session per subject, each on its own RecordingServer, all sharing
