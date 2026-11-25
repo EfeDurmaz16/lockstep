@@ -196,10 +196,11 @@ describe("check: flags that change the run", () => {
     expect(verdict.notes.join("\n")).toMatch(/not proven/);
   }, 60_000);
 
-  it("check --legacy still runs the engine used before", async () => {
-    const result = await lockstep(box, ["check", HARBOR, "--legacy", "--max-omitted", "many"]);
+  it("check --legacy is refused by name: the engine used before is deleted", async () => {
+    const result = await lockstep(box, ["check", HARBOR, "--legacy"]);
     expect(result.status).toBe(2);
-    expect(result.stderr).toMatch(/--max-omitted takes a count/);
-    expect(result.stderr).not.toMatch(/cannot judge/);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toMatch(/check --legacy was removed/);
+    expect(result.stderr).toMatch(/lockstep\.check\/v3/);
   }, 60_000);
 });

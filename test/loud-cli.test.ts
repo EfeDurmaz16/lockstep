@@ -341,9 +341,9 @@ describe("vacuous success becomes exit 2", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  // The evidence engine judges calls, and a webhooks-only document has none: exit 2. The corpus harness
-  // reads the old verdict through `check --legacy`, where such a document still passes (test/MIGRATION-pr5.md).
-  it("check on a webhooks-only spec cannot judge; check --legacy keeps the corpus verdict shape", async () => {
+  // The evidence engine judges calls, and a webhooks-only document has none: exit 2. The engine before it
+  // passed such a document; it is deleted, and `check --legacy` says so (test/MIGRATION-pr5.md).
+  it("check on a webhooks-only spec cannot judge, and check --legacy is refused by name", async () => {
     const dir = project("webhooks-only");
     writeFileSync(join(dir, "notifications.json"), JSON.stringify({
       openapi: "3.1.0",
@@ -355,12 +355,9 @@ describe("vacuous success becomes exit 2", () => {
     expect(engine.stdout).toBe("");
     expect(engine.stderr).toContain("lockstep check cannot judge: ");
     const run = await lockstep(dir, ["check", "notifications.json", "--legacy", "--json"]);
-    expect(run.status, run.stderr).toBe(0);
-    // #77 moved check --json to the lockstep.check/v2 shape; the verdict keys the corpus reads stay.
-    const verdict = JSON.parse(run.stdout) as Record<string, unknown>;
-    expect(verdict.schema).toBe("lockstep.check/v2");
-    expect(Object.keys(verdict)).toEqual(expect.arrayContaining(["ok", "claims", "omissions"]));
-    expect(verdict.ok).toBe(true);
+    expect(run.status).toBe(2);
+    expect(run.stdout).toBe("");
+    expect(run.stderr).toContain("check --legacy was removed");
     rmSync(dir, { recursive: true, force: true });
   }, 180_000);
 
