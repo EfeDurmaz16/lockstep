@@ -16,7 +16,7 @@ import { readSdkIsolated } from "../read/isolate.js";
 import { toSdkSurface } from "../read/legacy/adapt-view.js";
 import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
-import type { AdaptEcosystem, AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
+import { ADAPT_LANGUAGES, type AdaptEcosystem, type AdaptLanguage, type AdaptRun, type SdkSurface } from "./types.js";
 
 export class AdaptUsageError extends Error {}
 
@@ -217,7 +217,7 @@ function resolveRoot(target: AdaptTarget, projectRoot: string, options: { sandbo
 
 async function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Promise<Located> {
   const { dir, version, installDir } = resolveRoot(target, projectRoot, options);
-  const read = await readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : ["python"] });
+  const read = await readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : [ADAPT_LANGUAGES[target.language]] });
   if (target.language === "ts") {
     let declared: string[] = [];
     try {
