@@ -1,0 +1,166 @@
+# Fixture for test/judge-attempts, judge-decode and judge-types-ts (OpenAPI 3.0.3, hand-written).
+# A small payments API: an unsafe create with a declared Idempotency-Key header, an unsafe capture
+# without one, a read, a cursor list, and a ledger entry that carries an int64.
+openapi: 3.0.3
+info:
+  title: Pay
+  version: "1"
+servers:
+  - url: https://api.pay.test
+paths:
+  /v1/payments:
+    post:
+      operationId: createPayment
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, currency]
+              properties:
+                amount: { type: integer }
+                currency: { type: string }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        default:
+          description: error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: listPayments
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer }
+      responses:
+        "200":
+          description: a page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, has_more]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Payment"
+                  has_more: { type: boolean }
+                  next_cursor: { type: string, nullable: true }
+  /v1/payments/{id}:
+    get:
+      operationId: getPayment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: one payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        default:
+          description: error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/payments/{id}/capture:
+    post:
+      operationId: capturePayment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: integer }
+      responses:
+        "200":
+          description: captured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        default:
+          description: error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /v1/ledger/{id}:
+    get:
+      operationId: getLedgerEntry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: one entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, sequence]
+                properties:
+                  id: { type: string }
+                  sequence: { type: integer, format: int64 }
+components:
+  schemas:
+    Payment:
+      type: object
+      required: [id, amount, currency, status]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string }
+        status: { type: string, enum: [pending, captured, failed] }
+        captured: { type: boolean }
+        note: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        billing_details:
+          $ref: "#/components/schemas/Billing"
+        refunds:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              amount: { type: integer }
+        metadata:
+          type: object
+          additionalProperties: { type: string }
+    Billing:
+      type: object
+      properties:
+        postal_code: { type: string }
+        country_code: { type: string }
+    Error:
+      type: object
+      properties:
+        message: { type: string }
