@@ -159,7 +159,7 @@ describe("a scheme name from the spec in the repro curl (command injection)", ()
     rmSync(marker, { force: true });
     try {
       writeFileSync(join(dir, "curl"), '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n', { mode: 0o755 });
-      const out = execFileSync("/bin/sh", ["-c", curl], { env: { PATH: `${dir}:/usr/bin:/bin`, LOCKSTEP_BASE_ORIGIN: "http://127.0.0.1:9", LOCKSTEP_TOKEN: "tok" }, encoding: "utf8" });
+      const out = execFileSync("/bin/sh", ["-c", curl], { cwd: dir, env: { PATH: `${dir}:/usr/bin:/bin`, LOCKSTEP_BASE_ORIGIN: "http://127.0.0.1:9", LOCKSTEP_TOKEN: "tok" }, encoding: "utf8" });
       expect(out.split("\n")).toContain(`${NAME}: tok`);
       expect(out).not.toContain("owned\n");
       expect(existsSync(marker)).toBe(false);
@@ -169,7 +169,7 @@ describe("a scheme name from the spec in the repro curl (command injection)", ()
       const exported = exportFinding({ ...finding, claim: "x\ntouch /tmp/lockstep-review-pwned" }, record, { ...wanted, id: "a\ntouch /tmp/lockstep-review-pwned" }, subjectSpec(), "curl", { dir })!;
       const file = join(dir, "t.sh");
       writeFileSync(file, exported.text);
-      execFileSync("/bin/sh", [file], { env: { PATH: `${dir}:/usr/bin:/bin`, LOCKSTEP_BASE_ORIGIN: "http://127.0.0.1:9", LOCKSTEP_TOKEN: "tok" }, encoding: "utf8" });
+      execFileSync("/bin/sh", [file], { cwd: dir, env: { PATH: `${dir}:/usr/bin:/bin`, LOCKSTEP_BASE_ORIGIN: "http://127.0.0.1:9", LOCKSTEP_TOKEN: "tok" }, encoding: "utf8" });
       expect(existsSync(marker)).toBe(false);
       expect(readFileSync(file, "utf8").split("\n").filter((line) => line.startsWith("touch"))).toEqual([]);
     } finally {
@@ -181,7 +181,8 @@ describe("a scheme name from the spec in the repro curl (command injection)", ()
 
 describe("redaction of evidence", () => {
   it("does not read re_ in the middle of a field name as a key prefix (Stripe: captu[REDACTED], departu[REDACTED])", () => {
-    expect(redactString("features[capture_method]=true&segments[0][departure_date]=dep")).toBe("features[capture_method]=true&segments[0][departure_date]=dep");
+    const fields = "features[capture_overcapture]=true&segments[0][departure_airport]=dep&secure_payment_confirmation=1";
+    expect(redactString(fields)).toBe(fields);
     expect(redactString("key=re_AbCdEf123456 and sk_live_AbCdEf123456")).toBe("key=[REDACTED] and [REDACTED]");
     expect(redactString("Authorization: Bearer re_AbCdEf123456")).toBe("Authorization: [REDACTED]");
   });

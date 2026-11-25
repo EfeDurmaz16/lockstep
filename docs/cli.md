@@ -17,13 +17,13 @@ pnpm lockstep help --all
 | `polish` | Prose-only docs into `lockstep.lock` |
 | `upgrade` | Accept a frozen naming bump. `--accept key` or `--accept-all` |
 | `check` | Call every operation through each subject (the TypeScript, Python and Go SDKs, the CLI and the MCP server of the kit in the working directory, else of a kit generated into scratch) and judge what went over HTTP against the spec. The target is a local stand-in that answers from the spec. See [verification.md](verification.md) |
-| `check --kit <dir>`, `--gen`, `--subject <id>` | Which kit, and which subjects of it (`ts`, `python`, `python-async`, `go`, `cli`, `mcp`, `control`) |
+| `check --kit <dir>`, `--gen`, `--subject <id>` | Which kit, and which subjects of it (`ts`, `python`, `python-async`, `go`, `cli`, `mcp`, `control`). `--subject docs` also runs the examples of the kit's README, each as one call judged on its wire; it runs only when named, and no operation has to be proven on it |
 | `check --base-url <url>` | Check a live API instead of the stand-in (`--against` is an alias). Read-only: only GET and HEAD, at most 500 requests, 2 per second (`--max-requests`, `--rps`), tagged with the run and the subject (`--no-tag`). The credential comes from `--token-env` and no subject process holds it |
 | `check --allow-writes <host>` | Let writes go to that host: one created resource per subject, removed afterwards when the spec has a delete. `--teardown <run dir>` removes what an unfinished run left |
 | `check --scenarios <file>`, `--cases <file>`, `--write-cases`, `--seed`, `--limit` | What is sent: the flows of a scenario file and nothing else, the cases of `lockstep.cases.json`, or fewer of the derived ones |
 | `check --plan` | Print what would be sent and send nothing |
 | `check --record <dir>`, `--replay <dir>` | Keep the run directory; answer a later run from it. A live run stores shapes and salted hashes of bodies unless `--keep-values` |
-| `check --self-test` | Plant known lies at the request, the answer and the returned value of each subject and report how many a green run would have missed (`selfTest` in the JSON) |
+| `check --self-test` | Plant known lies at the request, the answer and the returned value of each subject's own proven calls and report how many a green run would have missed (`selfTest` in the JSON). A subject none of whose calls was proven is printed as NOT MEASURED. A request or result lie is written into the recording; only a lie in the answer reaches the subject's code |
 | `check --evolve`, `--evolve=gate` | Add answers the spec does not have yet (a new field, a new enum value) and report a client that breaks on them; advisory, or failing the run with `=gate`. Stand-in only |
 | `check --report <file.html>` | Write the access report as one static HTML file. With `--record`, a test per failing finding is written under `<run dir>/exports` |
 | `check --baseline <file>`, `--update-baseline --reason <text>` | Findings in `lockstep-baseline.json` do not fail the run until their `expires` date |

@@ -137,10 +137,12 @@ describe("self-test: the catalog is checked too", () => {
   // Review of 2026-11-26: the kill rate did not depend on the subject. An SDK that sent no request
   // got "49 of 49 (100%)", and a subject that never received a lying answer was still counted as
   // having caught it through the control's own finding.
-  it("a subject that sends no request gets no lie planted and is reported as not measured", async () => {
+  // Two ways of sending nothing: the SDK throws (a finding of its own, so the call already fails
+  // clean), and the host fails to make the call (no finding at all, only an unproven call).
+  it.each([true, false])("a subject that sends no request gets no lie planted and is reported as not measured (SDK error: %s)", async (isSdkError) => {
     const real = harness.subjects[0]!;
     const silent = Object.assign(Object.create(real) as typeof real, {
-      invoke: async () => ({ kind: "ran" as const, outcome: { kind: "error" as const, error: { className: "TypeError", isSdkError: true, message: "thrown before sending" } }, records: [], ms: 0 }),
+      invoke: async () => ({ kind: "ran" as const, outcome: { kind: "error" as const, error: { className: "TypeError", isSdkError, message: "nothing was sent" } }, records: [], ms: 0 }),
     });
     const got = await plantLies(plan.contract, { ...harness, subjects: [silent] }, sampleCases(plan.contract, plan.seed), LIES, runtime);
     expect(got.planted).toBe(0);

@@ -188,3 +188,23 @@ describe("toFlow and helpers", () => {
     expect(capturePath("$")).toEqual([]);
   });
 });
+
+describe("one reader of the scenario format, with and without a spec", () => {
+  it("readScenarioFile reads the shape alone, keeps the file's name and token, and marks what left a scenario out as fatal", async () => {
+    const { readScenarioFile } = await import("../src/flows/authored.js");
+    const ok = readScenarioFile("name: demo\ntoken: tok_1\nscenarios:\n  - name: a\n    steps:\n      - operation: anythingAtAll\n");
+    expect(ok).toMatchObject({ name: "demo", token: "tok_1", problems: [], fatal: [] });
+    expect(ok.flows.map((flow) => flow.steps[0]!.operation)).toEqual(["anythingAtAll"]);
+    const bad = readScenarioFile("scenarios:\n  - steps: []\n  - name: b\n    steps: nope\n  - name: c\n    id: x\n    steps: []\n  - name: d\n    id: x\n    steps: []\n");
+    expect(bad.flows.map((flow) => flow.name)).toEqual(["c"]);
+    expect(bad.fatal).toEqual(["scenario 1: every scenario needs a nonempty name", "scenario b: needs a steps array", "scenario d: duplicate scenario id x"]);
+  });
+
+  it("parseScenarioDoc (audit, diff) is the same reader and throws the first fatal problem", async () => {
+    const { parseScenarioDoc } = await import("../src/scenario.js");
+    expect(parseScenarioDoc("token: t\nscenarios:\n  - name: a\n    steps: []\n")).toEqual({ token: "t", scenarios: [{ name: "a", steps: [] }] });
+    expect(() => parseScenarioDoc("scenarios:\n  - steps: []\n")).toThrow(/every scenario needs a nonempty name/);
+    expect(() => parseScenarioDoc("scenarios:\n  - name: a\n    id: x\n    steps: []\n  - name: b\n    id: x\n    steps: []\n")).toThrow(/duplicate scenario id x/);
+    expect(() => parseScenarioDoc("nothing: here\n")).toThrow(/scenarios array/);
+  });
+});
