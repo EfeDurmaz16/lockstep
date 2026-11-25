@@ -1510,3 +1510,23 @@ The cost of dual reading is the old extractor's phantoms where it read a path th
 
 What would flip it, per language: the frontend alone reading at least as much as the old extractor on
 the same sources, measured the same way.
+
+## Python and Go stay dual at the end of landing B (2026-11-25). This updates "Python stays on the old reader after the request-object work (2026-11-23)"
+
+Measured again at the end of landing B, the same way (`--legacy dual` against `--legacy off`, real
+routes only, name guesses left out) on the 161 non-held-out Python and Go sources of the fleet lock,
+the generated-SDK lock and the reader smoke corpus:
+
+- Python loses 397 real routes on 27 of 88 sources, and 7 sources are judged only in the dual read
+  (pinecone, replicate-python, hubspot-api-python, descope, firecrawl-py, livekit, ramp_mcp). The
+  largest single losses are python-slack-sdk 104 (`legacy_client` `api_call`), razorpay-python 53
+  (`getattr(session, method)` dispatch), vercel-py 50 and ramp-cli 39.
+- Go loses 138 on 16 of 73, and 4 are judged only in the dual read (dwolla-cli, checkout-sdk-go, godo,
+  twilio-go). The largest is fly-go 59 (`url.ResolveReference`).
+
+Earlier in landing B the same measure lost 739 routes on 45 sources; the class-resolution, sibling-entry
+and Go fixes closed most of it. So `src/routes/extract-python.ts`, `src/adapt/read-py.ts`,
+`src/routes/extract-lexical.ts` and the files they share stay, and so does `ReadOptions.legacy`. No old
+reader file was deleted in landing B.
+
+What would flip it, per language: the frontend alone reading at least as much on the same sources.
