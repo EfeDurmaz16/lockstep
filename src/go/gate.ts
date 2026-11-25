@@ -1,7 +1,9 @@
 /**
- * The Go half of generate's own gate: gofmt -l, go vet, go build and go test
- * on the emitted module. A buyer's CI runs the same commands on day one; a
- * generator whose output fails them is disqualified on sight.
+ * gofmt -l, go vet, go build and go test on a written Go module, run in this
+ * process, plus the Go environment and toolchain probe the check harness uses.
+ * generate's own gates run through the Spawner in src/emit/gates.ts; this file
+ * stays for the check harness (src/go/harness.ts, src/check.ts), the Go tests
+ * and bench/lab/campaign.ts.
  *
  * No network: GOPROXY=off and GOTOOLCHAIN=local, because the module depends on
  * the standard library only. A machine without Go skips the gate and says so;
@@ -9,9 +11,8 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
 
 export interface GoGateStep {
   name: "gofmt" | "vet" | "build" | "test";
@@ -115,89 +116,10 @@ export function runGoGate(moduleDir: string, options: { test?: boolean } = {}): 
   return gateResult(go.version, steps);
 }
 
-/**
- * Go source a module may hold and still be gated beside other work. A kit's module is its client, its models
- * and their tests: 100 KB for a small API, 19 MB for Stripe, whose compile holds 2 GB. Under this size a
- * command of the gate holds a few hundred megabytes.
- */
-export const CONCURRENT_GATE_BYTES = 1024 * 1024;
-
-function goSourceBytes(moduleDir: string): number {
-  let bytes = 0;
-  for (const entry of readdirSync(moduleDir, { recursive: true, withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith(".go")) bytes += statSync(join(entry.parentPath, entry.name)).size;
-  }
-  return bytes;
-}
-
-/** A gate that was begun and is read later. */
-export interface PendingGoGate {
-  /** The gate's result: what runGoGate gives for the same module. */
-  finish(): Promise<GoGateResult>;
-}
-
-/**
- * The gate's commands, run one after another on a thread of their own. Plain JavaScript given to the worker as
- * text, so it needs no file beside this one. It stops where runGoGate stops: after a command other than gofmt
- * and vet that did not exit 0.
- */
-const GATE_WORKER = `
-const { parentPort, workerData } = require("node:worker_threads");
-const { spawnSync } = require("node:child_process");
-const runs = [];
-for (const { name, command, args } of workerData.commands) {
-  const run = spawnSync(command, args, { cwd: workerData.cwd, env: workerData.env, encoding: "utf8", timeout: workerData.timeout });
-  runs.push({ status: run.status, stdout: run.stdout || "", stderr: run.stderr || (run.error ? run.error.message : "") });
-  if (run.status !== 0 && name !== "gofmt" && name !== "vet") break;
-}
-parentPort.postMessage(runs);
-`;
-
-/**
- * runGoGate, begun now and read later, so the caller can do other work in between: `generate` typechecks the
- * kit on this thread while the Go toolchain runs, which took the gate's 0.85 s out of a 1.9 s run on petstore.
- * The commands run in the order and with the stops runGoGate has, on a worker thread: the caller's work does
- * not return to the event loop, so a chain of child processes started from this thread would wait for it
- * after the first one. The result is the one runGoGate gives, and so is the work done.
- *
- * A module larger than `concurrentBytes` is not begun early. Its compile holds gigabytes, as the kit's
- * typecheck does, so the gate runs when `finish` is called, as runGoGate does.
- */
-export function beginGoGate(moduleDir: string, options: { test?: boolean; concurrentBytes?: number } = {}): PendingGoGate {
-  const go = gateToolchain(moduleDir);
-  if ("skipped" in go) return { finish: () => Promise.resolve(go.skipped) };
-  if (goSourceBytes(moduleDir) > (options.concurrentBytes ?? CONCURRENT_GATE_BYTES)) {
-    return { finish: () => Promise.resolve(runGoGate(moduleDir, options)) };
-  }
-  const commands = gateCommands(options);
-  const runs = new Promise<GoRun[]>((resolve, reject) => {
-    const worker = new Worker(GATE_WORKER, { eval: true, workerData: { commands, cwd: moduleDir, env: goEnv(), timeout: GATE_TIMEOUT_MS } });
-    worker.once("message", resolve);
-    worker.once("error", reject);
-  });
-  // A rejection is the caller's to see when it reads the gate, not an unhandled one in between.
-  runs.catch(() => undefined);
-  return {
-    finish: async () => gateResult(go.version, (await runs).map((run, index) => gateStep(commands[index]!.name, run))),
-  };
-}
-
 /** One line for a passing gate, the failing steps otherwise. */
 export function formatGoGate(result: GoGateResult): string {
   if (result.status === "skipped") return `go gate skipped: ${result.reason}`;
   const names = result.steps.map((step) => step.name).join(", ");
   if (result.status === "clean") return `go gate clean: ${names} (${result.version})`;
   return [`go gate FAILED (${result.version}):`, ...result.steps.filter((step) => !step.ok).map((step) => `  ${step.name}: ${step.detail.split("\n").join("\n    ")}`)].join("\n");
-}
-
-/** generate's call on the gate of the kit's go/ folder: print the result and set a failing exit code on red. */
-export function reportGoGateResult(result: GoGateResult): GoGateResult {
-  const text = formatGoGate(result);
-  if (result.status === "failed") {
-    process.stderr.write(`${text}\n`);
-    process.exitCode = 1;
-  } else {
-    process.stdout.write(`${text}\n`);
-  }
-  return result;
 }

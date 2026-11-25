@@ -165,3 +165,25 @@ export function sdkGroups(
     return { target, emitter: "native", run: memo(() => nativeRun(pack, emitContextOf(model, graph, index, inputs, target))) };
   });
 }
+
+/**
+ * The two notices `generate` prints for the SDKs (design-pr6 section 12, D1 and D9).
+ * D1: operations declare an idempotency header and the kit mints no key (the default `never`).
+ * D9: the spec declares no scheme a client can send, so the SDKs send the fallback credential when it is set.
+ * `configHeader`: the project file named the idempotency header itself, so the spec did not declare it.
+ */
+export function sdkNotices(model: ClientModel, configHeader?: string): string[] {
+  const notices: string[] = [];
+  const contracts = [...model.operations.values()];
+  const unminted = contracts.filter((contract) => contract.idempotency.header !== undefined && contract.idempotency.mint === "never");
+  if (unminted.length > 0 && configHeader === undefined) {
+    const header = unminted[0]!.idempotency.header!;
+    notices.push(`sdk: ${unminted.length} operation${unminted.length === 1 ? "" : "s"} declare${unminted.length === 1 ? "s" : ""} ${header}; the SDKs send it only when the caller passes a key. Set idempotency.mint: when-declared in lockstep.yaml to mint one per call.`);
+  }
+  const fallback = contracts.map((contract) => contract.auth.fallback).find((found) => found?.source === "default");
+  if (fallback) {
+    const where = fallback.placement === "bearer" ? "Authorization: Bearer <token>" : `${fallback.placement.header}: <token>`;
+    notices.push(`sdk: the spec declares no security scheme a client can send, so the SDKs send ${fallback.env} as ${where} when it is set. Set auth.fallback: none in lockstep.yaml to turn it off.`);
+  }
+  return notices;
+}

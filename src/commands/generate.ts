@@ -1,33 +1,72 @@
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { fidelityLines } from "../fidelity.js";
 import { graphOfView } from "../graph/legacy.js";
-import { join } from "node:path";
-import { beginGoGate, reportGoGateResult } from "../go/gate.js";
 import { ledgerCounts } from "../client/ledger.js";
+import type { KitIdentity } from "../client/model.js";
+import { formatGates, gatesFailed, gateTargets, runKitGates, tscErrors, type GateOutcome } from "../emit/gates.js";
+import { sdkNotices } from "../emit/registry.js";
 import { generateKit, StrictError, writeKit } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { commandGeneration, generateOutOf, projectOf, reportKitCompile, sources, specFrom, warnIfStub } from "./shared.js";
+import { commandGeneration, generateOutOf, projectOf, sources, specFrom, warnIfStub } from "./shared.js";
 
 /**
- * `lockstep generate`: resolveInputs, the graph, generateKit, writeKit (design-pr3 3.15). A format 1 lock is
- * migrated to format 2 on the way in, and its notes print once, before anything is written.
+ * `lockstep generate`: resolveInputs, the graph, generateKit, writeKit (design-pr3 3.15), then the kit gates
+ * (design-pr6 4.10). A format 1 lock is migrated to format 2 on the way in, and its notes print once, before
+ * anything is written.
  */
-export async function run({ argv }: CommandContext): Promise<void> {
-  if (!generateAndWrite(argv)) return exitAfterOutput(1);
+export async function run({ argv, runtime }: CommandContext): Promise<void> {
+  const targets = gateTargets(argv);
+  if ("error" in targets) {
+    process.stderr.write(`${targets.error}\n`);
+    return exitAfterOutput(2);
+  }
+  const identity = generateAndWrite(argv);
+  if (!identity) return exitAfterOutput(1);
   const out = generateOutOf(argv, projectOf(argv));
-  // The compile and Go gates run after generation returned: the spec view and the kit are garbage by then, and
-  // the in-process strict typecheck (which collects first) reuses their heap instead of growing past it.
-  // The Go gate is begun first and read last: the Go toolchain runs in its own processes while this one
-  // typechecks, and its line prints where it always did. A large module is not begun early (beginGoGate).
-  const goGate = argv.includes("--skip-go-gate") ? undefined : beginGoGate(join(out, "go"));
-  reportKitCompile(out);
+  // The gates run after generation returned: the spec view and the kit are garbage by then.
+  const outcomes = await runKitGates(out, identity, { level: argv.includes("--gate=full") ? "full" : "fast", spawn: runtime.spawn, targets: targets.targets });
+  reportGates(out, outcomes);
   warnIfStub(argv);
-  if (goGate) reportGoGateResult(await goGate.finish());
 }
 
-/** Generate and write the kit, print what generation reports, and return false when --strict refused it. */
-function generateAndWrite(argv: string[]): boolean {
+/** One line per language; a failing gate sets exit 1, and a TypeScript failure is written to COMPILE.md. */
+function reportGates(out: string, outcomes: readonly GateOutcome[]): void {
+  // A regenerate into a reused directory must not leave a stale failure report.
+  const report = join(out, "COMPILE.md");
+  const errors = tscErrors(outcomes);
+  if (errors.length === 0 && existsSync(report)) rmSync(report);
+  if (errors.length > 0) {
+    const byCode = new Map<string, number>();
+    for (const error of errors) {
+      const code = error.message.slice(0, error.message.indexOf(":"));
+      byCode.set(code, (byCode.get(code) ?? 0) + 1);
+    }
+    const top = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([code, count]) => `${code} x${count}`);
+    writeFileSync(report, [
+      "# Compile report",
+      "",
+      `The generated TypeScript does not strict-compile: ${errors.length} errors.`,
+      `Top codes: ${top.join(", ")}.`,
+      "",
+      ...errors.slice(0, 20).map((error) => `${error.file}:${error.line} ${error.message}`),
+      errors.length > 20 ? `... and ${errors.length - 20} more` : "",
+    ].join("\n") + "\n");
+  }
+  const text = formatGates(outcomes);
+  if (!text) return;
+  if (gatesFailed(outcomes)) {
+    process.stderr.write(`${text}\n${errors.length > 0 ? `See ${report}.\n` : ""}`);
+    process.exitCode = 1;
+  } else {
+    process.stdout.write(`${text}\n`);
+  }
+}
+
+/** Generate and write the kit, print what generation reports, and return its identity; undefined when --strict refused it. */
+function generateAndWrite(argv: string[]): KitIdentity | undefined {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
@@ -47,13 +86,12 @@ function generateAndWrite(argv: string[]): boolean {
   } catch (error) {
     if (!(error instanceof StrictError)) throw error;
     process.stderr.write(`${error.message}\n`);
-    return false;
+    return undefined;
   }
   const { written, skipped } = writeKit(kit, out);
   process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
-  for (const notice of kit.notices) process.stderr.write(`${notice}\n`);
-  return true;
+  for (const notice of [...kit.notices, ...sdkNotices(kit.model, inputs.client.idempotency?.header)]) process.stderr.write(`${notice}\n`);
+  return kit.model.identity;
 }
-

@@ -1,6 +1,6 @@
 // Spec, project, stub and judgment helpers shared by the commands, moved unchanged from src/cli.ts.
 // Finding and reading a spec lives in ./spec-load.ts and is exported again from here.
-import { closeSync, existsSync, mkdirSync, openSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { McpMode } from "../kit/options.js";
 import type { LoadedViews } from "../kit/generate.js";
@@ -93,36 +93,6 @@ export function checkKitCompiles(out: string): KitCompile {
   }
   const top = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${c} x${n}`);
   return { status: "errors", count: errors.length, top, errors };
-}
-
-export function reportKitCompile(out: string): void {
-  const result = checkKitCompiles(out);
-  // A regenerate into a reused directory must not leave a stale failure report.
-  const stale = join(out, "COMPILE.md");
-  if (result.status !== "errors" && existsSync(stale)) rmSync(stale);
-  if (result.status === "skipped") {
-    process.stdout.write("compile check skipped: node ambient types did not resolve\n");
-    return;
-  }
-  if (result.status === "clean") {
-    process.stdout.write("strict typecheck clean\n");
-    return;
-  }
-  const { count, top, errors } = result;
-  const report = [
-    `# Compile report`,
-    ``,
-    `The generated TypeScript does not strict-compile: ${count} errors.`,
-    `Top codes: ${top.join(", ")}.`,
-    ``,
-    ...errors.slice(0, 20).map((e) => `${e.file}:${e.line} ${e.message}`),
-    count > 20 ? `... and ${count - 20} more` : ``,
-  ].join("\n");
-  writeFileSync(join(out, "COMPILE.md"), `${report}\n`);
-  process.stderr.write(
-    `strict typecheck FAILED: ${count} errors (${top.join(", ")}). See ${join(out, "COMPILE.md")}.\n`,
-  );
-  process.exitCode = 1;
 }
 
 /** The summary `stats` and `analyze` print: name, version, counts and auth. */
