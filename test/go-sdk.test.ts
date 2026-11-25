@@ -1,8 +1,8 @@
-import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck } from "../src/check.js";
+import { editKit, engineCheck, type EngineCheck } from "./helpers/engine-check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { goModulePath } from "../src/go/emit.js";
 import { goCandidates, type SpellRow } from "../src/client/names/collisions.js";
@@ -13,7 +13,7 @@ function goMethodNames(tsMethod: string, op: { id: string; stream?: boolean }, s
 }
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
-import { goPlanFor, runGo } from "../src/go/harness.js";
+import { goPlanFor, runGo } from "./helpers/legacy/go-harness.js";
 import { startReferenceServer } from "../src/serve.js";
 import { goExported, goPackageName, sanitizeDoc } from "../src/go/names.js";
 import { writeGenerated } from "../src/write.js";
@@ -323,63 +323,38 @@ describe("Go names", () => {
 
 describe("check runs the Go SDK against HTTP", () => {
   const ir = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8"));
+  const go = { subjects: ["go"] } as const;
+  const goFindings = (report: EngineCheck): string[] => report.gating.filter((finding) => finding.subject === "sdk:go").map((finding) => `${finding.code} ${finding.operationKey ?? ""}`);
 
-  it("reports a Go column that passes on Harbor", async () => {
-    const report = await runLocalCheck(ir, { claims: false });
-    expect(report.claims[0]?.ok, report.claims[0]?.detail).toBe(true);
-    expect(report.claims[0]?.detail).toContain("async Python, and Go matched HTTP");
-    expect(report.go).toEqual({ ran: true, detail: `${report.scenarios} scenarios replayed through the generated Go SDK` });
+  it("proves every Harbor operation through the Go SDK", async () => {
+    const report = await engineCheck(HARBOR, go);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+    expect(report.verdict?.operations.every((row) => row.status === "proven"), report.text).toBe(true);
   }, 180_000);
 
   it("passes on an API at 2.x, whose module path ends in /v2 (review blocker: go.mod required v0.0.0)", async () => {
-    const v2 = parseOpenApi(HARBOR, readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"'));
-    expect(v2.version).toBe("2.0.0");
-    const report = await runLocalCheck(v2, { claims: false });
-    expect(report.claims[0]?.ok, report.claims[0]?.detail).toBe(true);
-    expect(report.claims[0]?.detail).toContain("async Python, and Go matched HTTP");
-  }, 180_000);
-
-  it("removes its harness directory and binary when the check ends (review: 155 dirs, 1.2 GB left behind)", async () => {
-    const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-tmp-"));
-    const previous = process.env.TMPDIR;
-    process.env.TMPDIR = scratch;
-    try {
-      expect(tmpdir()).toBe(scratch);
-      const report = await runLocalCheck(ir, { claims: false });
-      expect(report.go?.ran).toBe(true);
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-    expect(readdirSync(scratch).filter((name) => name.startsWith("lockstep-go-harness-"))).toEqual([]);
+    const text = readFileSync(HARBOR, "utf8").replace(/^ {2}version: .*$/m, '  version: "2.0.0"');
+    expect(parseOpenApi(HARBOR, text).version).toBe("2.0.0");
+    const report = await engineCheck(text, go);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 180_000);
 
   it("goes red when the Go SDK does not build (audit M01 passed green before)", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    files["go/customers.go"] = "package harbor\n\nthis is not Go\n";
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(report.claims[0]?.detail).toContain("generated Go did not build");
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/customers.go", () => "package harbor\n\nthis is not Go\n") });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report).some((line) => line.startsWith("LS-KIT-COMPILE"))).toBe(true);
   }, 180_000);
 
   it("goes red when the Go SDK calls the wrong path", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const before = files["go/customers.go"]!;
-    files["go/customers.go"] = before.replace('"/v1/customers/" + escapePathParam(id)', '"/v1/customerz/" + escapePathParam(id)');
-    expect(files["go/customers.go"]).not.toBe(before);
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(report.claims[0]?.detail).toMatch(/generated Go .*path: expected \/v1\/customers\//);
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/customers.go", (text) => text.replace('"/v1/customers/" + escapePathParam(id)', '"/v1/customerz/" + escapePathParam(id)')) });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).toContain("LS-REQ-ROUTE GET /v1/customers/{id}");
   }, 180_000);
 
   it("goes red when a Go model misnames a JSON field", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const before = files["go/models.go"]!;
-    files["go/models.go"] = before.replace('`json:"email"`', '`json:"mail"`');
-    expect(files["go/models.go"]).not.toBe(before);
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(report.claims[0]?.detail).toContain("generated Go");
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/models.go", (text) => text.replace('`json:"email"`', '`json:"mail"`')) });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the emitter drops a declared query parameter (review: WithQueryParam sent it and check passed)", async () => {
@@ -410,29 +385,26 @@ describe("check runs the Go SDK against HTTP", () => {
   }, 180_000);
 
   it("goes red when a Go model is missing a declared field (review: ExtraFields carried it and check passed)", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const before = files["go/models.go"]!;
-    const models = before
-      .replace(/(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1")
-      .replace(/(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1")
-      .replace('var newCustomerFields = map[string]struct{}{"email": {}, ', "var newCustomerFields = map[string]struct{}{")
-      .replace('"total": {}, ', "");
-    expect(models.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0, "every mutation applied").toBe((before.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0) - 3);
-    files["go/models.go"] = models;
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(report.claims[0]?.detail).toContain("Go type NewCustomer has no field for declared property email");
-    expect(report.claims[0]?.detail).toContain("Go type Order has no field for declared property total");
+    const report = await engineCheck(HARBOR, {
+      ...go,
+      edit: (kit) => editKit(kit, "go/models.go", (before) => {
+        const models = before
+          .replace(/(type NewCustomer struct \{\n)\tEmail +string +`json:"email"`\n/, "$1")
+          .replace(/(type Order struct \{\n(?:\t.*\n){3})\tTotal +int64 +`json:"total"`\n/, "$1")
+          .replace('var newCustomerFields = map[string]struct{}{"email": {}, ', "var newCustomerFields = map[string]struct{}{")
+          .replace('"total": {}, ', "");
+        expect(models.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0, "every mutation applied").toBe((before.match(/json:"email"|json:"total"|"total": \{\}/g)?.length ?? 0) - 3);
+        return models;
+      }),
+    });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 
   it("goes red when the Go pager walks the wrong continuation", async () => {
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const before = files["go/pagination.go"]!;
-    files["go/pagination.go"] = before.replace("q.Set(spec.param, cursor)", 'q.Set(spec.param, cursor+"x")');
-    expect(files["go/pagination.go"]).not.toBe(before);
-    const report = await runLocalCheck(ir, { files, claims: false });
-    expect(report.claims[0]?.ok).toBe(false);
-    expect(report.claims[0]?.detail).toMatch(/generated Go .*pagination/);
+    const report = await engineCheck(HARBOR, { ...go, edit: (kit) => editKit(kit, "go/pagination.go", (text) => text.replace("q.Set(spec.param, cursor)", 'q.Set(spec.param, cursor+"x")')) });
+    expect(report.ok).toBe(false);
+    expect(goFindings(report)).not.toEqual([]);
   }, 180_000);
 });
 

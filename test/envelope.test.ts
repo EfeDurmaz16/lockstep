@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck } from "../src/check.js";
+import { engineCheck } from "./helpers/engine-check.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { parseOpenApi } from "./helpers/compat.js";
 import { listItemsPath } from "../src/schema.js";
@@ -82,9 +82,8 @@ describe("reference envelope", () => {
     }
   });
 
-  it("passes claim 1 through claim 4 on the envelope fixture", async () => {
-    const report = await runLocalCheck(ir);
-    expect(report.ok, report.lines.join("\n")).toBe(true);
-    expect(report.claims.every((claim) => claim.ok)).toBe(true);
-  }, 60_000);
+  it("passes check on the envelope fixture", async () => {
+    const report = await engineCheck(resolve("test/fixtures/envelope-create.yaml"));
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+  }, 120_000);
 });

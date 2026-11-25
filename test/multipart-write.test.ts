@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
-import { runLocalCheck } from "../src/check.js";
+import { engineCheck } from "./helpers/engine-check.js";
 import { startReferenceServer } from "../src/serve.js";
-import { compare, type Observation } from "../src/harness.js";
+import { compare, type Observation } from "./helpers/legacy/harness.js";
 
 // apimatic class: a spec whose only op takes a multipart body. A string-only
 // body survives the form marshaling byte-identical, so it is comparable,
@@ -36,9 +36,8 @@ describe("multipart writes are comparable", () => {
   it("passes all four claims on a multipart-only spec", async () => {
     const ir = parseOpenApi("m", MULTIPART_ONLY);
     expect(kitCalls(ir)).toHaveLength(1);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(MULTIPART_ONLY);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
@@ -46,9 +45,8 @@ describe("enum beats an out-of-enum example", () => {
   it("passes all four claims with the first enum member everywhere", async () => {
     const ir = parseOpenApi("r", ENUM_VS_EXAMPLE);
     expect(JSON.stringify(kitCalls(ir))).not.toContain("mars-north-1");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(ENUM_VS_EXAMPLE);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
@@ -109,8 +107,7 @@ describe("transport-owned header parameters are ignored", () => {
   it("passes all four claims when the spec declares Content-Type beside a multipart body", async () => {
     const ir = parseOpenApi("c", MULTIPART_WITH_CT_PARAM);
     expect(ir.resources.flatMap((resource) => resource.operations).every((op) => op.headerParams.length === 0)).toBe(true);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(MULTIPART_WITH_CT_PARAM);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });

@@ -60,9 +60,8 @@ export const CHECK_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-stub", kind: "boolean" },
   { name: "--allow-private-spec-url", kind: "boolean" },
   { name: "--fetch-refs", kind: "boolean" },
-  // the old engine, for this stage only
-  { name: "--legacy", kind: "boolean", summary: "run the engine check used before (removed with the old modules)" },
-  // read by --legacy; refused by the engine with the replacement named
+  // flags of the check before the engine: refused with the replacement named
+  { name: "--legacy", kind: "boolean" },
   { name: "--ir", kind: "value" },
   { name: "--no-sweep", kind: "boolean" },
   { name: "--require-oracle", kind: "boolean" },

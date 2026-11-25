@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
-import { strictTypeErrors } from "../src/check.js";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { engineCheck } from "./helpers/engine-check.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -155,7 +156,8 @@ describe("declared header casing", () => {
     const dir = mkdtempSync(join(tmpdir(), "hc-"));
     writeGenerated(dir, { "sdk.ts": files["sdk.ts"] ?? "" });
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
-    const report = await (await import("../src/check.js")).runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.find((claim) => claim.id === "1")?.ok).toBe(true);
+    const report = await engineCheck(HEADER_CASE);
+    expect(report.verdict).toBeDefined();
+    expect(report.gating.filter((finding) => finding.subject.startsWith("sdk:")).map((finding) => `${finding.code} ${finding.claim}`)).toEqual([]);
   }, 120000);
 });

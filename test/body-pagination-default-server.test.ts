@@ -8,7 +8,6 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { kitIdentity } from "../src/client/identity.js";
-import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
@@ -244,15 +243,6 @@ describe("body pagination and client server defaults", () => {
         totalPagesPath: "$.pagination.totalPages",
       });
       expect(single?.pagination).toBeUndefined();
-      const proposed = proposeScenarios(ir).find((scenario) => scenario.reason === "pagination");
-      expect(proposed?.steps.map((step) => step.body)).toEqual([
-        { filter: "filter_1", limit: 2, page: 1 },
-        { filter: "filter_1", limit: 2, page: 2 },
-      ]);
-      expect(proposed?.needsHuman).toEqual(["body"]);
-      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
-      expect(proposed?.steps.every((step) => step.query === undefined)).toBe(true);
-
       const files = generateSurfaces(ir).files;
       expect(generateSurfaces(parseOpenApi("body-pages.json", spec(server.url))).files).toEqual(files);
       expect(files["sdk.ts"]).not.toContain("paginateSingles");
@@ -320,15 +310,6 @@ describe("body pagination and client server defaults", () => {
     });
     try {
       const ir = parseOpenApi("pager-dx.json", pagerDxSpec(server.url));
-      const proposed = proposeScenarios(ir).find((scenario) =>
-        scenario.reason === "pagination" && scenario.steps[0]?.operation === "listStringThings",
-      );
-      expect(proposed?.steps.map((step) => step.body)).toEqual([
-        { filter: "filter_1", limit: "2", page: "1" },
-        { filter: "filter_1", limit: "2", page: "2" },
-      ]);
-      expect(proposed?.needsHuman).toEqual(["body"]);
-      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
       const files = generateSurfaces(ir).files;
       const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-dx-"));
       writeGenerated(dir, files);

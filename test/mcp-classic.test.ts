@@ -8,7 +8,6 @@ import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
-import { runLocalCheck } from "../src/check.js";
 import { fatIr } from "../src/mcp-budget.js";
 import { loadProjectFile } from "../src/project.js";
 
@@ -124,16 +123,6 @@ describe("classic MCP mode", () => {
       else process.env.HARBOR_API_KEY = previousToken;
       await server.close();
     }
-  }, 30_000);
-
-  it("keeps claim 3 pointed at the surface the kit ships", async () => {
-    const stub = parseOpenApi("customer", readFileSync(resolve("examples/customer/openapi.yaml"), "utf8"));
-    const files = generateSurfaces(stub, { sanitizeIds: true, mcpMode: "classic" }).files;
-    const report = await runLocalCheck(stub, { limit: 4, files });
-    const claim = report.claims.find((row) => row.id === "3");
-    expect(claim?.title).toBe("selected direct mcp.ts tool calls match the SDK");
-    expect(claim?.ok, claim?.detail).toBe(true);
-    expect(claim?.detail).toContain("tool call");
   }, 30_000);
 
   it("refuses classic mode above the 15 tool cap", () => {

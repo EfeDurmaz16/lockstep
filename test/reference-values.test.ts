@@ -24,7 +24,7 @@ const MOVED = [
 ] as const;
 
 /** src/check.ts reads seedId and src/propose.ts reads requiredExampleValue through src/serve.ts; both files go with the old engine. */
-const STILL_HANDED_ON = ["requiredExampleValue", "seedId"];
+const STILL_HANDED_ON: string[] = [];
 
 describe("reference values moved out of src/serve.ts", () => {
   it.each(MOVED)("%s is a function of reference-values", (name) => {

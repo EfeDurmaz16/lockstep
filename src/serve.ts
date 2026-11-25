@@ -19,9 +19,6 @@ import type { ApiIR } from "./ir.js";
 import { standInTarget } from "./targets/standin.js";
 import { startRecordingServer, type Respond, type WireRequest } from "./wirekit/index.js";
 
-// For src/check.ts and src/propose.ts only, which are deleted with the engine before this one.
-export { requiredExampleValue, seedId } from "./legacy-emit/reference-values.js";
-
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 
 export interface ServeHandle {

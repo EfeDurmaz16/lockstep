@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
-import { runLocalCheck } from "../src/check.js";
+import { engineCheck } from "./helpers/engine-check.js";
 import { loadProjectFile } from "../src/project.js";
 import { renderReleaseWorkflow } from "../src/ci-workflow.js";
 import { renderCanonicalNpmScript } from "../src/canonical-npm.js";
@@ -49,10 +49,9 @@ describe("kit deliverable", () => {
     expect(again["sdk.ts"]).toContain("getNote");
     expect(again["ci/lockstep.yml"]).toBe(first["ci/lockstep.yml"]);
 
-    const check = await runLocalCheck(ir, { limit: 6, claims: true });
-    expect(check.ok, check.lines.join("\n")).toBe(true);
-    expect(check.claims.every((claim) => claim.ok)).toBe(true);
-  }, 40_000);
+    const report = await engineCheck(join(dir, "openapi.yaml"));
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+  }, 120_000);
 
   it("keeps a correct Harbor kit green after the kit files are added", async () => {
     const harborPath = resolve("examples/harbor/openapi.yaml");
@@ -62,9 +61,9 @@ describe("kit deliverable", () => {
     expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["MAINTAINING.md"]).toContain("You own this folder");
-    const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });
-    expect(check.ok, check.lines.join("\n")).toBe(true);
-  }, 40_000);
+    const report = await engineCheck(harborPath);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+  }, 120_000);
 
   it("keeps public copy honest about M3C and the panel", () => {
     const readme = readFileSync(resolve("README.md"), "utf8");

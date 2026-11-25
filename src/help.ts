@@ -281,8 +281,7 @@ A finding listed in lockstep-baseline.json does not fail the run until
 its expires date; --update-baseline --reason <text> accepts this run's.
 
 Removed: --ir and --gen <dir> (pass the spec and --kit <dir>),
---no-sweep (use --limit), --require-oracle (always on). check --legacy
-runs the engine used before, until its modules are deleted.
+--no-sweep (use --limit), --require-oracle (always on).
 Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
 `,
   explain: `lockstep explain <code> [<code>...]

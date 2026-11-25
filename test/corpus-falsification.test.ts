@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { compare, runHttp, type Step } from "../src/harness.js";
+import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
+import { parseOpenApi } from "./helpers/compat.js";
+import { compare, runHttp, type Step } from "./helpers/legacy/harness.js";
 import { startReferenceServer } from "../src/serve.js";
 
 function loadSpec(name: string, path: string) {
@@ -27,19 +27,20 @@ async function serve(body: unknown): Promise<{ url: string; close: () => Promise
 
 describe("corpus result falsification", () => {
   it("turns Widget red when a generated Python route is wrong", async () => {
-    const ir = loadSpec("widget", "examples/widget/openapi.yaml");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     // check runs the package under src/widget/, so break the route wherever Python code carries it.
-    const routed = Object.keys(files).filter((path) => path.endsWith(".py") && (files[path] ?? "").includes('f"/users'));
+    let routed: string[] = [];
+    const report = await engineCheck("examples/widget/openapi.yaml", {
+      edit: (kit) => {
+        routed = kitFilesEnding(kit, ".py").filter((path) => readFileSync(join(kit, path), "utf8").includes('f"/users'));
+        for (const path of routed) editKit(kit, path, (text) => text.replaceAll('f"/users', 'f"/broken-users'));
+      },
+    });
     expect(routed).toContain("src/widget/resources/users.py");
-    for (const path of routed) files[path] = (files[path] ?? "").replaceAll('f"/users', 'f"/broken-users');
-
-    const report = await runLocalCheck(ir, { files, limit: 2, claims: false });
-    const claim = report.claims.find((row) => row.id === "1");
     expect(report.ok).toBe(false);
-    expect(claim?.ok).toBe(false);
-    expect(claim?.detail).toMatch(/generated Python[\s\S]*path: expected/);
-  }, 30_000);
+    const python = report.gating.filter((finding) => finding.subject === "sdk:python");
+    expect(python.map((finding) => finding.code)).toContain("LS-REQ-ROUTE");
+    expect(report.gating.filter((finding) => finding.subject === "sdk:typescript")).toEqual([]);
+  }, 180_000);
 
   it("turns Harbor red when the harness observes a client on the wrong path", async () => {
     const ir = loadSpec("harbor", "examples/harbor/openapi.yaml");

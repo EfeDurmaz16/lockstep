@@ -5,11 +5,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck } from "../src/check.js";
+import { editKit, engineCheck, kitFilesEnding } from "./helpers/engine-check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runTs, type Step } from "../src/harness.js";
-import { proposeScenarios } from "../src/propose.js";
+import { compare, runHttp, runTs, type Step } from "./helpers/legacy/harness.js";
 import { spawnPython } from "../src/python-floor.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
@@ -250,78 +249,29 @@ except RuntimeError as error:
   }, 60_000);
 });
 
+/** Plants in the built TypeScript modules the subjects run (dist/sdk), in every file the pattern is found in. */
+function sabotagePager(kit: string, pattern: RegExp, replacement: string): void {
+  const files = kitFilesEnding(kit, ".mjs").filter((path) => path.startsWith("dist/sdk/") && pattern.test(readFileSync(join(kit, path), "utf8")));
+  expect(files.length, "the plant found a pager to break").toBeGreaterThan(0);
+  for (const path of files) editKit(kit, path, (text) => text.replace(pattern, replacement));
+}
+
 describe("check exercises pagers", () => {
-  it("proposes a runnable page walk for offset pagination", () => {
-    const ir = parseOpenApi("giftform.json", OFFSET_ENVELOPE_SPEC);
-    const proposed = proposeScenarios(ir);
-    const paging = proposed.find((item) => item.reason === "pagination");
-    expect(paging).toBeDefined();
-    expect(paging?.needsHuman).toEqual([]);
-    expect(paging?.steps[0]?.walkPages).toBe(3);
-    expect(paging?.steps[1]?.query?.offset).toBe(2);
-  });
-
-  it("keeps a page-walk proposal for every pageable resource, whatever the budget", () => {
-    const base = JSON.parse(OFFSET_ENVELOPE_SPEC) as { paths: Record<string, unknown> };
-    const listPath = base.paths["/things"];
-    base.paths["/widgets"] = JSON.parse(
-      JSON.stringify(listPath).replace("listThings", "listWidgets"),
-    );
-    base.paths["/gadgets"] = JSON.parse(
-      JSON.stringify(listPath).replace("listThings", "listGadgets"),
-    );
-    const ir = parseOpenApi("giftform-many.json", JSON.stringify(base));
-    // A budget of one cannot drop the page-walk gates: one per pageable resource survives.
-    const proposed = proposeScenarios(ir, 1);
-    const walks = proposed.filter((item) => item.reason === "pagination" && item.steps[0]?.walkPages);
-    expect(walks).toHaveLength(3);
-    for (const walk of walks) expect(walk.needsHuman).toEqual([]);
-  });
-
-  it("proposes a runnable walk for a cursor list without a declared cursor field", () => {
-    const spec = JSON.parse(OFFSET_TYPED_SPEC) as {
-      paths: { "/items": { get: { parameters: Array<{ name: string; in: string; schema: object }> } } };
-    };
-    spec.paths["/items"].get.parameters = [
-      { in: "query", name: "cursor", schema: { type: "string" } },
-      { in: "query", name: "limit", schema: { type: "integer" } },
-    ];
-    const ir = parseOpenApi("cursor-loose.json", JSON.stringify(spec));
-    expect(ir.resources[0]?.operations[0]?.pagination?.cursorPath).toBeUndefined();
-    const paging = proposeScenarios(ir).find((item) => item.reason === "pagination");
-    expect(paging?.needsHuman).toEqual([]);
-    expect(paging?.steps).toHaveLength(1);
-    expect(paging?.steps[0]?.walkPages).toBe(3);
-  });
-
   it("fails check when the generated pager stops after page one", async () => {
-    const ir = parseOpenApi("gatecheck.json", OFFSET_TYPED_SPEC);
-    const clean = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sabotaged = { ...clean, "sdk.ts": clean["sdk.ts"]!.replace(/ {6}offset \+= rows\.length;/g, "      break;") };
-    expect(sabotaged["sdk.ts"]).not.toBe(clean["sdk.ts"]);
-    const broken = await runLocalCheck(ir, { limit: 20, claims: false, files: sabotaged });
-    const claim = broken.claims.find((row) => row.id === "1");
-    expect(claim?.ok).toBe(false);
-    expect(claim?.detail).toMatch(/pagination: expected 5 items/);
-    const healthy = await runLocalCheck(ir, { limit: 20, claims: false, files: clean });
-    expect(healthy.claims.find((row) => row.id === "1")?.ok).toBe(true);
+    // The clean kit first: a red here is not the pager's, and the sabotage below would then prove nothing.
+    const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
+    expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, / {12}offset \+= rows\.length;/g, "            break;") });
+    expect(broken.ok).toBe(false);
+    expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
 
   it("fails check loudly when the pager throws instead of walking", async () => {
-    const ir = parseOpenApi("gatecheck.json", OFFSET_TYPED_SPEC);
-    const clean = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sabotaged = {
-      ...clean,
-      "sdk.ts": clean["sdk.ts"]!.replace(
-        /const rows = \(page as \{ "data"\?: [^;]+;/,
-        'const rows: never[] = (() => { throw new Error("sabotaged pager"); })();',
-      ),
-    };
-    expect(sabotaged["sdk.ts"]).not.toBe(clean["sdk.ts"]);
-    const broken = await runLocalCheck(ir, { limit: 20, claims: false, files: sabotaged });
-    const claim = broken.claims.find((row) => row.id === "1");
-    expect(claim?.ok).toBe(false);
-    expect(claim?.detail).toMatch(/generated pager could not walk pages/);
+    const healthy = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"] });
+    expect(healthy.ok, healthy.failures.join("\n") || healthy.text).toBe(true);
+    const broken = await engineCheck(OFFSET_TYPED_SPEC, { subjects: ["ts"], edit: (kit) => sabotagePager(kit, /const rows = [^;]+;/, 'const rows = (() => { throw new Error("sabotaged pager"); })();') });
+    expect(broken.ok).toBe(false);
+    expect(broken.failures.some((line) => line.includes("sdk:typescript"))).toBe(true);
   }, 120_000);
 
   it("does not demand walk evidence from an operation the generator gives no pager", async () => {
