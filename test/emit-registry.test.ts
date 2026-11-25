@@ -6,7 +6,6 @@ import { SDK_TARGETS } from "../src/emit/contract.js";
 import type { LegacySdkBuild } from "../src/emit/legacy/shared.js";
 import { emitContextOf, packOf, packRegistry, PACKS, SDK_EMITTER, sdkGroups, SWITCHES } from "../src/emit/registry.js";
 import type { LanguagePack } from "../src/emit/pack.js";
-import { PackNotBuilt } from "../src/emit/pack.js";
 import { stubPack } from "../src/emit/packs-test/stub/index.js";
 import { generateKit, kitFiles } from "../src/kit/generate.js";
 import { inputsOf } from "../src/kit/inputs.js";
@@ -39,9 +38,8 @@ describe("the pack registry and the switch", () => {
     expect(packOf("ruby")).toBeUndefined();
   });
 
-  test("the stub packs throw PackNotBuilt and name the fixed vector host paths the runtime lanes build", () => {
+  test("the language packs name the fixed vector host paths the runtime lanes build", () => {
     const ts = packOf("ts")!;
-    expect(() => ts.emit({} as never)).toThrow(PackNotBuilt);
     const host = ts.vectors.runtimeHost("/root", "/scratch");
     expect(host.args).toEqual(["--experimental-strip-types", "/root/runtime/ts/test/vector-host.ts", "--scratch", "/scratch"]);
     const go = packOf("go")!.vectors.runtimeHost("/root", "/scratch");
