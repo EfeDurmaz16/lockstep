@@ -35,6 +35,7 @@ import {
   joinValues,
   lambdaObject,
   libraryClassOf,
+  psr17Request,
   litStr,
   makeStr,
   navigate,
@@ -1042,8 +1043,8 @@ class Engine {
    */
   unboundSite(fn: FnIR, call: CallExpr, at: SourceRef, env: EvalEnv): { pending?: UnreadSite; own?: true } | undefined {
     if (call.k !== "call") return undefined;
-    // urllib.request.Request(url): a library object is built, nothing is sent (its sink is urlopen).
-    if (libraryClassOf(call, env) !== undefined) return undefined;
+    // urllib.request.Request(url) or a PSR-17 factory call: a library object is built, nothing is sent.
+    if (libraryClassOf(call, env) !== undefined || psr17Request(call, env) !== undefined) return undefined;
     const callee = call.callee;
     // Go `T(x)` with T a type of the package is a conversion, never a call (Fern Go UnmarshalJSON:
     // FulfilledAdHocExecutePromptEvent(unmarshaler.embed)); a class name read as a transport made each one unread.

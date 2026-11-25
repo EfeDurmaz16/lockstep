@@ -173,6 +173,98 @@ describe("PHP fixtures from public SDKs", () => {
 });
 
 describe("PHP library idioms", () => {
+  it("PSR-17: createRequest($method, $uri) and its with*() calls, sent with PSR-18 sendRequest (mailgun/mailgun-php@181ddb69 RequestBuilder shape, MIT)", async () => {
+    // OLD (165eb7c7): a request built by a PSR-17 factory was no library object, so every send was a dynamic-path site.
+    const facts = await readSnippet("php", {
+      "src/HttpClient/RequestBuilder.php": [
+        "<?php",
+        "namespace Mailgun\\HttpClient;",
+        "use Http\\Discovery\\Psr17FactoryDiscovery;",
+        "use Psr\\Http\\Message\\RequestFactoryInterface;",
+        "use Psr\\Http\\Message\\RequestInterface;",
+        "class RequestBuilder {",
+        "  private $requestFactory;",
+        "  public function create(string $method, string $uri, array $headers = []): RequestInterface {",
+        "    $request = $this->getRequestFactory()->createRequest($method, $uri);",
+        "    foreach ($headers as $name => $value) {",
+        "      $request = $request->withAddedHeader($name, $value);",
+        "    }",
+        "    return $request;",
+        "  }",
+        "  private function getRequestFactory(): RequestFactoryInterface {",
+        "    if (null === $this->requestFactory) {",
+        "      $this->requestFactory = Psr17FactoryDiscovery::findRequestFactory();",
+        "    }",
+        "    return $this->requestFactory;",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+      "src/Api/Domain.php": [
+        "<?php",
+        "namespace Mailgun\\Api;",
+        "use Mailgun\\HttpClient\\RequestBuilder;",
+        "use Psr\\Http\\Client\\ClientInterface;",
+        "class Domain {",
+        "  public function __construct(private ClientInterface $httpClient, private RequestBuilder $requestBuilder) {}",
+        "  public function show(string $domain) {",
+        "    return $this->httpClient->sendRequest($this->requestBuilder->create('GET', sprintf('/v4/domains/%s', $domain)));",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["GET /v4/domains/{domain}"]);
+  });
+
+  it("PSR-17: createUri($text) is the text, and withQuery() on it keeps the path (webscraping-ai/webscraping-ai-php@f6d77efe Client.php shape, MIT)", async () => {
+    const facts = await readSnippet("php", {
+      "src/Client.php": [
+        "<?php",
+        "namespace WebScrapingAI;",
+        "use Psr\\Http\\Client\\ClientInterface;",
+        "use Psr\\Http\\Message\\RequestFactoryInterface;",
+        "use Psr\\Http\\Message\\UriFactoryInterface;",
+        "class Client {",
+        "  private string $baseUrl = 'https://api.webscraping.ai';",
+        "  public function __construct(private ClientInterface $httpClient, private RequestFactoryInterface $requestFactory, private UriFactoryInterface $uriFactory) {}",
+        "  public function html(string $url) { return $this->get('/html', ['url' => $url]); }",
+        "  private function get(string $path, array $params) {",
+        "    $uri = $this->uriFactory->createUri($this->baseUrl . $path);",
+        "    $uri = $uri->withQuery(http_build_query($params));",
+        "    $request = $this->requestFactory->createRequest('GET', $uri)->withHeader('Accept', 'application/json');",
+        "    return $this->httpClient->sendRequest($request);",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["GET /html"]);
+  });
+
+  it("ltrim($path, '/') keeps the path; an unseen base before it is the origin (pusher/pusher-http-php@058d8464 Pusher.php shape, MIT)", async () => {
+    // OLD (165eb7c7): ltrim was no builtin, so `$this->client->request('POST', ltrim($path, '/'))` had no path.
+    const facts = await readSnippet("php", {
+      "src/Pusher.php": [
+        "<?php",
+        "namespace Pusher;",
+        "use GuzzleHttp\\Client;",
+        "class Pusher {",
+        "  private Client $client;",
+        "  private array $settings;",
+        "  public function __construct(array $options) { $this->settings = $options; $this->client = new Client(); }",
+        "  public function trigger($body) { return $this->post('/events', $body); }",
+        "  public function post(string $path, $body) {",
+        "    $path = $this->settings['base_path'] . $path;",
+        "    return $this->client->request('POST', ltrim($path, '/'), ['body' => $body]);",
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(routes(facts)).toEqual(["POST /events"]);
+  });
+
   it("Guzzle: request('GET', $uri), the verb helpers and their Async forms, with query and json options", async () => {
     const facts = await readSnippet("php", {
       "Api.php": [

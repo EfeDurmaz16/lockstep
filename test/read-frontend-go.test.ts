@@ -570,6 +570,29 @@ describe("Go recall causes with the old extractors off (landing B)", () => {
     expect(shapesOf(model)).toEqual(["GET /portfolios/{portfolioID}/activities/{id}", "POST /portfolios/{portfolioID}/order"]);
   });
 
+  it("resolves a path through url.Parse and base.ResolveReference(&url.URL{Path: p.Path}) (superfly/fly-go@8fa65b43 flaps/flaps.go, Apache-2.0)", async () => {
+    // OLD (165eb7c7): `newPath.Path` of a parsed URL and the url.URL literal were unknown, so every flaps request
+    // was a dynamic-path site and 57 routes were read only by the old extractor.
+    const model = await readSnippetModel("go", {
+      "go.mod": "module github.com/superfly/fly-go\n",
+      "flaps/flaps.go": [
+        "package flaps",
+        "",
+        'import (\n\t"context"\n\t"fmt"\n\t"net/http"\n\t"net/url"\n)',
+        "",
+        "type Client struct {\n\tbaseUrl    *url.URL\n\thttpClient *http.Client\n}",
+        "",
+        "func (f *Client) urlFromBaseUrl(pathAndQueryString string) (*url.URL, error) {\n\tnewUrl := *f.baseUrl\n\tnewPath, err := url.Parse(pathAndQueryString)\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treturn newUrl.ResolveReference(&url.URL{\n\t\tPath:     newPath.Path,\n\t\tRawPath:  newPath.RawPath,\n\t\tRawQuery: newPath.RawQuery,\n\t}), nil\n}",
+        "",
+        'func (f *Client) NewRequest(ctx context.Context, method, path string) (*http.Request, error) {\n\ttargetEndpoint, err := f.urlFromBaseUrl(fmt.Sprintf("/v1%s", path))\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\treturn http.NewRequestWithContext(ctx, method, targetEndpoint.String(), nil)\n}',
+        "",
+        'func (f *Client) GetApp(ctx context.Context, name string) error {\n\t_, err := f.NewRequest(ctx, http.MethodGet, fmt.Sprintf("/apps/%s", name))\n\treturn err\n}',
+        "",
+      ].join("\n"),
+    });
+    expect(shapesOf(model)).toEqual(["GET /v1/apps/{name}"]);
+  });
+
   it("does not take a conversion to a package type for an unread call (vellum-ai/vellum-client-go@7b5a98b8, MIT, Fern)", async () => {
     // ad_hoc.go UnmarshalJSON: `*f = FulfilledAdHocExecutePromptEvent(unmarshaler.embed)` converts, it calls nothing.
     const model = await readSnippetModel("go", {

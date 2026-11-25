@@ -888,6 +888,8 @@ const FREE_BUILTINS = new Map<string, Builtin>([
   ["strtoupper", "upper"],
   ["strtolower", "lower"],
   ["trim", "trim"],
+  // PHP ltrim($path, '/'): the path shape is the same once slashes are collapsed. Not rtrim, which trims a base URL.
+  ["ltrim", "identity"],
   ["implode", "join-php"],
   ["urljoin", "url-join"],
   ["cast", "second"],
@@ -926,7 +928,9 @@ const RUNTIME_HELPERS = new Map<string, RuntimeHelper>([
 ]);
 
 /** Methods on a string (or array) value. */
-const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join" | "replace" | "concat-method" | "receiver">([
+const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join" | "replace" | "concat-method" | "receiver" | "split">([
+  // Python and Ruby s.split("/"): the pieces of the text (splitValue).
+  ["split", "split"],
   ["toUpperCase", "upper"],
   ["upper", "upper"],
   ["ToUpper", "upper"],
@@ -941,6 +945,8 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   // C# path.TrimStart('/') and TrimEnd('/'): the path shape is the same once slashes are collapsed.
   ["TrimStart", "receiver"],
   ["TrimEnd", "receiver"],
+  // Python path.lstrip("/"), for the same reason. Not rstrip: base_url.rstrip("/") is a base URL, never the path.
+  ["lstrip", "receiver"],
   ["toString", "receiver"],
   ["to_s", "receiver"],
   ["ToString", "receiver"],
@@ -967,10 +973,13 @@ const METHOD_BUILTINS = new Map<string, Builtin | "format" | "formatted" | "join
   ["addQueryParameter", "receiver"],
   ["addEncodedQueryParameter", "receiver"],
   ["setQueryParameter", "receiver"],
+  // PSR-7 UriInterface: $uri->withQuery($q) and withFragment($f) on a URI value keep its path.
+  ["withQuery", "receiver"],
+  ["withFragment", "receiver"],
 ]);
 
 /** Method builtins that apply to a string receiver only: on anything else they are a library's own method. */
-const STRING_ONLY_METHODS = new Set(["newBuilder", "build", "addPathSegment", "addPathSegments", "addEncodedPathSegment", "addEncodedPathSegments", "addQueryParameter", "addEncodedQueryParameter", "setQueryParameter"]);
+const STRING_ONLY_METHODS = new Set(["withQuery", "withFragment", "newBuilder", "build", "addPathSegment", "addPathSegments", "addEncodedPathSegment", "addEncodedPathSegments", "addQueryParameter", "addEncodedQueryParameter", "setQueryParameter"]);
 
 /** Methods whose receiver must be a value in scope (a local, a parameter, a field), never a module name. */
 const VALUE_METHOD_BUILTINS = new Map<string, "url-join">([
@@ -1177,7 +1186,9 @@ function applyBuiltin(kind: Builtin, args: readonly Value[], call: CallExpr, env
     }
     case "url-join": {
       const base = toStr(first);
-      const path = toStr(args[1] ?? absent());
+      // Go base.ResolveReference(&url.URL{Path: p, RawQuery: q}): the reference is its Path.
+      const reference = args[1]?.t === "obj" ? own(args[1].entries, "Path") : undefined;
+      const path = toStr(reference ?? args[1] ?? absent());
       // urljoin(base, "/x") keeps only the path; a relative path is added under the base.
       const absolutePath = path.alts.length > 0 && path.alts.every((alt) => alt[0] !== undefined && "lit" in alt[0] && alt[0].lit.startsWith("/"));
       return strValue(absolutePath ? path : joinPair(base, path, "/"));
@@ -1386,9 +1397,26 @@ function builtin(call: CallExpr, env: EvalEnv): Value | undefined {
     }
     case "concat-method":
       return receiver.t === "arr" ? undefined : strValue(concatAll([toStr(receiver), ...args.map(toStr)]));
+    case "split":
+      return splitValue(receiver, args[0]);
     default:
       return receiver.t === "arr" ? undefined : applyBuiltin(method, [receiver, ...args], call, env);
   }
+}
+
+/**
+ * `s.split(sep)` with a literal separator. A literal text splits into its pieces. A parameter's text is the
+ * parameter at key path "split", so each piece (`owner, name = name.split("/", 1)`, replicate-python) is still
+ * the caller's value, a hole in a path, and a caller that passes text gets no key and an unknown piece.
+ * Anything else is unknown, as before.
+ */
+function splitValue(receiver: Value, separator: Value | undefined): Value | undefined {
+  const sep = separator ? singleLiteral(separator) : undefined;
+  if (sep === undefined || sep === "") return undefined;
+  const text = singleLiteral(receiver);
+  if (text !== undefined) return { t: "arr", items: text.split(sep).map((piece) => strValue(litStr(piece))), open: false };
+  if (receiver.t === "param") return { t: "param", ref: { ...receiver.ref, keyPath: [...(receiver.ref.keyPath ?? []), "split"] } };
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -1657,6 +1685,8 @@ function evalField(expr: Extract<Expr, { k: "field" }>, env: EvalEnv): Value {
       // url.href and url.toString() of a URL value are its text; its origin parts are holes named after them
       // (`${u.protocol}//${u.host}/settings/regions` is a path under the host).
       if (expr.name === "href") return obj;
+      // Go: u.Path of a parsed URL value (url.Parse is the text) is that text; the send cuts its query.
+      if (env.facts.language === "go" && expr.name === "Path") return obj;
       if (URL_PARTS.has(expr.name)) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
       // A free name's member (`opts.path` where opts is not read): still a hole, named after the member.
       if (obj.v.alts.length === 1 && obj.v.alts[0]!.length === 1 && "hole" in obj.v.alts[0]![0]! && !obj.v.alts[0]![0]!.param) return strValue(makeStr([[{ hole: expr.name }]], false, "literal"));
@@ -1773,6 +1803,33 @@ function libraryFactory(call: CallExpr, env: EvalEnv): Value | undefined {
   return { t: "obj", entries, open: true };
 }
 
+/** Namespaces whose PSR-17 request factory a PHP file names when it builds a request: the interface and php-http discovery. */
+const PSR17_IMPORTS = ["Psr/Http/Message", "Http/Discovery"];
+
+/**
+ * PHP PSR-17 factories, in a file that imports the PSR-7 message interfaces or php-http discovery.
+ * `$factory->createRequest($method, $uri)` (RequestFactoryInterface) is a library request object with the
+ * method as $0 and the URI as $1, like `new Request($method, $uri)`, so the with*() calls after it are recorded
+ * (builderStep) and a PSR-18 sendRequest row reads it (mailgun-php RequestBuilder).
+ * `$factory->createUri($text)` (UriFactoryInterface) is the URI text itself (webscraping-ai-php).
+ * A receiver whose value is a package instance is the package's own method and is left to it.
+ */
+export function psr17Request(call: CallExpr, env: EvalEnv): Value | undefined {
+  if (call.k !== "call" || env.facts.language !== "php" || call.callee.k !== "field") return undefined;
+  const name = call.callee.name;
+  if (!((name === "createRequest" && call.args.length === 2) || (name === "createUri" && call.args.length === 1))) return undefined;
+  const index = programIndex(env.facts);
+  if (!index.importsOf(env.fn.file).some((imp) => PSR17_IMPORTS.some((from) => imp.from === from || imp.from.startsWith(`${from}/`)))) return undefined;
+  if (evaluate(call.callee.obj, env).t === "instance") return undefined;
+  if (name === "createUri") return evaluate(call.args[0]!.value, env);
+  const entries = record<Value>();
+  entries.$type = strValue(litStr("RequestInterface"));
+  argValues(call, env).forEach((value, at) => {
+    entries[`$${at}`] = value;
+  });
+  return { t: "obj", entries, open: true };
+}
+
 /**
  * A method called on a library object (a value with $type that no rule of the package binds): the object with
  * the call recorded as an entry named after the method, its first argument the value (`name$1` the second, an
@@ -1828,7 +1885,7 @@ function evalCall(expr: CallExpr, env: EvalEnv): Value {
   }
   const folded = builtin(expr, env);
   if (folded) return folded;
-  const libraryObject = libraryConstructed(expr, env) ?? libraryFactory(expr, env);
+  const libraryObject = libraryConstructed(expr, env) ?? libraryFactory(expr, env) ?? psr17Request(expr, env);
   if (libraryObject) return libraryObject;
   const step = builderStep(expr, env);
   if (step) return step;

@@ -492,6 +492,49 @@ describe("Python value flow end to end (readSnippet, old extractors off)", () =>
   });
 });
 
+describe("Python string methods on paths (readSnippet, old extractors off)", () => {
+  it("path.lstrip('/') keeps the path (slackapi/python-slack-sdk@1b59fea3 web/internal_utils.py _get_url shape, MIT)", async () => {
+    // OLD (165eb7c7): lstrip was no builtin, so every api_call path was unknown and 104 routes were read only by the old extractor.
+    const facts = await readSnippet("python", {
+      "client.py": [
+        "from urllib.parse import urljoin",
+        "import requests",
+        "",
+        "def _get_url(base_url, api_method):",
+        '    api_method = api_method.lstrip("/")',
+        "    return urljoin(base_url, api_method)",
+        "",
+        "class WebClient:",
+        '    base_url = "https://slack.com/api/"',
+        "",
+        "    def chat_post_message(self, channel):",
+        '        return requests.post(_get_url(self.base_url, "chat.postMessage"), json={"channel": channel})',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["POST /api/chat.postMessage"]);
+  });
+
+  it("the pieces of a parameter split on '/' are still the caller's value (replicate/replicate-python@d2956ff9 deployment.py, Apache-2.0)", async () => {
+    // OLD (165eb7c7): `owner, name = name.split("/", 1)` made both pieces unknown, so the path was a dynamic-path site.
+    const facts = await readSnippet("python", {
+      "deployments.py": [
+        "import httpx",
+        "",
+        "class Deployments:",
+        "    def __init__(self, client: httpx.Client):",
+        "        self._client = client",
+        "",
+        "    def get(self, name):",
+        '        owner, name = name.split("/", 1)',
+        '        return self._client.request("GET", f"/v1/deployments/{owner}/{name}")',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate.replace(/\{[^}]*\}/g, "{}")}`)).toEqual(["GET /v1/deployments/{}/{}"]);
+  });
+});
+
 // Landing B recall stage: one case per cause that kept the Python frontend below the old extractors on a
 // non-held-out clone. Each snippet is a trimmed copy of the named file; the shapes are kept, the bodies cut.
 describe("Python recall causes with the old extractors off (landing B)", () => {
