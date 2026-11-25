@@ -189,6 +189,14 @@ export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "r
  * Moved from src/legacy-emit/shared.ts.
  */
 export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id"]);
+/**
+ * The client members the PR 6 runtimes own (design-pr6 A7), beside what the legacy emitters own: the Python
+ * runtime adds `with_streaming_response` and `request`, the Go runtime `WithOptions`. The TypeScript runtime's
+ * `withOptions`, `request` and `close` are already in JS_CLIENT_MEMBERS. PY_CLIENT_MEMBERS stays as the legacy
+ * emitter reads it, so legacy kits keep their bytes.
+ */
+export const PY_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set([...PY_CLIENT_MEMBERS, "with_streaming_response", "request"])) as ReadonlySet<string>;
+export const GO_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set(["WithOptions"])) as ReadonlySet<string>;
 /** Parameter names a generated TypeScript method owns. Moved from src/legacy-emit/shared.ts. */
 export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
 /** Parameter names a generated Python method owns. Moved from src/legacy-emit/shared.ts. */
@@ -411,7 +419,7 @@ const PY_PROFILE: TargetProfile = Object.freeze({
   casing: casingTable("snake", { package: "snake" }),
   verbs: Object.freeze({}),
   reserved: PY_RESERVED_ALL,
-  runtimeNames: Object.freeze({ client: PY_CLIENT_MEMBERS, params: PY_OPERATION_CONTROL_NAMES, types: PY_TYPE_RESERVED, model: PYDANTIC_MODEL_RESERVED }),
+  runtimeNames: Object.freeze({ client: PY_RUNTIME_CLIENT_MEMBERS, params: PY_OPERATION_CONTROL_NAMES, types: PY_TYPE_RESERVED, model: PYDANTIC_MODEL_RESERVED }),
   joiner: ".",
   capabilities: PY_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {
@@ -437,7 +445,7 @@ const GO_PROFILE: TargetProfile = Object.freeze({
   casing: casingTable("pascal", { param: "camel", package: "lower" }),
   verbs: Object.freeze({}),
   reserved: GO_RESERVED_ALL,
-  runtimeNames: Object.freeze({ params: RESERVED_LOCALS }),
+  runtimeNames: Object.freeze({ client: GO_RUNTIME_CLIENT_MEMBERS, params: RESERVED_LOCALS }),
   joiner: "",
   capabilities: GO_CAPABILITIES,
   spell(words: readonly string[], role: NameRole): string {
