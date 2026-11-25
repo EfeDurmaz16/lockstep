@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, hash as hashOnce } from "node:crypto";
 import { bodyEncodingForContentType, type ApiIR } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
 import type { Dialect, Digest } from "../source/document.js";
@@ -200,9 +200,10 @@ function cloneJson<T>(value: T): T {
   return value !== null && typeof value === "object" ? structuredClone(value) : value;
 }
 
-/** A rule table's slots by key and its node order by rank, built once per table. */
+/** A rule table's slots by key, the slots that can restore a key, and its node order by rank, built once per table. */
 interface CompiledShape {
   readonly slots: ReadonlyMap<string, Slot<never>>;
+  readonly restoring: readonly Slot<never>[];
   readonly rank: ReadonlyMap<string, number>;
 }
 
@@ -211,7 +212,11 @@ const COMPILED = new WeakMap<object, CompiledShape>();
 function compiledShape(shape: Shape<never>): CompiledShape {
   let found = COMPILED.get(shape);
   if (!found) {
-    found = { slots: new Map(shape.slots.map((slot) => [slot.key, slot] as const)), rank: new Map(shape.order.map((key, index) => [key, index] as const)) };
+    found = {
+      slots: new Map(shape.slots.map((slot) => [slot.key, slot] as const)),
+      restoring: shape.slots.filter((slot) => slot.expect !== undefined),
+      rank: new Map(shape.order.map((key, index) => [key, index] as const)),
+    };
     COMPILED.set(shape, found);
   }
   return found;
@@ -220,28 +225,35 @@ function compiledShape(shape: Shape<never>): CompiledShape {
 /** The compact record of `node`: written keys in the node's own order, then the absent list. */
 function packNode<C>(value: object, shape: Shape<C>, ctx: C): Compact {
   const node = value as NodeValues;
-  for (const reserved of [ABSENT, ORDER]) {
-    if (Object.hasOwn(node, reserved)) throw new Error(`graph node has a key ${JSON.stringify(reserved)}, which the graph file reserves`);
+  if (Object.hasOwn(node, ABSENT) || Object.hasOwn(node, ORDER)) {
+    throw new Error(`graph node has a key ${JSON.stringify(Object.hasOwn(node, ABSENT) ? ABSENT : ORDER)}, which the graph file reserves`);
   }
   const compiled = compiledShape(shape as Shape<never>);
   const slots = compiled.slots as ReadonlyMap<string, Slot<C>>;
   const out: Compact = {};
+  // The node's keys that hold a value, and whether every one of them was written.
+  const keys: string[] = [];
+  let leftOut = false;
   for (const key of Object.keys(node)) {
     const item = node[key];
     if (item === undefined) continue;
+    keys.push(key);
     const slot = slots.get(key);
     const expected = slot?.expect?.(node, ctx);
-    if (expected !== undefined && sameJsonValue(item, expected)) continue;
+    if (expected !== undefined && sameJsonValue(item, expected)) {
+      leftOut = true;
+      continue;
+    }
     out[key] = slot?.write ? slot.write(item, expected, node, ctx) : item;
   }
   const absent: string[] = [];
-  for (const slot of shape.slots) {
-    if (node[slot.key] === undefined && slot.expect?.(node, ctx) !== undefined) absent.push(slot.key);
+  for (const slot of compiled.restoring as readonly Slot<C>[]) {
+    if (node[slot.key] === undefined && slot.expect!(node, ctx) !== undefined) absent.push(slot.key);
   }
+  // Only a key that was left out can come back in another place, so a node written whole needs no order check.
+  const written = leftOut ? Object.keys(out) : undefined;
   if (absent.length) out[ABSENT] = absent;
-  const keys = Object.keys(node).filter((key) => node[key] !== undefined);
-  const written = Object.keys(out).filter((key) => key !== ABSENT);
-  if (written.length !== keys.length) {
+  if (written) {
     const placed = placedOrder(written, (key) => node[key] !== undefined, shape.order, compiled.rank);
     if (placed.length !== keys.length || placed.some((key, index) => key !== keys[index])) out[ORDER] = keys;
   }
@@ -1061,19 +1073,28 @@ const LIKE = "like";
  * per use of a response that is not a component; those copies differ only in
  * their ids, which their records predict. A repeat names the first record with
  * its bytes, or says `true` when that record is its parent's like one step down.
- * Hashes only: no record text is kept.
+ * Each record's JSON is handed back in `written`, so the writer packs and spells
+ * each node once. That is the text of the file's own records, held until the
+ * writer has written each line; the writer drops each one as it goes.
  */
 function repeatsOf<T extends { readonly id: string }>(
   nodes: Iterable<T>,
   pack: (node: T) => Compact,
   parentOf: (id: string) => { parent?: string; step: string } | undefined,
+  written: Map<string, string>,
 ): Map<string, string | true> {
   const hashes = new Map<string, string>();
   const first = new Map<string, string>();
   for (const node of nodes) {
     const record = pack(node);
     if (Object.hasOwn(record, LIKE)) throw new Error(`graph node ${node.id} has a key ${JSON.stringify(LIKE)}, which the graph file reserves`);
-    const hash = createHash("sha256").update(lineJson({ ...record, id: undefined })).digest("base64");
+    const text = lineJson(record);
+    written.set(node.id, text);
+    // A record leads with its id, so the record without it is the text after it; any other record is spelled again.
+    const lead = `{"id":${JSON.stringify(node.id)}`;
+    const after = text.startsWith(lead) ? text[lead.length] : undefined;
+    const withoutId = after === "," ? `{${text.slice(lead.length + 1)}` : after === "}" ? "{}" : lineJson({ ...record, id: undefined });
+    const hash = hashOnce("sha256", withoutId, "base64");
     hashes.set(node.id, hash);
     if (!first.has(hash)) first.set(hash, node.id);
   }
@@ -1117,20 +1138,30 @@ function* fileLines(graph: ApiGraph, out: { digest?: Digest }): Generator<string
     return text;
   };
   yield hashed(`{"format":${JSON.stringify(GRAPH_FORMAT)},"api":${lineJson(graph.api)},"source":${lineJson(graph.source)}}`);
-  const typeRepeats = repeatsOf(graph.types.values(), (decl) => packNode(decl, TYPE_DECL, view), (id) => typeParent(id, view));
-  const responseRepeats = repeatsOf(graph.responses.byId.values(), (decl) => packNode(decl, RESPONSE_DECL, view), () => undefined);
+  const packedTypes = new Map<string, string>();
+  const packedResponses = new Map<string, string>();
+  /** The record repeatsOf spelled for this node, taken out of the table so it can be collected once its line is written. */
+  const taken = (table: Map<string, string>, id: string): string => {
+    const record = table.get(id)!;
+    table.delete(id);
+    return record;
+  };
+  const typeRepeats = repeatsOf(graph.types.values(), (decl) => packNode(decl, TYPE_DECL, view), (id) => typeParent(id, view), packedTypes);
+  const responseRepeats = repeatsOf(graph.responses.byId.values(), (decl) => packNode(decl, RESPONSE_DECL, view), () => undefined, packedResponses);
   // graphDigest's node triples, collected as the records go by so no node is hashed twice.
   for (const decl of graph.types.values()) {
     triples.push(["type", decl.id, nodeDigest(decl)]);
     records += 1;
     const like = typeRepeats.get(decl.id);
-    yield hashed(recordLine("type", like !== undefined ? { id: decl.id, [LIKE]: writeLike(decl.id, like) } : packNode(decl, TYPE_DECL, view)));
+    const record = taken(packedTypes, decl.id);
+    yield hashed(like !== undefined ? recordLine("type", { id: decl.id, [LIKE]: writeLike(decl.id, like) }) : `{"k":"type","v":${record}}`);
   }
   for (const decl of graph.responses.byId.values()) {
     triples.push(["response", decl.id, nodeDigest(decl)]);
     records += 1;
     const like = responseRepeats.get(decl.id);
-    yield hashed(recordLine("response", like !== undefined ? { id: decl.id, [LIKE]: writeLike(decl.id, like) } : packNode(decl, RESPONSE_DECL, view)));
+    const record = taken(packedResponses, decl.id);
+    yield hashed(like !== undefined ? recordLine("response", { id: decl.id, [LIKE]: writeLike(decl.id, like) }) : `{"k":"response","v":${record}}`);
   }
   for (const decl of graph.errorTypes.values()) {
     triples.push(["errorType", decl.id, nodeDigest(decl)]);
@@ -1157,6 +1188,17 @@ function* fileLines(graph: ApiGraph, out: { digest?: Digest }): Generator<string
 /** The file's lines without line breaks, end line last. */
 export function graphLines(graph: ApiGraph): Iterable<string> {
   return { [Symbol.iterator]: () => fileLines(graph, {}) };
+}
+
+/**
+ * What graph.ndjson would weigh and the digest its end line would carry, from one pass over the graph: every
+ * node is packed once and hashed once, and no line is kept. `inspect` reads both, so it never hashes the graph
+ * a second time for the digest.
+ */
+export function measureGraph(graph: ApiGraph): { digest: Digest; bytes: number } {
+  let bytes = 0;
+  const digest = writeGraph(graph, { write: (line) => void (bytes += Buffer.byteLength(line)) });
+  return { digest, bytes };
 }
 
 /** Writes the file one line at a time ("\n" after each) and returns graphDigest. */

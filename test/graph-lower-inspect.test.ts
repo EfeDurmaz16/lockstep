@@ -4,9 +4,9 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectModel, run } from "../src/commands/inspect.js";
-import { graphDigest } from "../src/graph/hash.js";
+import { CanonicalHasher, graphDigest } from "../src/graph/hash.js";
 import { lowerApi } from "../src/graph/lower.js";
-import { writeGraph } from "../src/graph/serialize.js";
+import { measureGraph, writeGraph } from "../src/graph/serialize.js";
 import { loadApi } from "../src/source/load.js";
 import { formatInspect } from "../src/adapter.js";
 import { parseV1 } from "./support/parse-v1/index.js";
@@ -54,6 +54,49 @@ describe("inspect model block", () => {
     const bySeverity = { operation: 0, degraded: 0, info: 0 };
     for (const row of graph.diagnostics) bySeverity[row.severity] += 1;
     expect(model.diagnostics).toEqual(bySeverity);
+  });
+
+  it("hashes the graph once: the digest comes from the pass that counts the bytes", () => {
+    // inspect used to write the graph for its size and then hash every node again for the digest, which was
+    // a third of its time on a large spec. Each node digest is one hasher, so the hashers are the count.
+    const graph = graphOf(HARBOR);
+    const hashers = (work: () => void): number => {
+      const spy = vi.spyOn(CanonicalHasher.prototype, "digest");
+      work();
+      const count = spy.mock.calls.length;
+      spy.mockRestore();
+      return count;
+    };
+    const oneWrite = hashers(() => void writeGraph(graph, { write: () => undefined }));
+    // One hasher per node, one each for the api, auth and events records, one for the digest over them all.
+    // The writer also asks for every decl's structural digest, to leave out the ones it can predict: the
+    // lowerer computed those for the shapes it froze, so they are read, not hashed again.
+    expect(oneWrite).toBe(graph.types.size + graph.responses.byId.size + graph.errorTypes.size + graph.operations.size + 4);
+    expect(hashers(() => void inspectModel(graph))).toBe(oneWrite);
+    expect(measureGraph(graph)).toEqual({ digest: graphDigest(graph), bytes: inspectModel(graph).graphBytes });
+  });
+
+  it("packs each record once when it writes the graph", () => {
+    // The writer packed every decl twice: once to find the records that repeat an earlier one, once to write
+    // the line. Reading a node's own keys is what a pack and a node digest each do exactly once, so a decl
+    // whose keys are counted shows how many times the writer walked it: one pack and one digest.
+    const graph = graphOf(HARBOR);
+    const [id, decl] = [...graph.types].find(([, item]) => item.origin === "component")!;
+    let keyReads = 0;
+    const counted = new Proxy(decl, {
+      ownKeys(target) {
+        keyReads += 1;
+        return Reflect.ownKeys(target);
+      },
+    });
+    const withCounted = { ...graph, types: new Map([...graph.types].map(([key, item]) => [key, key === id ? counted : item] as const)) };
+    let written = "";
+    const digest = writeGraph(withCounted, { write: (line) => void (written += line) });
+    expect(keyReads).toBe(2);
+    // The counted graph writes the same file.
+    let plain = "";
+    expect(writeGraph(graph, { write: (line) => void (plain += line) })).toBe(digest);
+    expect(written).toBe(plain);
   });
 
   it("counts owner names and declared paginations", () => {

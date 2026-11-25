@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
@@ -327,12 +327,12 @@ function scenariosNeedToken(source?: string): boolean {
 }
 
 function compileTs(source: string): boolean {
-  const result = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
+  const result = typescript().transpileModule(source, {
+    compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022, strict: true },
     reportDiagnostics: true,
     fileName: "sdk.ts",
   });
-  const errors = (result.diagnostics ?? []).filter((item) => item.category === ts.DiagnosticCategory.Error);
+  const errors = (result.diagnostics ?? []).filter((item) => item.category === typescript().DiagnosticCategory.Error);
   return errors.length === 0 && Boolean(result.outputText.trim());
 }
 

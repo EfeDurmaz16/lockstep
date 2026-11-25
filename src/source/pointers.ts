@@ -98,6 +98,37 @@ export function pointerGet(root: unknown, pointer: string, options?: PointerRead
   }
 }
 
+/** How many containers a pointerReader remembers before it starts over. */
+const READER_LIMIT = 4096;
+
+/**
+ * `pointerGet` over one document for a caller that reads many pointers under the same containers, as the
+ * lowerer does (every field of a schema, then keys under each field). It remembers the container each read
+ * ended in, by the pointer text in front of the last token, so a sibling costs one step instead of a walk from
+ * the root. Same answers as `pointerGet(root, pointer)` for a document whose containers are not replaced
+ * between reads; a key set or deleted inside a container is seen, because only containers are remembered.
+ */
+export function pointerReader(root: unknown): (pointer: string) => unknown {
+  const containers = new Map<string, unknown>();
+  const read = (body: string): unknown => {
+    if (!body) return root;
+    if (!body.startsWith("/")) return undefined;
+    const cut = body.lastIndexOf("/");
+    const parent = body.slice(0, cut);
+    let container = containers.get(parent);
+    if (container === undefined) {
+      container = read(parent);
+      if (container === undefined) return undefined;
+      if (containers.size >= READER_LIMIT) containers.clear();
+      containers.set(parent, container);
+    }
+    const token = decodePointerPart(body.slice(cut + 1));
+    if (Array.isArray(container)) return ARRAY_INDEX.test(token) ? container[Number(token)] : undefined;
+    return isRecord(container) && Object.hasOwn(container, token) ? container[token] : undefined;
+  };
+  return (pointer) => read(pointer.startsWith("#") ? pointer.slice(1) : pointer);
+}
+
 /** The pointer one level up. The parent of "#" is "#". */
 export function pointerParent(pointer: JsonPointer): JsonPointer {
   const cut = pointer.lastIndexOf("/");

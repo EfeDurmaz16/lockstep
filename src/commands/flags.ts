@@ -4,7 +4,7 @@
 import { formatHelp } from "../help.js";
 import { ALLOW_PRIVATE_SPEC_URL_FLAG } from "../spec-source.js";
 import { ALLOW_STUB_FLAG } from "../stub.js";
-import { GITHUB_BOOLEAN_FLAGS, GITHUB_VALUE_FLAGS } from "../github/commands.js";
+import { GITHUB_BOOLEAN_FLAGS, GITHUB_VALUE_FLAGS } from "../github/flags.js";
 import type { FlagSpec } from "./registry.js";
 
 export function usage(topic?: string): never {

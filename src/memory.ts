@@ -13,7 +13,51 @@ export const LARGE_HEAP_BYTES = 512 * 1024 * 1024;
  */
 export function collectGarbage(aboveBytes = LARGE_HEAP_BYTES): void {
   if (getHeapStatistics().used_heap_size < aboveBytes) return;
+  fullCollection();
+}
+
+/** Garbage a large heap may gather between two collections before the next step collects it first. */
+export const GROWTH_BYTES = 256 * 1024 * 1024;
+
+/** The heap in use right after the last collection this file ran. */
+let floor = 0;
+
+/** How many collections this file has run. Tests read it; nothing else does. */
+export let collections = 0;
+
+function fullCollection(): void {
   setFlagsFromString("--expose-gc");
   const gc = runInNewContext("gc") as unknown;
-  if (typeof gc === "function") (gc as () => void)();
+  if (typeof gc !== "function") return;
+  (gc as () => void)();
+  collections += 1;
+  floor = getHeapStatistics().used_heap_size;
+}
+
+/**
+ * `collectGarbage` for a loop of steps that each leave a lot behind (one compiler pass per generated file):
+ * it collects only when the heap is large and has grown by `growthBytes` since the last collection, so a
+ * loop over hundreds of small files collects a few times, not once per file. On Stripe the packaging step
+ * parses the 5 MB sdk.ts three times and every parse leaves its syntax tree behind; without this the heap
+ * grew by 1.2 GB before V8 collected on its own, and that growth was the peak resident memory of `generate`.
+ */
+export function collectGrowth(growthBytes = thresholds.growthBytes, aboveBytes = thresholds.largeHeapBytes): void {
+  const used = getHeapStatistics().used_heap_size;
+  if (used < aboveBytes || used - floor < growthBytes) return;
+  fullCollection();
+}
+
+/** What `collectGrowth` uses when its caller names no numbers. */
+let thresholds = { largeHeapBytes: LARGE_HEAP_BYTES, growthBytes: GROWTH_BYTES };
+
+/**
+ * Tests only: other numbers for the callers of `collectGrowth` that name none, so a test can put a small
+ * kit's packaging step in the state a Stripe-sized kit puts it in. Returns the function that puts them back.
+ */
+export function setCollectionThresholds(next: { largeHeapBytes: number; growthBytes: number }): () => void {
+  const previous = thresholds;
+  thresholds = next;
+  return () => {
+    thresholds = previous;
+  };
 }

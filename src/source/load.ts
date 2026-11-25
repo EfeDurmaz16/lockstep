@@ -14,7 +14,7 @@ import {
   type SourceFile,
 } from "./document.js";
 import { isRecord, type JsonObject } from "./json.js";
-import { pointerGet, pointerParent, type JsonPointer } from "./pointers.js";
+import { pointerGet, pointerParent, pointerReader, type JsonPointer } from "./pointers.js";
 
 export interface LoadOptions {
   overlay?: SpecOverlay;
@@ -168,7 +168,7 @@ function sourceDocument(parts: {
     get digest(): Digest {
       return (digest ??= filesDigest(files));
     },
-    get: (pointer: string) => pointerGet(root, pointer),
+    get: pointerReader(root),
     origin(pointer: string) {
       if (pointerGet(root, pointer) === undefined) return undefined;
       const at = (pointer.startsWith("#") ? pointer : `#${pointer}`) as JsonPointer;

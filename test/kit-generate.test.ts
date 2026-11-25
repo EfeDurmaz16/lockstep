@@ -16,6 +16,7 @@ import { resolveInputs } from "../src/kit/inputs.js";
 import { loadProjectFile, type ProjectConfig } from "../src/project.js";
 import { readSurfaceManifest } from "../src/surface/manifest.js";
 import { parseLock } from "../src/lock/v2.js";
+import { typescript } from "../src/typescript-lazy.js";
 import { verifyKit } from "../src/verify.js";
 
 const SPECS: ReadonlyArray<readonly [string, string]> = [
@@ -65,6 +66,11 @@ function generation(kit: string, spec: string, project: ProjectConfig | null = n
   const inputs = resolveInputs(kit, { cwd: kit, project, ...(project ? {} : { specOverride: spec }), specText: text });
   return { inputs, view };
 }
+
+// The TypeScript compiler is code, loaded the first time a step compiles (src/typescript-lazy.ts). Loading it
+// reads its own files from node_modules, which is not generateKit reading an input, so it is loaded here,
+// before anything is observed, as a static import used to load it.
+typescript();
 
 /** Counts every node:fs call, every process.env read and every clock read made inside `run`. */
 function observed<T>(run: () => T): { value: T; fs: string[]; env: string[]; clock: number } {
