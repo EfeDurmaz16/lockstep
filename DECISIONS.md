@@ -1760,3 +1760,16 @@ written files are byte-identical on five fixtures, `routes --json` on the 12 smo
 
 What would flip it: a declared surface that needs facts the reader works out first; it then moves back
 onto the reader's thread.
+
+## The text-scanning producers run in a thread beside a large program (2026-11-26)
+
+The witness scan, the generator fingerprint and answer keys, the dialect packs, the route tables and
+delegation need no syntax tree and nothing the evaluator works out; the programs need only the generator
+from them. They are one function of plain data now (`src/read/lexical.ts`). Beside a program with a syntax
+frontend, from 300 KB of listed source, they run in a thread of their own while the frontend and the
+evaluator read the same files; the generator is posted first, the rest when it is done. Under that size, and
+for a source only the old extractors read, they run on the reader's thread as before: starting the thread
+costs more than it saves there (coinbase prime-sdk-java went from 1.13 to 1.35 of main with it). A thread
+that fails is answered by the same call on the reader's thread. `test/read-lexical-thread.test.ts` holds
+the model and the witness equal with the thread and without it. Cost: the files are read once per thread,
+and peak RSS rises (openai-node 420 to 496 MB). What would flip it: a text producer that needs the facts.

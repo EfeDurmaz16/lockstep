@@ -10,29 +10,26 @@ import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { getHeapStatistics } from "node:v8";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
-import { detectPackage, extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
+import { extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
 import { extractPythonFilesAsync } from "../routes/extract-python.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
-import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
-import { resolveDelegation } from "./delegate.js";
-import { packNotes, packsFor } from "./dialects/registry.js";
-import { runPack } from "./dialects/run.js";
+import { indexWitness, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
 import { resolveCalls } from "./eval/callgraph.js";
 import { sendsOf, summarize } from "./eval/summaries.js";
 import type { ProgramFacts } from "./facts.js";
-import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
+import { listSourceFiles, type SourceFile } from "./files.js";
 import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
 import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
 import { declaredSurface, entryOf, hasDeclarations, type DeclaredSurface } from "./graph/entry.js";
 import { startThread } from "./isolate.js";
-import { inputsOf, type GeneratorInfo } from "./inputs.js";
+import type { GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
+import { readLexical, type LexicalInput, type LexicalInputs, type LexicalMessage, type LexicalRest } from "./lexical.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
 import { hasNameGuess, type SdkModel, type SkippedFile, type SourceRef, type UnreadSite } from "./model.js";
 import type { ReferenceModel } from "./reference.js";
 import { sinkRowsOf } from "./sinks/index.js";
-import { readTables, TABLE_RULES } from "./tables.js";
 import { SNIPPET_MAX } from "./text.js";
 
 export interface ReadOptions {
@@ -54,6 +51,11 @@ export interface ReadOptions {
    * frontend; java, php and ruby still go through them. TypeScript and JavaScript are off in both modes.
    */
   legacy?: "dual" | "off";
+  /**
+   * Test seam: whether the text-scanning producers run in a thread of their own. Default: beside a program,
+   * from LEXICAL_THREAD_BYTES of listed source. The model is the same either way (test/read-lexical-thread.test.ts).
+   */
+  lexicalThread?: boolean;
 }
 
 export interface ReadResult {
@@ -194,7 +196,7 @@ function readDispatch(facts: ProgramFacts): SourceRef[] {
 async function readProgram(
   root: string,
   program: Program,
-  generator: GeneratorInfo | undefined,
+  generatorKnown: Promise<GeneratorInfo | undefined>,
   dual: boolean,
   kind: SdkModel["kind"],
 ): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[]; declaredPaths?: string[] }> {
@@ -202,6 +204,7 @@ async function readProgram(
   const declaring = declaredBeside(root, program);
   const { facts, skipped, missing } = await lowerProgram(program);
   const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
+  const generator = await generatorKnown;
   const rows = sinkRowsOf(facts.language, generator);
   const graph = resolveCalls(facts, rows);
   const summaries = summarize(facts, graph, rows);
@@ -267,6 +270,52 @@ function declaredBeside(root: string, program: Program): Promise<DeclaredSurface
   });
 }
 
+/** Listed bytes from which the text-scanning producers get a thread of their own beside a program. */
+const LEXICAL_THREAD_BYTES = 300_000;
+
+/**
+ * readLexical on this thread, or (`beside`) in a thread of its own. `inputs` settles as soon as the generator
+ * is known. A thread that fails, or ends without its answer, is answered by the same call on this thread.
+ */
+function lexicalBeside(input: LexicalInput, beside: boolean): { inputs: Promise<LexicalInputs>; rest: Promise<LexicalRest & { witness: LiteralIndex }> } {
+  let giveInputs!: (inputs: LexicalInputs) => void;
+  let failInputs!: (error: unknown) => void;
+  const inputs = new Promise<LexicalInputs>((resolveInputs, rejectInputs) => {
+    giveInputs = resolveInputs;
+    failInputs = rejectInputs;
+  });
+  const inline = (): Promise<LexicalRest & { witness: LiteralIndex }> => readLexical(input, giveInputs);
+  const rest = !beside
+    ? inline()
+    : new Promise<LexicalRest & { witness: LiteralIndex }>((resolveRest, rejectRest) => {
+        let settled = false;
+        const fallBack = (): void => {
+          if (settled) return;
+          settled = true;
+          inline().then(resolveRest, rejectRest);
+        };
+        try {
+          const thread = startThread("./lexical-thread", { lockstepLexical: input }, Math.max(64, Math.floor(getHeapStatistics().heap_size_limit / 1048576)));
+          thread.on("message", (message: LexicalMessage) => {
+            if (settled) return;
+            if (message.type === "inputs") return giveInputs(message.inputs);
+            if (message.type !== "rest") return fallBack();
+            settled = true;
+            resolveRest({ ...message.rest, witness: indexWitness(message.witness) });
+            void thread.terminate();
+          });
+          thread.once("error", fallBack);
+          thread.once("exit", fallBack);
+        } catch {
+          fallBack();
+        }
+      });
+  // A failure is the caller's to see where it awaits `rest`; `inputs` fails with it instead of never settling.
+  rest.catch(failInputs);
+  inputs.catch(() => undefined);
+  return { inputs, rest };
+}
+
 function entryText(entry: NonNullable<SdkModel["entry"]>): string {
   return entry.exportName ? `${entry.kind} ${entry.exportName}` : `${entry.kind} entry`;
 }
@@ -292,39 +341,21 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     const names = [...repeated].sort();
     notes.push(`${names.length} file(s) repeat another file's content exactly (a second copy of the same module) and were not counted: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", ..." : ""}.`);
   }
-  const { witness, signals } = scanSources(repeated.size ? files.filter((file) => !repeated.has(file.rel)) : files);
-  const { generator, answerKeys } = await inputsOf(absolute);
   const kind = options.kind ?? "sdk";
-  const outputs: ProducerOutput[] = [];
   const passThrough: SourceRef[] = [];
   const dispatchRead = new Set<string>();
   const unreached = new Set<string>();
   let declaredPaths: string[] | undefined;
+  const programList = programsOf(files, present);
 
-  // Producers, in the order design section 4.7 fixes. Strength, not order, decides a merge.
-  // 1. Dialect packs for the fingerprinted generator.
-  const packs = packsFor(generator, present);
-  for (const pack of packs) outputs.push(runPack(pack, files));
-  notes.push(...packNotes(packs, generator));
-
-  // 2. Route tables; the go-swagger pack already reads the operations the go-swagger table rule would.
-  const rules = packs.some((pack) => pack.id === "go-swagger") ? TABLE_RULES.filter((rule) => rule.id !== "go-swagger-operation") : TABLE_RULES;
-  outputs.push(readTables(files, rules));
-
-  // 3. SDK delegation: a CLI or an MCP server through the siblings it was handed, and any source through its own
-  // company's SDK packages that no sibling read (their calls are unread sites, never silence).
-  const pkg = detectPackage(absolute);
-  {
-    const ownNames = [options.label, pkg?.name, basename(absolute)].filter((name): name is string => name !== undefined);
-    const readLines = new Set(outputs.flatMap((output) => output.requests.flatMap((fact) => [fact.site, ...fact.via.map((step) => step.at)].map((at) => `${at.file}:${at.line}`))));
-    const cliOrMcp = kind === "cli" || kind === "mcp";
-    const delegated = resolveDelegation(files, dependenciesOf(absolute), cliOrMcp ? (options.siblings ?? []) : [], { ownNames, onlyWithCommands: !cliOrMcp, readLines });
-    outputs.push(delegated);
-    if (delegated.sibling !== undefined) notes.push(`delegates to ${delegated.sibling}; ${delegated.unresolved.filter((call) => call.sibling === delegated.sibling).length} call(s) on it unresolved`);
-    for (const dependency of delegated.unreadDependencies ?? []) {
-      notes.push(`calls ${dependency.package}, the company's own SDK, ${dependency.calls} time(s); it was not read, so those calls are unread sites${kind === "cli" || kind === "mcp" ? " (pass --sibling to read through it)" : ""}`);
-    }
-  }
+  // 1 to 3. The producers that scan text (the witness, the generator and the answer keys, the dialect packs, the
+  // route tables, delegation: lexical.ts), in the order design section 4.7 fixes. Beside a program large
+  // enough to pay for a thread they run in one of their own while step 5 reads the same files.
+  const lexical = lexicalBeside(
+    { root: absolute, files, repeated: [...repeated], present, kind, ...(options.label ? { label: options.label } : {}), ...(options.siblings?.length ? { siblings: options.siblings } : {}) },
+    options.lexicalThread ?? (programList.length > 0 && files.reduce((sum, file) => sum + file.bytes, 0) >= LEXICAL_THREAD_BYTES),
+  );
+  const generatorKnown = lexical.inputs.then((inputs) => inputs.generator);
 
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file. The
   // python3 reader is a child process, started above as soon as the files were listed and collected after
@@ -333,18 +364,23 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
   // Each program is read first as if its old reader runs (python3 found and done in time); a language whose old
   // reader did not run is read again below as with the frontend alone.
-  const programs = programsOf(files, present).map((program) => {
+  const programs = programList.map((program) => {
     const expected = program.languages.every((language) => legacyReads(language, legacyMode));
     return { program, expected };
   });
   const firstReads: Array<{ read?: Awaited<ReturnType<typeof readProgram>>; error?: unknown }> = [];
   for (const { program, expected } of programs) {
     try {
-      firstReads.push({ read: await readProgram(absolute, program, generator, expected, kind) });
+      firstReads.push({ read: await readProgram(absolute, program, generatorKnown, expected, kind) });
     } catch (error) {
       firstReads.push({ error });
     }
   }
+
+  const { generator, answerKeys } = await lexical.inputs;
+  const { witness, signals, packs, pkg, outputs: lexicalOutputs, notes: lexicalNotes } = await lexical.rest;
+  const outputs: ProducerOutput[] = [...lexicalOutputs];
+  notes.push(...lexicalNotes);
 
   let legacy: LegacyExtraction | undefined;
   let legacyOutput: ProducerOutput | undefined;
@@ -362,7 +398,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     try {
       const first = firstReads[at]!;
       if (dual === expected && !first.read) throw first.error;
-      const read = dual === expected ? first.read! : await readProgram(absolute, program, generator, dual, kind);
+      const read = dual === expected ? first.read! : await readProgram(absolute, program, generatorKnown, dual, kind);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
@@ -399,7 +435,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     kind,
     ...(pkg ? { package: pkg } : {}),
     languages: present,
-    ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs: packs.map((pack) => pack.id) } } : {}),
+    ...(generator && generator.name !== "unknown" ? { generator: { name: generator.name, ...(generator.version ? { version: generator.version } : {}), packs } } : {}),
   };
   const assembled = assemble(identity, contributed, { files, skipped, witness, answerKeys, ...(options.reference ? { reference: options.reference } : {}), otherLanguages, ms: 0, unreached });
   const dynamicDispatch = signals.dynamicDispatch.filter((at) => !dispatchRead.has(`${at.file}:${at.line}`));
