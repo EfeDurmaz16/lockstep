@@ -43,12 +43,11 @@
 //   callee of a receiverless call is never rewritten (the call graph resolves it as a self-call).
 //   Locals are the names NodeMap.localNames lists (every declared local, catch and loop variable),
 //   else the names assignedNames lists.
-import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { Node, Parser } from "web-tree-sitter";
 import type { LanguageId } from "../../lang.js";
 import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import type { SourceFile } from "../files.js";
+import { sourceText, type SourceFile } from "../files.js";
 import type { SkippedFile, SourceRef } from "../model.js";
 import { grammarSkipped, GRAMMAR_PINS, loadGrammar, type WasmPin } from "./grammars.js";
 import { CSHARP_MAP } from "./maps/csharp.js";
@@ -374,7 +373,7 @@ class Walker implements LowerCx {
     this.syntaxErrors = 0;
     let source: string;
     try {
-      source = readFileSync(file.path, "utf8");
+      source = sourceText(file);
     } catch (error) {
       this.facts.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${error instanceof Error ? error.message : String(error)}` });
       return;

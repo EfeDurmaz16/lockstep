@@ -1,12 +1,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { LANGUAGES, type LanguageId } from "../lang.js";
-import { goModuleOf, isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js";
+import { goModuleOf, isSkippedDir, listSourceFiles, sourceText, type SourceFile } from "../read/files.js";
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
 import type { Spawner } from "../runtime/spawn.js";
 import { extractLexicalFile } from "./extract-lexical.js";
-import { extractPythonFiles, PYTHON_READER_TIMEOUT_MS } from "./extract-python.js";
+import { extractPythonFiles, PYTHON_READER_TIMEOUT_MS, type PythonExtraction } from "./extract-python.js";
 import { computeCoverage, legacyConfidence } from "./coverage.js";
 import { finalizeCandidates, groupOperations } from "./finalize.js";
 import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, UnparsedSite } from "./types.js";
@@ -211,17 +211,31 @@ export async function extractRoutes(root: string, options: ScanOptions & { deadl
   return extraction;
 }
 
+/** The files of a listing the old extractors read in these languages (default: every language they read). */
+function legacyFilesOf(listed: readonly SourceFile[], languages: readonly LanguageId[] | undefined): SourceFile[] {
+  const wanted = languages ? new Set(languages) : undefined;
+  return listed.filter((file) => LEGACY_LANGUAGES.has(file.language) && (!wanted || wanted.has(file.language)));
+}
+
+/** The Python files extractLegacy hands python3 for this listing and these languages. */
+export function legacyPythonFiles(listed: readonly SourceFile[], languages?: readonly LanguageId[]): SourceFile[] {
+  return legacyFilesOf(listed, languages).filter((file) => file.language === "python");
+}
+
 /**
  * The old extractors that are left: the python3 reader and the tokenizer for Go, PHP, Ruby and Java, for
  * the languages whose LANGUAGES row still says legacy. Read by src/read/legacy/from-extraction.ts, and by
  * adapt until its readers move onto the SdkModel. `files` is the listing the reader already made; without it
  * the root is listed here.
  */
-export function extractLegacy(root: string, options: ScanOptions & { files?: readonly SourceFile[] } = {}): LegacyExtraction {
+export function extractLegacy(
+  root: string,
+  /** `python`: the python3 run over legacyPythonFiles, already made (startPythonFiles); it is not run again. */
+  options: ScanOptions & { files?: readonly SourceFile[]; python?: { result: PythonExtraction | undefined } } = {},
+): LegacyExtraction {
   const absolute = resolve(root);
-  const wanted = options.languages ? new Set(options.languages) : undefined;
   const listed = options.files ?? listSourceFiles(absolute).files;
-  let files = listed.filter((file) => LEGACY_LANGUAGES.has(file.language) && (!wanted || wanted.has(file.language)));
+  let files = legacyFilesOf(listed, options.languages);
   const candidates: Candidate[] = [];
   const errors: UnparsedSite[] = [];
   const methods: MethodDecl[] = [];
@@ -244,7 +258,7 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
   const notRead: LanguageId[] = [];
   const python = files.filter((file) => file.language === "python");
   if (python.length) {
-    const result = extractPythonFiles(python);
+    const result = options.python ? options.python.result : extractPythonFiles(python);
     if (result && !result.stopped) {
       push(candidates, result.candidates);
       push(errors, result.errors);
@@ -261,7 +275,7 @@ export function extractLegacy(root: string, options: ScanOptions & { files?: rea
 
   for (const file of files) {
     if (file.language !== "go" && file.language !== "php" && file.language !== "ruby" && file.language !== "java") continue;
-    const result = extractLexicalFile(file.rel, readFileSync(file.path, "utf8"), file.language);
+    const result = extractLexicalFile(file.rel, sourceText(file), file.language);
     push(candidates, result.candidates);
     push(errors, result.errors);
     push(methods, result.methods ?? []);

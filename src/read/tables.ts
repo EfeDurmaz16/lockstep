@@ -6,12 +6,11 @@
 // one ViaStep naming the rule, and the row's name as impl. A rule counts in a file only with at least
 // minRows rows there, so a request-options object at one call is never taken for a table.
 // Lexical: one pass per file through the reader's scanner (lex.ts), then brackets; no syntax tree (design 0.7).
-import { readFileSync } from "node:fs";
 import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
-import { globRegex, type SourceFile } from "./files.js";
-import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
+import { globRegex, lexedText, sourceText, type SourceFile } from "./files.js";
+import type { LexedSource, SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 import { fileStem, LineIndex, SNIPPET_MAX } from "./text.js";
 import type { Expr, FnIR, ProgramFacts } from "./facts.js";
@@ -1119,12 +1118,12 @@ export function commandIndex(files: readonly SourceFile[]): CliCommand[] {
   for (const file of files) {
     let text: string;
     try {
-      text = readFileSync(file.path, "utf8");
+      text = sourceText(file);
     } catch {
       continue;
     }
     if (!COMMAND_HINT.test(text)) continue;
-    scanCommands(structureOf(lexSource(text, file.language), file.language), file.rel, [], scan);
+    scanCommands(structureOf(lexedText(file, text), file.language), file.rel, [], scan);
   }
   const paths = commandPaths(scan);
   const out: CliCommand[] = [];
@@ -1143,7 +1142,7 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: R
   if (!applicable.length) return { rows: [] };
   let text: string;
   try {
-    text = readFileSync(file.path, "utf8");
+    text = sourceText(file);
   } catch {
     return { rows: [] };
   }
@@ -1154,7 +1153,7 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: R
   const wantStrings = strings.length > 0 && ROUTE_HINT.test(text);
   const wantTuples = tuples.length > 0 && TUPLE_HINT.test(text);
   if (!wantRecords && !wantStrings && !wantTuples) return { rows: [] };
-  const s = structureOf(lexSource(text, file.language), file.language);
+  const s = structureOf(lexedText(file, text), file.language);
   const rows = wantRecords ? recordRows(s, records, file.rel) : [];
   for (const compiled of wantStrings ? strings : []) for (const row of routeStringRows(s, compiled.rule, file.rel)) rows.push(row);
   for (const compiled of wantTuples ? tuples : []) for (const row of routeTupleRows(s, compiled.rule, file.rel)) rows.push(row);
@@ -1216,12 +1215,12 @@ function commandMethods(files: readonly SourceFile[], named: ReadonlyArray<{ row
       if (!s) {
         let text: string;
         try {
-          text = readFileSync(file.path, "utf8");
+          text = sourceText(file);
         } catch {
           continue;
         }
         if (!COMMAND_HINT.test(text)) continue;
-        s = structureOf(lexSource(text, file.language), file.language);
+        s = structureOf(lexedText(file, text), file.language);
       }
       scanCommands(s, file.rel, kept.get(file.rel) ?? [], scan);
     }

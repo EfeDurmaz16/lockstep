@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import type { Candidate, FileExtraction } from "./types.js";
 
 // The reader runs under `python3 -I` (isolated mode: no site, no user paths, no
@@ -411,21 +411,76 @@ export interface PythonExtraction extends FileExtraction {
   stopped?: true;
 }
 
+const PYTHON_MAX_OUTPUT = 256 * 1024 * 1024;
+
+/** How a run of the python3 reader ended, the same for the blocking and the background run. */
+function pythonOutcome(run: { stopped: boolean; failed: boolean; stdout: string }): PythonExtraction | undefined {
+  // Killed at the timeout: python3 is there, but it read none of the files.
+  if (run.stopped) return { candidates: [], errors: [], stopped: true };
+  if (run.failed) return undefined;
+  const parsed = JSON.parse(run.stdout) as FileExtraction;
+  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
+}
+
+function pythonInput(files: readonly { path: string; rel: string }[]): string {
+  return files.map((file) => `${file.path}\t${file.rel}`).join("\n");
+}
+
 /** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
 export function extractPythonFiles(files: { path: string; rel: string }[]): PythonExtraction | undefined {
   if (files.length === 0) return { candidates: [], errors: [] };
   const run = spawnSync("python3", ["-I", "-c", READER], {
-    input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
+    input: pythonInput(files),
     encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
+    maxBuffer: PYTHON_MAX_OUTPUT,
     timeout: PYTHON_READER_TIMEOUT_MS,
     killSignal: "SIGKILL",
   });
-  if (run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
-    // Killed at the timeout: python3 is there, but it read none of the files.
-    return { candidates: [], errors: [], stopped: true };
-  }
-  if (run.error || run.status !== 0) return undefined;
-  const parsed = JSON.parse(run.stdout) as FileExtraction;
-  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
+  const stopped = run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
+  return pythonOutcome({ stopped, failed: run.error !== undefined || run.status !== 0, stdout: run.stdout });
+}
+
+/**
+ * extractPythonFiles without blocking the thread: the same subprocess, input, timeout and output cap, and the
+ * same result, so the reader can run the evaluator while python3 reads (lockstep read and routes waited for
+ * python3 first, then read the rest).
+ */
+export function startPythonFiles(files: readonly { path: string; rel: string }[]): Promise<PythonExtraction | undefined> {
+  if (files.length === 0) return Promise.resolve({ candidates: [], errors: [] });
+  return new Promise((resolveRun, rejectRun) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    const done = (result: PythonExtraction | undefined): void => {
+      if (settled) return;
+      settled = true;
+      resolveRun(result);
+    };
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn("python3", ["-I", "-c", READER], { stdio: ["pipe", "pipe", "ignore"], timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
+    } catch {
+      done(undefined);
+      return;
+    }
+    child.on("error", () => done(undefined));
+    child.stdin!.on("error", () => undefined);
+    child.stdout!.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      // spawnSync's maxBuffer: the child is killed (SIGKILL, so the run counts as stopped, as there).
+      if (size > PYTHON_MAX_OUTPUT) child.kill("SIGKILL");
+      else chunks.push(chunk);
+    });
+    child.on("close", (status, signal) => {
+      if (settled) return;
+      settled = true;
+      try {
+        resolveRun(pythonOutcome({ stopped: signal === "SIGKILL", failed: status !== 0, stdout: Buffer.concat(chunks).toString("utf8") }));
+      } catch (error) {
+        // Output that is not JSON throws, as extractPythonFiles does.
+        rejectRun(error);
+      }
+    });
+    child.stdin!.end(pythonInput(files));
+  });
 }

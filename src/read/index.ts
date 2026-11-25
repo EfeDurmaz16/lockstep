@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
-import { detectPackage, extractLegacy, type LegacyExtraction } from "../routes/extract.js";
+import { detectPackage, extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
+import { startPythonFiles } from "../routes/extract-python.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
 import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
 import { resolveDelegation } from "./delegate.js";
@@ -178,45 +179,56 @@ function readDispatch(facts: ProgramFacts): SourceRef[] {
   return out;
 }
 
+/** What readProgram gives for one program once it is known whether the old extractors read it too. */
+interface ProgramRead {
+  output: ProducerOutput;
+  annotations: ProducerOutput;
+  skipped: SkippedFile[];
+  passThrough: SourceRef[];
+  dispatchRead: SourceRef[];
+  unreached: string[];
+  notes: string[];
+}
+
 /**
  * The evaluator over one program (design 4.7, step 4): call graph, summaries, request facts at public
  * methods, the entry and the client graph. Public pass-through wrappers are generic-client evidence.
+ * The work does not depend on whether the old extractors read the program too (`dual`), so it runs while
+ * python3 reads; the function it returns finishes the read once that is known.
  */
-async function readProgram(
-  root: string,
-  program: Program,
-  generator: GeneratorInfo | undefined,
-  dual: boolean,
-  kind: SdkModel["kind"],
-): Promise<{ output: ProducerOutput; annotations: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[] }> {
+async function readProgram(root: string, program: Program, generator: GeneratorInfo | undefined, kind: SdkModel["kind"]): Promise<(dual: boolean) => ProgramRead> {
   const { facts, skipped, missing } = await lowerProgram(program);
   // The annotation-route table rule reads the lowered annotations (design 3.2): a client declared as an interface.
   const annotations = readAnnotationRoutes(facts);
-  const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
   const graph = resolveCalls(facts, rows);
   const summaries = summarize(facts, graph, rows);
   const sent = sendsOf(facts, summaries, graph);
   const entry = entryOf(facts, declaredSurface(root, facts.language));
   const client = clientGraph(facts, summaries, entry, { graph, emitted: sent.requests });
-  // Design 4.1: once the client graph exists for a language the old extractors no longer read, the graph share
-  // counts only the facts a public method reaches. The graph exists when its entry reaches at least one
-  // request: an entry that reaches none (a transport class picked as the client) describes no surface, and
-  // every fact counts as before. A CLI or an MCP server has commands, not a client to walk.
-  const narrowed = kind === "sdk" && !dual && program.languages.every((language) => CLIENT_GRAPH_LANGUAGES.has(language)) && client.entry !== undefined;
-  const reached = narrowed ? reachedRequests(client) : new Set<string>();
-  const unreached = reached.size > 0 ? sent.requests.filter((fact) => !reached.has(fact.id)).map((fact) => fact.id) : [];
-  if (unreached.length) {
-    notes.push(`${program.languages.join(", ")}: ${unreached.length} of ${sent.requests.length} request(s) read are reached by no public method of the client (${entryText(client.entry!)}) and are not counted in the graph share`);
-  }
-  return {
-    output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrorSites(facts, missing !== undefined)], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
-    annotations,
-    skipped,
-    passThrough: sent.passThrough,
-    dispatchRead: readDispatch(facts),
-    unreached,
-    notes,
+  const dispatchRead = readDispatch(facts);
+  const parseErrors = parseErrorSites(facts, missing !== undefined);
+  return (dual) => {
+    const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
+    // Design 4.1: once the client graph exists for a language the old extractors no longer read, the graph share
+    // counts only the facts a public method reaches. The graph exists when its entry reaches at least one
+    // request: an entry that reaches none (a transport class picked as the client) describes no surface, and
+    // every fact counts as before. A CLI or an MCP server has commands, not a client to walk.
+    const narrowed = kind === "sdk" && !dual && program.languages.every((language) => CLIENT_GRAPH_LANGUAGES.has(language)) && client.entry !== undefined;
+    const reached = narrowed ? reachedRequests(client) : new Set<string>();
+    const unreached = reached.size > 0 ? sent.requests.filter((fact) => !reached.has(fact.id)).map((fact) => fact.id) : [];
+    if (unreached.length) {
+      notes.push(`${program.languages.join(", ")}: ${unreached.length} of ${sent.requests.length} request(s) read are reached by no public method of the client (${entryText(client.entry!)}) and are not counted in the graph share`);
+    }
+    return {
+      output: { producer: "evaluator", requests: sent.requests, unread: [...sent.unread, ...parseErrors], methods: client.methods, ...(client.entry ? { entry: client.entry } : {}) },
+      annotations,
+      skipped,
+      passThrough: sent.passThrough,
+      dispatchRead,
+      unreached,
+      notes,
+    };
   };
 }
 
@@ -239,9 +251,14 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     const names = [...repeated].sort();
     notes.push(`${names.length} file(s) repeat another file's content exactly (a second copy of the same module) and were not counted: ${names.slice(0, 5).join(", ")}${names.length > 5 ? ", ..." : ""}.`);
   }
+  const present = [...new Set(files.map((file) => file.language))].sort();
+  // The old Python reader is a python3 subprocess: it starts now and reads while the producers below run.
+  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
+  const pythonRun = legacyLanguages.includes("python") ? startPythonFiles(legacyPythonFiles(files, legacyLanguages)) : undefined;
+  // A throw before the run is awaited must not leave its rejection unhandled; awaiting it below still throws.
+  pythonRun?.catch(() => undefined);
   const { witness, signals } = scanSources(repeated.size ? files.filter((file) => !repeated.has(file.rel)) : files);
   const { generator, answerKeys } = await inputsOf(absolute);
-  const present = [...new Set(files.map((file) => file.language))].sort();
   const kind = options.kind ?? "sdk";
   const outputs: ProducerOutput[] = [];
   const passThrough: SourceRef[] = [];
@@ -273,23 +290,35 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     }
   }
 
+  // 5 before 4 in time, not in the outputs: the syntax frontends read while python3 does. Lowering, the
+  // evaluator and the client graph, one read per program; a throw is kept until the old extractors have run.
+  const programs: Array<{ program: Program; finish?: (dual: boolean) => ProgramRead; error?: unknown }> = [];
+  for (const program of programsOf(files, present)) {
+    try {
+      programs.push({ program, finish: await readProgram(absolute, program, generator, kind) });
+    } catch (error) {
+      programs.push({ program, error });
+    }
+  }
+
   // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
-  const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
   let legacy: LegacyExtraction | undefined;
   let legacyOutput: ProducerOutput | undefined;
   if (legacyLanguages.length) {
-    legacy = extractLegacy(absolute, { files, languages: legacyLanguages, ...(options.label ? { label: options.label } : {}) });
+    const python = pythonRun ? { result: await pythonRun } : undefined;
+    legacy = extractLegacy(absolute, { files, languages: legacyLanguages, ...(options.label ? { label: options.label } : {}), ...(python ? { python } : {}) });
     legacyOutput = fromExtraction(legacy);
     passThrough.push(...publicPassThrough(legacy));
   }
 
-  // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
+  // 5. Languages with a syntax frontend, one output per program.
   // A language whose old reader did not run (python3 missing or stopped) is read as with the frontend alone.
   const notRead = new Set(legacy?.notRead ?? []);
-  for (const program of programsOf(files, present)) {
+  for (const { program, finish, error } of programs) {
     const dual = program.languages.every((language) => legacyReads(language, legacyMode) && !notRead.has(language));
     try {
-      const read = await readProgram(absolute, program, generator, dual, kind);
+      if (!finish) throw error;
+      const read = finish(dual);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
