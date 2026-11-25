@@ -132,6 +132,8 @@ export const BOOLEAN_FLAGS = new Set([
   "--skip-go-gate",
   "--no-registry",
   "--fail-on-auth", "--require-live",
+  // Hidden: `inspect --graph` prints the model block alone, with graphBytes.
+  "--graph",
   ...GITHUB_BOOLEAN_FLAGS,
 ]);
 

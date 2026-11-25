@@ -1369,3 +1369,29 @@ Rejected: dropping the control. Without it nothing shows that a failed row is th
 not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
 when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
 breaks the rule, the row stays failed and the ruling names the file and line.
+
+## `inspect --json` leaves the graph's size to `inspect --graph` (2026-11-25)
+
+Founder rule: no command is slower than it was before campaign 2 (`fa44b9b`) on any spec, in wall time or in
+CPU time. `inspect --json` was, on the three largest smoke specs (PagerDuty 1.35 times the wall time and 1.65
+times the CPU time), and a third of that was one number: `model.graphBytes`, the size `graph.ndjson` would
+have. Counting it means packing every record of the graph the way the file writes it, which on PagerDuty took
+longer than reading the spec. Nothing but the size gate reads the number.
+
+So the model block of `inspect --json` no longer has `graphBytes`. It keeps the digest, which hashes every
+node once and packs nothing. `inspect --graph` prints the model block alone with `graphBytes`, as the design
+said it would (design-pr3 3.15, G2.2), and the flag check now accepts it; before, the command read `--graph`
+but the check in front of it refused the flag, so no run reached it. The size gate is measured where it was:
+`test/graph-corpus.test.ts` counts the bytes the writer writes for every corpus spec, and a bench row that
+wants the number runs `inspect <spec> --graph` and reads `graphBytes`. No bench file read it from
+`inspect --json`, so no stick file changes with this.
+
+The same rule moved four other costs out of `inspect --json`, none of which changes a byte it prints: the
+legacy view is no longer built to print nine counts (`legacySummary` reads them from the graph); JSON text is
+parsed once, not once to name its format and once to load it; a JSON document that names no other file is no
+longer copied whole by the bundler; and a command that reads a spec no longer loads the generation inputs, the
+MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
+`test/startup-imports.test.ts`).
+
+What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
+`--graph`, or the writer's packing is made cheap enough to print the size by default again.
