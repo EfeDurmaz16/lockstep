@@ -1,0 +1,5 @@
+# Contract fixture: YAML that is not an API description.
+name: shopping list
+items:
+  - eggs
+  - flour
