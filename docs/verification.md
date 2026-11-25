@@ -94,6 +94,69 @@ Schema tag `lockstep.check/v3`. Exit code 0 when `result` is `pass`, 1 when `fai
 
 One finding per cause: the same schema keyword broken on six operations through six subjects is one finding that says "seen on 6 operations". A finding's fingerprint does not change when the same cause shows on another operation, so `lockstep-baseline.json` can name it.
 
+With `--self-test` the object also has `selfTest` (below). With `--record`, when a finding fails the run, it also has `exported`: the tests written for those findings, each `{ kind, path, runWith }`.
+
+## A finding, after the run
+
+Every finding names a code. `lockstep explain <code>` prints what the code means, how to confirm it by hand, the usual causes, whether it can fail a run, and the fix. `lockstep explain` with no code lists every code.
+
+A finding that came from a case carries `repro.command`: `lockstep replay <caseId> --subject <id>`. That command runs the one case again through the one subject and prints three things: the request the spec describes for the case's input, the request the subject sent, and the findings. The target is the local stand-in with the answer the case scripts, or with `--run <run dir>` the recording of that run. Nothing is sent to a live API. It exits 1 while the finding is there and 0 once it is gone. The case is found by its id: in `--cases <file>`, in the run directory, in `lockstep.cases.json` of the working directory, or in the cases the spec gives (cases are derived from the spec and a seed, so the same id names the same case).
+
+`check --record <dir>` also writes one test per failing finding under `<dir>/exports`, a folder `generate` never writes to:
+
+| Subject | File | How the SDK is driven |
+| --- | --- | --- |
+| TypeScript SDK of a kit | `<name>.test.ts` (vitest) | `ClientOptions.fetch` is a function in the test |
+| Python SDK of a kit, sync or async | `test_<name>.py` (pytest) | `http_client` is an httpx client on `httpx.MockTransport` |
+| Go SDK of a kit | `go_<name>/export_test.go` and a `go.mod` that points at the kit | `WithHTTPClient` gets a value with a `Do` method |
+| Anything else (the CLI, the MCP server) | `<name>.curl.sh` | Not driven: the request the spec describes as a curl line, with the expectation and what was observed as comments |
+
+A test starts no server and sends nothing. It gives the SDK the answer the case scripts, then asserts the request the spec describes (method, path, query, declared headers, body, number of requests) and the value that came back. It asserts what the case expects, not the wording of one finding, so it fails for as long as the SDK is wrong on that call and passes when it is right. There is no test in a language for a paged or streamed call, or for a Go call that takes query values; those get the curl file only.
+
+`check --report <file.html>` writes the access report of the run: the scope (spec, target, policy, subjects), the requests sent and refused, the findings grouped by who is blamed with their evidence, what was not proven and why, and the cleanup of a live run. It is one static HTML file: no script, no image, no link, nothing loaded from anywhere, so it can be mailed or attached as it is.
+
+## Forward compatibility: `check --evolve`
+
+An API adds a field, or a value to an enum, long before every client is rebuilt. `--evolve` adds cases whose scripted answer is one step ahead of the spec: a field the spec does not have, a new enum value, an optional field left out, a union variant the spec does not list, an integer above 2^53. A subject that throws on such an answer gets `LS-DEC-FORWARD-COMPAT`; an integer that comes back changed gets `LS-DEC-VALUE-CHANGED`.
+
+By default the forward-compat finding is advisory and the exit code does not change: an SDK that is strict about what it reads is a choice some teams make on purpose. `--evolve=gate` makes it fail the run. The cases exist on the stand-in only (a live API cannot be asked for a field it does not have), so `--evolve` with `--base-url`, `--emulate` or `--replay` exits 2.
+
+## The self-test: `check --self-test`
+
+A green run is only worth something if a wrong subject would have made it red. `--self-test` measures that. After the run it takes the first list, get, create, update and delete of up to five resources, and for each subject and each of those calls it plants known lies, one at a time, and judges the call again:
+
+| Where | What is planted |
+| --- | --- |
+| The request | another path, another id in the path, a body field dropped, a number dropped, the body sent as a form, a list in the query joined into one value, the credential left out, the request sent twice, the request sent again after a 503 with no idempotency key |
+| The answer | a required field renamed, a field with another type, a field set to null, a route that answers 404, a success status the spec does not declare |
+| The returned value | another id, fewer rows, an empty object |
+
+A lie is caught when the judged call has a finding that fails the run on that operation. The report gives the share caught per subject and per kind of lie, and names every lie that was missed. A lie that changes nothing when it is applied is an error in the list of lies; it is reported and not counted.
+
+How the three places are planted. A lie in the answer is real: the subject makes the call again and receives the changed answer, and so does the control, which is how the engine knows the answer and not the subject is at fault. A lie in the returned value changes what the subject's host process handed back before the judge reads it. A lie in the request rewrites the request the subject really sent, after it was recorded; the answer the subject got is the one to its original request.
+
+What the number means. It measures the judges and the wiring from each subject to them. It does not show that a subject is correct: a kit that is wrong in a way none of the planted lies resembles still passes. Two kinds of lie are missed today, and the report names them every time:
+
+- A request that goes to another id than the caller gave (`request-wrong-id`). The request judge checks that a path value fits its schema; it does not compare it with the input.
+- Any lie in the returned value of the MCP subject. What an MCP tool returns is not known to mirror the answer field by field, so a difference there is held at medium confidence and does not fail a run.
+
+`--self-test` never touches a live target: it runs on its own stand-in whatever the target of the run is.
+
+## What `check` proves, and what it does not
+
+It proves, per operation and subject, that a call made through the subject sent the request the spec describes for the input it was given, that the answer fit the spec, that the call was sent as often as it should be, and that the value handed back holds what the answer held. Each of those is one recorded exchange you can read.
+
+It does not prove these, and the report says so where it applies:
+
+1. A read-only run proves no write. On a live target without `--allow-writes`, every write operation is `not-provable: write-blocked`.
+2. When a live API and the spec disagree, the engine blames `api` if the control saw the same answer. It cannot know which of the two the owner intends, so the finding names both fixes.
+3. A subject whose returned value is not known to mirror the answer (the MCP server, and a published SDK when one is checked) is judged on empty results and dropped rows only, and those at medium confidence. Fewer false findings, and less proven.
+4. The self-test measures the judges and the wiring, not the subject. A share of 100 percent does not mean the kit is right.
+5. Writing to a real staging API (`--allow-writes`) has been run against local servers only. It is not claimed for a customer environment until one has run it.
+6. On a very large spec the engine and the kit generator are measured apart: the engine alone on the Stripe spec stays under 1 GB; generating the six-surface kit for it is not part of that number.
+
+Other limits of the engine are in [limitations.md](limitations.md).
+
 `trust` is for the integrator who does not own the API. GET only. The default is eight probes; `--limit` can lower or raise it, and every artifact names the probeable GETs not run. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 
 `audit` needs adapters. `lockstep adapt` writes one from an npm or PyPI install (or `--from-dir`), maps every operation by the route the SDK sends and adds the `clients[]` entry. The install goes to the git-ignored `.lockstep/sdks/`; in CI, `lockstep adapt --restore` reinstalls the recorded versions before `audit`. Review the mapping table in `.lockstep/adapt/`. The adapter file does not have to be named `sdk.py`.
