@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "e646e99de171bf487a0efbf3850dc835fcc8ae81baeb36a5cdc3a9b33ea010f2",
+  "corpusHash": "97a44dad98e527886c906449d1d6e39b80efb9ff378636c1199e6072199f12e6",
   "files": {
     "surface/change-impact/compile-breaks.json": "6393bcc5b80b3afe05992c3c0af43c1e147d9e6646545cdedb56ef2f72438298",
     "wire/change-impact/observe.json": "f790bee462ea3a30af89fe617467aecebf08824323535e606980ebb190cb3180",
@@ -132,6 +132,7 @@
     "wire/change-impact/specs/acme-v2.yaml": "27a7f379afa4d301a0b566bcdb1b97f875df32889ee59b0fa730cb1a577eef73",
     "wire/check-engine/correct-pairs.json": "5814b4615545265515a1796fb29fb700e0d6f587070abfb3b1ed34d5d560d2e8",
     "wire/check-engine/false-reds.json": "dc3cb1bc1ebb379bc4113fc87ef149648c38fa18c3c81161517629de65ea978f",
+    "wire/check-engine/gating-triage.json": "cc1e5c9b500e22de7cfd761fba80c79ef3797ab7f6950673a5429c1fe397fae3",
     "wire/check-engine/mutants.json": "0706db50943fc858f39d12b28119cab2d860d80a83cfb4640f4eb9f0dcf9312f",
     "wire/check-engine/public-apis.json": "44685c76e6805789079283749882553590dbad073469e5ab2189c4d75f6b5e62",
     "wire/check-engine/readonly-plans.json": "4437fef51aac5ee5edebad2b0f885f8cae7718f0d9b14f586179a3daa0ca8ac2",
