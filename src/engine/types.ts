@@ -4,11 +4,20 @@
  */
 import type { Tool } from "../findings/types.js";
 import type { Digest } from "../source/document.js";
-import type { Contract } from "../contract/types.js";
+import type { Contract, ContractOptions } from "../contract/types.js";
+import type { LoadOptions } from "../source/load.js";
+import type { LowerOptions } from "../graph/lower.js";
 import type { CaseFile } from "../cases/types.js";
 import type { SafetyPolicy, TargetSpec } from "../targets/types.js";
 import type { PublishedRef, SubjectId, SubjectSpec } from "../subjects/types.js";
 import type { FlowPlan } from "../flows/types.js";
+import type { Finding } from "../findings/types.js";
+import type { Baseline } from "../suppress/baseline.js";
+import type { BuiltMap } from "../cases/types.js";
+import type { Outcome } from "../wirekit/protocol.js";
+import type { NotProvable, SubjectCall } from "../subjects/types.js";
+import type { ControlResult } from "../judge/types.js";
+import type { Target } from "../targets/types.js";
 
 export type { EvidenceRecord } from "../targets/types.js";
 
@@ -24,6 +33,54 @@ export interface RunManifest {
   requests: { sent: number; refused: number; byMethod: Record<string, number> };
   /** File name to sha256. */
   files: Record<string, string>;
+  /**
+   * Added to DESIGN 3.8. What the judges read besides the exchanges and outcomes, so a run can be
+   * judged again from its directory alone (`rejudge`).
+   */
+  judge?: JudgeFacts;
+}
+
+/** Added to DESIGN 3.8. Everything `rejudge` needs that is not an exchange, an outcome or a case. */
+export interface JudgeFacts {
+  tool: Tool;
+  /** The subjects that ran, with their capabilities. The control is always here. */
+  subjects: SubjectSpec[];
+  /** The subjects an operation must be proven on (the control only when it is the only subject). */
+  counted: SubjectId[];
+  /** How the judges read the target. A replay of a recorded run carries the recorded target's facts. */
+  target: Pick<Target, "deterministic" | "responseBlame"> & { kind: TargetSpec["kind"] };
+  unplanned: FlowPlan["unplanned"];
+  today: string;
+  baseline: Baseline;
+  tiers?: Record<string, "gating" | "advisory">;
+  cannotJudge?: string;
+  /** false: bodies were stored as shapes and hashes, so the directory cannot be judged again. */
+  valuesKept: boolean;
+}
+
+/** Added to DESIGN 3.8. One line of outcomes.ndjson. */
+export type OutcomeRow = CallRow | StaticRow;
+
+/** One call of one subject: what was asked and what came back. Its exchanges are in exchanges.ndjson under the same subject and callId. */
+export interface CallRow {
+  kind: "call";
+  subject: SubjectId;
+  callId: string;
+  phase: "case" | "flow" | "fault" | "teardown";
+  call: Omit<SubjectCall, "script">;
+  caseId?: string;
+  flow?: { id: string; step: number };
+  built: BuiltMap;
+  result: { kind: "ran"; outcome: Outcome; ms: number } | { kind: "not-provable"; reason: NotProvable; detail: string };
+  /** What the control got for the same call, on a target that is not deterministic. */
+  control?: ControlResult;
+  withoutCredential?: boolean;
+}
+
+/** Findings that come from no call: the kit does not typecheck or load, its types miss a declared field. */
+export interface StaticRow {
+  kind: "static";
+  findings: Finding[];
 }
 
 export interface BudgetReport {
@@ -59,6 +116,14 @@ export interface CheckOptions {
   limit?: number;
   maxRequests?: number;
   rps?: number;
+  /** Added to DESIGN 3.8: how the spec is loaded (the project's overlay, prefetched remote documents, text already read). */
+  load?: LoadOptions & LowerOptions & ContractOptions;
+  /** Added to DESIGN 3.8: the emulator fixture the live target is (`--emulate`). It takes no credential. */
+  emulate?: string;
+  /** Added to DESIGN 3.8: `--no-tag` (decision D7). */
+  noTag?: boolean;
+  /** Added to DESIGN 3.8: the credential's name in the runtime's store, for a live target. */
+  credential?: string;
   baseline?: string;
   updateBaseline?: BaselineUpdate;
   selfTest?: boolean;
@@ -83,6 +148,14 @@ export interface CheckPlan {
   seed: number;
   runDir: string;
   requestsPlanned: { read: number; write: number };
+  /** Added to DESIGN 3.8. The kit the subjects are loaded from; absent when only the control runs. */
+  kit?: { dir: string; source: "generated" | "committed" };
+  /** Added to DESIGN 3.8. The subject ids asked for, the control excluded. */
+  subjectIds?: readonly SubjectId[];
+  /** Added to DESIGN 3.8. The run's id; a live policy's run tag is built from it. */
+  runId?: string;
+  /** Added to DESIGN 3.8. Lines for the person: scenario problems, what was left out and why. */
+  notes?: string[];
 }
 
 /** What `planCheck` returns when nothing can be judged (exit 2). */
