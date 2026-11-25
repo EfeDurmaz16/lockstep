@@ -61,12 +61,24 @@ export function programIndex(facts: ProgramFacts): ProgramIndex {
   return index;
 }
 
+/** typeName of each text once: the evaluator asks for the same declared types many times. Emptied when it grows large. */
+const TYPE_NAMES = new Map<string, string | undefined>();
+const TYPE_NAMES_MAX = 100_000;
+
 /**
  * A type text reduced to its class name: `*Client`, `Client<T>`, `pkg.Client`, `Optional[Client]`, `Client | undefined`.
  * The lookup name; the facts keep the declared text itself (frontends/maps/kit.ts typeTextOf).
  */
 export function typeName(text: string | undefined): string | undefined {
   if (!text) return undefined;
+  if (TYPE_NAMES.has(text)) return TYPE_NAMES.get(text);
+  const name = typeNameOf(text);
+  if (TYPE_NAMES.size >= TYPE_NAMES_MAX) TYPE_NAMES.clear();
+  TYPE_NAMES.set(text, name);
+  return name;
+}
+
+function typeNameOf(text: string): string | undefined {
   let name = text.trim();
   const optional = /^(?:Optional|typing\.Optional)\[(.+)\]$/.exec(name);
   if (optional) name = optional[1]!;
@@ -81,17 +93,20 @@ export function typeName(text: string | undefined): string | undefined {
 
 /** The dotted text of a callee or receiver: `this._client.get`, `strings.ToUpper`, `fetch`. Undefined for anything else. */
 export function dottedText(expr: Expr): string | undefined {
+  if (expr.k === "var" || expr.k === "param") return expr.name;
+  if (expr.k !== "field") return undefined;
+  // Names from the last to the first, joined once at the end.
   const names: string[] = [];
   let at: Expr = expr;
   for (let hops = 0; hops < 32; hops += 1) {
     if (at.k === "field") {
-      names.unshift(at.name);
+      names.push(at.name);
       at = at.obj;
       continue;
     }
     if (at.k === "var" || at.k === "param") {
-      names.unshift(at.name);
-      return names.join(".");
+      names.push(at.name);
+      return names.reverse().join(".");
     }
     return undefined;
   }
