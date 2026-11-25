@@ -33,7 +33,7 @@ export interface ReadJob {
 }
 
 export type ReadReply =
-  | { type: "done"; id: number; model: SdkModel; witness: WitnessData }
+  | { type: "done"; id: number; model: SdkModel; witness: WitnessData; declaredPaths?: string[] }
   | { type: "failed"; id: number; message: string }
   | { type: "fatal"; message: string };
 
@@ -97,6 +97,24 @@ let nextId = 1;
 /** The worker module next to this one: worker.js in the build, worker.ts when running from source. */
 function entryUrl(): URL {
   return new URL(FROM_SOURCE ? "./worker.ts" : "./worker.js", import.meta.url);
+}
+
+/**
+ * A thread that loads one module of the reader, named relative to this file without its extension
+ * ("./graph/declared-thread"), with `data` as its workerData. From TypeScript source it loads the .ts file
+ * through the same transpile hook the reader's worker uses.
+ */
+export function startThread(module: string, data: Record<string, unknown>, heapMb: number): Worker {
+  const entry = new URL(`${module}${FROM_SOURCE ? ".ts" : ".js"}`, import.meta.url);
+  const typescript = FROM_SOURCE ? createRequire(import.meta.url).resolve("typescript") : undefined;
+  return new Worker(BOOTSTRAP, {
+    eval: true,
+    workerData: { ...data, entryUrl: entry.href, ...(typescript ? { typescript } : {}) },
+    resourceLimits: { maxOldGenerationSizeMb: heapMb },
+    env: SHARE_ENV,
+    stdout: false,
+    stderr: false,
+  });
 }
 
 function spawnSlot(heapMb: number): Slot {
@@ -218,7 +236,7 @@ export async function readSdkIsolated(root: string, options: IsolatedReadOptions
       if (message.type === "fatal") return fail("reader-failed", `the reader could not start: ${message.message.split("\n")[0]}`);
       if (message.id !== id) return;
       if (message.type === "failed") return fail("reader-failed", message.message);
-      finish({ model: message.model, witness: indexWitness(message.witness) }, true);
+      finish({ model: message.model, witness: indexWitness(message.witness), ...(message.declaredPaths ? { declaredPaths: message.declaredPaths } : {}) }, true);
     };
     const onError = (error: Error): void => {
       const outOfMemory = (error as NodeJS.ErrnoException).code === "ERR_WORKER_OUT_OF_MEMORY";

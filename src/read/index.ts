@@ -5,9 +5,10 @@
 // JavaScript are read by the compiler frontend alone. The old extractors still read Python (they run
 // python3) and Go next to the tree-sitter frontend, and Java, PHP and Ruby alone (design 5.5, 5.6).
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { getHeapStatistics } from "node:v8";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
 import { detectPackage, extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
 import { extractPythonFilesAsync } from "../routes/extract-python.js";
@@ -23,7 +24,8 @@ import { dependenciesOf, listSourceFiles, type SourceFile } from "./files.js";
 import { lowerTree } from "./frontends/treesitter.js";
 import { lowerTypeScript } from "./frontends/ts.js";
 import { CLIENT_GRAPH_LANGUAGES, clientGraph, reachedRequests } from "./graph/client-graph.js";
-import { declaredSurface, entryOf } from "./graph/entry.js";
+import { declaredSurface, entryOf, hasDeclarations, type DeclaredSurface } from "./graph/entry.js";
+import { startThread } from "./isolate.js";
 import { inputsOf, type GeneratorInfo } from "./inputs.js";
 import { judge } from "./judge.js";
 import { fromExtraction } from "./legacy/from-extraction.js";
@@ -57,6 +59,12 @@ export interface ReadOptions {
 export interface ReadResult {
   model: SdkModel;
   witness: LiteralIndex;
+  /**
+   * The call paths the package's own declarations give its client (declaredSurface of the TypeScript and
+   * JavaScript program, read with no install folder), empty when it declares none. Absent when no such
+   * program was read. `adapt --from-dir` takes them from here instead of reading the declarations again.
+   */
+  declaredPaths?: string[];
 }
 
 /** A pass-through wrapper no call site of the SDK goes through, in a public place: a method that takes a URL. */
@@ -189,14 +197,17 @@ async function readProgram(
   generator: GeneratorInfo | undefined,
   dual: boolean,
   kind: SdkModel["kind"],
-): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[] }> {
+): Promise<{ output: ProducerOutput; skipped: SkippedFile[]; passThrough: SourceRef[]; dispatchRead: SourceRef[]; unreached: string[]; notes: string[]; declaredPaths?: string[] }> {
+  // The package's declarations are read beside the lowering and the evaluator, and collected for the entry.
+  const declaring = declaredBeside(root, program);
   const { facts, skipped, missing } = await lowerProgram(program);
   const notes = missing ? [`${program.languages.join(", ")}: grammar missing (${missing}); ${dual ? "read by the old extractors only" : "its files are skipped"}`] : [];
   const rows = sinkRowsOf(facts.language, generator);
   const graph = resolveCalls(facts, rows);
   const summaries = summarize(facts, graph, rows);
   const sent = sendsOf(facts, summaries, graph);
-  const entry = entryOf(facts, declaredSurface(root, facts.language));
+  const declared = declaring ? await declaring : declaredSurface(root, facts.language);
+  const entry = entryOf(facts, declared);
   const client = clientGraph(facts, summaries, entry, { graph, emitted: sent.requests });
   // Design 4.1: once the client graph exists for a language the old extractors no longer read, the graph share
   // counts only the facts a public method reaches. The graph exists when its entry reaches at least one
@@ -215,7 +226,45 @@ async function readProgram(
     dispatchRead: readDispatch(facts),
     unreached,
     notes,
+    ...(facts.language === "ts" || facts.language === "js" ? { declaredPaths: declared?.callPaths ?? [] } : {}),
   };
+}
+
+/**
+ * declaredSurface in a thread of its own, when the program is TypeScript or JavaScript and the package ships
+ * declarations: reading them builds a TypeScript program over every .d.ts (0.4 s on a package with 770 of
+ * them, 0.15 s on the smallest) that depends on nothing the reader works out meanwhile. Undefined when there is
+ * nothing to read beside; the caller then asks declaredSurface itself. A thread that fails or ends without an
+ * answer is answered here by the same call on this thread, so the result is the one declaredSurface gives.
+ */
+function declaredBeside(root: string, program: Program): Promise<DeclaredSurface | undefined> | undefined {
+  if (!program.languages.every((language) => languageInfo(language).frontend === "ts-compiler")) return undefined;
+  const language: LanguageId = program.languages.includes("ts") ? "ts" : "js";
+  try {
+    if (!statSync(root).isDirectory() || !hasDeclarations(root)) return undefined;
+  } catch {
+    return undefined;
+  }
+  return new Promise((resolveSurface) => {
+    let settled = false;
+    const settle = (surface: () => DeclaredSurface | undefined): void => {
+      if (settled) return;
+      settled = true;
+      resolveSurface(surface());
+    };
+    const inline = (): DeclaredSurface | undefined => declaredSurface(root, language);
+    try {
+      const thread = startThread("./graph/declared-thread", { lockstepDeclared: { root, language } }, Math.max(64, Math.floor(getHeapStatistics().heap_size_limit / 1048576)));
+      thread.once("message", (message: { surface?: DeclaredSurface }) => {
+        settle(() => message.surface);
+        void thread.terminate();
+      });
+      thread.once("error", () => settle(inline));
+      thread.once("exit", () => settle(inline));
+    } catch {
+      settle(inline);
+    }
+  });
 }
 
 function entryText(entry: NonNullable<SdkModel["entry"]>): string {
@@ -250,6 +299,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const passThrough: SourceRef[] = [];
   const dispatchRead = new Set<string>();
   const unreached = new Set<string>();
+  let declaredPaths: string[] | undefined;
 
   // Producers, in the order design section 4.7 fixes. Strength, not order, decides a merge.
   // 1. Dialect packs for the fingerprinted generator.
@@ -324,6 +374,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
       passThrough.push(...read.passThrough);
       for (const at of read.dispatchRead) dispatchRead.add(`${at.file}:${at.line}`);
       for (const id of read.unreached) unreached.add(id);
+      if (read.declaredPaths) declaredPaths = read.declaredPaths;
       notes.push(...read.notes);
     } catch (error) {
       // While the old extractors still read the language this is a lost producer, not a lost read.
@@ -367,7 +418,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // The index handed back answers pathLike() with the literals no fact or unread site accounts for.
   const data = witnessDataOf(witness);
   const left = new Set(unaccounted(witness.pathLike(), model.requests.filter((fact) => !hasNameGuess(fact)), model.unread));
-  return { model, witness: indexWitness({ hits: data.hits, pathLike: data.pathLike.filter((id) => left.has(data.hits[id]!)) }) };
+  return { model, witness: indexWitness({ hits: data.hits, pathLike: data.pathLike.filter((id) => left.has(data.hits[id]!)) }), ...(declaredPaths ? { declaredPaths } : {}) };
 }
 
 export { readSdkIsolated, type IsolatedReadOptions } from "./isolate.js";

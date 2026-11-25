@@ -22,7 +22,7 @@ async function answer(job: ReadJob): Promise<ReadReply> {
     void _sent;
     const options: ReadOptions = { ...rest, ...(reference ? { reference } : {}) };
     const result = await readSdk(job.root, options);
-    return { type: "done", id: job.id, model: result.model, witness: witnessDataOf(result.witness) };
+    return { type: "done", id: job.id, model: result.model, witness: witnessDataOf(result.witness), ...(result.declaredPaths ? { declaredPaths: result.declaredPaths } : {}) };
   } catch (error) {
     return { type: "failed", id: job.id, message: error instanceof Error ? `the reader failed: ${error.message}` : `the reader failed: ${String(error)}` };
   }
