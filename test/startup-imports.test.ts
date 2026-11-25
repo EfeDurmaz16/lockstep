@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 const STATIC_IMPORT = /^(?:import|export)\s+(?!type\s)(?:[^;'"]*?\sfrom\s+)?["']([^"']+)["']/gm;
 
 /** Every module `entry` loads when it is imported, by its static imports, and which of them import `target`. */
-function importersOf(entry: string, target: string): { modules: number; importers: string[] } {
+function importersOf(entry: string, target: string): { modules: number; importers: string[]; files: string[] } {
   const seen = new Set<string>([resolve(entry)]);
   const queue = [resolve(entry)];
   const importers: string[] = [];
@@ -26,7 +26,7 @@ function importersOf(entry: string, target: string): { modules: number; importer
       }
     }
   }
-  return { modules: seen.size, importers };
+  return { modules: seen.size, importers, files: [...seen].map((file) => relative(process.cwd(), file)) };
 }
 
 describe("what a command loads when it starts", () => {
@@ -35,6 +35,14 @@ describe("what a command loads when it starts", () => {
     // The walk found the command's real import graph, not an empty one.
     expect(modules).toBeGreaterThan(50);
     expect(importers).toEqual([]);
+  });
+
+  it.each(["inspect", "names", "serve"])("%s does not load the GitHub commands, the audit, the harness or an emitter", (command) => {
+    // The shared flag table read two constants from src/github/commands.ts, which loaded all of these for
+    // every command: 82 modules and 1.5 MB of JavaScript that a command reading one spec never runs.
+    const { files } = importersOf(`src/commands/${command}.ts`, "typescript");
+    const heavy = ["src/github/commands.ts", "src/audit.ts", "src/harness.ts", "src/legacy-emit/kit.ts", "src/regression.ts"];
+    expect(files.filter((file) => heavy.includes(file))).toEqual([]);
   });
 
   it("the entry point loads no command and no compiler", () => {

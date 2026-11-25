@@ -8,6 +8,7 @@ import type { ProjectConfig } from "../project.js";
 import type { Scenario } from "../scenario.js";
 import { bumpLabel, carriedChangelogText, changelogEntry, latestBumpOrigin, mergeChangelog } from "./bump.js";
 import { GitHubClient, parseRepo, repoName, type RepoRef } from "./client.js";
+import { GITHUB_VALUE_FLAGS } from "./flags.js";
 import { readActionsContext, type ActionsContext } from "./context.js";
 import { loadFleet, type FleetConfig, type GeneratedTarget, type HandwrittenTarget } from "./fleet.js";
 import { fileAtCommit, isMissing, repoRelative, specAtBase } from "./git.js";
@@ -59,8 +60,7 @@ export interface CommandDeps {
 
 export const GITHUB_COMMANDS = ["pr-check", "bump", "sync"] as const;
 
-export const GITHUB_VALUE_FLAGS = ["--base", "--base-spec", "--fleet", "--docs", "--repo", "--pr", "--sarif", "--fail-on", "--kit", "--spec-url"] as const;
-export const GITHUB_BOOLEAN_FLAGS = ["--write", "--allow-breaking", "--force-branch", "--verbose"] as const;
+export { GITHUB_BOOLEAN_FLAGS, GITHUB_VALUE_FLAGS } from "./flags.js";
 
 const VALUE_FLAGS = new Set<string>([...GITHUB_VALUE_FLAGS, "--out", "--only", "--scenarios", "--config"]);
 
