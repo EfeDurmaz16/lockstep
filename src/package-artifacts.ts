@@ -312,14 +312,33 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
   return {
     ...compiled,
     ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
-    ...(nativeTs ? nativeTs : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
+    ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
     ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
     // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged CLI from dist, as the
     // MCP server's bin does; a legacy single-file SDK is bundled with the CLI.
     [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
-    ...(nativePython ? nativePython : pythonPackageFiles(sources, packageDir, packageParents)),
+    ...(nativePython ? { ...nativePython, ...webhooksModule(sources, packageDir) } : pythonPackageFiles(sources, packageDir, packageParents)),
   };
+}
+
+/**
+ * The native TypeScript package.json with `./webhooks` added when the kit has a webhooks module: the pack writes the
+ * SDK's exports, and webhooks.ts is compiled beside it to dist/webhooks.mjs.
+ */
+function withWebhooksExport(files: Readonly<Record<string, string>>, webhooks: boolean): Readonly<Record<string, string>> {
+  const text = files["package.json"];
+  if (!webhooks || text === undefined) return files;
+  const manifest = JSON.parse(text) as { exports?: Record<string, unknown> };
+  manifest.exports = { ...manifest.exports, "./webhooks": { types: "./dist/webhooks.d.mts", import: "./dist/webhooks.mjs" } };
+  return { ...files, "package.json": `${JSON.stringify(manifest, null, 2)}\n` };
+}
+
+/** src/<package>/webhooks.py: the webhook event types and verifier, importing the payload types from the package. */
+function webhooksModule(sources: PackageArtifactSources, packageDir: string): Record<string, string> {
+  return sources.webhooksPy
+    ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules || sources.native?.python ? "from .types import " : "from . import ") }
+    : {};
 }
 
 /** The Python package under src/ when the legacy emitter wrote the SDK. */
@@ -330,8 +349,6 @@ function pythonPackageFiles(sources: PackageArtifactSources, packageDir: string,
       ? Object.fromEntries(Object.entries(sources.pyModules).map(([file, text]) => [`${packageDir}/${file}`, text]))
       : { [`${packageDir}/__init__.py`]: sources.sdkPy }),
     [`${packageDir}/py.typed`]: "",
-    ...(sources.webhooksPy
-      ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules ? "from .types import " : "from . import ") }
-      : {}),
+    ...webhooksModule(sources, packageDir),
   };
 }
