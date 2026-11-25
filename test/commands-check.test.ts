@@ -39,7 +39,7 @@ describe("check: a flag is never ignored", () => {
     expect(result.stderr).toMatch(/--gen <dir> was removed: use --kit <dir>/);
   });
 
-  it.each([[["--self-test"]], [["--evolve"]], [["--report", "report.html"]], [["--published", "npm:resend"]]])("a later stage's flag %j exits 2 with 'not available in this build'", async (flags) => {
+  it.each([[["--published", "npm:resend"]]])("a later stage's flag %j exits 2 with 'not available in this build'", async (flags) => {
     const result = await lockstep(box, ["check", HARBOR, ...flags]);
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(new RegExp(`check ${flags[0]} is not available in this build`));

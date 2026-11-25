@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { existsSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { formatCaseFile } from "../cases/derive.js";
 import { CASES_FILE } from "../cases/types.js";
 import { planCheck } from "../engine/plan.js";
@@ -10,6 +10,15 @@ import { projectLoadOptions } from "../kit/inputs.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { BASELINE_FILE, loadBaseline, writeBaseline } from "../suppress/baseline.js";
 import { exitCodeOf, formatVerdict, nextBaseline } from "../verdict/verdict.js";
+import { deriveCases } from "../cases/derive.js";
+import { readRunDir, RUN_FILE } from "../engine/evidence.js";
+import { judgeRun } from "../engine/rejudge.js";
+import type { RunManifest } from "../engine/types.js";
+import { formatSelfTest, runSelfTest } from "../selftest/run.js";
+import { readExchanges, EXCHANGES_FILE } from "../targets/replay.js";
+import { exportRun } from "../verdict/export.js";
+import { buildAccessReport, renderAccessHtml } from "../verdict/report.js";
+import type { ExportedTest, Verdict } from "../verdict/types.js";
 import { CHECK_FLAGS } from "./index.js";
 import { resolve } from "node:path";
 import { omissionLine } from "../adapter.js";
@@ -188,7 +197,7 @@ function removedFlag(argv: readonly string[]): string | undefined {
   if (argv.includes("--require-oracle")) return "check --require-oracle was removed: requests and responses are always judged against the raw document.";
   if (argv.includes("--header")) return "check --header is not supported: a credential comes from --token-env <NAME> or the project's token env, and is placed where the spec declares it.";
   if (argv.includes("--mcp")) return "check --mcp is not supported: set the MCP mode in lockstep.yaml, or generate the kit and pass --kit <dir>.";
-  for (const flag of ["--self-test", "--evolve", "--report", "--published"]) if (argv.includes(flag)) return `check ${flag} is not available in this build.`;
+  for (const flag of ["--published"]) if (argv.includes(flag)) return `check ${flag} is not available in this build.`;
   return undefined;
 }
 
@@ -210,6 +219,54 @@ function credentialName(argv: string[], runtime: RuntimeContext, projectName: st
   }
   for (const name of [projectName, "LOCKSTEP_TOKEN"]) if (name !== undefined && runtime.creds.get(name) !== undefined) return name;
   return undefined;
+}
+
+/** The code a forward-compat case raises when the subject throws on it, and the flag that makes it fail a run. */
+const FORWARD_COMPAT = "LS-DEC-FORWARD-COMPAT";
+const EVOLVE_GATE = "--evolve=gate";
+
+/**
+ * `--evolve`: the plan with the forward-compat cases added (an unknown field, a new enum value, a
+ * dropped optional field, an unknown union variant, an int64 above 2^53). They are answers only a
+ * script can give, so they exist on the stand-in alone. Only operations the plan already has a case
+ * for get them (so --limit and --scenarios keep their meaning), and a case the plan already holds
+ * (a case file written with --evolve) is not added twice.
+ */
+function withEvolveCases(plan: CheckPlan): CheckPlan {
+  const held = new Set(plan.cases.cases.map((one) => one.id));
+  const operations = new Set(plan.cases.cases.map((one) => one.operationKey));
+  const extra = deriveCases(plan.contract, { seed: plan.seed, sources: ["forward-compat"] }).cases.filter((one) => !held.has(one.id) && operations.has(one.operationKey));
+  return extra.length === 0 ? plan : { ...plan, cases: { ...plan.cases, cases: [...plan.cases.cases, ...extra] } };
+}
+
+/**
+ * `--evolve=gate`: the run judged again from its own directory with LS-DEC-FORWARD-COMPAT as a
+ * code that fails a run. The tier goes into run.json, so judging the directory later (`rejudge`,
+ * `check --replay`) reads the same rule. `runCheck` has no option for a tier yet; when it has one
+ * this function goes away.
+ */
+function gateForwardCompat(plan: CheckPlan, verdict: Verdict): Verdict {
+  const data = readRunDir(plan.runDir);
+  if (!data.manifest.judge) return verdict;
+  const manifest: RunManifest = { ...data.manifest, judge: { ...data.manifest.judge, tiers: { ...data.manifest.judge.tiers, [FORWARD_COMPAT]: "gating" } } };
+  writeFileSync(join(plan.runDir, RUN_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+  const judged = judgeRun({ ...data, manifest }, plan.contract).verdict;
+  // What the run itself noted (subjects that did not start, engine health) is not in the rows.
+  const notes = [...judged.notes, ...verdict.notes.filter((note) => !judged.notes.includes(note))];
+  return { ...judged, notes };
+}
+
+/** `--record`: a test per failing finding under <run dir>/exports, in the language of the subject it names. */
+function exportsOf(plan: CheckPlan, verdict: Verdict): Record<string, ExportedTest[]> {
+  if (verdict.gating.length === 0) return {};
+  try {
+    const data = readRunDir(plan.runDir);
+    const calls = data.rows.flatMap((row) => (row.kind === "call" ? [{ subject: row.subject, callId: row.callId, ...(row.caseId !== undefined ? { caseId: row.caseId } : {}) }] : []));
+    return exportRun(plan.runDir, { verdict, subjects: data.manifest.judge?.subjects ?? [], cases: plan.cases.cases, records: readExchanges(join(plan.runDir, EXCHANGES_FILE)), calls });
+  } catch {
+    // An export is a convenience on top of the verdict: a run that cannot be read back still has its verdict.
+    return {};
+  }
 }
 
 function planText(plan: CheckPlan, options: CheckOptions): string {
@@ -257,6 +314,11 @@ export async function run(ctx: CommandContext): Promise<number | void> {
   for (const flag of ["--allow-writes", "--max-requests", "--rps", "--keep-values", "--trust-subjects", "--no-tag", "--teardown"]) {
     if (argv.includes(flag) && !isLive) return refuse(`${flag} is about a live target: it needs --base-url <url>.`);
   }
+  const evolveGate = argv.includes(EVOLVE_GATE);
+  const evolve = evolveGate || argv.includes("--evolve");
+  if (evolve && (isLive || replay !== undefined)) return refuse("--evolve adds answers only the stand-in can give (a field the spec does not have yet): it cannot be used with --base-url, --emulate or --replay.");
+  const reportPath = arg("--report", argv);
+  if (argv.includes("--self-test") && (argv.includes("--plan") || teardownDir !== undefined)) return refuse("--self-test plants lies on a run: it cannot be used with --plan or --teardown.");
   if (argv.includes("--kit") && argv.includes("--gen")) return refuse("--kit names a kit that exists and --gen generates one; pass one of them.");
   const updating = argv.includes("--update-baseline");
   const reason = arg("--reason", argv);
@@ -311,6 +373,9 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     ...(argv.includes("--keep-values") ? { keepValues: true } : {}),
     ...(argv.includes("--trust-subjects") ? { trustSubjects: true } : {}),
     ...(argv.includes("--no-tag") ? { noTag: true } : {}),
+    ...(argv.includes("--self-test") ? { selfTest: true } : {}),
+    ...(evolve ? { evolve: true } : {}),
+    ...(reportPath !== undefined ? { report: resolve(cwd, reportPath) } : {}),
     ...(emulate !== undefined ? { emulate } : {}),
     ...(credentialName(argv, runtime, project?.tokenEnv) !== undefined ? { credential: credentialName(argv, runtime, project?.tokenEnv)! } : {}),
     tool: "check",
@@ -318,8 +383,9 @@ export async function run(ctx: CommandContext): Promise<number | void> {
 
   const once = async (url: string | undefined): Promise<number> => {
     const options = build(url);
-    const plan = await planCheck(options, runtime);
-    if ("cannotJudge" in plan) return cannotJudge(plan.cannotJudge);
+    const planned = await planCheck(options, runtime);
+    if ("cannotJudge" in planned) return cannotJudge(planned.cannotJudge);
+    const plan = options.evolve ? withEvolveCases(planned) : planned;
     if (options.planOnly) {
       process.stdout.write(options.json ? `${JSON.stringify({ schema: "lockstep.check-plan/v1", subjects: [...(plan.subjectIds ?? []), "control"], target: plan.target, cases: plan.cases.cases.length, skipped: plan.cases.skipped, flows: plan.flows.flows.map((flow) => ({ id: flow.id, kind: flow.kind, writes: flow.writes, steps: flow.steps.map((step) => step.operationKey), teardown: flow.teardown.map((step) => step.operationKey) })), unplanned: plan.flows.unplanned, requestsPlanned: plan.requestsPlanned, notes: plan.notes ?? [] }, null, 2)}\n` : planText(plan, options));
       return 0;
@@ -330,13 +396,29 @@ export async function run(ctx: CommandContext): Promise<number | void> {
       return report.failed.length > 0 ? 1 : 0;
     }
     if (options.writeCases) writeFileSync(join(cwd, CASES_FILE), formatCaseFile(plan.cases));
-    const verdict = await runCheck(plan, options, runtime);
+    let verdict = await runCheck(plan, options, runtime);
+    if (evolveGate) verdict = gateForwardCompat(plan, verdict);
+    const selfTest = options.selfTest ? await runSelfTest(plan, options, runtime) : undefined;
+    if (selfTest) verdict = { ...verdict, selfTest };
+    const exported = options.record !== undefined ? exportsOf(plan, verdict) : {};
+    if (options.report !== undefined) {
+      mkdirSync(dirname(options.report), { recursive: true });
+      writeFileSync(options.report, renderAccessHtml(buildAccessReport(verdict, plan.runDir, { spec, exported })));
+    }
     if (options.updateBaseline) {
       const path = options.baseline ?? join(cwd, BASELINE_FILE);
       const before = existsSync(path) ? loadBaseline(path) : { schema: "lockstep.baseline/v1" as const, entries: [] };
       writeBaseline(path, nextBaseline(verdict, before, verdict.run.startedAt.slice(0, 10), options.updateBaseline));
     }
-    process.stdout.write(options.json ? `${JSON.stringify(verdict, null, 2)}\n` : formatVerdict(verdict));
+    const tests = Object.values(exported).flat();
+    const listed = tests.filter((test, index) => tests.findIndex((other) => other.path === test.path) === index).map(({ kind, path, runWith }) => ({ kind, path, runWith }));
+    if (options.json) process.stdout.write(`${JSON.stringify(listed.length > 0 ? { ...verdict, exported: listed } : verdict, null, 2)}\n`);
+    else {
+      process.stdout.write(formatVerdict(verdict));
+      if (selfTest) process.stdout.write(`\n${formatSelfTest(selfTest)}`);
+      if (listed.length > 0) process.stdout.write(`\nexported tests (each fails until the finding is fixed)\n${listed.map((test) => `  ${test.kind}  ${test.path}\n    run: ${test.runWith}\n`).join("")}`);
+      if (options.report !== undefined) process.stdout.write(`\nreport written to ${options.report}\n`);
+    }
     return exitCodeOf(verdict);
   };
 

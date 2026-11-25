@@ -17,6 +17,8 @@ Provider loop
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
   upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
   check [spec] [--base-url url]             kit, CLI and MCP calls judged against the spec on real HTTP
+  explain <code>                            what a finding code means, how to confirm it, how to fix it
+  replay <caseId> [--subject id] [--run dir] one case again: expected request, observed request, findings
   propose [spec] [--out scenarios.yaml]     high-signal scenarios
   serve [spec] [--port N]                   reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
@@ -211,10 +213,10 @@ Uses api.spec and generate.out from lockstep.yaml when omitted.
   check: `lockstep check [spec]
   subjects   [--kit <dir> | --gen] [--subject <id>]...
   target     [--base-url <url>] [--allow-writes <host>]... [--replay <run dir | file.har>] [--emulate <service>]
-  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>]
+  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
   safety     [--plan] [--max-requests <n>] [--rps <n>] [--teardown <run dir>] [--keep-values] [--trust-subjects] [--no-tag]
-  verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]]
-  output     [--record <dir>] [--json] [--max-omitted <n|n%>]
+  verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]] [--self-test]
+  output     [--record <dir>] [--report <file.html>] [--json] [--max-omitted <n|n%>]
 
 Calls every operation of the spec through each subject and judges what
 went over HTTP against the spec itself: the request each subject sent,
@@ -250,11 +252,23 @@ it. --limit caps the cases and the flows. --plan prints what would be
 sent and sends nothing.
 
 Output: text, or lockstep.check/v3 with --json. Every finding has a
-code (lockstep explain <code> is planned), who is blamed, and the
-exchange that proves it. --record <dir> keeps the run directory:
+code (lockstep explain <code> says what it means), who is blamed, the
+exchange that proves it, and a command that runs its case again
+(lockstep replay). --record <dir> keeps the run directory:
 run.json, exchanges.ndjson, outcomes.ndjson, cases.json, findings.json,
-coverage.json, ledger.ndjson. A live run stores shapes and salted
-hashes of bodies unless --keep-values is given.
+coverage.json, ledger.ndjson, and under exports/ a test per failing
+finding (vitest, pytest or go test for a kit's SDK, a curl file for
+anything else). A live run stores shapes and salted hashes of bodies
+unless --keep-values is given. --report <file.html> writes the access
+report: one static page, no script, nothing loaded from anywhere.
+
+--evolve adds answers the spec does not have yet (an unknown field, a
+new enum value, a dropped optional field). A subject that throws on one
+gets LS-DEC-FORWARD-COMPAT: advisory, or failing with --evolve=gate.
+Stand-in only. --self-test plants known lies on each subject after the
+run and prints how many were caught, per subject and per class, with
+every miss named. It measures the judges and the wiring to each
+subject, not whether the subject is correct.
 
 Exit 0: no finding fails the run (operations that could not be proven
 are listed, they do not fail it). Exit 1: at least one finding blamed
@@ -269,6 +283,32 @@ Removed: --ir and --gen <dir> (pass the spec and --kit <dir>),
 --no-sweep (use --limit), --require-oracle (always on). check --legacy
 runs the engine used before, until its modules are deleted.
 Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
+`,
+  explain: `lockstep explain <code> [<code>...]
+
+What a finding code means, how to confirm it by hand, the usual causes,
+whether it can fail a run, and how to fix it. The code is the one a
+finding of check, audit or trust prints (LS-REQ-ROUTE). With no code it
+lists every code. Exit 2 for a code that does not exist.
+`,
+  replay: `lockstep replay <caseId> [--subject <id>] [--run <run dir>] [--kit <dir>] [--cases <file>] [--seed <n>] [--json] [spec]
+
+Runs one case again through one subject and prints the request the spec
+describes for the case's input, the request the subject sent, and the
+findings. It is the command a finding's repro line names; quote the
+case id ("POST /v1/orders#required-only").
+
+The case comes from --cases, from the run directory of --run, from
+lockstep.cases.json in the working directory, or from the spec itself
+(cases are derived from the spec and a seed, so an id names the same
+case every time). The target is the local stand-in with the answer the
+case scripts, or the recording of --run. Nothing is sent to a live API.
+The kit is --kit, the working directory, or generate.out of
+lockstep.yaml when a kit is there; otherwise one is generated into
+scratch. --subject defaults to ts.
+
+Exit 0: nothing fails. Exit 1: a finding that fails a run. Exit 2: the
+case could not be run (no such case, the subject has no binding).
 `,
   propose: `lockstep propose [spec] [--out scenarios.yaml] [--limit N]
 
