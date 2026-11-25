@@ -401,7 +401,9 @@ function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Fie
   if (!media) return { kind: "empty" };
   if (media.kind === "text") return { kind: "text" };
   if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
-  return media.type ? { kind: "json", type: media.type } : { kind: "empty" };
+  if (media.type) return { kind: "json", type: media.type };
+  // A declared JSON answer with no schema still carries a body: it decodes as unknown, never as nothing (data loss).
+  return media.kind === "json" ? { kind: "json", type: unknownUse(media.pointer) } : { kind: "empty" };
 }
 
 function placementOf(auth: AuthModel, scheme: string): CredentialPlacement | undefined {

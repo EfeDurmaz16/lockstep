@@ -141,3 +141,31 @@ paths:
     expect(descriptorOf(model.operations.get(key)!, textGraph).body).toEqual({ encoding: "text", contentType: "text/csv" });
   });
 });
+
+describe("review fixes", () => {
+  test("a declared JSON answer with no schema is a json response, never empty (Notion GET /v1/users/{id} lost its body)", () => {
+    const graph = graphOf(`openapi: 3.1.0
+info: { title: Schemaless, version: "1" }
+paths:
+  /v1/users/{id}:
+    get:
+      operationId: getUser
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json: {}
+  /v1/users/{id}/ping:
+    post:
+      operationId: pingUser
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: No content }
+`);
+    const model = planClient(graph, clientConfigOf(undefined));
+    const byPath = new Map([...descriptorsOf(model, graph, "ts").values()].map((descriptor) => [descriptor.path, descriptor] as const));
+    expect(byPath.get("/v1/users/{id}")?.response).toEqual({ kind: "json" });
+    expect(byPath.get("/v1/users/{id}/ping")?.response).toEqual({ kind: "empty" });
+  });
+});
