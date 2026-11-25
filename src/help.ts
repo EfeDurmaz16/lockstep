@@ -223,9 +223,10 @@ went over HTTP against the spec itself: the request each subject sent,
 the answer it got, how often it sent, and the value it returned.
 
 Subjects: the TypeScript, Python (sync and async) and Go SDKs, the CLI
-and the MCP server of a kit. The kit is the one in the working directory
-(or --kit) when it holds surface-manifest.v2.json; otherwise one is
-generated into scratch and removed afterwards (--gen forces that). A
+and the MCP server of a kit. The kit is --kit, else the working directory,
+else generate.out of lockstep.yaml, when surface-manifest.v2.json is
+there; otherwise one is generated into scratch and removed afterwards
+(--gen forces that). A
 control sender, which sends the request the spec describes with no SDK
 in between, always runs first. --subject names the subjects to run
 (ts, python, python-async, go, cli, mcp, control).

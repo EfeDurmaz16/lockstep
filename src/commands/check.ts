@@ -10,10 +10,7 @@ import { projectLoadOptions } from "../kit/inputs.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { BASELINE_FILE, loadBaseline, writeBaseline } from "../suppress/baseline.js";
 import { exitCodeOf, formatVerdict, nextBaseline } from "../verdict/verdict.js";
-import { deriveCases } from "../cases/derive.js";
-import { readRunDir, RUN_FILE } from "../engine/evidence.js";
-import { judgeRun } from "../engine/rejudge.js";
-import type { RunManifest } from "../engine/types.js";
+import { readRunDir } from "../engine/evidence.js";
 import { formatSelfTest, runSelfTest } from "../selftest/run.js";
 import { readExchanges, EXCHANGES_FILE } from "../targets/replay.js";
 import { exportRun } from "../verdict/export.js";
@@ -225,37 +222,6 @@ function credentialName(argv: string[], runtime: RuntimeContext, projectName: st
 const FORWARD_COMPAT = "LS-DEC-FORWARD-COMPAT";
 const EVOLVE_GATE = "--evolve=gate";
 
-/**
- * `--evolve`: the plan with the forward-compat cases added (an unknown field, a new enum value, a
- * dropped optional field, an unknown union variant, an int64 above 2^53). They are answers only a
- * script can give, so they exist on the stand-in alone. Only operations the plan already has a case
- * for get them (so --limit and --scenarios keep their meaning), and a case the plan already holds
- * (a case file written with --evolve) is not added twice.
- */
-function withEvolveCases(plan: CheckPlan): CheckPlan {
-  const held = new Set(plan.cases.cases.map((one) => one.id));
-  const operations = new Set(plan.cases.cases.map((one) => one.operationKey));
-  const extra = deriveCases(plan.contract, { seed: plan.seed, sources: ["forward-compat"] }).cases.filter((one) => !held.has(one.id) && operations.has(one.operationKey));
-  return extra.length === 0 ? plan : { ...plan, cases: { ...plan.cases, cases: [...plan.cases.cases, ...extra] } };
-}
-
-/**
- * `--evolve=gate`: the run judged again from its own directory with LS-DEC-FORWARD-COMPAT as a
- * code that fails a run. The tier goes into run.json, so judging the directory later (`rejudge`,
- * `check --replay`) reads the same rule. `runCheck` has no option for a tier yet; when it has one
- * this function goes away.
- */
-function gateForwardCompat(plan: CheckPlan, verdict: Verdict): Verdict {
-  const data = readRunDir(plan.runDir);
-  if (!data.manifest.judge) return verdict;
-  const manifest: RunManifest = { ...data.manifest, judge: { ...data.manifest.judge, tiers: { ...data.manifest.judge.tiers, [FORWARD_COMPAT]: "gating" } } };
-  writeFileSync(join(plan.runDir, RUN_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
-  const judged = judgeRun({ ...data, manifest }, plan.contract).verdict;
-  // What the run itself noted (subjects that did not start, engine health) is not in the rows.
-  const notes = [...judged.notes, ...verdict.notes.filter((note) => !judged.notes.includes(note))];
-  return { ...judged, notes };
-}
-
 /** `--record`: a test per failing finding under <run dir>/exports, in the language of the subject it names. */
 function exportsOf(plan: CheckPlan, verdict: Verdict): Record<string, ExportedTest[]> {
   if (verdict.gating.length === 0) return {};
@@ -375,6 +341,8 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     ...(argv.includes("--no-tag") ? { noTag: true } : {}),
     ...(argv.includes("--self-test") ? { selfTest: true } : {}),
     ...(evolve ? { evolve: true } : {}),
+    ...(evolveGate ? { tiers: { [FORWARD_COMPAT]: "gating" as const } } : {}),
+    ...(project?.generateOut !== undefined ? { kitOut: project.generateOut } : {}),
     ...(reportPath !== undefined ? { report: resolve(cwd, reportPath) } : {}),
     ...(emulate !== undefined ? { emulate } : {}),
     ...(credentialName(argv, runtime, project?.tokenEnv) !== undefined ? { credential: credentialName(argv, runtime, project?.tokenEnv)! } : {}),
@@ -383,9 +351,8 @@ export async function run(ctx: CommandContext): Promise<number | void> {
 
   const once = async (url: string | undefined): Promise<number> => {
     const options = build(url);
-    const planned = await planCheck(options, runtime);
-    if ("cannotJudge" in planned) return cannotJudge(planned.cannotJudge);
-    const plan = options.evolve ? withEvolveCases(planned) : planned;
+    const plan = await planCheck(options, runtime);
+    if ("cannotJudge" in plan) return cannotJudge(plan.cannotJudge);
     if (options.planOnly) {
       process.stdout.write(options.json ? `${JSON.stringify({ schema: "lockstep.check-plan/v1", subjects: [...(plan.subjectIds ?? []), "control"], target: plan.target, cases: plan.cases.cases.length, skipped: plan.cases.skipped, flows: plan.flows.flows.map((flow) => ({ id: flow.id, kind: flow.kind, writes: flow.writes, steps: flow.steps.map((step) => step.operationKey), teardown: flow.teardown.map((step) => step.operationKey) })), unplanned: plan.flows.unplanned, requestsPlanned: plan.requestsPlanned, notes: plan.notes ?? [] }, null, 2)}\n` : planText(plan, options));
       return 0;
@@ -397,7 +364,6 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     }
     if (options.writeCases) writeFileSync(join(cwd, CASES_FILE), formatCaseFile(plan.cases));
     let verdict = await runCheck(plan, options, runtime);
-    if (evolveGate) verdict = gateForwardCompat(plan, verdict);
     const selfTest = options.selfTest ? await runSelfTest(plan, options, runtime) : undefined;
     if (selfTest) verdict = { ...verdict, selfTest };
     const exported = options.record !== undefined ? exportsOf(plan, verdict) : {};

@@ -21,7 +21,6 @@ import type { Finding } from "../findings/types.js";
 import { projectLoadOptions } from "../kit/inputs.js";
 import { isSpecUrl } from "../spec-source.js";
 import { CONTROL_ID } from "../subjects/control.js";
-import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
 import type { EvidenceRecord } from "../targets/types.js";
 import { bodyText, header } from "../wirekit/exchange.js";
 import { exitCodeOf } from "../verdict/verdict.js";
@@ -103,10 +102,8 @@ export async function run({ argv, runtime }: CommandContext): Promise<number> {
   const seed = seedRaw === undefined ? undefined : Number(seedRaw);
   if (seed !== undefined && (!Number.isInteger(seed) || seed <= 0)) return cannot(`--seed takes a positive whole number, got ${JSON.stringify(seedRaw)}`);
 
-  // The kit: --kit, the working directory (planCheck looks there), else the project's generate.out when a kit is in it.
-  const kitFlag = arg("--kit", argv);
-  const generated = project?.generateOut !== undefined && existsSync(join(project.generateOut, SURFACE_MANIFEST_V2_FILE)) ? project.generateOut : undefined;
-  const kit = kitFlag ?? (existsSync(join(cwd, SURFACE_MANIFEST_V2_FILE)) ? undefined : generated);
+  // The kit: --kit, else the working directory, else the project's generate.out when a kit is in it (planCheck's rule).
+  const kit = arg("--kit", argv);
   const subject = arg("--subject", argv) ?? "ts";
   const casesFlag = arg("--cases", argv);
   const casesFile = casesFlag !== undefined ? resolve(cwd, casesFlag) : [runDir !== undefined ? join(runDir, CASES_RUN_FILE) : undefined, join(cwd, CASES_FILE)].find((path) => path !== undefined && existsSync(path));
@@ -117,6 +114,7 @@ export async function run({ argv, runtime }: CommandContext): Promise<number> {
     cwd,
     load: { ...projectLoadOptions(project), ...(remote ?? {}), ...(text !== undefined ? { text } : {}) },
     ...(kit !== undefined ? { kit } : {}),
+    ...(project?.generateOut !== undefined ? { kitOut: project.generateOut } : {}),
     subjects: [subject],
     ...(seed !== undefined ? { seed } : {}),
     ...(casesFile !== undefined ? { cases: casesFile } : {}),
@@ -135,8 +133,8 @@ export async function run({ argv, runtime }: CommandContext): Promise<number> {
     }
     if (wireCase.mode !== "call" && subject === CONTROL_ID) return cannot(`case ${caseId} walks pages, which the control does not do; name a subject with --subject`);
     const narrowed = { ...plan, cases: { ...plan.cases, cases: [wireCase] }, flows: { flows: [], unplanned: [] } };
-    // `scenarios` set: the run sends this case and nothing the engine would add (no planted faults).
-    const verdict = await runCheck(narrowed, { ...options, scenarios: options.scenarios ?? "replay" }, runtime);
+    // The run sends this case and nothing the engine would add: no planted faults.
+    const verdict = await runCheck(narrowed, { ...options, faults: false }, runtime);
     const data = readRunDir(narrowed.runDir);
     const row = data.rows.find((one) => one.kind === "call" && one.subject === subject && one.caseId === wireCase.id);
     const records = row && row.kind === "call" ? (data.records.get(callKey(subject, row.callId)) ?? []) : [];
