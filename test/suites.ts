@@ -44,6 +44,10 @@ export const SLOW_SUITE: readonly string[] = [
   "test/dispatch-path.test.ts", // 7.0
   "test/docs-run.test.ts", // 18.7
   "test/envelope.test.ts", // 8.0
+  "test/commands-check.test.ts", // 13; the built CLI in a child process, three runs with real workers
+  "test/engine-harbor.test.ts", // 63; check on Harbor with six subjects, three times, and on the anyOf trap (needs dist, go and uv)
+  "test/engine-live.test.ts", // 3; check against a local API with writes allowed (needs dist)
+  "test/engine-readonly.test.ts", // 12; check against the independent Harbor script with six subjects (needs dist, go and uv)
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs
   "test/flows-plan-specs.test.ts", // 1.5 warm; plans the pinned regrade specs
   "test/graphql-kit.test.ts", // 13.0

@@ -16,7 +16,7 @@ Provider loop
   publish [dir] [--npm|--pypi] [--live]     prove then upload; dry run unless --live
   polish [spec] [--out dir] [--review]      prose-only docs into lockstep.lock
   upgrade [spec] [--out dir] [--accept key] apply a frozen naming bump
-  check [spec]                              sampled temporary-surface checks vs local HTTP
+  check [spec] [--base-url url]             kit, CLI and MCP calls judged against the spec on real HTTP
   propose [spec] [--out scenarios.yaml]     high-signal scenarios
   serve [spec] [--port N]                   reference server from the model
   diff [old] [new] [--observe] [--base-url url] [--scenarios file]
@@ -208,58 +208,66 @@ Writes lockstep.lock and regenerates only when at least one unit is
 accepted. Same spec plus same lockfile is still identical bytes.
 Uses api.spec and generate.out from lockstep.yaml when omitted.
 `,
-  check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
-lockstep check [spec] --against <url> [--limit N] [--token-env NAME|--token-stdin] [--header 'K: V']
-lockstep check [spec] --emulate <service> [--limit N]
-lockstep check --ir graph.ndjson --base-url <url> --gen <dir>
+  check: `lockstep check [spec]
+  subjects   [--kit <dir> | --gen] [--subject <id>]...
+  target     [--base-url <url>] [--allow-writes <host>]... [--replay <run dir | file.har>] [--emulate <service>]
+  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>]
+  safety     [--plan] [--max-requests <n>] [--rps <n>] [--teardown <run dir>] [--keep-values] [--trust-subjects] [--no-tag]
+  verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]]
+  output     [--record <dir>] [--json] [--max-omitted <n|n%>]
 
-First form regenerates fresh temporary surfaces from the resolved spec,
-starts a spec-derived reference server,
-and runs four sampled checks: generated SDKs equal HTTP for proposed
-runnable scenarios, selected CLI --json calls equal the SDK, selected
-direct mcp.ts dispatch calls equal the SDK, and the generated README
-examples block runs. It does not read generate.out or its lockfile.
+Calls every operation of the spec through each subject and judges what
+went over HTTP against the spec itself: the request each subject sent,
+the answer it got, how often it sent, and the value it returned.
 
-Coverage: the claims run on every operation the compiler modeled. Each
-declared operation gets one status: proven (three languages matched HTTP
-in a scenario), swept (one synthesized TypeScript call matched HTTP),
-failed, skipped (with the reason), or omitted (declared, not modeled,
-never verified). Omitted operations are listed and fail the run only when
-they exceed --max-omitted, a count or a share of declared operations
-(default 10%). --no-sweep leaves unsampled operations skipped.
-The reference server also validates every request against the raw OpenAPI
-or Swagger document, not the compiled IR: route, credential, required
-parameters, content type, and required JSON, form and multipart fields.
-A kit that drops a body the document requires fails with the cause.
---require-oracle fails the run when that validation cannot run (the
-source is not an OpenAPI or Swagger document). --max-omitted, --no-sweep
-and --require-oracle apply to the local check only.
---json prints the lockstep.check/v2 result with per-operation status.
+Subjects: the TypeScript, Python (sync and async) and Go SDKs, the CLI
+and the MCP server of a kit. The kit is the one in the working directory
+(or --kit) when it holds surface-manifest.v2.json; otherwise one is
+generated into scratch and removed afterwards (--gen forces that). A
+control sender, which sends the request the spec describes with no SDK
+in between, always runs first. --subject names the subjects to run
+(ts, python, python-async, go, cli, mcp, control).
 
---against probes every parameter-free GET and seeded GET-by-id calls, then
-compares generated TypeScript, sync Python, and async Python with an
-independent HTTP oracle on covered GETs. No candidates is inconclusive
-without contacting the oracle. All candidates returning no HTTP status means
-the oracle is unreachable. Only a successful response is covered.
-Every other outcome (an unimplemented route, an auth or rate-limit refusal,
-a server error, a GraphQL error envelope, a transport failure) is recorded
-as an emulator gap: out of the vote, never able to fail the run and never
-able to turn it green.
-The generated reference server votes only where comparison is meaningful
-and can abstain for auth or different data populations; the oracle wins
-ties. A claim with no evidence behind it is never ticked.
-Reachable zero coverage, an operation limit that left eligible GETs unprobed,
-or a reference comparison that never ran all read INCONCLUSIVE and exit 2.
---limit caps how many operations are probed (default 20); anything
-past the cap is listed as unprobed rather than silently dropped.
---emulate starts a loopback-only fixture with the exact supported emulate
-peer, records its version and fixed seed-recipe evidence, and closes it.
-It measures generator compatibility, not live vendor truth, and points you
-back at --against when the optional emulate peer is not installed.
+Target: by default a local stand-in that answers from the spec.
+--base-url <url> (alias --against) checks a live API instead. A live
+target is read-only: only GET and HEAD are sent, at most 500 requests,
+2 per second (--max-requests, --rps), each tagged with the run and the
+subject (--no-tag). --allow-writes <host> lets writes go to that host;
+the run then creates one resource per subject and removes what it
+created when the spec has a delete (--teardown <run dir> does that for
+a run that did not finish). The credential is read from the variable
+named by --token-env (default LOCKSTEP_TOKEN, or api.tokenEnv in
+lockstep.yaml); no subject process ever holds it: subjects get a
+placeholder and the proxy swaps it on requests it admits
+(--trust-subjects hands it to kit subjects, for signing schemes).
+--replay answers from a recorded run. --emulate starts a loopback
+fixture of the supported emulate peer and checks it read-only.
 
-Names which sampled check failed. Exit 1 on a failed check, 2 on an
-inconclusive one or on the init placeholder (--allow-stub runs it anyway).
-That is not a published-client audit. Use audit for that.
+Input: cases derived from the spec, and flows (list then get, create
+then read back). --scenarios <file> runs the flows of that file and
+nothing else. --cases reads lockstep.cases.json; --write-cases writes
+it. --limit caps the cases and the flows. --plan prints what would be
+sent and sends nothing.
+
+Output: text, or lockstep.check/v3 with --json. Every finding has a
+code (lockstep explain <code> is planned), who is blamed, and the
+exchange that proves it. --record <dir> keeps the run directory:
+run.json, exchanges.ndjson, outcomes.ndjson, cases.json, findings.json,
+coverage.json, ledger.ndjson. A live run stores shapes and salted
+hashes of bodies unless --keep-values is given.
+
+Exit 0: no finding fails the run (operations that could not be proven
+are listed, they do not fail it). Exit 1: at least one finding blamed
+on an SDK, the CLI, the MCP server or the API, at high confidence.
+Exit 2: cannot judge (a bad flag, no subject loads, the target does not
+answer, the spec is refused, more operations are omitted than
+--max-omitted allows, or the spec is GraphQL: REST judgments only).
+A finding listed in lockstep-baseline.json does not fail the run until
+its expires date; --update-baseline --reason <text> accepts this run's.
+
+Removed: --ir and --gen <dir> (pass the spec and --kit <dir>),
+--no-sweep (use --limit), --require-oracle (always on). check --legacy
+runs the engine used before, until its modules are deleted.
 Uses api.spec in lockstep.yaml when the path is omitted. The spec may be a URL.
 `,
   propose: `lockstep propose [spec] [--out scenarios.yaml] [--limit N]

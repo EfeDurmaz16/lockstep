@@ -320,9 +320,13 @@ function stepInput(state: RunState, operation: ContractOperation, step: FlowStep
   }
   const base = made.ok ? made.built : EMPTY_BUILT;
   const covered = (pointer: string): boolean => bound.some((one) => one === pointer || pointer.startsWith(`${one}/`));
+  // A step that expects the record to be gone (the read after a delete, an authored 404) addresses an id the
+  // target is known NOT to hold any more: its 404 is the right answer, not a missing route.
+  const gone = step.expect.some((expectation) => expectation.kind === "gone-after-delete" || (expectation.kind === "status" && (expectation.status === 404 || expectation.status === 410)));
+  const held = gone ? bound.filter((pointer) => !pointer.startsWith("/path/")) : bound;
   return {
     input,
-    built: { invented: base.invented.filter((pointer) => !covered(pointer)), fromExample: base.fromExample.filter((pointer) => !covered(pointer)), fromPool: [...new Set([...base.fromPool, ...bound])] },
+    built: { invented: base.invented.filter((pointer) => !covered(pointer)), fromExample: base.fromExample.filter((pointer) => !covered(pointer)), fromPool: [...new Set([...base.fromPool.filter((pointer) => !gone || !pointer.startsWith("/path/")), ...held])] },
   };
 }
 
