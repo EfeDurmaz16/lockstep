@@ -443,7 +443,8 @@ func attemptContext(ctx context.Context, timeout time.Duration, streaming bool) 
 }
 
 // errAttemptTimeout is the cause of an attempt that ran out of its timeout.
-var errAttemptTimeout = errors.New("attempt timed out")
+// It wraps context.DeadlineExceeded, so errors.Is(err, context.DeadlineExceeded) holds for an attempt timeout too.
+var errAttemptTimeout = fmt.Errorf("attempt timed out: %w", context.DeadlineExceeded)
 
 // mediaType is the lower-case media type of a content type header.
 func mediaType(contentType string) string {
