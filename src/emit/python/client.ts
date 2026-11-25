@@ -17,6 +17,7 @@ import type { JsonValue } from "../../source/json.js";
 import type { EmitContext } from "../pack.js";
 import { T, type PyLayout } from "./layout.js";
 import { rootExports } from "./models.js";
+import { pyIdentifier } from "./typing.js";
 import { childAccessors, lazyAccessor, typeCheckingBlock, type PyResources } from "./resources.js";
 
 /** The runtime's error classes a kit exports from its package root (contract.errors.names, Python column). */
@@ -37,6 +38,59 @@ function errorNames(ctx: EmitContext): string[] {
  */
 export const RUNTIME_CLIENT_MEMBERS: readonly string[] = ["constants", "call", "list", "stream", "warn_renamed", "error_classes"];
 
+/**
+ * The client keyword of a scheme id, the runtime's own rule (`_auth.option_name`): a break before an upper-case
+ * letter that follows a lower-case letter or digit, every other run of non-alphanumerics one underscore, edges
+ * trimmed, lower case. Written as a character loop (decision 0.5: no RegExp in the emitter).
+ */
+export function credentialOption(schemeId: string): string {
+  const alnum = (ch: string) => (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || (ch >= "0" && ch <= "9");
+  let out = "";
+  for (let index = 0; index < schemeId.length; index += 1) {
+    const ch = schemeId[index]!;
+    const previous = index > 0 ? schemeId[index - 1]! : "";
+    if (!alnum(ch)) {
+      if (!out.endsWith("_")) out += "_";
+      continue;
+    }
+    if (ch >= "A" && ch <= "Z" && ((previous >= "a" && previous <= "z") || (previous >= "0" && previous <= "9"))) out += "_";
+    out += ch.toLowerCase();
+  }
+  let start = 0;
+  let end = out.length;
+  while (start < end && out[start] === "_") start += 1;
+  while (end > start && out[end - 1] === "_") end -= 1;
+  return out.slice(start, end);
+}
+
+/**
+ * The credential keywords the client takes besides `api_key`, named the way the runtime reads them
+ * (runtime/python/lockstep_runtime/_auth.py): one per scheme that does not read the kit's main credential
+ * variable, or per scheme when several read it, `username` and `password` for basic auth, `client_id` and `client_secret` for OAuth client
+ * credentials. Spelled out, so a misspelled option raises TypeError instead of passing as a credential.
+ */
+export function credentialKeywords(ctx: EmitContext): string[] {
+  const out = new Set<string>();
+  const keyed = ctx.constants.authSchemes.filter((scheme) => scheme.placement !== "basic");
+  // api_key fills every scheme on the main variable; when two share it, each also takes its own keyword.
+  const shared = keyed.filter((scheme) => scheme.env === ctx.constants.credentialEnv).length > 1;
+  for (const scheme of ctx.constants.authSchemes) {
+    if (scheme.placement === "basic") {
+      out.add("username");
+      out.add("password");
+      continue;
+    }
+    if (scheme.env === ctx.constants.credentialEnv && !shared) continue;
+    out.add(credentialOption(scheme.id));
+  }
+  if (ctx.constants.oauth) {
+    out.add("client_id");
+    out.add("client_secret");
+  }
+  out.delete("api_key");
+  return [...out];
+}
+
 export interface PyClient {
   readonly files: KitFile[];
   /** User-owned files (written only when absent). */
@@ -55,7 +109,7 @@ export function constantsText(ctx: EmitContext, layout: PyLayout): string {
   const file = new SourceFile({ path: `src/${module}.py`, module, writer: pyWriter });
   const build = sym(`${layout.pkg}/_runtime/_descriptor`, "kit_constants", "value");
   file.add(lines([
-    `"""The KitConstants Lockstep renders for this kit. The one generated file under _runtime/."""`,
+    `"""The KitConstants rendered for this kit. The one generated file under _runtime/."""`,
     "",
     code`CONSTANTS_DATA: ${T.Dict}[str, object] = ${pyWriter.literal(ctx.constants as unknown as JsonValue)}`,
     "",
@@ -92,7 +146,7 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
   const hooksSym = sym(hooksModule, "HOOKS", "value");
   const hooksFile = new SourceFile({ path: `src/${hooksModule}.py`, module: hooksModule, writer: pyWriter });
   hooksFile.declare(hooksSym, lines([
-    `"""Your hooks. Lockstep writes this file once, when it is absent, and never changes it again.`,
+    `"""Your hooks. The generate command writes this file once, when it is absent, and never changes it again.`,
     "",
     "The client calls them around every request: before_request, after_response, on_retry, on_error.",
     `A hooks= argument to the client replaces these."""`,
@@ -100,7 +154,7 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
     code`HOOKS: ${layout.rt("Hooks", "type")} = {}`,
   ]));
   const libInit = new SourceFile({ path: `src/${layout.pkg}/lib/__init__.py`, module: `${layout.pkg}/lib/__init__`, writer: pyWriter });
-  libInit.add(`"""Code that is yours: Lockstep never overwrites a file in this folder once it exists."""`);
+  libInit.add(`"""Code that is yours: the generate command never overwrites a file in this folder once it exists."""`);
   files.push(kitFile(libInit));
 
   // _client.py
@@ -114,6 +168,10 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
   for (const child of top) scope.declare(child.name, clientModule, "value", `resource ${child.name}`);
   clientFile.add(typeCheckingBlock(clientModule, top.flatMap((child) => [child.sync, child.async])));
   const strict = ctx.inputs.client.sdk?.strictResponses ?? false;
+  const credentials = credentialKeywords(ctx);
+  for (const keyword of credentials) {
+    if (!pyIdentifier(keyword)) throw new Error(`python pack: the credential keyword ${JSON.stringify(keyword)} is not a Python identifier`);
+  }
   for (const mode of ["sync", "async"] as const) {
     const cls = mode === "sync" ? sync : asyncCls;
     const base = layout.rt(mode === "sync" ? "SyncAPIClient" : "AsyncAPIClient", "type");
@@ -135,12 +193,19 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
       code`log_level: ${T.Optional}[str] = None`,
       `strict_responses: bool = ${strict ? "True" : "False"}`,
       code`constants: ${layout.rt("KitConstants", "type")} = ${layout.rt("CONSTANTS")}`,
-      "**credentials: object",
     ];
+    const keywordScope = new Scope(`${cls.name}.__init__`, {
+      reserved: ["self", "api_key", "base_url", "timeout", "max_retries", "default_headers", "default_query", "http_client", "api_version", "hooks", "tracer", "log_level", "strict_responses", "constants"],
+    });
+    for (const keyword of credentials) {
+      keywordScope.declare(keyword, clientModule, "value", "credential keyword");
+      params.splice(params.length - 1, 0, code`${keyword}: ${T.Optional}[str] = None`);
+    }
     const args: Part[] = [
       "constants=constants", "base_url=base_url", "timeout=timeout", "max_retries=max_retries", "default_headers=default_headers",
       "default_query=default_query", "http_client=http_client", "api_version=api_version", code`hooks=${hooksSym} if hooks is None else hooks`,
-      "tracer=tracer", "log_level=log_level", "strict_responses=strict_responses", "api_key=api_key", "**credentials",
+      "tracer=tracer", "log_level=log_level", "strict_responses=strict_responses", "api_key=api_key",
+      ...credentials.map((keyword) => `${keyword}=${keyword}`),
     ];
     const init = lines([
       code`def __init__(\n${indent(lines(params.map((param) => code`${param},`)))}\n) -> None:`,
@@ -176,6 +241,8 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
     code`__version__ = ${pyString(identity.version)}`,
   ]));
   files.push(kitFile(initFile));
+  // PEP 561: the package is typed. The vendored _runtime carries its own marker.
+  files.push({ path: `src/${layout.pkg}/py.typed`, text: () => "" });
 
   const resourcesInit = new SourceFile({ path: `src/${layout.pkg}/resources/__init__.py`, module: `${layout.pkg}/resources/__init__`, writer: pyWriter });
   resourcesInit.add(`"""The resource classes. The client imports each one on first use."""`);

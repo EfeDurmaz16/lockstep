@@ -23,6 +23,7 @@ import type { EmitContext } from "../src/emit/pack.js";
 import { inputsOf } from "../src/kit/inputs.js";
 import { runAsync } from "./helpers/run-async.js";
 import { apimdReader } from "../src/read/manifests/apimd.js";
+import { credentialKeywords, credentialOption } from "../src/emit/python/client.js";
 
 const ROOT = join(import.meta.dirname, "..");
 const SPECS = join(ROOT, "runtime/vectors/specs");
@@ -175,6 +176,23 @@ describe("the native Python kit layout", () => {
 });
 
 describe("Python emitter helpers", () => {
+  test.skipIf(!HAS_UV)("a credential keyword is spelled by the runtime's own rule (_auth.option_name)", async () => {
+    const ids = ["headerKey", "bearerAuth", "X-API-Key", "api_key", "oauth2", "HTTPBearer", "petstore_auth", "v2Token", "__odd__id__"];
+    const run = await runAsync("uv", ["run", "--no-project", "--python", "3.9", "--with", "typing-extensions", "--with", "httpx", "--with", "pydantic>=2.11,<2.14", "python", "-c",
+      `import json, sys; sys.path.insert(0, ${JSON.stringify(join(ROOT, "runtime/python"))}); from lockstep_runtime._auth import option_name; print(json.dumps([option_name(i) for i in ${JSON.stringify(ids)}]))`,
+    ], { cwd: ROOT, timeoutMs: 60_000 });
+    expect(run.status, run.stderr).toBe(0);
+    expect(ids.map(credentialOption)).toEqual(JSON.parse(run.stdout) as string[]);
+  }, 90_000);
+
+  test("the client takes one keyword per scheme the main credential does not name alone, and no catch-all", () => {
+    expect(credentialKeywords(contextOf(join(ROOT, "examples/harbor/openapi.yaml")))).toEqual([]);
+    expect(credentialKeywords(contextOf(join(SPECS, "auth.yaml"))).sort()).toEqual(["bearer_auth", "cookie_key", "header_key", "password", "query_key", "tenant_key", "username"]);
+    expect(credentialKeywords(contextOf(join(SPECS, "oauth.yaml")))).toEqual(expect.arrayContaining(["client_id", "client_secret"]));
+    const client = emitPython(contextOf(join(SPECS, "auth.yaml"))).files.find((file) => file.path.endsWith("/_client.py"))!.text();
+    expect(client).not.toContain("**credentials");
+  });
+
   test("model attributes keep a usable wire name and spell the rest mechanically with an alias", () => {
     expect(modelAttribute("customer_id")).toBe("customer_id");
     expect(modelAttribute("type")).toBe("type_");

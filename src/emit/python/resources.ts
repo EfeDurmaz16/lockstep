@@ -67,12 +67,13 @@ export interface PySurface {
   isModel(id: TypeId): boolean;
 }
 
-/** The kit's two resource bases: the client and the cached raw wrappers live once, not in every class. */
+/** The kit's two resource bases (SyncAPIResource, AsyncAPIResource, the names openai-python uses, so a resource the model
+ * names AsyncResource after an `async` tag never clashes): the client and the raw wrappers live once, not in every class. */
 export function resourceBases(layout: PyLayout): { file: SourceFile; sync: Sym; async: Sym } {
   const module = `${layout.pkg}/_resource`;
   const file = new SourceFile({ path: `src/${module}.py`, module, writer: pyWriter });
-  const sync = sym(module, "SyncResource", "both");
-  const asyncBase = sym(module, "AsyncResource", "both");
+  const sync = sym(module, "SyncAPIResource", "both");
+  const asyncBase = sym(module, "AsyncAPIResource", "both");
   for (const [symbol, client] of [[sync, "SyncAPIClient"], [asyncBase, "AsyncAPIClient"]] as const) {
     const members = [
       code`def __init__(self, client: ${layout.rt(client, "type")}) -> None:\n${indent("self._client = client")}`,
