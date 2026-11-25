@@ -34,7 +34,7 @@ import { componentTypeId } from "../graph/schema.js";
 import { indexGraph } from "../graph/index.js";
 import { declaredPathWires, sentMedia } from "../graph/resolve.js";
 import type { ApiGraph, GraphIndex, OperationNode } from "../graph/types.js";
-import { IDEMPOTENCY_HEADER, type ApiIR, type Operation, type Resource } from "../ir.js";
+import { IDEMPOTENCY_HEADER, type ApiIR, type AuthRequirement, type AuthScheme, type Operation, type Resource } from "../ir.js";
 import { lockedClientConfig, lockOfText, migrateLockV1, type LockV2 } from "../lock/v2.js";
 import type { LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
@@ -272,6 +272,48 @@ export function adapterIdentity(model: ClientModel): AdapterIdentity {
     },
     mcp: { name: identity.slug, bin: identity.bins.mcp, tokenEnv: identity.credentialEnv, baseUrlEnv: identity.baseUrlEnv, userAgent: userAgent.mcp },
   };
+}
+
+/** The name the legacy emitters already give the one scheme of a spec that declares none. */
+const FALLBACK_SCHEME = "$default";
+
+/** A copy with `patch` applied that keeps every own property, the non-enumerable graph links included. */
+function withPatch<T extends object>(value: T, patch: Partial<T>): T {
+  return Object.assign(Object.create(Object.getPrototypeOf(value) as object | null, Object.getOwnPropertyDescriptors(value)) as T, patch);
+}
+
+/**
+ * The view the SDK, CLI and docs emitters read, with the model's auth fallback
+ * (design-pr3 4.12, decision 3) written in. A spec that declares no scheme
+ * gives the legacy view no scheme, so those emitters sent nothing while the
+ * MCP server sent the fallback itself. Here every operation the fallback
+ * covers gets `$default` or anonymous: a client sends the one credential as
+ * `Authorization: Bearer` (or the configured header) when it is set, and calls
+ * without it when it is not. The view is returned as it is when no operation
+ * has a fallback, so the kit of a spec that declares a scheme does not change.
+ * The MCP server plan keeps reading the view itself: it sends the fallback on
+ * its own and says so in its notices.
+ */
+export function adapterAuthView(api: ApiIR, model: ClientModel): ApiIR {
+  const fallbackOf = (op: Operation) => {
+    const key = legacyOperationKey(op);
+    return key ? model.operations.get(key)?.auth.fallback : undefined;
+  };
+  const first = api.resources.flatMap((resource) => resource.operations).map(fallbackOf).find((found) => found !== undefined);
+  if (!first) return api;
+  const scheme: AuthScheme = first.placement === "bearer"
+    ? { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" }
+    : { kind: "apiKey", in: "header", name: first.placement.header };
+  const optional = (): AuthRequirement[] => [{ schemes: [{ name: FALLBACK_SCHEME, scopes: [] }] }, { schemes: [] }];
+  return withPatch(api, {
+    auth: scheme.kind,
+    authScheme: scheme,
+    authSchemes: { [FALLBACK_SCHEME]: scheme },
+    authRequirements: optional(),
+    resources: api.resources.map((resource) => withPatch(resource, {
+      operations: resource.operations.map((op) => (fallbackOf(op) ? withPatch(op, { authRequirements: optional() }) : op)),
+    })),
+  });
 }
 
 /* ------------------------------------------------------------------------
