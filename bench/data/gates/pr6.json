@@ -1,0 +1,293 @@
+{
+  "schema": "bench.gates/v1",
+  "pr": 6,
+  "source": "design-pr6.md 9.5 (PLAN section 8, gate); scorers in bench/gates/pr6/, run by node dist/bench/gates/pr6/cli.js gate (PR 2's gate --pr 6 reports every row as cannot-run until bench/gates/check.ts reads the PR 6 scorer table)",
+  "rule": "A row is met only when its measure was computed and compares true. A part that was not measured (a missing command, a missing kit tree, a crashed or out-of-memory generate) is NaN and never met. A scorer whose command or data does not exist yet reports cannot-run, never met. A row split into a.b ids is one gate of the design with one number per id.",
+  "vectors": {
+    "sha256": null,
+    "of": "runtime/vectors/** in sorted (path, sha256) order, as stage v-close computes it",
+    "filledBy": "stage v-close; null until then"
+  },
+  "rows": [
+    {
+      "id": "G6-01",
+      "dataset": "runtime/vectors (156 socket vectors), kit subject",
+      "scorer": "vectors-kit",
+      "metric": "passing (vector, target, mode) triples over ts, python, python-async and go and both mint modes; skipped counts only for a missing toolchain and is printed; a listed vector with no result, and each vector under the catalog of 156, counts as not passing",
+      "op": ">=",
+      "value": 1,
+      "today": "0 vectors exist (lockstep vectors is not in the build at the PR 3 head); after stage V the red count is in runtime/vectors/red-at-start.json",
+      "note": "lockstep vectors run --subject kit --target ts,python,python-async,go --mint never,when-declared --json"
+    },
+    {
+      "id": "G6-02",
+      "dataset": "runtime/vectors, runtime subject, and runtime/vectors/pure",
+      "scorer": "vectors-runtime",
+      "metric": "passing triples of --subject runtime plus passing pure cases",
+      "op": ">=",
+      "value": 1,
+      "today": "0 (no vectors, no runtime/ tree)",
+      "note": "lockstep vectors run --subject runtime ... --json and lockstep vectors run --pure --json"
+    },
+    {
+      "id": "G6-03",
+      "dataset": "bench/data/gates/pr6-mutations.json (42 seeded mutations, written after the runtimes exist by an agent that did not write them)",
+      "scorer": "vectors-bite",
+      "metric": "language-area cells (14 areas x 3 languages) where the cell's mutation, applied to a copy of runtime/<language> (a no-op mutation does not count), turns at least one vector red",
+      "op": ">=",
+      "value": 1,
+      "today": "not measured (no mutation file, no runtime)",
+      "note": "each mutant runs on a private package copy (dist/src, runtime, package.json, linked node_modules): lockstep vectors run --subject runtime --target <language> --area <area> --json"
+    },
+    {
+      "id": "G6-04",
+      "dataset": "the 14 divergence rows of understand-emitters-sdk.md section 6, on the OpenAI, GitHub, Resend, Harbor and trap:title-api kits",
+      "scorer": "divergence",
+      "metric": "open divergence rows for the TypeScript, Python and Go surfaces; a row this scorer cannot compute stays open",
+      "op": "==",
+      "value": 0,
+      "today": "14 open (design 9.5); 11 open measured by this scorer on the PR 3 head build, 2026-11-25 (rows 2, 11 and 12 closed; the vector rows are not measured)",
+      "note": "rows 1, 3, 4, 5, 6, 10 from the kit vectors on all four targets; row 2 from the surface manifest env names; rows 11 and 12 from the manifest bindings on ts, python and go; rows 7, 8, 9, 13, 14 are not computed by this scorer yet and stay open; the CLI and MCP halves of rows 2 and 4 belong to PR 7"
+    },
+    {
+      "id": "G6-05",
+      "dataset": "bench/data/corpus/specs53.lock.json plus stripe and github (nightly)",
+      "scorer": "corpus-compile",
+      "metric": "specs whose generate succeeds and whose three SDKs are clean under strict tsc (design 5.15 settings), pyright strict (the package's pinned pyright, the kit's declared requirements), go vet and go build",
+      "op": ">=",
+      "value": 1,
+      "today": "PagerDuty, Asana and Whop fail strict tsc; 5 Go kits fail on unused imports; Python has no gate (PLAN section 8, from the regrade)",
+      "note": "nightly only (about 55 generates and three toolchains each); a specs53 entry bench cannot pin counts as not clean; a failed generate counts as not clean"
+    },
+    {
+      "id": "G6-06.wall",
+      "dataset": "the pinned GitHub spec",
+      "scorer": "github-generate-wall",
+      "metric": "wall seconds of generate with the product's default (fast) gates",
+      "op": "<=",
+      "value": 20,
+      "today": "35.8 s at the PR 1 head (bench/data/budgets.json note); 53.6 s with a 20.8 s Python link step at the campaign-1 head",
+      "note": "one timed run; the link step must no longer exist (read from the timing, not gated apart)"
+    },
+    {
+      "id": "G6-06.rss",
+      "dataset": "the pinned GitHub spec",
+      "scorer": "github-generate-rss",
+      "metric": "peak RSS in MB of the same generate",
+      "op": "<=",
+      "value": 2048,
+      "today": "3.0 GB at the PR 1 head; 2.7 GB at the campaign-1 head",
+      "note": "peak RSS from /usr/bin/time through bench/core/proc.ts"
+    },
+    {
+      "id": "G6-07",
+      "dataset": "PR 1 perf budgets generate-petstore and generate-polar (bench/data/budgets.json), as bench perf last recorded them for this head",
+      "scorer": "anchor-ratio",
+      "metric": "the larger head over anchor fa44b9b wall ratio of the two budgets, paired A/B",
+      "op": "<=",
+      "value": 1.15,
+      "today": "2.82x and 3.38x (ledger entry 1)",
+      "note": "reads <BENCH_CACHE>/last-perf.json and requires its entries to be for this commit; decision D7 (same file set: --skip-gates and no Go target on the head side) is in budgets.json anchorComparison and holds once bench/perf/budget.ts reads it"
+    },
+    {
+      "id": "G6-08.ts",
+      "dataset": "GitHub kit resource files",
+      "scorer": "lines-per-op-ts",
+      "metric": "lines of sdk/resources/** divided by operations",
+      "op": "<=",
+      "value": 25,
+      "today": "22 (understand-emitters-sdk.md 5.2); 24.18 measured by this scorer on the PR 3 head build, 2026-11-25 (30,920 lines, 1,279 operations)",
+      "note": "operations from surface-manifest.v2.json"
+    },
+    {
+      "id": "G6-08.python",
+      "dataset": "GitHub kit resource files",
+      "scorer": "lines-per-op-python",
+      "metric": "lines of <import>/resources/** (plus the legacy _raw.py, which holds the method bodies) divided by operations",
+      "op": "<=",
+      "value": 70,
+      "today": "150 (understand-emitters-sdk.md 5.2); 187.95 measured by this scorer on the PR 3 head build, 2026-11-25 (240,388 lines with _raw.py)",
+      "note": "operations from surface-manifest.v2.json"
+    },
+    {
+      "id": "G6-08.go",
+      "dataset": "GitHub kit resource files",
+      "scorer": "lines-per-op-go",
+      "metric": "lines of the go/*.go resource files (not client, option, errors, doc, models, types, pagination, runtime, hooks, tests) divided by operations",
+      "op": "<=",
+      "value": 40,
+      "today": "39 (understand-emitters-sdk.md 5.2); 39.58 measured by this scorer on the PR 3 head build, 2026-11-25 (50,623 lines)",
+      "note": "operations from surface-manifest.v2.json"
+    },
+    {
+      "id": "G6-09.stripe-rss",
+      "dataset": "the pinned Stripe spec (nightly)",
+      "scorer": "size-stripe-rss",
+      "metric": "peak RSS in MB of generate; a run that did not exit 0 is not met",
+      "op": "<=",
+      "value": 1024,
+      "today": "out of memory at the campaign-1 head",
+      "note": "nightly only"
+    },
+    {
+      "id": "G6-09.cloudflare-rss",
+      "dataset": "the pinned Cloudflare spec (nightly)",
+      "scorer": "size-cloudflare-rss",
+      "metric": "peak RSS in MB of generate",
+      "op": "<=",
+      "value": 3072,
+      "today": "7.4 GB",
+      "note": "nightly only"
+    },
+    {
+      "id": "G6-09.cloudflare-wall",
+      "dataset": "the pinned Cloudflare spec (nightly)",
+      "scorer": "size-cloudflare-wall",
+      "metric": "wall seconds of generate",
+      "op": "<=",
+      "value": 120,
+      "today": "577 s",
+      "note": "nightly only; the same run as G6-09.cloudflare-rss"
+    },
+    {
+      "id": "G6-09.largest-file",
+      "dataset": "GitHub, Stripe and Cloudflare kits (nightly)",
+      "scorer": "size-largest-file",
+      "metric": "lines of the longest emitted .ts, .py or .go file (dist and node_modules left out)",
+      "op": "<=",
+      "value": 50000,
+      "today": "models.go 234,493 lines and _raw.py 47,148 lines on GitHub",
+      "note": "nightly only; a kit that was not written in full is not met"
+    },
+    {
+      "id": "G6-10.package",
+      "dataset": "OpenAI kit, Python package",
+      "scorer": "python-import-package",
+      "metric": "CPU seconds of import <package> (time.process_time around the import, no bytecode), median of 5 runs",
+      "op": "<=",
+      "value": 0.8,
+      "today": "1.09 to 1.30 s (design 9.5, -X importtime); 0.561 s CPU measured by this scorer on the PR 3 head build, 2026-11-25, already under the bar with this metric",
+      "note": "uv run --no-project --python 3.12 with the kit's declared requirements; one untimed run first resolves the environment"
+    },
+    {
+      "id": "G6-10.largest-module",
+      "dataset": "Cloudflare kit, the longest Python module (nightly)",
+      "scorer": "python-import-largest-module",
+      "metric": "CPU seconds of importing the longest module, median of 5 runs",
+      "op": "<=",
+      "value": 2,
+      "today": "44 s",
+      "note": "nightly only"
+    },
+    {
+      "id": "G6-11.templates",
+      "dataset": "src (the three legacy runtime template files of scripts/pr6/lib/templates.mjs)",
+      "scorer": "template-lines",
+      "metric": "runtime lines held in template strings for the three SDKs; a deleted file counts 0",
+      "op": "==",
+      "value": 0,
+      "today": "4,668 (1,454 TypeScript, 1,460 Python, 1,754 Go; measured at 92ecae43 by scripts/pr6/count-template-lines.mjs)",
+      "note": "G6-19 checks that the template entry points left src with the files"
+    },
+    {
+      "id": "G6-11.patching",
+      "dataset": "src/emit and src/codegen, by test/no-text-patching.test.ts",
+      "scorer": "text-patching",
+      "metric": "failing tests of test/no-text-patching.test.ts (one per regex rewrite site outside its allowlist)",
+      "op": "==",
+      "value": 0,
+      "today": "22 regex rewrite sites (applyErrorNames and its neighbors); the test does not exist yet",
+      "note": "not measured until the test file exists"
+    },
+    {
+      "id": "G6-12",
+      "dataset": "the decode and compat vectors on the kit subject",
+      "scorer": "forward-compat",
+      "metric": "decode and compat vector triples that pass (new field, new enum value, dropped optional field, unknown union variant, integer above 2^53, and the strict-mode switch)",
+      "op": ">=",
+      "value": 1,
+      "today": "the Harbor Python kit with validation on raises on a new enum value",
+      "note": "the design's fallback until PR 5's check --evolve merges"
+    },
+    {
+      "id": "G6-13",
+      "dataset": "test/pack-stub.test.ts (a stub pack registered in a test-only registry)",
+      "scorer": "pack-rule",
+      "metric": "failing tests of test/pack-stub.test.ts (files changed outside the stub folder and the registry)",
+      "op": "==",
+      "value": 0,
+      "today": "no pack concept; the test does not exist yet",
+      "note": "see cut C10 for what this does and does not prove"
+    },
+    {
+      "id": "G6-14",
+      "dataset": "7 spec pairs against the vendor's own SDK, blind panel",
+      "scorer": "founder",
+      "metric": "pairs where Lockstep is not worse",
+      "op": ">=",
+      "value": 5,
+      "today": "0 of 7 (baseline re-run in PR 1)",
+      "note": "operator step after stage G (cut C14: no model call in a verdict path); losses kept in the ledger"
+    },
+    {
+      "id": "G6-15",
+      "dataset": "the Harbor, Resend, OpenAI, GitHub and trap:title-api kits",
+      "scorer": "single-files",
+      "metric": "kits whose sdk.ts and sdk.py both exist and only re-export the package",
+      "op": ">=",
+      "value": 5,
+      "today": "0 as re-export files, 5 of 5 exist as full files (measured by this scorer on the PR 3 head build, 2026-11-25)",
+      "note": "until PR 5 stage 3 (decision D4)"
+    },
+    {
+      "id": "G6-16",
+      "dataset": "the Harbor and OpenAI kits",
+      "scorer": "runtime-identity",
+      "metric": "differing lines between the two kits' vendored runtime trees (sdk/core, <import>/_runtime, go/internal/runtime), constants modules left out; a missing tree is not met",
+      "op": "==",
+      "value": 0,
+      "today": "6 to 152 lines per file in sdk/core (understand-emitters-sdk.md section 3); measured by this scorer on the PR 3 head build, 2026-11-25: 159 differing lines in 7 sdk/core files, no Python or Go runtime tree (not met)",
+      "note": "git diff --no-index --numstat per file"
+    },
+    {
+      "id": "G6-17",
+      "dataset": "the five gate kits",
+      "scorer": "descriptor-parity",
+      "metric": "operations whose three rendered descriptors, parsed back, differ from descriptorJson",
+      "op": "==",
+      "value": 0,
+      "today": "not applicable (no descriptors exist)",
+      "note": "cannot run until a command dumps each language's rendered descriptors (C0 core change request)"
+    },
+    {
+      "id": "G6-18.per-op",
+      "dataset": "the emitted tests of the Harbor and Resend kits",
+      "scorer": "kit-tests-per-op",
+      "metric": "the fewest tests per operation over the two kits and three languages (node --test tests/ts, pytest tests/python, go test ./... in go/)",
+      "op": ">=",
+      "value": 3,
+      "today": "one constructor smoke test per kit (design); measured by this scorer on the PR 3 head build, 2026-11-25: 0 (no tests/ts, no tests/python; Go 27 tests on Harbor, 28 on Resend, runtime tests included)",
+      "note": "operations from surface-manifest.v2.json"
+    },
+    {
+      "id": "G6-18.failures",
+      "dataset": "the emitted tests of the Harbor and Resend kits",
+      "scorer": "kit-test-failures",
+      "metric": "failing emitted tests; a language that ran no test cannot be judged",
+      "op": "==",
+      "value": 0,
+      "today": "no per-method tests (tests/ts and tests/python do not exist)",
+      "note": "the same runs as G6-18.per-op"
+    },
+    {
+      "id": "G6-19",
+      "dataset": "src, against the deletion list of design 6.7",
+      "scorer": "deleted-paths",
+      "metric": "paths of design 6.7 and the names that leave with them still present in src",
+      "op": "==",
+      "value": 0,
+      "today": "all present (measured at 3f31969a: 17 files and 11 names)",
+      "note": "src/emit/switch counts once it exists (S0 adds it, stage X deletes it)"
+    }
+  ]
+}
