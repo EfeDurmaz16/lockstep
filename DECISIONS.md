@@ -1617,3 +1617,28 @@ it: raising the floor to 3.10, which allows the shorter style and drops a suppor
   PR 4 owner: whether a local, generated kit may stand in for a pinned public repository, and that PR 2's
   stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
   `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
+
+### D13 (draft, 2026-11-26). generate may reach PyPI for the Python gate
+
+The fast Python gate imports every module of the written package through `uv`, with `httpx`, `pydantic` and
+`typing-extensions` pinned to the versions `runtime/python/uv.lock` tests against
+(`PYTHON_GATE_DEPENDENCIES` in `src/emit/python/index.ts`). On a machine whose uv cache lacks them, the first
+`generate` downloads them and possibly a Python 3.9 interpreter. The child runs with `-I -B`: the kit directory
+cannot shadow an import and no bytecode lands in the user's tree. `UV_OFFLINE=1` keeps it offline (the gate then
+fails on a cache miss, naming the package); `--skip-gates=python` skips it. Why: an import gate that cannot load
+pydantic proves nothing about a pydantic kit. What would flip it: a vendored wheel set, or making the Python gate
+opt-in.
+
+### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
+
+- I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
+  `LanguagePack.example`, because the README calls need the reference store's seeded values. Owner: PR 9 (docs).
+- I.6: webhook verifiers are not thin wrappers. Kits ship the generated synchronous verifier
+  (`src/legacy-emit/webhooks.ts`, frozen SEC-12 calls it synchronously and pins its text) beside the runtime's
+  WebCrypto verifier. Owner: the I.6 follow-up, after a SEC-12 relabel or a synchronous runtime verifier.
+- G6-17: no descriptor dump command, so the gate cannot run. Owner: PR 6 follow-up.
+- 6.7 deletions still open: `src/py-sdk/names.ts` (test import), `src/py-sdk/entry.ts` (check.ts and tests),
+  `src/go/gate.ts` (`bench/lab/campaign.ts` imports `runGoGate`; bench is PR 1's), `src/legacy-emit/webhooks.ts`
+  (I.6). Owner: whoever moves those importers.
+- Go GraphQL: the capability ledger still omits GraphQL operations on Go. The Go runtime and writer carry the
+  document (`Operation.GraphQL`), so the follow-up is the Go pack's methods. Owner: PR 6 follow-up.

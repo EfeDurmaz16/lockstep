@@ -15,9 +15,13 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - Defaults now come from `runtime/contract.json`: 60 s per attempt (was 80 s), backoff from 500 ms (was 1 s) with 25 percent jitter, a 120 s cap on waiting per call, and a client-wide retry budget. `Retry-After` above 60 s waits 60 s.
 - When the API requires auth and no credential resolves, the client constructor raises `MissingCredentialError`. A spec with no security scheme gets the credential sent as a bearer when it is set (`auth.fallback: none` turns it off), with one `generate` notice.
 - Platform headers (`x-<slug>-client-lang` and five more) are sent by default; `sdk.platformHeaders: false` turns them off. The new `sdk:` block in `lockstep.yaml` holds this and the other SDK settings (`docs/config.md`).
-- `generate` runs each SDK's gate: strict tsc for TypeScript, compile and import for Python, gofmt, vet and build for Go. `--gate=full` adds the kit's own tests; `--skip-gates` or `--skip-gates=ts,python,go` skips them.
+- `generate` runs each SDK's gate: strict tsc for TypeScript, compile and import of every Python module, gofmt, vet and build for Go. `go test` is no longer in the default Go gate; `--gate=full` adds it and the other kit tests (pyright, pytest, `node --test`). `--skip-gates` or `--skip-gates=ts,python,go` skips them.
+- The Python gate runs through `uv` with pinned `httpx`, `pydantic` and `typing-extensions`, so the first `generate` on a machine may download them (and a Python 3.9 interpreter) into the uv cache. `UV_OFFLINE=1` keeps it offline; `--skip-gates=python` skips it. It writes no bytecode into the kit.
+- A spec whose names a language cannot declare now makes `generate` exit 1 with the name, where it crashed with exit 2.
 - Each kit's `api.md` has one section per SDK, and `.lockstep.stats.yml` records the endpoint count and the runtime version.
-- Known gap: GraphQL kits do not work on the native SDKs yet (a call sends only the variables).
+- GraphQL kits: each operation descriptor carries its document; TypeScript and Python send `{ query, variables }` and return `data.<field>`, raising `ApiError` when `errors` is not empty. Go omits GraphQL operations, as before (capability ledger).
+- A declared JSON answer with no schema is returned as unknown JSON (TypeScript `unknown`, Python `object`, Go `any`), where it was dropped.
+- A basic scheme on the kit's main variable takes `apiKey` (TypeScript), `api_key` (Python) or `WithAPIKey` (Go) as `user:pass`, or a bare value as the user name with an empty password, as the earlier kits did.
 
 ### Environment, tokens and network (breaking)
 
