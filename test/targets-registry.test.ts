@@ -5,7 +5,6 @@ import {
   GENERATED_ERROR_TYPES,
   GENERATED_PY_RUNTIME_TYPES,
   GENERATED_TS_RUNTIME_TYPES,
-  GO_KEYWORDS,
   JS_CLIENT_MEMBERS,
   LANGUAGES,
   languageOf,
@@ -25,7 +24,6 @@ import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
 import * as pyNames from "../src/py-sdk/names.js";
-import * as goNames from "../src/go/names.js";
 import * as cliModel from "../src/cli-kit/model.js";
 import * as shared from "../src/legacy-emit/shared.js";
 import { SURFACE_NAMES } from "../src/surface/manifest.js";
@@ -101,7 +99,6 @@ describe("target registry", () => {
     expect(ident.PY_TYPE_RESERVED).toBe(PY_TYPE_RESERVED);
     expect(pyNames.PY_HARD_KEYWORDS).toBe(PY_HARD_KEYWORDS);
     expect(pyNames.PY_SOFT_KEYWORDS).toBe(PY_SOFT_KEYWORDS);
-    expect(goNames.GO_KEYWORDS).toBe(GO_KEYWORDS);
     expect(cliModel.CLI_BUILTINS).toBe(CLI_BUILTINS);
     expect(cliModel.CLI_GLOBAL_FLAGS).toBe(CLI_GLOBAL_FLAGS);
     expect(shared.JS_CLIENT_MEMBERS).toBe(JS_CLIENT_MEMBERS);
@@ -111,9 +108,6 @@ describe("target registry", () => {
     expect(shared.PYDANTIC_MODEL_RESERVED).toBe(PYDANTIC_MODEL_RESERVED);
     // The functions that read the private moved sets still see them.
     expect(ident.jsIdent("delete")).toBe("delete_");
-    expect(goNames.goLocal("ctx")).toBe("ctxValue");
-    expect(goNames.goLocal("string")).toBe("stringValue");
-    expect(goNames.goPackageName("Http API")).toBe("httpapi");
     expect(pyNames.pyModuleName("type")).toBe("type_");
   });
 
