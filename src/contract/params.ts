@@ -264,6 +264,20 @@ function pairsOf(raw: string): Array<[name: string, value: string]> {
   });
 }
 
+/** "+" is a space and percent escapes are decoded; text that does not decode stays as sent. The lenient reading every caller outside the decoders uses. */
+export function formDecode(text: string): string {
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "));
+  } catch {
+    return text;
+  }
+}
+
+/** name=value pairs of a raw query in wire order, each side read with formDecode. A key with no "=" has the value "". */
+export function queryPairs(query: string): Array<[name: string, value: string]> {
+  return pairsOf(query).map(([name, value]): [string, string] => [formDecode(name), formDecode(value)]);
+}
+
 function objectFromList(parts: readonly string[], node: Node, deref: Deref, decode: (text: string) => string): Record<string, unknown> {
   if (parts.length % 2 !== 0) throw new WrongStyle(`${parts.length} comma-separated parts cannot be read as name,value pairs`);
   const out: Record<string, unknown> = {};

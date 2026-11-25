@@ -3,6 +3,7 @@
  * Presence and placement only: this never reads, compares or returns a credential's value.
  */
 import { header, headers, type WireRequest } from "../wirekit/exchange.js";
+import { queryPairs } from "./params.js";
 import type { ContractOperation, WirePlacement, SecurityAlternative, SecurityReading } from "./types.js";
 
 /**
@@ -20,16 +21,8 @@ export function placementsOf(alternative: SecurityAlternative): WirePlacement[] 
   return out;
 }
 
-function decoded(text: string): string {
-  try {
-    return decodeURIComponent(text.replace(/\+/g, " "));
-  } catch {
-    return text;
-  }
-}
-
 function queryNames(request: WireRequest): Set<string> {
-  return new Set(request.query.split("&").filter(Boolean).map((pair) => decoded(pair.split("=", 1)[0] ?? "")));
+  return new Set(queryPairs(request.query).map(([name]) => name));
 }
 
 function cookieNames(request: WireRequest): Set<string> {

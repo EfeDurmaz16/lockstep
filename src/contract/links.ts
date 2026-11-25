@@ -7,26 +7,13 @@
 import type { JsonValue } from "../source/json.js";
 import { pointerGet } from "../source/pointers.js";
 import { bodyJson, bodyText, header, type Exchange, type WireRequest, type WireResponse } from "../wirekit/exchange.js";
+import { queryPairs } from "./params.js";
 import type { ExpressionValue } from "./types.js";
 
 const fail = (reason: string): ExpressionValue => ({ ok: false, reason });
 
-function decodeQueryPart(text: string): string {
-  try {
-    return decodeURIComponent(text.replace(/\+/g, " "));
-  } catch {
-    return text;
-  }
-}
-
 function queryValue(query: string, name: string): string | undefined {
-  for (const pair of query.split("&")) {
-    if (pair === "") continue;
-    const cut = pair.indexOf("=");
-    const key = decodeQueryPart(cut < 0 ? pair : pair.slice(0, cut));
-    if (key === name) return cut < 0 ? "" : decodeQueryPart(pair.slice(cut + 1));
-  }
-  return undefined;
+  return queryPairs(query).find(([key]) => key === name)?.[1];
 }
 
 function bodyValue(message: WireRequest | WireResponse, fragment: string | undefined, side: string): ExpressionValue {
