@@ -1,0 +1,18 @@
+{
+  "spec": "test/fixtures/contract/shop.yaml",
+  "counts": {
+    "diagnostic-now-carried": 7,
+    "diagnostic-reworded": 3,
+    "response-ref-now-typed": 1
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 9,
+    "graph": 9
+  }
+}
