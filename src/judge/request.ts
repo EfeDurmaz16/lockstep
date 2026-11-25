@@ -444,7 +444,10 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
   const expectedBody: ExpectedBody | undefined = expect?.body ?? (expect === undefined && asked?.key === op.key && ctx.call.input.body !== undefined && hasJsonMedia(op) ? { mediaType: "application/json", json: ctx.call.input.body as ExpectedBody["json"] } : undefined);
   if (!op.body) stages.body = "not-applicable";
   else if (contentTypeFailed) stages.body = "skipped";
-  else if (!hasBody) {
+  else if (!hasBody && emptyForm(op, expectedBody, ctx.call.input.body)) {
+    // An urlencoded body with no field is zero bytes: there is nothing a client could have sent.
+    stages.body = "pass";
+  } else if (!hasBody) {
     if (op.body.required || expectedBody !== undefined) {
       push("body", { code: "LS-REQ-BODY-MISSING", kind: "body-missing", at: { in: "body", pointer: "/body" }, schemaPointer: op.body.media[0]?.pointer ?? op.node.pointer, keyword: "required", ...pair("a request body", "no body"), wireEqualsInput: ctx.call.input.body === undefined });
     } else stages.body = "not-applicable";
@@ -478,6 +481,13 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
   }
 
   return { operation: op, issues, stages };
+}
+
+/** The body to send is an urlencoded form with no field: the case expects no pair, or the input is `{}` and the operation takes only forms. */
+function emptyForm(operation: ContractOperation, expected: ExpectedBody | undefined, input: unknown): boolean {
+  if (expected !== undefined) return expected.form !== undefined && expected.form.length === 0;
+  const media = operation.body?.media ?? [];
+  return media.length > 0 && media.every((entry) => entry.kind === "form") && isRecord(input) && Object.keys(input).length === 0;
 }
 
 function hasJsonMedia(operation: ContractOperation): boolean {

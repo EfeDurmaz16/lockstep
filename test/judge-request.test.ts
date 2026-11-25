@@ -232,6 +232,25 @@ describe("stage 5, body", () => {
     expect(judged.issues).toMatchObject([{ code: "LS-REQ-BODY-MISSING", stage: "body", wireEqualsInput: false }]);
   });
 
+  it("an urlencoded form with no field is zero bytes, so no body is not a missing body; an absent JSON body still is", async () => {
+    const forms = openContract("test/fixtures/judge/wire/form-optional.yaml");
+    const none = { path: {}, query: {}, headers: {}, cookies: {}, body: {} };
+    const ok = json(200, { ok: true });
+    const search = await server.record({ method: "POST", url: "/v1/searches", headers: [["content-type", "application/x-www-form-urlencoded"]] }, ok);
+    // With no case (a flow step) and with a case that expects no pair.
+    expect(judgeExchange(search, forms, ctxOf(forms, { operationKey: "POST /searches", input: none })).issues).toEqual([]);
+    const empty = caseOf("POST /searches", none, { method: "POST", path: "/v1/searches", body: { mediaType: "application/x-www-form-urlencoded", form: [] } });
+    const judged = judgeExchange(search, forms, ctxOf(forms, { operationKey: "POST /searches", input: none, case: empty }));
+    expect(judged.issues).toEqual([]);
+    expect(judged.stages.body).toBe("pass");
+    // A case that expects a pair still misses its body.
+    const wantsPair = caseOf("POST /searches", { ...none, body: { q: "a" } }, { method: "POST", path: "/v1/searches", body: { mediaType: "application/x-www-form-urlencoded", form: [["q", "a"]] } });
+    expect(codes(judgeExchange(search, forms, ctxOf(forms, { operationKey: "POST /searches", input: { ...none, body: { q: "a" } }, case: wantsPair })).issues)).toEqual(["LS-REQ-BODY-MISSING"]);
+    // JSON has a way to write an empty object, so a required JSON body that is absent is missing.
+    const note = await server.record({ method: "POST", url: "/v1/notes", headers: [] }, ok);
+    expect(codes(judgeExchange(note, forms, ctxOf(forms, { operationKey: "POST /notes", input: none })).issues)).toEqual(["LS-REQ-BODY-MISSING"]);
+  });
+
   it("a body that is not JSON: LS-REQ-BODY-MALFORMED", async () => {
     expect(codes((await run("{total:")).issues)).toEqual(["LS-REQ-BODY-MALFORMED"]);
   });
