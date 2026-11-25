@@ -66,6 +66,17 @@ export function recordedTarget(from: string): NonNullable<RunManifest["judge"]>[
   }
 }
 
+/** True when `from` is a run directory whose bodies were stored as shapes: it holds no answer a replay could give. */
+function recordedWithoutValues(from: string): boolean {
+  const file = join(from, RUN_FILE);
+  if (!existsSync(file)) return false;
+  try {
+    return (JSON.parse(readFileSync(file, "utf8")) as RunManifest).judge?.valuesKept === false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * On a target that is not the stand-in a case is sent only when it writes nothing and names no
  * path value: an id the engine made up addresses nothing on a real API, and a 404 for it would say
@@ -188,6 +199,7 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
   if (options.replay !== undefined) {
     const from = at(options.replay);
     if (!existsSync(from)) return cannot(`--replay ${options.replay}: no such run directory or recording`);
+    if (recordedWithoutValues(from)) return cannot(`--replay ${options.replay}: that run stored shapes and hashes of bodies, not values, so it holds no answer to replay; record with --keep-values`);
     target = { kind: "replay", from, strict: true };
     judgedAs = recordedTarget(from)?.kind ?? "replay";
   } else if (options.baseUrl !== undefined) {

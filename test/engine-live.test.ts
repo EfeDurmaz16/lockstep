@@ -99,6 +99,10 @@ describe("lockstep check --base-url --allow-writes, on an API with a delete", ()
     expect(stored.includes(Buffer.from("seeded before the run").toString("base64").slice(0, 16))).toBe(false);
     expect(Buffer.from(JSON.parse(stored.split("\n")[0]!).exchange.response.bodyBase64 as string, "base64").toString("utf8")).toMatch(/"lockstep":"body-not-kept","bytes":\d+,"sha256":"[0-9a-f]{64}","shape":/);
     expect(() => rejudge(runDir, openContract(THINGS))).toThrow(/holds shapes and hashes, not values/);
+    // Nor can it be replayed: a shape is not an answer.
+    const replayed = await lockstep(box, ["check", THINGS, "--replay", runDir, "--subject", "control"]);
+    expect(replayed.status).toBe(2);
+    expect(replayed.stderr).toMatch(/stored shapes and hashes of bodies, not values/);
   }, 60_000);
 
   it("--keep-values stores the bodies, and the directory can then be judged again", async () => {
