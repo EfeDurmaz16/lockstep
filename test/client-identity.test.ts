@@ -4,8 +4,7 @@ import { describe, expect, test } from "vitest";
 import { kitIdentity } from "../src/client/identity.js";
 import { asyncClientClassName, clientClassName, kitVersion } from "../src/legacy-emit/plan.js";
 import { packageNames } from "../src/package-artifacts.js";
-import { goPackageName } from "../src/go/names.js";
-import { goModulePath } from "../src/go/emit.js";
+import { GO_KEYWORDS, GO_PREDECLARED, STDLIB_IMPORTS } from "../src/client/targets/registry.js";
 /** The product rule src/kit-brand.ts applied before the identity replaced it (m1-switch deleted it), kept as the reference. */
 function productNameFor(title: string): string {
   const words = title.trim().split(/\s+/).filter(Boolean);
@@ -13,6 +12,29 @@ function productNameFor(title: string): string {
   return words.join(" ") || "API";
 }
 import { graphFromV1, literalGraph, requires } from "./support/graph-literal.js";
+/** The Go package rule src/go/names.ts applied before the identity replaced it (flip-go deleted it), kept as the reference. */
+function goWords(raw: string): string[] {
+  return raw
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+}
+function goPackageName(apiName: string): string {
+  const words = goWords(apiName).filter((word) => !["api", "rest", "openapi", "sdk", "service", "the"].includes(word) && !/^v\d+$/.test(word));
+  let name = (words.length ? words : goWords(apiName)).join("").replace(/[^a-z0-9]/g, "");
+  if (!name) name = "client";
+  if (/^[0-9]/.test(name)) name = `api${name}`;
+  if (GO_KEYWORDS.has(name) || GO_PREDECLARED.has(name) || STDLIB_IMPORTS.has(name)) name = `${name}api`;
+  return name;
+}
+/** The module path rule src/go/emit.ts applied (flip-go deleted it), kept as the reference, without a repository. */
+function goModulePath(pkg: string, version: string): string {
+  const major = Number(/^v?(\d+)\./.exec(version.trim())?.[1] ?? "0");
+  return `example.com/${pkg}${major >= 2 ? `/v${major}` : ""}`;
+}
+
 import { parseV1 } from "./support/parse-v1/index.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -140,7 +162,7 @@ describe("kitIdentity", () => {
         pythonAsync: asyncClientClassName(api),
         version: kitVersion(api),
         goPackage,
-        goModule: goModulePath(goPackage, undefined, kitVersion(api)),
+        goModule: goModulePath(goPackage, kitVersion(api)),
       });
     }
   });
