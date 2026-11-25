@@ -61,7 +61,6 @@ export interface PythonEmit extends EmitResult {
   readonly resources: PyResources;
   readonly layout: PyLayout;
   /** Planned type names Python cannot spell (a model bug): written out structurally instead of declared. */
-  readonly unspellable: readonly { id: string; name: string }[];
 }
 
 export function emitPython(ctx: EmitContext): PythonEmit {
@@ -70,7 +69,7 @@ export function emitPython(ctx: EmitContext): PythonEmit {
   const models = emitModels(ctx, layout, typing);
   const bases = resourceBases(layout);
   const isModel = (id: string): boolean => ctx.graph.types.get(id as never)?.shape.kind === "object";
-  const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bases, isModel });
+  const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bases, isModel, pythonLie: ctx.inputs.options.pythonLie });
   const client = emitClient(ctx, layout, resources, models.exports);
   const tests = ctx.inputs.client.sdk?.tests === false ? [] : emitTests(ctx, layout, resources);
   const vendored = vendorRuntime(ctx.runtime, { runtime: `${PY_SRC}/${layout.pkg}/_runtime` }, client.constantsText, { tests: true, otel: false });
@@ -90,7 +89,6 @@ export function emitPython(ctx: EmitContext): PythonEmit {
     },
     resources,
     layout,
-    unspellable: models.unspellable,
     // Rendering every file to count it: read only when the stats stamp is written.
     get stats(): EmitStats {
       if (stats) return stats;
@@ -146,12 +144,55 @@ function exampleOf(ctx: EmitContext, key: Parameters<LanguagePack["example"]>[1]
 
 const requireHere = createRequire(import.meta.url);
 
-/** The uv interpreter command with the kit's runtime dependencies and `extra` packages; `tail` replaces `python`. */
-function uvPython(floor: string, extra: readonly string[] = [], tail: readonly string[] = ["python"]): { command: string; args: string[] } {
-  const base = pythonArgv(floor, true);
+/**
+ * The runtime dependencies the gates resolve, pinned to the versions runtime/python/uv.lock tests against, so a gate
+ * run is reproducible and never picks up a new release (DECISIONS.md 2026-11-26: generate may reach PyPI once, then
+ * runs from the uv cache; UV_OFFLINE=1 keeps it offline).
+ */
+export const PYTHON_GATE_DEPENDENCIES: readonly string[] = ["typing-extensions==4.16.0", "httpx==0.28.1", "pydantic==2.13.5"];
+
+/** The uv interpreter command with the pinned runtime dependencies and `extra` packages; `tail` replaces `python`. */
+function uvPython(floor: string, extra: readonly string[] = [], tail: readonly string[] = ["python", "-I", "-B"]): { command: string; args: string[] } {
+  const base = pythonArgv(floor, false);
   const at = base.args.indexOf("python");
   // --no-project: the kit's own pyproject.toml is not built or installed; src/ is put on the path by each gate.
-  return { command: base.command, args: [base.args[0]!, "--no-project", ...base.args.slice(1, at), ...extra.flatMap((name) => ["--with", name]), ...tail, ...base.args.slice(at + 1)] };
+  // -I: the kit directory is never on the path by accident (a module there cannot shadow an import); -B: no
+  // bytecode is written into the user's output tree.
+  return { command: base.command, args: [...base.args.slice(0, at), ...[...PYTHON_GATE_DEPENDENCIES, ...extra].flatMap((name) => ["--with", name]), ...tail] };
+}
+
+/**
+ * The fast import gate: every module of the package is compiled from source in memory (no .pyc) and then
+ * imported, so a resource or type module that fails at import fails the gate (resources load lazily, so importing
+ * only the package root would miss them).
+ */
+function everyModule(top: string, importing: boolean): string {
+  return [
+    "import importlib, os, pathlib, sys",
+    `root = os.path.abspath(${JSON.stringify(PY_SRC)})`,
+    "sys.path.insert(0, root)",
+    "names = []",
+    `for folder, dirs, files in os.walk(os.path.join(root, ${JSON.stringify(top)})):`,
+    "    dirs[:] = sorted(d for d in dirs if d != '__pycache__')",
+    "    for name in sorted(files):",
+    "        if not name.endswith('.py'):",
+    "            continue",
+    "        path = os.path.join(folder, name)",
+    "        with open(path, 'rb') as handle:",
+    "            compile(handle.read(), path, 'exec')",
+    "        parts = pathlib.PurePath(os.path.relpath(path, root)).with_suffix('').parts",
+    "        names.append('.'.join(parts[:-1] if parts[-1] == '__init__' else parts))",
+    ...(importing ? ["for name in names:", "    importlib.import_module(name)"] : []),
+  ].join("\n");
+}
+
+/** The pinned pyright Lockstep depends on, or undefined where it is not installed (the full gate then has no pyright step). */
+function pyrightEntry(): string | undefined {
+  try {
+    return requireHere.resolve("pyright");
+  } catch {
+    return undefined;
+  }
 }
 
 /** Toolchain commands for a written kit (design-pr6 5.15). Pure: builds the list, runs nothing. */
@@ -159,12 +200,14 @@ export function pythonGates(kitDir: string, importName: string, floor = "3.9"): 
   const python = uvPython(floor);
   const tested = uvPython(floor, ["pytest==8.3.5"]);
   // pyright (the pinned copy Lockstep depends on) picks the interpreter uv puts first on PATH, so the dependencies resolve.
-  const pyright = uvPython(floor, [], [process.execPath, requireHere.resolve("pyright"), "-p", "pyproject.toml"]);
+  const entry = pyrightEntry();
+  const pyright = entry ? uvPython(floor, [], [process.execPath, entry, "-p", "pyproject.toml"]) : undefined;
   const top = importName.includes(".") ? importName.slice(0, importName.indexOf(".")) : importName;
   return [
-    { id: "py-compile", command: python.command, args: [...python.args, "-m", "compileall", "-q", `${PY_SRC}/${top}`], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
-    { id: "py-import", command: python.command, args: [...python.args, "-c", `import sys; sys.path.insert(0, ${JSON.stringify(PY_SRC)}); import ${importName}`], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
-    { id: "pyright", command: pyright.command, args: pyright.args, cwd: kitDir, timeoutMs: 600_000, level: "full" },
+    // Compiled in memory, never to .pyc in the user's tree; then every module imported, not only the package root.
+    { id: "py-compile", command: python.command, args: [...python.args, "-c", everyModule(top, false)], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
+    { id: "py-import", command: python.command, args: [...python.args, "-c", everyModule(top, true)], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
+    ...(pyright ? [{ id: "pyright", command: pyright.command, args: pyright.args, cwd: kitDir, timeoutMs: 600_000, level: "full" as const }] : []),
     { id: "pytest", command: tested.command, args: [...tested.args, "-m", "pytest", "-q", "-p", "no:cacheprovider", PY_TESTS], cwd: kitDir, timeoutMs: 600_000, level: "full" },
   ];
 }

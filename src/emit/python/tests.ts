@@ -18,7 +18,7 @@ import type { OperationContract, WireField } from "../../client/model.js";
 import type { Use, ValuePath } from "../../graph/types.js";
 import type { KitFile } from "../../kit/generate.js";
 import type { JsonValue } from "../../source/json.js";
-import type { OperationDescriptorData } from "../descriptor.js";
+import { walkableCursorList, type OperationDescriptorData } from "../descriptor.js";
 import { isBinary, sampleJson } from "../examples.js";
 import type { EmitContext } from "../pack.js";
 import { lineCount } from "../stats.js";
@@ -284,7 +284,8 @@ function mechanics(ctx: EmitContext, layout: PyLayout, items: readonly Testable[
   const plain = (item: Testable): boolean => !item.contract.page && !item.contract.deprecation && (item.contract.response.kind === "json" || item.contract.response.kind === "empty");
   const safe = items.find((item) => plain(item) && item.descriptor.retry === "safe");
   const unsafe = items.find((item) => plain(item) && item.descriptor.retry === "never" && !item.descriptor.idempotency?.mint);
-  const paged = items.find((item) => item.contract.page?.scheme.kind === "cursor" && item.contract.page.itemsPath.length > 0);
+  // The shared rule (walkableCursorList): a loose cursor (LaunchDarkly's next []) cannot be scripted over two pages.
+  const paged = items.find((item) => item.contract.page?.scheme.kind === "cursor" && walkableCursorList(item.descriptor));
   const stream = items.find((item) => !item.contract.page && item.contract.response.kind === "sse");
   const any = safe ?? items.find(plain);
   const asyncClient = ctx.model.identity.clientClass.pythonAsync;

@@ -9,6 +9,7 @@
  * One mechanics file: retry on 503 then 200, no retry of an unkeyed write, Retry-After honored, a timeout, one
  * list walked over two pages, one error mapped to its class, one stream when the API has one.
  */
+import { walkableCursorList } from "../descriptor.js";
 import { code, indent, join, lines, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { external, sym } from "../../codegen/sym.js";
 import type { WireField } from "../../client/model.js";
@@ -108,6 +109,11 @@ function isScalar(value: JsonValue | undefined): boolean {
   return typeof value !== "object";
 }
 
+/** One string, number or boolean: the value a query or header field carries as its own string form. */
+function isSingle(value: JsonValue | undefined): value is string | number | boolean {
+  return typeof value === "string" || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value));
+}
+
 function hasMembers(value: JsonValue | undefined): boolean {
   return value !== null && typeof value === "object" && Object.keys(value).length > 0;
 }
@@ -119,10 +125,13 @@ function placed(method: MethodPlan, sent: Invocation["sent"]): Part[] {
   for (const { field, value } of sent) {
     switch (field.in) {
       case "query":
-        if (isScalar(value.json)) out.push(code`${A.ok}(${H.queryOf}(sent).has(${writer.string(field.wire)}), ${writer.string(`query ${field.wire} is sent`)});`);
+        // A single scalar is sent as its string form; an array only has to arrive (its style decides the spelling).
+        if (isSingle(value.json)) out.push(code`${A.equal}(${H.queryOf}(sent).get(${writer.string(field.wire)}), ${writer.string(String(value.json))}, ${writer.string(`query ${field.wire} is sent with its value`)});`);
+        else if (isScalar(value.json)) out.push(code`${A.ok}(${H.queryOf}(sent).has(${writer.string(field.wire)}), ${writer.string(`query ${field.wire} is sent`)});`);
         break;
       case "header":
-        if (isScalar(value.json)) out.push(code`${A.ok}(sent.headers[${writer.string(field.wire.toLowerCase())}] !== undefined, ${writer.string(`header ${field.wire} is sent`)});`);
+        if (isSingle(value.json)) out.push(code`${A.equal}(sent.headers[${writer.string(field.wire.toLowerCase())}], ${writer.string(String(value.json))}, ${writer.string(`header ${field.wire} is sent with its value`)});`);
+        else if (isScalar(value.json)) out.push(code`${A.ok}(sent.headers[${writer.string(field.wire.toLowerCase())}] !== undefined, ${writer.string(`header ${field.wire} is sent`)});`);
         break;
       case "cookie":
         out.push(code`${A.ok}((sent.headers["cookie"] ?? "").includes(${writer.string(`${field.wire}=`)}), ${writer.string(`cookie ${field.wire} is sent`)});`);
@@ -169,13 +178,24 @@ function requestCase(ctx: EmitContext, method: MethodPlan, all: boolean): Part {
   const invoked = invocation(ctx, method, all, "client");
   const name = `${method.contract.canonical.full} sends the documented request (${all ? "all params" : "required only"})`;
   const path = expectedPath(method, method.pathFields.map((field) => fieldValue(ctx, method, field).json));
+  const response = responseOf(ctx, method) as { body?: string };
+  // A plain JSON answer is checked as decoded: the client must hand back the body the server sent.
+  const decoded = method.entry === "call" && method.contract.response.kind === "json" && typeof response.body === "string" ? response.body : undefined;
   return lines([
     code`${NODE.test}(${writer.string(name)}, async () => {`,
     indent(lines([
-      code`const [sent] = await ${H.withClient}([${writer.literal(responseOf(ctx, method))}], ${runBody(method, invoked.call)});`,
+      decoded !== undefined ? "let result: unknown;" : undefined,
+      decoded !== undefined
+        ? code`const [sent] = await ${H.withClient}([${writer.literal(responseOf(ctx, method))}], async (client) => { result = await ${invoked.call}; });`
+        : code`const [sent] = await ${H.withClient}([${writer.literal(responseOf(ctx, method))}], ${runBody(method, invoked.call)});`,
+      decoded !== undefined ? code`${A.deepEqual}(result, JSON.parse(${writer.string(decoded)}));` : undefined,
       code`${A.ok}(sent);`,
       code`${A.equal}(sent.method, ${writer.string(method.contract.route.method.toUpperCase())});`,
       path !== undefined ? code`${A.equal}(${H.pathOf}(sent), ${writer.string(path)});` : undefined,
+      // A declared JSON body is sent even when no field is given: the server sees its content type.
+      method.contract.body?.encoding === "json" && method.contract.body.mode === "fields"
+        ? code`${A.ok}((sent.headers["content-type"] ?? "").startsWith("application/json"), "the JSON body is sent with its content type");`
+        : undefined,
       ...placed(method, invoked.sent),
     ])),
     "});",
@@ -249,10 +269,7 @@ function mechanicsFile(ctx: EmitContext, methods: readonly MethodPlan[]): Source
   const safe = methods.find((method) => plain(method) && method.descriptor.retry === "safe");
   const unkeyed = methods.find((method) => plain(method) && method.descriptor.retry === "never");
   // A cursor list whose items and next cursor sit at named paths, so the two scripted pages can be built.
-  const cursor = methods.find((method) => {
-    const page = method.descriptor.page;
-    return method.entry === "list" && page?.step.kind === "cursor" && page.step.param.in === "query" && page.items.length > 0 && page.step.next.length > 0;
-  });
+  const cursor = methods.find((method) => method.entry === "list" && walkableCursorList(method.descriptor));
   const stream = methods.find((method) => method.entry === "stream");
   const cases: Part[] = [];
   const json = (status: number, body: JsonValue, headers: Record<string, string> = {}): JsonValue =>

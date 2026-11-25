@@ -17,6 +17,7 @@
  *
  * Pure.
  */
+import { walkableCursorList } from "../descriptor.js";
 import { code, join, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { goString } from "../../codegen/writers/go.js";
 import { external } from "../../codegen/sym.js";
@@ -522,8 +523,7 @@ func TestLockstepErrorKind(t *${t}) {
 	}
 }`,
   ];
-  const lister = methods.find((method) => method.pager && method.descriptor.page?.step.kind === "cursor" && method.descriptor.page.items.length > 0
-    && method.descriptor.page.step.param.in === "query" && method.descriptor.page.step.next.length > 0);
+  const lister = methods.find((method) => method.pager && walkableCursorList(method.descriptor));
   if (lister) {
     const page = lister.descriptor.page!;
     const step = page.step as Extract<typeof page.step, { kind: "cursor" }>;

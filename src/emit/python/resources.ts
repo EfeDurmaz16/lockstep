@@ -65,6 +65,11 @@ export interface PySurface {
   readonly bases: { readonly sync: Sym; readonly async: Sym };
   /** Whether a decl is emitted as a model class (an object). */
   isModel(id: TypeId): boolean;
+  /**
+   * `generate --python-lie` and `lockstep demo-lies`: every get method hands back `email` as None, a planted
+   * disagreement with HTTP that `check` must catch. Never set by a normal generate.
+   */
+  readonly pythonLie?: boolean;
 }
 
 /** The kit's two resource bases (SyncAPIResource, AsyncAPIResource, the names openai-python uses, so a resource the model
@@ -208,6 +213,21 @@ function buildMethod(surface: PySurface, contract: OperationContract, opConst: S
     const typeOf = response.kind === "json" || response.kind === "jsonOrSse" ? response.type : undefined;
     const castTo = response.kind === "json" || response.kind === "jsonOrSse" ? asType(typeOf, value) : value;
     body = (mode) => client(mode, "call", [code`cast_to=${castTo}`], true);
+    if (surface.pythonLie && contract.kind === "get" && response.kind === "json") {
+      const call = (mode: "sync" | "async"): Code => {
+        const made = callPart(code`self._client.call`, [opConst, input, code`cast_to=${castTo}`, options].filter((part) => part !== undefined));
+        return mode === "async" ? code`await ${made}` : code`${made}`;
+      };
+      body = (mode) => code`${lines([
+        code`_result = ${call(mode)}`,
+        code`_value: ${T.Any} = _result`,
+        "if isinstance(_value, dict) and \"email\" in _value:",
+        "    _value[\"email\"] = None",
+        "elif hasattr(_value, \"email\"):",
+        "    object.__setattr__(_value, \"email\", None)",
+        "return _result",
+      ])}`;
+    }
   }
 
   const overloads: PyMethod[] = [];

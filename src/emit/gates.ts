@@ -40,7 +40,7 @@ export interface RunKitGatesOptions {
 }
 
 /** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
-const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR", "UV_PYTHON", "XDG_CACHE_HOME", "VIRTUAL_ENV"];
+const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR", "UV_PYTHON", "UV_OFFLINE", "XDG_CACHE_HOME", "VIRTUAL_ENV"];
 
 /** Fixed values for the Go toolchain: offline, the installed toolchain, no workspace. */
 const GO_ENV: Readonly<Record<string, string>> = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", CGO_ENABLED: "0", GOMEMLIMIT: "2GiB" };

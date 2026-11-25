@@ -60,14 +60,11 @@ async function runGates(dir: string, ctx: EmitContext): Promise<void> {
   }
 }
 
-/** The model's unspellable Python type names per kit today (all header-parameter enums). Empty for the rest. */
-const UNSPELLABLE: Readonly<Record<string, readonly string[]>> = { "vectors-options": ["X-Vopts-VersionParamType"] };
-
 const KITS: readonly { name: string; spec: string }[] = [
   { name: "harbor", spec: join(ROOT, "examples/harbor/openapi.yaml") },
   { name: "resend", spec: join(ROOT, "test/fixtures/audit-corpus/resend.yaml") },
   ...(PINNED_RESEND && existsSync(PINNED_RESEND) ? [{ name: "resend-pinned", spec: PINNED_RESEND }] : []),
-  ...readdirSync(SPECS).filter((file) => file.endsWith(".yaml") && file !== "request.yaml").sort()
+  ...readdirSync(SPECS).filter((file) => file.endsWith(".yaml")).sort()
     .map((file) => ({ name: `vectors-${file.slice(0, -".yaml".length)}`, spec: join(SPECS, file) })),
 ];
 
@@ -77,9 +74,6 @@ describe("the native Python pack on real specs", () => {
       const ctx = contextOf(kit.spec);
       const result = emitPython(ctx);
       bind(ctx.model, [result.emitted]);
-      // A planned name Python cannot spell is a model bug (header-parameter enums spelled from the wire name, change
-      // request to PR 3's planner). The pack writes such a use out instead of declaring it; only those may appear.
-      expect(result.unspellable.map((row) => row.name)).toEqual(UNSPELLABLE[kit.name] ?? []);
       const stats = result.stats;
       expect(stats.operations).toBe([...ctx.model.operations.values()].filter((contract) => contract.names.python).length);
       expect(stats.resourceLines / stats.operations).toBeLessThanOrEqual(LINES_PER_OPERATION);
@@ -93,13 +87,17 @@ describe("the native Python pack on real specs", () => {
     }, 600_000);
   }
 
-  test("a resource the model names like a runtime client member is a CodegenCollision, never a rename", () => {
-    // request.yaml plans a top-level resource `constants`, which the runtime client owns (its KitConstants). Until
-    // PY_RUNTIME_CLIENT_MEMBERS lists the runtime's members (change request), the model plans it and the pack refuses.
+  test("a resource the model names like a runtime client member: the planner renames it, the pack's scope still refuses one", () => {
+    // request.yaml has a top-level resource `constants`, which the runtime client owns (its KitConstants). The
+    // planner keeps clear of PY_CLIENT_MEMBERS, so it plans `constants_2`; a hand-made model that does not is refused.
     const ctx = contextOf(join(SPECS, "request.yaml"));
+    const node = ctx.model.resources.children.find((child) => child.path[0] === "constants")!;
+    expect(node.symbols.python?.name).toBe("constants_2");
+    expect(() => emitPython(ctx)).not.toThrow();
+    const children = ctx.model.resources.children.map((child) => (child === node ? { ...child, symbols: { ...child.symbols, python: { ...child.symbols.python!, name: "constants" } } } : child));
     let caught: unknown;
     try {
-      emitPython(ctx);
+      emitPython({ ...ctx, model: { ...ctx.model, resources: { ...ctx.model.resources, children } } });
     } catch (error) {
       caught = error;
     }
@@ -223,5 +221,24 @@ describe("Python emitter helpers", () => {
       const text = readFileSync(join(dir, name), "utf8");
       expect(text, name).not.toMatch(/\.replace(All)?\(|\.split\(|new RegExp\(/);
     }
+  });
+});
+
+describe("the fast Python gate (review finding: it must catch a broken lazy module)", () => {
+  test.skipIf(!HAS_UV)("py-import imports every module, so a resource module that fails at import fails it, and no bytecode is written", async () => {
+    const ctx = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
+    const dir = writeKit("fast-gate", emitPython(ctx));
+    const gate = pythonPack.gates(dir, ctx.model.identity).find((row) => row.id === "py-import")!;
+    expect(gate.level).toBe("fast");
+    const clean = await runAsync(gate.command, gate.args, { cwd: gate.cwd, timeoutMs: gate.timeoutMs });
+    expect(clean.status, clean.stderr).toBe(0);
+    const resource = readdirSync(join(dir, "src", ctx.model.identity.packages.pyImport, "resources")).find((name) => name.endsWith(".py") && name !== "__init__.py")!;
+    const file = join(dir, "src", ctx.model.identity.packages.pyImport, "resources", resource);
+    writeFileSync(file, `${readFileSync(file, "utf8")}\nfrom ..types import DoesNotExistAnywhere  # planted\n`);
+    const broken = await runAsync(gate.command, gate.args, { cwd: gate.cwd, timeoutMs: gate.timeoutMs });
+    expect(broken.status).not.toBe(0);
+    expect(broken.stderr).toContain("DoesNotExistAnywhere");
+    const caches = spawnSync("find", [dir, "-name", "__pycache__"], { encoding: "utf8" }).stdout.trim();
+    expect(caches).toBe("");
   });
 });
