@@ -725,7 +725,8 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
     // The native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
     // sends nothing there, so such a kit gets no key.
     token: declaresAuth(api) ? options.token ?? "" : "",
-    credentials: options.credentials ?? {},
+    // A basic scheme takes the reference token as its user name, as the HTTP side builds its Basic header.
+    credentials: { ...(Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind === "basic") && options.token ? { username: options.token, password: "" } : {}), ...(options.credentials ?? {}) },
     headers: options.headers ?? {},
     steps: prepared.map(({ input }) => input?.input ?? { op: -1, path: {}, hasBody: false, query: [], headers: {} }),
   };

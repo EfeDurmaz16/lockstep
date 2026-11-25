@@ -32,6 +32,7 @@ import type { ForeignWireExchange } from "./go/harness.js";
 import { redactString, redactValue } from "./redact.js";
 import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
 import { bindingsFor, parseSurfaceManifest, SURFACE_MANIFEST_V2_FILE } from "./surface/manifest.js";
+import type { OpBinding } from "./wirekit/protocol.js";
 import type { TsBinding } from "./emit/ts/calls.js";
 import { compareEvents, parseSseEvents } from "./sse.js";
 import { GraphqlError, readGraphqlResponse } from "./graphql.js";
@@ -282,12 +283,17 @@ function surfaceOperation(surfacePlan: SurfacePlan, op: Operation): SurfaceOpera
   return found;
 }
 
-function generatedTsArgs(op: Operation, step: Step): unknown[] {
-  const graphqlVariables = {
+/** A GraphQL step's variables: the body, the args and the query of the scenario, in one object. */
+function graphqlVariablesOf(step: Step): Record<string, unknown> {
+  return {
     ...(typeof step.body === "object" && step.body !== null ? step.body : {}),
     ...step.args,
     ...Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined)),
   };
+}
+
+function generatedTsArgs(op: Operation, step: Step): unknown[] {
+  const graphqlVariables = graphqlVariablesOf(step);
   return [
     ...op.pathParams.map((param) => step.args[param.name]),
     ...(op.body ? [op.graphql ? graphqlVariables : step.body] : []),
@@ -307,6 +313,19 @@ export function generatedTsBindings(sdkPath: string): ReadonlyMap<string, TsBind
   const out = new Map<string, TsBinding>();
   for (const [key, binding] of Object.entries(bindingsFor(parseSurfaceManifest(readFileSync(file, "utf8")), "ts"))) {
     if (binding.kind === "ts") out.set(key, binding);
+  }
+  return out.size ? out : undefined;
+}
+
+/** A native kit's Python bindings, keyed like generatedTsBindings; undefined for a kit without the manifest. */
+function generatedPyBindings(sdkPath: string): ReadonlyMap<string, Extract<OpBinding, { kind: "python" }>> | undefined {
+  // sdk.py sits at the kit root, beside the manifest; a package entry two levels down finds it there too.
+  const candidates = [dirname(sdkPath), dirname(dirname(sdkPath)), dirname(dirname(dirname(sdkPath)))];
+  const dir = candidates.find((candidate) => existsSync(join(candidate, SURFACE_MANIFEST_V2_FILE)));
+  if (!dir) return undefined;
+  const out = new Map<string, Extract<OpBinding, { kind: "python" }>>();
+  for (const [key, binding] of Object.entries(bindingsFor(parseSurfaceManifest(readFileSync(join(dir, SURFACE_MANIFEST_V2_FILE), "utf8")), "python"))) {
+    if (binding.kind === "python") out.set(key, binding);
   }
   return out.size ? out : undefined;
 }
@@ -346,8 +365,13 @@ function boundTsArgs(binding: TsBinding, step: BoundValues): unknown[] {
       case "params": {
         const rename = new Map(slot.fields.map((field) => [field.wire, field.name] as const));
         const out: Record<string, unknown> = {};
+        // The kernel TS host's rule (src/wirekit/hosts/ts.ts paramsObject): two locations that land on one name are
+        // refused, never overwritten.
         const put = (wire: string, value: unknown): void => {
-          if (value !== undefined) out[rename.get(wire) ?? wire] = value;
+          if (value === undefined) return;
+          const name = rename.get(wire) ?? wire;
+          if (name in out) throw new Error(`generated TypeScript takes ${name} once in the params of ${binding.path.join(".")}; two locations supply it`);
+          out[name] = value;
         };
         for (const fields of [step.query, step.headers, step.cookies]) for (const [wire, value] of Object.entries(fields ?? {})) put(wire, value);
         if (slot.body && step.body !== undefined) {
@@ -389,7 +413,10 @@ async function invokeGeneratedTs(
   step: Step,
   binding?: TsBinding,
 ): Promise<unknown> {
-  if (binding) return callTsBinding(client, binding, step);
+  if (binding) {
+    // A GraphQL operation's variables are its body fields; a scenario writes them as args and query too.
+    return callTsBinding(client, binding, op.graphql ? { ...step, args: {}, query: {}, body: graphqlVariablesOf(step) } : step);
+  }
   const resource = client[planned.semantic.ts.resource];
   if (!resource || typeof resource !== "object") {
     throw new Error(`generated SDK missing ${planned.semantic.ts.resource}`);
@@ -479,16 +506,37 @@ function nativeTsCredentials(api: ApiIR, options: RunOptions): Record<string, un
   // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle sends
   // nothing there, so such a kit gets no key.
   const out: Record<string, unknown> = { ...(options.token && declaresAuth(api) ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
+  const basic = (value: string): void => {
+    const cut = value.indexOf(":");
+    out.username = cut < 0 ? value : value.slice(0, cut);
+    out.password = cut < 0 ? "" : value.slice(cut + 1);
+  };
+  // The reference token stands for every declared scheme the caller gave no own credential, as the HTTP side
+  // (authHeaders) uses it: a basic scheme takes it as user:pass, the way the oracle builds its Basic header.
+  for (const [name, scheme] of Object.entries(api.authSchemes ?? {})) {
+    if (scheme.kind === "basic" && options.token && !options.credentials?.[name]) basic(options.token);
+  }
   for (const [name, value] of Object.entries(options.credentials ?? {})) {
     const scheme = api.authSchemes?.[name];
     if (!scheme || scheme.kind === "none") continue;
-    if (scheme.kind === "basic") {
-      const cut = value.indexOf(":");
-      out.username = cut < 0 ? value : value.slice(0, cut);
-      out.password = cut < 0 ? "" : value.slice(cut + 1);
-    } else credentials[name] = value;
+    if (scheme.kind === "basic") basic(value);
+    else credentials[name] = value;
   }
   return Object.keys(credentials).length ? { ...out, credentials } : out;
+}
+
+/**
+ * A native client refuses construction when its kit needs a credential and none resolves (MissingCredentialError).
+ * The IR can declare no scheme where the kit does (a GraphQL schema's bearer default); then the reference token is
+ * handed over as apiKey, so the kit is checked rather than the run crashing.
+ */
+export function constructTs<T>(make: (extra: Record<string, unknown>) => T, options: RunOptions): T {
+  try {
+    return make({});
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "MissingCredentialError" || !options.token) throw error;
+    return make({ apiKey: options.token });
+  }
 }
 
 function authHeaders(api: ApiIR, op: Operation, options: RunOptions, hasBody: boolean, url: URL, bodyEncoding?: string): Record<string, string> {
@@ -862,13 +910,14 @@ export async function runTs(
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   // token, auth and headers are the published and earlier generated clients' options; apiKey, credentials and
   // defaultHeaders are the native runtime's (runtime/ts ClientOptions). Each client reads its own.
-  const client = new Client({
+  const client = constructTs((extra) => new Client({
     baseUrl: options.baseUrl,
     token: options.token,
     auth: namedAuthConfig(api, options),
     headers: options.headers,
     ...nativeTsCredentials(api, options),
-  });
+    ...extra,
+  }), options);
   const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;
   // A Lockstep kit records how each method is called beside its sdk.ts; a published client has no such file.
   const bindings = generatedTsBindings(sdkPath);
@@ -1005,6 +1054,14 @@ export async function runPython(
       [op.id, op.path],
     ]),
   );
+  // A native kit records each method's Python binding (surface-manifest.v2.json): the harness calls by it, as
+  // runTs calls by the TypeScript binding, so a body field renamed off an option keyword is passed by its name.
+  const pyBindings = generatedPyBindings(sdkPath);
+  const pyBindingMap = pyBindings ? Object.fromEntries(operations.flatMap((op) => {
+    const key = `${op.method.toUpperCase()} ${op.path}`;
+    const binding = pyBindings.get(`${key}#${op.id}`) ?? pyBindings.get(key);
+    return binding ? [operationRef(api, op), operationRouteRef(op), op.id].map((ref) => [ref, binding] as const) : [];
+  })) : {};
   const script = `
 import asyncio, importlib.util, inspect, json, os, sys
 ${[...importRoots].reverse().map((root) => `sys.path.insert(0, ${JSON.stringify(root)})`).join("\n")}
@@ -1045,18 +1102,73 @@ elif "default_headers" in client_params:
     client_kwargs["default_headers"] = client_headers
 if "max_retries" in client_params:
     client_kwargs["max_retries"] = 0
+# A native client with a basic scheme takes the reference token as its user name, the way the HTTP side builds Basic.
+if token and "username" in client_params and "password" in client_params:
+    client_kwargs["username"] = token
+    client_kwargs["password"] = ""
 # A native Lockstep client takes keywords only (base_url=, api_key=); earlier and published clients take them in order.
 if "base_url" in client_params and client_params["base_url"].kind == inspect.Parameter.KEYWORD_ONLY:
-    client = Client(base_url=${JSON.stringify(options.baseUrl)}, api_key=token, **client_kwargs)
+    try:
+        client = Client(base_url=${JSON.stringify(options.baseUrl)}, api_key=token, **client_kwargs)
+    except Exception as error:
+        # The IR can declare no scheme where the kit does (a GraphQL schema's bearer default): the kit refuses to
+        # build without a credential, so it gets the reference token and is checked rather than the run crashing.
+        reference = os.environ.get("LOCKSTEP_REFERENCE_TOKEN") or None
+        if type(error).__name__ != "MissingCredentialError" or reference is None:
+            raise
+        client = Client(base_url=${JSON.stringify(options.baseUrl)}, api_key=reference, **client_kwargs)
 else:
     client = Client(${JSON.stringify(options.baseUrl)}, token, **client_kwargs)
 routes = json.loads(${JSON.stringify(JSON.stringify(routeMap))})
 paths = json.loads(${JSON.stringify(JSON.stringify(pathMap))})
+pybind = json.loads(${JSON.stringify(JSON.stringify(pyBindingMap))})
 style = ${JSON.stringify(options.callStyle ?? "lockstep")}
 target = ${JSON.stringify(options.target ?? (nativePythonKit(sdkPath) ? "generated-semantic" : "adapter"))}
 out = []
 
+def bound_call(binding, route, step):
+    owner = client
+    for part in binding["path"][:-1]:
+        owner = getattr(owner, part, None)
+        if owner is None:
+            raise AttributeError("generated SDK missing " + ".".join(binding["path"]))
+    fn = getattr(owner, binding["path"][-1], None)
+    if not callable(fn):
+        raise AttributeError("generated SDK missing " + ".".join(binding["path"]))
+    plan = binding["kwargs"]
+    args = step.get("args") or {}
+    positional = [args[field["wire"]] for field in plan["path"]]
+    kwargs = {}
+    body = step.get("body")
+    if route.get("graphql"):
+        body = dict(body) if isinstance(body, dict) else {}
+        body.update(args)
+        body.update({k: v for k, v in (step.get("query") or {}).items() if v is not None})
+    body_plan = plan.get("body")
+    if body_plan and body_plan.get("mode") == "fields":
+        body_obj = body if isinstance(body, dict) else {}
+        for field in body_plan["fields"]:
+            if field["wire"] in body_obj:
+                kwargs[field["name"]] = body_obj[field["wire"]]
+    elif body_plan and body_plan.get("mode") == "value" and "body" in step:
+        kwargs[body_plan["name"]] = body
+    lowered_headers = {str(key).lower(): value for key, value in (step.get("headers") or {}).items()}
+    for group, values in ((plan["query"], step.get("query") or {}), (plan["cookies"], step.get("cookies") or {})):
+        for field in group:
+            if field["wire"] in values and values[field["wire"]] is not None:
+                kwargs[field["name"]] = values[field["wire"]]
+    for field in plan["headers"]:
+        if field["wire"].lower() in lowered_headers:
+            kwargs[field["name"]] = lowered_headers[field["wire"].lower()]
+    for key, value in (step.get("headers") or {}).items():
+        if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
+            kwargs["idempotency_key"] = value
+    return first_page_value(fn(*positional, **kwargs))
+
 def generated_semantic(route, step):
+    binding = pybind.get(step["operationId"])
+    if binding is not None:
+        return bound_call(binding, route, step)
     semantic = step["semantic"]["py"]
     ns = getattr(client, semantic["resource"], None)
     if ns is None:
@@ -1324,6 +1436,7 @@ print(json.dumps(out, default=as_jsonable))
           // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
           // sends what the spec says, nothing, so the harness hands such a kit no token.
           LOCKSTEP_CLIENT_TOKEN: nativePythonKit(sdkPath) && !declaresAuth(api) ? "" : options.token ?? "",
+          LOCKSTEP_REFERENCE_TOKEN: options.token ?? "",
           LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
           ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
           ...(options.pythonPath ? { PYTHONPATH: options.pythonPath } : {}),

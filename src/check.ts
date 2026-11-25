@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { typescript } from "./typescript-lazy.js";
-import { operationRef, type ApiIR, type Operation, type Schema } from "./ir.js";
+import { operationRef, operationsOf, type ApiIR, type Operation, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
 import { fidelityLines, fidelitySummary, type FidelitySummary } from "./fidelity.js";
@@ -480,7 +480,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
   const goPlan = generated["go/go.mod"] ? goPlanFor(ir, generated) : undefined;
   const goSkip = !goPlan
     ? "no Go module was generated"
-    : goPlan.unsupported ?? (goToolchain() ? undefined : "no go toolchain on PATH");
+    : goPlan.unsupported
+      // The capability ledger omits GraphQL operations on Go (src/client/ledger.ts): a kit whose every operation is one
+      // has no Go method to run, which is a skipped language, not a failing one.
+      ?? (goPlan.operations.length === 0 && operationsOf(ir).length > 0 && operationsOf(ir).every((op) => op.graphql) ? "the Go SDK omits GraphQL operations (capability ledger)" : undefined)
+      ?? (goToolchain() ? undefined : "no go toolchain on PATH");
   const goTargets: GoClientTarget[] = goPlan && !goSkip
     ? [{ id: "generated-go", label: "generated Go", language: "go", path: join(dir, "go"), goPlan, kind: "generated" }]
     : [];
@@ -607,9 +611,11 @@ export async function runLocalCheck(ir: ApiIR, limitOrOptions: number | CheckOpt
       } else {
         compileJs(dir, surfaces);
         const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-        const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; apiKey?: string }) => SdkClient;
-        // token is an earlier kit's option, apiKey the native runtime's (runtime/ts ClientOptions).
-        const client = new Client({ baseUrl: server.url, token: server.token, apiKey: server.token });
+        const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; apiKey?: string; username?: string; password?: string }) => SdkClient;
+        // token is an earlier kit's option, apiKey the native runtime's (runtime/ts ClientOptions). A basic scheme
+        // takes the reference token as its user name, as the HTTP side builds its Basic header from it.
+        const hasBasic = Object.values(ir.authSchemes ?? {}).some((scheme) => scheme.kind === "basic");
+        const client = new Client({ baseUrl: server.url, token: server.token, apiKey: server.token, ...(hasBasic ? { username: server.token, password: "" } : {}) });
         const bindings = generatedTsBindings(join(dir, "sdk.ts"));
         // The kit CLI reads its own product-named variables, never the generator's, and the
         // README examples read the API's own names: a key or base URL the user exported for
