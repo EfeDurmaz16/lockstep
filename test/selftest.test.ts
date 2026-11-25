@@ -54,43 +54,36 @@ describe("self-test on Harbor", () => {
     expect(Object.values(report.byLie).reduce((sum, tally) => sum + tally.killed, 0)).toBe(report.killed);
   });
 
-  it("kills at least 90 percent on every subject whose return value is known to mirror the answer", () => {
+  it("kills at least 90 percent on every subject, the MCP server included", () => {
     for (const [subject, tally] of Object.entries(report.bySubject)) {
-      if (subject === "mcp" || tally.planted === 0) continue;
+      if (tally.planted === 0) continue;
       expect(tally.killed, `${subject}: missed ${tally.missed.join(", ")}`).toBeGreaterThanOrEqual(Math.ceil(0.9 * tally.planted));
     }
   });
 
-  // What a green run misses today, by name. Both are judge behavior, not catalog choices; when the
-  // judge changes, this test changes with it.
-  //   request-wrong-id  the request judge does not compare a path value with the value the caller gave
-  //   result-* on mcp   the MCP subject's return value is not known to mirror the answer (response
-  //                     map "unknown"), so a decode finding on it is held at medium and never fails a run
-  it("the missed lies are exactly the two known gaps", () => {
-    const lieOf = (missed: string): string => missed.slice(0, missed.indexOf("@"));
-    for (const [subject, tally] of Object.entries(report.bySubject)) {
-      const lies = [...new Set(tally.missed.map(lieOf))].sort();
-      if (tally.planted === 0) continue;
-      if (subject === "mcp") expect(lies).toEqual(["request-wrong-id", "result-dropped-rows", "result-empty", "result-wrong-id"]);
-      else expect(lies, subject).toEqual(["request-wrong-id"]);
-    }
-    expect(report.byLie["request-wrong-id"]!.killed).toBe(0);
+  // Until the judge compared a path value with the call's input (LS-REQ-PATH-VALUE) and the kit's
+  // MCP surface was read as returning the body it received, two kinds of lie were missed here:
+  // request-wrong-id on every subject and every result lie on mcp. Both are pinned as caught now.
+  it("no planted lie is missed on Harbor, and a request to another id is caught by LS-REQ-PATH-VALUE on every subject", () => {
+    for (const [subject, tally] of Object.entries(report.bySubject)) expect(tally.missed, subject).toEqual([]);
+    const wrongId = report.byLie["request-wrong-id"]!;
+    expect(wrongId.planted).toBeGreaterThan(0);
+    expect(wrongId.killed).toBe(wrongId.planted);
+    expect(wrongId.codes).toContain("LS-REQ-PATH-VALUE");
   });
 
   it("no lie of the catalog changes nothing", () => {
     expect(report.noops).toEqual([]);
   });
 
-  it("double sends and dropped amounts are killed wherever they are planted; a changed id in the returned value on every subject but mcp", () => {
-    for (const name of ["double-send", "dropped-amount", "keyless-retry", "wrong-route", "dropped-body-field"] as const) {
+  it("the payment classes (wrong id, double send, dropped amount) are killed wherever they are planted", () => {
+    for (const name of ["wrong-id", "double-send", "dropped-amount", "keyless-retry", "wrong-route", "dropped-body-field"] as const) {
       const tally = report.byClass[name];
       expect(tally.planted, name).toBeGreaterThan(0);
       expect(tally.killed, name).toBe(tally.planted);
     }
-    const mcp = report.bySubject.mcp?.missed.filter((missed) => missed.startsWith("result-wrong-id@")).length ?? 0;
     const wrongId = report.byLie["result-wrong-id"]!;
     expect(wrongId.planted).toBeGreaterThan(0);
-    expect(wrongId.killed).toBe(wrongId.planted - mcp);
     expect(wrongId.codes).toEqual(["LS-DEC-VALUE-CHANGED"]);
   });
 

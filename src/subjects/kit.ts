@@ -64,7 +64,7 @@ export function hostOf(id: KitSubjectId): SurfaceName {
 
 /** What is known about a kit subject before its host is started: who it is and who is blamed. The modes come with the host. */
 export function plannedKitSpec(id: KitSubjectId, kitDir: string, source: "generated" | "committed"): SubjectSpec {
-  return { id, target: id, source, root: kitDir, findingSubject: FINDING_SUBJECT[id], blame: BLAME[id], capabilities: capabilitiesOf(SURFACE[id], ["call"]), idempotency: "never" };
+  return { id, target: id, source, root: kitDir, findingSubject: FINDING_SUBJECT[id], blame: BLAME[id], capabilities: capabilitiesOf(["call"]), idempotency: "never" };
 }
 
 type HostFailure = { reason: Extract<NotProvable, "toolchain-missing" | "load-failed" | "no-binding">; detail: string };
@@ -161,11 +161,13 @@ function serialized<T>(host: Host, work: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function capabilitiesOf(surface: SurfaceName, modes: readonly CallMode[]): SubjectCapabilities {
+function capabilitiesOf(modes: readonly CallMode[]): SubjectCapabilities {
   return {
     pager: "walks",
-    // The MCP server answers in tool results (code mode: whatever the script returns), so its mapping is not known up front.
-    responseMap: surface === "mcp" ? "unknown" : "identity",
+    // Every surface of a Lockstep kit hands back the body it received. For MCP that is the tool's
+    // structured result in classic mode, and in code mode the value of the one SDK call the host's
+    // own program makes (src/wirekit/hosts/mcp.ts), so the mapping is the identity there too.
+    responseMap: "identity",
     bodyComplete: true,
     modes,
   };
@@ -201,7 +203,7 @@ function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: Subject
     root: facts.kitDir,
     findingSubject: FINDING_SUBJECT[id],
     blame: BLAME[id],
-    capabilities: capabilitiesOf(surface, host.modes),
+    capabilities: capabilitiesOf(host.modes),
     idempotency: facts.idempotency,
   };
   const whyNot = (key: string): Unbound | undefined => {

@@ -51,13 +51,13 @@ describe("check --self-test", () => {
     expect(without.selfTest).toBeUndefined();
   });
 
-  it("the text prints the kill rate per subject and per class, the misses, and what the number does not prove", () => {
+  it("the text prints the kill rate per subject and per class, and what the number does not prove", () => {
     expect(text.code).toBe(0);
     expect(text.stdout).toMatch(/self-test: \d+ of \d+ planted lies were caught/);
     expect(text.stdout).toMatch(/\n    ts +\d+ of \d+ \(\d+%\)/);
     expect(text.stdout).toMatch(/\n    cli +\d+ of \d+ \(\d+%\)/);
     expect(text.stdout).toMatch(/\n    double-send +\d+ of \d+/);
-    expect(text.stdout).toContain("missed: request-wrong-id@");
+    expect(text.stdout).toMatch(/\n    wrong-id +\d+ of \d+ \(100%\)/);
     expect(text.stdout).toContain("0 lies changed nothing");
     expect(text.stdout).toContain("It does not prove a subject is correct.");
   });
