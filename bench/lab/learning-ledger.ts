@@ -2,7 +2,13 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { canonicalJson, sha256Bytes, sha256Canonical } from "../../src/corpus-registry.js";
-import type { RegressionFileAttribution } from "../../src/regression.js";
+
+/** One input file of a recorded run: its path, size and digest. */
+export interface RegressionFileAttribution {
+  path: string;
+  bytes: number;
+  sha256: string;
+}
 
 export const LEARNING_PROTOCOL = "lockstep.learning-ledger.v1" as const;
 

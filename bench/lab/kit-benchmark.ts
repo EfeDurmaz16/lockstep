@@ -4,7 +4,20 @@ import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
 import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
-import { runLocalCheck, type ClaimResult } from "../../src/check.js";
+/** One line of the sampled check a pair was run through. */
+export interface ClaimResult {
+  id: string;
+  title: string;
+  ok: boolean;
+  detail: string;
+}
+
+/**
+ * The sampled check this lab ran lived in the engine before the evidence engine and went with it
+ * (PR 5). Until the lab is moved onto planCheck and runCheck, a pair's check is reported as not run:
+ * no claim rows, and never a pass.
+ */
+const CHECK_NOT_RUN: { ok: boolean; claims: ClaimResult[] } = { ok: false, claims: [] };
 import { scoreDirectory, type DxReport } from "./dx-score.js";
 import { packageRoot } from "../../src/project.js";
 
@@ -340,21 +353,13 @@ export async function runPair(repo: string, pair: BenchmarkPair): Promise<{ resu
   if (existsSync(join(vendor, "package.json"))) {
     theirs = scoreDirectory(vendor, { specPath: join(repo, "bench/lab/docs/dx-spec.md"), house: false });
   }
-  const previousToken = process.env.LOCKSTEP_TOKEN;
-  delete process.env.LOCKSTEP_TOKEN;
-  let check;
-  try {
-    check = await runLocalCheck(sliced, { limit: 12, files });
-  } finally {
-    if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-    else process.env.LOCKSTEP_TOKEN = previousToken;
-  }
+  const check = { ...CHECK_NOT_RUN };
   check.claims = check.claims.map((claim) => ({ ...claim, detail: redactSecrets(claim.detail) }));
   const note = [
     `parsed ${specOps} operations from ${spec.source.replace(repo + "/", "")}`,
     `slice ${sliced.source.operationCount} operations on ${sliced.resources.map((resource) => resource.name).join(", ")}`,
     theirs ? `vendor standard ${theirs.standard.score}` : "vendor package missing",
-    check.ok ? "check pass" : `check fail ${claimLine(check.claims)}`,
+    check.ok ? "check pass" : check.claims.length ? `check fail ${claimLine(check.claims)}` : "check not run",
   ].join("; ");
   return {
     result: {
