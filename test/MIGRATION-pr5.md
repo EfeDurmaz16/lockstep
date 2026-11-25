@@ -307,3 +307,18 @@ These tests were moved onto the engine as written and fail. Each one shows somet
 | --- | --- |
 | `test/helpers/engine-check.ts` | `engineCheck(spec, { edit, subjects, limit })`: planCheck and runCheck in process on the stand-in; `editKit` plants a defect in the kit before it is judged. The subjects run the kit's built modules (`dist/`, `bin/`), so a plant for the TypeScript SDK, the CLI or the MCP server goes there, not into `sdk.ts` |
 | `test/helpers/ts-doc-examples.ts` | the TSDoc example reader that lived in `src/docs-run.ts` |
+
+## Review-fix stage (2026-11-26)
+
+What the two adversarial reviews changed in the tests.
+
+| Test | What changed | Why |
+| --- | --- | --- |
+| `test/judge-review-fixes.test.ts` (new) | optional empty body, deepObject array spellings (query and form), an SDK that sends nothing, pool ids, the hostile scheme name run through a real `sh`, redaction of field names, the offset walk's empty page, flow expectations | one test per false red, false green or injection the reviews measured |
+| `test/engine-review-fixes.test.ts` (new, slow: built CLI, uv, go) | a TypeScript SDK that throws before sending fails the run and is NOT MEASURED by the self-test; the MCP result budget and the CLI confirmation do not read as faults; `--subject docs` runs | the same, end to end |
+| `test/selftest.test.ts` | two tests added: a subject that sends nothing gets no lie; a lie in the answer counts only when the subject received it | the kill rate did not depend on the subject |
+| `test/verdict-verdict.test.ts` | three tests added: a pair with a failing finding is failed; a subject nothing was proven for is exit 2; a missing toolchain is still a pass | PASS with 0 of 12 proven |
+| `test/corpus-check.test.ts` | the fake CLI prints `lockstep.check/v3` and refuses `--legacy`; the parse tests are for v3 | `corpus-check` spawned `check --legacy`, which exits 2 |
+| `test/flows-plan.test.ts` | a lifecycle carries no expectation | `round-trip` and `visible-in-list` were planned and never judged; cut |
+| `test/judge-blame.test.ts` | the repro curl writes the header as a quoted word followed by `"$LOCKSTEP_TOKEN"` | command injection through a scheme name |
+| `test/impact.test.ts` | the `responseProbeFor` assertion is removed with the function | dead since observe moved to `observeAgainst` |
