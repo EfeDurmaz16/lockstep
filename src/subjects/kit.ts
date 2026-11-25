@@ -19,7 +19,8 @@ import { generateKit, writeKit } from "../kit/generate.js";
 import { PROJECT_FILE, inputsOf } from "../kit/inputs.js";
 import { loadProjectFile } from "../project.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import { bindingsFor, loadSpecFor, readSurfaceManifest, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
+import { loadSpecFor, readSurfaceManifest, type SurfaceManifestV2, type SurfaceName, type SurfaceOperationV2 } from "../surface/manifest.js";
+import { kitBindings, renamedKeys } from "./bindings.js";
 import type { CallMode, OpBinding, Outcome } from "../wirekit/protocol.js";
 import { WirekitError } from "../wirekit/protocol.js";
 import type { RecordingServer } from "../wirekit/server.js";
@@ -116,7 +117,7 @@ function loadSpecOf(manifest: SurfaceManifestV2, surface: SurfaceName, kitDir: s
     ...loadSpecFor(manifest, target, kitDir),
     // The kit's own env name when the manifest has one: every surface reads it, and no option name is guessed.
     ...(credentialEnv ? { credentials: {}, env: { [credentialEnv]: token } } : { credentials: { [CREDENTIAL_OPTION[surface]]: token } }),
-    bindings: bindingsFor(manifest, target),
+    bindings: kitBindings(manifest, target, deps.contract),
   };
 }
 
@@ -190,8 +191,9 @@ interface KitFacts {
 
 function kitSubject(id: KitSubjectId, host: Host, facts: KitFacts, deps: SubjectDeps): KitSubject {
   const surface = SURFACE[id];
-  const rows = new Map<string, SurfaceOperationV2>((facts.manifest?.operations ?? []).map((row) => [row.key, row]));
-  const bindings: Record<string, OpBinding> = facts.manifest ? bindingsFor(facts.manifest, surface) : {};
+  const renamed = facts.manifest ? renamedKeys(facts.manifest, deps.contract) : new Map<string, string>();
+  const rows = new Map<string, SurfaceOperationV2>((facts.manifest?.operations ?? []).map((row) => [renamed.get(row.key) ?? row.key, row]));
+  const bindings: Record<string, OpBinding> = facts.manifest ? kitBindings(facts.manifest, surface, deps.contract) : {};
   const spec: SubjectSpec = {
     id,
     target: id,
