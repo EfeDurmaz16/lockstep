@@ -1,8 +1,8 @@
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
@@ -755,10 +755,13 @@ describe("path arguments", () => {
 });
 
 describe("single-file distribution", () => {
-  it("runs the bin alone on Node with nothing beside it", async () => {
+  it("runs the bin on Node with only the package's dist beside it", async () => {
+    // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged dist/cli.mjs
+    // (as the MCP server's bin does) instead of carrying a bundled single-file SDK.
     const lonely = mkdtempSync(join(tmpdir(), "cli-single-"));
     mkdirSync(join(lonely, "bin"));
     copyFileSync(harbor, join(lonely, "bin", "harbor.mjs"));
+    cpSync(join(dirname(dirname(harbor)), "dist"), join(lonely, "dist"), { recursive: true });
     const result = await run(join(lonely, "bin", "harbor.mjs"), ["customers", "get", "customer_1", "--json"], env);
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ id: "customer_1" });

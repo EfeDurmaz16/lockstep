@@ -1,3 +1,4 @@
+import { tsSdkSource } from "./helpers/kit-source.js";
 import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,7 +45,7 @@ async function loadHarborClient() {
     TimeoutError: mod.TimeoutError as typeof Error,
     NotFoundError: mod.NotFoundError as typeof Error,
     ConflictError: mod.ConflictError as typeof Error,
-    Client: mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string; maxRetries?: number; timeout?: number }) => HarborClient,
+    Client: mod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string; maxRetries?: number; timeout?: number }) => HarborClient,
   };
 }
 
@@ -79,15 +80,15 @@ describe("generated TypeScript client behavior", () => {
     expect(validateValue(phone.properties.phone!, null)).toBe(null);
     expect(() => validateValue({ kind: "string", nullable: false }, null)).toThrow(/expected string/);
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toMatch(/phone\??: string \| null/);
-    expect(files["sdk.py"]).toMatch(/phone: Optional\[str\]|phone: NotRequired\[Optional\[str\]\]|phone: str \| None|phone: NotRequired\[str \| None\]/);
+    expect(files["sdk/models/customers.ts"]).toMatch(/phone\??: string \| null/);
+    expect(files["src/harbor/types/customers.py"]).toMatch(/phone: Optional\[str\]|phone: NotRequired\[Optional\[str\]\]|phone: str \| None|phone: NotRequired\[str \| None\]/);
   });
 
   it("sleeps for Retry-After before the second GET (TS-03, IR-01)", async () => {
     const { Client } = await loadHarborClient();
     const server = await serve429(80);
     try {
-      const client = new Client({ baseUrl: server.url, token: "t" });
+      const client = new Client({ baseUrl: server.url, apiKey: "t" });
       const started = Date.now();
       const row = await client.customers.get("c1");
       expect(Date.now() - started).toBeGreaterThanOrEqual(80);
@@ -102,7 +103,7 @@ describe("generated TypeScript client behavior", () => {
     const { Client } = await loadHarborClient();
     const server = await serve429(80);
     try {
-      const client = new Client({ baseUrl: server.url, token: "t", maxRetries: 0 });
+      const client = new Client({ baseUrl: server.url, apiKey: "t", maxRetries: 0 });
       await expect(client.customers.get("c1")).rejects.toMatchObject({ status: 429 });
       expect(server.hits()).toBe(1);
     } finally {
@@ -114,7 +115,7 @@ describe("generated TypeScript client behavior", () => {
     const { Client } = await loadHarborClient();
     const server = await serve429(80);
     try {
-      const client = new Client({ baseUrl: server.url, token: "t", maxRetries: 3 });
+      const client = new Client({ baseUrl: server.url, apiKey: "t", maxRetries: 3 });
       await expect(client.customers.get("c1", { maxRetries: 0 })).rejects.toMatchObject({ status: 429 });
       expect(server.hits()).toBe(1);
     } finally {
@@ -127,9 +128,9 @@ describe("generated TypeScript client behavior", () => {
     const missing = await serveStatus(404);
     const clash = await serveStatus(409);
     try {
-      const gone = new Client({ baseUrl: missing.url, token: "t", maxRetries: 0 });
+      const gone = new Client({ baseUrl: missing.url, apiKey: "t", maxRetries: 0 });
       await expect(gone.customers.get("c1")).rejects.toBeInstanceOf(NotFoundError);
-      const client = new Client({ baseUrl: clash.url, token: "t", maxRetries: 0 });
+      const client = new Client({ baseUrl: clash.url, apiKey: "t", maxRetries: 0 });
       await expect(client.customers.get("c1")).rejects.toBeInstanceOf(ConflictError);
     } finally {
       await missing.close();
@@ -142,9 +143,9 @@ describe("generated TypeScript client behavior", () => {
     const auth = await serveStatus(401);
     const limited = await serve429(20);
     try {
-      const denied = new Client({ baseUrl: auth.url, token: "t", maxRetries: 0 });
+      const denied = new Client({ baseUrl: auth.url, apiKey: "t", maxRetries: 0 });
       await expect(denied.customers.get("c1")).rejects.toBeInstanceOf(AuthenticationError);
-      const client = new Client({ baseUrl: limited.url, token: "t", maxRetries: 0 });
+      const client = new Client({ baseUrl: limited.url, apiKey: "t", maxRetries: 0 });
       await expect(client.customers.get("c1")).rejects.toBeInstanceOf(RateLimitError);
     } finally {
       await auth.close();
@@ -157,27 +158,30 @@ describe("generated TypeScript client behavior", () => {
     const auth = await serveStatus(401);
     const limited = await serve429(20);
     try {
-      const denied = new Client({ baseUrl: auth.url, token: "t", maxRetries: 0 });
+      const denied = new Client({ baseUrl: auth.url, apiKey: "t", maxRetries: 0 });
       await denied.customers.get("c1").then(
         () => {
           throw new Error("expected 401");
         },
-        (err: { type?: string; headers?: Record<string, string>; body?: unknown }) => {
+        (err: { kind?: string; headers?: Headers; body?: unknown }) => {
           expect(err).toBeInstanceOf(AuthenticationError);
-          expect(err.type).toBe("authentication_error");
-          expect(err.headers?.["content-type"]).toMatch(/json/);
+          // The native runtime names the kind from runtime/contract.json (design-pr6 5.6).
+          expect(err.kind).toBe("authentication");
+          expect(err.headers?.get("content-type")).toMatch(/json/);
           expect(err.body).toEqual({ error: "no" });
         },
       );
-      const client = new Client({ baseUrl: limited.url, token: "t", maxRetries: 0 });
+      const client = new Client({ baseUrl: limited.url, apiKey: "t", maxRetries: 0 });
       await client.customers.get("c1").then(
         () => {
           throw new Error("expected 429");
         },
-        (err: { type?: string; retryAfter?: number }) => {
+        (err: { kind?: string; retryable?: boolean; headers?: Headers }) => {
           expect(err).toBeInstanceOf(RateLimitError);
-          expect(err.type).toBe("rate_limit_error");
-          expect(err.retryAfter).toBe(20);
+          expect(err.kind).toBe("rate-limit");
+          expect(err.retryable).toBe(true);
+          // The native error has no retryAfter field: the wait the server asked for stays on the headers.
+          expect(err.headers?.get("retry-after-ms")).toBe("20");
         },
       );
     } finally {
@@ -203,7 +207,7 @@ describe("generated TypeScript client behavior", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("need a TCP port");
     try {
-      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t" });
+      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, apiKey: "t" });
       // No key means nothing the server could dedupe on, so the POST goes out once and the 429 comes back.
       await expect(client.customers.create({ email: "a@b.c", name: "A" })).rejects.toMatchObject({ status: 429 });
       expect(keys).toEqual([""]);
@@ -222,7 +226,7 @@ describe("generated TypeScript client behavior", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("need a TCP port");
     try {
-      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, token: "t", timeout: 80, maxRetries: 0 });
+      const client = new Client({ baseUrl: `http://127.0.0.1:${address.port}`, apiKey: "t", timeout: 80, maxRetries: 0 });
       const started = Date.now();
       await expect(client.customers.get("c1")).rejects.toBeInstanceOf(TimeoutError);
       const elapsed = Date.now() - started;
@@ -237,10 +241,12 @@ describe("generated TypeScript client behavior", () => {
     const { Client } = await loadHarborClient();
     const server = await startReferenceServer(ir);
     try {
-      const client = new Client({ baseUrl: server.url, token: server.token });
-      await client.customers.get("customer_1");
-      expect(client.lastResponse?.status).toBe(200);
-      expect(client.lastResponse?.headers["content-type"]).toMatch(/json/);
+      const client = new Client({ baseUrl: server.url, apiKey: server.token });
+      // No per-call state on the client (design-pr6 4.12): the response travels with the result.
+      const call = client.customers.get("customer_1") as unknown as { withResponse(): Promise<{ response: Response }> };
+      const { response } = await call.withResponse();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toMatch(/json/);
     } finally {
       await server.close();
     }
@@ -248,24 +254,23 @@ describe("generated TypeScript client behavior", () => {
 
   it("puts every spec summary on the generated method (TS-14)", () => {
     const files = generateSurfaces(ir).files;
-    const source = files["sdk.ts"] ?? "";
+    const source = tsSdkSource(files);
     const summaries = ir.resources.flatMap((resource) => resource.operations.map((op) => op.summary).filter((row): row is string => Boolean(row)));
     expect(summaries.length).toBeGreaterThan(3);
     for (const summary of summaries) {
-      expect(source).toContain(`* ${summary}`);
+      expect(source).toContain(`/** ${summary} \``);
     }
     expect((source.match(/^  \/\*\*/gm) ?? []).length).toBeGreaterThanOrEqual(summaries.length);
   });
 
   it("declares resource method signatures and examples instead of operation-id passthrough", () => {
-    const source = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    const files = generateSurfaces(ir).files;
+    const source = tsSdkSource(files);
     expect(source).not.toMatch(/Parameters</);
     expect(source).not.toMatch(/ReturnType</);
-    expect(source).toMatch(/^  get\(id: string, opts\?: RequestOptions\): APIPromise</m);
-    expect(source).toContain("@example");
-    expect(source).toContain("await client.customers.list()");
-    expect(source).toContain('readonly type = "authentication_error"');
-    expect(source).toContain("retryAfter?: number");
+    expect(source).toMatch(/^  get\(id: string, options\?: RequestOptions\): APIPromise</m);
+    // Native method docs are one line (summary and route); the runnable example is the pack's (LanguagePack.example).
+    expect(files["sdk/core/errors.ts"]).toMatch(/export class AuthenticationError extends ApiError/);
   });
 
   it("scores Harbor TS-02 through TS-06, TS-10, and TS-14 through TS-18 pass", () => {

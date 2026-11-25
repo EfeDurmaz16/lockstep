@@ -185,7 +185,7 @@ describe("the validation table and the reference server", () => {
     const Client = mod[Object.keys(mod).find((key) => key.endsWith("Client") && !key.startsWith("Async")) ?? ""];
     const server = await startReferenceServer(ir);
     try {
-      const client = new Client({ baseUrl: server.url, token: server.token, validate: true });
+      const client = new Client({ baseUrl: server.url, apiKey: server.token, validate: true });
       const page = await client.products.list();
       expect(page.items[0].medias[0].service).toBe("product_media");
     } finally {
