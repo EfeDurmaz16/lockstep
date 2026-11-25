@@ -49,6 +49,40 @@ jobs:
       - run: pnpm lockstep check
       - run: pnpm lockstep demo-lies
 
+  # The runtimes' own toolchains (design-pr6 1.4): strict tsc and node --test over runtime/ts, the unasync check,
+  # ruff, pytest and pyright over runtime/python, gofmt, go vet and go test over runtime/go, then the vectors
+  # runner's tests, which generate kits and drive them through the wirekit hosts over real sockets.
+  runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.7.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: "1.24"
+          cache: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.9"
+      - run: npm install --global --ignore-scripts --no-audit --no-fund corepack@0.34.6
+      - run: corepack enable
+      - run: pnpm install
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: examples/whop
+      - run: pnpm build
+      - run: pnpm runtime:check
+        env:
+          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/runtime-venv
+          GOCACHE: ${{ runner.temp }}/gocache
+      - run: node scripts/pr6/vectors-schema.mjs --check
+      - run: pnpm exec vitest run --project runtime
+        env:
+          GOCACHE: ${{ runner.temp }}/gocache
+
   # The instrument guard (bench/core/guard.ts): a pull request may change the product or the bench
   # that measures it, not both, and every change to a measuring file is in the ledger. It binds from
   # the first PR whose base already has the bench (bench/ledger/ledger.jsonl), so PR 1 itself skips it.
