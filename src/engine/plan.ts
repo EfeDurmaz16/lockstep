@@ -110,6 +110,20 @@ function limited(cases: readonly WireCase[], limit: number | undefined): WireCas
   return cases.filter((one) => picked.has(one));
 }
 
+/**
+ * `--evolve`: the forward-compat cases (an unknown field, a new enum value, a dropped optional
+ * field, an unknown union variant, an int64 above 2^53) added to the cases of a run. They are
+ * answers only a script can give, so they exist on the stand-in alone. Only operations the run
+ * already has a case for get them (so --limit and --scenarios keep their meaning), and a case
+ * already there (a case file written with --evolve) is not added twice.
+ */
+function withEvolveCases(cases: readonly WireCase[], contract: Contract, seed: number): WireCase[] {
+  const held = new Set(cases.map((one) => one.id));
+  const operations = new Set(cases.map((one) => one.operationKey));
+  const extra = deriveCases(contract, { seed, sources: ["forward-compat"] }).cases.filter((one) => !held.has(one.id) && operations.has(one.operationKey));
+  return [...cases, ...extra];
+}
+
 export function policyOf(options: CheckOptions, baseUrl: URL, runTag: string): SafetyPolicy {
   const writes = (options.allowWrites ?? []).length > 0;
   return {
@@ -175,6 +189,9 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
       kit = { dir, source: "committed" };
     } else if (!options.gen && existsSync(join(options.cwd, SURFACE_MANIFEST_V2_FILE))) {
       kit = { dir: options.cwd, source: "committed" };
+    } else if (!options.gen && options.kitOut !== undefined && existsSync(join(at(options.kitOut), SURFACE_MANIFEST_V2_FILE))) {
+      // The project's own kit (generate.out): what the project ships is what is judged, not a fresh one.
+      kit = { dir: at(options.kitOut), source: "committed" };
     } else if (options.planOnly) {
       kit = { dir: "", source: "generated" };
       notes.push("a kit would be generated into scratch for this run (--plan generates nothing)");
@@ -258,8 +275,9 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
     cases = { ...cases, cases: kept };
   }
   cases = { ...cases, cases: limited(cases.cases, options.limit) };
+  if (options.evolve && judgedAs === "stand-in") cases = { ...cases, cases: withEvolveCases(cases.cases, contract, seed) };
 
-  const senders = subjects.some((spec) => spec.target === "control") ? subjects.length : subjects.length + 1;
+  const senders = (subjects.some((spec) => spec.target === "control") ? subjects.length : subjects.length + 1) + (options.extra?.ids.length ?? 0);
   const caseRequests = cases.cases.reduce((sum, one) => sum + one.expect.request.maxAttempts, 0);
   const graph = buildFlowGraph(contract, authoredSource);
   const where: SafetyPolicy | "stand-in" = judgedAs === "stand-in" ? "stand-in" : (policy ?? { ...READ_ONLY_POLICY, runTag: `lockstep-${runId}` });
@@ -302,5 +320,6 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
     subjectIds: kit ? kitIds : [],
     runId,
     notes,
+    ...(options.extra ? { extra: options.extra } : {}),
   };
 }

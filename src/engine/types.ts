@@ -9,7 +9,7 @@ import type { LoadOptions } from "../source/load.js";
 import type { LowerOptions } from "../graph/lower.js";
 import type { CaseFile } from "../cases/types.js";
 import type { SafetyPolicy, TargetSpec } from "../targets/types.js";
-import type { PublishedRef, SubjectId, SubjectSpec } from "../subjects/types.js";
+import type { KitSubject, PublishedRef, SubjectDeps, SubjectId, SubjectSpec } from "../subjects/types.js";
 import type { FlowPlan } from "../flows/types.js";
 import type { Finding } from "../findings/types.js";
 import type { Baseline } from "../suppress/baseline.js";
@@ -107,6 +107,8 @@ export interface CheckOptions {
   spec?: string;
   cwd: string;
   kit?: string;
+  /** Added to DESIGN 3.8: the project's generate.out. A kit there is the one judged when --kit is absent and the working directory holds none. */
+  kitOut?: string;
   gen?: boolean;
   subjects?: readonly SubjectId[];
   published?: readonly PublishedRef[];
@@ -142,6 +144,26 @@ export interface CheckOptions {
   trustSubjects?: boolean;
   /** Default "check". */
   tool?: Tool;
+  /** Added to DESIGN 3.8: codes whose tier this run changes (`--evolve=gate` makes LS-DEC-FORWARD-COMPAT fail the run). Stored in run.json, so `rejudge` reads the same rule. */
+  tiers?: Record<string, "gating" | "advisory">;
+  /** Added to DESIGN 3.8: false sends no planted fault call (`lockstep replay` sends one case and nothing else). */
+  faults?: false;
+  /** Added to DESIGN 3.8: subjects that are not kit surfaces (audit's and trust's configured clients). */
+  extra?: ExtraSubjects;
+}
+
+/**
+ * Added to DESIGN 3.8. Subjects the caller brings: the engine gives each id its own proxy session
+ * on the run's target, ledger and budget, starts them through `start`, and runs every case, flow
+ * and planted fault through them as it does for a kit surface.
+ *
+ * One that does not load is not a finding against it (the fault may be the caller's own setup):
+ * it is named in a note and is not a subject an operation must be proven on. When none of the
+ * subjects asked for loads, the run cannot judge.
+ */
+export interface ExtraSubjects {
+  ids: readonly SubjectId[];
+  start(deps: (id: SubjectId) => SubjectDeps): Promise<KitSubject[]>;
 }
 
 export interface CheckPlan {
@@ -161,6 +183,8 @@ export interface CheckPlan {
   runId?: string;
   /** Added to DESIGN 3.8. Lines for the person: scenario problems, what was left out and why. */
   notes?: string[];
+  /** Added to DESIGN 3.8. Copied from CheckOptions.extra. */
+  extra?: ExtraSubjects;
 }
 
 /** What `planCheck` returns when nothing can be judged (exit 2). */

@@ -581,6 +581,8 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   const notes: string[] = [...(plan.notes ?? [])];
   let cannotJudge: string | undefined;
   const specs: SubjectSpec[] = [];
+  /** The caller's subjects that did not load: in the manifest, not among the subjects an operation must be proven on. */
+  const unloaded = new Set<string>();
   let teardownReport: TeardownReport | undefined;
   let typecheck: NonNullable<RunManifest["checks"]>["typecheck"] = "not-applicable";
   try {
@@ -590,9 +592,10 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
     /* ---- subjects: one proxy session each, all on one target, one ledger and one budget */
     const { map: placeholder, token } = placeholdersOf(plan);
     const kitIds = (plan.subjectIds ?? []) as KitSubjectId[];
+    const extraIds = plan.extra?.ids ?? [];
     const sessions = new Map<string, ProxySession>();
     if (!cannotJudge) {
-      for (const id of [CONTROL_ID, ...kitIds]) {
+      for (const id of [CONTROL_ID, ...kitIds, ...extraIds]) {
         const session = await startProxy({ target, contract, subject: id, ...(live ? { policy: live.policy } : {}), ledger, budget, runtime, placeholder });
         sessions.set(id, session);
         closers.unshift(() => session.close());
@@ -602,7 +605,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
     const goCacheDir = join(runtime.workspace.root, "go-hosts");
     const depsOf = (id: string) => {
       // --trust-subjects hands the real credential to kit subjects only, for schemes a placeholder cannot serve (signing).
-      const trusted = options.trustSubjects === true && id !== CONTROL_ID && live !== undefined && live.credentials.length > 0;
+      const trusted = options.trustSubjects === true && (kitIds as readonly string[]).includes(id) && live !== undefined && live.credentials.length > 0;
       const credential = trusted ? runtime.creds.authorize(live.credentials[0]!.env, live.baseUrl, "raw") : token;
       return { contract, session: sessions.get(id)!, runtime, scratch, goCacheDir, ...(credential !== undefined ? { credential } : {}) };
     };
@@ -637,6 +640,23 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
       }
       if (fixed.length > 0) writer.row({ kind: "static", findings: fixed });
       if (kits.length > 0 && kits.every((subject) => subject.loadFailure() !== undefined) && fixed.length === 0) cannotJudge = "no subject could be loaded";
+
+      /* ---- the caller's own subjects: one that does not load is named, never a finding against it */
+      if (plan.extra && extraIds.length > 0) {
+        const extras = await plan.extra.start(depsOf);
+        const failed: string[] = [];
+        for (const subject of extras) {
+          closers.unshift(() => subject.close());
+          specs.push(subject.spec);
+          const failure = subject.loadFailure();
+          if (failure) {
+            unloaded.add(subject.spec.id);
+            failed.push(`${subject.spec.id}: ${clip(failure.detail.split("\n")[0] ?? "", 200)}`);
+            notes.push(`${subject.spec.id} did not run: ${clip(failure.detail, 400)}`);
+          } else senders.push({ subject, spec: subject.spec, session: sessions.get(subject.spec.id)! });
+        }
+        if (senders.length === 0 && failed.length > 0 && !cannotJudge) cannotJudge = `no configured client could be loaded (${failed.join("; ")})`;
+      }
     } else {
       specs.push(plannedControlSpec(runtime.version));
     }
@@ -653,11 +673,12 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
         cannotJudge = `the target answered every request with 401 or 403: the credential is missing or wrong`;
       } else {
         /* ---- then the subjects: hosts side by side, the subjects of one host one after the other */
-        const faults = scriptedFaults && !options.scenarios ? faultOperations(contract) : [];
+        const faults = scriptedFaults && !options.scenarios && options.faults !== false ? faultOperations(contract) : [];
         interface Work { sender: Sender; cases: readonly WireCase[]; flows: readonly Flow[]; faults: boolean }
         const lanes = new Map<string, Work[]>();
         for (const sender of senders) {
-          const host = hostOf(sender.spec.id as KitSubjectId);
+          // A kit surface shares its host process with the surfaces of the same language; a caller's subject has its own.
+          const host = extraIds.includes(sender.spec.id) ? `extra:${sender.spec.id}` : hostOf(sender.spec.id as KitSubjectId);
           lanes.set(host, [...(lanes.get(host) ?? []), { sender, cases: plan.cases.cases, flows: plan.flows.flows, faults: true }]);
         }
         const cli = senders.find((sender) => sender.spec.id === "cli");
@@ -721,10 +742,12 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   }
 
   /* ---- the manifest, then the verdict from what was written */
-  const counted = plan.kit && (plan.subjectIds ?? []).length > 0 ? specs.filter((spec) => spec.target !== "control").map((spec) => spec.id) : specs.map((spec) => spec.id);
+  const others = specs.filter((spec) => spec.target !== "control" && !unloaded.has(spec.id)).map((spec) => spec.id);
+  const counted = others.length > 0 ? others : specs.filter((spec) => spec.target === "control").map((spec) => spec.id);
   const facts: JudgeFacts = {
     tool, subjects: specs, counted, target: judgedAs, unplanned: plan.flows.unplanned,
     today: startedAt.slice(0, 10), baseline, valuesKept,
+    ...(options.tiers ? { tiers: options.tiers } : {}),
     ...(cannotJudge !== undefined ? { cannotJudge } : {}),
   };
   let host: string | undefined;
