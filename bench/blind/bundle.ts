@@ -207,7 +207,15 @@ export async function buildBundles(options: BuildOptions): Promise<{ bundles: Bl
       continue;
     }
     const scratch = join(options.outDir, ".scratch", row.replace("/", "-"));
-    const [mine, theirs] = await Promise.all([material.collect(options.subject, options.env, join(scratch, "s")), material.collect(options.exemplar, options.env, join(scratch, "e"))]);
+    // A side whose material cannot be read (a server that does not start, a missing entry) makes the
+    // row a skip with the reason, not a crash of the whole build and not a half bundle.
+    const sides = await Promise.allSettled([material.collect(options.subject, options.env, join(scratch, "s")), material.collect(options.exemplar, options.env, join(scratch, "e"))]);
+    const failed = sides.flatMap((side, index) => (side.status === "rejected" ? [`${index === 0 ? "the Lockstep side" : "the exemplar side"}: ${String(side.reason instanceof Error ? side.reason.message : side.reason).split("\n")[0]!.slice(0, 240)}`] : []));
+    if (failed.length) {
+      skipped.push({ row, why: `the material could not be collected (${failed.join("; ")})` });
+      continue;
+    }
+    const [mine, theirs] = sides.map((side) => (side as PromiseFulfilledResult<Material>).value) as [Material, Material];
     const id = `${row.replace("/", "-").toLowerCase()}-${createHash("sha256").update(`${row}\0${key.builtAt}\0${Math.random()}`).digest("hex").slice(0, 8)}`;
     const dir = join("bundles", id);
     const abs = join(options.outDir, dir);

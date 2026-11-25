@@ -4,7 +4,7 @@ import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import {
   IDEMPOTENCY_HEADER,
   operationForRef,
@@ -338,7 +338,17 @@ function encodeRequestBody(body: unknown, bodyEncoding?: string): string | FormD
   return JSON.stringify(body);
 }
 
+/** The scheme a kit sends when its spec declares none (design-pr3 decision 3): the credential as a bearer, when it is set. */
+const FALLBACK_BEARER: AuthScheme = { kind: "bearer", in: "header", name: "Authorization", scheme: "bearer" };
+
+function declaresScheme(api: ApiIR): boolean {
+  return Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind !== "none") || (api.authScheme?.kind ?? api.auth) !== "none";
+}
+
 function authSchemesForOperation(api: ApiIR, op: Operation): Array<{ name?: string; scheme: AuthScheme }> {
+  // Every generated surface of a spec with no scheme sends a configured credential as a bearer
+  // (src/legacy-emit/adapter.ts adapterAuthView), so the HTTP baseline does too.
+  if (!declaresScheme(api)) return [{ scheme: FALLBACK_BEARER }];
   const requirements = op.authRequirements ?? api.authRequirements;
   if (requirements !== undefined) {
     // The generated SDK authenticates an optional-auth operation when a credential is
@@ -571,10 +581,10 @@ let lastTranspiled: { path: string; source: string; js: string } | undefined;
 
 function transpiledSdk(sdkPath: string, source: string): string {
   if (lastTranspiled?.path === sdkPath && lastTranspiled.source === source) return lastTranspiled.js;
-  const js = ts.transpileModule(source, {
+  const js = typescript().transpileModule(source, {
     compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
+      module: typescript().ModuleKind.ESNext,
+      target: typescript().ScriptTarget.ES2022,
     },
     fileName: sdkPath,
   }).outputText;
@@ -582,24 +592,41 @@ function transpiledSdk(sdkPath: string, source: string): string {
   return js;
 }
 
-function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
-  if (!sdkPath.endsWith(".ts")) return { path: sdkPath, cleanup: () => {} };
-  const source = ts.sys.readFile(sdkPath);
+/**
+ * The last TypeScript SDK imported, by path and source text. A module cannot be unloaded, so importing a fresh
+ * copy for every scenario and every swept operation kept every copy: on Stripe that was about 600 copies of a
+ * 4 MB module, 750 MB by the end of a check. An SDK already compiled to JavaScript was always one module per
+ * path (Node caches the import), so one module per unchanged source is what a published client already got.
+ * A changed source is imported again.
+ */
+let lastLoaded: { path: string; source: string; module: Promise<Record<string, unknown>> } | undefined;
+
+/** How many SDK modules runTs has imported from TypeScript source. Tests read it; nothing else does. */
+export let sdkModuleLoads = 0;
+
+function sdkModule(sdkPath: string): Promise<Record<string, unknown>> {
+  if (!sdkPath.endsWith(".ts")) return import(pathToFileURL(sdkPath).href) as Promise<Record<string, unknown>>;
+  const source = typescript().sys.readFile(sdkPath);
   if (!source) throw new Error(`cannot read ${sdkPath}`);
+  if (lastLoaded?.path === sdkPath && lastLoaded.source === source) return lastLoaded.module;
   const js = transpiledSdk(sdkPath, source);
   const out = join(dirname(sdkPath), `.lockstep-sdk-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.mjs`);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, js);
-  return {
-    path: out,
-    cleanup: () => {
-      try {
-        unlinkSync(out);
-      } catch {
-        /* already gone */
-      }
-    },
-  };
+  sdkModuleLoads += 1;
+  const module = (import(pathToFileURL(out).href) as Promise<Record<string, unknown>>).finally(() => {
+    try {
+      unlinkSync(out);
+    } catch {
+      /* already gone */
+    }
+  });
+  lastLoaded = { path: sdkPath, source, module };
+  // A module that failed to load is not kept: the next call reads the file and tries again.
+  module.catch(() => {
+    if (lastLoaded?.module === module) lastLoaded = undefined;
+  });
+  return module;
 }
 
 function plannedRequest(api: ApiIR, step: Step, options: RunOptions): RequestTrace {
@@ -720,13 +747,7 @@ export async function runTs(
   baseUrlOrOptions: string | RunOptions,
 ): Promise<Observation[]> {
   const options = asRunOptions(baseUrlOrOptions);
-  const loadable = loadableSdk(sdkPath);
-  let mod: Record<string, unknown>;
-  try {
-    mod = await import(pathToFileURL(loadable.path).href) as Record<string, unknown>;
-  } finally {
-    loadable.cleanup();
-  }
+  const mod = await sdkModule(sdkPath);
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   const client = new Client({ baseUrl: options.baseUrl, token: options.token, auth: namedAuthConfig(api, options), headers: options.headers });
   const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;

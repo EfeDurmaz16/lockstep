@@ -1422,6 +1422,95 @@ Two readers name packages today: src/org/packages.ts (manifestsIn, used by `lock
 
 Rule: packages.ts is the reader. New manifest rules go there only. routes/extract.ts packageIdentity is deleted with fleet (PR 10), or delegates to manifestsIn over a localRepoView before then; it gets no new rule of its own.
 
+## The exemplar control proves the instrument, not an A (2026-11-23)
+
+Founder decision, final. The bench rubric asks more than the best public SDKs deliver. Measured at
+main 8759f219: none of the eight exemplar runs scores A (openai-node 66.7 percent on the TypeScript
+SDK rubric is the best; sentry-mcp 31.3 the lowest). The rubric stays that strict. A is still at
+least 85 percent of the applicable rows and 9 of 10 buyer-first rows, and `bench/data/policy.json`
+is unchanged.
+
+What changes is the gold-exemplar control. It used to require every exemplar to score A, which the
+rubric makes impossible. It now proves that the instrument reads a real SDK correctly. The control
+passes for an exemplar when both hold:
+
+1. Every row below pass (fail, partial or unknown) has a current written ruling. None without a
+   ruling, none stale (the ruling was written against another note), none open.
+2. Rows ruled `instrument-gap` (bench could not read that SDK on that row) are at most 10 percent of
+   that exemplar's applicable rows. The ceiling is the constant `INSTRUMENT_GAP_CEILING` in
+   `bench/calibrate/control.ts`.
+
+`bench exemplars` exits 0 only when every exemplar passes. An exemplar that cannot be loaded fails.
+
+The exemplar's score is kept and shown as a reference line next to Lockstep's grade for the same
+area: "best public SDK scores X on this rubric". `bench exemplars --write` stores it in
+`bench/data/exemplars/reference.json`; `bench grade`, the run JSON and the ledger run entry carry it.
+
+Rejected: lowering the A bar to what exemplars reach. The bar is what a buyer needs, not what exists.
+Rejected: dropping the control. Without it nothing shows that a failed row is the SDK's fault and
+not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
+when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
+breaks the rule, the row stays failed and the ruling names the file and line.
+
+## `inspect --json` leaves the graph's size to `inspect --graph` (2026-11-25)
+
+Founder rule: no command is slower than it was before campaign 2 (`fa44b9b`) on any spec, in wall time or in
+CPU time. `inspect --json` was, on the three largest smoke specs (PagerDuty 1.35 times the wall time and 1.65
+times the CPU time), and a third of that was one number: `model.graphBytes`, the size `graph.ndjson` would
+have. Counting it means packing every record of the graph the way the file writes it, which on PagerDuty took
+longer than reading the spec. Nothing but the size gate reads the number.
+
+So the model block of `inspect --json` no longer has `graphBytes`. It keeps the digest, which hashes every
+node once and packs nothing. `inspect --graph` prints the model block alone with `graphBytes`, as the design
+said it would (design-pr3 3.15, G2.2), and the flag check now accepts it; before, the command read `--graph`
+but the check in front of it refused the flag, so no run reached it. The size gate is measured where it was:
+`test/graph-corpus.test.ts` counts the bytes the writer writes for every corpus spec, and a bench row that
+wants the number runs `inspect <spec> --graph` and reads `graphBytes`. No bench file read it from
+`inspect --json`, so no stick file changes with this.
+
+The same rule moved four other costs out of `inspect --json`, none of which changes a byte it prints: the
+legacy view is no longer built to print nine counts (`legacySummary` reads them from the graph); JSON text is
+parsed once, not once to name its format and once to load it; a JSON document that names no other file is no
+longer copied whole by the bundler; and a command that reads a spec no longer loads the generation inputs, the
+MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
+`test/startup-imports.test.ts`).
+
+`generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
+this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
+typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
+its line prints where it always did. On petstore that is 0.76 times main's wall time (95% 0.74 to 0.78, nine
+paired rounds, run the way bench perf runs them). It is not free:
+the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
+with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
+hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
+
+What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
+`--graph`, or the writer's packing is made cheap enough to print the size by default again.
+
+## A kit of a spec with no scheme sends the credential when set and still says it declares none (2026-11-25)
+
+Decision 3 of the 2026-11-22 entry said a client sends `Authorization: Bearer` only when the credential is set,
+when the spec declares no scheme. Until now only the MCP server did. The TypeScript, Python and Go SDKs, the CLI
+and the HTTP baseline of `check` sent nothing, so `credential.env` read `(none)` on those surfaces. They now send
+`<PREFIX>_API_KEY` (or `api.tokenEnv`) as a bearer, or in the `auth.fallback` header, when it is set, and call
+without it when it is not. `auth.fallback: none` still turns all of it off. The CLI's command table now records
+`auth: bearer` for such a kit, where it recorded `none`.
+
+What did not change is what the docs say about the API. Since 2026-08-24 a kit of a spec with no scheme has said
+"This API does not declare authentication", and the first version of the fix dropped that line and printed an
+Authentication section that read as if a key were required. README, AGENTS.md and MAINTAINING.md keep the line,
+and README and AGENTS.md add one sentence naming the optional credential and saying it is sent only when set.
+The docs tell this case apart from a declared scheme by the view's one scheme being the fallback (`$default`,
+which an OpenAPI component name cannot spell). Kits of specs that declare a scheme do not change.
+
+Kit bytes of no-scheme specs change, so `test/fixtures/quality/golden.json` is re-captured: four of the seven
+tracked kits (customer, jikan, widget, kit-cold) change in their SDKs, CLI and docs, with identity, operation IDs
+and surface check IDs unchanged.
+
+What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
+header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
+credential becomes opt in.
+
 ## ajv is the one JSON Schema validator, imported by one file (2026-11-25)
 
 The check engine judges a request and a response by compiling the raw schema node of the spec, never the lowered shape, so a misread in the model cannot hide on both sides (design-pr5 decision 2). That needs a JSON Schema validator. Writing one is a second product; `ajv` is the accepted dependency (founder default for campaign 2), pinned to the exact version 8.20.0 with no caret.

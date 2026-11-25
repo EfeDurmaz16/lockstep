@@ -13,7 +13,7 @@ import { indexGraph } from "../src/graph/index.js";
 import { toLegacyIr } from "../src/graph/legacy.js";
 import { lowerApi } from "../src/graph/lower.js";
 import { KEYWORD_NOT_CONSUMED } from "../src/graph/schema.js";
-import { graphLines, readGraph } from "../src/graph/serialize.js";
+import { graphLines, measureGraph, readGraph } from "../src/graph/serialize.js";
 import type { ApiGraph, OperationNode } from "../src/graph/types.js";
 import type { OperationKey } from "../src/match/key.js";
 import { loadApi } from "../src/source/load.js";
@@ -111,7 +111,9 @@ describe.runIf(SPECS.length > 0)("graph on the corpus specs", () => {
       const graphMs = performance.now() - start;
       const rssGraph = process.memoryUsage().rss;
       expect(index.graph).toBe(graph);
-      const model = inspectModel(graph);
+      // With the size (what `inspect --graph` prints): the size gate reads graphBytes against inputBytes.
+      const measured = measureGraph(graph);
+      const model = inspectModel(graph, measured);
       start = performance.now();
       // The view the product builds: with the document, so the loss pass runs.
       const legacy = toLegacyIr(graph, { doc });
@@ -132,7 +134,7 @@ describe.runIf(SPECS.length > 0)("graph on the corpus specs", () => {
         keywordNotConsumedAt: notConsumed.slice(0, 40).map((row) => row.pointer),
         ms: { load: Math.round(loadMs), lowerAndIndex: Math.round(graphMs), legacyResolved: Math.round(legacyMs) },
         rssMb: { start: mb(rssStart), loaded: mb(rssLoaded), graph: mb(rssGraph), legacy: mb(rssLegacy) },
-        bytes: { input: model.inputBytes, graph: model.graphBytes, ratio: Math.round((model.graphBytes / model.inputBytes) * 100) / 100 },
+        bytes: { input: model.inputBytes, graph: measured.bytes, ratio: Math.round((measured.bytes / model.inputBytes) * 100) / 100 },
         pagination: paginationKinds(graph),
         hints: hintNumbers(graph),
         hintDisagreements: hintDisagreements(graph, unhinted),

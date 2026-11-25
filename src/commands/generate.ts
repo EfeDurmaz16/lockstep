@@ -1,6 +1,7 @@
 import { fidelityLines } from "../fidelity.js";
 import { graphOfView } from "../graph/legacy.js";
-import { reportGoGate } from "../go/gate.js";
+import { join } from "node:path";
+import { beginGoGate, reportGoGateResult } from "../go/gate.js";
 import { ledgerCounts } from "../client/ledger.js";
 import { generateKit, StrictError, writeKit } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
@@ -17,9 +18,12 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const out = generateOutOf(argv, projectOf(argv));
   // The compile and Go gates run after generation returned: the spec view and the kit are garbage by then, and
   // the in-process strict typecheck (which collects first) reuses their heap instead of growing past it.
+  // The Go gate is begun first and read last: the Go toolchain runs in its own processes while this one
+  // typechecks, and its line prints where it always did. A large module is not begun early (beginGoGate).
+  const goGate = argv.includes("--skip-go-gate") ? undefined : beginGoGate(join(out, "go"));
   reportKitCompile(out);
   warnIfStub(argv);
-  if (!argv.includes("--skip-go-gate")) reportGoGate(out);
+  if (goGate) reportGoGateResult(await goGate.finish());
 }
 
 /** Generate and write the kit, print what generation reports, and return false when --strict refused it. */

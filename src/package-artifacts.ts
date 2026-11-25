@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import ts from "typescript";
+import { collectGrowth } from "./memory.js";
+import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
 import type { KitIdentity } from "./client/model.js";
@@ -96,20 +97,24 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   const emitted: Record<string, string> = {};
   for (const [name, source] of virtual) {
     const fileName = `${name}.mts`;
-    emitted[`dist/${name}.mjs`] = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.NodeNext, target: ts.ScriptTarget.ES2022 },
+    // Each pass parses the whole source again and leaves the tree behind (src/memory.ts).
+    collectGrowth();
+    emitted[`dist/${name}.mjs`] = typescript().transpileModule(source, {
+      compilerOptions: { module: typescript().ModuleKind.NodeNext, target: typescript().ScriptTarget.ES2022 },
       fileName,
       reportDiagnostics: false,
     }).outputText;
-    emitted[`dist/${name}.d.mts`] = ts.transpileDeclaration(source, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    collectGrowth();
+    emitted[`dist/${name}.d.mts`] = typescript().transpileDeclaration(source, {
+      compilerOptions: { target: typescript().ScriptTarget.ES2022 },
       fileName,
       reportDiagnostics: false,
     }).outputText;
   }
 
-  emitted["dist/sdk.cjs"] = ts.transpileModule(sources.sdkTs, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  collectGrowth();
+  emitted["dist/sdk.cjs"] = typescript().transpileModule(sources.sdkTs, {
+    compilerOptions: { module: typescript().ModuleKind.CommonJS, target: typescript().ScriptTarget.ES2022 },
     fileName: "sdk.cts",
     reportDiagnostics: false,
   }).outputText;
@@ -186,7 +191,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     devDependencies: {
       "@types/node": "24.13.3",
       pyright: "1.1.411",
-      typescript: ts.version,
+      typescript: typescript().version,
     },
     sideEffects: false,
     // The module-tree subpaths are ESM only. A CJS caller loads them through

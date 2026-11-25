@@ -83,7 +83,7 @@ export const d1 = defineCriterion({
 const TOPICS: Array<[string, RegExp]> = [
   ["install with go get", /go get /],
   ["Go version requirement", /\bGo 1\.\d+|\bgo 1\.\d+|requires? Go|Go version/i],
-  ["request fields, optional and null", /\bnull\b|Nullable|optional field|omitted/i],
+  ["request fields, optional and null", /\bnull\b|Nullable|optional (field|param)|omitted|unset field|zero[- ]value/i],
   ["responses", /respons/i],
   ["errors with errors.As", /errors\.As/],
   ["retries", /retr(y|ies)/i],
@@ -92,7 +92,7 @@ const TOPICS: Array<[string, RegExp]> = [
   ["file uploads", /upload|multipart|io\.Reader/i],
   ["raw response", /raw response|WithResponseInto|\*http\.Response/i],
   ["undocumented requests", /undocumented|custom request|\.Do\(ctx/i],
-  ["middleware", /middleware|RoundTripper|WithHTTPClient|transport/i],
+  ["middleware", /middleware|RoundTripper|http\.?client|transport/i],
   ["versioning policy", /semantic version|semver|versioning policy|breaking change/i],
 ];
 
@@ -194,10 +194,14 @@ async function buildQuickstart(ctx: RunContext, mod: GoModule & { module: string
   return { source: program(), snippet: true, assumed, error: "the snippet did not settle into a program in 8 rounds" };
 }
 
+// v3: two README topics are matched in the words other SDKs use for them. Request fields: "optional
+// parameters", "unset fields", "zero-value" (go-github README: "pointer values ... distinguishing between
+// unset fields and those set to a zero-value"). Middleware: any way to hand the SDK an HTTP client
+// (stripe-go README: stripe.NewBackends(httpClient)); v2 knew only the option name WithHTTPClient.
 export const d2 = defineCriterion({
   id: "go-sdk/D2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: true,

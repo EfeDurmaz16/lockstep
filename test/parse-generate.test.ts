@@ -505,15 +505,26 @@ paths:
     expect(py).not.toContain("if self.token:");
   });
 
-  it("omits token instructions from a generated kit with no authentication", () => {
+  it("says a kit with no declared authentication declares none and names its one optional credential", () => {
     const text = readFileSync(resolve("test/fixtures/grain-commerce.openapi.json"), "utf8");
     const files = generateSurfaces(parseOpenApi("grain", text), { specText: text }).files;
-    expect(files["README.md"]).toContain("does not declare authentication");
-    expect(files["README.md"]).not.toContain("LOCKSTEP_TOKEN");
-    expect(files["AGENTS.md"]).not.toContain("LOCKSTEP_TOKEN");
+    const readme = files["README.md"] ?? "";
+    const agents = files["AGENTS.md"] ?? "";
+    // The spec declares no scheme, so the docs say so (2026-08-24) and do not present a key as required.
+    expect(readme).toContain("This API does not declare authentication.");
+    expect(readme).not.toContain("## Authentication");
+    expect(agents).toContain("This API does not declare authentication.");
+    expect(files["MAINTAINING.md"]).toContain("This API does not declare authentication.");
+    // Decision 3 (2026-11-22): every surface sends the one credential as a bearer only when it is set,
+    // so the docs name that credential as optional.
+    expect(readme).toContain("`GRAIN_GENERATED_SEED_API_KEY`");
+    expect(readme).toContain("only when it is set");
+    expect(agents).toContain("`GRAIN_GENERATED_SEED_API_KEY`");
+    expect(readme).not.toContain("LOCKSTEP_TOKEN");
+    expect(agents).not.toContain("LOCKSTEP_TOKEN");
     expect(files["lockstep.yaml"]).not.toContain("tokenEnv:");
     expect(files["cli.ts"]).not.toContain("LOCKSTEP_");
-    expect(readCliSpec(files["cli.ts"] ?? "")?.auth).toBe("none");
+    expect(readCliSpec(files["cli.ts"] ?? "")?.auth).toBe("bearer");
   });
 
   it("falls back to a dictionary for unresolved Python type names", () => {

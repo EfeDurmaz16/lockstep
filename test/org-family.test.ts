@@ -1,7 +1,7 @@
 // Which surfaces are siblings (design-pr2.md 5.6): the stem of a repository name, merges by spec hash or URL, a lone
 // stem folded into the main family, and specs attached to the family of their repository.
 import { describe, expect, it } from "vitest";
-import { familyStem, groupFamilies, orgTokensOf } from "../src/org/family.js";
+import { familyStem, groupFamilies, languageLibraryName, orgTokensOf } from "../src/org/family.js";
 import type { SpecRef } from "../src/org/types.js";
 import { manifest, SHA, surface } from "./fixtures/org/facts/inventory.js";
 
@@ -16,6 +16,12 @@ describe("org families", () => {
     const tokens = orgTokensOf(["getbrevo"], ["brevo"]);
     expect(tokens).toContain("brevo");
     expect(familyStem("brevo-python", undefined, tokens)).toBe("");
+    // DataDog/datadogpy (hand check, 2026-11-25): the company's name and a language word with no separator.
+    expect(familyStem("datadogpy", undefined, orgTokensOf(["DataDog"]))).toBe("");
+    expect(languageLibraryName("datadogpy", orgTokensOf(["DataDog"]))).toBe("named");
+    // A short login is never split off an ordinary word, and a rest that is not a language stays one word.
+    expect(languageLibraryName("ably-gopy", orgTokensOf(["ably"]))).toBeUndefined();
+    expect(familyStem("datadogtrace", undefined, orgTokensOf(["DataDog"]))).toBe("datadogtrace");
     expect(familyStem("jotform-api-nodejs", undefined, orgTokensOf(["jotform"]))).toBe("");
     expect(familyStem("docusign-esign-python-client", undefined, orgTokensOf(["docusign"]))).toBe("esign");
   });

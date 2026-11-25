@@ -131,11 +131,13 @@ export async function dispatch(argv: readonly string[], options: { runtime?: Run
   }
   if (entry && Array.isArray(entry.flags)) rejectFlagsOutside(command, args, entry.flags);
   else rejectUnknownFlags(command, args);
-  const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs, runSpec } = await import("./shared.js");
+  // spec-load.ts, not shared.ts: shared.ts also holds what generation needs, and most commands generate nothing.
+  const { fetchRemoteDocsFor, looksLikeSpec, prefetchSpecs } = await import("./spec-load.js");
   await prefetchSpecs(command, args);
   if (args.includes("--fetch-refs")) await fetchRemoteDocsFor(args);
   if (entry) return exitOf(await (await entry.load()).run(context(command, args, await runtimeFor(options))));
   if (looksLikeSpec(command)) {
+    const { runSpec } = await import("./shared.js");
     await runSpec(command);
     return exitOf(undefined);
   }

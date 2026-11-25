@@ -1,18 +1,23 @@
-import { formatInspect } from "../adapter.js";
+import { legacySummary } from "../graph/legacy.js";
 import { graphDigest } from "../graph/hash.js";
-import { graphOfView } from "../graph/legacy.js";
-import { graphLines } from "../graph/serialize.js";
+import type { Digest } from "../source/document.js";
 import { GRAPH_FORMAT, type ApiGraph } from "../graph/types.js";
 import type { CommandContext } from "./registry.js";
-import { loadProjectApi, warnIfStub } from "./shared.js";
+import { loadProjectApi, loadProjectGraph, warnIfStub } from "./spec-load.js";
 
-/** The `model` block of `inspect --json` (design-pr3 3.15): what the graph holds and what it costs. The bench reads the size gate here. */
+/**
+ * The `model` block of `inspect --json` (design-pr3 3.15): what the graph holds. `inspect --graph` prints the
+ * block alone and adds what the graph costs to write, `graphBytes`; the size gate reads it there.
+ */
 export interface InspectModel {
   readonly format: typeof GRAPH_FORMAT;
   readonly digest: string;
   readonly inputBytes: number;
-  /** Bytes of graph.ndjson for this graph, counted line by line; the file is not written. */
-  readonly graphBytes: number;
+  /**
+   * Bytes of graph.ndjson for this graph, counted line by line; the file is not written. Only when asked for
+   * (`--graph`): the count takes packing every record, which on a large spec cost more than reading the spec.
+   */
+  readonly graphBytes?: number;
   readonly types: number;
   readonly operations: number;
   readonly declaredOperations: number;
@@ -38,17 +43,22 @@ export const INSPECT_LIST_SOURCES = {
   "model.diagnostics": "the graph's own lowering rows by severity, as graph.ndjson holds them",
 } as const;
 
-export function inspectModel(graph: ApiGraph): InspectModel {
-  let graphBytes = 0;
-  for (const line of graphLines(graph)) graphBytes += Buffer.byteLength(line) + 1;
+/**
+ * `measured` is measureGraph(graph) when the caller wants the size: that one pass packs every record and hashes
+ * every node, so the digest is read from it. Without it the digest alone is computed (every node hashed once,
+ * no record packed) and the block has no graphBytes.
+ */
+export function inspectModel(graph: ApiGraph, measured?: { readonly digest: Digest; readonly bytes: number }): InspectModel {
+  const digest = measured?.digest ?? graphDigest(graph);
+  const graphBytes = measured?.bytes;
   const diagnostics = { operation: 0, degraded: 0, info: 0 };
   for (const row of graph.diagnostics) diagnostics[row.severity] += 1;
   const operations = [...graph.operations.values()];
   return {
     format: GRAPH_FORMAT,
-    digest: graphDigest(graph),
+    digest,
     inputBytes: graph.source.inputBytes,
-    graphBytes,
+    ...(graphBytes !== undefined ? { graphBytes } : {}),
     types: graph.types.size,
     operations: graph.operations.size,
     declaredOperations: graph.source.declaredOperations,
@@ -61,35 +71,40 @@ export function inspectModel(graph: ApiGraph): InspectModel {
 }
 
 export async function run({ argv }: CommandContext): Promise<void> {
-  // The spec is read once: the legacy view prints the text, and the graph it holds is the model block. inspect
-  // counts and lists, which read the same in both views (byte for byte on every fixture, example and smoke
-  // spec), so it takes the by-reference view and builds no copy of a component per use.
-  const api = loadProjectApi(argv, { mode: "by-reference" });
-  const graph = (): ApiGraph => graphOfView(api);
-  // Hidden: the model block alone (design-pr3 G2.2).
+  // Hidden: the model block alone, with the size of the graph file (design-pr3 G2.2).
   if (argv.includes("--graph")) {
-    process.stdout.write(`${JSON.stringify(inspectModel(graph()), null, 2)}\n`);
+    // Loaded here: only the size needs the graph file's writer.
+    const { measureGraph } = await import("../graph/serialize.js");
+    const { graph } = loadProjectGraph(argv);
+    process.stdout.write(`${JSON.stringify(inspectModel(graph, measureGraph(graph)), null, 2)}\n`);
     warnIfStub(argv);
     return;
   }
   if (argv.includes("--json")) {
-    const model = inspectModel(graph());
+    // The JSON counts and lists; it prints no operation and no schema. So it reads the graph and asks the
+    // legacy view's summary, which builds none of the view's operations, parameters or schema nodes.
+    const { graph, doc } = loadProjectGraph(argv);
+    const view = legacySummary(graph, doc ? { doc } : {});
     const summary = {
-      name: api.name,
-      version: api.version,
-      baseUrl: api.baseUrl,
-      auth: api.auth,
-      operations: api.source.operationCount,
-      resources: api.resources.length,
-      schemas: Object.keys(api.schemas).length,
-      omitted: api.omitted ?? [],
-      degraded: api.degraded ?? [],
+      name: view.name,
+      version: view.version,
+      baseUrl: view.baseUrl,
+      auth: view.auth,
+      operations: view.operations,
+      resources: view.resources,
+      schemas: view.schemas,
+      omitted: view.omitted,
+      degraded: view.degraded,
       sources: INSPECT_LIST_SOURCES,
-      model,
+      model: inspectModel(graph),
     };
     process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
   } else {
-    process.stdout.write(formatInspect(api));
+    // The table prints every operation, which reads the same in both views (byte for byte on every fixture,
+    // example and smoke spec), so it takes the by-reference view and builds no copy of a component per use.
+    // The formatter is loaded here: it brings the name solver, which the JSON never asks.
+    const { formatInspect } = await import("../adapter.js");
+    process.stdout.write(formatInspect(loadProjectApi(argv, { mode: "by-reference" })));
   }
   warnIfStub(argv);
 }

@@ -1,6 +1,6 @@
 {
   "schema": "bench.roles/v1",
-  "note": "stripe-node 23.1.0: Stripe API operations in Stripe's own shapes (the same roles as stripe-go). Request bodies are form-encoded on the wire.",
+  "note": "stripe-node 23.1.0: Stripe API operations in Stripe's own shapes (the same roles as stripe-go). Request bodies are form-encoded on the wire. upload, binary and decimal are the operations the byte and precision rows need (ts-sdk/S3, S4, T5): the one multipart upload, the one binary download and a get with a decimal field of the pinned spec.",
   "roles": {
     "list": {
       "opKey": "GET /v1/customers",
@@ -162,6 +162,121 @@
       "match": {
         "method": "DELETE",
         "pathPattern": "^/v1/customers/[^/]+$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "upload": {
+      "opKey": "POST /v1/files",
+      "args": {
+        "body": {
+          "file": "$file",
+          "purpose": "dispute_evidence"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "file_1Mr4LDLkdIwHu7ixFCz0dZiH",
+            "object": "file",
+            "created": 1680116847,
+            "expires_at": null,
+            "filename": "bench.bin",
+            "links": {
+              "object": "list",
+              "data": [],
+              "has_more": false,
+              "url": "/v1/file_links?file=file_1Mr4LDLkdIwHu7ixFCz0dZiH"
+            },
+            "purpose": "dispute_evidence",
+            "size": 12,
+            "title": null,
+            "type": null,
+            "url": null
+          }
+        }
+      },
+      "match": {
+        "method": "POST",
+        "pathPattern": "^/v1/files$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "binary": {
+      "opKey": "GET /v1/quotes/{quote}/pdf",
+      "args": {
+        "path": {
+          "quote": "qt_1Mr7SqLkdIwHu7ixpI1ClZ6z"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/pdf"
+        },
+        "body": {
+          "base64": "AAECAw=="
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/v1/quotes/[^/]+/pdf$"
+      },
+      "error": {
+        "error": {
+          "message": "$message",
+          "type": "invalid_request_error",
+          "code": "resource_missing"
+        }
+      }
+    },
+    "decimal": {
+      "opKey": "GET /v1/prices/{price}",
+      "args": {
+        "path": {
+          "price": "price_1MoBy5LkdIwHu7ixZhnattbh"
+        }
+      },
+      "ok": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "json": {
+            "id": "price_1MoBy5LkdIwHu7ixZhnattbh",
+            "object": "price",
+            "active": true,
+            "billing_scheme": "per_unit",
+            "created": 1679431181,
+            "currency": "usd",
+            "livemode": false,
+            "metadata": {},
+            "product": "prod_NZKdYqrwEYx6iK",
+            "type": "recurring",
+            "unit_amount": 1000,
+            "unit_amount_decimal": "1000"
+          }
+        }
+      },
+      "match": {
+        "method": "GET",
+        "pathPattern": "^/v1/prices/[^/]+$"
       },
       "error": {
         "error": {

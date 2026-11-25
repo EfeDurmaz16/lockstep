@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import { clientClassName } from "./legacy-emit/plan.js";
 import { viewKitFiles } from "./kit/generate.js";
@@ -224,8 +224,8 @@ async function runTsFence(
   // Errors inside sdk.ts belong to claims 2 and 3. This claim owns the example.
   const first = errors.find((row) => row.file === "example.ts");
   if (first) throw new Error(`example does not typecheck: ${first.file}:${first.line} ${first.message}`);
-  const js = ts.transpileModule(readFileSync(join(cwd, "example.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  const js = typescript().transpileModule(readFileSync(join(cwd, "example.ts"), "utf8"), {
+    compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022 },
     fileName: "example.ts",
   }).outputText;
   writeFileSync(join(cwd, "example.js"), js);

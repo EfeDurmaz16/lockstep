@@ -1,17 +1,22 @@
-// `inspect --json` gains the graph's model block, and the hidden `--graph` prints only that block
-// (design-pr3 3.15, G2.2). The rest of the inspect output is unchanged: inspect reads the spec once, prints
-// the legacy view's text and counts the graph that view was built from.
-import { readFileSync } from "node:fs";
+// `inspect --json` gains the graph's model block, and the hidden `--graph` prints only that block, with the
+// size of the graph file (design-pr3 3.15, G2.2; DECISIONS.md 2026-11-25). The rest of the inspect output is
+// unchanged: inspect reads the spec once; the text is the legacy view's, and the JSON counts the graph.
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectModel, run } from "../src/commands/inspect.js";
-import { graphDigest } from "../src/graph/hash.js";
+import { BOOLEAN_FLAGS } from "../src/commands/flags.js";
+import { sources, warnIfStub } from "../src/commands/spec-load.js";
+import { CanonicalHasher, graphDigest } from "../src/graph/hash.js";
+import { legacyApi, legacyViews } from "../src/graph/legacy.js";
 import { lowerApi } from "../src/graph/lower.js";
-import { defaultRuntime } from "../src/runtime/bootstrap.js";
-import { writeGraph } from "../src/graph/serialize.js";
+import { measureGraph, writeGraph } from "../src/graph/serialize.js";
 import { loadApi } from "../src/source/load.js";
 import { formatInspect } from "../src/adapter.js";
 import { parseV1 } from "./support/parse-v1/index.js";
 import { corpusSpecs } from "./support/corpus.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
 
@@ -26,7 +31,7 @@ async function inspect(argv: string[]): Promise<string> {
     return true;
   });
   try {
-    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr, runtime: defaultRuntime() });
+    await run({ command: "inspect", argv, stdout: process.stdout, stderr: process.stderr, runtime: createRuntimeContext() });
   } finally {
     write.mockRestore();
   }
@@ -38,7 +43,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("inspect model block", () => {
   it("counts the graph: size against input, decls, operations, diagnostics, digest", () => {
     const graph = graphOf(HARBOR);
-    const model = inspectModel(graph);
+    const model = inspectModel(graph, measureGraph(graph));
     let written = "";
     const digest = writeGraph(graph, { write: (line) => void (written += line) });
     expect(model).toMatchObject({
@@ -57,6 +62,49 @@ describe("inspect model block", () => {
     expect(model.diagnostics).toEqual(bySeverity);
   });
 
+  it("hashes the graph once: the digest comes from the pass that counts the bytes", () => {
+    // inspect used to write the graph for its size and then hash every node again for the digest, which was
+    // a third of its time on a large spec. Each node digest is one hasher, so the hashers are the count.
+    const graph = graphOf(HARBOR);
+    const hashers = (work: () => void): number => {
+      const spy = vi.spyOn(CanonicalHasher.prototype, "digest");
+      work();
+      const count = spy.mock.calls.length;
+      spy.mockRestore();
+      return count;
+    };
+    const oneWrite = hashers(() => void writeGraph(graph, { write: () => undefined }));
+    // One hasher per node, one each for the api, auth and events records, one for the digest over them all.
+    // The writer also asks for every decl's structural digest, to leave out the ones it can predict: the
+    // lowerer computed those for the shapes it froze, so they are read, not hashed again.
+    expect(oneWrite).toBe(graph.types.size + graph.responses.byId.size + graph.errorTypes.size + graph.operations.size + 4);
+    expect(hashers(() => void inspectModel(graph, measureGraph(graph)))).toBe(oneWrite);
+    expect(measureGraph(graph)).toEqual({ digest: graphDigest(graph), bytes: inspectModel(graph, measureGraph(graph)).graphBytes });
+  });
+
+  it("packs each record once when it writes the graph", () => {
+    // The writer packed every decl twice: once to find the records that repeat an earlier one, once to write
+    // the line. Reading a node's own keys is what a pack and a node digest each do exactly once, so a decl
+    // whose keys are counted shows how many times the writer walked it: one pack and one digest.
+    const graph = graphOf(HARBOR);
+    const [id, decl] = [...graph.types].find(([, item]) => item.origin === "component")!;
+    let keyReads = 0;
+    const counted = new Proxy(decl, {
+      ownKeys(target) {
+        keyReads += 1;
+        return Reflect.ownKeys(target);
+      },
+    });
+    const withCounted = { ...graph, types: new Map([...graph.types].map(([key, item]) => [key, key === id ? counted : item] as const)) };
+    let written = "";
+    const digest = writeGraph(withCounted, { write: (line) => void (written += line) });
+    expect(keyReads).toBe(2);
+    // The counted graph writes the same file.
+    let plain = "";
+    expect(writeGraph(graph, { write: (line) => void (plain += line) })).toBe(digest);
+    expect(written).toBe(plain);
+  });
+
   it("counts owner names and declared paginations", () => {
     const model = inspectModel(graphOf("test/fixtures/hints/polar-slice.json"));
     expect(model.hints).toEqual({ operationsWithOwnerName: 7, paginationDeclared: 4 });
@@ -71,9 +119,70 @@ describe("inspect model block", () => {
     expect(json.model).toEqual(inspectModel(graphOf(HARBOR)));
   });
 
-  it("--graph prints the model block only", async () => {
+  it("--json packs no record: the model block has the digest and no graphBytes", async () => {
+    // Counting graph.ndjson packs every record, which on PagerDuty was 77 ms of a 290 ms run and more than
+    // reading the spec. The JSON keeps the digest (every node hashed once) and leaves the size to --graph.
+    const graph = graphOf(HARBOR);
+    const hashed = vi.spyOn(CanonicalHasher.prototype, "digest");
+    const model = inspectModel(graph);
+    // One hasher per node, one each for api, auth and events, one for the digest over them all; no record text.
+    expect(hashed.mock.calls.length).toBe(graph.types.size + graph.responses.byId.size + graph.errorTypes.size + graph.operations.size + 4);
+    hashed.mockRestore();
+    expect(model.digest).toBe(graphDigest(graph));
+    expect("graphBytes" in model).toBe(false);
+    const json = JSON.parse(await inspect([HARBOR, "--json"])) as { model: Record<string, unknown> };
+    expect(Object.keys(json.model)).toEqual(["format", "digest", "inputBytes", "types", "operations", "declaredOperations", "diagnostics", "hints"]);
+  });
+
+  it("--graph prints the model block only, with the size of the graph file", async () => {
     const json = JSON.parse(await inspect([HARBOR, "--graph"])) as Record<string, unknown>;
-    expect(json).toEqual(inspectModel(graphOf(HARBOR)));
+    const graph = graphOf(HARBOR);
+    expect(json).toEqual(inspectModel(graph, measureGraph(graph)));
+    expect(json.graphBytes).toBe(measureGraph(graph).bytes);
+    expect(Object.keys(json)).toEqual(["format", "digest", "inputBytes", "graphBytes", "types", "operations", "declaredOperations", "diagnostics", "hints"]);
+  });
+
+  it("--graph is a flag the command line accepts", () => {
+    // The flag was read by the command and refused by the flag check in front of it, so no run reached it.
+    expect(BOOLEAN_FLAGS.has("--graph")).toBe(true);
+  });
+
+  it("--json reads the legacy view's counts without building the view", async () => {
+    // The view built every operation, parameter and schema node to print nine counts and two lists.
+    const built = legacyViews.built;
+    const json = JSON.parse(await inspect([HARBOR, "--json"])) as Record<string, unknown>;
+    expect(legacyViews.built).toBe(built);
+    const view = legacyApi(HARBOR, { mode: "by-reference" });
+    expect({ ...json, model: undefined, sources: undefined }).toEqual({
+      name: view.name,
+      version: view.version,
+      baseUrl: view.baseUrl,
+      auth: view.auth,
+      operations: view.source.operationCount,
+      resources: view.resources.length,
+      schemas: Object.keys(view.schemas).length,
+      omitted: view.omitted ?? [],
+      degraded: view.degraded ?? [],
+      model: undefined,
+      sources: undefined,
+    });
+  });
+
+  it("reads the spec file once: the stub notice is handed the text the loader read, unless the file changed", async () => {
+    // The stub notice at the end of the run read the whole spec a second time (2.8 MB on PagerDuty).
+    const read = vi.spyOn(sources, "read");
+    await inspect([HARBOR, "--json"]);
+    expect(read.mock.calls.length).toBe(1);
+    // A file that changed since the loader read it is read again, so the notice never judges old text.
+    const copy = join(mkdtempSync(join(tmpdir(), "lockstep-inspect-")), "openapi.yaml");
+    writeFileSync(copy, readFileSync(HARBOR, "utf8"));
+    await inspect([copy, "--json"]);
+    read.mockClear();
+    const notice = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    writeFileSync(copy, `${readFileSync(HARBOR, "utf8")}\n# Stub written by lockstep init.\n`);
+    warnIfStub([copy]);
+    expect(read.mock.calls.length).toBe(1);
+    expect(notice.mock.calls.map(([text]) => String(text)).join("")).toContain("stub");
   });
 
   it("without a flag prints the text it always printed", async () => {

@@ -20,7 +20,8 @@ export async function serve(argv: string[]): Promise<ServeHandle | undefined> {
     process.stderr.write(`lockstep serve: ${error instanceof Error ? error.message : String(error)}\nThe reference server answers from an OpenAPI or Swagger 2 document.\n`);
     return undefined;
   }
-  process.stdout.write(formatServeBanner(ir, server.url, server.token, clientConfigOf(projectOf(argv)).identity));
+  const config = clientConfigOf(projectOf(argv));
+  process.stdout.write(formatServeBanner(ir, server.url, server.token, config.identity, config.auth));
   return server;
 }
 

@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
+import { adapterAuthView, legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
@@ -65,7 +65,8 @@ interface GoResultRow {
 export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames): GoKitPlan {
   const names = planned ?? legacyNamesOfKit(api, files);
   const identity = names.model.identity;
-  const plan = generateGoKit(api, {
+  // The view the kit's Go emitter read: the model's auth fallback written in (src/legacy-emit/kit.ts).
+  const plan = generateGoKit(adapterAuthView(api, names.model), {
     planned: names,
     version: identity.version,
     product: identity.clientClass.ts.replace(/Client$/, "") || api.name,

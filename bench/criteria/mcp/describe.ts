@@ -371,14 +371,24 @@ export function frontmatter(text: string): Record<string, unknown> | undefined {
   }
 }
 
+/**
+ * The agent-tool config dirs of a repository (.claude, .agents, .codex, .cursor, .github, ...): skills
+ * there are for the agents that work on the repository, not skills the producer ships to its users.
+ */
+const CONTRIBUTOR_DIR = /(^|\/)\.(agents?|claude|codex|cursor|windsurf|gemini|opencode|github|vscode|devcontainer)\//;
+
+/**
+ * SKILL.md files the subject ships. v3 of D5: skills under a repository's own agent-tool config dirs
+ * are left out (a source tree read next to the package would otherwise pass on its contributor skills).
+ */
 export function skillFiles(root: string): string[] {
-  return listFiles(root).filter((file) => /(^|\/)SKILL\.md$/.test(file) && !file.startsWith("dist/"));
+  return listFiles(root).filter((file) => /(^|\/)SKILL\.md$/.test(file) && !file.startsWith("dist/") && !CONTRIBUTOR_DIR.test(file));
 }
 
 export const d5 = defineCriterion({
   id: "mcp/D5",
   area: "mcp",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -412,7 +422,7 @@ export const d5 = defineCriterion({
       const meta = frontmatter(readFileSync(join(ctx.subject.root, file), "utf8"));
       if (!meta || typeof meta.name !== "string" || !meta.name || typeof meta.description !== "string" || !meta.description) bad.push(file);
     }
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length - bad.length} of ${files.length} SKILL.md files have name and description frontmatter; skills/list ${served ? "served" : "not served (optional)"}` }];
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length - bad.length} of ${files.length} SKILL.md files have name and description frontmatter (${files.slice(0, 3).join(", ")}); skills/list ${served ? "served" : "not served (optional)"}` }];
     if (bad.length === files.length) return ctx.fail(`no SKILL.md has valid frontmatter (${bad.slice(0, 3).join(", ")})`, evidence);
     if (bad.length) return ctx.partial(`${bad.length} of ${files.length} skills lack name or description frontmatter`, evidence);
     return ctx.pass(`${files.length} skills with name and description frontmatter${served ? ", also served over skills/list" : ""}`, evidence);

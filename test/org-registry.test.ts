@@ -46,6 +46,28 @@ describe("org registry: deps.dev first, the native registry second", () => {
     });
   });
 
+  // com.vonage:server-sdk (gate run, 2026-11-25): deps.dev named no source repository, so the native lookup read the
+  // POM for its scm, and the publish-time step then skipped the POM as already asked and kept deps.dev's later day.
+  it("takes a Maven publish time from the POM the source-repository lookup already read", async () => {
+    const depsDev: Script = {
+      steps: [
+        { match: { path: "/v3/systems/maven/packages/com.vonage%3Aserver-sdk" }, respond: [{ status: 200, body: { json: { versions: [{ versionKey: { version: "9.15.1" }, publishedAt: "2026-10-15T02:20:15Z", isDefault: true }] } } }] },
+        { match: { path: "/v3/systems/maven/packages/com.vonage%3Aserver-sdk/versions/9.15.1" }, respond: [{ status: 200, body: { json: { links: [] } } }] },
+      ],
+    };
+    const repo1: Script = {
+      steps: [
+        { match: { path: "/maven2/com/vonage/server-sdk/maven-metadata.xml" }, respond: [{ status: 200, headers: { "content-type": "text/xml" }, body: { text: "<metadata><versioning><release>9.15.1</release><versions><version>9.15.1</version></versions><lastUpdated>20261015022015</lastUpdated></versioning></metadata>" } }] },
+        { match: { path: "/maven2/com/vonage/server-sdk/9.15.1/server-sdk-9.15.1.pom" }, respond: [{ status: 200, headers: { "content-type": "text/xml", "last-modified": "Wed, 14 Oct 2026 20:40:52 GMT" }, body: { text: "<project><scm><url>https://github.com/Vonage/vonage-java-sdk</url></scm></project>" } }] },
+      ],
+    };
+    await withRegistry(mergeScripts(depsDev, repo1, NOT_FOUND), async (client, server) => {
+      const fact = await client.lookupPackage({ system: "maven", name: "com.vonage:server-sdk" });
+      expect(fact).toMatchObject({ defaultVersion: "9.15.1", defaultPublishedAt: "2026-10-14T20:40:52.000Z", sourceRepo: { url: "https://github.com/Vonage/vonage-java-sdk" } });
+      expect(paths(server).filter((path) => path.endsWith(".pom"))).toHaveLength(1);
+    });
+  });
+
   // stagger and ssf on RubyGems and sprocket on PyPI share a manifest's name and are other projects (hand check,
   // 2026-11-22). deps.dev names no source repository for many gems and Python packages that state one, so the
   // registry's own metadata is asked for it, and the pairing rule in facts.ts reads a true answer.

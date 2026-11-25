@@ -3,7 +3,7 @@
 // Server Card), V3 (buyer-first) drift between the spec and the MCP surface is caught and reported at
 // tool level. For V3 the subject's `diff` is run over its own spec and a copy with one operation
 // removed, and the reported change must carry an `mcp` surface entry.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { parseSurfaceManifest, type SurfaceManifestV2 } from "../../../src/surface/manifest.js";
@@ -13,7 +13,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { repoRoot } from "../../core/paths.js";
 import { kitSpec, operationOf, otherOperation, type SpecDoc } from "./regen.js";
 import { ref } from "./refs.js";
-import { isSemver, packageInfo, readRoots, rootDocs, repoScopeGap, repoTree } from "./scope.js";
+import { changelogDocs, isSemver, packageInfo, packageRoot, readRoots, repoScopeGap, repoTree } from "./scope.js";
 import { noServer } from "./shape.js";
 import { helpText, startHttp, withMcp } from "./support.js";
 
@@ -24,10 +24,13 @@ interface DiffChange {
   surfaces?: Array<{ surface: string; name: string }>;
 }
 
+// v4: a diff killed at its time limit is run once more with the rest of the deadline. A second timeout is a fail
+// (a drift tool that hangs is a defect a user hits), not an unknown: v3 made every timeout unknown, so a
+// hanging drift tool could hide in the gap counts.
 export const v3 = defineCriterion({
   id: "mcp/V3",
   area: "mcp",
-  version: 2,
+  version: 4,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -42,7 +45,14 @@ export const v3 = defineCriterion({
   async run(ctx) {
     // A published server carries no drift tool; its drift checks live in the producer's repo and CI,
     // which the exemplar lock does not pin. Unknown, never not-applicable: the row asks something of it.
-    if (ctx.subject.kind === "exemplar") return ctx.unknown("the published package carries no drift tool to run; drift detection lives in the producer's repository and CI (repo scope)");
+    if (ctx.subject.kind === "exemplar") {
+      // v3: the note says what was read. With the source tree pinned (a composite exemplar) the reason is
+      // no longer repo scope: bench has no drift tool to run on another producer's tree, and reading a
+      // workflow file does not show that a spec change is caught and reported per tool.
+      const tree = repoTree(ctx);
+      if (tree.ci.length || tree.tests.length) return ctx.unknown(`the exemplar ships no drift tool bench can run over two versions of its API description; its ${tree.ci.length} CI files are not read as proof that drift is caught and reported per tool`);
+      return ctx.unknown("the published package carries no drift tool to run; drift detection lives in the producer's repository and CI (repo scope)");
+    }
     const evidence: EvidenceRef[] = [];
     let v1 = "a";
     let v2 = "b";
@@ -62,11 +72,22 @@ export const v3 = defineCriterion({
       writeFileSync(v2, spec.json ? JSON.stringify(doc, null, 2) : stringify(doc));
       evidence.push({ kind: "file", summary: `removed ${removed} from a copy of the spec` });
     }
-    const result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: 120_000 });
+    const killed = (run: { exit: number | null | undefined }) => run.exit === null || run.exit === undefined;
+    // The first run gets half of what is left of the criterion's deadline, the second run the rest.
+    const left = () => Math.max(10_000, ctx.deadline - Date.now() - 5_000);
+    const firstLimit = Math.min(120_000, Math.floor(left() / 2));
+    let result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: firstLimit });
+    let secondLimit = 0;
+    if (killed(result)) {
+      secondLimit = left();
+      evidence.push({ kind: "exit", summary: `the diff did not finish within ${Math.round(firstLimit / 1000)} s; run again with ${Math.round(secondLimit / 1000)} s` });
+      result = await ctx.tool.run("diff", [v1, v2, "--json"], { timeoutMs: secondLimit });
+    }
     let changes: DiffChange[];
     try {
       changes = (result.json() as { changes?: DiffChange[] }).changes ?? [];
     } catch {
+      if (killed(result)) return ctx.fail(`the diff command did not finish within ${Math.round(firstLimit / 1000)} s, nor within ${Math.round(secondLimit / 1000)} s on a second run: the drift tool hangs on a one-operation change`, evidence);
       return ctx.fail(`the diff command did not return JSON (exit ${result.exit}): ${(result.stderr || result.stdout).slice(0, 160)}`, evidence);
     }
     const removal = changes.find((change) => /remove/i.test(change.category ?? "")) ?? changes[0];
@@ -154,7 +175,7 @@ function majorBumped(before: string | undefined, after: string | undefined): boo
 export const v1 = defineCriterion({
   id: "mcp/V1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -208,11 +229,15 @@ export const v1 = defineCriterion({
       if (!breaking) gaps.push("the changelog does not flag the removal as breaking");
       if (!bumped) gaps.push(`a breaking change leaves the version at ${after ?? "?"} (from ${before ?? "?"})`);
     } else {
-      const changelogs = rootDocs(ctx, /^(changelog|changes|history)[^/]*\.md$/i);
+      // v2: the changelog is looked for in the whole tree, not only at the top (a monorepo keeps it next
+      // to the package its release tool versions). A tree bench can read that holds none has no changelog:
+      // partial, where v1 said unknown. Only a package-only exemplar is still unknown (repo scope).
+      const changelogs = changelogDocs(ctx);
       if (!changelogs.length) {
-        const gap = repoScopeGap(ctx, repoTree(ctx), "the changelog") ?? "the subject ships no changelog";
-        if (!gaps.length) return ctx.unknown(`serverInfo and the package agree on ${version}; ${gap}`, evidence);
-        return ctx.partial(`${gaps.join("; ")}; ${gap}`, evidence);
+        const scope = repoScopeGap(ctx, repoTree(ctx), "the changelog");
+        if (scope && !gaps.length) return ctx.unknown(`serverInfo and the package agree on ${version}; ${scope}`, evidence);
+        if (scope) return ctx.partial(`${gaps.join("; ")}; ${scope}`, evidence);
+        return ctx.partial(`serverInfo.version ${version} is semver; ${[...gaps, "the subject ships no changelog"].join("; ")}`, evidence);
       }
       const tools = await withMcp(ctx, {}, (session) => session.tools()).catch(() => []);
       const lines = classified(changelogs.map((doc) => doc.text).join("\n"), tools.map((tool) => tool.name));
@@ -251,10 +276,43 @@ function serverJson(ctx: RunContext): { path: string; value?: Record<string, unk
   return undefined;
 }
 
+const RELEASE_CONFIG = /^(\.craft\.ya?ml|\.releaserc(\.[a-z]+)?|release-please-config\.json|\.goreleaser\.ya?ml)$/;
+
+/**
+ * Where the producer's release tooling writes the release version into server.json, as "file:line", or
+ * undefined. A repository's server.json is often committed with an older version and stamped at
+ * release: Craft's `mcp-registry` target with a `manifest`, or a CI line that edits server.json's
+ * version (jq, yq or sed) before publishing. The committed copy then need not equal the package version.
+ */
+function versionStamp(ctx: RunContext, manifestName: string): string | undefined {
+  for (const root of readRoots(ctx)) {
+    let names: string[] = [];
+    try {
+      names = readdirSync(root).filter((name) => RELEASE_CONFIG.test(name));
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      const lines = readFileSync(join(root, name), "utf8").split("\n");
+      for (let index = 0; index < lines.length; index += 1) {
+        if (/name:\s*mcp-registry\b/.test(lines[index]!) && lines.slice(index, index + 4).some((line) => line.includes(manifestName))) return `${name}:${index + 1}`;
+      }
+    }
+  }
+  for (const file of repoTree(ctx).ci) {
+    const lines = file.text.split("\n");
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index]!;
+      if (line.includes(manifestName) && /\b(jq|yq|sed)\b/.test(line) && /version/i.test(line)) return `${file.file}:${index + 1}`;
+    }
+  }
+  return undefined;
+}
+
 export const v2 = defineCriterion({
   id: "mcp/V2",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -278,7 +336,14 @@ export const v2 = defineCriterion({
     if (typeof doc.name !== "string" || !/^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/.test(doc.name)) problems.push(`name ${JSON.stringify(doc.name ?? null)} is not a namespaced registry name`);
     if (typeof doc.description !== "string" || !doc.description) problems.push("no description");
     if (!isSemver(doc.version)) problems.push(`version ${JSON.stringify(doc.version ?? null)} is not semver`);
-    else if (pkg?.version && doc.version !== pkg.version) problems.push(`version ${String(doc.version)} differs from the package's ${pkg.version}`);
+    else if (pkg?.version && doc.version !== pkg.version) {
+      // v2: a server.json read from the producer's repository (not from the package that ships) may be
+      // stamped at release. When the release tooling is seen to write its version, the committed
+      // version is reported and not counted; with no such tooling the difference is a problem as before.
+      const stamp = found.path.startsWith(`${packageRoot(ctx)}/`) ? undefined : versionStamp(ctx, "server.json");
+      if (stamp) evidence.push({ kind: "file", summary: `the committed server.json says ${String(doc.version)}, the package ${pkg.version}; the release tooling writes the version at publish (${stamp})` });
+      else problems.push(`version ${String(doc.version)} differs from the package's ${pkg.version}`);
+    }
     const packages = Array.isArray(doc.packages) ? (doc.packages as Array<Record<string, unknown>>) : [];
     const remotes = Array.isArray(doc.remotes) ? (doc.remotes as Array<Record<string, unknown>>) : [];
     if (!packages.length && !remotes.length) problems.push("no packages and no remotes");

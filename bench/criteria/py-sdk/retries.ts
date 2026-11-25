@@ -25,10 +25,13 @@ function waits(report: PyReport | undefined, wire: Exchange[]): number[] {
   return gaps(wire).map((ms) => ms / 1000);
 }
 
+/** First waits sampled for the jitter check of R1. */
+const JITTER_SAMPLES = 8;
+
 export const r1 = defineCriterion({
   id: "py-sdk/R1",
   area: "py-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -64,14 +67,17 @@ export const r1 = defineCriterion({
 
     const gapsFound: string[] = [];
     if (!(delays[1]! > delays[0]! * 1.3)) gapsFound.push(`the second wait (${delays[1]?.toFixed(3)} s) is not longer than the first (${delays[0]?.toFixed(3)} s)`);
+    // v3: eight first waits, not three. Three draws from a real jitter range fall within 5 ms of each
+    // other about once in 200 runs (openai-python draws from a 125 ms range; one run measured 0.476,
+    // 0.472, 0.475 s and was graded "no jitter"); eight draws do so less than once in a billion.
     const firsts = [delays[0]!];
-    for (let run = 0; run < 2; run += 1) {
+    for (let run = 0; run < JITTER_SAMPLES - 1; run += 1) {
       const again = await runProbe(worker, "probe:call", role.args, { script: statusScript(respond503) });
       const wait = waits(again.report, again.wire)[0];
       if (wait !== undefined) firsts.push(wait);
     }
     const spread = Math.max(...firsts) - Math.min(...firsts);
-    evidence.push({ kind: "timing", summary: `first wait over 3 runs: ${firsts.map((s) => s.toFixed(3)).join(", ")} s (spread ${spread.toFixed(3)} s)` });
+    evidence.push({ kind: "timing", summary: `first wait over ${firsts.length} runs: ${firsts.map((s) => s.toFixed(3)).join(", ")} s (spread ${spread.toFixed(3)} s)` });
     if (spread < 0.005) gapsFound.push("the first wait is the same on every run (no jitter)");
 
     const count = async (label: string, script: Script, options: Record<string, number> = {}, client = worker): Promise<number> => {

@@ -10,7 +10,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { join } from "node:path";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { PLAIN_DICTS_PATCH, pyBinding, pyWorker, readText, runProbe, schemaTypes, specField, specOpOf } from "./support.js";
+import { boundMethods, PLAIN_DICTS_PATCH, pyBinding, pyWorker, readText, runProbe, schemaTypes, specBoundBinding, specField, specOpOf } from "./support.js";
 
 type Node = Record<string, unknown>;
 const isString = (node: Node): boolean => schemaTypes(node).includes("string") || (schemaTypes(node).length === 0 && Array.isArray(node.enum));
@@ -18,7 +18,23 @@ const ENUM = (node: Node): boolean => {
   const values = Array.isArray(node.enum) ? node.enum.filter((value) => value !== null) : [];
   return isString(node) && values.length > 0 && values.every((value) => typeof value === "string");
 };
-const DATE = (node: Node): boolean => isString(node) && (node.format === "date-time" || node.format === "date");
+const isDate = (node: Node): boolean => isString(node) && (node.format === "date-time" || node.format === "date");
+/** T5 v4: a nullable date (anyOf or oneOf of one date string and null, the OpenAPI 3.1 way) is a date field too. */
+const DATE = (node: Node): boolean => {
+  if (isDate(node)) return true;
+  for (const key of ["anyOf", "oneOf"] as const) {
+    const variants = Array.isArray(node[key]) ? (node[key] as unknown[]).filter((entry): entry is Node => Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)) : [];
+    const rest = variants.filter((variant) => variant.type !== "null");
+    if (variants.length && rest.length === 1 && isDate(rest[0]!)) return true;
+  }
+  return false;
+};
+/** The format of a date field, seen through a nullable wrapper. */
+function dateFormat(node: Node): string {
+  if (typeof node.format === "string") return node.format;
+  for (const key of ["anyOf", "oneOf"] as const) for (const variant of Array.isArray(node[key]) ? (node[key] as Node[]) : []) if (variant && typeof variant.format === "string") return variant.format;
+  return "date-time";
+}
 
 /** The first field of a role's (or an operation key's) 2xx response that passes test, read from the spec. */
 function responseField(ctx: Pick<RunContext, "spec">, roleOrKey: RoleBinding | string, test: (node: Node) => boolean): { name: string; node: Node } | undefined {
@@ -32,7 +48,16 @@ function responseField(ctx: Pick<RunContext, "spec">, roleOrKey: RoleBinding | s
  * not-applicable only when no operation has one). v3: the field is read from the spec, not the kit's model.
  */
 function mainRole(ctx: Pick<RunContext, "role" | "subject" | "spec">, test: (node: Node) => boolean) {
-  return roleWhere(ctx, "get", (opKey, op) => op.method === "get" && op.kind !== "list" && Boolean(responseField(ctx, opKey, test)));
+  const role = roleWhere(ctx, "get", (opKey, op) => op.method === "get" && op.kind !== "list" && Boolean(responseField(ctx, opKey, test)));
+  // T5 v4: an exemplar's roles.json is taken as written, so roleWhere keeps its get role. When that
+  // role's response lacks the field, another GET the exemplar's bindings name (fewest path parameters
+  // first, no list) whose spec response has it is bound from the spec, as roleWhere does on a kit.
+  if (!role || ctx.subject.kind !== "exemplar" || !ctx.spec() || responseField(ctx, role, test)) return role;
+  const other = boundMethods(ctx.subject)
+    .map((method) => ({ method, op: specOpOf(ctx, method.key.split("#")[0]!) }))
+    .filter((entry) => entry.op?.method === "GET" && /\{[^}]+\}$/.test(entry.op.path) && Boolean(responseField(ctx, entry.method.key.split("#")[0]!, test)))
+    .sort((a, b) => a.op!.params.filter((param) => param.in === "path").length - b.op!.params.filter((param) => param.in === "path").length)[0];
+  return (other && specBoundBinding(ctx, other.method.key, role)) ?? role;
 }
 
 /** Not-applicable when the spec gives no get of the API the field (roleWhere looked at every get of a kit). */
@@ -116,7 +141,10 @@ export const t5 = defineCriterion({
   area: "py-sdk",
   // v2: picks a get whose response has a date or date-time field (roleWhere) instead of not-applicable on the get role.
   // v3: the date field is read from the spec, not the kit's ir.json, so a pinned spec serves an exemplar too.
-  version: 3,
+  // v4: a nullable date (anyOf of a date string and null) counts as a date field, and on an exemplar
+  // any GET its bindings name is tried, not only the get role (v3 stopped at "bench can call no other
+  // get" on openai-python, whose spec has one date field, on another get).
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -134,7 +162,7 @@ export const t5 = defineCriterion({
     const found = responseField(ctx, role, DATE);
     if (!found) return ctx.unknown(`the spec gives the response of ${role.opKey} no date-time or date field, and bench can call no other get of this subject`);
     const field = found.name;
-    const format = found.node.format as string;
+    const format = dateFormat(found.node);
     const ok = role.ok();
     const value = format === "date" ? "2026-11-18" : "2026-11-18T10:20:30Z";
     const worker = await pyWorker(ctx, { probes: { "probe:call": { kind: "call", binding, types: [[field]] } } }, { env: NO_EGRESS });

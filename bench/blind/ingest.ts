@@ -25,8 +25,8 @@ export interface IngestedRow {
   row: CriterionId;
   status: VerdictStatus;
   note: string;
-  /** The gold exemplar's verdict from the same panel (the control). */
-  exemplar: PanelVerdict;
+  /** The gold exemplar's verdict from the same panel (the control); absent when the row stays unknown. */
+  exemplar?: PanelVerdict;
   record?: JudgedRecord;
 }
 
@@ -37,9 +37,11 @@ function readJson<T>(path: string): T {
 }
 
 /**
- * The rows a panel result judges. A bundle the key does not know, an answer whose sha256 is not the
- * bundle's, a bundle the out dir no longer holds or a verdict outside pass/partial/fail make that row
- * unknown with the reason, never a guess. Rows judged by several bundles take the worst subject verdict.
+ * The rows a panel result judges, one per row of the key. A bundle with no answer or with two, an
+ * answer whose sha256 is not the built bundle's, a bundle dir that changed after the build (when it is
+ * still on disk next to the key) or a verdict outside pass/partial/fail leave that row unknown with the
+ * reason, never a guess. An answer for a bundle the key does not know is ignored: it judges nothing
+ * this build made. Rows judged by several bundles take the worst subject verdict.
  */
 export function ingestPanel(resultFile: string, keyFile: string, outDir = dirname(keyFile)): IngestedRow[] {
   const result = readJson<PanelResult>(resultFile);
@@ -49,10 +51,15 @@ export function ingestPanel(resultFile: string, keyFile: string, outDir = dirnam
   if (!result.panel?.model || !result.panel.judgedAt || Number.isNaN(Date.parse(result.panel.judgedAt))) throw new Error(`${resultFile}: panel.model and an ISO panel.judgedAt are required`);
   const out: IngestedRow[] = [];
   for (const bundle of key.bundles) {
-    const answer = result.answers.find((candidate) => candidate.bundle === bundle.id);
-    const unknown = (why: string) => out.push({ row: bundle.row, status: "unknown", note: `${bundle.id}: ${why}`, exemplar: "fail" });
+    const answers = (result.answers ?? []).filter((candidate) => candidate?.bundle === bundle.id);
+    const answer = answers[0];
+    const unknown = (why: string) => out.push({ row: bundle.row, status: "unknown", note: `${bundle.id}: ${why}` });
     if (!answer) {
       unknown("the panel gave no answer for this bundle");
+      continue;
+    }
+    if (answers.length > 1) {
+      unknown(`the panel gave ${answers.length} answers for this bundle`);
       continue;
     }
     if (answer.sha256 !== bundle.sha256) {

@@ -14,6 +14,7 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - `POLAR_ACCESS_TOKEN` is no longer copied into `LOCKSTEP_TOKEN`.
 - A token over plain http to a host that is not loopback exits 2 before any request. A redirect to another origin drops every header that holds a registered token, not only `Authorization`.
 - `routes` and `fleet` keep `npm:`, `pypi:` and `github:` sources in a cache (`--cache-dir`, default `~/.cache/lockstep`) with a 2 GiB quota per run and caps per download, unpacked archive and clone. Archives are unpacked by Lockstep with the caps checked while it writes; `git` runs with no user config, hooks or LFS. The `tar` and `unzip` children are gone.
+- On Node 22 a tarball or zip that passes its unpack cap is refused as too large, not as unreadable.
 - `--fetch-refs` judges addresses with the same classifier: `https://[::ffff:169.254.169.254]/` is now a metadata address, not a public one.
 
 ### lockstep org
@@ -26,6 +27,7 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 - Fixed after the review of 2026-11-25: a Gradle `group` inside a task block was read as the Maven group, and seven published Java SDKs were called not published. "Not published" now also needs no package under the repository's own name on the registry, no dev-tooling-only manifest, no unread-registry manifest in the folder, and deps.dev to tie no package to the repository. A pin whose range admits the SDK's default version, and the release lag of a Go pseudo-version, are held back. Prerelease versions order by their numbers (`dev.13` after `dev.3`).
 - A NuGet default that deps.dev names but nuget.org does not list (Intuit's `999.9.9.9`) is replaced by the newest listed version, read from the registration index.
+- A published oclif plugin (an `oclif` block that names commands, no bin of its own) is a CLI surface (`salesforcecli/plugin-api`). A repository name that joins the company's name and a language word (`datadogpy`) counts as the company's library.
 - Discovery finds more of a company's own surfaces from the name alone: a repository named for the company and a language (`cronofy-ruby`, `posthog-python`), a CLI the listing names (`netlify/cli`, `planetscale/cli`, a monorepo CLI package whose bin is the company's name), every package of a monorepo with no published package at its root in its own folder, and the SDK, CLI and MCP packages of a monorepo that is not itself a surface (`netlify/build`'s `packages/js-client`). Repositories named for the company rank first under the raw-read budget. An organization with two public repositories or fewer takes the login two or more registries' namesake packages lead to (`postmark` finds `ActiveCampaign`). README API origins are read only with `--probe`, a hand-written repository costs fewer raw reads, and a path the commit's tree does not list costs none. A Gradle or Maven build of modules stays one SDK; cookbook, playground and course repositories are examples; a `setup.py` that names the package through a module constant is read.
 
 ### Start in one line

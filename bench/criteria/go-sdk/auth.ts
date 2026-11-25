@@ -6,7 +6,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Exchange } from "../../../src/wirekit/index.js";
-import { defineCriterion } from "../../core/criterion.js";
+import { defineCriterion, type RunContext, type VerdictDraft } from "../../core/criterion.js";
 import { replaceInFile } from "../../core/mutation.js";
 import { specWebhookEvents } from "../../core/spec.js";
 import { readIr, synth } from "../../core/roles.js";
@@ -15,6 +15,7 @@ import { describeRequest, wireCarries } from "../../core/wire.js";
 import { errorRole } from "./errors.js";
 import { ref } from "./refs.js";
 import { goCall, goRun } from "./gocall.js";
+import { apiModel, type ApiAuthOperation, type ApiAuthScheme } from "./apimodel.js";
 import { goBindingFor, goBindings, goMissing, goModule, goProbe, goReady, opsScript, probeArgs, type GoReady } from "./support.js";
 import { parseOperationKey } from "../../../src/match/key.js";
 
@@ -130,10 +131,82 @@ interface IrAuth {
   resources: Array<{ operations: Array<{ id: string; method: string; path: string; authRequirements?: Array<{ schemes: Array<{ name: string }> }> }> }>;
 }
 
+/** Where a credential sits in a request, for one declared scheme. */
+function carriedAs(exchange: Exchange, scheme: ApiAuthScheme, credential: string): boolean {
+  const headers = exchange.request.headers;
+  if (scheme.kind === "bearer") return headers.some(([name, value]) => name === "authorization" && /^bearer /i.test(value) && value.includes(credential));
+  if (scheme.kind === "basic") return headers.some(([name, value]) => name === "authorization" && /^basic /i.test(value) && Buffer.from(value.slice(6), "base64").toString("utf8").includes(credential));
+  if (scheme.in === "query") return Boolean(new URLSearchParams(exchange.request.query).get(scheme.name)?.includes(credential));
+  if (scheme.in === "cookie") return headers.some(([name, value]) => name === "cookie" && value.includes(`${scheme.name}=`) && value.includes(credential));
+  return headers.some(([name, value]) => name === scheme.name.toLowerCase() && value.includes(credential));
+}
+
+/** Whether the package's own (non-test) source has code that writes this scheme. */
+function writesScheme(ready: GoReady, scheme: ApiAuthScheme): boolean {
+  const needle = scheme.kind === "basic" ? /SetBasicAuth\(|"Basic "/ : scheme.kind === "bearer" ? /"Bearer "|SetBearer|oauth2\./ : new RegExp(`"${scheme.name.replace(/[.*+?^${}()|[\]\\]/g, "\\export const a2 = defineCriterion({")}"`, "i");
+  return ready.scan.files.filter((file) => !file.test).some((file) => {
+    const path = join(ready.mod.pkgDir, file.name);
+    return existsSync(path) && needle.test(readFileSync(path, "utf8"));
+  });
+}
+
+/**
+ * A2 on a subject built with one credential: every bound operation is called with a canary key. A
+ * public operation must not carry it; any other must carry it as one of the schemes its requirement
+ * allows. A scheme of the spec the calls never used is looked for in the package source: none of its
+ * code writes it (the scheme cannot work), or bench did not drive it (unknown).
+ */
+async function oneCredential(ctx: RunContext, schemes: Record<string, ApiAuthScheme>, ops: ApiAuthOperation[]): Promise<VerdictDraft> {
+  const ready = await goReady(ctx);
+  if ("unknown" in ready) return ctx.unknown(ready.unknown);
+  const names = Object.keys(schemes);
+  const canary = "bench-canary-a2-key";
+  const wrong: string[] = [];
+  const used = new Set<string>();
+  const required = new Set<string>();
+  let checked = 0;
+  for (const { key, binding } of goBindings(ctx.subject).slice(0, 40)) {
+    const parsed = parseOperationKey(key.split("#")[0]!);
+    const op = ops.find((candidate) => candidate.method.toUpperCase() === parsed?.method && candidate.path === parsed?.path);
+    if (!op) continue;
+    const path = Object.fromEntries(binding.pathArgs.map((arg) => [arg.wire, arg.scalar === "string" ? `${arg.wire}_1` : 1]));
+    const result = await goCall(ctx, ready, key, { path }, "call", { script: { steps: opsScript(ctx.subject) }, client: { apiKey: canary, maxRetries: 0 }, binding });
+    const exchange = result.wire[0];
+    if (!exchange) {
+      wrong.push(`${key}: no request (${result.outcome.kind === "error" ? result.outcome.error.message.slice(0, 80) : "?"})`);
+      continue;
+    }
+    checked += 1;
+    const alternatives = op.authRequirements ?? [];
+    const allowed = [...new Set(alternatives.flatMap((alternative) => alternative.schemes.map((scheme) => scheme.name)))].filter((name) => schemes[name]);
+    for (const name of allowed) required.add(name);
+    const sentAs = names.filter((name) => carriedAs(exchange, schemes[name]!, canary));
+    for (const name of sentAs) used.add(name);
+    if (alternatives.length === 0 || allowed.length === 0) {
+      if (wireCarries(exchange, canary)) wrong.push(`${key} is public but carries the credential`);
+    } else if (!sentAs.some((name) => allowed.includes(name))) wrong.push(`${key}: the credential is not sent as ${allowed.join(" or ")}${wireCarries(exchange, canary) ? "" : " (it is not sent at all)"}`);
+  }
+  const unused = [...required].filter((name) => !used.has(name));
+  const absent = unused.filter((name) => !writesScheme(ready, schemes[name]!));
+  const undriven = unused.filter((name) => !absent.includes(name));
+  const evidence: EvidenceRef[] = [{ kind: "wire", summary: `${checked} operations called with one canary credential; the spec declares ${names.join(", ")}; sent as ${[...used].join(", ") || "none"}; ${wrong.length} wrong` }];
+  for (const line of wrong.slice(0, 6)) evidence.push({ kind: "wire", summary: line });
+  if (absent.length) evidence.push({ kind: "file", summary: `no non-test file of the package writes ${absent.map((name) => `${name} (${schemes[name]!.kind})`).join(", ")}` });
+  if (checked === 0) return ctx.unknown("no operation reached the wire", evidence);
+  if (wrong.length) return ctx.fail(`${wrong.length} operations send the wrong credential: ${wrong.slice(0, 3).join("; ")}`, evidence);
+  if (absent.length) return ctx.partial(`${checked} operations send ${[...used].join(", ")} as declared, but ${absent.length} of ${required.size} schemes of the spec cannot be used: ${absent.map((name) => `${name} (${schemes[name]!.kind}; no code of the package writes it)`).join(", ")}`, evidence);
+  if (undriven.length) return ctx.unknown(`${checked} operations send ${[...used].join(", ")} as declared; bench drove one credential and did not drive ${undriven.join(", ")}`, evidence);
+  return ctx.pass(`${checked} operations each send the credential as a scheme their requirement names (${[...used].join(", ")}), public ones none`, evidence);
+}
+
+// v3: the schemes and requirements are those of the API model (apimodel.ts), so on an exemplar they
+// are the pinned spec's; v2 looked only for ir.json and said unknown on every exemplar. A subject
+// without a kit model takes one credential through its own constructor and is driven through the bench
+// Go driver (oneCredential); a kit is driven through the wirekit Go host with one canary per scheme, as before.
 export const a2 = defineCriterion({
   id: "go-sdk/A2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -142,8 +215,8 @@ export const a2 = defineCriterion({
   exemplarRefs: [ref.azure("sdk/azcore/runtime/policy_bearer_token.go", undefined, "Azure introduction.md:464 MUST support all authentication techniques the service supports")],
   applies(ctx) {
     if (!goModule(ctx.subject)) return { na: "the subject has no Go SDK" };
-    const ir = readIr(ctx.subject.root) as unknown as IrAuth | undefined;
-    // An exemplar's schemes are its spec's, which bench does not pin yet: run and say unknown.
+    const ir = apiModel(ctx) as unknown as IrAuth | undefined;
+    // An exemplar's schemes are its pinned spec's (apimodel.ts); one that pins none runs and says unknown.
     if (!ir) return ctx.subject.kind === "exemplar" ? true : { na: "the subject carries no API model to read the security schemes from" };
     if (!ir.authSchemes || Object.keys(ir.authSchemes).length === 0) return { na: "the spec declares no security scheme (A1 scores the credential that is then sent)" };
     return true;
@@ -151,7 +224,11 @@ export const a2 = defineCriterion({
   async run(ctx) {
     const missing = goMissing();
     if (missing) return ctx.unknown(missing);
-    if (!readIr(ctx.subject.root)) return ctx.unknown("the subject pins no API spec or model, so its security schemes and per-operation requirements cannot be listed (pin the exemplar's spec to measure this row)");
+    const api = apiModel(ctx);
+    if (!api) return ctx.unknown("the subject pins no API spec or model, so its security schemes and per-operation requirements cannot be listed (pin the exemplar's spec to measure this row)");
+    // A subject without a kit model is not built by the wirekit Go host (it takes one credential through
+    // its own constructor): it is driven through the bench Go driver with that one credential.
+    if (api.source === "spec") return oneCredential(ctx, api.authSchemes ?? {}, api.resources.flatMap((resource) => resource.operations) as unknown as ApiAuthOperation[]);
     const ir = readIr(ctx.subject.root) as unknown as IrAuth;
     const full = readIr(ctx.subject.root)!;
     const schemes = ir.authSchemes!;

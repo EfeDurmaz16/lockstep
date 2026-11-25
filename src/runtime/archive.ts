@@ -256,14 +256,16 @@ async function walkTarGz(archive: string, limits: ArchiveLimits, onEntry: (entry
     }
   };
 
+  const tarSink = keepRefusal(async (source: AsyncIterable<Buffer>) => {
+    for await (const chunk of source) {
+      consume(chunk);
+      if (state === "done") return;
+    }
+  });
   try {
-    await pipeline(createReadStream(archive), createGunzip(), async (source: AsyncIterable<Buffer>) => {
-      for await (const chunk of source) {
-        consume(chunk);
-        if (state === "done") return;
-      }
-    });
+    await pipeline(createReadStream(archive), createGunzip(), tarSink.run);
   } catch (error) {
+    if (tarSink.refused) throw tarSink.refused;
     if (error instanceof ArchiveRefused) throw error;
     // Returning at the end-of-archive marker aborts the rest of the stream; that is the normal end.
     if (state === "done") return;
@@ -456,10 +458,12 @@ export async function unzip(archive: string, into: string, limits: ArchiveLimits
           }
         };
         const raw = entry.compressed ? createReadStream(archive, { start, end: start + entry.compressed - 1 }) : undefined;
+        const zipSink = keepRefusal(drainEntry);
         try {
-          if (raw && entry.method === 8) await pipeline(raw, createInflateRaw(), drainEntry);
-          else if (raw) await pipeline(raw, drainEntry);
+          if (raw && entry.method === 8) await pipeline(raw, createInflateRaw(), zipSink.run);
+          else if (raw) await pipeline(raw, zipSink.run);
         } catch (error) {
+          if (zipSink.refused) throw zipSink.refused;
           if (error instanceof ArchiveRefused) throw error;
           throw new ArchiveRefused("format", `${entry.path} does not inflate (${error instanceof Error ? error.message : String(error)})`);
         } finally {
@@ -475,4 +479,22 @@ export async function unzip(archive: string, into: string, limits: ArchiveLimits
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * A pipeline sink that remembers the reader's own refusal. Node 22 rejects pipeline() with an AbortError when the
+ * last stage throws, so a cap ("too-large") read as "not a readable .tar.gz"; the caller rethrows the refusal.
+ */
+function keepRefusal(sink: (source: AsyncIterable<Buffer>) => Promise<void>): { run: (source: AsyncIterable<Buffer>) => Promise<void>; refused?: ArchiveRefused } {
+  const holder: { run: (source: AsyncIterable<Buffer>) => Promise<void>; refused?: ArchiveRefused } = {
+    run: async (source) => {
+      try {
+        await sink(source);
+      } catch (error) {
+        if (error instanceof ArchiveRefused) holder.refused = error;
+        throw error;
+      }
+    },
+  };
+  return holder;
 }

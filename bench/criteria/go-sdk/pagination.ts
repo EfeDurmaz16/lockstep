@@ -12,6 +12,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, queryParams } from "../../core/wire.js";
 import { ref } from "./refs.js";
 import { goBindingFor, goModule, goReady, type GoReady } from "./support.js";
+import { parseOperationKey } from "../../../src/match/key.js";
 
 const PAGES = 3;
 const PER_PAGE = 2;
@@ -25,6 +26,52 @@ function pageable(ctx: ApplyContext): true | { na: string } {
   if (!list) return { na: "the API has no list operation" };
   if (!list.pagesScript) return ctx.subject.kind === "exemplar" ? true : { na: "the API has no pageable list operation" };
   return true;
+}
+
+/**
+ * The role's scripted pages. A page-numbered list whose page is a bare JSON array (GitHub) has no body
+ * field that can say another page follows: such an API says it in the Link header (RFC 8288,
+ * rel="next"). So each scripted page of that shape that has a successor carries the header, with the
+ * operation's own path. An SDK that reads the header stops on the last page; one that counts pages
+ * stops on the empty page the script ends with.
+ */
+/**
+ * The page script marks each item by writing "item-<page>-<index>" into its id. An API whose ids are
+ * numbers (GitHub) cannot decode that, so there the id becomes a number (page * 1000 + index + 1) and
+ * the marker moves to the item's first string member.
+ */
+function numericIds(steps: Step[], sample: unknown): Step[] {
+  if (!sample || typeof sample !== "object" || typeof (sample as Record<string, unknown>).id !== "number") return steps;
+  const carrier = Object.entries(sample as Record<string, unknown>).find(([, value]) => typeof value === "string")?.[0];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== "object") return;
+    const item = node as Record<string, unknown>;
+    const marker = typeof item.id === "string" ? /^item-(\d+)-(\d+)$/.exec(item.id) : null;
+    if (marker) {
+      item.id = Number(marker[1]) * 1000 + Number(marker[2]) + 1;
+      if (carrier) item[carrier] = marker[0];
+    } else Object.values(item).forEach(visit);
+  };
+  const out = structuredClone(steps);
+  for (const step of out) for (const respond of step.respond) if (respond.body && "json" in respond.body) visit(respond.body.json);
+  return out;
+}
+
+async function pagesOf(ctx: RunContext, pages: number, perPage: number): Promise<Step[]> {
+  const list = ctx.role("list")!;
+  const steps = numericIds(list.pagesScript!(pages, perPage), list.item?.());
+  const pagination = list.pagination;
+  if (pagination?.style !== "page" || (pagination.itemsPath ?? "$.data") !== "$") return steps;
+  const server = await ctx.server();
+  const template = parseOperationKey(list.opKey.split("#")[0]!)?.path ?? "";
+  const path = template.replace(/\{([^}]+)\}/g, (_match, name: string) => encodeURIComponent(String(list.args.path?.[name] ?? name)));
+  return steps.map((step) => {
+    const index = /^page-(\d+)$/.exec(step.id ?? "")?.[1];
+    if (index === undefined || Number(index) >= pages - 1) return step;
+    const next = `<${server.url}${path}?${pagination.param}=${Number(index) + 2}${pagination.limitParam ? `&${pagination.limitParam}=${perPage}` : ""}>; rel="next"`;
+    return { ...step, respond: step.respond.map((respond) => ({ ...respond, headers: { ...(respond.headers ?? {}), link: next } })) };
+  });
 }
 
 const NO_PAGES = "the exemplar's list role carries no pagination data (roles.json), so bench cannot script its pages";
@@ -44,10 +91,13 @@ async function iterate(ctx: RunContext, ready: GoReady, steps: Step[], limit: nu
   }
 }
 
+// v3 of P1, P2 and P3: the scripted pages of a page-numbered list whose page is a bare JSON array carry
+// the Link header (rel="next") such an API continues with, and items whose id is a number keep a
+// number (pagesOf, numericIds). v2 had no way to script go-github's pages and said unknown on it.
 export const p1 = defineCriterion({
   id: "go-sdk/P1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -67,14 +117,14 @@ export const p1 = defineCriterion({
     if (!goBindingFor(ctx.subject, list.opKey)) return ctx.unknown(`the manifest has no Go binding for ${list.opKey}`);
     const total = PAGES * PER_PAGE;
     const evidence: EvidenceRef[] = [];
-    const all = await iterate(ctx, ready, list.pagesScript!(PAGES, PER_PAGE), 100);
+    const all = await iterate(ctx, ready, await pagesOf(ctx, PAGES, PER_PAGE), 100);
     if ("unsupported" in all) return ctx.fail(`the list has no item iterator: ${all.unsupported}`);
     const items = all.outcome.kind === "value" ? (all.outcome.items ?? []) : [];
     const carried = all.wire.slice(1).every((exchange) => (list.pagination?.location === "body" ? exchange.request.bodyBytes > 0 : queryParams(exchange).has(list.pagination?.param ?? "")));
     evidence.push({ kind: "wire", summary: `iterate: ${items.length} of ${total} items over ${all.wire.length} requests (${all.wire.map(describeRequest).join(" | ")})` });
     if (all.outcome.kind === "error") return ctx.fail(`the iterator ended in ${all.outcome.error.className}: ${all.outcome.error.message.slice(0, 140)} after ${items.length} items`, evidence);
     if (items.length !== total || all.wire.length !== PAGES || !carried) return ctx.fail(`the iterator gave ${items.length} of ${total} items over ${all.wire.length} requests${carried ? "" : ", without carrying the continuation"}`, evidence);
-    const first = await iterate(ctx, ready, list.pagesScript!(PAGES, PER_PAGE), 1);
+    const first = await iterate(ctx, ready, await pagesOf(ctx, PAGES, PER_PAGE), 1);
     if ("unsupported" in first) return ctx.unknown(first.unsupported);
     evidence.push({ kind: "wire", summary: `iterate with a limit of 1 item: ${first.wire.length} requests` });
     if (first.wire.length !== 1) return ctx.partial(`the iterator walks every page but fetches ${first.wire.length} pages to yield one item`, evidence);
@@ -95,7 +145,7 @@ export const p1 = defineCriterion({
 export const p2 = defineCriterion({
   id: "go-sdk/P2",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -113,7 +163,7 @@ export const p2 = defineCriterion({
     if (!list.pagesScript) return ctx.unknown(NO_PAGES);
     if (!goBindingFor(ctx.subject, list.opKey)) return ctx.unknown(`the manifest has no Go binding for ${list.opKey}`);
     const pagination = list.pagination!;
-    const steps = list.pagesScript!(2, PER_PAGE);
+    const steps = await pagesOf(ctx, 2, PER_PAGE);
     const evidence: EvidenceRef[] = [];
     // A page object whose fields are not exported is read through its getters (Data(), Meta()).
     const one = await goCall(ctx, ready, list.opKey, listArgs(ctx), "call", { script: { steps }, client: { maxRetries: 0 } });
@@ -147,7 +197,7 @@ export const p2 = defineCriterion({
 export const p3 = defineCriterion({
   id: "go-sdk/P3",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -168,11 +218,11 @@ export const p3 = defineCriterion({
     const pagination = list.pagination!;
     const evidence: EvidenceRef[] = [];
     // 1. Two pages, then the end. A pager that never asks for page two makes the stop checks vacuous.
-    const two = await iterate(ctx, ready, list.pagesScript!(2, PER_PAGE), 100);
+    const two = await iterate(ctx, ready, await pagesOf(ctx, 2, PER_PAGE), 100);
     if ("unsupported" in two) return ctx.unknown(two.unsupported);
     // 2. Construction does no I/O: build the pager (the binding's pager, or the list call whose result
     // is the iterator) and do not range over it.
-    const built = await goCall(ctx, ready, list.opKey, listArgs(ctx), "construct", { script: { steps: list.pagesScript!(PAGES, PER_PAGE) } });
+    const built = await goCall(ctx, ready, list.opKey, listArgs(ctx), "construct", { script: { steps: await pagesOf(ctx, PAGES, PER_PAGE) } });
     const builder = `${binding.service}.${binding.pager ?? binding.method}`;
     evidence.push({ kind: "wire", summary: `${builder} called and not ranged over: ${built.wire.length} requests` });
     if (built.wire.length > 0) return ctx.fail(`building the pager (${builder}) sent ${built.wire.length} requests before the first item was read`, evidence);
@@ -185,7 +235,7 @@ export const p3 = defineCriterion({
     // offset pagers have no continuation to repeat; their stop rule is the empty page in step 1.
     let loopRequests: number | undefined;
     if (pagination.style === "cursor") {
-      const page = list.pagesScript!(2, PER_PAGE).find((step) => step.id === "page-0")!;
+      const page = (await pagesOf(ctx, 2, PER_PAGE)).find((step) => step.id === "page-0")!;
       const loop: Step = { id: "loop", match: list.match, respond: page.respond };
       const looped = await iterate(ctx, ready, [loop], 100);
       if ("unsupported" in looped) return ctx.fail(`the list has no item iterator: ${looped.unsupported}`);

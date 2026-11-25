@@ -279,6 +279,10 @@ export async function classifyRepo(listing: RepoListing, view: RepoView, generat
       const evidence = bin ? { rule: "kind:cli-bin", file: bin.path, text: `bin ${bin.bin!.join(", ")}` } : main ? { rule: "kind:cli-go-main", file: main.path, text: main.path === "main.go" ? (goMod?.name?.split("/").pop() ?? "main.go") : main.path.split("/")[1]! } : undefined;
       if (evidence) cli = [evidence, { rule: "kind:cli-listing", file: githubPage(listing.owner, listing.name), text: (listing.description || listing.name).slice(0, 160) }];
     }
+    // A published plugin of an oclif CLI (an oclif block that names commands) adds commands to that CLI: it is a CLI
+    // surface even with no bin of its own.
+    const plugin = hits.find((candidate) => candidate.cliPlugin && candidate.name && !candidate.private && !candidate.path.includes("/"));
+    if (!cli && plugin && !showsHow) cli = [{ rule: "kind:cli-plugin", file: plugin.path, text: `${plugin.name}, an ${plugin.cliPlugin} plugin` }];
     if (cli) {
       if (!repoTokens.has("cli") && sdkEvidence.length) {
         kind = "sdk";
