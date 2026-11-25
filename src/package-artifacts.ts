@@ -284,6 +284,15 @@ exclude = ["/go"]
 `;
 }
 
+/** The CLI bin of a kit whose TypeScript SDK is native: runs dist/cli.mjs, which imports the compiled SDK tree. */
+const CLI_LAUNCHER = `#!/usr/bin/env node
+import { main } from "../dist/cli.mjs";
+
+void main().then((code) => {
+  process.exitCode = code;
+});
+`;
+
 export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions): Record<string, string> {
   const names = options.names ?? packageNames(api, options.publish);
   const packageDir = `src/${names.pythonPath}`;
@@ -301,7 +310,9 @@ export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources
     ...(nativeTs ? nativeTs : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
     ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
     // The bin is the single-file CLI: SDK and CLI in one module, runnable with plain `node`.
-    [`bin/${names.npmBin}.mjs`]: bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
+    // A native TypeScript SDK is a module tree under dist/sdk, so the bin starts the packaged CLI from dist, as the
+    // MCP server's bin does; a legacy single-file SDK is bundled with the CLI.
+    [`bin/${names.npmBin}.mjs`]: nativeTs ? CLI_LAUNCHER : bundleCli(compiled["dist/sdk.mjs"] ?? "", compiled["dist/cli.mjs"] ?? ""),
     ...(nativePython ? nativePython : pythonPackageFiles(sources, packageDir, packageParents)),
   };
 }

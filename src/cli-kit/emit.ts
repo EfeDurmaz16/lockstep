@@ -7,6 +7,7 @@
  */
 import { buildCliModel, pathParamsInPathOrder, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
 import { CLI_RUNTIME } from "./runtime.js";
+import { nativeNewClient, tsCallExpression, type TsCallSources } from "../emit/ts/calls.js";
 
 export interface CliEmitInput extends CliModelInput {
   /** The generated SDK client class. */
@@ -15,6 +16,8 @@ export interface CliEmitInput extends CliModelInput {
   quickstart?: string;
   /** File name of the spec the kit came from, for the header comment. */
   source: string;
+  /** The SDK is the native TypeScript client (design-pr6): newClient maps the CLI's init to its options. */
+  native?: boolean;
 }
 
 export interface CliEmitResult {
@@ -34,6 +37,41 @@ function callArgs(row: CliOperationInput): string {
   if (op.cookieParams.length) args.push("input.cookies as never");
   args.push("input.opts");
   return args.join(", ");
+}
+
+/** Where the CLI's CallInput holds each part of the call, for the native method's binding. */
+function nativeSources(row: CliOperationInput): TsCallSources {
+  const { op } = row;
+  const cliOrder = pathParamsInPathOrder(op);
+  return {
+    path: (wire) => `input.path[${cliOrder.findIndex((param) => param.name === wire)}]`,
+    ...(op.queryParams.length ? { query: "input.query" } : {}),
+    ...(op.headerParams.length ? { headers: "input.headers" } : {}),
+    ...(op.cookieParams.length ? { cookies: "input.cookies" } : {}),
+    ...(op.body ? { body: "input.body" } : {}),
+    options: "input.opts",
+  };
+}
+
+/** The CALLS entry: one SDK call; a native list answers with its first page's body, what the API sent. */
+function callExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client.${row.sdkMethod}(${callArgs(row)})`;
+  const call = tsCallExpression("client", row.ts.binding, nativeSources(row));
+  return row.ts.entry === "list" ? `${call}.then((page: { body: unknown }) => page.body)` : call;
+}
+
+/** The PAGERS entry: a native list is its own pager (iterate it for every item). */
+function pagerExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client[${JSON.stringify(row.pager!.namespace)}][${JSON.stringify(row.pager!.member)}](${pagerArgs(row)})`;
+  return tsCallExpression("client", row.ts.binding, nativeSources(row));
+}
+
+/** The STREAMS entry: the events of a native stream method, or of a dual-mode method called with its flag on. */
+function streamExpression(row: CliOperationInput): string {
+  if (!row.ts) return `client[${JSON.stringify(row.stream!.namespace)}][${JSON.stringify(row.stream!.member)}](${callArgs(row)})`;
+  const sources = nativeSources(row);
+  const call = tsCallExpression("client", row.ts.binding, row.ts.streamFlag ? { ...sources, extra: { [row.ts.streamFlag]: "true" } } : sources);
+  return `(async function* () { yield* (await ${call}) as AsyncIterable<unknown>; })()`;
 }
 
 function pagerArgs(row: CliOperationInput): string {
@@ -62,15 +100,15 @@ export function emitCli(input: CliEmitInput): CliEmitResult {
     return original ? [{ row: original.row, command }] : [];
   })];
   const calls = rows
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client.${row.sdkMethod}(${callArgs(row)}),`)
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${callExpression(row)},`)
     .join("\n");
   const pagers = rows
-    .filter(({ row, command }) => row.pager && command.pager)
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.pager!.namespace)}][${JSON.stringify(row.pager!.member)}](${pagerArgs(row)}),`)
+    .filter(({ row, command }) => (row.ts ? row.ts.entry === "list" : row.pager) && command.pager)
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${pagerExpression(row)},`)
     .join("\n");
   const streams = rows
-    .filter(({ row, command }) => row.stream && command.output === "stream")
-    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => client[${JSON.stringify(row.stream!.namespace)}][${JSON.stringify(row.stream!.member)}](${callArgs(row)}),`)
+    .filter(({ row, command }) => (row.ts ? row.ts.entry === "stream" || row.ts.entry === "callOrStream" : row.stream) && command.output === "stream")
+    .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${streamExpression(row)},`)
     .join("\n");
   const cliTs = `#!/usr/bin/env node
 // ${model.title} CLI, generated from ${input.source}. Do not edit by hand: change the spec and regenerate.
@@ -83,9 +121,9 @@ import { ${input.className} } from "./sdk.ts";
 
 const SPEC: CliSpec = ${specLiteral(model)};
 
-function newClient(init: ClientInit): ${input.className} {
+${input.native ? nativeNewClient(input.className, "ClientInit") : `function newClient(init: ClientInit): ${input.className} {
   return new ${input.className}(init);
-}
+}`}
 
 /** One SDK call per command. buildInput checked every value against SPEC first, so the casts only bridge types. */
 const CALLS: Record<string, (client: ${input.className}, input: CallInput) => Promise<unknown>> = {

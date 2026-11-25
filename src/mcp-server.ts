@@ -14,7 +14,8 @@
 import type { KitIdentity } from "./client/model.js";
 import type { ApiIR, Operation, Param, Schema } from "./ir.js";
 import { SAFE_METHODS } from "./ir.js";
-import type { McpOperationSeed } from "./legacy-emit/mcp-code.js";
+import { nativeCall, type McpOperationSeed } from "./legacy-emit/mcp-code.js";
+import { nativeNewClient } from "./emit/ts/calls.js";
 import { exampleBody, exampleValue } from "./serve.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
 import { legacyOrigin } from "./graph/legacy.js";
@@ -616,6 +617,17 @@ function renamedCall(seed: McpOperationSeed, keys: Record<"path" | "query" | "he
     ...(op.cookieParams.length ? [`pickAs(a, ${pairs(op.cookieParams, keys.cookie)})`] : []),
     "o",
   ].join(", ");
+  if (seed.ts) {
+    const read = (params: Param[], map: Map<string, string>) => `pickAs(a, ${pairs(params, map)})`;
+    return nativeCall(seed, {
+      path: (wire) => `arg(a, ${JSON.stringify(keys.path.get(wire) ?? wire)})`,
+      ...(op.body ? { body: `arg(a, "body")` } : {}),
+      ...(op.queryParams.length ? { query: read(op.queryParams, keys.query) } : {}),
+      ...(op.headerParams.length ? { headers: read(op.headerParams, keys.header) } : {}),
+      ...(op.cookieParams.length ? { cookies: read(op.cookieParams, keys.cookie) } : {}),
+      options: "o",
+    });
+  }
   return `${seed.target}(${args})`;
 }
 
@@ -889,9 +901,7 @@ import { ${className}, type RequestOptions } from "./sdk.ts";
 type ApiClient = ${className};
 type ClientSettings = { baseUrl: string; headers: Record<string, string>; token?: string; auth?: Record<string, unknown> };
 
-function newClient(settings: ClientSettings): ApiClient {
-  return new ${className}(settings as ConstructorParameters<typeof ${className}>[0]);
-}
+${nativeNewClient(className, "ClientSettings")}
 
 export const SERVER: ServerIdentity = ${JSON.stringify(plan.identity, null, 2)};
 
