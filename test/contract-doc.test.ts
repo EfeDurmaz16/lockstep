@@ -310,8 +310,8 @@ describe("import rules of src/contract", () => {
   const files = readdirSync(dir).filter((name) => name.endsWith(".ts"));
   const imports = (file: string): string[] => [...readFileSync(join(dir, file), "utf8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map((found) => found[1]!);
 
-  it("has the seven files of DESIGN section 1", () => {
-    expect(files.sort()).toEqual(["doc.ts", "links.ts", "params.ts", "responses.ts", "security.ts", "types.ts", "validators.ts"]);
+  it("has the seven files of DESIGN section 1, and marks.ts (the 599 and stand-in marks, one copy below targets and judge)", () => {
+    expect(files.sort()).toEqual(["doc.ts", "links.ts", "marks.ts", "params.ts", "responses.ts", "security.ts", "types.ts", "validators.ts"]);
   });
 
   it("only validators.ts imports ajv", () => {

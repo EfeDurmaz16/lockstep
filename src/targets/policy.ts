@@ -12,6 +12,7 @@
  */
 import type { Exchange } from "../wirekit/exchange.js";
 import type { Respond } from "../wirekit/script.js";
+import { REFUSED_HEADER, REFUSED_STATUS } from "../contract/marks.js";
 import type { Contract } from "../contract/types.js";
 import type { Admission, AdmitRequest, BudgetState, Ledger, Refusal, SafetyPolicy } from "./types.js";
 
@@ -34,8 +35,7 @@ export const PLACEHOLDER_PREFIX = "lsph_";
 export const PLACEHOLDER_SOURCE = "lsph_[0-9a-f]{32}";
 
 /** The status and the header of every answer the proxy gives in place of the target. Never judged as a subject or API fault. */
-export const REFUSED_STATUS = 599;
-export const REFUSED_HEADER = "x-lockstep-refused";
+export { REFUSED_HEADER, REFUSED_STATUS };
 
 /**
  * Reasons the proxy or a target writes into REFUSED_HEADER besides a `Refusal`:

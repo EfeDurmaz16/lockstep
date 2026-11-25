@@ -12,6 +12,7 @@ import { isRecord } from "../source/json.js";
 import { escapePointerPart } from "../source/pointers.js";
 import type { JsonPointer } from "../source/pointers.js";
 import type { PaginationScheme, ValuePath } from "../graph/types.js";
+import { REFUSED_HEADER, REFUSED_STATUS } from "../contract/marks.js";
 import { decodeBody } from "../contract/params.js";
 import { pickResponse } from "../contract/responses.js";
 import type { ContractOperation, ContractResponse, SchemaHandle } from "../contract/types.js";
@@ -32,7 +33,7 @@ const REJECTS = (status: number): boolean => status >= 400 && status < 500 && ![
 
 /** True when a proxy refusal stands where a response would be: 599 with x-lockstep-refused. Never judged. */
 export function isRefusal(exchange: Exchange): boolean {
-  return exchange.response?.status === 599 && header(exchange.response, "x-lockstep-refused") !== undefined;
+  return exchange.response?.status === REFUSED_STATUS && header(exchange.response, REFUSED_HEADER) !== undefined;
 }
 
 /** Every path id of the call came from this target (the value pool), or the route has none. */
