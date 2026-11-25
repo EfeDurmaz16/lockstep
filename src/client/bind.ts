@@ -14,6 +14,7 @@
  */
 import type { TypeId } from "../graph/types.js";
 import type { OperationKey } from "../match/key.js";
+import type { OpBinding } from "../wirekit/protocol.js";
 import type { ClientModel } from "./model.js";
 import type { TargetId } from "./targets/registry.js";
 
@@ -23,6 +24,11 @@ export interface EmittedSymbol {
   path: readonly string[];
   /** The pager it wrote beside the method, if any, as PageStrategy.symbols[target].path spells it. */
   pager?: readonly string[];
+  /**
+   * How a kernel host calls it, when only the emitter knows (a native pack's call shape, design-pr6 A10).
+   * surfaceManifestOf uses it in place of the binding it derives from the model. bind does not read it.
+   */
+  binding?: OpBinding;
 }
 
 export interface EmittedSymbols {
