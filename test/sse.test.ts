@@ -1,3 +1,4 @@
+import { tsSdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -45,8 +46,8 @@ describe("sse stream", () => {
     const dir = mkdtempSync(join(tmpdir(), "lockstep-sse-"));
     const files = generateSurfaces(ir).files;
     // The iterator lives on the resource; the client keeps the operation-id name as an alias of it.
-    expect(files["sdk.ts"]).toMatch(/^  async \*iterate\(opts\?: RequestOptions\): AsyncIterable<[^\n]+> \{$/m);
-    expect(files["sdk.ts"]).toMatch(/^  streamEventsIterator: \w+Resource\["iterate"\];$/m);
+    expect(tsSdkSource(files)).toMatch(/^  async \*iterate\(opts\?: RequestOptions\): AsyncIterable<[^\n]+> \{$/m);
+    expect(tsSdkSource(files)).toMatch(/^  streamEventsIterator: \w+Resource\["iterate"\];$/m);
     // The package ships; the stream helpers are private on client.raw.
     const streaming = files["src/stream_slice/_streaming.py"] ?? "";
     expect(streaming).toContain("class _SseStream:");

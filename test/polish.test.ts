@@ -1,3 +1,4 @@
+import { tsSdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -71,11 +72,11 @@ describe("polish run", () => {
       expect(polished.accepted, spec.id).toBeGreaterThan(0);
       const once = generateSurfaces(ir, { lockfile: polished.lock });
       const twice = generateSurfaces(ir, { lockfile: polished.lock });
-      expect(once.files["sdk.ts"]).toBe(twice.files["sdk.ts"]);
+      expect(tsSdkSource(once.files)).toBe(tsSdkSource(twice.files));
       expect(once.files["lockstep.lock"]).toBe(twice.files["lockstep.lock"]);
-      expect(proseOnlyDiff(first.files["sdk.ts"] ?? "", once.files["sdk.ts"] ?? "")).toBeUndefined();
-      expect(once.files["sdk.ts"]).toContain("AuthenticationError");
-      expect(once.files["sdk.ts"]).toMatch(/@returns Returns /);
+      expect(proseOnlyDiff(tsSdkSource(first.files) ?? "", tsSdkSource(once.files) ?? "")).toBeUndefined();
+      expect(tsSdkSource(once.files)).toContain("AuthenticationError");
+      expect(tsSdkSource(once.files)).toMatch(/@returns Returns /);
       const again = polishApi(ir, { lockfile: polished.lock, proposals: draftProposals(ir) });
       expect(again.noop || JSON.stringify(again.lock.units) === JSON.stringify(polished.lock.units)).toBe(true);
     }

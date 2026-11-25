@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
@@ -58,8 +59,8 @@ paths:
 describe("P3 cluster A surface", () => {
   const ir = parseOpenApi("toy", TOY);
   const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-  const ts = files["sdk.ts"] ?? "";
-  const py = files["sdk.py"] ?? "";
+  const ts = tsSdkSource(files) ?? "";
+  const py = pySdkSource(files) ?? "";
   const mcp = files["mcp.ts"] ?? "";
 
   it("names parameter objects, drops operationId from docs, and documents real example calls", () => {
@@ -85,14 +86,14 @@ describe("P3 cluster A surface", () => {
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");
     expect(getDoc).toMatch(/@example\n\s+\* await client\.keys\.get\("key_1"\)/);
-    const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
+    const again = tsSdkSource(generateSurfaces(ir, { sanitizeIds: true }).files);
     expect(again).toBe(ts);
   });
 
   it("keeps DET and MN on Harbor", () => {
     const harbor = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const a = generateSurfaces(harbor).files["sdk.ts"];
-    const b = generateSurfaces(harbor).files["sdk.ts"];
+    const a = tsSdkSource(generateSurfaces(harbor).files);
+    const b = tsSdkSource(generateSurfaces(harbor).files);
     expect(a).toBe(b);
     expect(a).not.toMatch(/^\s+\* operationId:/m);
     const corpus = JSON.parse(readFileSync("experiments/semantic/pairs.json", "utf8")) as { pairs: SemanticPair[] };
@@ -131,11 +132,11 @@ paths:
 describe("P5 leftover names", () => {
   it("names a query-stuck path as a domain verb", () => {
     const ir = parseOpenApi("ack", ACK);
-    const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    const ts = tsSdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "";
     // The route ends in the verb; the work it acts on joins it: environments.ackWork.
     expect(ts).toMatch(/^  ackWork\(/m);
     expect(ts).not.toContain("ackBetaTrue");
-    const again = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"];
+    const again = tsSdkSource(generateSurfaces(ir, { sanitizeIds: true }).files);
     expect(again).toBe(ts);
   });
 });

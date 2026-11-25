@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -35,12 +36,12 @@ describe("discriminated unions", () => {
 
   it("emits TypeScript unions and Python Literals", () => {
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("export type CatalogObject = CatalogItem | CatalogCategory");
-    expect(files["sdk.ts"]).toContain('type: "ITEM"');
-    expect(files["sdk.ts"]).toContain('type: "CATEGORY"');
-    expect(files["sdk.py"]).toMatch(/CatalogObjectType = (Union\[(?:"CatalogItemType"|CatalogItemType), (?:"CatalogCategoryType"|CatalogCategoryType)\]|(?:"CatalogItemType"|CatalogItemType) \| (?:"CatalogCategoryType"|CatalogCategoryType))/);
-    expect(files["sdk.py"]).toContain('Literal["ITEM"]');
-    expect(files["sdk.py"]).toContain('Literal["CATEGORY"]');
+    expect(tsSdkSource(files)).toContain("export type CatalogObject = CatalogItem | CatalogCategory");
+    expect(tsSdkSource(files)).toContain('type: "ITEM"');
+    expect(tsSdkSource(files)).toContain('type: "CATEGORY"');
+    expect(pySdkSource(files)).toMatch(/CatalogObjectType = (Union\[(?:"CatalogItemType"|CatalogItemType), (?:"CatalogCategoryType"|CatalogCategoryType)\]|(?:"CatalogItemType"|CatalogItemType) \| (?:"CatalogCategoryType"|CatalogCategoryType))/);
+    expect(pySdkSource(files)).toContain('Literal["ITEM"]');
+    expect(pySdkSource(files)).toContain('Literal["CATEGORY"]');
   });
 
   it("validates by discriminator instead of first match", () => {

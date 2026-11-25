@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 
@@ -45,7 +46,7 @@ describe("camelCase cursor envelopes", () => {
 
   it("reads that field in the generated paginators", () => {
     const files = generateSurfaces(ir).files;
-    expect(files["sdk.ts"]).toContain("page?.nextCursor");
-    expect(files["sdk.py"]).toContain('page.get("nextCursor")');
+    expect(tsSdkSource(files)).toContain("page?.nextCursor");
+    expect(pySdkSource(files)).toContain('page.get("nextCursor")');
   });
 });

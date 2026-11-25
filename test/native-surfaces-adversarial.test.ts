@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -203,7 +204,7 @@ describe("adversarial native SDK surfaces", () => {
         expect.objectContaining({ wire: "name", name: "name" }),
       ]),
     });
-    expect(generateSurfaces(ir).files["sdk.py"]).toContain("extra_body: Union[dict[str, object], _NotGiven] = NOT_GIVEN");
+    expect(pySdkSource(generateSurfaces(ir).files)).toContain("extra_body: Union[dict[str, object], _NotGiven] = NOT_GIVEN");
   });
 
   it("allocates one collision-free type namespace and reserves transport parameters", () => {
@@ -213,10 +214,10 @@ describe("adversarial native SDK surfaces", () => {
     writeGenerated(dir, files);
 
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
-    expect(files["sdk.ts"]).toMatch(/opts_2: string/);
-    expect(files["sdk.ts"]).toContain("opts?: RequestOptions");
-    expect(files["sdk.py"]).toMatch(/def get\(self, timeout_2: str, user_id: str, \*/);
-    expect(files["sdk.py"]).toMatch(/timeout: Optional\[float\] = None/);
+    expect(tsSdkSource(files)).toMatch(/opts_2: string/);
+    expect(tsSdkSource(files)).toContain("opts?: RequestOptions");
+    expect(pySdkSource(files)).toMatch(/def get\(self, timeout_2: str, user_id: str, \*/);
+    expect(pySdkSource(files)).toMatch(/timeout: Optional\[float\] = None/);
 
     const plan = buildSurfacePlan(ir);
     const orders = plan.operations.find((row) => row.operationId === "getOrdersItems")!;
@@ -225,7 +226,7 @@ describe("adversarial native SDK surfaces", () => {
     // Python schema types carry a Type suffix, so a schema named after a resource
     // class no longer forces a rename. The invariant is that one name is never
     // declared twice in the module, not that this particular name moved.
-    expect((files["sdk.py"] ?? "").match(/^class OrdersItemsResource\b/gm) ?? []).toHaveLength(1);
+    expect((pySdkSource(files) ?? "").match(/^class OrdersItemsResource\b/gm) ?? []).toHaveLength(1);
     expect(new Set([
       orders.semantic.py.resourceClass,
       orders.semantic.py.asyncResourceClass,
@@ -237,7 +238,7 @@ describe("adversarial native SDK surfaces", () => {
   it("round-trips Pydantic collision fields, preserves nullable responses, and keeps open bodies whole", () => {
     const ir = parseOpenApi("adversarial", ADVERSARIAL_SPEC);
     const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-adversarial-py-")), "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
+    writeFileSync(file, pySdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "");
     const plan = buildSurfacePlan(ir);
     const createMethod = plan.operations.find((row) => row.operationId === "createFile")!.semantic.py.method;
     const metadata = plan.operations.find((row) => row.operationId === "replaceMetadata")!;
@@ -309,7 +310,7 @@ describe("adversarial native SDK surfaces", () => {
       optional: true,
       bodySelector: { name: "body", accepts: ["object"] },
     });
-    const ts = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    const ts = tsSdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "";
     // Operations live on their resource class under the semantic method name, so each
     // signature is read inside its own class: method names repeat across resources.
     const classBlock = (resourceClass: string): string => {
@@ -322,7 +323,7 @@ describe("adversarial native SDK surfaces", () => {
     expect(requiredBlock).not.toMatch(new RegExp(`^  ${required.semantic.ts.method}\\(body\\?:`, "m"));
     expect(classBlock(optional.semantic.ts.resourceClass)).toMatch(new RegExp(`^  ${optional.semantic.ts.method}\\(body\\?:`, "m"));
     const file = join(mkdtempSync(join(tmpdir(), "lockstep-native-json-null-")), "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
+    writeFileSync(file, pySdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "");
     const probe = [
       "import importlib.util, inspect, json, sys, threading",
       "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",

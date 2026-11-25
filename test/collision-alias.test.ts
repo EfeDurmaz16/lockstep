@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,8 +15,8 @@ describe("resource alias collisions", () => {
   it("disambiguates PUT/PATCH and sibling GETs without integer suffixes", () => {
     const ir = parseOpenApi("collision-widgets", readFileSync(resolve("test/fixtures/collision-widgets.yaml"), "utf8"));
     const files = generateSurfaces(ir).files;
-    const ts = files["sdk.ts"] ?? "";
-    const py = files["sdk.py"] ?? "";
+    const ts = tsSdkSource(files) ?? "";
+    const py = pySdkSource(files) ?? "";
     const aliases = nestedAliases(ts, "widgets");
 
     // PATCH is the update. The PUT beside it keeps the author's verb: replaceWidget is replace.
@@ -38,7 +39,7 @@ describe("resource alias collisions", () => {
       readFileSync(resolve("test/fixtures/resource-op-collision.yaml"), "utf8"),
     );
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const py = files["sdk.py"] ?? "";
+    const py = pySdkSource(files) ?? "";
     const cli = files["cli.ts"] ?? "";
 
     // Operation methods live on client.raw; the exchanges resource binds list to the renamed one.
@@ -63,8 +64,8 @@ describe("authored aliases keep each surface's house style", () => {
   it("camelizes on js and snake_cases on py", () => {
     const ir = parseOpenApi("s", AUTHORED_STYLE);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toMatch(/^  describe(Alpha|Beta)\(/m);
-    expect(files["sdk.py"]).toMatch(/describe_(alpha|beta)=/);
-    expect(files["sdk.py"]).not.toMatch(/describe(Alpha|Beta)=/);
+    expect(tsSdkSource(files)).toMatch(/^  describe(Alpha|Beta)\(/m);
+    expect(pySdkSource(files)).toMatch(/describe_(alpha|beta)=/);
+    expect(pySdkSource(files)).not.toMatch(/describe(Alpha|Beta)=/);
   });
 });

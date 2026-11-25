@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -68,8 +69,8 @@ describe("generated public-surface DX", () => {
     expect(surface.mismatches.filter((item) =>
       item.operationRef === "listOrderItems" || item.operationRef === "addOrderItem",
     ).some((item) => item.code === "primary.path-fragment-pseudo-resource")).toBe(false);
-    expect(files["sdk.ts"]).not.toContain("ordersItems:");
-    expect(files["sdk.py"]).not.toContain("self.orders_items =");
+    expect(tsSdkSource(files)).not.toContain("ordersItems:");
+    expect(pySdkSource(files)).not.toContain("self.orders_items =");
   });
 
   it("inflects nested entity names conservatively across every generated surface", () => {
@@ -98,7 +99,7 @@ describe("generated public-surface DX", () => {
 
   it("uses one generated query shape across Python sync, async, raw, and pager entrypoints", () => {
     const { api, files } = harbor();
-    const py = files["sdk.py"] ?? "";
+    const py = pySdkSource(files) ?? "";
     const rawDeclarations = py.match(/(?:async )?def listOrders\(self, query: Optional\[OrdersListParams\] = None/g) ?? [];
 
     expect(py).toContain("class OrdersListParams(TypedDict):");

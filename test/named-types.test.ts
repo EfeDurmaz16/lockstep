@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
@@ -67,7 +68,7 @@ function filesOf(text: string): Record<string, string> {
 }
 
 function sdkOf(text: string): string {
-  return filesOf(text)["sdk.ts"] ?? "";
+  return tsSdkSource(filesOf(text)) ?? "";
 }
 
 describe("hoisted response types", () => {
@@ -106,11 +107,11 @@ describe("hoisted response types", () => {
 
   it("names the declared error body, which is what ApiError.body can be cast to", () => {
     const files = filesOf(spec({ errors: true }));
-    const sdk = files["sdk.ts"] ?? "";
+    const sdk = tsSdkSource(files) ?? "";
     expect(sdk).toContain("export interface PaymentsListError402 {");
     expect(sdk).toContain("export type PaymentsListError = PaymentsListError402;");
     expect(sdk).toContain("@throws {ApiError} `body` is PaymentsListError");
-    const py = files["sdk.py"] ?? "";
+    const py = pySdkSource(files) ?? "";
     expect(py).toContain("class PaymentsListError402(TypedDict):");
     expect(py).toContain("PaymentsListError = PaymentsListError402");
     expect(py.indexOf("class PaymentsListError402")).toBeLessThan(py.indexOf("PaymentsListError = "));
@@ -146,7 +147,7 @@ describe("hoisted response types", () => {
   });
 
   it("names the same shapes in Python instead of returning an open dict", () => {
-    const py = filesOf(spec())["sdk.py"] ?? "";
+    const py = pySdkSource(filesOf(spec())) ?? "";
     expect(py).toContain("class PaymentsListResponse(TypedDict):");
     expect(py).toContain("class PaymentsListResponseDataItem(TypedDict):");
     expect(py).toContain("class PaymentsListResponseDataItemAttributes(TypedDict):");

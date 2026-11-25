@@ -1,3 +1,4 @@
+import { tsSdkSource } from "./helpers/kit-source.js";
 import { createServer, type Server } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -273,7 +274,7 @@ paths:
 
   it("types Harbor list query params instead of a bag of strings", () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
+    const ts = tsSdkSource(generateSurfaces(ir).files) ?? "";
     expect(ts).toContain("cursor?:");
     expect(ts).toContain("limit?:");
     expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);

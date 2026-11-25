@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -297,11 +298,11 @@ describe("naming engine: casing and reserved words per surface", () => {
     const api = parseOpenApi("naming.json", spec({ "DELETE /widgets/{id}": {}, "GET /widgets": {}, "POST /widgets/import": { id: "widgets/import" } }));
     const files = generateSurfaces(api).files;
     // #85 emits resource members as class methods, two spaces in.
-    expect(files["sdk.ts"]).toMatch(/^  delete\(/m);
-    expect(files["sdk.ts"]).toMatch(/^  import\(/m);
-    expect(files["sdk.ts"]).not.toMatch(/^  delete_\(/m);
-    expect(files["sdk.py"]).toMatch(/def delete\(self/);
-    expect(files["sdk.py"]).toMatch(/def import_\(self/);
+    expect(tsSdkSource(files)).toMatch(/^  delete\(/m);
+    expect(tsSdkSource(files)).toMatch(/^  import\(/m);
+    expect(tsSdkSource(files)).not.toMatch(/^  delete_\(/m);
+    expect(pySdkSource(files)).toMatch(/def delete\(self/);
+    expect(pySdkSource(files)).toMatch(/def import_\(self/);
   });
 });
 
@@ -309,14 +310,14 @@ describe("naming engine: generated surfaces", () => {
   it("nested: TypeScript and Python reach a sub-resource through its parents", () => {
     const files = generateSurfaces(resend(), { naming: { names: { nesting: "nested" } } }).files;
     // In the module tree a parent resource holds its children over the same core.
-    expect(files["sdk.ts"]).toContain("readonly threads: InboxesThreadsResource;");
-    expect(files["sdk.ts"]).toContain("readonly emails: InboxesThreadsEmailsResource;");
+    expect(tsSdkSource(files)).toContain("readonly threads: InboxesThreadsResource;");
+    expect(tsSdkSource(files)).toContain("readonly emails: InboxesThreadsEmailsResource;");
     expect(files["sdk/resources/inboxes.ts"]).toContain("this.threads = new InboxesThreadsResource(client);");
     // /oauth holds no operation of its own; it still needs a class to hang grants on.
-    expect(files["sdk.ts"]).toContain("this.oauth = new OauthResource(this);");
+    expect(tsSdkSource(files)).toContain("this.oauth = new OauthResource(this);");
     // Unquoted since #92: the package linker imports the child class for the annotation.
-    expect(files["sdk.py"]).toMatch(/def threads\(self\) -> InboxesThreadsResource:/);
-    expect(files["sdk.py"]).toContain("self.oauth: OauthResource = OauthResource(self)");
+    expect(pySdkSource(files)).toMatch(/def threads\(self\) -> InboxesThreadsResource:/);
+    expect(pySdkSource(files)).toContain("self.oauth: OauthResource = OauthResource(self)");
     const manifest = JSON.parse(files["surface-manifest.json"]!) as { namespaces?: Array<{ path: string[] }> };
     expect(manifest.namespaces?.some((row) => row.path.join(".") === "inboxes.threads.emails")).toBe(true);
   });
@@ -325,7 +326,7 @@ describe("naming engine: generated surfaces", () => {
     expect(JSON.stringify(planNames(resend()).names)).toBe(JSON.stringify(planNames(resend()).names));
     const first = generateSurfaces(resend()).files;
     const second = generateSurfaces(resend()).files;
-    expect(second["sdk.ts"]).toBe(first["sdk.ts"]);
+    expect(tsSdkSource(second)).toBe(tsSdkSource(first));
     expect(second["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
   });
 });
@@ -368,12 +369,12 @@ describe("naming engine: lockfile stability", () => {
       if (unit.route?.startsWith("POST ")) mashResource(unit);
     }
     const files = generateSurfaces(api, { lockfile: old }).files;
-    expect(files["sdk.ts"]).toMatch(/^  delete_\(/m);
-    expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
-    expect(files["sdk.ts"]).not.toContain("createItem");
+    expect(tsSdkSource(files)).toMatch(/^  delete_\(/m);
+    expect(tsSdkSource(files)).toContain("this.widgetsItems = new");
+    expect(tsSdkSource(files)).not.toContain("createItem");
     // The lock that comes back still carries the pins, so the next run keeps them too.
     const again = generateSurfaces(api, { lockfile: parseLock(JSON.parse(files["lockstep.lock"]!)) }).files;
-    expect(again["sdk.ts"]).toBe(files["sdk.ts"]);
+    expect(tsSdkSource(again)).toBe(tsSdkSource(files));
     const report = buildNamesReport(api, { lockfile: old });
     expect(report.rows.find((row) => row.httpMethod === "POST")?.rule.method).toBe("lockfile");
     expect(report.rows.find((row) => row.httpMethod === "POST")?.alternatives.map((alt) => alt.name)).toContain("widgets.createItem");
@@ -397,14 +398,14 @@ describe("naming engine: lockfile stability", () => {
     expect(editedLock.units[postKey]!.contract).not.toBe(old.units[postKey]!.contract);
 
     const files = generateSurfaces(edited, { lockfile: old }).files;
-    expect(files["sdk.ts"]).toMatch(/^  delete_\(/m);
-    expect(files["sdk.ts"]).toContain("this.widgetsItems = new");
-    expect(files["sdk.ts"]).not.toContain("createItem");
+    expect(tsSdkSource(files)).toMatch(/^  delete_\(/m);
+    expect(tsSdkSource(files)).toContain("this.widgetsItems = new");
+    expect(tsSdkSource(files)).not.toContain("createItem");
     // The lock that comes back carries the new contract and the old names, so the next run keeps them too.
     const next = parseLock(JSON.parse(files["lockstep.lock"]!));
     expect(next.units[deleteKey]).toMatchObject({ contract: editedLock.units[deleteKey]!.contract, canonical: { verb: ["delete"] }, symbols: { ts: { name: "delete_" } } });
     expect(next.units[postKey]).toMatchObject({ contract: editedLock.units[postKey]!.contract, canonical: { resourcePath: ["widgetsItems"], verb: ["create"] } });
-    expect(generateSurfaces(edited, { lockfile: next }).files["sdk.ts"]).toBe(files["sdk.ts"]);
+    expect(tsSdkSource(generateSurfaces(edited, { lockfile: next }).files)).toBe(tsSdkSource(files));
 
     // lockstep upgrade still lists the rename, holds it until accepted, and moves it when accepted.
     const config = generationClientConfig();
@@ -415,7 +416,7 @@ describe("naming engine: lockfile stability", () => {
     expect(held.lock.units[deleteKey]?.symbols.ts?.name).toBe("delete_");
     const taken = applyUpgrade(edited, old, config, ["POST /widgets/{id}/items"]);
     expect(taken.lock.units[postKey]).toMatchObject({ canonical: { resourcePath: ["widgets"], verb: ["create", "item"] } });
-    expect(generateSurfaces(edited, { lockfile: taken.lock }).files["sdk.ts"]).toContain("createItem");
+    expect(tsSdkSource(generateSurfaces(edited, { lockfile: taken.lock }).files)).toContain("createItem");
   });
 
   it("plans a new operation around the frozen names instead of renaming them", () => {
@@ -437,17 +438,20 @@ describe("naming engine: lockfile stability", () => {
     const lock = parseLock(JSON.parse(first["lockstep.lock"]!));
     expect(Object.values(lock.units).some((unit) => unit.canonical?.resourcePath.join(".") === "inboxes.threads.emails")).toBe(true);
     const second = generateSurfaces(resend(), { ...options, lockfile: lock }).files;
-    expect(second["sdk.ts"]).toBe(first["sdk.ts"]);
-    expect(second["sdk.py"]).toBe(first["sdk.py"]);
+    expect(tsSdkSource(second)).toBe(tsSdkSource(first));
+    expect(pySdkSource(second)).toBe(pySdkSource(first));
     expect(second["lockstep.lock"]).toBe(formatLock(lock));
     // Flipping the policy does not move a shipped name either: the lock wins until lockstep upgrade. With the
     // policy gone the kit is nested by the default (design-pr3 decision 4), which also keeps the flat spelling of
     // each nested name as a deprecated alias: every shipped name stays, and only those aliases are added.
     const flat = generateSurfaces(resend(), { lockfile: lock }).files;
     expect(flat["surface-manifest.json"]).toBe(first["surface-manifest.json"]);
-    const added = flat["sdk.ts"]!.split("\n").filter((line) => !first["sdk.ts"]!.includes(line));
+    const added = tsSdkSource(flat)!.split("\n").filter((line) => !tsSdkSource(first)!.includes(line));
     expect(added.length).toBeGreaterThan(0);
-    expect(added.filter((line) => line.trim() && !/@deprecated Use `client\.|\(\.\.\.args: Parameters<|return this\.|^\s*\}$/.test(line))).toEqual([]);
+    // A native alias is a deprecated method that warns once and calls the renamed one (design-pr6 5.11), plus the
+    // imports of the types its signature names; the descriptor of the renamed method records the old name.
+    const alias = /"renamedFrom":\[|@deprecated Renamed to `|this\.#warn\(|return this\.#client\.|^\s*\}$|^ {2}[A-Za-z_$][\w$]*\(.*\): (APIPromise|PagePromise|Promise)<.*> \{$|^import /;
+    expect(added.filter((line) => line.trim() && !alias.test(line))).toEqual([]);
   });
 });
 

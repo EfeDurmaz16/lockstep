@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,13 +71,13 @@ describe("wire constants", () => {
     expect(attach.dispatch).toEqual({ query: { Action: "AttachInstances" }, headers: { "X-Target": "Scaling.Attach" } });
 
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const ts = files["sdk.ts"] ?? "";
+    const ts = tsSdkSource(files) ?? "";
     // Spread last, so a caller with a loose object cannot override the identity.
     expect(ts).toContain('...{"Action":"AttachInstances"}');
     expect(ts).toContain('...{"Action":"DetachInstances"}');
     // No caller header survives on this op, so the constants are the whole argument.
     expect(ts).toContain('{"X-Target":"Scaling.Attach"}');
-    const py = files["sdk.py"] ?? "";
+    const py = pySdkSource(files) ?? "";
     expect(py).toContain('**{"Action": "AttachInstances"}');
     expect(py).toContain('{"X-Target": "Scaling.Detach"}');
     // The params type carries the caller's field and not the constant.

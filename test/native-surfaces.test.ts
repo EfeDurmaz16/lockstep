@@ -1,3 +1,4 @@
+import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -97,14 +98,14 @@ describe("one native surface plan", () => {
     expect(row.cli.resource).toBe(kebab(row.mcp.resource));
     expect(row.cli.command).toBe(kebab(row.mcp.verb));
     expect(row.docs).toEqual({ resource: row.semantic.ts.resource, method: row.semantic.ts.method });
-    expect(first["sdk.ts"]).toContain(`export class ${row.semantic.ts.resource[0]!.toUpperCase()}${row.semantic.ts.resource.slice(1)}Resource`);
-    expect(first["sdk.ts"]).toContain("readonly raw: ");
-    expect(first["sdk.ts"]).toMatch(new RegExp(`^  ${row.raw.ts}: \\w+Resource\\["${row.semantic.ts.method}"\\];$`, "m"));
-    expect(first["sdk.py"]).toContain(`def ${row.semantic.py.method}(self, user_id: str, *`);
+    expect(tsSdkSource(first)).toContain(`export class ${row.semantic.ts.resource[0]!.toUpperCase()}${row.semantic.ts.resource.slice(1)}Resource`);
+    expect(tsSdkSource(first)).toContain("readonly raw: ");
+    expect(tsSdkSource(first)).toMatch(new RegExp(`^  ${row.raw.ts}: \\w+Resource\\["${row.semantic.ts.method}"\\];$`, "m"));
+    expect(pySdkSource(first)).toContain(`def ${row.semantic.py.method}(self, user_id: str, *`);
     // RawAPI is composed of one operations mixin per resource module.
-    expect(first["sdk.py"]).toMatch(/^class RawAPI\(_[A-Za-z]+Operations[^)]*\):$/m);
-    expect(first["sdk.py"]).toMatch(/^class AsyncRawAPI\(_Async[A-Za-z]+Operations[^)]*\):$/m);
-    expect(first["sdk.py"]).not.toContain("SimpleNamespace");
+    expect(pySdkSource(first)).toMatch(/^class RawAPI\(_[A-Za-z]+Operations[^)]*\):$/m);
+    expect(pySdkSource(first)).toMatch(/^class AsyncRawAPI\(_Async[A-Za-z]+Operations[^)]*\):$/m);
+    expect(pySdkSource(first)).not.toContain("SimpleNamespace");
     expect(readCliSpec(first["cli.ts"] ?? "")?.commands.map((command) => command.key)).toContain(`${row.cli.resource} ${row.cli.command}`);
     expect(first["mcp.ts"]).toContain(`"verb": ${JSON.stringify(row.mcp.verb)}`);
     expect(first["README.md"]).toContain(row.docs.method);
@@ -112,7 +113,7 @@ describe("one native surface plan", () => {
 
   it("exports permissive Pydantic v2 semantic models with opt-in strict parsing", () => {
     const ir = parseOpenApi("native.json", SPEC);
-    const py = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "";
+    const py = pySdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "";
 
     expect(py).toContain("from pydantic import BaseModel as _BaseModel, ConfigDict as _ConfigDict, Field as _Field");
     // ClassVar matches BaseModel's own declaration; defer_build compiles the schema on first use, not at import.
@@ -195,7 +196,7 @@ describe("one native surface plan", () => {
     const ir = parseOpenApi("native.json", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-native-py-http-"));
     const file = join(dir, "sdk.py");
-    writeFileSync(file, generateSurfaces(ir, { sanitizeIds: true }).files["sdk.py"] ?? "");
+    writeFileSync(file, pySdkSource(generateSurfaces(ir, { sanitizeIds: true }).files) ?? "");
     const probe = [
       "import importlib.util, json, sys, threading",
       "from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer",
