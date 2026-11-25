@@ -325,23 +325,30 @@ describe("vacuous success becomes exit 2", () => {
     const direct = await lockstep(dir, ["check", "schemas/common.yaml", "--json"]);
     expect(direct.status).toBe(2);
     expect(direct.stdout).toBe("");
-    expect(direct.stderr).toContain('lockstep check cannot judge: the spec ("Shared components") declares no operations and no webhooks');
+    expect(direct.stderr).toContain("lockstep check cannot judge: ");
+    expect(direct.stderr).toContain("the document declares no operation Lockstep can call");
     const init = await lockstep(dir, ["init"]);
     expect(init.stdout).toContain("also found schemas/common.yaml (OpenAPI 3.0.3, 0 operations), not used");
     const afterInit = await lockstep(dir, ["check"]);
     expect(afterInit.status).toBe(2);
-    expect(afterInit.stdout).not.toContain("Result: PASS");
+    expect(afterInit.stdout).not.toContain("lockstep check: PASS");
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it("check on a webhooks-only spec still passes with the corpus verdict shape", async () => {
+  // The evidence engine judges calls, and a webhooks-only document has none: exit 2. The corpus harness
+  // reads the old verdict through `check --legacy`, where such a document still passes (test/MIGRATION-pr5.md).
+  it("check on a webhooks-only spec cannot judge; check --legacy keeps the corpus verdict shape", async () => {
     const dir = project("webhooks-only");
     writeFileSync(join(dir, "notifications.json"), JSON.stringify({
       openapi: "3.1.0",
       info: { title: "N", version: "1.0.0" },
       webhooks: { "payment.settled": { post: { requestBody: { content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } }, responses: { 200: { description: "ok" } } } } },
     }));
-    const run = await lockstep(dir, ["check", "notifications.json", "--json"]);
+    const engine = await lockstep(dir, ["check", "notifications.json", "--json"]);
+    expect(engine.status).toBe(2);
+    expect(engine.stdout).toBe("");
+    expect(engine.stderr).toContain("lockstep check cannot judge: ");
+    const run = await lockstep(dir, ["check", "notifications.json", "--legacy", "--json"]);
     expect(run.status, run.stderr).toBe(0);
     // #77 moved check --json to the lockstep.check/v2 shape; the verdict keys the corpus reads stay.
     const verdict = JSON.parse(run.stdout) as Record<string, unknown>;
@@ -376,17 +383,23 @@ paths:
       responses: {"200": {description: ok}}
 `;
 
-  it("are a finding for check (exit 1) and a refusal for trust (exit 2)", async () => {
+  it("are a refusal for check above --max-omitted (exit 2), listed as omitted below it, and a refusal for trust (exit 2)", async () => {
     const dir = project("omissions");
     writeFileSync(join(dir, "spec.yaml"), OMITTING);
     const check = await lockstep(dir, ["check", "spec.yaml"]);
-    expect(check.status).toBe(1);
-    expect(check.stdout).toContain("Result: FAIL");
+    expect(check.status).toBe(2);
+    expect(check.stdout).toBe("");
+    expect(check.stderr).toContain("lockstep check cannot judge: 1 of 2 declared operations are omitted, above --max-omitted 10%; nothing was generated or sent");
+    const allowed = await lockstep(dir, ["check", "spec.yaml", "--max-omitted", "50%", "--subject", "control"]);
+    expect(allowed.status, allowed.stderr).toBe(0);
+    expect(allowed.stdout).toContain("1 of 2 operations proven on every subject");
+    expect(allowed.stdout).toContain("1 omitted from the model");
+    expect(allowed.stdout).not.toMatch(/\bverified\b/);
     const trust = await lockstep(dir, ["trust", "spec.yaml", "--base-url", notFound.url, "--registry", "none.json"]);
     expect(trust.status).toBe(2);
     expect(trust.stderr).toContain("POST /things - request body content-type application/xml is not supported");
     const docs = readFileSync(resolve("docs/cli.md"), "utf8");
-    expect(docs).toContain("or (for `check` only) operations Lockstep could not model");
+    expect(docs).toContain("`check` lists them as omitted in its coverage and exits 2 when they exceed `--max-omitted`");
     expect(docs).toContain("`audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2");
     rmSync(dir, { recursive: true, force: true });
   }, 180_000);
@@ -525,7 +538,7 @@ const URL_CASES: Record<string, UrlCase> = {
   generate: { args: (url) => ["generate", url, "--out", "kit"], exit: 0, stdout: "wrote " },
   polish: { args: (url) => ["polish", url, "--out", "kit"], exit: 0, stdout: "polish accepted" },
   upgrade: { before: (url) => [["generate", url, "--out", "kit"]], args: (url) => ["upgrade", url, "--out", "kit"], exit: 0, stdout: "upgrade:" },
-  check: { args: (url) => ["check", url], exit: 0, stdout: "Result: PASS" },
+  check: { args: (url) => ["check", url, "--subject", "control"], exit: 0, stdout: "lockstep check: PASS" },
   propose: { args: (url) => ["propose", url], exit: 0, stdout: "proposed 4 scenarios" },
   serve: { args: (url) => ["serve", url, "--port", "0"], exit: -1, stdout: "Resend reference server", until: "Ctrl-C" },
   trust: { args: (url) => ["trust", url, "--base-url", notFound.url, "--registry", "none.json"], exit: 2, stderr: "no GET returned a 2xx response" },

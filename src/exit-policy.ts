@@ -301,7 +301,7 @@ export interface ExitRow {
 
 export const EXIT_TABLE: readonly ExitRow[] = [
   { code: 0, name: "ok", meaning: "The command ran and judged. Nothing disagreed." },
-  { code: 1, name: "finding", meaning: "The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or (for `check` only) operations Lockstep could not model." },
+  { code: 1, name: "finding", meaning: "The command ran and judged. Something disagreed: a mismatch, a failed claim, an observed break, audit findings, or a `check` finding blamed on an SDK, the CLI, the MCP server or the API." },
   {
     code: 2,
     name: "cannot judge",

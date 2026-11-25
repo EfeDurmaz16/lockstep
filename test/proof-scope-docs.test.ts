@@ -41,13 +41,14 @@ describe("shipped proof-scope documentation", () => {
     expect(limitations).toContain("does not read `generate.out`, the existing `lockstep.lock`, `python.floor`, or generation style settings");
     expect(limitations).toContain("GraphQL SDL is local input to `inspect`, `generate`, `serve`, and the sampled local check");
     expect(limitations).toContain("preserves the SDL as `schema.graphql` and points the generated project at that copy");
-    expect(verification).toContain("selected temporary CLI=SDK calls");
-    expect(verification).toContain("generated reference server votes only");
-    expect(verification).toContain("every parameter-free GET");
-    expect(verification).toContain("every probe returns no HTTP status");
-    expect(verification).toContain("individual transport errors are gaps");
-    expect(verification).toContain("reachable oracle with zero covered operations is inconclusive");
-    expect(cli).toContain("the comparison is INCONCLUSIVE: no covered operation");
+    // check on the evidence engine: the scope the docs may claim is what the engine does.
+    expect(verification).toContain("An operation is `proven` only when every subject of the run is proven for it");
+    expect(verification).toContain("Read-only is the default: only GET and HEAD are sent");
+    expect(verification).toContain("No subject process holds it");
+    expect(verification).toContain("never fail a run");
+    expect(verification).toContain("Schema tag `lockstep.check/v3`");
+    expect(verification).not.toContain("generated reference server votes only");
+    expect(cli).toContain("nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set");
     expect(changeImpact).toContain("code-mode `mcp.ts` catalog entry or classic tool definition");
   });
 
@@ -69,9 +70,9 @@ describe("shipped proof-scope documentation", () => {
     expect(generatedReadme).not.toContain("both pass `lockstep check`");
     expect(generated["schema.graphql"]).toBe(source.endsWith("\n") ? source : `${source}\n`);
     expect(generated["openapi.yaml"]).toBeUndefined();
-    expect(checkHelp).toContain("probes every parameter-free GET");
-    expect(checkHelp).toContain("All candidates returning no HTTP status means");
-    expect(checkHelp).toContain("Reachable zero coverage");
+    expect(checkHelp).toContain("only GET and HEAD are sent");
+    expect(checkHelp).toContain("operations that could not be proven\nare listed, they do not fail it");
+    expect(checkHelp).toContain("the spec is GraphQL: REST judgments only");
     expect(generateHelp).toContain("source copy at openapi.yaml or schema.graphql");
     expect(generateHelp).toContain("15 modeled operations");
   });

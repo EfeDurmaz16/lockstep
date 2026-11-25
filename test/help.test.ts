@@ -34,15 +34,15 @@ describe("cli help", () => {
   });
 
   it("explains a single command", () => {
-    expect(formatHelp("check")).toContain("four sampled checks");
-    // --against gaps are every unsuccessful response, not just 404/501, and the
-    // operation limit is a documented flag rather than a silent truncation.
-    expect(formatHelp("check")).toContain("--against <url> [--limit N]");
-    expect(formatHelp("check")).toContain("auth or rate-limit refusal");
-    expect(formatHelp("check")).toContain("left eligible GETs unprobed");
-    expect(formatHelp("check")).not.toContain("(404 or 501)");
+    // check on the evidence engine: what is judged, what a live target may receive, and what the exit codes mean.
+    expect(formatHelp("check")).toContain("judges what\nwent over HTTP against the spec itself");
+    expect(formatHelp("check")).toContain("--base-url <url> (alias --against) checks a live API instead");
+    expect(formatHelp("check")).toContain("only GET and HEAD are sent");
+    expect(formatHelp("check")).toContain("no subject process ever holds it");
+    expect(formatHelp("check")).toContain("Exit 2: cannot judge");
+    expect(formatHelp("check")).not.toContain("four sampled checks");
     expect(formatHelp("generate")).toContain("source copy at openapi.yaml");
-    expect(formatHelp("check")).toContain("Reachable zero coverage");
+    expect(formatHelp("check")).toContain("operations that could not be proven\nare listed, they do not fail it");
     expect(formatHelp("generate")).toContain("source copy at openapi.yaml or schema.graphql");
     expect(formatHelp("generate")).toContain("selected input text");
     expect(formatHelp("generate")).toContain("one tool definition and dispatch branch per modeled operation");
