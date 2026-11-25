@@ -374,7 +374,7 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   // The index handed back answers pathLike() with the literals no fact or unread site accounts for.
   const data = witnessDataOf(witness);
   const left = new Set(unaccounted(witness.pathLike(), model.requests.filter((fact) => !hasNameGuess(fact)), model.unread));
-  return { model, witness: indexWitness({ hits: data.hits, pathLike: data.pathLike.filter((id) => left.has(data.hits[id]!)) }) };
+  return { model, witness: indexWitness({ hits: data.hits, pathLike: data.pathLike.filter((id) => left.has(data.hits[id]!)), ...(data.statics ? { statics: data.statics } : {}) }) };
 }
 
 export { readSdkIsolated, type IsolatedReadOptions } from "./isolate.js";

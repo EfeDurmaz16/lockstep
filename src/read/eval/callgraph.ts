@@ -281,13 +281,31 @@ function tablesOf(index: ProgramIndex): ClassTables {
 /** Names a class's constructor has, in every language the reader reads. */
 export const CTOR_NAMES: ReadonlySet<string> = new Set(["constructor", "__init__", "initialize", "__construct", "<init>"]);
 
+/** Per program: the first constructor-named function of each owner name and file, in facts.fns order. */
+const ctorsByOwner = new WeakMap<ProgramFacts, Map<string, FnIR>>();
+
+function ctorByOwner(facts: ProgramFacts, owner: string, file: string): FnIR | undefined {
+  let table = ctorsByOwner.get(facts);
+  if (!table) {
+    table = new Map();
+    for (const fn of facts.fns) {
+      if (fn.owner === undefined || !CTOR_NAMES.has(fn.name)) continue;
+      const key = `${fn.owner}\u0000${fn.file}`;
+      if (!table.has(key)) table.set(key, fn);
+    }
+    ctorsByOwner.set(facts, table);
+  }
+  return table.get(`${owner}\u0000${file}`);
+}
+
 /** The class's own constructor, if it declares one. */
 function ownCtor(cls: ClassIR, index: ProgramIndex): FnIR | undefined {
   for (const id of cls.methods) {
     const fn = index.fnById.get(id);
     if (fn && CTOR_NAMES.has(fn.name)) return fn;
   }
-  return index.facts.fns.find((fn) => fn.owner === cls.name && fn.file === cls.file && CTOR_NAMES.has(fn.name));
+  // A constructor the class lists nowhere, found by owner and file (one table per program, not a scan per call).
+  return ctorByOwner(index.facts, cls.name, cls.file);
 }
 
 /** Parameters a caller fills, in order: a Python self or cls is left out. */

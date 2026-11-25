@@ -29,6 +29,11 @@ export interface LiteralIndex {
 export interface WitnessData {
   hits: LiteralHit[];
   pathLike: number[];
+  /**
+   * Per hit, shapeOf(text).statics, as the scan already computed them: an index built from the data (in the
+   * worker, then again in the parent) need not shape every literal again. Computed when absent.
+   */
+  statics?: string[][];
 }
 
 /** Code signals the judgment reads, each with where it was seen (at most 20 kept per kind). */
@@ -184,7 +189,7 @@ const DATA = new WeakMap<LiteralIndex, WitnessData>();
 
 /** An index over literal hits. `pathLike` are indexes into `hits`. */
 export function indexWitness(data: WitnessData): LiteralIndex {
-  const statics = data.hits.map((hit) => shapeOf(hit.text).statics);
+  const statics = data.statics ?? data.hits.map((hit) => shapeOf(hit.text).statics);
   const postings = new Map<string, number[]>();
   statics.forEach((segments, id) => {
     for (const segment of new Set(segments)) {
@@ -234,7 +239,7 @@ function isSubsequence(wanted: readonly string[], have: readonly string[]): bool
 export function scanSources(files: readonly SourceFile[]): { witness: LiteralIndex; signals: SourceSignals } {
   const signals: SourceSignals = { graphql: [], dynamicDispatch: [] };
   const built = collect(files, signals);
-  return { witness: indexWitness({ hits: built.hits, pathLike: built.pathLike }), signals };
+  return { witness: indexWitness({ hits: built.hits, pathLike: built.pathLike, statics: built.statics }), signals };
 }
 
 /** One pass over every non-skipped source file with a string-literal scanner per language family. */
