@@ -9,6 +9,7 @@
  * content type of the body a client sends (BodyEncoding has no bytes or text).
  */
 import type { ClientModel, OperationContract } from "../client/model.js";
+import { screaming, words } from "../client/names/words.js";
 import { defaultAuthOf, type TransportPlan } from "../client/transport.js";
 import { canonicalJson } from "../corpus-registry.js";
 import { indexGraph } from "../graph/index.js";
@@ -223,4 +224,9 @@ export function descriptorsOf(model: ClientModel, graph: ApiGraph, target: SdkTa
     out.set(contract.key, descriptorOf(contract, graph, { index, target, transport: model.transport }));
   }
   return out;
+}
+
+/** The module-private descriptor constant of an operation (design 4.7): `_OP_<SCREAMING(canonical.full)>`. One spelling for every pack that names it. */
+export function descriptorConstName(canonicalFull: string): string {
+  return `_OP_${screaming(words(canonicalFull))}`;
 }

@@ -21,6 +21,14 @@ export interface KitStats {
 }
 export const STATS_FILE = ".lockstep.stats.yml";
 
+/** Lines of a rendered text (a final newline ends the last line, it does not start one). The one line count every pack's budget uses. */
+export function lineCount(text: string): number {
+  if (!text) return 0;
+  let count = 1;
+  for (let index = text.indexOf("\n"); index >= 0; index = text.indexOf("\n", index + 1)) count += 1;
+  return text.endsWith("\n") ? count - 1 : count;
+}
+
 export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly EmitResult[]): KitStats {
   const total = model.operations.size;
   const counted = new Map<SdkTarget, number>(results.map((result) => [result.stamp.target, result.stats.operations] as const));
