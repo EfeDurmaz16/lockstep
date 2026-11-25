@@ -66,7 +66,12 @@ export function filesDigest(files: readonly SourceFile[]): Digest {
 
 /** The one JSON-or-YAML read of spec text: JSON when the text opens with "{", YAML otherwise. */
 export function parseSpecText(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+  return isJsonSpecText(text) ? JSON.parse(text) : parseYaml(text);
+}
+
+/** Whether parseSpecText reads `text` with JSON.parse, whose value is a tree: no node of it sits in two places. */
+export function isJsonSpecText(text: string): boolean {
+  return text.trimStart().startsWith("{");
 }
 
 /**

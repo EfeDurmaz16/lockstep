@@ -6,6 +6,7 @@ import {
   dialectOf,
   contentDigest,
   filesDigest,
+  isJsonSpecText,
   parseSpecText,
   sniffDialect,
   type Dialect,
@@ -51,6 +52,8 @@ export function loadApi(input: string, options: LoadOptions = {}): SourceDocumen
       refs: overlay?.refs,
       remoteDocs: options.remoteDocs,
       remoteRedirects: options.remoteRedirects,
+      // JSON text read here is a tree nothing else holds; an overlay may have put one value in two places.
+      tree: !overlay && isJsonSpecText(text),
     });
     doc = trace.document;
   }
