@@ -236,10 +236,10 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     name: "ci-proof",
     usage: "ci-proof [--out dir]",
     async run(argv) {
-      const { runCiProof } = await import("./ci-proof.js");
+      const { runCiProof, failing } = await import("./ci-proof.js");
       const result = await runCiProof(resolve(arg("--out", argv) ?? "experiments/ci"));
-      process.stdout.write(`ci-proof: lie ${result.lie.findings.length} findings, pass ${result.pass.findings.length}\n`);
-      process.exit(result.lie.findings.length > 0 && result.pass.findings.length === 0 ? 0 : 1);
+      process.stdout.write(`ci-proof: lie ${failing(result.lie).length} findings, pass ${failing(result.pass).length}\n`);
+      process.exit(failing(result.lie).length > 0 && failing(result.pass).length === 0 ? 0 : 1);
     },
   },
   {

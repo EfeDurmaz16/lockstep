@@ -1,20 +1,25 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { startHarborServer } from "../../examples/harbor/server.js";
-import { loadAuditConfig, runAudit, type AuditResult } from "../../src/audit.js";
+import { loadAuditConfig, runAudit, type AuditRun } from "../../src/audit.js";
 import { renderAuditProjectCi } from "../../src/regression.js";
 import { packageRoot } from "../../src/project.js";
+import { judgeEngine } from "../../src/exit-policy.js";
 
-function formatAudit(result: AuditResult): string {
-  const lines = [`${result.name}: ${result.findings.length} findings, ${result.runs.length} scenarios, mode ${result.mode}`];
-  for (const finding of result.findings) {
-    lines.push(`  ${finding.severity} ${finding.id} ${finding.cause}`);
-  }
-  lines.push(`exit ${result.findings.length ? 1 : 0}`);
+/** Findings that fail the audit: the ones the engine's verdict lists as gating. */
+export function failing(run: AuditRun): AuditRun["verdict"]["findings"] {
+  return run.verdict.findings.filter((finding) => run.verdict.gating.includes(finding.fingerprint));
+}
+
+function formatAudit(run: AuditRun): string {
+  const found = failing(run);
+  const lines = [`${run.config.name}: ${found.length} findings that fail the audit, result ${run.verdict.result}, target ${run.target}`];
+  for (const finding of found) lines.push(`  ${finding.severity} ${finding.code} ${finding.claim}`);
+  lines.push(`exit ${judgeEngine("audit", run.verdict).exit}`);
   return `${lines.join("\n")}\n`;
 }
 
-export async function runCiProof(outDir = resolve(packageRoot(), "experiments/ci")): Promise<{ lie: AuditResult; pass: AuditResult }> {
+export async function runCiProof(outDir = resolve(packageRoot(), "experiments/ci")): Promise<{ lie: AuditRun; pass: AuditRun }> {
   const root = packageRoot();
   const server = await startHarborServer(0);
   const config = loadAuditConfig(join(root, "examples/harbor/lockstep.yaml"));
@@ -50,8 +55,8 @@ export async function runCiProof(outDir = resolve(packageRoot(), "experiments/ci
       "",
       `| Run | Findings | Exit |`,
       `| --- | ---: | ---: |`,
-      `| injected Python 0.1.0 lie | ${lie.findings.length} | ${lie.findings.length ? 1 : 0} |`,
-      `| fixed Python 0.1.1 | ${pass.findings.length} | ${pass.findings.length ? 1 : 0} |`,
+      `| injected Python 0.1.0 lie | ${failing(lie).length} | ${judgeEngine("audit", lie.verdict).exit} |`,
+      `| fixed Python 0.1.1 | ${failing(pass).length} | ${judgeEngine("audit", pass.verdict).exit} |`,
       "",
       "See `lie.txt` and `pass.txt`. Tokens are not written.",
       "",
