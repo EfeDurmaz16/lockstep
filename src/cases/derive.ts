@@ -22,10 +22,16 @@ const DEFAULT_MAX = 6;
 /** The walk an iterate case makes on a stand-in. */
 const PAGES: Extract<Variant, { kind: "pages" }> = { kind: "pages", pages: 3, perPage: 2 };
 
-function writesOf(operation: ContractOperation): CaseWrites {
+/**
+ * What one operation does to the target, from the contract's wire safety and the graph's kind.
+ * The one rule: cases and flows (src/flows/authored.ts hands this on) claim the same writes for
+ * the same operation. Only an unsafe create "creates"; a repeatable write (PUT) "mutates".
+ */
+export function writesOf(operation: ContractOperation): CaseWrites {
   if (operation.safety === "safe") return "none";
   if (operation.safety === "destructive") return "deletes";
-  return operation.node.kind.value === "create" ? "creates" : "mutates";
+  if (operation.safety === "unsafe" && operation.node.kind.value === "create") return "creates";
+  return "mutates";
 }
 
 function paramKind(param: ContractParam): "primitive" | "array" | "object" {

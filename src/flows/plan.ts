@@ -10,8 +10,8 @@
  * - authored: given by the caller, kept as given.
  * - read-walk: for each resource with a list: list, get by the first row's id, each
  *   sub-collection list, one page walk.
- * - lifecycle, only when writes are possible: create, get (round-trip), list (visible-in-list),
- *   update (round-trip), get; teardown: delete, get (gone-after-delete). Ordered by dependency
+ * - lifecycle, only when writes are possible: create, get, list, update, get; teardown: delete,
+ *   get (gone-after-delete). Ordered by dependency
  *   layer, so a resource another one reads comes first.
  * - single: every operation nothing above reached, behind the steps that feed it.
  *
@@ -293,10 +293,10 @@ function lifecycle(ctx: Ctx, resource: ResourceDef): Flow | undefined {
   const created = builder.add(resource.create);
   if (isWhy(created)) return undefined;
   const from = { key: resource.create, step: created };
-  if (resource.get) builder.add(resource.get, { prefer: from.key, mustBind: created, expect: [{ kind: "round-trip" }] });
-  if (resource.list) builder.add(resource.list, { expect: [{ kind: "visible-in-list", list: resource.list }] });
+  if (resource.get) builder.add(resource.get, { prefer: from.key, mustBind: created });
+  if (resource.list) builder.add(resource.list, {});
   if (resource.update) {
-    const updated = builder.add(resource.update, { prefer: from.key, mustBind: created, gen: "full", expect: [{ kind: "round-trip" }] });
+    const updated = builder.add(resource.update, { prefer: from.key, mustBind: created, gen: "full" });
     if (!isWhy(updated) && resource.get) builder.add(resource.get, { prefer: from.key, mustBind: created });
   }
   const teardown: FlowStep[] = [];

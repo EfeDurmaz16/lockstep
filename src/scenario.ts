@@ -1,6 +1,7 @@
-// The scenario file: its shape and its reader. A scenario is run as an authored flow
-// (src/flows/authored.ts reads the same document for the engine).
-import { parseYaml } from "./source/yaml.js";
+// The scenario file's types, and its reader as a function that throws. There is one parser of the
+// format: readScenarioFile in src/flows/authored.ts. This module is its face for callers that load
+// a file before any spec is known (audit, diff) and must not run a file that is partly unreadable.
+import { readScenarioFile } from "./flows/authored.js";
 
 export interface ScenarioStep {
   id?: string;
@@ -32,31 +33,13 @@ export interface ScenarioDoc {
   scenarios: Scenario[];
 }
 
+/** The scenarios of a file, read by the one reader. Throws the first problem that left a scenario out. */
 export function parseScenarioDoc(text: string): ScenarioDoc {
-  const raw = (text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text)) as ScenarioDoc;
-  if (!raw || !Array.isArray(raw.scenarios)) throw new Error("scenario file needs a scenarios array");
-  const scenarioIds = new Set<string>();
-  for (const scenario of raw.scenarios) {
-    if (!scenario || typeof scenario.name !== "string" || !scenario.name.trim()) {
-      throw new Error("every scenario needs a nonempty name string");
-    }
-    if (!Array.isArray(scenario.steps)) throw new Error(`scenario ${scenario.name} needs a steps array`);
-    if (scenario.id !== undefined) {
-      if (typeof scenario.id !== "string" || !scenario.id.trim()) {
-        throw new Error(`scenario ${scenario.name} id must be a nonempty string`);
-      }
-      if (scenarioIds.has(scenario.id)) throw new Error(`duplicate scenario id ${scenario.id}`);
-      scenarioIds.add(scenario.id);
-    }
-    const stepIds = new Set<string>();
-    for (const step of scenario.steps) {
-      if (!step || step.id === undefined) continue;
-      if (typeof step.id !== "string" || !step.id.trim()) {
-        throw new Error(`scenario ${scenario.name} step id must be a nonempty string`);
-      }
-      if (stepIds.has(step.id)) throw new Error(`duplicate step id ${step.id} in scenario ${scenario.name}`);
-      stepIds.add(step.id);
-    }
-  }
-  return raw;
+  const read = readScenarioFile(text);
+  if (read.fatal.length > 0) throw new Error(read.fatal[0]);
+  return {
+    ...(read.name !== undefined ? { name: read.name } : {}),
+    ...(read.token !== undefined ? { token: read.token } : {}),
+    scenarios: read.flows as Scenario[],
+  };
 }

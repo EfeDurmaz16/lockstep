@@ -48,7 +48,8 @@ describe("planFlows on Harbor against the stand-in", () => {
   it("the customer lifecycle is create, get, list, update, get, each id read from the create response", () => {
     const flow = flowOf(plan, "lifecycle:customers");
     expect(ops(flow)).toEqual(["POST /v1/customers", "GET /v1/customers/{id}", "GET /v1/customers", "PATCH /v1/customers/{id}", "GET /v1/customers/{id}"]);
-    expect(flow.steps.map((step) => step.expect)).toEqual([[], [{ kind: "round-trip" }], [{ kind: "visible-in-list", list: "GET /v1/customers" }], [{ kind: "round-trip" }], []]);
+    // No step of a lifecycle carries an expectation nothing judges (round-trip and visible-in-list were cut).
+    expect(flow.steps.map((step) => step.expect)).toEqual([[], [], [], [], []]);
     for (const at of [1, 3, 4]) expect(flow.steps[at]!.bind).toEqual({ "/path/id": { step: 0, value: { from: "body", path: ["id"] } } });
     expect(flow.steps[0]!.bind).toEqual({});
     expect(flow.writes).toBe("mutates");

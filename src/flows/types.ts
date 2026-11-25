@@ -55,11 +55,13 @@ export interface FlowGraph {
   unfed: Array<{ operationKey: string; inputs: string[] }>;
 }
 
+/**
+ * What a step expects of its answer. Both kinds are judged (src/judge/flow.ts). DESIGN 3.6 also
+ * named "round-trip" and "visible-in-list"; they were planned and never judged, and are cut: a
+ * real API normalizes what it stores and pages its lists, so neither can be told from a fault.
+ */
 export type Expectation =
   | { kind: "status"; status: number }
-  /** Every field sent on create or update reads back equal. */
-  | { kind: "round-trip" }
-  | { kind: "visible-in-list"; list: string }
   | { kind: "gone-after-delete" };
 
 export interface FlowStep {

@@ -398,10 +398,20 @@ function slotMatch(slot: ParamSlot, pattern: string, literal: string): Partial<S
 /** How many requests a walk over this variant makes: one per page, plus the empty page some page schemes end on. */
 export function pageRequests(operation: ContractOperation, variant: Extract<Variant, { kind: "pages" }>): number {
   const scheme = operation.node.pagination?.value.scheme;
-  return variant.pages + (scheme?.kind === "page" && scheme.terminal === "emptyPage" ? 1 : 0);
+  return variant.pages + (endsOnEmptyPage(scheme) ? 1 : 0);
 }
 
-interface Page { match: Partial<StepMatch>; respond: Respond }
+/**
+ * Page numbers with no page count end only when a page comes back empty. So may an offset walk:
+ * with no total it must, and with a total a pager may still read on until a page is empty (the
+ * kits' pagers do). The empty page is scripted for every offset list; a pager that stops at the
+ * total sends one request fewer, which `maxAttempts` allows.
+ */
+function endsOnEmptyPage(scheme: PaginationFact["scheme"] | undefined): boolean {
+  return (scheme?.kind === "page" && scheme.terminal === "emptyPage") || scheme?.kind === "offset";
+}
+
+interface Page { match: Partial<StepMatch>; respond: Respond; /** Tried after every scripted page with a match of its own, before the first page. */ afterPages?: boolean }
 
 function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, fact: PaginationFact, pages: number, perPage: number, path: string): Page[] | { ok: false; reason: string; pointer: `#${string}` } {
   const base = successBody(operation, input, seed);
@@ -500,10 +510,16 @@ function pagesFor(operation: ContractOperation, input: CaseInput, seed: number, 
     if (Object.keys(headers).length > 0) respond.headers = { ...respond.headers, ...headers };
     out.push({ match, respond });
   }
-  if (scheme.kind === "page" && scheme.terminal === "emptyPage") {
+  if (endsOnEmptyPage(scheme) && (scheme.kind === "page" || scheme.kind === "offset")) {
+    // Without this page a correct pager asks past the last scripted page, gets page 1 again and stops on "no progress".
     const empty = bodyOf([]);
     if (!valid(empty)) return refuse("an empty page does not fit the response schema");
-    out.push({ match: slotMatch(scheme.in, `^${scheme.start + pages}$`, String(scheme.start + pages)), respond: respondOf(base.pick, empty, seed) });
+    if (scheme.kind === "page") out.push({ match: slotMatch(scheme.in, `^${scheme.start + pages}$`, String(scheme.start + pages)), respond: respondOf(base.pick, empty, seed) });
+    // An offset the script holds no page for is past what a walk in steps of the page size reaches:
+    // it gets the empty page, not page 1 again. A pager that jumps by a size of its own (20 where
+    // the page held 2) then stops at once and is judged for the rows it skipped, instead of being
+    // fed page 1 until its own cap (5,000 requests per call were seen).
+    else out.push({ match: slotMatch(scheme.in, "^[1-9][0-9]*$", String(total)), respond: respondOf(base.pick, empty, seed), afterPages: scheme.in.in === "query" || scheme.in.in === "header" });
   }
   return out;
 }
@@ -545,7 +561,8 @@ export function caseScript(operation: ContractOperation, input: CaseInput, seed:
     const pages = pagesFor(operation, input, seed, fact, variant.pages, variant.perPage, `${trimBase(basePath ?? "")}${concretePath(operation, input)}`);
     if ("ok" in pages) return pages;
     // Later pages first: they ask for their cursor, the first page asks for nothing.
-    const steps = pages.map((page, index): Step => ({ id: `page-${index + 1}`, match: { ...match, ...page.match }, respond: [page.respond] })).reverse();
+    const ordered = [...pages.slice(1).filter((page) => !page.afterPages).reverse(), ...pages.filter((page) => page.afterPages), pages[0]!];
+    const steps = ordered.map((page): Step => ({ id: `page-${pages.indexOf(page) + 1}`, match: { ...match, ...page.match }, respond: [page.respond] }));
     return { ok: true, value: { name, steps }, built: none, seed, tags: [`pagination:${fact.scheme.kind}`] };
   }
 

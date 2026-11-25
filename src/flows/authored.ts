@@ -7,6 +7,7 @@
  * a scenario that names a capture nobody made, or an argument the operation does not declare, is
  * kept as written and reported.
  */
+import { writesOf } from "../cases/derive.js";
 import type { CaseInput, CaseWrites } from "../cases/types.js";
 import type { Contract, ContractOperation } from "../contract/types.js";
 import type { Use, ValuePath } from "../graph/types.js";
@@ -221,24 +222,50 @@ function readStep(raw: unknown, label: string, problems: string[]): AuthoredStep
  * operationId or an OperationKey. Never throws.
  */
 export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuthoredFlows {
+  const { flows, problems } = readFlows(text, contract);
+  return { flows, problems };
+}
+
+/** A scenario file read for its shape alone, before any spec is known: what audit and diff load. */
+export interface ScenarioFile extends ParsedAuthoredFlows {
+  name?: string;
+  /** The file's own `token` line. The engine never reads it; audit registers it as a credential. */
+  token?: string;
+  /** The problems that left a scenario out, or the whole file unread. A caller that must not run a partial file throws on these. */
+  fatal: string[];
+}
+
+/**
+ * The one reader of the scenario format. Without a contract only the shape is checked; with one,
+ * operations, arguments and captures are checked too (`parseAuthoredFlows`). Never throws.
+ */
+export function readScenarioFile(text: string): ScenarioFile {
+  return readFlows(text, undefined);
+}
+
+function readFlows(text: string, contract: Contract | undefined): ScenarioFile {
   const problems: string[] = [];
+  const fatal: string[] = [];
   let raw: unknown;
   try {
     raw = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
   } catch (error) {
-    return { flows: [], problems: [`the scenario file does not parse: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`] };
+    const line = `the scenario file does not parse: ${error instanceof Error ? error.message.split("\n")[0] : String(error)}`;
+    return { flows: [], problems: [line], fatal: [line] };
   }
-  if (!isPlainMap(raw) || !Array.isArray(raw.scenarios)) return { flows: [], problems: ["the scenario file needs a scenarios array"] };
+  if (!isPlainMap(raw) || !Array.isArray(raw.scenarios)) return { flows: [], problems: ["the scenario file needs a scenarios array"], fatal: ["the scenario file needs a scenarios array"] };
 
   const flows: AuthoredFlow[] = [];
   const scenarioIds = new Set<string>();
   raw.scenarios.forEach((entry: unknown, position: number) => {
     if (!isPlainMap(entry) || typeof entry.name !== "string" || !entry.name.trim()) {
       problems.push(`scenario ${position + 1}: every scenario needs a nonempty name`);
+      fatal.push(`scenario ${position + 1}: every scenario needs a nonempty name`);
       return;
     }
     const name = entry.name;
     let usable = true;
+    const before = problems.length;
     const bad = (line: string): void => {
       problems.push(line);
       usable = false;
@@ -253,6 +280,7 @@ export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuth
     if (entry.ignore !== undefined && !(Array.isArray(entry.ignore) && entry.ignore.every((item) => typeof item === "string"))) bad(`scenario ${name}: ignore must be a list of field names`);
     if (!Array.isArray(entry.steps)) {
       problems.push(`scenario ${name}: needs a steps array`);
+      fatal.push(`scenario ${name}: needs a steps array`);
       return;
     }
 
@@ -269,6 +297,10 @@ export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuth
       if (step.id !== undefined) {
         if (stepIds.has(step.id)) bad(`scenario ${name}: duplicate step id ${step.id}`);
         stepIds.add(step.id);
+      }
+      if (!contract) {
+        steps.push(step);
+        return;
       }
       const key = resolveOperation(contract, step.operation);
       const operation = key ? contract.operation(key) : undefined;
@@ -289,7 +321,10 @@ export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuth
       for (const capture of Object.keys(step.capture ?? {})) captured.add(capture);
       steps.push(step);
     });
-    if (!usable) return;
+    if (!usable) {
+      fatal.push(...problems.slice(before));
+      return;
+    }
     flows.push({
       ...(typeof entry.id === "string" ? { id: entry.id } : {}),
       name,
@@ -299,19 +334,20 @@ export function parseAuthoredFlows(text: string, contract: Contract): ParsedAuth
       steps,
     });
   });
-  return { flows, problems };
+  return {
+    flows,
+    problems,
+    fatal,
+    ...(typeof raw.name === "string" ? { name: raw.name } : {}),
+    ...(typeof raw.token === "string" ? { token: raw.token } : {}),
+  };
 }
 
 /** Not public: shared with plan.ts. Least to most severe. */
 export const WRITE_RANK: readonly CaseWrites[] = ["none", "creates", "mutates", "deletes"];
 
-/** What one operation does to the target, from the contract's wire safety and the graph's kind. */
-export function writesOf(operation: ContractOperation): CaseWrites {
-  if (operation.safety === "safe") return "none";
-  if (operation.safety === "destructive") return "deletes";
-  if (operation.safety === "unsafe" && operation.node.kind.value === "create") return "creates";
-  return "mutates";
-}
+// writesOf lives in src/cases/derive.ts: cases and flows read one rule.
+export { writesOf };
 
 /**
  * An authored flow as a Flow of kind "authored": step order kept, captures as `bind` entries,
