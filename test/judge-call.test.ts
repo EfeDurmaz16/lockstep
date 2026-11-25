@@ -3,6 +3,7 @@ import { deriveCases } from "../src/cases/derive.js";
 import { wireRequestOf } from "../src/cases/values.js";
 import type { WireCase } from "../src/cases/types.js";
 import { openContract } from "../src/contract/doc.js";
+import { PLANTED_HEADER } from "../src/contract/marks.js";
 import { placementsOf } from "../src/contract/security.js";
 import type { ContractOperation } from "../src/contract/types.js";
 import { isRefusal, judgeCall } from "../src/judge/index.js";
@@ -238,6 +239,38 @@ describe("judgeCall over a case, a proxy session and a sender", () => {
     expect(judged.findings[0]!.claim).toContain("query:api_key");
     expect(judged.stages.security).toBe("fail");
     expect(judged.proven).toBe(false);
+  });
+
+  it("an answer that breaks the contract is the answer's finding: what the subject did with it is not judged", async () => {
+    const made = await session("ts");
+    const wireCase = byId("GET /orders/{id}#required-only");
+    const { records } = await send(made, wireCase);
+    const body = JSON.parse(Buffer.from(records[0]!.exchange.response!.bodyBase64, "base64").toString("utf8")) as Record<string, unknown>;
+    const broken = Buffer.from(JSON.stringify({ ...body, id: 7 })).toString("base64");
+    const bad: EvidenceRecord[] = [{ ...records[0]!, exchange: { ...records[0]!.exchange, response: { ...records[0]!.exchange.response!, bodyBase64: broken } } }];
+    const threw: Outcome = { kind: "error", error: { className: "DecodeError", isSdkError: true, message: "id is not a string" } };
+    const judged = judgeCall(bad, threw, ctxOf(wireCase, TS));
+    expect(judged.findings.map((finding) => [finding.code, finding.blame])).toEqual([["LS-RES-SCHEMA", "standin"]]);
+    expect(judged.stages.decode).toBe("skipped");
+    expect(judged.proven).toBe(false);
+    // The same throw on the answer as it was sent is the subject's.
+    expect(judgeCall(records, threw, ctxOf(wireCase, TS)).findings.map((finding) => [finding.code, finding.blame])).toEqual([["LS-DEC-THREW-ON-SUCCESS", "sdk"]]);
+  });
+
+  it("a planted fault answer is not judged as the target's answer; without the mark the same answer is", async () => {
+    const made = await session("ts");
+    const wireCase = byId("GET /orders/{id}#required-only");
+    const { records, outcome } = await send(made, wireCase);
+    const first = records[0]!.exchange;
+    const answer = (planted: boolean): EvidenceRecord => ({
+      ...records[0]!,
+      exchange: { ...first, seq: first.seq - 1, response: { ...first.response!, status: 503, headers: planted ? [[PLANTED_HEADER, "1"]] : [], bodyBase64: "", bodyBytes: 0 } },
+    });
+    const withMark = judgeCall([answer(true), records[0]!], outcome, ctxOf(wireCase, TS));
+    expect(withMark.findings.filter((finding) => finding.code.startsWith("LS-RES-"))).toEqual([]);
+    expect(withMark.stages.status).toBe("pass");
+    const without = judgeCall([answer(false), records[0]!], outcome, ctxOf(wireCase, TS));
+    expect(without.findings.map((finding) => finding.code)).toContain("LS-RES-STATUS-UNDECLARED");
   });
 
   it("an empty window is neither proven nor an error path", () => {

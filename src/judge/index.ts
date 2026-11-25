@@ -125,12 +125,17 @@ export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome |
   const context: JudgeContext = operation && key !== ctx.call.operationKey ? { ...ctx, call: { ...ctx.call, operationKey: operation.key } } : ctx;
   const last = exchanges.at(-1);
 
+  const brokenAnswer = stages["content-type"] === "fail" || stages["response-body"] === "fail";
   let attemptIssues: RawIssue[] = [];
   let decodeIssues: RawIssue[] = [];
   if (operation && last && !refused) {
     attemptIssues = judgeAttempts(attemptReport(ordered, operation), context);
     stages = { ...stages, attempts: attemptIssues.length ? "fail" : "pass" };
-    if (outcome !== undefined) {
+    if (outcome !== undefined && brokenAnswer) {
+      // The subject was handed an answer that breaks the contract. Whatever it did with it (threw, dropped a
+      // field it could not type) says nothing about the subject: the finding is the answer's own, raised above.
+      stages = { ...stages, decode: "skipped" };
+    } else if (outcome !== undefined) {
       decodeIssues = judgeDecode(outcome, last, context, exchanges);
       const unread = context.call.mode === "raw" || context.call.mode === "stream";
       stages = { ...stages, decode: decodeIssues.length ? "fail" : unread ? "not-applicable" : "pass" };
