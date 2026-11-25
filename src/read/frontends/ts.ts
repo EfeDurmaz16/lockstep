@@ -1430,24 +1430,79 @@ function entryFile(fileSet: ReadonlySet<string>, manifest: Record<string, unknow
   return fileSet.size === 1 ? [...fileSet][0] : undefined;
 }
 
-/** The id an export name of a file stands for, through re-exports and imports. Iterative. */
-function resolveExport(states: ReadonlyMap<string, FileState>, file: string, name: string): string | undefined {
+/** Keys one search may see before it stops looking further. */
+const EXPORT_SEARCH_CAP = 4000;
+
+/**
+ * The names a file can export under their own name: its own, and those of every file it re-exports with
+ * `export *`, however deep. One walk per file, kept: an entry file that stars 735 model files asks for each.
+ */
+function starNames(states: ReadonlyMap<string, FileState>, known: Map<string, Set<string>>, file: string): Set<string> {
+  let names = known.get(file);
+  if (names) return names;
+  names = new Set<string>();
+  const seen = new Set<string>([file]);
+  const queue = [file];
+  for (let at = 0; at < queue.length; at += 1) {
+    const state = states.get(queue[at]!);
+    if (!state) continue;
+    for (const name of state.exportsLocal.keys()) names.add(name);
+    for (const name of state.exportsFrom.keys()) names.add(name);
+    for (const star of state.stars) {
+      if (seen.has(star)) continue;
+      seen.add(star);
+      queue.push(star);
+    }
+  }
+  known.set(file, names);
+  return names;
+}
+
+/** What resolveExport may leave out: the names each file can export through its stars, and how many files a search can see. */
+interface StarIndex {
+  names: Map<string, Set<string>>;
+  files: number;
+}
+
+function starIndex(states: ReadonlyMap<string, FileState>): StarIndex {
+  const outside = new Set<string>();
+  for (const state of states.values()) for (const star of state.stars) if (!states.has(star)) outside.add(star);
+  return { names: new Map(), files: states.size + outside.size };
+}
+
+/**
+ * The id an export name of a file stands for, through re-exports and imports. Iterative. With `stars`, a star
+ * whose files cannot export the name is not walked: walking it finds nothing and only fills `seen`, and with
+ * 735 starred files the walk was the square of them (segmentio public-api-sdk-typescript, a fifth of its
+ * read). The search stops looking further after EXPORT_SEARCH_CAP keys; a search that could have reached
+ * that cap with every star walked (files times the names it went through) is run again with every star.
+ */
+function resolveExport(states: ReadonlyMap<string, FileState>, file: string, name: string, stars?: StarIndex): string | undefined {
   const stack = [{ file, name }];
   const seen = new Set<string>();
+  const names = new Set<string>([name]);
+  let found: string | undefined;
   while (stack.length > 0) {
     const current = stack.pop()!;
     const key = `${current.file}\0${current.name}`;
-    if (seen.has(key) || seen.size > 4000) continue;
+    if (seen.has(key) || seen.size > EXPORT_SEARCH_CAP) continue;
     seen.add(key);
     const state = states.get(current.file);
     if (!state) continue;
     const local = state.exportsLocal.get(current.name);
     if (local !== undefined) {
       const declared = state.decls.get(local);
-      if (declared) return declared;
+      if (declared) {
+        found = declared;
+        break;
+      }
       const imported = state.importsByLocal.get(local);
       if (imported && states.has(imported.from)) {
-        if (imported.imported === "*") return `${imported.from}#*`;
+        if (imported.imported === "*") {
+          found = `${imported.from}#*`;
+          break;
+        }
+        names.add(imported.imported);
         stack.push({ file: imported.from, name: imported.imported });
       }
       continue;
@@ -1455,13 +1510,18 @@ function resolveExport(states: ReadonlyMap<string, FileState>, file: string, nam
     const via = state.exportsFrom.get(current.name);
     if (via) {
       if (!states.has(via.from)) continue;
-      if (via.imported === "*") return `${via.from}#*`;
+      if (via.imported === "*") {
+        found = `${via.from}#*`;
+        break;
+      }
+      names.add(via.imported);
       stack.push({ file: via.from, name: via.imported });
       continue;
     }
-    if (current.name !== "default") for (const star of state.stars) stack.push({ file: star, name: current.name });
+    if (current.name !== "default") for (const star of state.stars) if (!stars || starNames(states, stars.names, star).has(current.name)) stack.push({ file: star, name: current.name });
   }
-  return undefined;
+  if (stars && stars.files * names.size > EXPORT_SEARCH_CAP) return resolveExport(states, file, name);
+  return found;
 }
 
 function entryExports(states: ReadonlyMap<string, FileState>, entry: string | undefined): EntryExports {
@@ -1483,8 +1543,9 @@ function entryExports(states: ReadonlyMap<string, FileState>, entry: string | un
       out.reexports.push(star);
     }
   }
+  const stars = starIndex(states);
   for (const name of [...names].sort()) {
-    const id = resolveExport(states, entry, name);
+    const id = resolveExport(states, entry, name, stars);
     if (id) out.names[name] = id;
   }
   return out;
