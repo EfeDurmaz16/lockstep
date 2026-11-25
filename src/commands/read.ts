@@ -60,7 +60,7 @@ export interface ReadCommandResult {
 const KINDS = new Set<SdkModel["kind"]>(["sdk", "cli", "mcp"]);
 
 export const USAGE =
-  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]... [--deadline <seconds>] [--json] [--out <file>] [--legacy off|dual] (the last is a TEMPORARY build lever)";
+  "lockstep read <path | npm:pkg | pypi:pkg | github:org/repo> [--spec <file>]... | [--docs <url or dir>] [--claims] [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]... [--deadline <seconds>] [--json] [--out <file>]";
 
 function usageError(message: string): ReadCommandResult {
   return { exitCode: EXIT.cannotJudge, stdout: "", stderr: `lockstep read: ${message}\nUsage: ${USAGE}\n` };

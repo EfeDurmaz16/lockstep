@@ -355,7 +355,7 @@ not confirmed absent. Exit 0 when every SDK was mapped and judged, 1 when one
 failed to install, 2 when none could be mapped or the reader did not judge an
 SDK (not judged: the reason is printed). See docs/adapt.md.
 `,
-  read: `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec file]... | [--docs url|dir] [--claims] [--lang id]... [--kind sdk|cli|mcp] [--sibling sdk]... [--deadline seconds] [--json] [--out file] [--legacy off|dual]
+  read: `lockstep read <path|npm:pkg|pypi:pkg|github:org/repo> [--spec file]... | [--docs url|dir] [--claims] [--lang id]... [--kind sdk|cli|mcp] [--sibling sdk]... [--deadline seconds] [--json] [--out file]
 
 Read the requests one SDK, CLI or MCP source sends: verb, path template, the
 method that sends it, and how each field was read (literal, local, constant,
@@ -377,9 +377,6 @@ method the SDK read stays unread. Commands and tools are named as a user
 types them.
 Exit 0 read (and with --claims no high or medium finding), 1 a high or medium
 finding, 2 not judged or the source cannot be resolved (cannot judge).
-TEMPORARY build lever, removed when no language with a syntax frontend
-still runs the old extractors: --legacy off|dual says whether the old
-extractors read the languages that have a syntax frontend (default dual).
 See docs/cli.md.
 `,
   routes: `lockstep routes <path|npm:pkg|pypi:pkg|github:org/repo> [--language ts,py,go,php,rb,java,cs] [--json] [--out routes.json]

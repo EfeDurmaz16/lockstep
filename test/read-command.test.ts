@@ -177,12 +177,13 @@ describe("lockstep read, the four landing B languages and the TEMPORARY --legacy
     expect(legacy.stderr).toMatch(/^lockstep read: --legacy maybe: expected off or dual\n/);
   });
 
-  it("marks --legacy TEMPORARY in the command table and in help, and --syntax-frontend is gone", async () => {
+  it("marks --legacy TEMPORARY in the command table, keeps it out of user help, and --syntax-frontend is gone", async () => {
+    // The lever is for parity runs and the bench, not for users: read --help and the usage line do not name it.
     const flags = findCommand("read")!.flags as ReadonlyArray<{ name: string; summary?: string }>;
     expect(flags.find((flag) => flag.name === "--legacy")?.summary).toMatch(/^TEMPORARY build lever: /);
     expect(flags.find((flag) => flag.name === "--syntax-frontend")).toBeUndefined();
     const { formatHelp } = await import("../src/help.js");
-    expect(formatHelp("read")).toMatch(/TEMPORARY build lever[^]*--legacy off\|dual/);
+    expect(formatHelp("read")).not.toMatch(/--legacy/);
     expect(formatHelp("read")).not.toMatch(/--syntax-frontend/);
   });
 });
