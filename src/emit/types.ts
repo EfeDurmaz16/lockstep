@@ -1,0 +1,211 @@
+/**
+ * The type plan (design-pr6 4.7 and 5.7): which decls become which emitted
+ * types in one target, and which kit module declares each. The same decision
+ * for the three languages; each pack renders it in its own syntax.
+ *
+ *   sameAs set                          -> no declaration; references use the target's symbol
+ *   usage only output, error or event   -> one output type
+ *   usage only input                    -> one input type
+ *   both, no readOnly or writeOnly      -> one type used both ways
+ *   both, with such a field             -> output (planned name) and input (TypeSymbol.inputNames)
+ *
+ * Module of a type: <modelsRoot>/<first resource segment of the first operation that uses it, in graph
+ * order>; a type used by operations of two or more top-level resources, or by none, goes to
+ * <modelsRoot>/shared. A module above maxLinesPerModule (estimated from field counts) is split by the
+ * second resource segment, then into numbered parts in name order.
+ *
+ * Pure. No name is decided here: every name is the model's.
+ */
+import type { ClientModel, TypeSymbol } from "../client/model.js";
+import type { ApiGraph, GraphIndex, TypeDecl, TypeId } from "../graph/types.js";
+import type { OperationKey } from "../match/key.js";
+import type { SdkTarget } from "./contract.js";
+
+export type TypeVariant = "output" | "input";
+
+/** A reference to an emitted declaration: the shape of src/codegen's Sym (stage W), so one converts to the other as is. */
+export interface TypeSym {
+  /** `${module}#${name}`. */
+  readonly id: string;
+  readonly name: string;
+  /** Kit-relative module path without extension ("sdk/models/orders"). */
+  readonly module: string;
+  readonly kind: "type";
+}
+
+export interface EmittedType {
+  readonly id: TypeId;
+  readonly variant: TypeVariant;
+  /** From TypeSymbol.names[target] (output, or input when the type has one shape) or TypeSymbol.inputNames[target]. */
+  readonly name: string;
+  /** Kit module that declares it (for an alias: the module of the type it is emitted as). */
+  readonly module: string;
+  /** The decl this one is emitted as (TypeSymbol.sameAs): no declaration is written, references use the target's Sym. */
+  readonly aliasOf?: TypeId;
+}
+export interface TypePlan {
+  readonly target: SdkTarget;
+  /** Keyed `${TypeId}|${TypeVariant}`. A type with one shape has both keys pointing at one entry. */
+  readonly types: ReadonlyMap<string, EmittedType>;
+  /** Module to the types it declares, in a stable order (graph order of first use). Aliases are not listed. */
+  readonly modules: ReadonlyMap<string, readonly EmittedType[]>;
+  ref(id: TypeId, variant: TypeVariant): TypeSym;
+}
+
+const SHARED = "shared";
+/** Rough lines per declared field and per declaration, for the split estimate. */
+const LINES_PER_FIELD = 2;
+const LINES_PER_TYPE = 4;
+
+function estimateLines(decl: TypeDecl | undefined): number {
+  if (!decl) return LINES_PER_TYPE;
+  const shape = decl.shape;
+  const members = shape.kind === "object" ? shape.fields.length
+    : shape.kind === "enum" ? shape.values.length
+    : shape.kind === "union" ? shape.variants.length
+    : 1;
+  return LINES_PER_TYPE + members * LINES_PER_FIELD;
+}
+
+const key = (id: TypeId, variant: TypeVariant): string => `${id}|${variant}`;
+
+/** Pure. Partition rule above. */
+export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex, target: SdkTarget,
+  layout: { modelsRoot: string; maxLinesPerModule: number }): TypePlan {
+  const order = new Map<OperationKey, number>();
+  [...graph.operations.keys()].forEach((opKey, position) => order.set(opKey, position));
+
+  // The resource segments of the first operation that uses a type, and whether two top-level resources do.
+  const placement = (id: TypeId): { first: number; segments: readonly string[] } => {
+    const users = [...index.operationsUsing(id)].sort((left, right) => (order.get(left) ?? 0) - (order.get(right) ?? 0));
+    const tops = new Set<string>();
+    let segments: readonly string[] | undefined;
+    for (const opKey of users) {
+      const resource = model.operations.get(opKey)?.resource ?? [];
+      tops.add(resource[0] ?? SHARED);
+      segments ??= resource;
+    }
+    const first = users.length ? order.get(users[0]!) ?? Number.MAX_SAFE_INTEGER : Number.MAX_SAFE_INTEGER;
+    if (!segments || tops.size !== 1 || !segments.length) return { first, segments: [SHARED] };
+    return { first, segments };
+  };
+
+  interface Draft { readonly type: Omit<EmittedType, "module">; readonly segments: readonly string[]; readonly first: number; readonly lines: number }
+  const drafts: Draft[] = [];
+  const aliases: Omit<EmittedType, "module">[] = [];
+  const placements = new Map<TypeId, { first: number; segments: readonly string[] }>();
+  const placed = (id: TypeId) => {
+    let found = placements.get(id);
+    if (!found) placements.set(id, (found = placement(id)));
+    return found;
+  };
+  const both = new Set<TypeId>();
+  for (const symbol of model.types.values()) {
+    const name = symbol.names[target]?.name;
+    if (!name) continue;
+    if (symbol.sameAs) {
+      aliases.push({ id: symbol.id, variant: "output", name, aliasOf: symbol.sameAs });
+      continue;
+    }
+    const where = placed(symbol.id);
+    const lines = estimateLines(graph.types.get(symbol.id));
+    const variants = variantsOf(symbol, target);
+    for (const variant of variants) {
+      const variantName = variant === "input" && symbol.inputNames?.[target] && variants.length === 2 ? symbol.inputNames[target]!.name : name;
+      drafts.push({ type: { id: symbol.id, variant, name: variantName }, segments: where.segments, first: where.first, lines });
+    }
+    if (variants.length === 1 && symbol.usage.includes("input") && symbol.usage.includes("output")) both.add(symbol.id);
+  }
+
+  // Group by the first segment, then split groups that are too long.
+  const stable = [...drafts].sort((left, right) => left.first - right.first);
+  const groups = new Map<string, Draft[]>();
+  for (const draft of stable) {
+    const head = draft.segments[0]!;
+    const list = groups.get(head) ?? [];
+    list.push(draft);
+    groups.set(head, list);
+  }
+  const modules = new Map<string, EmittedType[]>();
+  const types = new Map<string, EmittedType>();
+  const place = (module: string, list: readonly Draft[]): void => {
+    const rows = modules.get(module) ?? [];
+    for (const draft of list) {
+      const emitted: EmittedType = { ...draft.type, module };
+      rows.push(emitted);
+      types.set(key(emitted.id, emitted.variant), emitted);
+      if (both.has(emitted.id)) types.set(key(emitted.id, "input"), emitted);
+    }
+    modules.set(module, rows);
+  };
+  const total = (list: readonly Draft[]): number => list.reduce((sum, draft) => sum + draft.lines, 0);
+  for (const [head, list] of groups) {
+    const base = `${layout.modelsRoot}/${head}`;
+    if (total(list) <= layout.maxLinesPerModule) {
+      place(base, list);
+      continue;
+    }
+    const bySecond = new Map<string, Draft[]>();
+    for (const draft of list) {
+      const second = draft.segments[1] ?? "";
+      const rows = bySecond.get(second) ?? [];
+      rows.push(draft);
+      bySecond.set(second, rows);
+    }
+    for (const [second, rows] of bySecond) {
+      const module = second ? `${base}/${second}` : base;
+      if (total(rows) <= layout.maxLinesPerModule) {
+        place(module, rows);
+        continue;
+      }
+      const byName = [...rows].sort((left, right) => (left.type.name < right.type.name ? -1 : left.type.name > right.type.name ? 1 : 0));
+      let part = 1;
+      let chunk: Draft[] = [];
+      let lines = 0;
+      for (const draft of byName) {
+        if (chunk.length && lines + draft.lines > layout.maxLinesPerModule) {
+          place(`${module}_${part}`, chunk);
+          part += 1;
+          chunk = [];
+          lines = 0;
+        }
+        chunk.push(draft);
+        lines += draft.lines;
+      }
+      if (chunk.length) place(`${module}_${part}`, chunk);
+    }
+  }
+  for (const alias of aliases) {
+    let found = false;
+    for (const variant of ["output", "input"] as const) {
+      const of = types.get(key(alias.aliasOf!, variant));
+      if (!of) continue;
+      types.set(key(alias.id, variant), { id: alias.id, variant, name: of.name, module: of.module, aliasOf: alias.aliasOf! });
+      found = true;
+    }
+    // The type it is emitted as has no name in this target: the alias keeps its own name in the shared module.
+    if (!found) types.set(key(alias.id, "output"), { ...alias, module: `${layout.modelsRoot}/${SHARED}` });
+  }
+
+  const frozenModules = new Map<string, readonly EmittedType[]>([...modules].map(([module, rows]) => [module, Object.freeze(rows)] as const));
+  return {
+    target,
+    types,
+    modules: frozenModules,
+    ref(id: TypeId, variant: TypeVariant): TypeSym {
+      let emitted = types.get(key(id, variant));
+      if (!emitted) throw new Error(`planTypes: ${id} has no ${variant} type in ${target}`);
+      // An alias is referenced through the type it is emitted as.
+      if (emitted.aliasOf) emitted = types.get(key(emitted.aliasOf, variant)) ?? emitted;
+      return { id: `${emitted.module}#${emitted.name}`, name: emitted.name, module: emitted.module, kind: "type" };
+    },
+  };
+}
+
+function variantsOf(symbol: TypeSymbol, target: SdkTarget): TypeVariant[] {
+  const input = symbol.usage.includes("input");
+  const output = symbol.usage.some((role) => role !== "input");
+  if (input && output) return symbol.inputNames?.[target] ? ["output", "input"] : ["output"];
+  if (input) return ["input"];
+  return ["output"];
+}

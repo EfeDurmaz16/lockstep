@@ -1,0 +1,226 @@
+/**
+ * The operation descriptor (design-pr6 4.4 and 5.8): everything a runtime
+ * needs to send one operation, as one static data value. It is the seam
+ * between the emitter lanes and the runtime lanes. descriptorOf is the only
+ * place a descriptor is built; the three writers render the same data and add
+ * nothing (decision 0.6).
+ *
+ * Pure. It reads the contract, and the graph only for the media kind and the
+ * content type of the body a client sends (BodyEncoding has no bytes or text).
+ */
+import type { ClientModel, OperationContract } from "../client/model.js";
+import { defaultAuthOf, type TransportPlan } from "../client/transport.js";
+import { canonicalJson } from "../corpus-registry.js";
+import { indexGraph } from "../graph/index.js";
+import { objectOf, sentMedia } from "../graph/resolve.js";
+import type { ApiGraph, GraphIndex, MediaKind, PaginationScheme, ParamSlot, ParamStyle, StatusKey, Use, ValuePath } from "../graph/types.js";
+import type { HttpMethod } from "../ir.js";
+import type { OperationKey } from "../match/key.js";
+import type { SdkTarget } from "./contract.js";
+
+export interface DescriptorField {
+  readonly wire: string;
+  readonly in: "path" | "query" | "header" | "cookie";
+  /** Absent means the default of the location (form, explode true for query and cookie; simple, explode false for path and header). */
+  readonly style?: ParamStyle["style"];
+  readonly explode?: boolean;
+}
+export interface DescriptorSlot { readonly in: "query" | "body" | "header"; readonly name: string }
+export type DescriptorPage =
+  | { readonly kind: "cursor"; readonly param: DescriptorSlot; readonly next: ValuePath; readonly done?: ValuePath }
+  | { readonly kind: "afterId"; readonly param: DescriptorSlot; readonly id: ValuePath; readonly hasMore: ValuePath }
+  | { readonly kind: "page"; readonly param: DescriptorSlot; readonly start: 0 | 1;
+      /** Neither: stop on an empty page. */
+      readonly current?: ValuePath; readonly totalPages?: ValuePath }
+  | { readonly kind: "offset"; readonly param: DescriptorSlot; readonly total?: ValuePath }
+  | { readonly kind: "linkHeader" }
+  | { readonly kind: "nextUrl"; readonly next: ValuePath };
+export type DescriptorBodyEncoding = "json" | "form" | "multipart" | "bytes" | "text";
+export interface OperationDescriptorData {
+  /** OperationContract.canonical.full: "inboxes.threads.list". Hooks, logs and spans use it. */
+  readonly id: string;
+  readonly key: OperationKey;
+  readonly method: HttpMethod;
+  /** OperationContract.route.path: no query, no fragment. */
+  readonly path: string;
+  readonly fields: readonly DescriptorField[];
+  readonly body?: { readonly encoding: DescriptorBodyEncoding; readonly contentType: string;
+    /** multipart: wire names of file parts. */
+    readonly files?: readonly string[] };
+  readonly response:
+    | { readonly kind: "json" | "empty" | "bytes" | "text" | "sse" }
+    | { readonly kind: "jsonOrSse"; readonly flag: { readonly in: "body" | "query"; readonly name: string } };
+  /** The exact Accept value when the success media type is a vendor JSON type. */
+  readonly accept?: string;
+  readonly page?: { readonly step: DescriptorPage; readonly items: ValuePath; readonly limit?: DescriptorSlot };
+  readonly retry: "safe" | "idempotent" | "with-key" | "never";
+  readonly idempotency?: { readonly header: string; readonly mint: boolean };
+  /**
+   * Scheme ids, OR of AND. Absent: the client default (the API's default requirement, or the fallback credential
+   * when the spec declares no scheme). "none": the operation has no sendable alternative and no fallback.
+   */
+  readonly auth?: readonly (readonly string[])[] | "none";
+  readonly dispatch?: { readonly query?: Readonly<Record<string, string>>; readonly headers?: Readonly<Record<string, string>> };
+  readonly errorStatuses?: readonly StatusKey[];
+  readonly deprecated?: string | true;
+  /** Older canonical names of this operation that still resolve as deprecated aliases (from TargetSymbol.aliases). */
+  readonly renamedFrom?: readonly string[];
+}
+
+/** What descriptorOf may read besides the contract and the graph. Each is optional and changes only the field named. */
+export interface DescriptorOptions {
+  /** A prebuilt index of `graph` (descriptorsOf builds one for all operations). */
+  readonly index?: GraphIndex;
+  /** The target whose aliases fill renamedFrom. Absent: no renamedFrom. */
+  readonly target?: SdkTarget;
+  /** The lifted API version header is left out of dispatch when its value is the client default. */
+  readonly transport?: TransportPlan;
+}
+
+const LOCATION_DEFAULT: Readonly<Record<DescriptorField["in"], ParamStyle>> = {
+  path: { style: "simple", explode: false },
+  query: { style: "form", explode: true },
+  header: { style: "simple", explode: false },
+  cookie: { style: "form", explode: true },
+};
+
+function encodingOf(kind: MediaKind): DescriptorBodyEncoding {
+  switch (kind) {
+    case "json": case "form": case "multipart": case "text": return kind;
+    // A media type a client can only send as opaque bytes (an image, application/octet-stream, x-ndjson).
+    default: return "bytes";
+  }
+}
+
+function slotOf(slot: ParamSlot): DescriptorSlot {
+  // A GraphQL variable travels in the request body.
+  return { in: slot.in === "graphqlVariable" ? "body" : slot.in, name: slot.name };
+}
+
+function stepOf(scheme: PaginationScheme): DescriptorPage {
+  switch (scheme.kind) {
+    case "cursor": return { kind: "cursor", param: slotOf(scheme.in), next: scheme.nextPath, ...(scheme.donePath ? { done: scheme.donePath } : {}) };
+    case "afterId": return { kind: "afterId", param: slotOf(scheme.in), id: scheme.idPath, hasMore: scheme.hasMorePath };
+    case "page": {
+      const terminal = scheme.terminal;
+      return {
+        kind: "page",
+        param: slotOf(scheme.in),
+        start: scheme.start,
+        ...(terminal !== "emptyPage" && "currentPath" in terminal ? { current: terminal.currentPath } : {}),
+        ...(terminal !== "emptyPage" ? { totalPages: terminal.totalPagesPath } : {}),
+      };
+    }
+    case "offset": return { kind: "offset", param: slotOf(scheme.in), ...(scheme.totalPath ? { total: scheme.totalPath } : {}) };
+    case "linkHeader": return { kind: "linkHeader" };
+    case "nextUrl": return { kind: "nextUrl", next: scheme.nextPath };
+  }
+}
+
+/** True when a use is a binary value or a list of them (a file part). */
+function isFile(use: Use, index: GraphIndex): boolean {
+  const resolved = index.resolve(use);
+  if (resolved.scalar?.kind === "binary") return true;
+  const shape = resolved.decl?.shape;
+  return shape?.kind === "array" && index.resolve(shape.items).scalar?.kind === "binary";
+}
+
+function sameAlternatives(left: readonly (readonly string[])[], right: readonly (readonly string[])[]): boolean {
+  const key = (list: readonly (readonly string[])[]): string => JSON.stringify(list.map((group) => [...group].sort()));
+  return key(left) === key(right);
+}
+
+/** Pure. The only place a descriptor is built. */
+export function descriptorOf(contract: OperationContract, graph: ApiGraph, options: DescriptorOptions = {}): OperationDescriptorData {
+  const index = options.index ?? indexGraph(graph);
+  const node = index.op(contract.key);
+  const fields: DescriptorField[] = [];
+  for (const field of contract.fields) {
+    if (field.in === "body") continue;
+    const base = LOCATION_DEFAULT[field.in];
+    const style = field.style;
+    fields.push({
+      wire: field.wire,
+      in: field.in,
+      ...(style && style.style !== base.style ? { style: style.style } : {}),
+      ...(style && style.explode !== base.explode ? { explode: style.explode } : {}),
+    });
+  }
+
+  const media = sentMedia(node.body);
+  let body: OperationDescriptorData["body"];
+  if (media) {
+    const encoding = encodingOf(media.kind);
+    const files = encoding === "multipart" && media.type
+      ? (objectOf(media.type, index)?.fields ?? []).filter((field) => isFile(field.type, index)).map((field) => field.wire)
+      : [];
+    body = { encoding, contentType: media.mediaType, ...(files.length ? { files } : {}) };
+  }
+
+  const response: OperationDescriptorData["response"] = contract.response.kind === "jsonOrSse"
+    ? { kind: "jsonOrSse", flag: { in: contract.response.flag.in, name: contract.response.flag.name } }
+    : { kind: contract.response.kind };
+
+  const page = contract.page
+    ? { step: stepOf(contract.page.scheme), items: contract.page.itemsPath, ...(contract.page.limit ? { limit: slotOf(contract.page.limit) } : {}) }
+    : undefined;
+
+  let auth: OperationDescriptorData["auth"];
+  // No sendable alternative: the fallback credential (a spec with no scheme) is the client default; with none, nothing is sent.
+  if (!contract.auth.alternatives.length) auth = contract.auth.fallback ? undefined : "none";
+  else {
+    const mine = contract.auth.alternatives.map((group) => group.map((entry) => entry.scheme));
+    const clientDefault = options.transport?.defaultAuth ?? defaultAuthOf(graph);
+    if (mine.length && !sameAlternatives(mine, clientDefault)) auth = mine;
+  }
+
+  const lifted = options.transport?.apiVersion;
+  let dispatch: OperationDescriptorData["dispatch"];
+  if (contract.dispatch) {
+    const headers = Object.fromEntries(Object.entries(contract.dispatch.headers ?? {})
+      .filter(([name, value]) => !(lifted && name.toLowerCase() === lifted.header.toLowerCase() && value === lifted.value)));
+    const query = contract.dispatch.query;
+    dispatch = {
+      ...(query && Object.keys(query).length ? { query: { ...query } } : {}),
+      ...(Object.keys(headers).length ? { headers } : {}),
+    };
+    if (!dispatch.query && !dispatch.headers) dispatch = undefined;
+  }
+
+  const errorStatuses = contract.errors.map((error) => error.status);
+  const aliases = options.target ? contract.names[options.target]?.aliases : undefined;
+  return {
+    id: contract.canonical.full,
+    key: contract.key,
+    method: contract.route.method,
+    path: contract.route.path,
+    fields,
+    ...(body ? { body } : {}),
+    response,
+    ...(node.success?.mediaType ? { accept: node.success.mediaType } : {}),
+    ...(page ? { page } : {}),
+    retry: contract.retry.class,
+    ...(contract.idempotency.header ? { idempotency: { header: contract.idempotency.header, mint: contract.idempotency.mint === "when-declared" } } : {}),
+    ...(auth !== undefined ? { auth } : {}),
+    ...(dispatch ? { dispatch } : {}),
+    ...(errorStatuses.length ? { errorStatuses } : {}),
+    ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
+    ...(aliases?.length ? { renamedFrom: aliases.map((path) => path.join(".")) } : {}),
+  };
+}
+
+/** Canonical JSON (sorted keys, no undefined). Used by descriptors.lock.json and by tests that compare the three renderings. */
+export function descriptorJson(descriptor: OperationDescriptorData): string {
+  return canonicalJson(descriptor);
+}
+
+/** The descriptors of every operation the target emits a method for: one the ledger omits holds no symbol and is skipped. */
+export function descriptorsOf(model: ClientModel, graph: ApiGraph, target: SdkTarget): Map<OperationKey, OperationDescriptorData> {
+  const index = indexGraph(graph);
+  const out = new Map<OperationKey, OperationDescriptorData>();
+  for (const contract of model.operations.values()) {
+    if (!contract.names[target]) continue;
+    out.set(contract.key, descriptorOf(contract, graph, { index, target, transport: model.transport }));
+  }
+  return out;
+}
