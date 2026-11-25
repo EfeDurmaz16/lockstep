@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import { operationRef, type ApiIR, type Operation, type Schema } from "./ir.js";
 import { omissionLine } from "./adapter.js";
 import { splitWaivedOmissions } from "./overlay.js";
@@ -186,8 +186,8 @@ function formatTypeErrors(errors: KitTypeError[]): string {
 function compileJs(dir: string, names: string[]): void {
   writeFileSync(join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   for (const name of names) {
-    const js = ts.transpileModule(readFileSync(join(dir, name), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+    const js = typescript().transpileModule(readFileSync(join(dir, name), "utf8"), {
+      compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022 },
       fileName: name,
     }).outputText;
     writeFileSync(join(dir, name.replace(".ts", ".js")), js);

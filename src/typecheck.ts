@@ -1,16 +1,7 @@
 import { createRequire } from "node:module";
 import { basename, dirname, join } from "node:path";
-import type * as TypeScript from "typescript";
 import { collectGarbage } from "./memory.js";
-
-/**
- * The compiler is loaded on the first check, not when this file is: it is 9 MB of JavaScript, and commands
- * that never typecheck (inspect, names, diff) import this file through the shared command helpers.
- */
-let compiler: typeof TypeScript | undefined;
-function typescript(): typeof TypeScript {
-  return (compiler ??= createRequire(import.meta.url)("typescript") as typeof TypeScript);
-}
+import { typescript } from "./typescript-lazy.js";
 
 export interface KitTypeError {
   file: string;

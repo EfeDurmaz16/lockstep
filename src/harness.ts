@@ -4,7 +4,7 @@ import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 import {
   IDEMPOTENCY_HEADER,
   operationForRef,
@@ -571,10 +571,10 @@ let lastTranspiled: { path: string; source: string; js: string } | undefined;
 
 function transpiledSdk(sdkPath: string, source: string): string {
   if (lastTranspiled?.path === sdkPath && lastTranspiled.source === source) return lastTranspiled.js;
-  const js = ts.transpileModule(source, {
+  const js = typescript().transpileModule(source, {
     compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
+      module: typescript().ModuleKind.ESNext,
+      target: typescript().ScriptTarget.ES2022,
     },
     fileName: sdkPath,
   }).outputText;
@@ -584,7 +584,7 @@ function transpiledSdk(sdkPath: string, source: string): string {
 
 function loadableSdk(sdkPath: string): { path: string; cleanup: () => void } {
   if (!sdkPath.endsWith(".ts")) return { path: sdkPath, cleanup: () => {} };
-  const source = ts.sys.readFile(sdkPath);
+  const source = typescript().sys.readFile(sdkPath);
   if (!source) throw new Error(`cannot read ${sdkPath}`);
   const js = transpiledSdk(sdkPath, source);
   const out = join(dirname(sdkPath), `.lockstep-sdk-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.mjs`);
