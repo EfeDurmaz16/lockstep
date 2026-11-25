@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import warnings
@@ -11,6 +12,7 @@ import pytest
 
 from lockstep_runtime import (
     ApiConnectionError,
+    ApiError,
     ApiTimeoutError,
     BaseModel,
     BinaryResponse,
@@ -295,5 +297,36 @@ def test_raw_and_streamed_responses_and_the_request_escape_hatch(both: Both) -> 
             await both.close(client)
         assert len(server.requests) == 4
         assert server.requests[3].method == "POST" and server.requests[3].path == "/v1/echo?q=1" and json.loads(server.requests[3].body) == {"x": 1}
+
+    both.run(scenario)
+
+
+def test_a_graphql_operation_sends_its_document_and_answers_data_field_or_raises_on_errors(both: Both) -> None:
+    query = op(method="post", path="/graphql", body={"encoding": "json", "contentType": "application/json"}, graphql={"document": "query issue($id: String!) { issue(id: $id) { id } }", "field": "issue"})
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={"data": {"issue": {"id": "i_1"}}}), Reply(body={"data": None, "errors": [{"message": "Entity not found"}]})]) as server:
+            client = both.client(server.base_url)
+            answer = await both.wait(client.call(query, input=CallInput(body={"id": "i_1"})))
+            with pytest.raises(ApiError, match="Entity not found"):
+                await both.wait(client.call(query, input=CallInput(body={"id": "nope"})))
+            await both.close(client)
+        assert answer == {"id": "i_1"}
+        assert json.loads(server.requests[0].body) == {"query": "query issue($id: String!) { issue(id: $id) { id } }", "variables": {"id": "i_1"}}
+
+    both.run(scenario)
+
+
+def test_a_basic_scheme_on_the_main_variable_takes_api_key_and_an_empty_password(both: Both) -> None:
+    basic = constants(authSchemes=[{"env": "HARBOR_API_KEY", "id": "basic", "placement": "basic"}], defaultAuth=[["basic"]], authRequired=True)
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={}), Reply(body={}), Reply(body={})]) as server:
+            for options in ({"api_key": "user:pass"}, {"api_key": "tok"}, {"api_key": None, "username": "tok", "password": ""}):
+                client = both.client(server.base_url, kit=basic, **options)
+                await both.wait(client.call(op()))
+                await both.close(client)
+        headers = [request.headers["authorization"] for request in server.requests]
+        assert headers == ["Basic " + base64.b64encode(raw).decode() for raw in (b"user:pass", b"tok:", b"tok:")]
 
     both.run(scenario)

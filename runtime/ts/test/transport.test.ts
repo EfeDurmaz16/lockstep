@@ -336,3 +336,28 @@ test("lists: a next request equal to the one just sent ends the list (repeat gua
   assert.deepEqual(items.map((item) => item.id), ["/v1/loop", "/v1/loop?cursor=loop"]);
   assert.equal(since(mark).length, 2);
 });
+
+test("a GraphQL operation sends its document with the body fields as variables and answers data[field]", async () => {
+  const query = op({ id: "issues.issue", key: "POST /graphql#issue", method: "post", path: "/graphql", body: { encoding: "json", contentType: "application/json" }, graphql: { document: "query issue($id: String!) { issue(id: $id) { id } }", field: "issue" } });
+  routes = (request) => (request.url === "/graphql" ? json({ data: { issue: { id: "i_1" } } }) : undefined);
+  const mark = server.requests.length;
+  const answer = await new Client({ apiKey: "k" }).call(query, { body: { id: "i_1" } });
+  assert.deepEqual(answer, { id: "i_1" });
+  const [sent] = since(mark);
+  assert.deepEqual(JSON.parse(sent!.body), { query: "query issue($id: String!) { issue(id: $id) { id } }", variables: { id: "i_1" } });
+  routes = (request) => (request.url === "/graphql" ? json({ data: null, errors: [{ message: "Entity not found" }] }) : undefined);
+  await assert.rejects(new Client({ apiKey: "k" }).call(query, { body: { id: "nope" } }), (error: unknown) => error instanceof ApiError && error.message.includes("Entity not found"));
+});
+
+test("a basic scheme on the main variable takes apiKey: user:pass as given, a bare value as the user name", async () => {
+  const basic = { ...CONSTANTS, authSchemes: [{ id: "basic", placement: "basic" as const, env: "HARBOR_API_KEY" }], defaultAuth: [["basic"]], authRequired: true };
+  routes = (request) => (request.url === "/v1/items/b" ? json({ ok: true }) : undefined);
+  const mark = server.requests.length;
+  await new Client({ apiKey: "user:pass" }, basic).call(get, { path: ["b"] });
+  await new Client({ apiKey: "tok" }, basic).call(get, { path: ["b"] });
+  await new Client({ username: "tok", password: "" }, basic).call(get, { path: ["b"] });
+  const [first, second, third] = since(mark);
+  assert.equal(first!.headers.authorization, `Basic ${Buffer.from("user:pass").toString("base64")}`);
+  assert.equal(second!.headers.authorization, `Basic ${Buffer.from("tok:").toString("base64")}`);
+  assert.equal(third!.headers.authorization, `Basic ${Buffer.from("tok:").toString("base64")}`);
+});

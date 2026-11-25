@@ -3,6 +3,7 @@ package runtime
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -742,5 +743,49 @@ func TestOAuthTokenRefetchedAfterExpiry(t *testing.T) {
 	}
 	if got := s.Requests()[3].Header.Get("Authorization"); got != "Bearer tok_2" {
 		t.Fatalf("a token inside its 30 s early window was reused: %q", got)
+	}
+}
+
+func TestGraphQLSendsTheDocumentAndAnswersTheDataField(t *testing.T) {
+	s := server(t, json200(`{"data":{"issue":{"id":"i_1"}}}`), json200(`{"data":null,"errors":[{"message":"Entity not found"}]}`))
+	c := client(t, testConstants(s.URL))
+	op := &Operation{ID: "issues.issue", Method: "post", Path: "/graphql", Body: &Body{Encoding: "json", ContentType: "application/json"}, Response: "json", Retry: "never",
+		GraphQL: &GraphQL{Document: "query issue($id: String!) { issue(id: $id) { id } }", Field: "issue"}}
+	var out map[string]any
+	if err := c.Call(context.Background(), op, Input{Body: map[string]any{"id": "i_1"}}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["id"] != "i_1" {
+		t.Fatalf("answer %v", out)
+	}
+	var sent map[string]any
+	if err := json.Unmarshal(s.Requests()[0].Body, &sent); err != nil || sent["query"] != op.GraphQL.Document || sent["variables"].(map[string]any)["id"] != "i_1" {
+		t.Fatalf("sent %s", s.Requests()[0].Body)
+	}
+	err := c.Call(context.Background(), op, Input{Body: map[string]any{"id": "nope"}}, &out)
+	if !IsAPIError(err) || !strings.Contains(err.Error(), "Entity not found") {
+		t.Fatalf("errors not raised: %v", err)
+	}
+}
+
+func TestBasicOnTheMainVariableTakesAPIKeyAndAnEmptyPassword(t *testing.T) {
+	s := server(t, json200(`{}`), json200(`{}`), json200(`{}`))
+	constants := testConstants(s.URL)
+	constants.AuthSchemes = []AuthScheme{{ID: "basic", Placement: Placement{Kind: "basic"}, Env: constants.CredentialEnv}}
+	constants.DefaultAuth = [][]string{{"basic"}}
+	for _, opts := range [][]Option{{WithAPIKey("user:pass")}, {WithAPIKey("tok")}, {WithCredential("username", "tok"), WithCredential("password", "")}} {
+		c, err := New(constants, append([]Option{noSleep()}, opts...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Call(context.Background(), getItem, Input{Path: []any{"1"}}, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{"user:pass", "tok:", "tok:"}
+	for i, req := range s.Requests() {
+		if got := req.Header.Get("Authorization"); got != "Basic "+base64.StdEncoding.EncodeToString([]byte(want[i])) {
+			t.Fatalf("request %d sent %q", i, got)
+		}
 	}
 }
