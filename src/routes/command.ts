@@ -93,7 +93,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
     const extraction = toRouteExtraction(model);
     extraction.source = source;
     // git runs here, in the caller, never inside the reader.
-    const commit = lastCommitDate(resolve(resolved.root));
+    const commit = await lastCommitDate(resolve(resolved.root), options.runtime?.spawn);
     if (commit) extraction.lastCommit = commit;
     // A source that names its package (npm:x, pypi:x) is more reliable than a manifest inside it.
     if (resolved.package) {

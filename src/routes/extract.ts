@@ -1,10 +1,10 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { LANGUAGES, type LanguageId } from "../lang.js";
 import { goModuleOf, isSkippedDir, listSourceFiles, type SourceFile } from "../read/files.js";
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
+import type { Spawner } from "../runtime/spawn.js";
 import { extractLexicalFile } from "./extract-lexical.js";
 import { extractPythonFiles, PYTHON_READER_TIMEOUT_MS } from "./extract-python.js";
 import { computeCoverage, legacyConfidence } from "./coverage.js";
@@ -165,12 +165,21 @@ function safeFiles(dir: string): string[] {
   }
 }
 
-/** ISO date of the last commit when the folder is a git checkout. Read only. */
-export function lastCommitDate(root: string): string | undefined {
+/** How long `git log -1` may take before the date is left out. */
+const GIT_LOG_TIMEOUT_MS = 10_000;
+
+/**
+ * ISO date of the last commit when the folder is a git checkout. Read only. git runs through the runtime's
+ * spawner (no shell, a scrubbed environment, a timeout); without one the default runtime's is used. A git
+ * that is missing, fails or times out leaves the date out.
+ */
+export async function lastCommitDate(root: string, spawn?: Spawner): Promise<string | undefined> {
   const dir = statSync(root).isDirectory() ? root : resolve(root, "..");
   if (!existsSync(join(dir, ".git"))) return undefined;
   try {
-    const out = execFileSync("git", ["-C", dir, "log", "-1", "--format=%cI"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const spawner = spawn ?? (await import("../runtime/bootstrap.js")).defaultRuntime().spawn;
+    const result = await spawner.run("git", ["-C", dir, "log", "-1", "--format=%cI"], { cwd: dir, timeoutMs: GIT_LOG_TIMEOUT_MS, outputCapBytes: 4096 });
+    const out = result.exit === 0 && !result.timedOut ? result.stdout.trim() : "";
     return out || undefined;
   } catch {
     return undefined;
@@ -197,7 +206,7 @@ export async function extractRoutes(root: string, options: ScanOptions & { deadl
   const extraction = toRouteExtraction(read.model);
   extraction.source = options.source ?? root;
   // git runs here, in the caller, never inside the reader.
-  const commit = lastCommitDate(resolve(root));
+  const commit = await lastCommitDate(resolve(root));
   if (commit) extraction.lastCommit = commit;
   return extraction;
 }
