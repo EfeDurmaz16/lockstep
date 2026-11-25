@@ -17,6 +17,10 @@ import { writeGenerated } from "./write.js";
 import { cliEnvOfFiles } from "./cli-kit/model.js";
 import { kitIdentity } from "./client/identity.js";
 import { graphOfView } from "./graph/legacy.js";
+import { VERBATIM_END, VERBATIM_START, shellWords } from "./subjects/docs.js";
+
+// One copy each: src/subjects/docs.ts owns them, this file goes away with the old check.
+export { VERBATIM_END, VERBATIM_START, shellWords };
 
 export interface DocFence {
   lang: string;
@@ -50,10 +54,6 @@ export function parseDocFences(markdown: string): DocFence[] {
 
 const SHELL_LANGS = new Set(["sh", "shell", "bash", "console", "zsh"]);
 
-/** Spec-authored prose the README quotes. Its fences are the provider's, never executed. */
-export const VERBATIM_START = "<!-- verbatim:start -->";
-export const VERBATIM_END = "<!-- verbatim:end -->";
-
 function withoutVerbatim(markdown: string): string {
   let out = markdown;
   for (;;) {
@@ -62,52 +62,6 @@ function withoutVerbatim(markdown: string): string {
     const to = out.indexOf(VERBATIM_END, from);
     out = to < 0 ? out.slice(0, from) : out.slice(0, from) + out.slice(to + VERBATIM_END.length);
   }
-}
-
-/** POSIX-ish words: single quotes literal, double quotes and bare words expand $NAME. */
-export function shellWords(line: string, env: NodeJS.ProcessEnv): string[] {
-  const words: string[] = [];
-  let current = "";
-  let started = false;
-  const expand = (text: string) => text.replace(/\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (_m, _all, braced: string | undefined, bare: string | undefined) => env[braced ?? bare ?? ""] ?? "");
-  for (let index = 0; index < line.length; index += 1) {
-    const char = line[index]!;
-    if (char === "'") {
-      const end = line.indexOf("'", index + 1);
-      if (end < 0) throw new Error("unterminated single quote");
-      current += line.slice(index + 1, end);
-      index = end;
-      started = true;
-    } else if (char === '"') {
-      let end = index + 1;
-      let raw = "";
-      while (end < line.length && line[end] !== '"') {
-        if (line[end] === "\\" && end + 1 < line.length) {
-          raw += line[end + 1];
-          end += 2;
-          continue;
-        }
-        raw += line[end];
-        end += 1;
-      }
-      if (end >= line.length) throw new Error("unterminated double quote");
-      current += expand(raw);
-      index = end;
-      started = true;
-    } else if (/\s/.test(char)) {
-      if (started) words.push(current);
-      current = "";
-      started = false;
-    } else {
-      let end = index;
-      while (end < line.length && !/[\s'"]/.test(line[end]!)) end += 1;
-      current += expand(line.slice(index, end));
-      index = end - 1;
-      started = true;
-    }
-  }
-  if (started) words.push(current);
-  return words;
 }
 
 /** The fence builds its own client, so a setup fence must not be prepended. */
