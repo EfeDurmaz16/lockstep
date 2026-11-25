@@ -19,8 +19,9 @@ import type { Attribution, JudgeContext, RawIssue } from "./types.js";
 
 const EXCERPT_MAX = 240;
 /** Blames that may fail a run (the gating rule of DESIGN 4.6). */
-const GATING_BLAMES: readonly Blame[] = ["sdk", "cli", "mcp", "docs", "api"];
-const QUARANTINED: readonly Blame[] = ["input", "standin", "lockstep"];
+export const GATING_BLAMES: readonly Blame[] = ["sdk", "cli", "mcp", "docs", "api"];
+/** Blames that are about the engine or its input: counted as engine health, never shown as the buyer's failure. */
+export const QUARANTINED_BLAMES: readonly Blame[] = ["input", "standin", "lockstep"];
 
 function clip(text: string, max: number = EXCERPT_MAX): string {
   return text.length > max ? `${text.slice(0, max - 3)}...` : text;
@@ -107,7 +108,7 @@ function decide(issue: RawIssue, ctx: JudgeContext): Decision {
 export function attribute(issue: RawIssue, ctx: JudgeContext): Attribution {
   const info = codeInfo(issue.code);
   const decision = decide(issue, ctx);
-  const quarantined = QUARANTINED.includes(decision.blame);
+  const quarantined = QUARANTINED_BLAMES.includes(decision.blame);
   // A subject's finding gates only when the control was accepted or was not needed: on a target that
   // always gives the same answer there is nothing for a control to settle.
   const controlOk = decision.blame === "api" || ctx.control === undefined || ctx.control.kind === "accepted" || ctx.target.deterministic;
