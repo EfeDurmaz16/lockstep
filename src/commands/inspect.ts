@@ -1,7 +1,6 @@
 import { formatInspect } from "../adapter.js";
-import { graphDigest } from "../graph/hash.js";
 import { graphOfView } from "../graph/legacy.js";
-import { graphLines } from "../graph/serialize.js";
+import { measureGraph } from "../graph/serialize.js";
 import { GRAPH_FORMAT, type ApiGraph } from "../graph/types.js";
 import type { CommandContext } from "./registry.js";
 import { loadProjectApi, warnIfStub } from "./shared.js";
@@ -39,14 +38,14 @@ export const INSPECT_LIST_SOURCES = {
 } as const;
 
 export function inspectModel(graph: ApiGraph): InspectModel {
-  let graphBytes = 0;
-  for (const line of graphLines(graph)) graphBytes += Buffer.byteLength(line) + 1;
+  // One pass: the writer hashes every node for the end line's digest anyway, so the digest is read from it.
+  const { digest, bytes: graphBytes } = measureGraph(graph);
   const diagnostics = { operation: 0, degraded: 0, info: 0 };
   for (const row of graph.diagnostics) diagnostics[row.severity] += 1;
   const operations = [...graph.operations.values()];
   return {
     format: GRAPH_FORMAT,
-    digest: graphDigest(graph),
+    digest,
     inputBytes: graph.source.inputBytes,
     graphBytes,
     types: graph.types.size,
