@@ -1,0 +1,51 @@
+{
+  "id": "request/header-parameter-sent",
+  "area": "request",
+  "title": "A header parameter the spec declares is sent under its wire name.",
+  "spec": "request",
+  "opKey": "GET /v1/traces",
+  "call": {
+    "args": {
+      "headers": {
+        "X-Trace-Tag": "blue"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/traces"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "x-trace-tag": "blue"
+        }
+      }
+    ]
+  },
+  "covers": [
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1",
+    "go-sdk/T2"
+  ]
+}

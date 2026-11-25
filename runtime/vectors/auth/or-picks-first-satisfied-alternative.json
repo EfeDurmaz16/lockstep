@@ -1,0 +1,53 @@
+{
+  "id": "auth/or-picks-first-satisfied-alternative",
+  "area": "auth",
+  "title": "With two credentials set, the first alternative in spec order is used and the other is not sent.",
+  "spec": "auth",
+  "opKey": "GET /v1/me",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test",
+      "headerKey": "hk_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/me"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "headers": {
+          "authorization": "/^Bearer vk_test$/",
+          "x-api-key": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2",
+    "ts-sdk/A2"
+  ]
+}

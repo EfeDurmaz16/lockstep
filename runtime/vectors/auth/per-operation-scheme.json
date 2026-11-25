@@ -1,0 +1,54 @@
+{
+  "id": "auth/per-operation-scheme",
+  "area": "auth",
+  "title": "An operation that names its own scheme uses that scheme, not the API default.",
+  "spec": "auth",
+  "opKey": "GET /v1/query",
+  "client": {
+    "credentials": {
+      "apiKey": "vk_test",
+      "queryKey": "qk_1"
+    }
+  },
+  "call": {
+    "args": {}
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/query"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "id": "t_1",
+                "name": "ok"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "query": {
+          "api_key": "qk_1"
+        },
+        "headers": {
+          "authorization": null
+        }
+      }
+    ]
+  },
+  "covers": [
+    "py-sdk/A3",
+    "go-sdk/A2"
+  ]
+}

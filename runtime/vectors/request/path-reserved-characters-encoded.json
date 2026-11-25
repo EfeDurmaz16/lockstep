@@ -1,0 +1,54 @@
+{
+  "id": "request/path-reserved-characters-encoded",
+  "area": "request",
+  "title": "A path value with a slash, space, question mark and hash is sent as one percent-encoded segment.",
+  "spec": "request",
+  "opKey": "GET /v1/files/{name}",
+  "call": {
+    "args": {
+      "path": {
+        "name": "a/b c?d#e"
+      }
+    }
+  },
+  "script": {
+    "steps": [
+      {
+        "match": {
+          "method": "GET",
+          "path": "/v1/files/a%2Fb%20c%3Fd%23e"
+        },
+        "respond": [
+          {
+            "status": 200,
+            "body": {
+              "json": {
+                "name": "a/b c?d#e"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "attempts": 1,
+    "requests": [
+      {
+        "method": "GET",
+        "path": "/v1/files/a%2Fb%20c%3Fd%23e"
+      }
+    ],
+    "result": {
+      "value": {
+        "name": "a/b c?d#e"
+      }
+    }
+  },
+  "covers": [
+    "ts-sdk/A4",
+    "ts-sdk/W1",
+    "py-sdk/W1",
+    "go-sdk/W1"
+  ]
+}
