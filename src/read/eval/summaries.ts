@@ -11,6 +11,7 @@
 // as part of the caller, with the closure they were written in. A verb-named or transport-like call that
 // binds to nothing is never a fact: it is a pending unread site of the function that emits, with the path
 // that function's call passed (reason name-guess-only when only the method's name speaks for the verb).
+import { createHash } from "node:crypto";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
 import type { Arg, CallGuard, ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
@@ -415,6 +416,9 @@ function extend(current: Value | undefined, add: Value): Value {
   return { t: "str", v: makeStr(alts, open, weakestProvenance([left.from, right.from]), [...left.chain, ...right.chain]) };
 }
 
+/** Entries the scoped memo holds before it starts over (each is a result a body read would give again). */
+const SCOPED_MEMO_MAX = 200_000;
+
 class Engine {
   readonly facts: ProgramFacts;
   readonly graph: CallGraph;
@@ -431,6 +435,14 @@ class Engine {
   readonly memo = new Map<string, BodyResult>();
   /** Set when a result used a summary of the component being iterated; such a result is not memoized. */
   touched = false;
+  /**
+   * Results the memo above does not keep: those that used a summary (touched), those cut by the depth budget
+   * and those whose key is too long for it. They hold only while the summaries stay as they are, and they depend on which functions are on the
+   * stack and on the depth. Keyed by those too, and emptied whenever a summary is set, so a hit returns what
+   * reading the body again would, touched flag included. Without it a function on a cycle (a token refresh
+   * that retries itself) was read again at every call, and so was every caller above it.
+   */
+  readonly scopedMemo = new Map<string, { result: BodyResult; touched: boolean }>();
   /** Functions some other function calls: they emit nothing unless public. */
   readonly called = new Set<string>();
   /**
@@ -712,6 +724,13 @@ class Engine {
     const key = `${callee.id}|${[...bindings].map(([name, value]) => `${name}=${valueKey(value)}`).join(",")}`;
     const cached = key.length <= 4000 ? this.memo.get(key) : undefined;
     if (cached) return cached;
+    // A key past 4000 characters (bindings that hold large objects) is kept by its digest.
+    const scopedKey = `${key.length <= 4000 ? key : `#${createHash("sha256").update(key).digest("base64")}`}#${env.depth}#${[...this.stack].sort().join("\u0001")}`;
+    const reused = this.scopedMemo.get(scopedKey);
+    if (reused) {
+      if (reused.touched) this.touched = true;
+      return reused.result;
+    }
     this.stack.add(callee.id);
     const outer = this.touched;
     this.touched = false;
@@ -725,6 +744,10 @@ class Engine {
       this.touched = outer || touched;
     }
     if (!result.budget && !touched && key.length <= 4000) this.memo.set(key, result);
+    else {
+      if (this.scopedMemo.size >= SCOPED_MEMO_MAX) this.scopedMemo.clear();
+      this.scopedMemo.set(scopedKey, { result, touched });
+    }
     return result;
   }
 
@@ -1142,12 +1165,18 @@ class Engine {
     };
   }
 
+  /** A summary changed: every touched result may read differently now. */
+  private setSummary(id: string, summary: Summary): void {
+    this.summaries.set(id, summary);
+    this.scopedMemo.clear();
+  }
+
   run(): Map<string, Summary> {
     const selfLoop = new Set(this.graph.calls.filter((call) => "fn" in call.target && call.target.fn === call.caller).map((call) => call.caller));
     this.graph.sccs.forEach((component, at) => {
       this.current = at;
       const fns = component.map((id) => this.index.fnById.get(id)).filter((fn): fn is FnIR => fn !== undefined);
-      for (const fn of fns) this.summaries.set(fn.id, { fn: fn.id, sends: [], complete: true, unread: [] });
+      for (const fn of fns) this.setSummary(fn.id, { fn: fn.id, sends: [], complete: true, unread: [] });
       const single = fns.length === 1 && !selfLoop.has(fns[0]!.id);
       let stable = false;
       for (let round = 1; round <= MAX_ROUNDS; round += 1) {
@@ -1156,7 +1185,7 @@ class Engine {
           const result = this.body(fn, this.symbolicBindings(fn), 0, true);
           const summary: Summary = { fn: fn.id, sends: result.sends, ...(result.returns ? { returns: result.returns } : {}), complete: result.complete && !result.budget, unread: result.unread, ...(result.pending.length ? { pending: result.pending } : {}), ...(result.passThrough ? { passThrough: true } : {}) };
           if (summaryKey(summary) !== summaryKey(this.summaries.get(fn.id)!)) changed = true;
-          this.summaries.set(fn.id, summary);
+          this.setSummary(fn.id, summary);
           if (result.sends.length === 0 && result.pending.length === 0 && result.complete && !result.budget) this.quiet.add(fn.id);
           else this.quiet.delete(fn.id);
         }
@@ -1168,7 +1197,7 @@ class Engine {
       if (!stable) {
         for (const fn of fns) {
           const summary = this.summaries.get(fn.id)!;
-          this.summaries.set(fn.id, {
+          this.setSummary(fn.id, {
             ...summary,
             complete: false,
             unread: [
