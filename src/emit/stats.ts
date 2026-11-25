@@ -29,6 +29,18 @@ export function lineCount(text: string): number {
   return text.endsWith("\n") ? count - 1 : count;
 }
 
+/**
+ * The digest of the configuration the kit was generated with. Identity is hashed as resolved (the model's
+ * KitIdentity), not as written: a lockstep.yaml that spells out a default (tokenEnv equal to the derived name)
+ * is the same configuration, so a second generate over the kit it wrote rewrites nothing. The default nesting is left
+ * out: the product default decides it on the first run and the kit's lock on the next, and the names it gives are
+ * pinned by lockstep.lock, which is part of the kit.
+ */
+function configHash(model: ClientModel, inputs: GenerationInputs): string {
+  const { identity: _written, defaultNesting: _nesting, ...rest } = inputs.client;
+  return contentDigest(canonicalJson({ ...rest, identity: model.identity }));
+}
+
 export function kitStats(model: ClientModel, inputs: GenerationInputs, results: readonly EmitResult[]): KitStats {
   const total = model.operations.size;
   const counted = new Map<SdkTarget, number>(results.map((result) => [result.stamp.target, result.stats.operations] as const));
@@ -40,7 +52,7 @@ export function kitStats(model: ClientModel, inputs: GenerationInputs, results: 
   return {
     configured_endpoints: total,
     spec_hash: inputs.spec.digest,
-    config_hash: contentDigest(canonicalJson(inputs.client)),
+    config_hash: configHash(model, inputs),
     lockstep_version: inputs.generator.version,
     runtime_version: inputs.runtimes.packs.ts.version,
     targets,
