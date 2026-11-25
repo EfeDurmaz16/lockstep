@@ -278,14 +278,25 @@ function manifestTypeCandidates(value: unknown, out: string[]): void {
  * the lexical one. The source being read is untrusted: a package.json `types` of "../outside.d.ts",
  * an absolute path or a link out of the tree must never make the reader open a file outside it.
  */
-export function insideRoot(root: string, path: string, options: { links?: boolean } = {}): boolean {
+export function insideRoot(root: string, path: string, options: { links?: boolean; realRoots?: Map<string, string | null> } = {}): boolean {
   const rel = relative(resolve(root), resolve(path));
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return false;
-  let realRoot: string;
+  let realRoot: string | null | undefined = options.realRoots?.get(root);
   let real: string;
   try {
-    realRoot = realpathSync(root);
-    real = realpathSync(path);
+    // The native call: one realpath(3), where the JavaScript one lstats every component of the path (it was a
+    // third of reading a package's declarations: segmentio public-api-sdk-typescript, 770 files). A caller that
+    // asks about many paths under one root passes `realRoots`, so the root is resolved once.
+    if (realRoot === undefined) {
+      try {
+        realRoot = realpathSync.native(root);
+      } catch {
+        realRoot = null;
+      }
+      options.realRoots?.set(root, realRoot);
+    }
+    if (realRoot === null) return false;
+    real = realpathSync.native(path);
   } catch {
     return false;
   }
@@ -355,17 +366,23 @@ function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): T
   const base = ts.createCompilerHost(entryCompilerOptions(), true);
   const libDir = dirname(ts.getDefaultLibFilePath(entryCompilerOptions()));
   const cache = new Map<string, boolean>();
+  const dirCache = new Map<string, boolean>();
+  const realRoots = new Map<string, string | null>();
   const allowed = (fileName: string): boolean => {
     const path = resolve(fileName);
     const known = cache.get(path);
     if (known !== undefined) return known;
-    const ok = dirname(path) === libDir || roots.some((root) => insideRoot(root.dir, path, { links: root.links }));
+    const ok = dirname(path) === libDir || roots.some((root) => insideRoot(root.dir, path, { links: root.links, realRoots }));
     cache.set(path, ok);
     return ok;
   };
   const allowedDir = (dir: string): boolean => {
     const path = resolve(dir);
-    return path === libDir || roots.some((root) => path === resolve(root.dir) || insideRoot(root.dir, path, { links: root.links }));
+    const known = dirCache.get(path);
+    if (known !== undefined) return known;
+    const ok = path === libDir || roots.some((root) => path === resolve(root.dir) || insideRoot(root.dir, path, { links: root.links, realRoots }));
+    dirCache.set(path, ok);
+    return ok;
   };
   return {
     ...base,
