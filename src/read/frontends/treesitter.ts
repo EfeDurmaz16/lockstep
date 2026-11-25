@@ -107,6 +107,8 @@ export interface FnSpec {
   isStatic?: boolean;
   isAsync?: boolean;
   annotations?: FnIR["annotations"];
+  /** FnIR.returnType: the return annotation as written. */
+  returnType?: string;
   body: Node | null | undefined;
   /** The body is one expression (a Python lambda): it is lowered as the return value. */
   bodyIsExpression?: boolean;
@@ -123,6 +125,8 @@ export interface ClassSpec {
   fields?: ClassIR["fields"];
   /** One part of a class split over several declarations (C# partial): parts with one qualified name are merged. */
   partial?: boolean;
+  /** ClassIR.keywords: class keyword arguments as written (Python `total=False`). */
+  keywords?: Record<string, string>;
 }
 
 export interface NamespaceSpec {
@@ -620,6 +624,8 @@ class Walker implements LowerCx {
       annotations: spec.annotations ?? [],
     };
     if (owner !== undefined) ir.owner = owner;
+    if (spec.returnType !== undefined) ir.returnType = spec.returnType;
+    if (spec.receiver !== undefined && spec.receiver !== "self") ir.receiverName = spec.receiver;
     const builder: FnBuilder = { ir, params: new Map(spec.params.map((param) => [param.name, param])), assigned: new Set(), callStarts: [] };
     if (spec.receiver) builder.receiver = spec.receiver;
     if (outer.fn) builder.parent = outer.fn;
@@ -672,6 +678,7 @@ class Walker implements LowerCx {
       constants: {},
       methods: [],
     };
+    if (spec.keywords) cls.keywords = spec.keywords;
     this.facts.classes.push(cls);
     if (spec.partial) this.partials.add(cls);
     if (spec.body) this.pending.push({ node: spec.body, scope: { qual, cls } });

@@ -17,7 +17,7 @@
 import type { Node } from "web-tree-sitter";
 import type { Arg, ClassIR, EntryExports, Expr, FnIR, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
 import { armGuards, callToNew, isConstantName, joinConcat, loopAppend, named, typeTextOf, unescapeString, type GuardParts } from "./maps/kit.js";
-import type { ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
+import type { ClassSpec, ExprRule, FinishCx, FnSpec, LowerCx, NodeMap, StmtRule } from "./treesitter.js";
 
 type Lit = Extract<Expr, { k: "lit" }>;
 
@@ -350,6 +350,8 @@ function defineFunction(node: Node, cx: LowerCx, decorators: readonly Node[]): v
     body: node.childForFieldName("body"),
   };
   if (receiver !== undefined) spec.receiver = receiver;
+  const returnType = node.childForFieldName("return_type");
+  if (returnType) spec.returnType = typeTextOf(cx.text(returnType));
   const id = cx.defineFunction(spec);
   if (name === "__getattr__" && !nested && spec.body) {
     const table = lazyTableName(spec.body, params[0]?.name, cx);
@@ -366,13 +368,21 @@ function defineClass(node: Node, cx: LowerCx): void {
   if (!nameNode) return;
   const name = cx.text(nameNode);
   const bases: string[] = [];
+  const keywords: Record<string, string> = {};
   const superclasses = node.childForFieldName("superclasses");
   for (const base of superclasses?.namedChildren ?? []) {
+    if (base?.type === "keyword_argument") {
+      const key = base.childForFieldName("name");
+      const value = base.childForFieldName("value");
+      if (key && value) keywords[cx.text(key)] = cx.text(value, 200);
+    }
     if (!base || base.type === "keyword_argument" || base.type === "comment") continue;
     const plain = base.type === "subscript" ? base.childForFieldName("value") ?? base : base;
     bases.push(cx.text(plain));
   }
-  cx.defineClass({ name, node, bases, exported: !cx.inFunction && cx.className === undefined && !name.startsWith("_"), body: node.childForFieldName("body") });
+  const spec: ClassSpec = { name, node, bases, exported: !cx.inFunction && cx.className === undefined && !name.startsWith("_"), body: node.childForFieldName("body") };
+  if (Object.keys(keywords).length > 0) spec.keywords = keywords;
+  cx.defineClass(spec);
 }
 
 // ---- statements ----
