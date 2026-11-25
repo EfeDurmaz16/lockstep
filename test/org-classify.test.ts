@@ -59,6 +59,14 @@ describe("org classify: kind", () => {
     expect(result.because).toContainEqual({ rule: "kind:cli-readme-command", file: "README.md", line: 5, text: "> Upgrade with `npm install -g @acme/cli@latest`, then run `acme app upload` again." });
   });
 
+  // salesforcecli/plugin-api (hand check, 2026-11-25): an oclif plugin of the Salesforce CLI ships no bin of its own.
+  it("cli from an oclif plugin package that names commands and has no bin", async () => {
+    const result = await classify("classify/cli-oclif-plugin", listing("plugin-api", { language: "TypeScript" }), { score: 2 });
+    expect(result.kind).toBe("cli");
+    expect(result.because).toContainEqual({ rule: "kind:cli-plugin", file: "package.json", text: "@acme/plugin-api, an oclif plugin" });
+    expect((await classify("classify/cli-oclif-plugin", listing("plugin-api-examples", { language: "TypeScript" }), { score: 2 })).kind).not.toBe("cli");
+  });
+
   it("cli from a Go main package the README runs", async () => {
     const result = await classify("classify/go-cli", listing("acmectl", { language: "Go" }));
     expect(result).toMatchObject({ kind: "cli", language: "go" });

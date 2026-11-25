@@ -26,6 +26,11 @@ export interface ManifestHit {
    */
   tooling?: true;
   bin?: string[];
+  /**
+   * The package is a plugin that adds commands to a CLI: an oclif block that names commands (the Salesforce CLI's
+   * plugin-api). The plugin ships no bin of its own; the CLI it plugs into runs it.
+   */
+  cliPlugin?: "oclif";
   dependencies: Array<{ system: PackageSystem; name: string; range: string }>;
   /** Why the name or the coordinates could not be read statically. A hit with this set is never "not published". */
   unresolved?: string;
@@ -139,7 +144,9 @@ function fromPackageJson(path: string, text: string): ManifestHit | undefined {
   }
   const entry = ["main", "module", "exports", "types", "typings", "bin", "files", "browser"].some((field) => body[field] !== undefined);
   const tooling = !entry && !dependencies.length;
-  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(tooling ? { tooling: true as const } : {}), ...(bin.length ? { bin } : {}), dependencies };
+  const oclif = recordOf(body.oclif);
+  const cliPlugin = !bin.length && oclif.commands !== undefined;
+  return { path, system: "npm", ...(name ? { name } : {}), ...(version ? { version } : {}), ...(body.private === true ? { private: true } : {}), ...(tooling ? { tooling: true as const } : {}), ...(bin.length ? { bin } : {}), ...(cliPlugin ? { cliPlugin: "oclif" as const } : {}), dependencies };
 }
 
 function fromPyproject(path: string, text: string): ManifestHit | undefined {
