@@ -162,6 +162,52 @@
           }
         ]
       }
+    },
+    {
+      "key": "GET /vaults/{vault_id}",
+      "operationId": "retrieveVault",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "beta",
+          "agents",
+          "vaults",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "vault_id"
+          }
+        ]
+      }
+    },
+    {
+      "key": "GET /organization/projects/{project_id}",
+      "operationId": "retrieve-project",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "admin",
+          "organization",
+          "projects",
+          "retrieve"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      }
     }
   ]
 }

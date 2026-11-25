@@ -271,7 +271,13 @@ function specOpOf(ctx: { subject: Subject; spec(): SpecModel | undefined }, opKe
   return model ? specOperationFor(model, opKey, new Set((ctx.subject.manifest?.operations ?? []).map((row) => row.key.split("#")[0]!))) : undefined;
 }
 
-const hasEnum = (schema: SpecObject | undefined): boolean => Boolean(schema && Object.values(schema.properties).some((field) => (field.type === "string" || field.type === undefined) && field.enum?.length));
+/**
+ * A response enum the row is about: a string field with two or more declared values. A one-value enum is
+ * a constant tag (Stripe's `object: "customer"`, the literal a discriminated union needs, rule T3), not a
+ * set the server may add to, so it is not what "open by default" asks about.
+ */
+const isOpenableEnum = (field: SpecField): boolean => (field.type === "string" || field.type === undefined) && (field.enum?.length ?? 0) >= 2;
+const hasEnum = (schema: SpecObject | undefined): boolean => Boolean(schema && Object.values(schema.properties).some(isOpenableEnum));
 
 /** The get role, or another get whose spec response has a string enum field (policy rule 6). */
 function enumGet(ctx: { subject: Subject; role(name: RoleName): RoleBinding | undefined; spec(): SpecModel | undefined }) {
@@ -282,6 +288,25 @@ function enumGet(ctx: { subject: Subject; role(name: RoleName): RoleBinding | un
 }
 
 const access = (path: readonly string[]): string => path.map((part) => `[${JSON.stringify(part)}]`).join("");
+
+/**
+ * The head of a consumer file that names the awaited result of the method at `path` as R: the client is
+ * imported the way its declarations export it (clientImport: by name, or the default of a CommonJS
+ * `export =`), and Field<R, K> is the type of field K on every member of R that has it (a get that
+ * answers a union, such as a resource or its deleted form, declares the field on one member only).
+ * FIELD_HEAD_LINES lines; a tsc error on one of them is about the consumer file, not about the row.
+ */
+const FIELD_HEAD_LINES = 4;
+function fieldHead(importLine: string, path: readonly string[]): string[] {
+  return [
+    importLine,
+    "type C = InstanceType<typeof Client>;",
+    `type R = Awaited<ReturnType<C${access(path)}>>;`,
+    "type Field<T, K extends PropertyKey> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;",
+  ];
+}
+/** A line that fails to compile when no member of R declares the field (Field is never), so that case reads as setup, not as a verdict. */
+const declaresField = (name: string, field: string): string => `export const ${name}: [Field<R, ${JSON.stringify(field)}>] extends [never] ? never : true = true;`;
 
 function okJson(respond: { body?: unknown }): Record<string, unknown> {
   const body = respond.body as { json?: unknown } | undefined;
@@ -295,7 +320,13 @@ export const t2 = defineCriterion({
   // v3: the response model is the spec's (ctx.spec(), AUTHORING rule 10), not the subject's ir.json, so an
   // exemplar with a pinned spec is judged instead of unknown. A tsc error above the assignment line (the
   // consumer file cannot name the response type) is unknown, not a closed union.
-  version: 3,
+  // v4: the consumer imports the client as its declarations export it (clientImport), as T1, T4, D2, P4 and
+  // S1 already do: v3's named import does not compile against a CommonJS `export =` entry (stripe-node:
+  // TS2693 'Client' only refers to a type), so the row was unknown there. The field is read on every member
+  // of a union answer that declares it (a resource or its deleted form), not by indexing the union. The
+  // enum field is one with two or more values: v3 took the first enum of the response, which on Stripe is
+  // the constant tag `object: "customer"`, a literal that rule T3 wants closed.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -316,16 +347,18 @@ export const t2 = defineCriterion({
     const binding = ctx.subject.manifest?.operations.find((row) => row.key === get.opKey)?.ts;
     if (!schema) return ctx.unknown(ctx.spec() ? `the spec gives ${get.opKey} no object response to read an enum field from` : "no spec is pinned for this subject to read the response's enum fields from");
     if (!pkg || binding?.kind !== "ts") return ctx.unknown(`no TypeScript binding for ${get.opKey}`);
-    const field = Object.entries(schema.properties).find(([, node]) => (node.type === "string" || node.type === undefined) && node.enum?.length)![0];
+    const field = Object.entries(schema.properties).find(([, node]) => isOpenableEnum(node))![0];
     const evidence: EvidenceRef[] = [];
     // Types: a value the server adds later must be assignable to the field's type.
-    const consumer = `import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};\ntype C = InstanceType<typeof Client>;\ntype R = Awaited<ReturnType<C${access(binding.path)}>>;\nexport const future: R[${JSON.stringify(field)}] = "bench_new_value";\n`;
+    const imported = await clientImport(ctx.scratch, ctx.subject, "Client");
+    if (!imported) return ctx.unknown("the client class cannot be imported from the declarations, by name or as the default export", evidence);
+    const consumer = `${[...fieldHead(imported.line, binding.path), declaresField("declared", field), `export const future: Field<R, ${JSON.stringify(field)}> = "bench_new_value";`].join("\n")}\n`;
     const { tscCheck } = await import("./support.js");
     const typed = await tscCheck(ctx.scratch, consumer);
     if (!typed.ran) return ctx.unknown(typed.output);
-    // Only an error on the assignment line (4) is about the enum; one above it means the consumer file
-    // could not even name the response type, which says nothing about the row.
-    const setup = typed.errors.find((error) => error.line < 4);
+    // Only an error on the assignment line (the last) is about the enum; one above it means the consumer
+    // file could not even name the response type or the field, which says nothing about the row.
+    const setup = typed.errors.find((error) => error.line < FIELD_HEAD_LINES + 2);
     if (setup) return ctx.unknown(`the consumer file could not name the response type of ${binding.path.join(".")}: ${setup.message.slice(0, 140)}`, evidence);
     const typesOpen = typed.errors.length === 0;
     evidence.push({ kind: "typecheck", summary: `tsc: "bench_new_value" assigned to ${field}: ${typesOpen ? "compiles" : typed.errors[0]!.message.slice(0, 140)}` });
@@ -364,10 +397,13 @@ export const t2 = defineCriterion({
 // ir.json. v1 skipped that half without a word wherever the subject had no ir.json (every exemplar) and
 // passed on the unknown-field half alone; now a subject with no spec is unknown on it, and so is one whose
 // response type the consumer file cannot name (an error above the checked lines is not about the row).
+// v3: the consumer imports the client as its declarations export it (clientImport); v2's named import
+// does not compile against a CommonJS `export =` entry (stripe-node), so the null-versus-undefined half
+// was unknown there. Fields are read on every member of a union answer that declares them.
 export const t3 = defineCriterion({
   id: "ts-sdk/T3",
   area: "ts-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -404,16 +440,22 @@ export const t3 = defineCriterion({
     const nullable = Object.entries(schema.properties).find(([name, node]) => node.nullable && schema.properties[name] !== undefined);
     const required = schema.required.find((name) => schema.properties[name] && !schema.properties[name]!.nullable);
     if (nullable || required) {
-      const lines = [`import { ${pkg.clientExport} as Client } from ${JSON.stringify(importPath(ctx.scratch, pkg.entry))};`, "type C = InstanceType<typeof Client>;", `type R = Awaited<ReturnType<C${access(binding.path)}>>;`];
-      if (nullable) lines.push(`export const takesNull: R[${JSON.stringify(nullable[0])}] = null;`);
-      if (required) lines.push(`// @ts-expect-error a required field does not take undefined\nexport const noUndefined: R[${JSON.stringify(required)}] = undefined;`);
+      const imported = await clientImport(ctx.scratch, ctx.subject, "Client");
+      if (!imported) return ctx.unknown("unknown fields are kept; the client class cannot be imported from the declarations, so null versus undefined is not measured", evidence);
+      const lines = fieldHead(imported.line, binding.path);
+      // One guard line per checked field (it must be declared on the response type), then the checks.
+      if (nullable) lines.push(declaresField("declaresNullable", nullable[0]));
+      if (required) lines.push(declaresField("declaresRequired", required));
+      const checksFrom = lines.length + 1;
+      if (nullable) lines.push(`export const takesNull: Field<R, ${JSON.stringify(nullable[0])}> = null;`);
+      if (required) lines.push(`// @ts-expect-error a required field does not take undefined\nexport const noUndefined: Field<R, ${JSON.stringify(required)}> = undefined;`);
       const { tscCheck } = await import("./support.js");
       const typed = await tscCheck(ctx.scratch, `${lines.join("\n")}\n`);
       if (!typed.ran) return ctx.unknown(typed.output, evidence);
-      const setup = typed.errors.find((error) => error.line < 4);
+      const setup = typed.errors.find((error) => error.line < checksFrom);
       if (setup) return ctx.unknown(`unknown fields are kept; the consumer file could not name the response type, so null versus undefined is not measured: ${setup.message.slice(0, 140)}`, evidence);
       evidence.push({ kind: "typecheck", summary: `tsc null vs undefined (${nullable ? `nullable ${nullable[0]}` : "no nullable field"}, ${required ? `required ${required}` : "no required field"}): ${typed.errors.length ? typed.errors[0]!.message.slice(0, 140) : "as the spec says"}` });
-      if (typed.errors.length) return ctx.partial(`unknown fields are kept, but the types do not keep null and undefined as the spec does (${typed.errors.some((error) => error.line === 4 && nullable) ? `${nullable![0]} is nullable in the spec and its type refuses null` : `${required} is required and its type takes undefined`})`, evidence);
+      if (typed.errors.length) return ctx.partial(`unknown fields are kept, but the types do not keep null and undefined as the spec does (${typed.errors.some((error) => error.line === checksFrom && nullable) ? `${nullable![0]} is nullable in the spec and its type refuses null` : `${required} is required and its type takes undefined`})`, evidence);
     }
     if (strict === false) return ctx.partial("unknown fields are kept by default but dropped by a validating client", evidence);
     return ctx.pass("unknown response fields are kept, and null and undefined stay apart in the types (discriminated unions are not exercised)", evidence);

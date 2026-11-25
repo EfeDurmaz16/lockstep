@@ -1,7 +1,7 @@
 {
   "schema": "bench.exemplars/v1",
   "pinnedAt": "2026-11-18",
-  "note": "The gold control (PLAN section 3): the same criteria must give these an A. Pinned by registry version and integrity; bindings.json, roles.json and adapters live in bench/data/exemplars/<id>/ (B4). Nothing is installed or run at lock time; npm integrity is the registry's SRI, PyPI the wheel's sha256, Go and gh the sha256 of the downloaded zip. composite: the source repo at source.sha is fetched into the subject root next to the unpacked artifact (repo rows read the real repo). spec: the corpus gate id of the API the SDK calls, for ctx.spec() and the roles.",
+  "note": "The gold control (PLAN section 3; founder decision 2026-11-23): the same criteria run on these. The control passes when every row below pass has a current ruling and at most 10 percent of the applicable rows are instrument gaps; the score is kept as a reference line, not a bar. Pinned by registry version and integrity; bindings.json, roles.json and adapters live in bench/data/exemplars/<id>/ (B4). Nothing is installed or run at lock time; npm integrity is the registry's SRI, PyPI the wheel's sha256, Go and gh the sha256 of the downloaded zip. composite: the source repo at source.sha is fetched into the subject root next to the unpacked artifact (repo rows read the real repo). spec: the corpus gate id of the API the SDK calls, for ctx.spec() and the roles.",
   "exemplars": [
     {
       "id": "openai-node",
@@ -149,11 +149,12 @@
         "version": "0.49.0",
         "integrity": "sha512-pMMJj+MZMDejiVidD3n/acZJMnVrQf+SVdL0frownGAxLM6z7IfHtO6lWk5oT/toRS2piFGMTu7lTEeNQZeFTg==",
         "repo": "getsentry/toolkit",
-        "sha": ""
+        "sha": "89e5973ee008087b6ce2f612bb419bff70b99cd9"
       },
       "entry": "package/dist/sentry-mcp.cjs",
+      "composite": true,
       "spec": "sentry",
-      "note": "stdio server, bundled with no runtime dependency; the npm package names getsentry/toolkit as its repository and no commit. How it takes its token (an env name) is left to the bindings (B4)"
+      "note": "stdio server, bundled with no runtime dependency; the npm package names getsentry/toolkit as its repository and no commit. sha: the commit of tag cli@0.49.0 (git ls-remote), the release that set packages/mcp-server/package.json to 0.49.0; that file equals the published package.json. composite: the repo rows (CI, tests, changelog, server.json, skills) read the monorepo at that commit. How it takes its token (an env name) is left to the bindings (B4)"
     }
   ]
 }

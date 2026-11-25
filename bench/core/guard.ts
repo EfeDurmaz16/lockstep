@@ -228,6 +228,23 @@ export function guardDiff(input: GuardInput): GuardResult {
   // criterion-change entry; a criterion that is gone needs a row-drop entry or a criterion-change
   // entry to version 0; changed helper code (outside every criterion call, or a file with none)
   // needs a stick-change entry. An index.ts that only gains lines (a new criterion registered) is free.
+  // A criterion block that is new in a modified file is a rewrite when its row already had a criterion at
+  // base (every rubric row not in pending-rows.json had one, through defineCriterion or a factory such as
+  // wireCorrectness): its new version needs a criterion-change entry like any changed block. A block moved
+  // unchanged from another file is free; a row newly implemented (pending at base) is free.
+  const baseRubricIds = new Set<string>();
+  const pendingAtBase = new Set<string>();
+  const pendingText = show(repoRoot, base, "bench/criteria/pending-rows.json");
+  if (pendingText !== undefined) {
+    try {
+      for (const row of (JSON.parse(pendingText) as { rows?: Array<{ id?: string; row?: string }> }).rows ?? []) pendingAtBase.add(row.id ?? row.row ?? "");
+    } catch {
+      // An unreadable pending list is treated as listing nothing.
+    }
+    for (const line of git(["ls-tree", "--name-only", base, "bench/data/rubrics/"], repoRoot).stdout.split("\n").filter((path) => path.endsWith(".json"))) for (const id of rubricRows(show(repoRoot, base, line)).keys()) baseRubricIds.add(id);
+  }
+  const baseBlockTexts = new Map<string, string>();
+  for (const change of diff.filter((entry) => entry.status !== "A" && isCriterionCode(entry.path))) for (const block of criterionBlocks(show(repoRoot, base, change.path)).blocks) baseBlockTexts.set(block.id, block.text);
   for (const change of diff.filter((entry) => entry.status !== "A" && isCriterionCode(entry.path))) {
     const beforeText = show(repoRoot, base, change.path);
     const afterText = change.status === "D" ? undefined : show(repoRoot, head, change.path);
@@ -249,9 +266,24 @@ export function guardDiff(input: GuardInput): GuardResult {
         reasons.push(`G3: ${change.path} changed ${block.id} to version ${next.version} with no criterion-change ledger entry`);
       }
     }
+    for (const next of after.blocks.filter((candidate) => !before.blocks.some((block) => block.id === candidate.id))) {
+      if (!baseRubricIds.has(next.id) || pendingAtBase.has(next.id) || baseBlockTexts.get(next.id) === next.text) continue;
+      if (!appended.some((entry) => entry.kind === "criterion-change" && entry.row === next.id && entry.toVersion === next.version)) {
+        reasons.push(`G3: ${change.path} now defines ${next.id} (version ${next.version}) in place of the criterion it had at base, with no criterion-change ledger entry`);
+      }
+    }
     const helpersChanged = change.status === "D" ? before.rest.trim() !== "" : before.rest !== after.rest;
     const registryGrew = change.path.endsWith("/index.ts") && change.status === "M" && onlyAdded(beforeText ?? "", afterText ?? "");
     if (helpersChanged && !registryGrew) needsStickChange(change.path, change.status === "D" ? "(helper code) was deleted" : "changed outside its criterion calls (helper code)");
+  }
+
+  for (const change of diff.filter((entry) => entry.status === "A" && isCriterionCode(entry.path))) {
+    for (const next of criterionBlocks(show(repoRoot, head, change.path)).blocks) {
+      if (!baseRubricIds.has(next.id) || pendingAtBase.has(next.id) || baseBlockTexts.get(next.id) === next.text) continue;
+      if (!appended.some((entry) => entry.kind === "criterion-change" && entry.row === next.id && entry.toVersion === next.version)) {
+        reasons.push(`G3: ${change.path} (new) defines ${next.id} (version ${next.version}) in place of the criterion it had at base, with no criterion-change ledger entry`);
+      }
+    }
   }
 
   // G4: with --pr N, a commit that adds a criterion for a row PR N owns and also touches a product file.

@@ -142,7 +142,7 @@ export async function resolveSubject(spec: SubjectSpec, env: BenchEnv): Promise<
 export function copySubject(subject: Subject, scratch: string): Subject {
   mkdirSync(scratch, { recursive: true });
   const dir = mkdtempSync(join(scratch, "copy-"));
-  cpSync(subject.root, dir, { recursive: true, dereference: false, filter: (source) => !source.includes(`${"/"}node_modules${"/"}.cache`) });
+  cpSync(subject.root, dir, { recursive: true, dereference: false, verbatimSymlinks: true, filter: (source) => !source.includes(`${"/"}node_modules${"/"}.cache`) });
   const producer = producerOf(subject) ?? { kind: "fixture", fixture: subject.root };
   const label = `${subjectLabel(subject)} (copy)`;
   if (subject.kind === "kit") {

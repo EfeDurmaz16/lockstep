@@ -21,10 +21,13 @@ function withHeaders(respond: Respond, headers: Record<string, string>): Respond
   return { ...respond, headers: { ...(respond.headers ?? {}), ...headers } };
 }
 
+// v3: "no jitter" is said only after eight equal first waits, not three: with a real 200 ms jitter range
+// three samples fell within 5 ms on a kit (889, 885, 887 ms), so the row flapped between partial and pass
+// from run to run. An SDK with a fixed wait still reads the same on all eight.
 export const r1 = defineCriterion({
   id: "ts-sdk/R1",
   area: "ts-sdk",
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -67,7 +70,15 @@ export const r1 = defineCriterion({
       const wait = again.report?.timers?.[0];
       if (wait !== undefined) firsts.push(wait);
     }
-    const spread = firsts.length ? Math.max(...firsts) - Math.min(...firsts) : 0;
+    const spreadOf = (values: number[]): number => (values.length ? Math.max(...values) - Math.min(...values) : 0);
+    // Three equal first waits can be chance (a 200 ms jitter range lands three samples within 5 ms about
+    // once in 500 runs, seen on a kit): only then five more are read before the row says "no jitter".
+    for (let run = 0; run < 5 && firsts.length >= 2 && spreadOf(firsts) < 5; run += 1) {
+      const again = await tsProbe(timed, "probe:timed", role.args, { script: script(bare503) });
+      const wait = again.report?.timers?.[0];
+      if (wait !== undefined) firsts.push(wait);
+    }
+    const spread = spreadOf(firsts);
     evidence.push({ kind: "timing", summary: `first wait over ${firsts.length} runs: ${firsts.join(", ")} ms (spread ${spread} ms)` });
     if (firsts.length >= 2 && spread < 5) gaps.push("the first wait is the same on every run (no jitter seen)");
 

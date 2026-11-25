@@ -6,11 +6,12 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { CallArgs, CallOptions, Exchange, OpBinding, Script, WorkerClient } from "../../../src/wirekit/index.js";
+import type { OwnedRunContext } from "../../core/context.js";
 import type { RunContext } from "../../core/criterion.js";
 import { repoRoot } from "../../core/paths.js";
 import { runProcess } from "../../core/proc.js";
-import type { RoleBinding } from "../../core/roles.js";
-import { specOperation, type SpecOperation } from "../../core/spec.js";
+import { synth, type RoleBinding, type Schema } from "../../core/roles.js";
+import { pathFits, specOperation, synthSchema, type SpecOperation } from "../../core/spec.js";
 import type { Subject } from "../../core/types.js";
 
 export type PyBinding = Extract<OpBinding, { kind: "python" }>;
@@ -1418,6 +1419,8 @@ export interface PyWorkerOptions {
   env?: Record<string, string | null>;
   /** Keep the manifest's bindings too (plain host calls beside the probes). Default true. */
   manifestBindings?: boolean;
+  /** Extra keyword options for the client constructor (validate=True), merged over the host's own. */
+  clientOptions?: Record<string, unknown>;
 }
 
 /** A Python host with the probe adapter loaded and every probe bound. */
@@ -1426,9 +1429,11 @@ export async function pyWorker(ctx: RunContext, config: PyAdapterConfig, options
   const bindings: Record<string, OpBinding> = {};
   if (options.manifestBindings !== false) for (const row of ctx.subject.manifest?.operations ?? []) if (row.python) bindings[row.key] = row.python;
   for (const key of Object.keys(config.probes)) bindings[key] = { kind: "adapter" };
+  const base = options.clientOptions ? (ctx as OwnedRunContext).loadSpec(options.target ?? "python") : undefined;
   return ctx.worker(options.target ?? "python", {
     adapter,
     bindings,
+    ...(base ? { client: { ...(base.client ?? {}), options: { ...(base.client?.options ?? {}), ...options.clientOptions } } } : {}),
     ...(options.credentials ? { credentials: options.credentials } : {}),
     ...(options.env ? { env: options.env } : {}),
   });
@@ -1829,4 +1834,82 @@ export function docSection(doc: string, names: RegExp): string | undefined {
 export function respondJson(respond: { body?: unknown }): unknown {
   const body = respond.body as { json?: unknown } | undefined;
   return body && typeof body === "object" && "json" in body ? body.json : undefined;
+}
+
+/** The schema of the first 2xx text/event-stream response of a raw spec operation. */
+function rawEventSchema(root: unknown, op: Json): unknown {
+  const responses = isJson(op.responses) ? op.responses : {};
+  const code = Object.keys(responses).filter((key) => /^2\d\d$/.test(key)).sort()[0];
+  const response = code ? specDeref(root, responses[code]) : undefined;
+  const content = isJson(response) && isJson(response.content) ? response.content : undefined;
+  const media = content ? content["text/event-stream"] : undefined;
+  return isJson(media) ? media.schema : undefined;
+}
+
+/**
+ * Script steps that answer, in the spec's own response shape, the requests of a run that met bench's
+ * empty fallback (stepIndex -1): code bench did not write (a README block, a sample file) may call an
+ * operation no role covers, and an empty body then fails it for a reason that is bench's, not the
+ * SDK's. Each such request is matched to the spec operation of its method and path and gets one 2xx
+ * answer synthesized from that operation's success schema. An operation whose 2xx response also
+ * declares text/event-stream answers a request whose body asks for a stream ("stream": true) with two
+ * events of that schema. `unanswered` lists the requests the spec has no operation or no JSON success
+ * schema for; no pinned spec leaves every request unanswered.
+ */
+export function specAnswerSteps(ctx: Pick<RunContext, "spec">, wire: Exchange[]): { steps: Script["steps"]; unanswered: string[] } {
+  const model = ctx.spec();
+  const raw = model ? rawSpecOperations(ctx) : [];
+  const steps: Script["steps"] = [];
+  const unanswered: string[] = [];
+  const seen = new Set<string>();
+  for (const exchange of wire) {
+    if (exchange.stepIndex !== -1) continue;
+    const { method, path } = exchange.request;
+    const id = `${method} ${path}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const op = model?.operations.find((candidate) => candidate.method === method && pathFits(candidate.path, path, model.basePaths));
+    if (!model || !op || op.success?.schema === undefined) {
+      unanswered.push(id);
+      continue;
+    }
+    const match = { method, pathPattern: "^" + path.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&") + "$" };
+    const rawOp = raw.find((entry) => entry.method.toUpperCase() === op.method && entry.path === op.path)?.op;
+    const eventSchema = rawOp ? rawEventSchema(model.root, rawOp) : undefined;
+    if (eventSchema !== undefined) {
+      const data = JSON.stringify(synth(synthSchema(model.root, eventSchema) as Schema, {}));
+      for (const needle of ['"stream":true', '"stream": true']) steps.push({ match: { ...match, bodyContains: needle }, respond: [{ status: op.success.status, headers: { "content-type": "text/event-stream", "cache-control": "no-cache" }, body: { sse: [{ data }, { data }] } }] });
+    }
+    steps.push({ match, respond: [{ status: op.success.status, headers: { "content-type": "application/json" }, body: { json: synth(synthSchema(model.root, op.success.schema) as Schema, {}) } }] });
+  }
+  return { steps, unanswered };
+}
+
+/**
+ * A binding for one operation the subject binds, built from the spec alone: path arguments
+ * synthesized from the spec's parameters, a 2xx answer synthesized from its success schema, a match
+ * on its method and path. `like` lends its error shape. For a row that needs an operation with a
+ * property (a date field, a deprecation) that no role of an exemplar's roles.json happens to have,
+ * while the exemplar's bindings.json binds one. Undefined when the spec has no such operation.
+ */
+export function specBoundBinding(ctx: Pick<RunContext, "spec">, key: string, like: RoleBinding): RoleBinding | undefined {
+  const model = ctx.spec();
+  const op = model ? specOperation(model, key.split("#")[0]!) : undefined;
+  if (!model || !op) return undefined;
+  const path: Record<string, string> = {};
+  for (const param of op.params.filter((entry) => entry.in === "path")) {
+    const value = synth(synthSchema(model.root, param.schema) as Schema, {}, 0, param.name);
+    path[param.name] = typeof value === "string" && value ? value : typeof value === "number" ? String(value) : `bench-${param.name}`;
+  }
+  const pattern = op.path.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&")).join("[^/]+");
+  const body = op.success?.schema !== undefined ? synth(synthSchema(model.root, op.success.schema) as Schema, {}) : {};
+  return {
+    role: like.role,
+    opKey: key,
+    args: { path, query: {}, headers: {}, cookies: {} },
+    ok: () => ({ status: op.success?.status ?? 200, headers: { "content-type": "application/json" }, body: { json: structuredClone(body) } }),
+    error: like.error,
+    match: { method: op.method, pathPattern: `${pattern}$` },
+    spec: op,
+  };
 }
