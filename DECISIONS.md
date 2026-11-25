@@ -1396,7 +1396,8 @@ MCP server emitter or the `yaml` package before it needs them (`src/commands/spe
 `generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
 this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
 typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
-its line prints where it always did. On petstore that is 0.66 to 0.76 times main's wall time. It is not free:
+its line prints where it always did. On petstore that is 0.76 times main's wall time (95% 0.74 to 0.78, nine
+paired rounds, run the way bench perf runs them). It is not free:
 the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
 with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
 hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
