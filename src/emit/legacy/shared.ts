@@ -4,9 +4,6 @@
  * in src/emit/legacy/<lang>.ts, moved unchanged out of src/legacy-emit/kit.ts,
  * and is reached only through src/emit/switch/<lang>.ts. A lane flips its
  * switch to native and deletes its legacy file; this file goes in stage X.
- *
- * Exempt from the no-text-patching rule of design-pr6 decision 0.5 until then:
- * applyErrorNames is the legacy error rename, kept byte for byte.
  */
 import type { EmittedSymbols } from "../../client/bind.js";
 import type { SurfaceBindingExtras } from "../../client/manifest.js";
@@ -47,12 +44,3 @@ export interface LegacySdkResult {
 }
 
 export type LegacySdk = (build: LegacySdkBuild) => LegacySdkResult;
-
-export function applyErrorNames(source: string, errors: Record<string, string>): string {
-  let out = source;
-  for (const [from, to] of Object.entries(errors)) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(from) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(to)) continue;
-    out = out.split(from).join(to);
-  }
-  return out;
-}
