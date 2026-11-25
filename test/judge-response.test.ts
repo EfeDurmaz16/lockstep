@@ -105,7 +105,11 @@ describe("stages 6 and 7, status and content type", () => {
   });
 
   it("a declared error status with its declared body passes", async () => {
-    expect((await issuesOf(get(json(404, { error: "not found" }), "ord_404"))).issues).toEqual([]);
+    // The request names another id than the call was given (ord_1), which is the request judge's finding
+    // (LS-REQ-PATH-VALUE, test/judge-request.test.ts). This test is about the answer: nothing on the response side.
+    const judged = await issuesOf(get(json(404, { error: "not found" }), "ord_404"));
+    expect(judged.issues.filter((issue) => issue.side === "response")).toEqual([]);
+    expect(judged.issues.map((issue) => issue.code)).toEqual(["LS-REQ-PATH-VALUE"]);
   });
 
   it("a 599 refusal by the proxy is never judged", async () => {

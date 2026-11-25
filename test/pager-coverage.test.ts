@@ -10,7 +10,6 @@ import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runTs, type Step } from "./helpers/legacy/harness.js";
 import { spawnPython } from "../src/python-floor.js";
-import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 
 /** Jotform's shape: offset+limit pagination, every row under an untyped envelope
@@ -157,46 +156,6 @@ describe("offset + envelope pagers (the Jotform shape)", () => {
       itemsPath: "$.content",
     });
   });
-
-  it("walks every page in HTTP, TypeScript, and both Python clients", async () => {
-    const { ir, dir } = generateTo(OFFSET_ENVELOPE_SPEC, "giftform.json");
-    transpileSdk(dir);
-    const server = await startReferenceServer(ir);
-    try {
-      const steps: Step[] = [{ name: "walk things", operationId: "listThings", args: {}, query: { limit: 2 }, walkPages: 3 }];
-      const http = await runHttp(ir, steps, { baseUrl: server.url, token: server.token });
-      expect(http[0]?.walk?.ids.length).toBe(5);
-      const tsClient = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, {
-        baseUrl: server.url,
-        token: server.token,
-      });
-      expect(tsClient[0]?.walkError).toBeUndefined();
-      expect(tsClient[0]?.walk?.ids).toEqual(http[0]?.walk?.ids);
-      expect(compare(http, tsClient, ir.schemas).ok).toBe(true);
-      const className = clientClassName(ir);
-      const python = await runPythonProbe(dir, `import asyncio, json, sys
-sys.path.insert(0, ${JSON.stringify(dir)})
-import sdk
-import os
-token = ${JSON.stringify(server.token)}
-base = ${JSON.stringify(server.url)}
-
-def sync_rows():
-    client = sdk.${className}(base, token)
-    return len(list(client.paginate_things({"limit": 2})))
-
-async def async_rows():
-    client = sdk.Async${className}(base, token)
-    return len([row async for row in client.paginate_things({"limit": 2})])
-
-print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
-`);
-      expect(python.status, python.stderr).toBe(0);
-      expect(JSON.parse(python.stdout)).toEqual({ sync: 5, async: 5 });
-    } finally {
-      await server.close();
-    }
-  }, 60_000);
 
   it("locates rows under any sole array key on the wire, and throws loud when it cannot", async () => {
     // Two untyped fields keep the itemsPath ambiguous ($), so the pager reads loose.

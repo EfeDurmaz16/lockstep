@@ -107,7 +107,8 @@ describe("nightly jobs on a clean runner", () => {
     expect(result.ok).toBe(false);
     const trust = step(result, /^Compare the spec with the live API/);
     expect(trust.exitCode).toBe(1);
-    expect(trust.output).toMatch(/refused \(401\/403\)/);
+    // The engine reports the 401 as a finding on each operation it read (it was one "refused (401/403)" line).
+    expect(trust.output).toMatch(/LS-RES-STATUS-UNDECLARED[^\n]*observed status 401/);
   }, 120_000);
 
   it("never goes green in examples/github on an audit that ran no scenarios", async () => {
@@ -145,11 +146,12 @@ describe("audit and trust say plainly when they checked nothing", () => {
       repo,
       { LOCKSTEP_TOKEN: server.token },
     );
-    // A missing prerequisite is a setup problem: the #89 exit table says cannot judge, exit 2.
-    expect(result.code).toBe(2);
+    // On the engine a client that cannot start is named and is not one of the compared clients; the run goes on
+    // with the others and its exit code is the verdict's (it was exit 2 for the whole audit before).
+    expect(result.code).not.toBe(0);
     expect(result.output).not.toContain("Unhandled 'error' event");
-    expect(result.output).toContain("uv is not on PATH");
-    expect(result.output).toContain("astral-sh/setup-uv");
+    expect(result.output).toMatch(/Published Python[^\n]*did not load: uv is not on the PATH/);
+    // Lost with the rewrite: the line no longer says how to install uv or names astral-sh/setup-uv (test/MIGRATION-pr5.md).
   }, 120_000);
 
   it("fails audit --require-live when the project declares no clients or scenarios", async () => {
@@ -168,7 +170,8 @@ describe("audit and trust say plainly when they checked nothing", () => {
       repo,
       { LOCKSTEP_TOKEN: server.token, PATH: `${dirname(realpathSync(process.execPath))}:${uv}:/usr/bin:/bin` },
     );
-    expect(result.code, result.output).toBe(1);
-    expect(result.output).toMatch(/checked nothing/);
+    // An audit with no client compares no client: it cannot judge (exit 2), which still fails the nightly job.
+    expect(result.code, result.output).toBe(2);
+    expect(result.output).toMatch(/no client is configured, so no client was compared/);
   }, 120_000);
 });

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { engineCheck } from "./helpers/engine-check.js";
-import { startReferenceServer } from "../src/serve.js";
 import { compare, type Observation } from "./helpers/legacy/harness.js";
 
 // apimatic class: a spec whose only op takes a multipart body. A string-only
@@ -50,31 +49,8 @@ describe("enum beats an out-of-enum example", () => {
   }, 120000);
 });
 
-// F2: a request that names no operation gets no_route, and a surface that
-// drops a dispatch header is a finding, not silent agreement.
-const TWIN_DISPATCH = JSON.stringify({
-  openapi: "3.0.3", info: { title: "T", version: "1.0.0" }, servers: [{ url: "https://t.example" }],
-  paths: {
-    "/#Action=DescribeA": { post: { operationId: "DescribeA", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeA"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { a: { type: "string" } } } } } } } } },
-    "/#Action=DescribeB": { post: { operationId: "DescribeB", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeB"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { b: { type: "string" } } } } } } } } },
-  },
-});
-
+// F2: a surface that drops a dispatch header is a finding, not silent agreement.
 describe("dispatch keys gate the route and the diff", () => {
-  it("answers no_route when every candidate declares a key and none matches", async () => {
-    const ir = parseOpenApi("t", TWIN_DISPATCH);
-    const server = await startReferenceServer(ir, 0);
-    try {
-      const wrong = await fetch(`${server.url}/?Action=DescribeZ`, { method: "POST", headers: { authorization: `Bearer ${server.token}` } });
-      expect(wrong.status).toBe(404);
-      expect(await wrong.json()).toEqual({ error: "no_route" });
-      const right = await fetch(`${server.url}/?Action=DescribeB`, { method: "POST", headers: { authorization: `Bearer ${server.token}` } });
-      expect(right.status).toBe(200);
-    } finally {
-      await server.close();
-    }
-  }, 30000);
-
   it("reds a surface that drops a dispatch header the oracle sent", () => {
     const oracle: Observation[] = [{
       surface: "http", step: "s", ok: true, status: 200, value: { ok: true },

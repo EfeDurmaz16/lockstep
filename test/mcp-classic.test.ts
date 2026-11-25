@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { seededIds } from "./helpers/reference.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
@@ -100,8 +101,9 @@ describe("classic MCP mode", () => {
       };
       const client = new Client({ baseUrl: server.url, token: server.token });
 
-      const got = await client.customers.get("customer_1");
-      const tool = await mcpMod.callTool("customers_get", { id: "customer_1" });
+      const [customerId] = await seededIds(server, "/v1/customers");
+      const got = await client.customers.get(customerId!);
+      const tool = await mcpMod.callTool("customers_get", { id: customerId });
       expect(tool.isError).toBeUndefined();
       expect(tool.content[0]?.text).toBe(JSON.stringify(got));
 
