@@ -6,11 +6,10 @@
 // one ViaStep naming the rule, and the row's name as impl. A rule counts in a file only with at least
 // minRows rows there, so a request-options object at one call is never taken for a table.
 // Lexical: one pass per file through the reader's scanner (lex.ts), then brackets; no syntax tree (design 0.7).
-import { readFileSync } from "node:fs";
 import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
-import { globRegex, type SourceFile } from "./files.js";
+import { globRegex, readText, type SourceFile } from "./files.js";
 import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 import { fileStem, LineIndex, SNIPPET_MAX } from "./text.js";
@@ -1117,7 +1116,7 @@ export function commandIndex(files: readonly SourceFile[]): CliCommand[] {
   for (const file of files) {
     let text: string;
     try {
-      text = readFileSync(file.path, "utf8");
+      text = readText(file);
     } catch {
       continue;
     }
@@ -1141,7 +1140,7 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: R
   if (!applicable.length) return { rows: [] };
   let text: string;
   try {
-    text = readFileSync(file.path, "utf8");
+    text = readText(file);
   } catch {
     return { rows: [] };
   }
@@ -1214,7 +1213,7 @@ function commandMethods(files: readonly SourceFile[], named: ReadonlyArray<{ row
       if (!s) {
         let text: string;
         try {
-          text = readFileSync(file.path, "utf8");
+          text = readText(file);
         } catch {
           continue;
         }

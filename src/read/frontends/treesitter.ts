@@ -24,12 +24,11 @@
 //   a var, sep is the literal the appended value starts with.
 // - ImportIR.from is the module as the source writes it (".core", "stripe._v1_services", "net/http");
 //   the evaluator resolves a package file from it.
-import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import type { Node, Parser } from "web-tree-sitter";
 import type { LanguageId } from "../../lang.js";
 import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import type { SourceFile } from "../files.js";
+import { readText, type SourceFile } from "../files.js";
 import type { SkippedFile, SourceRef } from "../model.js";
 import { grammarSkipped, GRAMMAR_PINS, loadGrammar, type WasmPin } from "./grammars.js";
 import { GO_MAP } from "./maps/go.js";
@@ -318,7 +317,7 @@ class Walker implements LowerCx {
     this.syntaxErrors = 0;
     let source: string;
     try {
-      source = readFileSync(file.path, "utf8");
+      source = readText(file);
     } catch (error) {
       this.facts.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${error instanceof Error ? error.message : String(error)}` });
       return;

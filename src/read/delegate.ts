@@ -5,10 +5,9 @@
 // the call site in front of their via chain, keeping the sibling's provenance. A call on the SDK client
 // that names no method of the sibling is listed as unresolved and counted as an unread site.
 // Lexical: imports, assignments and call chains read over code with strings and comments blanked.
-import { readFileSync } from "node:fs";
 import type { LanguageId } from "../lang.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
-import type { SourceFile } from "./files.js";
+import { readText, type SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
 import { lexSource } from "./lex.js";
 import { commandIndex, commandMethodTable, type CliCommand } from "./tables.js";
@@ -184,7 +183,7 @@ function startsACall(prior: string): boolean {
 function scanFile(file: SourceFile, packages: readonly string[]): ScannedFile | undefined {
   let text: string;
   try {
-    text = readFileSync(file.path, "utf8");
+    text = readText(file);
   } catch {
     return undefined;
   }

@@ -2,7 +2,7 @@
 // the skip rules the route extractors have always used, one copy per module stem when a package
 // ships its JavaScript in several builds, and a size policy that lists every file it does not read
 // in `skipped`. Nothing is dropped in silence.
-import { closeSync, openSync, readdirSync, readSync, statSync, type Dirent } from "node:fs";
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync, type Dirent } from "node:fs";
 import { basename, join, posix, resolve } from "node:path";
 import { languageOfFile, otherLanguageOfFile, type LanguageId } from "../lang.js";
 import type { SkippedFile, SourceRef } from "./model.js";
@@ -538,3 +538,20 @@ export function globRegex(patterns: readonly string[]): RegExp {
   }
   return re;
 }
+
+/**
+ * The text of a listed file, read from disk once per listing. The packs, the route tables, delegation, the
+ * witness, the frontends and the old extractors each read every file; without this a read opened each file
+ * five or six times (a third of a small Java SDK's read). Keyed by the SourceFile object, so the texts go
+ * when the listing does. Throws as readFileSync does.
+ */
+export function readText(file: SourceFile): string {
+  let text = TEXTS.get(file);
+  if (text === undefined) {
+    text = readFileSync(file.path, "utf8");
+    TEXTS.set(file, text);
+  }
+  return text;
+}
+
+const TEXTS = new WeakMap<SourceFile, string>();

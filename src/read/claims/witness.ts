@@ -3,10 +3,9 @@
 // could not follow, so its absence is not proven. One pass per file through the reader's one
 // string-and-comment scanner (lex.ts). No syntax tree. The same pass collects the few code signals
 // the judgment needs (a GraphQL endpoint or document, method_missing, __getattr__, a Proxy).
-import { readFileSync } from "node:fs";
 import { cleanPath, unifyHoles } from "../../match/route.js";
 import { staticSegments } from "../../match/template.js";
-import type { SourceFile } from "../files.js";
+import { readText, type SourceFile } from "../files.js";
 import { joinsAdjacentLiterals, lexSource } from "../lex.js";
 import type { RequestFact, SourceRef, UnreadSite } from "../model.js";
 import { LineIndex } from "../text.js";
@@ -126,7 +125,7 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
   for (const file of files) {
     let text: string;
     try {
-      text = readFileSync(file.path, "utf8");
+      text = readText(file);
     } catch {
       continue;
     }

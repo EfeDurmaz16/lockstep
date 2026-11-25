@@ -6,11 +6,11 @@
 // one: an unread site. A file
 // above the in-memory limit is read line by line through BlockStream, so a 22 MB generated module is
 // read, never skipped.
-import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, openSync, readSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import { globRegex, type SourceFile } from "../files.js";
+import { globRegex, readText, type SourceFile } from "../files.js";
 import { holeNameOf } from "../lex.js";
 import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
 import { cachedRegex, SNIPPET_MAX } from "../text.js";
@@ -400,7 +400,7 @@ function forEachView(file: SourceFile, onView: (view: View) => void): void {
   }
   let text: string;
   try {
-    text = readFileSync(file.path, "utf8");
+    text = readText(file);
   } catch {
     return;
   }
