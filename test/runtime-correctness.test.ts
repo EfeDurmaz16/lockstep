@@ -9,7 +9,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runTs, type Step } from "../src/harness.js";
+import { compare, runHttp, runTs, type Step } from "./helpers/legacy/harness.js";
 import { MultipartUpload } from "../src/formbody.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";

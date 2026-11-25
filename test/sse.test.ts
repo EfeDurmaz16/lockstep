@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compare, runHttp, runPython, runTs, type Observation, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs, type Observation, type Step } from "./helpers/legacy/harness.js";
 import { compareEvents, parseSseEvents, REFERENCE_STREAM_EVENTS } from "../src/sse.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";

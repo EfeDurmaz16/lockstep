@@ -17,22 +17,18 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { basename, dirname, isAbsolute, join, parse, relative, resolve } from "node:path";
 import { formatSurfaceLag, installedPackageVersion, registryEntriesFor, surfaceLag, type AdaptRegistry, type SurfaceLag } from "./adapt.js";
 import { loadReviewedRegistry } from "./adapt/registry.js";
-import type { Difference } from "./audit-difference.js";
 import { OUTCOMES_FILE, readRunDir } from "./engine/evidence.js";
 import { planCheck } from "./engine/plan.js";
 import { runCheck } from "./engine/run.js";
 import type { CheckOptions, ExtraSubjects, RunManifest } from "./engine/types.js";
 import type { Finding } from "./findings/types.js";
 import { toLegacyIr } from "./graph/legacy.js";
-import type { FindingClass } from "./harness.js";
 import type { ApiIR } from "./ir.js";
 import { overlayFromUnknown, type SpecOverlay } from "./overlay.js";
-import type { PackageVersion } from "./packages.js";
 import { parsePythonFloor } from "./python-floor.js";
 import { defaultRuntime } from "./runtime/bootstrap.js";
 import type { RuntimeContext } from "./runtime/context.js";
-import { parseScenarioDoc, type Scenario, type ScenarioDoc, type ScenarioRun } from "./scenario.js";
-import type { Severity } from "./severity.js";
+import { parseScenarioDoc, type Scenario, type ScenarioDoc } from "./scenario.js";
 import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import { PAGINATION_NOT_COMPARED, adapterSubject, classClientRef, type AdapterRef, type ClassClient } from "./subjects/adapter.js";
 import { CONTROL_ID } from "./subjects/control.js";
@@ -101,59 +97,6 @@ export interface AuditConfig {
   overlay?: SpecOverlay;
   /** `live.allowWrites`: hosts a live audit may write to. Without the target's host here the run sends only GET and HEAD. */
   live?: { allowWrites?: string[] };
-}
-
-/* ------------------------------------------------------------------------------------------------
- * The report shapes of audit before the engine. Types only, kept for src/regression.ts,
- * src/audit-explain.ts and the legacy finding adapter until the delete stage removes them.
- * ---------------------------------------------------------------------------------------------- */
-
-export interface AuditFinding {
-  id: string;
-  title: string;
-  severity: Severity;
-  class: FindingClass;
-  client: string;
-  clientId?: string;
-  scenario?: string;
-  scenarioId?: string;
-  step: string;
-  stepId?: string;
-  operationId?: string;
-  cause: string;
-  expected: unknown;
-  observed: unknown;
-  impact: string;
-  reproduce: string;
-  confidence: "high" | "medium" | "low";
-  confidenceReasons?: string[];
-  severityReason?: string;
-  difference?: Difference;
-  differences?: Difference[];
-}
-
-export interface AuditResult {
-  name: string;
-  company?: string;
-  mode: AuditMode;
-  date: string;
-  ir: ApiIR;
-  operations: number;
-  resources: number;
-  auth: string;
-  generated: boolean;
-  tsCompile: boolean;
-  pyCompile: boolean;
-  packages: PackageVersion[];
-  runs: ScenarioRun[];
-  findings: AuditFinding[];
-  before?: { ok: boolean; findings: number };
-  after?: { ok: boolean; findings: number };
-  startedAt?: number;
-  finishedAt?: number;
-  timeToFirstFindingMs?: number;
-  surfaceLag?: SurfaceLag[];
-  waivedOmissions?: string[];
 }
 
 /* ----------------------------------------------------------------------------------------- config */

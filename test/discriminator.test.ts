@@ -7,7 +7,7 @@ import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { inventorySpec, scoreParser } from "../bench/lab/generation-lab.js";
-import { compare, runHttp, runTs, type Step } from "../src/harness.js";
+import { compare, runHttp, runTs, type Step } from "./helpers/legacy/harness.js";
 import { countIrDiscriminators } from "../src/schema.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";

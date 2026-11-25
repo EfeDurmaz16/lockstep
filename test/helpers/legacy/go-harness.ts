@@ -22,16 +22,16 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { ApiIR, Operation, Schema } from "../ir.js";
-import { operationForRef, operationsOf } from "../ir.js";
-import { adapterAuthView, legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
-import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
-import { itemFingerprints, itemId } from "../paginate.js";
-import { dispatchParams } from "../schema.js";
-import { generateGoKit, type GoKitPlan, type GoOperationPlan } from "./emit.js";
-import { goEnv, goToolchain } from "./gate.js";
-import { goFormat } from "./format.js";
-import { goString } from "./names.js";
+import type { ApiIR, Operation, Schema } from "../../../src/ir.js";
+import { operationForRef, operationsOf } from "../../../src/ir.js";
+import { adapterAuthView, legacyNamesOfKit, type LegacyNames } from "../../../src/legacy-emit/adapter.js";
+import { foreignWireTrace, type Observation, type RunOptions, type Step } from "./harness.js";
+import { itemFingerprints, itemId } from "../../../src/paginate.js";
+import { dispatchParams } from "../../../src/schema.js";
+import { generateGoKit, type GoKitPlan, type GoOperationPlan } from "../../../src/go/emit.js";
+import { goEnv, goToolchain } from "../../../src/go/gate.js";
+import { goFormat } from "../../../src/go/format.js";
+import { goString } from "../../../src/go/names.js";
 
 /** One HTTP exchange as the Go harness records it. Bodies are base64. */
 export interface ForeignWireExchange {

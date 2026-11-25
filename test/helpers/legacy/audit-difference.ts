@@ -1,6 +1,6 @@
-import { credentialLike } from "./wire.js";
-import { REDACTED, isSecretKey, redactString } from "./redact.js";
-import type { Severity } from "./severity.js";
+import { credentialLike } from "../../../src/wire.js";
+import { REDACTED, isSecretKey, redactString } from "../../../src/redact.js";
+import type { Severity } from "../../../src/severity.js";
 
 /**
  * One real difference between what HTTP did and what a published client did.

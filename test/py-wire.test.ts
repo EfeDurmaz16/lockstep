@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PYTHON_WIRE_PRELUDE } from "../src/py-wire.js";
+import { PYTHON_WIRE_PRELUDE } from "./helpers/legacy/py-wire.js";
 
 function runPython(script: string): Promise<{ status: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve, reject) => {

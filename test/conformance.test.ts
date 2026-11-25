@@ -7,7 +7,7 @@ import { startWidgetServer } from "../examples/widget/server.js";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs, type Step } from "./helpers/legacy/harness.js";
 import { operationForRef, operationRef } from "../src/ir.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 

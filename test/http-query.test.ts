@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs, type Step } from "./helpers/legacy/harness.js";
 import { operationsOf } from "../src/ir.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";

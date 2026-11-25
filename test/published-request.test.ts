@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { compare, runHttp, runPython, type Observation, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, type Observation, type Step } from "./helpers/legacy/harness.js";
 import { parseOpenApi } from "./helpers/compat.js";
 
 const SPEC = `openapi: 3.0.3

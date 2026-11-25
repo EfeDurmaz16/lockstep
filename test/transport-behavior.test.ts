@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
-import { runHttp } from "../src/harness.js";
+import { runHttp } from "./helpers/legacy/harness.js";
 import { writeGenerated } from "../src/write.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };

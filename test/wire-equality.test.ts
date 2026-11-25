@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { compare, type Observation } from "../src/harness.js";
+import { compare, type Observation } from "./helpers/legacy/harness.js";
 import { detectionRates } from "../src/detect.js";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

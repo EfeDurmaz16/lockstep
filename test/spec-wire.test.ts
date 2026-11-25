@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "./helpers/compat.js";
-import { compare, runHttp, type Step } from "../src/harness.js";
+import { compare, runHttp, type Step } from "./helpers/legacy/harness.js";
 import { specWireFindings } from "../src/spec-wire.js";
 import { detectionRates } from "../src/detect.js";
 import { polarOrganizationSchema, specLagFields } from "../bench/lab/polar-python.js";

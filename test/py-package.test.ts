@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { operationRef } from "../src/ir.js";
-import { runPython } from "../src/harness.js";
+import { runPython } from "./helpers/legacy/harness.js";
 import { pythonPackageDrift } from "../src/publish.js";
 import { linkPythonSdk, stripPythonLiterals } from "../src/py-sdk/linker.js";
 import { pythonBrand } from "../src/py-sdk/brand.js";

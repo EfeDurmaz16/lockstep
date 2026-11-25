@@ -1,10 +1,10 @@
-import { isolatedPythonEnv, spawnPython } from "./python-floor.js";
+import { isolatedPythonEnv, spawnPython } from "../../../src/python-floor.js";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { typescript } from "./typescript-lazy.js";
+import { typescript } from "../../../src/typescript-lazy.js";
 import {
   IDEMPOTENCY_HEADER,
   operationForRef,
@@ -16,23 +16,23 @@ import {
   type AuthScheme,
   type Operation,
   type Schema,
-} from "./ir.js";
-import { isPageable, nsPagerName, validateValue } from "./legacy-emit/shared.js";
-import type { SurfaceOperationPlan, SurfacePlan } from "./legacy-emit/plan.js";
-import { legacyNames } from "./legacy-emit/adapter.js";
-import { dispatchParams } from "./schema.js";
-import { appendMultipartBody, formBodyPairs } from "./formbody.js";
-import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
-import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
-import { classifySeverity, type Severity } from "./severity.js";
-import { invoke, routesFromIr, type CallStyle } from "./adapter.js";
+} from "../../../src/ir.js";
+import { isPageable, nsPagerName, validateValue } from "../../../src/legacy-emit/shared.js";
+import type { SurfaceOperationPlan, SurfacePlan } from "../../../src/legacy-emit/plan.js";
+import { legacyNames } from "../../../src/legacy-emit/adapter.js";
+import { dispatchParams } from "../../../src/schema.js";
+import { appendMultipartBody, formBodyPairs } from "../../../src/formbody.js";
+import { formatSpecWireCause, specWireFindings } from "../../../src/spec-wire.js";
+import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "../../../src/normalize.js";
+import { classifySeverity, type Severity } from "../../../src/severity.js";
+import { invoke, routesFromIr, type CallStyle } from "../../../src/adapter.js";
 import { PYTHON_WIRE_PRELUDE } from "./py-wire.js";
-import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "./wire.js";
-import type { ForeignWireExchange } from "./go/harness.js";
-import { redactString, redactValue } from "./redact.js";
-import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "./paginate.js";
-import { compareEvents, parseSseEvents } from "./sse.js";
-import { GraphqlError, readGraphqlResponse } from "./graphql.js";
+import { canonicalRequestBody, credentialLike, redactHeaders, redactUrl, redactValue as redactWireValue, withFetchTrace, type WireTrace } from "../../../src/wire.js";
+import type { ForeignWireExchange } from "./go-harness.js";
+import { redactString, redactValue } from "../../../src/redact.js";
+import { compareWalks, itemFingerprints, itemId, walkPagesFrom, type PageWalk } from "../../../src/paginate.js";
+import { compareEvents, parseSseEvents } from "../../../src/sse.js";
+import { GraphqlError, readGraphqlResponse } from "../../../src/graphql.js";
 import { confidenceFor, judge, renderCause, worstFirst, type Confidence, type Difference } from "./audit-difference.js";
 import type { AuditNormalizer, NormalizationApplication, StepContext } from "./audit-normalize.js";
 

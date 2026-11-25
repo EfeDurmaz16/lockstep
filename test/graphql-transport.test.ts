@@ -8,8 +8,8 @@ import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
 import { parseGraphql } from "../src/graphql.js";
-import { compare, runHttp, runPython, runTs } from "../src/harness.js";
-import { executeScenario } from "../src/scenario.js";
+import { compare, runHttp, runPython, runTs } from "./helpers/legacy/harness.js";
+import { executeScenario } from "./helpers/legacy/scenario.js";
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 

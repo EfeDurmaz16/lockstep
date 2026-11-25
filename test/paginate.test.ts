@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { compare, runHttp, runPython, runTs, type Observation, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs, type Observation, type Step } from "./helpers/legacy/harness.js";
 import { compareWalks, cursorFromPage, duplicateIds, itemsFromPage, walkGetPages, walkLastIdAfter, walkPagesFrom } from "../src/paginate.js";
 import { carriesIdentity, listItemsPath } from "../src/schema.js";
 import type { Schema } from "../src/ir.js";

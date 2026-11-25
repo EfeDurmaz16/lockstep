@@ -5,7 +5,7 @@ import { appendFileSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import * as harness from "../src/harness.js";
+import * as harness from "./helpers/legacy/harness.js";
 import { operationsOf } from "../src/ir.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { startReferenceServer } from "../src/serve.js";

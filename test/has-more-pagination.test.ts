@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { compare, runHttp, runPython, runTs, type Step } from "./helpers/legacy/harness.js";
 import { hasMoreContinuation, walkGetPages } from "../src/paginate.js";
 import { spawnPython } from "../src/python-floor.js";
 import { startReferenceServer } from "../src/serve.js";

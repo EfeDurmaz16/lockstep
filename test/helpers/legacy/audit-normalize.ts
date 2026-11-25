@@ -8,7 +8,7 @@ import {
   type Difference,
   type DisplayPolicy,
 } from "./audit-difference.js";
-import { bodyKind, contentTypeFamily, isResponseRelevantHeader } from "./normalize.js";
+import { bodyKind, contentTypeFamily, isResponseRelevantHeader } from "../../../src/normalize.js";
 
 /**
  * Audit normalization: the named rules that decide which HTTP-vs-client

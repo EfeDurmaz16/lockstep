@@ -4,10 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startHarborServer } from "../examples/harbor/server.js";
-import { loadAuditConfig } from "../src/audit.js";
 import { renderRepositoryWorkflowExample } from "../src/ci-workflow.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { renderAuditProjectCi, renderAuditRegressionCi } from "../src/regression.js";
 import { writeGenerated } from "../src/write.js";
 import { runWorkflowJob, type JobResult } from "./helpers/workflow-runner.js";
 
@@ -101,26 +99,6 @@ function nightly(workflow: string, job: string, workspace: string, secrets: Reco
 }
 
 describe("nightly jobs on a clean runner", () => {
-  it("runs the audit folder's nightly audit with uv on PATH (experiments/ci/lockstep.yml shape)", async () => {
-    const repo = auditRepo([PUBLISHED_TS, PUBLISHED_PY_FIXED]);
-    const workflow = renderAuditProjectCi(loadAuditConfig(join(repo, "lockstep.yaml")));
-    const result = await nightly(workflow, "nightly", repo, { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url });
-    expect(result.ok, transcript(result)).toBe(true);
-    const audit = step(result, /^Compare published SDKs/);
-    expect(audit.output).not.toContain("ENOENT");
-    expect(audit.output).toContain("Harbor: 0 findings, 13 scenarios, mode live");
-  }, 300_000);
-
-  it("runs the default regression plan's live-http job when only the generated client is Python", async () => {
-    // No published Python client, so the plan has no pythonVersion. The
-    // generated Python SDK still runs through uv.
-    const repo = auditRepo([PUBLISHED_TS]);
-    const workflow = renderAuditRegressionCi(loadAuditConfig(join(repo, "lockstep.yaml")));
-    const result = await nightly(workflow, "live-http", repo, { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url });
-    expect(result.ok, transcript(result)).toBe(true);
-    expect(step(result, /^Compare published SDK with/).output).toContain("Harbor: 0 findings, 13 scenarios, mode live");
-  }, 300_000);
-
   it("fails nightly trust when the API rejects the token, instead of passing on 401s", async () => {
     const kit = scratch("lockstep-ci-kit-");
     writeGenerated(kit, generateSurfaces(parseOpenApi(HARBOR, HARBOR_TEXT), { specText: HARBOR_TEXT, sanitizeIds: true }).files);
