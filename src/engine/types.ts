@@ -34,6 +34,11 @@ export interface RunManifest {
   /** File name to sha256. */
   files: Record<string, string>;
   /**
+   * Added to DESIGN 3.8. What the static step did, so a run that could not typecheck is not read
+   * as one that typechecked clean. "skipped": node's ambient types did not resolve in this install.
+   */
+  checks?: { typecheck: "clean" | "errors" | "skipped" | "not-applicable" };
+  /**
    * Added to DESIGN 3.8. What the judges read besides the exchanges and outcomes, so a run can be
    * judged again from its directory alone (`rejudge`).
    */

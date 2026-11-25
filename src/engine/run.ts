@@ -475,20 +475,22 @@ function droppedConstructs(plan: CheckPlan, specs: readonly SubjectSpec[], judge
 }
 
 /** The strict typecheck of the TypeScript surfaces and the read of the SDK's return types, before any request. */
-function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs: JudgeFacts["target"], tool: CheckOptions["tool"], redact: (text: string) => string): Finding[] {
+function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs: JudgeFacts["target"], tool: CheckOptions["tool"], redact: (text: string) => string): { findings: Finding[]; typecheck: NonNullable<RunManifest["checks"]>["typecheck"] } {
   const kit = plan.kit;
   const ts = specs.find((spec) => spec.id === "ts");
-  if (!kit || !ts) return [];
+  if (!kit || !ts) return { findings: [], typecheck: "not-applicable" };
   let manifest;
   try {
     manifest = readSurfaceManifest(kit.dir).manifest;
   } catch {
-    return [];
+    return { findings: [], typecheck: "not-applicable" };
   }
   const findings: Finding[] = [];
+  let typecheck: NonNullable<RunManifest["checks"]>["typecheck"] = "not-applicable";
   const entries = [manifest.packages.ts?.entry, manifest.packages.cli?.entry, manifest.packages.mcp?.entry].filter((entry): entry is string => entry !== undefined && /\.[cm]?ts$/.test(entry) && existsSync(join(kit.dir, entry)));
   if (entries.length > 0) {
     const errors = strictTypeErrors(kit.dir, entries);
+    typecheck = errors === undefined ? "skipped" : errors.length > 0 ? "errors" : "clean";
     if (errors && errors.length > 0) {
       const top = errors[0]!;
       findings.push(staticFinding(plan.contract, ts, tool, `The TypeScript kit does not typecheck under strict: ${errors.length} error${errors.length === 1 ? "" : "s"}, first in ${top.file} line ${top.line}.`, `${top.file}:${top.line} ${top.message}`, "typecheck"));
@@ -505,7 +507,7 @@ function staticFindings(plan: CheckPlan, specs: readonly SubjectSpec[], judgedAs
       findings.push(toFinding(issue, attribute(issue, ctx), ctx, [{ class: "static-resolved", source: ts.findingSubject, ...(issue.detail ? { excerpt: clip(issue.detail, 240) } : {}) }]));
     }
   }
-  return findings;
+  return { findings, typecheck };
 }
 
 /* --------------------------------------------------------------------- run */
@@ -567,6 +569,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   let cannotJudge: string | undefined;
   const specs: SubjectSpec[] = [];
   let teardownReport: TeardownReport | undefined;
+  let typecheck: NonNullable<RunManifest["checks"]>["typecheck"] = "not-applicable";
   try {
     const health = await target.health();
     if (!health.ok) cannotJudge = `the target cannot answer: ${health.detail}`;
@@ -609,7 +612,10 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
       }
 
       /* ---- static first */
-      const fixed: Finding[] = [...staticFindings(plan, specs, judgedAs, tool, redact), ...droppedConstructs(plan, specs, judgedAs, tool, redact)];
+      const checked = staticFindings(plan, specs, judgedAs, tool, redact);
+      typecheck = checked.typecheck;
+      if (typecheck === "skipped") notes.push("the TypeScript kit was not typechecked: node's ambient types (@types/node) did not resolve from this install, so a kit that does not compile would not be seen here");
+      const fixed: Finding[] = [...checked.findings, ...droppedConstructs(plan, specs, judgedAs, tool, redact)];
       for (const subject of kits) {
         const failure = subject.loadFailure();
         if (!failure) continue;
@@ -727,6 +733,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
     target: { kind: plan.target.kind, ...(host !== undefined ? { host } : {}), ...(live ? { policy: live.policy } : {}) },
     requests: state.sent,
     files: writer.hashes(),
+    checks: { typecheck },
     judge: facts,
   };
   writer.manifest(manifest);
