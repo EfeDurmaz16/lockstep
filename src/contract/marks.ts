@@ -9,3 +9,10 @@ export const REFUSED_STATUS = 599;
 export const REFUSED_HEADER = "x-lockstep-refused";
 /** Set by the stand-in on an answer that failed its own response schema; the value is the number of issues. */
 export const STANDIN_INVALID_HEADER = "x-lockstep-standin-invalid";
+
+/**
+ * On an answer a fault plan planted (a 429, a 503): the engine's own plant, not the target's
+ * answer. The response judge does not read its status or body; what the subject did about it is
+ * still judged. It travels with the recorded exchange, so a replay reads it the same way.
+ */
+export const PLANTED_HEADER = "x-lockstep-planted";

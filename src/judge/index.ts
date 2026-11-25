@@ -12,6 +12,7 @@
 import type { Exchange } from "../wirekit/exchange.js";
 import type { Outcome } from "../wirekit/protocol.js";
 import type { Evidence, Finding } from "../findings/types.js";
+import { PLANTED_HEADER } from "../contract/marks.js";
 import type { Contract, ContractOperation } from "../contract/types.js";
 import type { EvidenceRecord } from "../targets/types.js";
 import { attemptReport, judgeAttempts } from "./attempts.js";
@@ -63,6 +64,8 @@ export function judge(exchange: Exchange, contract: Contract, ctx: JudgeContext)
   return judgeExchange(exchange, contract, context).issues.map((issue) => toFinding(issue, attribute(issue, context), context, evidenceFor(issue, [exchange], context)));
 }
 
+const RESPONSE_STAGES: ReadonlySet<JudgeStage> = new Set(["status", "content-type", "response-body"]);
+
 /** fail beats pass, pass beats skipped, skipped beats not-applicable: one failing page fails the stage for the call. */
 const RANK: Record<StageState, number> = { "not-applicable": 0, skipped: 1, pass: 2, fail: 3 };
 const worse = (a: StageState, b: StageState): StageState => (RANK[b] > RANK[a] ? b : a);
@@ -95,8 +98,13 @@ export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome |
       continue;
     }
     routed ??= judgement.operationKey;
-    issues.push(...judgement.issues);
-    for (const stage of Object.keys(stages) as JudgeStage[]) stages = { ...stages, [stage]: worse(stages[stage], judgement.stages[stage]) };
+    // A planted fault is the engine's own answer: only the request side of that exchange is judged.
+    const planted = record.exchange.response?.headers.some(([name]) => name.toLowerCase() === PLANTED_HEADER) === true;
+    issues.push(...(planted ? judgement.issues.filter((issue) => issue.side !== "response") : judgement.issues));
+    for (const stage of Object.keys(stages) as JudgeStage[]) {
+      if (planted && RESPONSE_STAGES.has(stage)) continue;
+      stages = { ...stages, [stage]: worse(stages[stage], judgement.stages[stage]) };
+    }
     // The proxy saw a credential placeholder where the contract names no credential (EvidenceRecord.unplaced).
     if (record.unplaced?.length && !judgement.issues.some((issue) => issue.code === "LS-REQ-AUTH-PLACEMENT")) {
       for (const place of record.unplaced) {

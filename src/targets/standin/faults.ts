@@ -8,6 +8,7 @@
  * call only.
  */
 import type { FaultPlan } from "../../cases/types.js";
+import { PLANTED_HEADER } from "../../contract/marks.js";
 import type { BodySpec, Script, Step, StepMatch } from "../../wirekit/script.js";
 
 /** The status a hang or reset step names in `respond`; never sent while the fault applies. */
@@ -32,7 +33,7 @@ export function faultSteps(plan: FaultPlan, options: FaultStepOptions = {}): Ste
       steps.push({
         id,
         match,
-        respond: [{ status: fault.status, ...(fault.retryAfterS !== undefined ? { headers: { "retry-after": String(fault.retryAfterS) } } : {}), ...(body ? { body } : {}) }],
+        respond: [{ status: fault.status, headers: { [PLANTED_HEADER]: "1", ...(fault.retryAfterS !== undefined ? { "retry-after": String(fault.retryAfterS) } : {}) }, ...(body ? { body } : {}) }],
         times: fault.times,
       });
     } else if (fault.kind === "timeout") {
