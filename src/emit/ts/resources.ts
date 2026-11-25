@@ -154,9 +154,10 @@ function callInput(method: MethodPlan, names: ReturnType<typeof locals>): { prel
       parts.push(optional ? code`params: ${params} ?? {}` : code`params: ${params}`);
     }
   }
-  // A required JSON body whose fields the caller left out is still sent, as `{}`: Python and Go send it too.
+  // A JSON body whose fields the caller left out is still sent, as `{}`, required or not: Python and Go send it too,
+  // and an API that declares a body answers 415 without its content type (Notion's PATCH /v1/pages).
   const body = method.contract.body;
-  if (body?.required && body.mode === "fields" && body.encoding === "json" && !method.valueBody) parts.push("body: {}");
+  if (body && body.mode === "fields" && body.encoding === "json" && !method.valueBody) parts.push("body: {}");
   return { ...(prelude ? { prelude } : {}), input: parts.length ? code`{ ${join(parts, ", ")} }` : "{}" };
 }
 
