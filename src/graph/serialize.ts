@@ -1073,23 +1073,28 @@ const LIKE = "like";
  * per use of a response that is not a component; those copies differ only in
  * their ids, which their records predict. A repeat names the first record with
  * its bytes, or says `true` when that record is its parent's like one step down.
- * No record text is kept. The compact records are handed back in `packed`, so the
- * writer packs each node once; they point into the graph's own nodes, and the
- * writer drops each one as it writes its line.
+ * Each record's JSON is handed back in `written`, so the writer packs and spells
+ * each node once. That is the text of the file's own records, held until the
+ * writer has written each line; the writer drops each one as it goes.
  */
 function repeatsOf<T extends { readonly id: string }>(
   nodes: Iterable<T>,
   pack: (node: T) => Compact,
   parentOf: (id: string) => { parent?: string; step: string } | undefined,
-  packed: Map<string, Compact>,
+  written: Map<string, string>,
 ): Map<string, string | true> {
   const hashes = new Map<string, string>();
   const first = new Map<string, string>();
   for (const node of nodes) {
     const record = pack(node);
-    packed.set(node.id, record);
     if (Object.hasOwn(record, LIKE)) throw new Error(`graph node ${node.id} has a key ${JSON.stringify(LIKE)}, which the graph file reserves`);
-    const hash = hashOnce("sha256", lineJson({ ...record, id: undefined }), "base64");
+    const text = lineJson(record);
+    written.set(node.id, text);
+    // A record leads with its id, so the record without it is the text after it; any other record is spelled again.
+    const lead = `{"id":${JSON.stringify(node.id)}`;
+    const after = text.startsWith(lead) ? text[lead.length] : undefined;
+    const withoutId = after === "," ? `{${text.slice(lead.length + 1)}` : after === "}" ? "{}" : lineJson({ ...record, id: undefined });
+    const hash = hashOnce("sha256", withoutId, "base64");
     hashes.set(node.id, hash);
     if (!first.has(hash)) first.set(hash, node.id);
   }
@@ -1133,10 +1138,10 @@ function* fileLines(graph: ApiGraph, out: { digest?: Digest }): Generator<string
     return text;
   };
   yield hashed(`{"format":${JSON.stringify(GRAPH_FORMAT)},"api":${lineJson(graph.api)},"source":${lineJson(graph.source)}}`);
-  const packedTypes = new Map<string, Compact>();
-  const packedResponses = new Map<string, Compact>();
-  /** The record repeatsOf packed for this node, taken out of the table so it can be collected once its line is written. */
-  const taken = (table: Map<string, Compact>, id: string): Compact => {
+  const packedTypes = new Map<string, string>();
+  const packedResponses = new Map<string, string>();
+  /** The record repeatsOf spelled for this node, taken out of the table so it can be collected once its line is written. */
+  const taken = (table: Map<string, string>, id: string): string => {
     const record = table.get(id)!;
     table.delete(id);
     return record;
@@ -1149,14 +1154,14 @@ function* fileLines(graph: ApiGraph, out: { digest?: Digest }): Generator<string
     records += 1;
     const like = typeRepeats.get(decl.id);
     const record = taken(packedTypes, decl.id);
-    yield hashed(recordLine("type", like !== undefined ? { id: decl.id, [LIKE]: writeLike(decl.id, like) } : record));
+    yield hashed(like !== undefined ? recordLine("type", { id: decl.id, [LIKE]: writeLike(decl.id, like) }) : `{"k":"type","v":${record}}`);
   }
   for (const decl of graph.responses.byId.values()) {
     triples.push(["response", decl.id, nodeDigest(decl)]);
     records += 1;
     const like = responseRepeats.get(decl.id);
     const record = taken(packedResponses, decl.id);
-    yield hashed(recordLine("response", like !== undefined ? { id: decl.id, [LIKE]: writeLike(decl.id, like) } : record));
+    yield hashed(like !== undefined ? recordLine("response", { id: decl.id, [LIKE]: writeLike(decl.id, like) }) : `{"k":"response","v":${record}}`);
   }
   for (const decl of graph.errorTypes.values()) {
     triples.push(["errorType", decl.id, nodeDigest(decl)]);

@@ -68,7 +68,10 @@ describe("inspect model block", () => {
       return count;
     };
     const oneWrite = hashers(() => void writeGraph(graph, { write: () => undefined }));
-    expect(oneWrite).toBeGreaterThan(graph.types.size + graph.operations.size);
+    // One hasher per node, one each for the api, auth and events records, one for the digest over them all.
+    // The writer also asks for every decl's structural digest, to leave out the ones it can predict: the
+    // lowerer computed those for the shapes it froze, so they are read, not hashed again.
+    expect(oneWrite).toBe(graph.types.size + graph.responses.byId.size + graph.errorTypes.size + graph.operations.size + 4);
     expect(hashers(() => void inspectModel(graph))).toBe(oneWrite);
     expect(measureGraph(graph)).toEqual({ digest: graphDigest(graph), bytes: inspectModel(graph).graphBytes });
   });
