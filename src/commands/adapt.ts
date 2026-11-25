@@ -1,25 +1,25 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import {
-  adaptDraft,
-  defaultRegistryPath,
-  formatAdapt,
-  guessLanguage,
-  mappedTarget,
-  readAdaptSurface,
-  refuseRemotePackage,
-  upsertRegistry,
-} from "../adapt.js";
-import { runAdapt } from "../adapt/command.js";
-import { runRestore } from "../adapt/restore.js";
-import { EXIT, judgeAdapt } from "../exit-policy.js";
-import { invocationCwd } from "../project.js";
+import { startReads } from "../adapt/targets.js";
+import { invocationCwd, resolveUserPath } from "../project.js";
 import { arg, positionals, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { loadOpenApi, missingSpec, projectOf, reportJudgment, specRef, userFile, userOut } from "./shared.js";
-import { exitAfterOutput } from "./exit.js";
+
+/**
+ * Everything adapt needs after its arguments are read: the mapper, the emitters, the installers and the spec
+ * loader. Loaded inside run(), after the read of a --from-dir folder has been handed to the worker, so the
+ * worker reads the SDK while this thread loads these modules and then the spec.
+ */
+async function rest() {
+  const [legacy, command, restore, policy, shared, exit] = await Promise.all([import("../adapt.js"), import("../adapt/command.js"), import("../adapt/restore.js"), import("../exit-policy.js"), import("./shared.js"), import("./exit.js")]);
+  return { ...legacy, ...command, ...restore, ...policy, ...shared, ...exit };
+}
 
 export async function run({ argv }: CommandContext): Promise<void> {
+  // v2 with --from-dir: the folder is read from the first moment (the same read locate() would ask for later).
+  const early = arg("--from-dir", argv);
+  const reads = early && !argv.includes("--restore") && !arg("--exports", argv) && !arg("--import", argv) ? startReads(positionals(argv), arg("--language", argv), resolveUserPath(early, process.cwd(), invocationCwd())) : undefined;
+  const { adaptDraft, defaultRegistryPath, formatAdapt, guessLanguage, mappedTarget, readAdaptSurface, refuseRemotePackage, upsertRegistry, runAdapt, runRestore, EXIT, judgeAdapt, loadOpenApi, missingSpec, projectOf, reportJudgment, specRef, userFile, userOut, exitAfterOutput } = await rest();
   if (argv.includes("--restore")) {
     const project = projectOf(argv);
     const result = runRestore({ configPath: project?.path ?? resolve(invocationCwd(), "lockstep.yaml") });
@@ -32,7 +32,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
   if (pkg) refuseRemotePackage(pkg);
   const project = projectOf(argv);
   const specPath = arg("--spec", argv) ? specRef(arg("--spec", argv)!) : project?.spec;
-  if (!specPath) missingSpec();
+  if (!specPath) return missingSpec();
   const ir = loadOpenApi(specPath, {
     overlay: project?.overlay,
     graphqlName: arg("--spec", argv) ? undefined : project?.name,
@@ -61,6 +61,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
       ...(arg("--ctor", argv) ? { exportName: arg("--ctor", argv)! } : {}),
       ...(arg("--pkg-version", argv) ? { versionFlag: arg("--pkg-version", argv)! } : {}),
       json: argv.includes("--json"),
+      ...(reads ? { reads } : {}),
     });
     process.stdout.write(result.stdout);
     process.stderr.write(result.stderr);

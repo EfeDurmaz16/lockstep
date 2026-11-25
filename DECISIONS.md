@@ -1739,3 +1739,24 @@ result is now kept (`closed`) when reading the body again must give the same res
 the 501 clones that is millions of reuses with no difference. openai-node now reads 8,730 bodies and
 livekit 3,210. What would flip it: one audited difference on any source; the rule that let it through
 goes, not the audit.
+
+## A package's declarations are read once, in a thread beside the reader (2026-11-26)
+
+`adapt` existed before the campaign and was 1.76 times slower than pre-campaign main (`fa44b9b`) on the
+resend npm fixture: the reader's worker built a TypeScript program over the package's `.d.ts` files for the
+client's entry, the main thread built the same program again for adapt's declared call paths, and both
+threads loaded the TypeScript compiler. Three things changed, none of them what is read (adapt's output and
+written files are byte-identical on five fixtures, `routes --json` on the 12 smoke sources):
+
+- A read hands back `declaredPaths`, the call paths of the declared surface it read. `adapt --from-dir` uses
+  them and does not read the declarations again; `test/read-declared-paths.test.ts` holds the two lists equal.
+  An installed package is still read on the main thread, with its sandbox, which the worker does not see.
+- `adapt` starts the read of a `--from-dir` folder before it loads its own modules and the spec
+  (`src/adapt/targets.ts`), and loads the compiler only when it transpiles a single-file TypeScript entry.
+- The reader reads the declared surface in a thread of its own while it lowers and evaluates the source
+  (`declaredBeside` in `src/read/index.ts`), when the program is TypeScript or JavaScript and the package
+  ships declarations. If the thread fails, the same call runs on the reader's thread. Cost: a second copy of
+  the compiler in memory for such packages (peak RSS up about 50 MB on the fixture).
+
+What would flip it: a declared surface that needs facts the reader works out first; it then moves back
+onto the reader's thread.
