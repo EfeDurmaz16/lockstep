@@ -58,8 +58,10 @@ export const SLOW_SUITE: readonly string[] = [
   "test/python-transport.test.ts", // 8.5
   "test/redact.test.ts", // 15.8
   "test/runtime-correctness.test.ts", // 5.4
+  "test/runtime-workspace.test.ts", // 7.0
   "test/sdk-py-behavior.test.ts", // 7.1
   "test/sdk-quality-surface.test.ts", // 12.3
+  "test/security-canaries.test.ts", // the six canaries drive the built CLI (check, audit, trust) as child processes
   "test/semantic-conformance.test.ts", // 6.1
   "test/sse-stream.test.ts", // 9.3
   "test/transport-behavior.test.ts", // 7.4

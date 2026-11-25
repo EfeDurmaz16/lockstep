@@ -11,7 +11,7 @@ import { runProcess } from "../../core/proc.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { NO_EGRESS } from "./auth.js";
 import { ref } from "./refs.js";
-import { NO_ARGS, PLAIN_DICTS_PATCH, pyBinding, pyKwargsSource, pyPackage, pyprojectDir, pyWorker, readText, runProbe, runPyright } from "./support.js";
+import { NO_ARGS, PLAIN_DICTS_PATCH, pyBinding, pyKwargsSource, pyPackage, pyprojectDir, pyWorker, readText, runProbe, runPyright, wheelOf } from "./support.js";
 
 /** Attribute paths into a sample body: a scalar field, a nested object field, a field of an object in a list. */
 export function samplePaths(body: unknown): { top?: string; nested?: Array<string | number>; listed?: Array<string | number> } {
@@ -120,7 +120,7 @@ async function archiveEntries(path: string): Promise<string[] | undefined> {
 export const t2 = defineCriterion({
   id: "py-sdk/T2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -153,7 +153,16 @@ export const t2 = defineCriterion({
     evidence.push({ kind: "result", summary: `__all__ ${report?.all ? `lists ${(report.all as string[]).length} names` : "absent"}` });
 
     const project = pyprojectDir(pkg);
-    if (!project) return ctx.unknown("no pyproject.toml above the package, so no wheel or sdist could be built", evidence);
+    if (!project) {
+      // v2: a published wheel is its own artifact; its RECORD lists the files it ships. The sdist is not pinned.
+      const wheel = wheelOf(pkg);
+      if (!wheel) return ctx.unknown("no pyproject.toml above the package, so no wheel or sdist could be built", evidence);
+      const marked = wheel.entries.some((entry) => entry === `${pkg.module.replace(/\./g, "/")}/py.typed`);
+      evidence.push({ kind: "file", summary: `the pinned wheel (${wheel.distInfo}): ${wheel.entries.length} entries, py.typed ${marked ? "present" : "missing"}` });
+      if (!marked) gaps.push("the wheel has no py.typed");
+      gaps.push("the sdist is not part of the pinned artifact, so py.typed in the sdist was not checked");
+      return ctx.partial(`verifytypes: all ${total} exported symbols known; ${gaps.join("; ")}`, evidence);
+    }
     const source = join(ctx.scratch, "build-src");
     const out = join(ctx.scratch, "build-out");
     mkdirSync(out, { recursive: true });

@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { officialPolarRoutes } from "../../src/adapt.js";
 import { jsonEqual } from "../../src/normalize.js";
-import { polarToken } from "../../src/env.js";
+import { polarToken } from "./polar-token.js";
 import { firstId, firstSlug, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
 import { parseOpenApi } from "./compat.js";
 import type { Schema } from "../../src/ir.js";

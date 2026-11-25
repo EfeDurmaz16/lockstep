@@ -285,7 +285,7 @@ export function judgeOracleCheck(report: { ok: boolean; findings: number; inconc
   if (report.inconclusive) {
     return cannot("check", "the oracle comparison was inconclusive (see the reason above)", [
       "lockstep check --against <url> --limit <higher>   (when the limit left reads unprobed)",
-      "lockstep check --against <url> --token <token>   (when the oracle refused the reads)",
+      "lockstep check --against <url> --token-env <NAME>   (when the oracle refused the reads)",
     ]);
   }
   return { exit: EXIT.finding };

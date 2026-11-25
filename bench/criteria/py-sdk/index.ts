@@ -14,6 +14,13 @@ import { c6 } from "./runtime.js";
 import { l1, l2, l3, v1 } from "./telemetry.js";
 import { t1, t2 } from "./types.js";
 import { w1 } from "./w1.js";
+import { e3, g2 } from "./declared.js";
+import { d2, d3, d4 } from "./docstrings.js";
+import { l4 } from "./otel.js";
+import { c4, t3 } from "./params.js";
+import { v2, v3, x3 } from "./repo.js";
+import { t6 } from "./serialize.js";
+import { s1, s2 } from "./streams.js";
 
 // Buyer-first rows first, then the wire and security rows, then the rest.
-export const criteria: Criterion[] = [d1, a1, t1, n3, e1, p1, t2, n2, c6, r2, p2, p3, r1, r3, a2, a3, n1, n5, e2, t4, t5, c1, c2, c3, c5, l1, l2, l3, v1, x1, x2, v4, g1, g3, n4, w1];
+export const criteria: Criterion[] = [d1, a1, t1, n3, e1, p1, t2, n2, c6, r2, p2, p3, r1, r3, a2, a3, n1, n5, e2, t4, t5, c1, c2, c3, c5, l1, l2, l3, v1, x1, x2, v4, g1, g3, n4, w1, e3, s1, s2, t3, t6, c4, l4, x3, d2, d3, d4, v2, v3, g2];

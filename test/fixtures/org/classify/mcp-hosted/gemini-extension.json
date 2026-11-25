@@ -1,0 +1,9 @@
+{
+  "name": "acme",
+  "version": "1.0.0",
+  "mcpServers": {
+    "acme": {
+      "httpUrl": "https://mcp.acme.example/default"
+    }
+  }
+}

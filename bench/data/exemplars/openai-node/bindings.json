@@ -121,6 +121,47 @@
           }
         ]
       }
+    },
+    {
+      "key": "GET /files/{file_id}/content",
+      "operationId": "downloadFile",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "content"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "file_id"
+          }
+        ]
+      }
+    },
+    {
+      "key": "POST /files",
+      "operationId": "createFile",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      }
     }
   ]
 }

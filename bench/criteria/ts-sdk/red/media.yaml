@@ -1,0 +1,118 @@
+# Red-fixture spec for ts-sdk/E4, S3, S4 and T5: a small file API with a multipart upload, a binary
+# download, an int64 size and declared 4xx error models. Every row it serves reads its operations by
+# property (a binary body, a binary response, an int64 field, a 4xx schema), never by name.
+openapi: 3.0.3
+info:
+  title: Mediabox
+  version: "2026-11"
+servers:
+  - url: https://api.mediabox.test/v1
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    MediaFile:
+      type: object
+      required: [id, name, size]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        size: { type: integer, format: int64, description: Size in bytes; can exceed 2^53 for archives. }
+    MediaFileList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/MediaFile" }
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+    ValidationProblem:
+      type: object
+      required: [code, message, fields]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, reason]
+            properties:
+              field: { type: string }
+              reason: { type: string }
+paths:
+  /files:
+    get:
+      operationId: listFiles
+      summary: List files
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaFileList" }
+    post:
+      operationId: uploadFile
+      summary: Upload a file
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+                name: { type: string }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaFile" }
+        "422":
+          description: the upload was refused
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationProblem" }
+  /files/{id}:
+    get:
+      operationId: getFile
+      summary: Get a file
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MediaFile" }
+        "404":
+          description: no such file
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "422":
+          description: the id is malformed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ValidationProblem" }
+  /files/{id}/content:
+    get:
+      operationId: downloadFile
+      summary: Download a file's bytes
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: the file's bytes
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }

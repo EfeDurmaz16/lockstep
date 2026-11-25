@@ -1,0 +1,82 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/groq__groq-typescript",
+  "level": "wire",
+  "tool": "read",
+  "source": "groq/groq-typescript@c0f7d7dea69659edb64486f4a53aea9ae541d957 api.md: route titles of the generated method reference, configured_endpoints 17; 17 rows, 17 after dedupe by verb and route shape; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "groq__groq-typescript",
+  "operations": [
+    {
+      "verb": "POST",
+      "path": "/openai/v1/audio/speech"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/audio/transcriptions"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/audio/translations"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/batches"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/batches"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/batches/{batch_id}"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/batches/{batch_id}/cancel"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/chat/completions"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/embeddings"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/files"
+    },
+    {
+      "verb": "POST",
+      "path": "/openai/v1/files"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/openai/v1/files/{file_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/files/{file_id}"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/files/{file_id}/content"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/models"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/openai/v1/models/{model}"
+    },
+    {
+      "verb": "GET",
+      "path": "/openai/v1/models/{model}"
+    }
+  ],
+  "endpointCount": 17
+}

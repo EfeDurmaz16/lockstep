@@ -1,0 +1,24 @@
+lockVersion: 2.0.0
+id: 2d045ec7-2ebb-4f4d-ad25-40953b132161
+management:
+  docChecksum: 2076c6c8658fb7e7290053c41ef07b03
+  docVersion: 1.0.0
+  speakeasyVersion: 1.796.4
+  generationVersion: 2.935.1
+  releaseVersion: 3.7.0
+  configChecksum: 6e4d4ead370097a00aaaf2b4965d1766
+  repoURL: https://github.com/mistralai/client-python.git
+  installationURL: https://github.com/mistralai/client-python.git
+  published: true
+persistentEdits:
+  generation_id: 4f1a65e9-0a54-41bc-8453-e5c885e89eae
+  pristine_commit_hash: 1983b5ccfb113368d9e8aaf6e5787e4d15ce52a0
+  pristine_tree_hash: 3abe639228285bf554fdfff7cd4a87c358feec22
+features:
+  python:
+    acceptHeaders: 3.0.0
+    additionalDependencies: 1.1.0
+    additionalProperties: 1.0.2
+    configurableModuleName: 0.2.0
+    constsAndDefaults: 1.0.7
+    core: 6.1.2

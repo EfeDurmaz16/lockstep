@@ -1,0 +1,4 @@
+<project>
+  <parent><groupId>com.acme</groupId><artifactId>acme-parent</artifactId><version>8.0.2</version></parent>
+  <artifactId>acme-core-sdk</artifactId>
+</project>

@@ -1,0 +1,109 @@
+{
+ "name": "deps.dev go github.com/cloudflare/cloudflare-go/v2, recorded 2026-11-18, versions trimmed",
+ "steps": [
+  {
+   "id": "version",
+   "match": {
+    "method": "GET",
+    "path": "/v3/systems/go/packages/github.com%2Fcloudflare%2Fcloudflare-go%2Fv2/versions/v2.4.0"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "versionKey": {
+        "system": "GO",
+        "name": "github.com/cloudflare/cloudflare-go/v2",
+        "version": "v2.4.0"
+       },
+       "publishedAt": "2024-07-16T23:54:47Z",
+       "isDefault": true,
+       "links": [
+        {
+         "label": "SOURCE_REPO",
+         "url": "https://github.com/cloudflare/cloudflare-go"
+        }
+       ],
+       "relatedProjects": [
+        {
+         "projectKey": {
+          "id": "github.com/cloudflare/cloudflare-go"
+         },
+         "relationProvenance": "GO_ORIGIN",
+         "relationType": "SOURCE_REPO"
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "package",
+   "match": {
+    "method": "GET",
+    "path": "/v3/systems/go/packages/github.com%2Fcloudflare%2Fcloudflare-go%2Fv2"
+   },
+   "respond": [
+    {
+     "status": 200,
+     "body": {
+      "json": {
+       "packageKey": {
+        "system": "GO",
+        "name": "github.com/cloudflare/cloudflare-go/v2"
+       },
+       "versions": [
+        {
+         "versionKey": {
+          "system": "GO",
+          "name": "github.com/cloudflare/cloudflare-go/v2",
+          "version": "v2.4.0"
+         },
+         "publishedAt": "2024-07-16T23:54:47Z",
+         "isDefault": true,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "GO",
+          "name": "github.com/cloudflare/cloudflare-go/v2",
+          "version": "v2.0.0"
+         },
+         "publishedAt": "2024-04-12T02:57:57Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "GO",
+          "name": "github.com/cloudflare/cloudflare-go/v2",
+          "version": "v2.0.0-20240311200336-9d547bbd0e58"
+         },
+         "publishedAt": "2024-03-11T20:03:36Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        },
+        {
+         "versionKey": {
+          "system": "GO",
+          "name": "github.com/cloudflare/cloudflare-go/v2",
+          "version": "v2.0.0-beta.10"
+         },
+         "publishedAt": "2024-03-19T22:19:53Z",
+         "isDefault": false,
+         "isDeprecated": false,
+         "deprecatedReason": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

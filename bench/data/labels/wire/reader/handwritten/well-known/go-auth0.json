@@ -1,0 +1,466 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/handwritten/well-known/go-auth0",
+  "level": "wire",
+  "tool": "read",
+  "source": "Hand read of auth0/go-auth0 at 6b55416bdd2c5168e96450481752d57035d1c18a (codeload tarball) against the truth named in sdk.truth; draw and rulings by stage c0-labels-handwritten-a (design-pr4.md 9.2 PA-14, 9.4)",
+  "provenance": "observed-live",
+  "labeledBy": "stage c0-labels-handwritten-a labeling agent (Claude Opus 5.5): every case read by hand in the SDK source at the pinned sha; no reader or lockstep run was used; skeptic pass: 10 of 31 cases re-derived blind (seed skeptic-2026-11-18:go-auth0), see each case's skeptic field",
+  "labeledAt": "2026-11-18",
+  "note": "Mixed repository: kept by exception (see selection.json). The Authentication API spec has 31 operations, so every operation is a case. Paths are relative to the tenant domain; Authentication.URI joins its segments onto the domain (authentication/authentication_request.go:16). Five operations are deprecated in the spec; each such case says so. expect.line is the line that writes this route's path (the string literal or template, or the call that joins its segments). When the call that sends it is on another line, the case note names that line. Files are relative to the repository root at the pinned sha. A case with sends false carries the ruling: no method sends it, or the SDK sends a different path, named.",
+  "sdk": {
+    "id": "go-auth0",
+    "org": "auth0",
+    "repo": "auth0/go-auth0",
+    "sha": "6b55416bdd2c5168e96450481752d57035d1c18a",
+    "language": "go",
+    "truth": {
+      "kind": "vendor-spec",
+      "file": "github:auth0/docs-v2@26e2c290bf8d44f7c354282f85775e353f39c330 main/docs/oas/authentication/authentication-api-oas.json",
+      "sha256": "deeeebd503a87784dececbbaea229be1f0591af79e57872a2c854f3a02b2be51",
+      "operations": 31
+    },
+    "scope": "authentication/ (hand-written; listed in the repository's .fernignore). The management/ package is Fern-generated and is not what these cases test."
+  },
+  "seed": "20261117:go-auth0",
+  "draw": {
+    "method": "Draw: stratifiedSample(operations, stratum = first static path segment, {seed, total: 40}) from src/stats (the kernel, built copy dist/src/stats), over every operation of the truth source; with fewer than 40 operations every operation is a case.",
+    "population": 31,
+    "strata": [
+      {
+        "key": "authorize",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "bc-authorize",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "dbconnections",
+        "population": 2,
+        "drawn": 2
+      },
+      {
+        "key": "delegation",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "login",
+        "population": 2,
+        "drawn": 2
+      },
+      {
+        "key": "mfa",
+        "population": 4,
+        "drawn": 4
+      },
+      {
+        "key": "oauth",
+        "population": 7,
+        "drawn": 7
+      },
+      {
+        "key": "oidc",
+        "population": 2,
+        "drawn": 2
+      },
+      {
+        "key": "passwordless",
+        "population": 2,
+        "drawn": 2
+      },
+      {
+        "key": "samlp",
+        "population": 3,
+        "drawn": 3
+      },
+      {
+        "key": "tokeninfo",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "userinfo",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "users",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "v2",
+        "population": 1,
+        "drawn": 1
+      },
+      {
+        "key": "wsfed",
+        "population": 2,
+        "drawn": 2
+      }
+    ]
+  },
+  "counts": {
+    "cases": 31,
+    "sendsTrue": 12,
+    "sendsFalse": 19
+  },
+  "cases": [
+    {
+      "id": "go-auth0/01",
+      "operationKey": "GET /authorize",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: /authorize is a browser redirect and the authentication package builds no authorize URL."
+      }
+    },
+    {
+      "id": "go-auth0/02",
+      "operationKey": "POST /bc-authorize",
+      "expect": {
+        "sends": true,
+        "file": "authentication/ciba.go",
+        "line": 56
+      },
+      "note": "CIBA.Initiate."
+    },
+    {
+      "id": "go-auth0/03",
+      "operationKey": "POST /dbconnections/change_password",
+      "expect": {
+        "sends": true,
+        "file": "authentication/database.go",
+        "line": 38
+      },
+      "note": "Database.ChangePassword: NewRequest on this line, sent by Do at line 43.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": true,
+        "file": "authentication/database.go",
+        "line": 38,
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/04",
+      "operationKey": "POST /dbconnections/signup",
+      "expect": {
+        "sends": true,
+        "file": "authentication/database.go",
+        "line": 24
+      },
+      "note": "Database.Signup."
+    },
+    {
+      "id": "go-auth0/05",
+      "operationKey": "POST /delegation",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no delegation route in the authentication package."
+      },
+      "note": "Deprecated in the truth spec."
+    },
+    {
+      "id": "go-auth0/06",
+      "operationKey": "POST /login/callback",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no login/callback route in the repository."
+      }
+    },
+    {
+      "id": "go-auth0/07",
+      "operationKey": "POST /login/unlink",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no login/unlink route in the repository."
+      },
+      "note": "Deprecated in the truth spec."
+    },
+    {
+      "id": "go-auth0/08",
+      "operationKey": "POST /mfa/associate",
+      "expect": {
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 156
+      },
+      "note": "MFA.AddAuthenticator.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 156,
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/09",
+      "operationKey": "GET /mfa/authenticators",
+      "expect": {
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 166
+      },
+      "note": "MFA.ListAuthenticators."
+    },
+    {
+      "id": "go-auth0/10",
+      "operationKey": "DELETE /mfa/authenticators/{id}",
+      "expect": {
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 176
+      },
+      "note": "MFA.DeleteAuthenticator: URI(\"mfa\", \"authenticators\", authenticatorID)."
+    },
+    {
+      "id": "go-auth0/11",
+      "operationKey": "POST /mfa/challenge",
+      "expect": {
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 35
+      },
+      "note": "MFA.Challenge.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": true,
+        "file": "authentication/mfa.go",
+        "line": 35,
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/12",
+      "operationKey": "POST /oauth/ro",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no oauth/ro route in the authentication package."
+      },
+      "note": "Deprecated in the truth spec."
+    },
+    {
+      "id": "go-auth0/13",
+      "operationKey": "POST /oauth/token",
+      "expect": {
+        "sends": true,
+        "file": "authentication/oauth.go",
+        "line": 21
+      },
+      "note": "OAuth.LoginWithGrant: a.Request(ctx, \"POST\", URI(\"oauth\", \"token\"), ...). MFA, passwordless and CIBA grants post to the same route (mfa.go:68, passwordless.go:55)."
+    },
+    {
+      "id": "go-auth0/14",
+      "operationKey": "POST /oauth/global-token-revocation/connection/{connection_name}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no global-token-revocation route in the repository."
+      }
+    },
+    {
+      "id": "go-auth0/15",
+      "operationKey": "POST /oauth/device/code",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no device code route in the authentication package."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "No oauth/device/code URI under authentication/; oauth.go sends oauth/token, oauth/revoke and oauth/par only.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/16",
+      "operationKey": "POST /oauth/par",
+      "expect": {
+        "sends": true,
+        "file": "authentication/oauth.go",
+        "line": 293
+      },
+      "note": "OAuth.PushedAuthorization.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": true,
+        "file": "authentication/oauth.go",
+        "line": 293,
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/17",
+      "operationKey": "POST /oauth/access_token",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no oauth/access_token route in the authentication package."
+      },
+      "note": "Deprecated in the truth spec."
+    },
+    {
+      "id": "go-auth0/18",
+      "operationKey": "POST /oauth/revoke",
+      "expect": {
+        "sends": true,
+        "file": "authentication/oauth.go",
+        "line": 253
+      },
+      "note": "OAuth.RevokeRefreshToken."
+    },
+    {
+      "id": "go-auth0/19",
+      "operationKey": "GET /oidc/logout",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no logout route in the authentication package."
+      }
+    },
+    {
+      "id": "go-auth0/20",
+      "operationKey": "POST /oidc/register",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no oidc/register route in the repository."
+      }
+    },
+    {
+      "id": "go-auth0/21",
+      "operationKey": "POST /passwordless/start",
+      "expect": {
+        "sends": true,
+        "file": "authentication/passwordless.go",
+        "line": 38
+      },
+      "note": "Passwordless.SendEmail; SendSMS posts to the same route at line 85."
+    },
+    {
+      "id": "go-auth0/22",
+      "operationKey": "POST /passwordless/verify",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it. Passwordless login exchanges the code at POST /oauth/token (passwordless.go:55, 102); the package also sends POST /otp/challenge (passwordless.go:139), which is not in the truth spec."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "passwordless.go sends passwordless/start, oauth/token and otp/challenge; nothing sends passwordless/verify.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/23",
+      "operationKey": "GET /samlp/{clientId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SAML route in the authentication package."
+      }
+    },
+    {
+      "id": "go-auth0/24",
+      "operationKey": "GET /samlp/metadata/{clientId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SAML route in the authentication package."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "No samlp URI under authentication/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/25",
+      "operationKey": "POST /samlp/{client_id}/logout",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no SAML route in the authentication package."
+      }
+    },
+    {
+      "id": "go-auth0/26",
+      "operationKey": "POST /tokeninfo",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: tokeninfo appears only as a Management API tenant flag (management/types.go:127424)."
+      },
+      "note": "Deprecated in the truth spec.",
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "No tokeninfo URI under authentication/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/27",
+      "operationKey": "GET /userinfo",
+      "expect": {
+        "sends": true,
+        "file": "authentication/authentication.go",
+        "line": 224
+      },
+      "note": "Authentication.UserInfo."
+    },
+    {
+      "id": "go-auth0/28",
+      "operationKey": "POST /users/{user_id}/impersonate",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no impersonate route in the repository."
+      },
+      "note": "Deprecated in the truth spec."
+    },
+    {
+      "id": "go-auth0/29",
+      "operationKey": "GET /v2/logout",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no logout route in the authentication package."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "No logout URI under authentication/.",
+        "agrees": true
+      }
+    },
+    {
+      "id": "go-auth0/30",
+      "operationKey": "GET /wsfed/FederationMetadata/2007-06/FederationMetadata.xml",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no WS-Fed route in the authentication package."
+      }
+    },
+    {
+      "id": "go-auth0/31",
+      "operationKey": "GET /wsfed/{clientId}",
+      "expect": {
+        "sends": false,
+        "ruling": "No method sends it: no WS-Fed route in the authentication package."
+      },
+      "skeptic": {
+        "by": "PR 4 stage c0-labels-finalize skeptic: re-derived from the SDK source at the pinned sha without reading this case's expect or note",
+        "seed": "skeptic-2026-11-18:go-auth0",
+        "sends": false,
+        "note": "No wsfed URI under authentication/.",
+        "agrees": true
+      }
+    }
+  ]
+}

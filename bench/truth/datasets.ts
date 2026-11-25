@@ -7,9 +7,9 @@ import { join } from "node:path";
 import type { EvidenceClass } from "../../src/findings/index.js";
 import { fromAuditJson, fromCheckJson } from "../../src/findings/legacy/index.js";
 import { cliToolRunner } from "../core/tools.js";
-import type { BenchEnv } from "../core/types.js";
+import type { BenchEnv, Verdict } from "../core/types.js";
 import { adaptFindings, ADAPT_MAPPING, ADAPT_MISSING, mappingKey, type AdaptReport } from "./tools/adapt.js";
-import { adaptLive, auditLive, bumpLive, checkSpecsLive, fleetLive, mutantsLive, type KitMutant, type PinnedOrg } from "./tools/live.js";
+import { adaptLive, auditLive, bumpLive, checkSpecsLive, fleetLive, knownDriftLive, mutantsLive, releaseStateLive, type KitMutant, type PinnedOrg } from "./tools/live.js";
 import { fleetUnits } from "./tools/fleet.js";
 import { diffFindings, oasdiffFindings, type OasdiffRow } from "./tools/impact.js";
 import type { ExpectedFinding, JudgedFinding, LabelCase, LabelClass, LabelEnvelope, LabelFile, ScoredFinding, TruthOutput, TruthTool } from "./types.js";
@@ -19,13 +19,19 @@ export interface ScoredSet {
   /** false: the set re-scores truth another set exports already, so it stays out of precision.json. */
   inPrecision?: false;
   recorded(): Map<string, TruthOutput>;
-  live?(env: BenchEnv): Promise<Map<string, TruthOutput>>;
+  live?(env: BenchEnv, run?: TruthRunContext): Promise<Map<string, TruthOutput>>;
   /**
    * Tiers whose bench run scores this set live (default: every tier that runs truth). A set whose
    * live run is too slow for the merge budget (a full check of the 389-operation Whop spec takes
    * about 6 minutes) is live at nightly and scored from its recorded outputs at merge.
    */
   liveTiers?: ReadonlyArray<"merge" | "nightly">;
+}
+/** What the bench run that asked for truth measured already (the drift-matrix criteria re-plant the regrade's plants). */
+export interface TruthRunContext {
+  verdicts?: ReadonlyArray<Verdict>;
+  /** The tier of the bench run (undefined for bench truth --live). */
+  tier?: "merge" | "nightly";
 }
 export interface Dataset {
   id: string;
@@ -258,12 +264,18 @@ const falseReds: Dataset = {
       );
     });
     const read = (json: unknown): ScoredFinding[] => fromCheckJson(json).map((finding) => ({ ...finding, tool: "check" as const }));
+    const recordedOf = recordedFrom(root, cases.map((row) => ({ id: row.id, file: join("recorded", `${row.id}.check.json`) })), read);
     return [
       {
         file: labelFile(raw, "check", cases),
-        recorded: recordedFrom(root, cases.map((row) => ({ id: row.id, file: join("recorded", `${row.id}.check.json`) })), read),
-        live: (env) => checkSpecsLive(env, cases.map((row) => row.id), read),
-        liveTiers: ["nightly"],
+        recorded: recordedOf,
+        // At merge every spec but Whop runs live (about 35 s for the other four); the full check of the
+        // 389-operation Whop spec takes about 6 minutes, so at merge it keeps its recorded output.
+        live: async (env, run) => {
+          const slow = run?.tier === "merge" ? new Set(["whop"]) : new Set<string>();
+          const live = await checkSpecsLive(env, cases.map((row) => row.id).filter((id) => !slow.has(id)), read);
+          return withRecorded(live, new Map([...recordedOf()].filter(([id]) => slow.has(id))), "the Whop spec's full check takes about 6 minutes: live at nightly only");
+        },
       },
     ];
   },
@@ -365,6 +377,13 @@ interface FleetBody {
   orgs: Array<{ org: string; stratum: "well-known" | "buyer"; heldOut: boolean; recorded: string; findings: Array<{ id: string; class: LabelClass; kind: string; fingerprint?: string; evidenceClass?: EvidenceClass }> }>;
 }
 
+/** The fleets.lock.json rows of these orgs (each once). */
+function pinnedOrgs(env: BenchEnv, orgs: readonly string[]): PinnedOrg[] {
+  const lock = JSON.parse(readFileSync(join(env.repoRoot, "bench", "data", "corpus", "fleets.lock.json"), "utf8")) as { orgs: PinnedOrg[] };
+  const wanted = new Set(orgs);
+  return lock.orgs.filter((row) => wanted.has(row.org));
+}
+
 const fleetFindings: Dataset = {
   id: "wire/fleet/findings",
   path: "wire/fleet/findings.json",
@@ -386,13 +405,9 @@ const fleetFindings: Dataset = {
       {
         file: labelFile(raw, "fleet", cases),
         recorded: recordedFrom(root, raw.orgs.map((org) => ({ id: org.org, file: org.recorded })), fleetUnits),
-        // fleet clones every source of every labeled org: minutes per org, so live at nightly only.
-        live: async (env) => {
-          const lock = JSON.parse(readFileSync(join(env.repoRoot, "bench", "data", "corpus", "fleets.lock.json"), "utf8")) as { orgs: PinnedOrg[] };
-          const pinned = raw.orgs.flatMap((org) => lock.orgs.filter((row) => row.org === org.org));
-          return fleetLive(env, pinned, fleetUnits);
-        },
-        liveTiers: ["nightly"],
+        // The 106 pinned sources are fetched once into the bench cache (about 15 s) and fleet reads
+        // them as local paths: about 25 s for the 20 orgs, so live at merge too.
+        live: async (env) => fleetLive(env, pinnedOrgs(env, raw.orgs.map((org) => org.org)), fleetUnits),
       },
     ];
   },
@@ -410,7 +425,15 @@ const knownDrift: Dataset = {
     const cases = raw.items.map((item) => labelCase(raw, item.id, { kind: "org", ref: item.org }, [reported(item.id, item.operation)], []));
     // The corpus reports say per item whether a Lockstep command reported it ("yes ...", "no ...").
     const caught = raw.items.map((item) => ({ id: item.id, caught: item.foundByLockstep === undefined ? undefined : /^(yes|partial)/i.test(item.foundByLockstep.replace(/[*`]/g, "").trim()) }));
-    return [{ file: labelFile(raw, "fleet", cases), recorded: verdicts(caught) }];
+    return [
+      {
+        file: labelFile(raw, "fleet", cases),
+        recorded: verdicts(caught),
+        // FR-12's kill rule on a live fleet run of every pinned org with an item; an item whose org
+        // the lock does not pin, or with no operation, keeps the corpus report's verdict.
+        live: async (env) => withRecorded(await knownDriftLive(env, pinnedOrgs(env, raw.items.map((item) => item.org)), raw.items), verdicts(caught)(), "no pinned org or no operation to look for"),
+      },
+    ];
   },
 };
 
@@ -426,7 +449,13 @@ const releaseState: Dataset = {
     const id = (sdk: ReleaseBody["sdks"][number]): string => `${sdk.org}/${sdk.label}`;
     const cases = raw.sdks.map((sdk) => labelCase(raw, id(sdk), { kind: "org", ref: sdk.org }, [reported(id(sdk), sdk.state, sdk.state === "unreleased-code-changes")], []));
     // At 9338690 fleet reported unreleased-changes on all 11, so it was right only where code changed.
-    return [{ file: labelFile(raw, "fleet", cases), recorded: verdicts(raw.sdks.map((sdk) => ({ id: id(sdk), caught: sdk.state === "unreleased-code-changes" }))) }];
+    return [
+      {
+        file: labelFile(raw, "fleet", cases),
+        recorded: verdicts(raw.sdks.map((sdk) => ({ id: id(sdk), caught: sdk.state === "unreleased-code-changes" }))),
+        live: async (env) => releaseStateLive(env, pinnedOrgs(env, raw.sdks.map((sdk) => sdk.org)), raw.sdks.map((sdk) => ({ ...sdk, id: id(sdk) }))),
+      },
+    ];
   },
 };
 
@@ -458,6 +487,12 @@ const CELL_TOOL: Record<string, TruthTool> = {
   "published-vs-generated": "fleet",
 };
 
+/** The drift-matrix criterion whose evidence re-measures each plant of a cell (DM-01 toggles, DM-02 tampers). */
+const PLANT_CRITERION: Record<string, Verdict["criterion"]> = {
+  "spec-vs-api": "drift-matrix/DM-01",
+  "spec-vs-kit": "drift-matrix/DM-02",
+};
+
 const plants: Dataset = {
   id: "wire/drift-matrix/plants",
   path: "wire/drift-matrix/plants.json",
@@ -467,7 +502,25 @@ const plants: Dataset = {
     const cells = [...new Set(raw.cases.map((row) => row.cell))];
     const sets: ScoredSet[] = cells.map((cell) => {
       const rows = raw.cases.filter((row) => row.cell === cell);
-      return { file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`), recorded: verdicts(rows.map((row) => ({ id: row.id, caught: row.recorded.caught }))) };
+      const recorded = verdicts(rows.map((row) => ({ id: row.id, caught: row.recorded.caught })));
+      const criterion = PLANT_CRITERION[cell];
+      if (!criterion) return { file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`), recorded };
+      return {
+        file: labelFile(raw, CELL_TOOL[cell] ?? "audit", rows, `#${cell}`),
+        recorded,
+        // Live from the same bench run: the drift-matrix criterion re-plants every plant of this cell
+        // on the build under test, and its evidence says per plant whether a command reported it.
+        live: async (_env, run) => {
+          const verdict = run?.verdicts?.find((entry) => entry.criterion === criterion);
+          const out = new Map<string, TruthOutput>();
+          for (const item of verdict?.evidence ?? []) {
+            const data = item.data as { plant?: unknown; caught?: unknown } | undefined;
+            if (typeof data?.plant === "string" && typeof data.caught === "boolean" && rows.some((row) => row.id === data.plant)) out.set(data.plant, { caught: { [`${data.plant}/reported`]: data.caught } });
+          }
+          return withRecorded(out, recorded(), verdict ? `${criterion} did not measure this plant in this run (${verdict.status})` : `${criterion} did not run in this bench run`);
+        },
+        liveTiers: ["merge", "nightly"],
+      };
     });
     // The 12 findings of the reviewed hand-written-SDK audit: every one a true drift.
     const reviewed = labelCase(

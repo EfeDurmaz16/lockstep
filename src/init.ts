@@ -246,5 +246,14 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
   lines.push("  lockstep generate");
   lines.push(result.stub ? "  lockstep check --allow-stub" : "  lockstep check");
   lines.push("Wire adapters/ to your published SDKs, then lockstep audit.");
+  if (result.stub) lines.push(...NO_SPEC_NEXT);
   return `${lines.join("\n")}\n`;
 }
+
+/** The no-spec path, printed wherever a run ends without a spec (init with nothing to read, run on a docs page). */
+export const NO_SPEC_NEXT: readonly string[] = [
+  "No spec yet? Start from what the API already ships:",
+  "  lockstep org <name>       facts about a company's SDKs, CLIs and MCP servers, from its GitHub org",
+  "  lockstep fleet <sdk>...   compare published SDKs with each other and with the docs",
+  "  lockstep recover          draft an OpenAPI file from SDKs, traffic or docs",
+];

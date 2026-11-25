@@ -1,11 +1,14 @@
 {
   "schema": "bench.exemplars/v1",
   "pinnedAt": "2026-11-18",
-  "note": "The gold control (PLAN section 3): the same criteria must give these an A. Pinned by registry version and integrity; bindings.json, roles.json and adapters live in bench/data/exemplars/<id>/ (B4). Nothing is installed or run at lock time; npm integrity is the registry's SRI, PyPI the wheel's sha256, Go and gh the sha256 of the downloaded zip.",
+  "note": "The gold control (PLAN section 3): the same criteria must give these an A. Pinned by registry version and integrity; bindings.json, roles.json and adapters live in bench/data/exemplars/<id>/ (B4). Nothing is installed or run at lock time; npm integrity is the registry's SRI, PyPI the wheel's sha256, Go and gh the sha256 of the downloaded zip. composite: the source repo at source.sha is fetched into the subject root next to the unpacked artifact (repo rows read the real repo). spec: the corpus gate id of the API the SDK calls, for ctx.spec() and the roles.",
   "exemplars": [
     {
       "id": "openai-node",
       "area": "ts-sdk",
+      "alsoAreas": [
+        "docs"
+      ],
       "target": "ts",
       "source": {
         "registry": "npm",
@@ -16,6 +19,8 @@
         "sha": "a0719fc6c835756cdf76f6c38f19a2240f0f0426"
       },
       "entry": "package/index.mjs",
+      "composite": true,
+      "spec": "openai",
       "credentials": {
         "apiKey": "canary"
       },
@@ -34,6 +39,8 @@
         "sha": "6d5ed967d602224ac3056dc3f0befbb55487ee50"
       },
       "entry": "package/cjs/stripe.cjs.node.js",
+      "composite": true,
+      "spec": "stripe",
       "note": "no runtime dependency; the constructor takes the key as its first argument, so the host needs an adapter (B4)"
     },
     {
@@ -46,14 +53,16 @@
         "version": "3.54.0",
         "integrity": "3cdb7d0d85bb765c7c92e7e2922c4a6cb9beb085b161b03da07f4dff61805916",
         "repo": "openai/openai-python",
-        "sha": "",
+        "sha": "f668458323fb48228e3adef37232550de2606ea7",
         "url": "https://files.pythonhosted.org/packages/2d/ab/6bac97ab9be42b02029b61ba7b90e2b79dc9faeafe26c16cddf2fdd9a6ee/openai-3.54.0-py3-none-any.whl"
       },
       "entry": ".",
+      "composite": true,
+      "spec": "openai",
       "credentials": {
         "api_key": "canary"
       },
-      "note": "wheel; 17 declared requirements (httpx, pydantic, ...) must be installed into the bench cache before it imports (design open question 3); sha: the wheel does not name its commit"
+      "note": "wheel; 17 declared requirements (httpx, pydantic, ...) must be installed into the bench cache before it imports (design open question 3); sha: the commit of tag v3.54.0 (git ls-remote), since the wheel does not name its commit"
     },
     {
       "id": "stripe-python",
@@ -69,6 +78,7 @@
         "url": "https://files.pythonhosted.org/packages/28/48/9f6f4f96ba79c5844180e206ad3e7e8decb09f897a570d5f67f3b5f8b361/stripe-17.0.0-py3-none-any.whl"
       },
       "entry": ".",
+      "spec": "stripe",
       "credentials": {
         "api_key": "canary"
       },
@@ -88,6 +98,7 @@
         "url": "https://proxy.golang.org/github.com/stripe/stripe-go/v87/@v/v87.1.0.zip"
       },
       "entry": "github.com/stripe/stripe-go/v87@v87.1.0",
+      "spec": "stripe",
       "credentials": {
         "apiKey": "canary"
       },
@@ -107,6 +118,7 @@
         "url": "https://proxy.golang.org/github.com/google/go-github/v89/@v/v89.0.0.zip"
       },
       "entry": "github.com/google/go-github/v89@v89.0.0",
+      "spec": "github",
       "note": "module zip from proxy.golang.org; requires github.com/google/go-querystring, so the Go host builds with GOFLAGS=-mod=mod and network once, or a vendored copy (B4)"
     },
     {
@@ -123,6 +135,8 @@
         "url": "https://github.com/cli/cli/releases/download/v2.105.0/gh_2.105.0_macOS_arm64.zip"
       },
       "entry": "gh_2.105.0_macOS_arm64/bin/gh",
+      "composite": true,
+      "spec": "github",
       "note": "macOS arm64 build (the bench machine); sha is the tag ref object. gh writes its token to the OS keychain on auth login: run the auth rows in an isolated account (see the cli criteria notes)"
     },
     {
@@ -138,6 +152,7 @@
         "sha": ""
       },
       "entry": "package/dist/sentry-mcp.cjs",
+      "spec": "sentry",
       "note": "stdio server, bundled with no runtime dependency; the npm package names getsentry/toolkit as its repository and no commit. How it takes its token (an env name) is left to the bindings (B4)"
     }
   ]

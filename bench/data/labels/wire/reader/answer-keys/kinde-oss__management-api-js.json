@@ -1,0 +1,958 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/reader/answer-keys/kinde-oss__management-api-js",
+  "level": "wire",
+  "tool": "read",
+  "source": "kinde-oss/management-api-js@f73777c3d20dfb30926e8e96bb899cb53198e988 spec/kinde-mgmt-api-specs.yaml: operations of the spec the SDK was generated from; 189 rows, 189 after dedupe by verb and route shape; skipped {\"ignored\":0,\"otherVerb\":0,\"externalRef\":0}; imported by bench/truth/import/generated-sdks.mjs",
+  "provenance": "recorded",
+  "labeledBy": "bench/truth/import/generated-sdks.mjs from the SDK repository's own answer-key file at the pinned commit; no hand edits",
+  "labeledAt": "2026-11-18",
+  "sdk": "kinde-oss__management-api-js",
+  "operations": [
+    {
+      "verb": "GET",
+      "path": "/api/v1/api_keys",
+      "operationId": "getApiKeys"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/api_keys",
+      "operationId": "createApiKey"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/api_keys/{key_id}",
+      "operationId": "deleteApiKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/api_keys/{key_id}",
+      "operationId": "getApiKey"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/api_keys/{key_id}",
+      "operationId": "rotateApiKey"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/api_keys/verify",
+      "operationId": "verifyApiKey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/apis",
+      "operationId": "getAPIs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/apis",
+      "operationId": "addAPIs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/apis/{api_id}",
+      "operationId": "deleteAPI"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/apis/{api_id}",
+      "operationId": "getAPI"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/apis/{api_id}/applications",
+      "operationId": "updateAPIApplications"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}",
+      "operationId": "deleteAPIApplicationScope"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/apis/{api_id}/applications/{application_id}/scopes/{scope_id}",
+      "operationId": "addAPIApplicationScope"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/apis/{api_id}/scopes",
+      "operationId": "getAPIScopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/apis/{api_id}/scopes",
+      "operationId": "addAPIScope"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/apis/{api_id}/scopes/{scope_id}",
+      "operationId": "deleteAPIScope"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/apis/{api_id}/scopes/{scope_id}",
+      "operationId": "getAPIScope"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/apis/{api_id}/scopes/{scope_id}",
+      "operationId": "updateAPIScope"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications",
+      "operationId": "getApplications"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/applications",
+      "operationId": "createApplication"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/applications/{app_id}/auth_logout_urls",
+      "operationId": "deleteLogoutURLs"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{app_id}/auth_logout_urls",
+      "operationId": "getLogoutURLs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/applications/{app_id}/auth_logout_urls",
+      "operationId": "addLogoutRedirectURLs"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/applications/{app_id}/auth_logout_urls",
+      "operationId": "replaceLogoutRedirectURLs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/applications/{app_id}/auth_redirect_urls",
+      "operationId": "deleteCallbackURLs"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{app_id}/auth_redirect_urls",
+      "operationId": "getCallbackURLs"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/applications/{app_id}/auth_redirect_urls",
+      "operationId": "addRedirectCallbackURLs"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/applications/{app_id}/auth_redirect_urls",
+      "operationId": "replaceRedirectCallbackURLs"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/applications/{application_id}",
+      "operationId": "deleteApplication"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{application_id}",
+      "operationId": "getApplication"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/applications/{application_id}",
+      "operationId": "updateApplication"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{application_id}/access_roles",
+      "operationId": "GetApplicationAccessRoles"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/applications/{application_id}/access_roles/{role_id}",
+      "operationId": "RemoveApplicationAccessRole"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/applications/{application_id}/access_roles/{role_id}",
+      "operationId": "AddApplicationAccessRole"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{application_id}/connections",
+      "operationId": "GetApplicationConnections"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/applications/{application_id}/connections/{connection_id}",
+      "operationId": "RemoveConnection"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/applications/{application_id}/connections/{connection_id}",
+      "operationId": "EnableConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/applications/{application_id}/properties",
+      "operationId": "getApplicationPropertyValues"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/applications/{application_id}/properties/{property_key}",
+      "operationId": "updateApplicationsProperty"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/applications/{application_id}/tokens",
+      "operationId": "updateApplicationTokens"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/billing/agreements",
+      "operationId": "getBillingAgreements"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/billing/agreements",
+      "operationId": "createBillingAgreement"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/billing/agreements/{agreement_id}",
+      "operationId": "deleteBillingAgreement"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/billing/entitlements",
+      "operationId": "getBillingEntitlements"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/billing/meter_usage",
+      "operationId": "getBillingMeterUsage"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/billing/meter_usage",
+      "operationId": "createMeterUsageRecord"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/billing/one_time_purchases",
+      "operationId": "getBillingOneTimePurchases"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/business",
+      "operationId": "getBusiness"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/business",
+      "operationId": "updateBusiness"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/connected_apps/auth_url",
+      "operationId": "GetConnectedAppAuthUrl"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/connected_apps/revoke",
+      "operationId": "RevokeConnectedAppToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/connected_apps/token",
+      "operationId": "GetConnectedAppToken"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/connections",
+      "operationId": "GetConnections"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/connections",
+      "operationId": "CreateConnection"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/connections/{connection_id}",
+      "operationId": "deleteConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/connections/{connection_id}",
+      "operationId": "GetConnection"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/connections/{connection_id}",
+      "operationId": "UpdateConnection"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/connections/{connection_id}",
+      "operationId": "ReplaceConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/directories",
+      "operationId": "getDirectories"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/directories",
+      "operationId": "createDirectory"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/directories/{directory_id}",
+      "operationId": "deleteDirectory"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/directories/{directory_id}",
+      "operationId": "getDirectory"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/directories/{directory_id}",
+      "operationId": "updateDirectory"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/directories/{directory_id}/rotate_secret",
+      "operationId": "rotateDirectorySecret"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/environment",
+      "operationId": "getEnvironment"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/environment_variables",
+      "operationId": "getEnvironmentVariables"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/environment_variables",
+      "operationId": "createEnvironmentVariable"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/environment_variables/{variable_id}",
+      "operationId": "deleteEnvironmentVariable"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/environment_variables/{variable_id}",
+      "operationId": "getEnvironmentVariable"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/environment_variables/{variable_id}",
+      "operationId": "updateEnvironmentVariable"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/environment/feature_flags",
+      "operationId": "DeleteEnvironementFeatureFlagOverrides"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/environment/feature_flags",
+      "operationId": "GetEnvironementFeatureFlags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/environment/feature_flags/{feature_flag_key}",
+      "operationId": "DeleteEnvironementFeatureFlagOverride"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/environment/feature_flags/{feature_flag_key}",
+      "operationId": "UpdateEnvironementFeatureFlagOverride"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/environment/logos",
+      "operationId": "ReadLogo"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/environment/logos/{type}",
+      "operationId": "DeleteLogo"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/environment/logos/{type}",
+      "operationId": "AddLogo"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/event_types",
+      "operationId": "GetEventTypes"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/events/{event_id}",
+      "operationId": "GetEvent"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/feature_flags",
+      "operationId": "CreateFeatureFlag"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/feature_flags/{feature_flag_key}",
+      "operationId": "DeleteFeatureFlag"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/feature_flags/{feature_flag_key}",
+      "operationId": "UpdateFeatureFlag"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/identities",
+      "operationId": "getIdentities"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/identities/{identity_id}",
+      "operationId": "DeleteIdentity"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/identities/{identity_id}",
+      "operationId": "GetIdentity"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/identities/{identity_id}",
+      "operationId": "UpdateIdentity"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/industries",
+      "operationId": "getIndustries"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/mfa",
+      "operationId": "ReplaceMFA"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organization",
+      "operationId": "getOrganization"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organization",
+      "operationId": "createOrganization"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organization/{org_code}",
+      "operationId": "deleteOrganization"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/organization/{org_code}",
+      "operationId": "updateOrganization"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organization/{org_code}/handle",
+      "operationId": "DeleteOrganizationHandle"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organization/{org_code}/invites",
+      "operationId": "getOrganizationInvites"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organization/{org_code}/invites",
+      "operationId": "createOrganizationInvite"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organization/{org_code}/invites/{invite_code}",
+      "operationId": "deleteOrganizationInvite"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organization/{org_code}/invites/{invite_code}",
+      "operationId": "getOrganizationInvite"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations",
+      "operationId": "getOrganizations"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/feature_flags",
+      "operationId": "DeleteOrganizationFeatureFlagOverrides"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/feature_flags",
+      "operationId": "GetOrganizationFeatureFlags"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/feature_flags/{feature_flag_key}",
+      "operationId": "DeleteOrganizationFeatureFlagOverride"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/organizations/{org_code}/feature_flags/{feature_flag_key}",
+      "operationId": "UpdateOrganizationFeatureFlagOverride"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/logos",
+      "operationId": "ReadOrganizationLogo"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/logos/{type}",
+      "operationId": "DeleteOrganizationLogo"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{org_code}/logos/{type}",
+      "operationId": "AddOrganizationLogo"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/organizations/{org_code}/mfa",
+      "operationId": "ReplaceOrganizationMFA"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/passkey",
+      "operationId": "GetOrganizationPasskey"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/organizations/{org_code}/passkey",
+      "operationId": "UpdateOrganizationPasskey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/properties",
+      "operationId": "GetOrganizationPropertyValues"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/organizations/{org_code}/properties",
+      "operationId": "UpdateOrganizationProperties"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/organizations/{org_code}/properties/{property_key}",
+      "operationId": "UpdateOrganizationProperty"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/roles/{role_id}/active_users/count",
+      "operationId": "GetOrganizationRoleActiveUsersCount"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/roles/{role_id}/users",
+      "operationId": "GetOrganizationRoleUsers"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/roles/{role_id}/users/count",
+      "operationId": "GetOrganizationRoleUsersCount"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/organizations/{org_code}/sessions",
+      "operationId": "UpdateOrganizationSessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/users",
+      "operationId": "GetOrganizationUsers"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/organizations/{org_code}/users",
+      "operationId": "UpdateOrganizationUsers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{org_code}/users",
+      "operationId": "AddOrganizationUsers"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}",
+      "operationId": "RemoveOrganizationUser"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/apis/{api_id}/scopes/{scope_id}",
+      "operationId": "deleteOrganizationUserAPIScope"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/apis/{api_id}/scopes/{scope_id}",
+      "operationId": "addOrganizationUserAPIScope"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/mfa",
+      "operationId": "ResetOrgUserMFAAll"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/mfa",
+      "operationId": "GetOrgUserMFA"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/mfa/{factor_id}",
+      "operationId": "ResetOrgUserMFA"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/permissions",
+      "operationId": "GetOrganizationUserPermissions"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/permissions",
+      "operationId": "CreateOrganizationUserPermission"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/permissions/{permission_id}",
+      "operationId": "DeleteOrganizationUserPermission"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/roles",
+      "operationId": "GetOrganizationUserRoles"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/roles",
+      "operationId": "CreateOrganizationUserRole"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{org_code}/users/{user_id}/roles/{role_id}",
+      "operationId": "DeleteOrganizationUserRole"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/organizations/{organization_code}/connections",
+      "operationId": "GetOrganizationConnections"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/organizations/{organization_code}/connections/{connection_id}",
+      "operationId": "RemoveOrgConnection"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/organizations/{organization_code}/connections/{connection_id}",
+      "operationId": "EnableOrgConnection"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/passkey",
+      "operationId": "GetPasskey"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/passkey",
+      "operationId": "UpdatePasskey"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/permissions",
+      "operationId": "GetPermissions"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/permissions",
+      "operationId": "CreatePermission"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/permissions/{permission_id}",
+      "operationId": "DeletePermission"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/permissions/{permission_id}",
+      "operationId": "UpdatePermissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/properties",
+      "operationId": "GetProperties"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/properties",
+      "operationId": "CreateProperty"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/properties/{property_id}",
+      "operationId": "DeleteProperty"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/properties/{property_id}",
+      "operationId": "UpdateProperty"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/property_categories",
+      "operationId": "GetCategories"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/property_categories",
+      "operationId": "CreateCategory"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/property_categories/{category_id}",
+      "operationId": "UpdateCategory"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles",
+      "operationId": "GetRoles"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/roles",
+      "operationId": "CreateRole"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/roles/{role_id}",
+      "operationId": "DeleteRole"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles/{role_id}",
+      "operationId": "GetRole"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/roles/{role_id}",
+      "operationId": "UpdateRoles"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles/{role_id}/permissions",
+      "operationId": "GetRolePermissions"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/roles/{role_id}/permissions",
+      "operationId": "UpdateRolePermissions"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/roles/{role_id}/permissions/{permission_id}",
+      "operationId": "RemoveRolePermission"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles/{role_id}/scopes",
+      "operationId": "GetRoleScopes"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/roles/{role_id}/scopes",
+      "operationId": "AddRoleScope"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/roles/{role_id}/scopes/{scope_id}",
+      "operationId": "DeleteRoleScope"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles/{role_id}/system_permissions",
+      "operationId": "GetRoleSystemPermissions"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/roles/{role_id}/system_permissions",
+      "operationId": "UpdateRoleSystemPermissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/roles/{role_id}/users",
+      "operationId": "GetRoleUsers"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/search/users",
+      "operationId": "searchUsers"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/subscribers",
+      "operationId": "GetSubscribers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/subscribers",
+      "operationId": "CreateSubscriber"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/subscribers/{subscriber_id}",
+      "operationId": "GetSubscriber"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/system_permissions",
+      "operationId": "GetSystemPermissions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/timezones",
+      "operationId": "getTimezones"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/user",
+      "operationId": "deleteUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/user",
+      "operationId": "getUserData"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/user",
+      "operationId": "updateUser"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/user",
+      "operationId": "createUser"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/users",
+      "operationId": "getUsers"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/users/{user_id}/billing_customer",
+      "operationId": "createUserBillingCustomer"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/users/{user_id}/feature_flags/{feature_flag_key}",
+      "operationId": "UpdateUserFeatureFlagOverride"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/users/{user_id}/identities",
+      "operationId": "GetUserIdentities"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/users/{user_id}/identities",
+      "operationId": "CreateUserIdentity"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/users/{user_id}/mfa",
+      "operationId": "ResetUsersMFAAll"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/users/{user_id}/mfa",
+      "operationId": "GetUsersMFA"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/users/{user_id}/mfa/{factor_id}",
+      "operationId": "ResetUsersMFA"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/users/{user_id}/password",
+      "operationId": "SetUserPassword"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/users/{user_id}/properties",
+      "operationId": "GetUserPropertyValues"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/users/{user_id}/properties",
+      "operationId": "UpdateUserProperties"
+    },
+    {
+      "verb": "PUT",
+      "path": "/api/v1/users/{user_id}/properties/{property_key}",
+      "operationId": "UpdateUserProperty"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/users/{user_id}/refresh_claims",
+      "operationId": "refreshUserClaims"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/users/{user_id}/sessions",
+      "operationId": "DeleteUserSessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/users/{user_id}/sessions",
+      "operationId": "GetUserSessions"
+    },
+    {
+      "verb": "GET",
+      "path": "/api/v1/webhooks",
+      "operationId": "GetWebHooks"
+    },
+    {
+      "verb": "POST",
+      "path": "/api/v1/webhooks",
+      "operationId": "CreateWebHook"
+    },
+    {
+      "verb": "DELETE",
+      "path": "/api/v1/webhooks/{webhook_id}",
+      "operationId": "DeleteWebHook"
+    },
+    {
+      "verb": "PATCH",
+      "path": "/api/v1/webhooks/{webhook_id}",
+      "operationId": "UpdateWebHook"
+    }
+  ]
+}

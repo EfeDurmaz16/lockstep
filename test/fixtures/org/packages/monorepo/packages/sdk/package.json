@@ -1,0 +1,13 @@
+{
+  "name": "@acme/sdk",
+  "version": "2.1.0",
+  "main": "dist/index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/acme/acme-js.git",
+    "directory": "packages/sdk"
+  },
+  "dependencies": {
+    "undici": "^6.0.0"
+  }
+}
