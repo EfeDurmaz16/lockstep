@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"reflect"
 )
 
 // DecodeJSON decodes with UseNumber, so a free-form number keeps every digit.
@@ -26,6 +27,87 @@ func DecodeJSON(data []byte, out any) error {
 }
 
 var errTrailingData = errors.New("unexpected data after the JSON value")
+
+// ExtraFieldsName is the struct field the decoder fills with the members a
+// generated struct does not declare: map[string]json.RawMessage, tagged
+// json:"-". A field the API added after the kit was generated is kept, not
+// dropped.
+const ExtraFieldsName = "ExtraFields"
+
+var (
+	rawMapType     = reflect.TypeOf(map[string]json.RawMessage(nil))
+	unmarshalerTyp = reflect.TypeOf((*json.Unmarshaler)(nil)).Elem()
+)
+
+// decodeInto decodes a response body into out with [DecodeJSON], then fills
+// the ExtraFields map of every struct it reached with the members that
+// struct does not declare.
+func decodeInto(data []byte, out any) error {
+	if err := DecodeJSON(data, out); err != nil {
+		return err
+	}
+	fillExtras(data, reflect.ValueOf(out))
+	return nil
+}
+
+func fillExtras(raw []byte, v reflect.Value) {
+	for v.Kind() == reflect.Pointer {
+		if v.IsNil() {
+			return
+		}
+		if v.Type().Implements(unmarshalerTyp) && v.Elem().Kind() != reflect.Struct {
+			return
+		}
+		v = v.Elem()
+	}
+	switch v.Kind() {
+	case reflect.Struct:
+		if reflect.PointerTo(v.Type()).Implements(unmarshalerTyp) {
+			return
+		}
+		var members map[string]json.RawMessage
+		if json.Unmarshal(raw, &members) != nil {
+			return
+		}
+		known := map[string]bool{}
+		t := v.Type()
+		for i := 0; i < t.NumField(); i++ {
+			field := t.Field(i)
+			if !field.IsExported() || field.Name == ExtraFieldsName {
+				continue
+			}
+			name, _ := jsonName(field)
+			if name == "-" {
+				continue
+			}
+			known[name] = true
+			if member, ok := members[name]; ok {
+				fillExtras(member, v.Field(i).Addr())
+			}
+		}
+		extra := v.FieldByName(ExtraFieldsName)
+		if !extra.IsValid() || extra.Type() != rawMapType || !extra.CanSet() {
+			return
+		}
+		out := map[string]json.RawMessage{}
+		for name, member := range members {
+			if !known[name] {
+				out[name] = member
+			}
+		}
+		if len(out) > 0 {
+			extra.Set(reflect.ValueOf(out))
+		}
+	case reflect.Slice, reflect.Array:
+		var items []json.RawMessage
+		if json.Unmarshal(raw, &items) != nil {
+			return
+		}
+		for i := 0; i < len(items) && i < v.Len(); i++ {
+			fillExtras(items[i], v.Index(i).Addr())
+		}
+	}
+}
 
 // UnmarshalObject decodes data into dst and returns the members dst does not
 // declare, so a field the API added after this SDK was generated survives a

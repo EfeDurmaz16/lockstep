@@ -5,33 +5,82 @@ package runtime
 import (
 	"context"
 	"log/slog"
-	"net/http"
+	"os"
+	"strings"
 	"time"
 )
 
-// logAttempt writes one debug record per attempt when [WithLogger] is set.
-// Header values, query values and bodies never reach it.
-func (c *config) logAttempt(ctx context.Context, r *request, attempt int, start time.Time, res *http.Response, err error, retryIn time.Duration) {
-	if c.logger == nil {
+// envLogger is the logger the kit's log environment variable asks for: off
+// (or unset) is none, else error, warn, info or debug to stderr.
+func envLogger(value string) *slog.Logger {
+	var level slog.Level
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "error":
+		level = slog.LevelError
+	case "warn", "warning":
+		level = slog.LevelWarn
+	case "info":
+		level = slog.LevelInfo
+	case "debug":
+		level = slog.LevelDebug
+	default:
+		return nil
+	}
+	return slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level}))
+}
+
+func (c *Client) loggerOf(cfg *config) *slog.Logger {
+	if cfg.logger != nil {
+		return cfg.logger
+	}
+	return c.envLog
+}
+
+// logAttempt writes one debug record per attempt. Header values, query
+// values and bodies never reach it.
+func (c *Client) logAttempt(ctx context.Context, cfg *config, op *Operation, attempt int, start time.Time, status int, requestID string, err error) {
+	logger := c.loggerOf(cfg)
+	if logger == nil || !logger.Enabled(ctx, slog.LevelDebug) {
 		return
 	}
 	attrs := []slog.Attr{
-		slog.String("method", r.method),
-		slog.String("route", r.route),
+		slog.String("operation", op.ID),
+		slog.String("method", strings.ToUpper(op.Method)),
+		slog.String("route", op.Path),
 		slog.Int("attempt", attempt),
 		slog.Duration("duration", time.Since(start)),
 	}
-	if res != nil {
-		attrs = append(attrs, slog.Int("status", res.StatusCode))
-		if id := requestID(res.Header); id != "" {
-			attrs = append(attrs, slog.String("request_id", id))
-		}
+	if status > 0 {
+		attrs = append(attrs, slog.Int("status", status))
+	}
+	if requestID != "" {
+		attrs = append(attrs, slog.String("request_id", requestID))
 	}
 	if err != nil {
-		attrs = append(attrs, slog.String("error", withoutURL(err).Error()))
+		attrs = append(attrs, slog.String("error", err.Error()))
 	}
-	if retryIn > 0 {
-		attrs = append(attrs, slog.Duration("retry_in", retryIn))
+	logger.LogAttrs(ctx, slog.LevelDebug, c.constants.Slug+" request", attrs...)
+}
+
+// logRetry writes one info record per retry.
+func (c *Client) logRetry(ctx context.Context, cfg *config, op *Operation, info RetryInfo) {
+	logger := c.loggerOf(cfg)
+	if logger == nil {
+		return
 	}
-	c.logger.LogAttrs(ctx, slog.LevelDebug, Slug+" request", attrs...)
+	logger.LogAttrs(ctx, slog.LevelInfo, c.constants.Slug+" retry",
+		slog.String("operation", op.ID), slog.Int("attempt", info.Attempt), slog.Duration("delay", info.Delay), slog.String("reason", info.Reason))
+}
+
+// warnOnce writes a warning the first time key is seen by this client and
+// the clients derived from it.
+func (c *Client) warnOnce(ctx context.Context, cfg *config, key, message string, attrs ...slog.Attr) {
+	if _, seen := c.shared.warned.LoadOrStore(key, true); seen {
+		return
+	}
+	logger := c.loggerOf(cfg)
+	if logger == nil {
+		logger = slog.Default()
+	}
+	logger.LogAttrs(ctx, slog.LevelWarn, c.constants.Slug+": "+message, attrs...)
 }

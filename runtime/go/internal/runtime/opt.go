@@ -7,61 +7,60 @@ import (
 	"encoding/json"
 )
 
-// Nullable is a field that can be absent, JSON null, or a value. The zero
-// Nullable is absent and is left out of a request body. Use it where the API
-// description marks an optional field nullable, so that "leave it" and "clear
-// it" stay different requests:
+// Opt is a request field that can be absent, JSON null, or a value. The zero
+// Opt is absent and is left out of a request (with the omitzero tag), so
+// "leave it" and "clear it" stay different requests:
 //
-//	params.Phone = Null[string]()       // send "phone": null
-//	params.Phone = NullableOf("+1 555") // send the value
-type Nullable[T any] struct {
+//	params.Phone = Null[string]() // send "phone": null
+//	params.Phone = Some("+1 555") // send the value
+type Opt[T any] struct {
 	value T
 	state uint8
 }
 
 const (
-	nullableAbsent uint8 = iota
-	nullableNull
-	nullableSet
+	optAbsent uint8 = iota
+	optNull
+	optSet
 )
 
-// Null returns a Nullable that encodes as JSON null.
-func Null[T any]() Nullable[T] { return Nullable[T]{state: nullableNull} }
+// Some returns an Opt that holds value.
+func Some[T any](value T) Opt[T] { return Opt[T]{value: value, state: optSet} }
 
-// NullableOf returns a Nullable that encodes as value.
-func NullableOf[T any](value T) Nullable[T] { return Nullable[T]{value: value, state: nullableSet} }
+// Null returns an Opt that encodes as JSON null.
+func Null[T any]() Opt[T] { return Opt[T]{state: optNull} }
 
 // Get returns the value and whether one is set. Absent and null both return false.
-func (n Nullable[T]) Get() (T, bool) { return n.value, n.state == nullableSet }
+func (o Opt[T]) Get() (T, bool) { return o.value, o.state == optSet }
 
 // IsNull reports an explicit JSON null.
-func (n Nullable[T]) IsNull() bool { return n.state == nullableNull }
+func (o Opt[T]) IsNull() bool { return o.state == optNull }
 
 // IsZero reports an absent field. The omitzero tag reads it.
-func (n Nullable[T]) IsZero() bool { return n.state == nullableAbsent }
+func (o Opt[T]) IsZero() bool { return o.state == optAbsent }
 
 // MarshalJSON implements json.Marshaler.
-func (n Nullable[T]) MarshalJSON() ([]byte, error) {
-	if n.state != nullableSet {
+func (o Opt[T]) MarshalJSON() ([]byte, error) {
+	if o.state != optSet {
 		return []byte("null"), nil
 	}
-	return json.Marshal(n.value)
+	return json.Marshal(o.value)
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
-func (n *Nullable[T]) UnmarshalJSON(data []byte) error {
+func (o *Opt[T]) UnmarshalJSON(data []byte) error {
 	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		var zero T
-		n.value, n.state = zero, nullableNull
+		o.value, o.state = zero, optNull
 		return nil
 	}
-	if err := DecodeJSON(data, &n.value); err != nil {
+	if err := DecodeJSON(data, &o.value); err != nil {
 		return err
 	}
-	n.state = nullableSet
+	o.state = optSet
 	return nil
 }
 
-// Ptr returns a pointer to value, for optional request fields:
+// Ptr returns a pointer to value, for optional output-shaped fields:
 // params.Limit = Ptr(int64(20)).
 func Ptr[T any](value T) *T { return &value }

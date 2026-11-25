@@ -11,37 +11,53 @@ import (
 )
 
 // HTTPDoer sends one HTTP request. [*http.Client] implements it, and so does
-// any middleware that wraps one, which is how to add tracing, logging or a
-// proxy without the client knowing.
+// any middleware that wraps one, which is how to add a proxy or a transport
+// of your own.
 type HTTPDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
 // Option configures a [Client]. Every option works in [New], where it
-// applies to every call, and on a single call, where it applies to that call
-// only. The exception is [WithIdempotencyKey], which names one write and so
-// is honored only on a single call.
+// applies to every call, and on one call, where it applies to that call
+// only and wins over the client's value. [WithIdempotencyKey],
+// [WithPageToken], [WithResponseInto] and [WithRequestIDInto] name one call
+// and are ignored by New.
 type Option func(*config)
+
+type headerEdit struct {
+	name   string
+	value  string
+	delete bool
+}
 
 type config struct {
 	baseURL        string
 	httpClient     HTTPDoer
 	apiKey         string
+	apiKeySet      bool
+	apiKeyFunc     func(context.Context) (string, error)
 	credentials    map[string]string
-	header         http.Header
+	clientID       string
+	clientSecret   string
+	headers        []headerEdit
 	query          url.Values
 	maxRetries     int
 	timeout        time.Duration
 	idempotencyKey string
+	pageToken      string
 	responseInto   **http.Response
+	requestIDInto  *string
 	logger         *slog.Logger
-	apiKeyFunc     func(context.Context) (string, error)
+	hooks          Hooks
+	tracer         Tracer
+	apiVersion     string
 	sleep          func(context.Context, time.Duration) error
+	random         func() float64
 }
 
 func (c *config) clone() config {
 	out := *c
-	out.header = c.header.Clone()
+	out.headers = append([]headerEdit(nil), c.headers...)
 	if c.query != nil {
 		out.query = make(url.Values, len(c.query))
 		for key, values := range c.query {
@@ -57,7 +73,6 @@ func (c *config) clone() config {
 	return out
 }
 
-// apply runs opts over c in order, skipping nil options.
 func (c *config) apply(opts []Option) {
 	for _, opt := range opts {
 		if opt != nil {
@@ -66,12 +81,15 @@ func (c *config) apply(opts []Option) {
 	}
 }
 
-// WithBaseURL sends requests to baseURL instead of [DefaultBaseURL].
+// WithBaseURL sends requests to baseURL instead of the kit's default server
+// and the base URL environment variable.
 func WithBaseURL(baseURL string) Option {
 	return func(c *config) { c.baseURL = baseURL }
 }
 
-// WithHTTPClient sends requests through doer instead of [http.DefaultClient].
+// WithHTTPClient sends requests through doer instead of the client's own
+// connection pool. The runtime follows redirects itself; a *http.Client is
+// used with its own redirect following turned off.
 func WithHTTPClient(doer HTTPDoer) Option {
 	return func(c *config) {
 		if doer != nil {
@@ -80,65 +98,66 @@ func WithHTTPClient(doer HTTPDoer) Option {
 	}
 }
 
-// WithAPIKey sets the credential for the security schemes the API declares.
-// It wins over the [EnvAPIKey] environment variable. A bearer value that
-// already carries a scheme ("Token abc") is sent as is.
+// WithAPIKey sets the primary credential: the one the kit's credential
+// environment variable holds. It wins over that variable. A bearer value
+// that already carries a scheme ("Token abc") is sent as is.
 func WithAPIKey(key string) Option {
 	return func(c *config) {
-		c.apiKey = key
+		c.apiKey, c.apiKeySet = key, true
 		c.apiKeyFunc = nil
 	}
 }
 
-// WithAPIKeyFunc asks fn for the credential before every attempt, retries
-// included, so a rotated or refreshed token reaches the next attempt. It wins
-// over the [EnvAPIKey] environment variable; a later [WithAPIKey] replaces
-// it. An error from fn ends the call before any request.
+// WithAPIKeyFunc asks fn for the primary credential before every attempt, so
+// a rotated token reaches the next attempt. An error from fn ends the call
+// before any request.
 func WithAPIKeyFunc(fn func(ctx context.Context) (string, error)) Option {
-	return func(c *config) { c.apiKeyFunc = fn }
+	return func(c *config) {
+		c.apiKeyFunc = fn
+		c.apiKeySet = fn != nil
+	}
 }
 
-// WithLogger logs every attempt at debug level: method, route template,
-// status, attempt number, duration, request ID and the wait before a retry.
-// It never logs header values, query values or bodies, so a credential cannot
-// reach the log.
-func WithLogger(logger *slog.Logger) Option {
-	return func(c *config) { c.logger = logger }
-}
-
-// WithCredential sets the credential for one named security scheme of the API
-// description. It wins over [WithAPIKey] for that scheme. Use it when an
-// operation needs two credentials at once.
+// WithCredential sets the credential of one named security scheme, or the
+// username and password of a basic scheme (names "username" and
+// "password"). It wins over [WithAPIKey] and the environment for that
+// scheme.
 func WithCredential(scheme, value string) Option {
 	return func(c *config) {
-		if c.credentials == nil {
-			c.credentials = map[string]string{}
-		} else {
-			copied := make(map[string]string, len(c.credentials)+1)
-			for key, existing := range c.credentials {
-				copied[key] = existing
-			}
-			c.credentials = copied
+		next := make(map[string]string, len(c.credentials)+1)
+		for key, existing := range c.credentials {
+			next[key] = existing
 		}
-		c.credentials[scheme] = value
+		next[scheme] = value
+		c.credentials = next
 	}
 }
 
-// WithHeader sets a request header. A header parameter the operation declares
-// wins over it.
+// WithClientCredentials sets the OAuth client ID and secret. The client then
+// fetches an access token from the kit's token URL, caches it until it
+// expires and sends it as the bearer credential.
+func WithClientCredentials(clientID, clientSecret string) Option {
+	return func(c *config) { c.clientID, c.clientSecret = clientID, clientSecret }
+}
+
+// WithHeader sets a request header. A per-call header wins over the client's
+// and over the header parameters of the operation.
 func WithHeader(name, value string) Option {
 	return func(c *config) {
-		c.header = c.header.Clone()
-		if c.header == nil {
-			c.header = http.Header{}
-		}
-		c.header.Set(name, value)
+		c.headers = append(append([]headerEdit(nil), c.headers...), headerEdit{name: name, value: value})
 	}
 }
 
-// WithQueryParam adds a query parameter the API description does not declare.
-// It is the way to reach a filter the spec has not caught up with yet.
-func WithQueryParam(name, value string) Option {
+// WithoutHeader removes a header the client would send, such as a default
+// header set with [WithHeader] on [New].
+func WithoutHeader(name string) Option {
+	return func(c *config) {
+		c.headers = append(append([]headerEdit(nil), c.headers...), headerEdit{name: name, delete: true})
+	}
+}
+
+// WithQuery adds a query parameter the API description does not declare.
+func WithQuery(name, value string) Option {
 	return func(c *config) {
 		next := make(url.Values, len(c.query)+1)
 		for key, values := range c.query {
@@ -149,10 +168,8 @@ func WithQueryParam(name, value string) Option {
 	}
 }
 
-// WithMaxRetries caps automatic retries. Zero turns them off. The default is
-// two retries for reads, for writes the API calls idempotent, and for writes
-// that carry an Idempotency-Key. Other writes are never retried, because a
-// replayed write without a key can apply twice.
+// WithMaxRetries caps automatic retries. Zero turns them off. A write
+// without an idempotency key is never retried, whatever this says.
 func WithMaxRetries(n int) Option {
 	return func(c *config) {
 		if n < 0 {
@@ -163,19 +180,15 @@ func WithMaxRetries(n int) Option {
 }
 
 // WithTimeout bounds each attempt. The context passed to a call bounds the
-// whole call, retries and backoff included. For a stream or a download it
-// bounds only the wait for the response headers: the body is read after the
-// call returns, so the context bounds that.
+// whole call, retries included. For a stream or a download it bounds only
+// the wait for the response headers.
 func WithTimeout(d time.Duration) Option {
 	return func(c *config) { c.timeout = d }
 }
 
-// WithIdempotencyKey sends key as the Idempotency-Key header of a write and
-// allows the client to retry that write with the same key. Use one key per
-// logical operation, never per attempt. Pass it to the call, not to [New]: a
-// client-level key would put the same key on every write, and a server that
-// honors it would answer each new write as a replay of the first. New
-// ignores it.
+// WithIdempotencyKey sends key in the operation's idempotency header on
+// every attempt of this call and allows the call to be retried. Use one key
+// per logical operation. Pass it to the call, not to [New].
 func WithIdempotencyKey(key string) Option {
 	return func(c *config) { c.idempotencyKey = key }
 }
@@ -184,4 +197,43 @@ func WithIdempotencyKey(key string) Option {
 // headers such as rate limits. The body is already consumed.
 func WithResponseInto(dst **http.Response) Option {
 	return func(c *config) { c.responseInto = dst }
+}
+
+// WithRequestIDInto stores the server's request ID of the call's final
+// response in dst. Nothing is kept on the client, so concurrent calls never
+// see each other's ID.
+func WithRequestIDInto(dst *string) Option {
+	return func(c *config) { c.requestIDInto = dst }
+}
+
+// WithAPIVersion sends version in the API's version header instead of the
+// version this kit was generated for.
+func WithAPIVersion(version string) Option {
+	return func(c *config) { c.apiVersion = version }
+}
+
+// WithLogger logs through logger: one debug record per attempt, one info
+// record per retry, one warning per deprecated operation. Header values,
+// query credentials and bodies never reach it. Without it the client logs
+// at the level the kit's log environment variable names (off, error, warn,
+// info, debug), and warnings go to [slog.Default].
+func WithLogger(logger *slog.Logger) Option {
+	return func(c *config) { c.logger = logger }
+}
+
+// WithHooks runs hooks around every attempt.
+func WithHooks(hooks Hooks) Option {
+	return func(c *config) { c.hooks = hooks }
+}
+
+// WithTracer opens one span per call through tracer. The otel module of the
+// kit adapts an OpenTelemetry tracer to it.
+func WithTracer(tracer Tracer) Option {
+	return func(c *config) { c.tracer = tracer }
+}
+
+// WithPageToken resumes a list from [Page.NextPageToken] of an earlier page
+// of the same call.
+func WithPageToken(token string) Option {
+	return func(c *config) { c.pageToken = token }
 }

@@ -5,14 +5,19 @@ package runtime
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 )
 
 // Stream reads server-sent events, one decoded event at a time:
 //
-//	stream, err := client.Responses.Stream(ctx, body)
+//	stream, err := client.Completions.NewStreaming(ctx, params)
 //	if err != nil {
 //		return err
 //	}
@@ -22,91 +27,244 @@ import (
 //	}
 //	return stream.Err()
 //
-// An event named "error" ends the stream with an [*APIError]. Cancelling the
-// context passed to the call closes the connection.
+// The kit's stream dialect decides which events are dropped (keep-alives),
+// which data ends the stream ("[DONE]") and which event is an error. When
+// the connection drops after an event with an id, a safe operation
+// reconnects once with Last-Event-ID. Close, or cancelling the context,
+// closes the connection.
 type Stream[T any] struct {
-	body    io.ReadCloser
-	reader  *bufio.Reader
-	request *request
-	status  int
-	current T
-	err     error
-	done    bool
+	ctx         context.Context
+	client      *Client
+	op          *Operation
+	in          Input
+	opts        []Option
+	res         *http.Response
+	reader      *bufio.Reader
+	dialect     StreamDialect
+	current     T
+	err         error
+	done        bool
+	lastID      string
+	reconnected bool
+	// RequestID is the server's request ID of the stream's response.
+	RequestID string
 }
 
-func newStream[T any](r *request, res *http.Response) *Stream[T] {
-	return &Stream[T]{body: res.Body, reader: bufio.NewReader(res.Body), request: r, status: res.StatusCode}
+// OpenStream sends op and returns its event stream.
+func OpenStream[T any](ctx context.Context, c *Client, op *Operation, in Input, opts ...Option) (*Stream[T], error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if op.Response != "sse" && op.Response != "jsonOrSse" {
+		return nil, c.transportFailure(op, KindValidation, errors.New("this operation does not stream"))
+	}
+	s := &Stream[T]{ctx: ctx, client: c, op: op, in: in, opts: opts, dialect: c.constants.StreamDialect}
+	if err := s.open(opts); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
-// Next advances to the next event. It returns false at the end of the stream
-// or on an error; read [Stream.Err] to tell them apart.
+func (s *Stream[T]) open(opts []Option) error {
+	res, _, err := s.client.send(s.ctx, s.op, s.in, opts, pageEdit{}, true)
+	if err != nil {
+		return err
+	}
+	if media := mediaType(res.Header.Get("Content-Type")); media != "text/event-stream" {
+		_ = res.Body.Close()
+		return s.client.transportFailure(s.op, KindDecode, fmt.Errorf("expected an event stream, the server sent %q", media))
+	}
+	s.res = res
+	s.reader = bufio.NewReader(res.Body)
+	s.RequestID = requestID(res.Header, s.client.constants.RequestIDHeaders)
+	return nil
+}
+
+// Next advances to the next event. It returns false at the end of the
+// stream or on an error; read [Stream.Err] to tell them apart.
 func (s *Stream[T]) Next() bool {
 	if s.done {
 		return false
 	}
 	var data []string
-	event := ""
+	event, id := "", ""
+	hasData := false
 	for {
 		line, err := s.reader.ReadString('\n')
-		if err != nil && line == "" {
-			s.done = true
-			if err != io.EOF {
-				s.err = err
-			}
-			if len(data) == 0 {
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				// A clean end. An event without its closing blank line is dropped.
+				s.finish(nil)
 				return false
 			}
-			return s.emit(event, strings.Join(data, "\n"))
-		}
-		line = strings.TrimRight(line, "\r\n")
-		switch {
-		case line == "":
-			if len(data) == 0 {
-				event = ""
+			if s.reconnect(err) {
+				data, event, id, hasData = nil, "", "", false
 				continue
 			}
-			return s.emit(event, strings.Join(data, "\n"))
-		case strings.HasPrefix(line, "data:"):
-			data = append(data, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
-		case strings.HasPrefix(line, "event:"):
-			event = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+			return false
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if line == "" {
+			if !hasData {
+				event, id = "", ""
+				continue
+			}
+			if id != "" {
+				s.lastID = id
+			}
+			if emitted, stop := s.dispatch(event, strings.Join(data, "\n")); emitted || stop {
+				return emitted
+			}
+			data, event, id, hasData = nil, "", "", false
+			continue
+		}
+		if strings.HasPrefix(line, ":") {
+			continue
+		}
+		field, value, _ := strings.Cut(line, ":")
+		value = strings.TrimPrefix(value, " ")
+		switch field {
+		case "data":
+			data = append(data, value)
+			hasData = true
+		case "event":
+			event = value
+		case "id":
+			id = value
 		}
 	}
 }
 
-func (s *Stream[T]) emit(event, data string) bool {
-	if data == "[DONE]" {
-		s.done = true
+// reconnect opens the stream again with Last-Event-ID after a dropped
+// connection, once, for a safe operation that already saw an event id.
+func (s *Stream[T]) reconnect(cause error) bool {
+	_ = s.res.Body.Close()
+	if s.ctx.Err() != nil {
+		s.finish(s.client.transportFailure(s.op, s.client.transportKind(s.ctx, s.ctx, s.ctx.Err()), s.ctx.Err()))
 		return false
 	}
-	if event == "error" {
-		s.done = true
-		apiErr := &APIError{StatusCode: s.status, Method: s.request.method, Route: s.request.route, Body: []byte(data)}
-		var body map[string]any
-		if DecodeJSON([]byte(data), &body) == nil {
-			readErrorBody(apiErr, body)
-		}
-		s.err = apiErr
+	if s.lastID == "" || s.reconnected || retryClass(s.op) != "safe" {
+		s.finish(s.client.transportFailure(s.op, KindConnection, withoutURL(cause)))
 		return false
+	}
+	s.reconnected = true
+	opts := append(append([]Option(nil), s.opts...), WithHeader("Last-Event-ID", s.lastID))
+	if err := s.open(opts); err != nil {
+		s.finish(err)
+		return false
+	}
+	return true
+}
+
+// dispatch handles one complete event: emitted when it became Current,
+// stop when the stream ended.
+func (s *Stream[T]) dispatch(event, data string) (emitted, stop bool) {
+	if slices.Contains(s.dialect.SkipEvents, event) {
+		return false, false
+	}
+	if s.dialect.Sentinel != "" && strings.TrimSpace(data) == s.dialect.Sentinel {
+		s.finish(nil)
+		return false, true
+	}
+	var generic any
+	isJSON := DecodeJSON([]byte(strings.TrimSpace(data)), &generic) == nil
+	if (s.dialect.ErrorEvent != "" && event == s.dialect.ErrorEvent) || (isJSON && s.errorPayload(generic)) {
+		s.finish(s.streamError(generic, data))
+		return false, true
 	}
 	var value T
-	if err := DecodeJSON(bytes.TrimSpace([]byte(data)), &value); err != nil {
-		s.done = true
-		s.err = &DecodeError{Method: s.request.method, Route: s.request.route, StatusCode: s.status, Err: err}
-		return false
+	if isJSON {
+		if err := decodeInto([]byte(strings.TrimSpace(data)), &value); err != nil {
+			s.finish(s.client.transportFailure(s.op, KindDecode, fmt.Errorf("a stream event did not decode: %w", err)))
+			return false, true
+		}
+	} else if !setText(&value, data) {
+		s.finish(s.client.transportFailure(s.op, KindDecode, errors.New("a stream event is not JSON")))
+		return false, true
 	}
 	s.current = value
+	return true, false
+}
+
+// errorPayload reports data that carries an error object where the dialect
+// puts the error code.
+func (s *Stream[T]) errorPayload(generic any) bool {
+	path := s.dialect.ErrorCodePath
+	if len(path) < 2 {
+		return false
+	}
+	holder, ok := valueAt(generic, stringsPath(path[:len(path)-1])).(map[string]any)
+	return ok && holder != nil && !absent(holder[path[len(path)-1]])
+}
+
+func (s *Stream[T]) streamError(generic any, data string) *APIError {
+	e := s.client.transportFailure(s.op, KindStream, nil)
+	e.StatusCode = 0
+	if code, ok := valueAt(generic, stringsPath(s.dialect.ErrorCodePath)).(string); ok {
+		e.Code = code
+	}
+	if message, ok := valueAt(generic, stringsPath(s.dialect.ErrorMessagePath)).(string); ok {
+		e.Message = message
+	}
+	if e.Code == "" && e.Message == "" {
+		e.Code, e.Message, _ = errorFields(generic)
+	}
+	if e.Message == "" {
+		e.Message = strings.TrimSpace(data)
+	}
+	e.RequestID = s.RequestID
+	e.Body = []byte(data)
+	return e
+}
+
+func stringsPath(path []string) []any {
+	out := make([]any, len(path))
+	for i, step := range path {
+		out[i] = step
+	}
+	return out
+}
+
+// setText stores a non-JSON event in value when T can hold text.
+func setText[T any](value *T, data string) bool {
+	switch target := any(value).(type) {
+	case *any:
+		*target = data
+	case *string:
+		*target = data
+	case *json.RawMessage:
+		quoted, _ := json.Marshal(data)
+		*target = quoted
+	case *[]byte:
+		*target = bytes.Clone([]byte(data))
+	default:
+		return false
+	}
 	return true
+}
+
+func (s *Stream[T]) finish(err error) {
+	s.done = true
+	if s.err == nil {
+		s.err = err
+	}
+	if s.res != nil {
+		_ = s.res.Body.Close()
+	}
 }
 
 // Current returns the event [Stream.Next] decoded.
 func (s *Stream[T]) Current() T { return s.current }
 
-// Err returns the error that ended the stream, or nil at a clean end.
+// Err returns the error that ended the stream, or nil at a clean end and
+// after Close.
 func (s *Stream[T]) Err() error { return s.err }
 
 // Close releases the connection. It is safe to call more than once.
 func (s *Stream[T]) Close() error {
+	if s.done {
+		return nil
+	}
 	s.done = true
-	return s.body.Close()
+	return s.res.Body.Close()
 }

@@ -5,38 +5,109 @@ package runtime
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"sort"
 	"strconv"
+	"strings"
 )
 
-// paramValues spells a structured parameter value: a list becomes one value
-// per item (OpenAPI's form style with explode, the default), a string stays
-// bare, a number or boolean is its literal, and anything else is compact JSON.
-// A null or absent value sends nothing.
-func paramValues(value any) []string {
+// member is one named value of a params struct or map.
+type member struct {
+	name  string
+	value any
+}
+
+// members lists the named values of v: a map with string keys (sorted by
+// key) or a struct (in field order, named by json tag, omitting zero values
+// of omitempty and omitzero fields). nil has none.
+func members(v any) ([]member, error) {
+	if v == nil {
+		return nil, nil
+	}
+	rv := reflect.ValueOf(v)
+	for rv.Kind() == reflect.Pointer || rv.Kind() == reflect.Interface {
+		if rv.IsNil() {
+			return nil, nil
+		}
+		rv = rv.Elem()
+	}
+	switch rv.Kind() {
+	case reflect.Map:
+		if rv.Type().Key().Kind() != reflect.String {
+			return nil, fmt.Errorf("a %s is not keyed by name", rv.Type())
+		}
+		keys := rv.MapKeys()
+		sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
+		out := make([]member, 0, len(keys))
+		for _, key := range keys {
+			out = append(out, member{name: key.String(), value: rv.MapIndex(key).Interface()})
+		}
+		return out, nil
+	case reflect.Struct:
+		var out []member
+		t := rv.Type()
+		for i := 0; i < t.NumField(); i++ {
+			field := t.Field(i)
+			if !field.IsExported() {
+				continue
+			}
+			name, omit := jsonName(field)
+			if name == "-" {
+				continue
+			}
+			value := rv.Field(i)
+			if omit && isZeroValue(value) {
+				continue
+			}
+			out = append(out, member{name: name, value: value.Interface()})
+		}
+		return out, nil
+	}
+	return nil, fmt.Errorf("a %s has no named members", rv.Type())
+}
+
+func jsonName(field reflect.StructField) (string, bool) {
+	tag := field.Tag.Get("json")
+	if tag == "-" {
+		return "-", false
+	}
+	name, options, _ := strings.Cut(tag, ",")
+	if name == "" {
+		name = field.Name
+	}
+	return name, strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero")
+}
+
+func isZeroValue(value reflect.Value) bool {
+	if zero, ok := value.Interface().(interface{ IsZero() bool }); ok {
+		return zero.IsZero()
+	}
+	return value.IsZero()
+}
+
+// plain turns a value into the JSON data model: string, json.Number, bool,
+// nil, []any or map[string]any.
+func plain(value any) any {
+	switch v := value.(type) {
+	case nil, string, bool, json.Number:
+		return v
+	}
 	raw, err := json.Marshal(value)
 	if err != nil {
-		return nil
+		return fmt.Sprint(value)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	var decoded any
-	if decoder.Decode(&decoded) != nil || decoded == nil {
-		return nil
-	}
-	list, ok := decoded.([]any)
-	if !ok {
-		return []string{paramText(decoded)}
-	}
-	out := make([]string, 0, len(list))
-	for _, item := range list {
-		if item != nil {
-			out = append(out, paramText(item))
-		}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var out any
+	if dec.Decode(&out) != nil {
+		return string(raw)
 	}
 	return out
 }
 
-func paramText(value any) string {
+func scalarText(value any) string {
 	switch v := value.(type) {
 	case string:
 		return v
@@ -44,11 +115,144 @@ func paramText(value any) string {
 		return v.String()
 	case bool:
 		return strconv.FormatBool(v)
+	case nil:
+		return ""
 	}
 	raw, _ := json.Marshal(value)
 	return string(raw)
 }
 
-func formatFloat(value float64) string {
-	return strconv.FormatFloat(value, 'f', -1, 64)
+type pair struct {
+	name  string
+	value string
+}
+
+// queryParam is one query parameter to serialize.
+type queryParam struct {
+	name     string
+	value    any
+	style    string
+	explode  *bool
+	nullable bool
+}
+
+// serializeParam appends the pairs of one parameter by its OpenAPI style.
+// null is sent (as an empty value) only when the parameter is nullable; 0
+// and false are sent; an empty array sends nothing.
+func serializeParam(out []pair, p queryParam) ([]pair, error) {
+	value := plain(p.value)
+	style := p.style
+	if style == "" {
+		style = "form"
+	}
+	explode := style == "form" || style == "deepObject"
+	if p.explode != nil {
+		explode = *p.explode
+	}
+	switch v := value.(type) {
+	case nil:
+		if p.nullable {
+			out = append(out, pair{p.name, ""})
+		}
+		return out, nil
+	case []any:
+		if len(v) == 0 {
+			return out, nil
+		}
+		texts := make([]string, 0, len(v))
+		for _, item := range v {
+			if item == nil {
+				continue
+			}
+			if _, nested := item.(map[string]any); nested {
+				return out, errors.New("a list of objects has no query form")
+			}
+			texts = append(texts, scalarText(item))
+		}
+		switch {
+		case style == "form" && explode:
+			for _, text := range texts {
+				out = append(out, pair{p.name, text})
+			}
+		case style == "spaceDelimited":
+			out = append(out, pair{p.name, strings.Join(texts, " ")})
+		case style == "pipeDelimited":
+			out = append(out, pair{p.name, strings.Join(texts, "|")})
+		default:
+			out = append(out, pair{p.name, strings.Join(texts, ",")})
+		}
+		return out, nil
+	case map[string]any:
+		keys := sortedKeys(v)
+		switch {
+		case style == "deepObject":
+			return deepObject(out, p.name, v), nil
+		case explode:
+			for _, key := range keys {
+				if v[key] != nil {
+					out = append(out, pair{key, scalarText(v[key])})
+				}
+			}
+		default:
+			var parts []string
+			for _, key := range keys {
+				if v[key] != nil {
+					parts = append(parts, key, scalarText(v[key]))
+				}
+			}
+			out = append(out, pair{p.name, strings.Join(parts, ",")})
+		}
+		return out, nil
+	default:
+		return append(out, pair{p.name, scalarText(v)}), nil
+	}
+}
+
+func deepObject(out []pair, prefix string, object map[string]any) []pair {
+	for _, key := range sortedKeys(object) {
+		name := prefix + "[" + key + "]"
+		switch v := object[key].(type) {
+		case nil:
+		case map[string]any:
+			out = deepObject(out, name, v)
+		case []any:
+			for _, item := range v {
+				out = append(out, pair{name, scalarText(item)})
+			}
+		default:
+			out = append(out, pair{name, scalarText(v)})
+		}
+	}
+	return out
+}
+
+func sortedKeys(object map[string]any) []string {
+	keys := make([]string, 0, len(object))
+	for key := range object {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// headerText spells a header or cookie parameter in the simple style.
+func headerText(value any) (string, bool) {
+	switch v := plain(value).(type) {
+	case nil:
+		return "", false
+	case []any:
+		texts := make([]string, 0, len(v))
+		for _, item := range v {
+			texts = append(texts, scalarText(item))
+		}
+		return strings.Join(texts, ","), true
+	case map[string]any:
+		var parts []string
+		for _, key := range sortedKeys(v) {
+			parts = append(parts, key, scalarText(v[key]))
+		}
+		return strings.Join(parts, ","), true
+	default:
+		return scalarText(v), true
+	}
 }

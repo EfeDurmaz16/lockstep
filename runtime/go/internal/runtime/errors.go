@@ -3,9 +3,9 @@
 package runtime
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -13,73 +13,133 @@ import (
 	"time"
 )
 
-// APIError is returned for every response outside 2xx. Read it with
-// [errors.As]:
+// ErrorKind is the language-neutral kind of a failed call. Every runtime of
+// Lockstep maps a failure to the same kind; the predicates below report one
+// kind each.
+type ErrorKind string
+
+// The error kinds of the runtime contract.
+const (
+	KindBadRequest        ErrorKind = "bad-request"
+	KindAuthentication    ErrorKind = "authentication"
+	KindPermissionDenied  ErrorKind = "permission-denied"
+	KindNotFound          ErrorKind = "not-found"
+	KindConflict          ErrorKind = "conflict"
+	KindUnprocessable     ErrorKind = "unprocessable"
+	KindRateLimit         ErrorKind = "rate-limit"
+	KindServer            ErrorKind = "server"
+	KindAPI               ErrorKind = "api"
+	KindConnection        ErrorKind = "connection"
+	KindTimeout           ErrorKind = "timeout"
+	KindAborted           ErrorKind = "aborted"
+	KindRedirectRefused   ErrorKind = "redirect-refused"
+	KindMissingCredential ErrorKind = "missing-credential"
+	KindDecode            ErrorKind = "decode"
+	KindValidation        ErrorKind = "validation"
+	KindStream            ErrorKind = "stream"
+)
+
+// maxErrorBody caps how much of an error response is kept in [APIError.Body].
+const maxErrorBody = 1 << 20
+
+// APIError is every failure of a call except a missing credential: a
+// response outside 2xx (StatusCode set), a stream error event, and the
+// transport failures (connection, timeout, abort, a refused redirect, a body
+// that did not decode, an input the runtime refused). Read it with
+// [errors.As], or ask a predicate such as [IsNotFound]:
 //
 //	var apiErr *APIError
-//	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
-//		// handle the missing record
+//	if errors.As(err, &apiErr) && apiErr.Kind == KindRateLimit {
+//		// wait apiErr.RetryAfter
 //	}
 //
-// Error and LogValue name the method, the route template and the status, never
-// the filled path, a header value or the body, so the error is safe to log.
+// Error, GoString and LogValue are safe to log: the credential the client
+// sent is removed from the message, and no header value or body is spelled.
 type APIError struct {
-	// StatusCode is the HTTP status of the final attempt.
+	// Kind is the error kind.
+	Kind ErrorKind
+	// StatusCode is the HTTP status of the final attempt; 0 when no response
+	// was read.
 	StatusCode int
-	// Code is the machine-readable error code from the body, when it has one.
+	// Code is the machine-readable code from the body or the stream event.
 	Code string
-	// Message is the human-readable message from the body, when it has one.
+	// Message is the human-readable message, with credentials removed.
 	Message string
-	// Param names the offending parameter, when the body says.
-	Param string
-	// DocURL links the documentation for this error, when the body carries
-	// one (doc_url, documentation_url).
-	DocURL string
 	// RequestID is the server's request ID header, for support tickets.
 	RequestID string
-	// RetryAfter is the delay the server asked for (Retry-After or Retry-After-Ms).
+	// DocURL links the documentation for this error, when known.
+	DocURL string
+	// Retryable reports whether the server or the status allows a retry.
+	Retryable bool
+	// RetryAfter is the delay the server asked for.
 	RetryAfter time.Duration
-	// Method and Route identify the operation. Route is the template from the
-	// API description, such as /v1/customers/{id}.
+	// Method and Route name the operation; Route is the template.
 	Method string
 	Route  string
-	// Body is the raw response body, at most 1 MiB. Decode it into the error
-	// type the operation documents with [APIError.DecodeBody].
+	// Body is the raw error body, at most 1 MiB. It may hold what the
+	// server echoed back, so do not log it.
 	Body []byte
 	// Header is the response header.
 	Header http.Header
+	// Err is the cause of a transport failure.
+	Err error
+
+	slug string
 }
 
 // Error implements error.
 func (e *APIError) Error() string {
 	var b strings.Builder
-	b.WriteString(Slug)
-	b.WriteString(": ")
-	b.WriteString(e.Method)
-	b.WriteString(" ")
-	b.WriteString(e.Route)
-	b.WriteString(": ")
-	b.WriteString(strconv.Itoa(e.StatusCode))
-	if text := http.StatusText(e.StatusCode); text != "" {
-		b.WriteString(" ")
-		b.WriteString(text)
+	if e.slug != "" {
+		b.WriteString(e.slug)
+		b.WriteString(": ")
 	}
-	if e.Code != "" {
-		b.WriteString(" (code ")
-		b.WriteString(e.Code)
-		b.WriteString(")")
+	if e.Method != "" {
+		b.WriteString(strings.ToUpper(e.Method))
+		b.WriteString(" ")
+		b.WriteString(e.Route)
+		b.WriteString(": ")
+	}
+	if e.StatusCode > 0 {
+		b.WriteString(strconv.Itoa(e.StatusCode))
+		if e.Code != "" {
+			b.WriteString(" ")
+			b.WriteString(e.Code)
+		} else if text := http.StatusText(e.StatusCode); text != "" {
+			b.WriteString(" ")
+			b.WriteString(text)
+		}
+	} else {
+		b.WriteString(string(e.Kind))
+		if e.Code != "" {
+			b.WriteString(" ")
+			b.WriteString(e.Code)
+		}
+	}
+	if e.Message != "" {
+		b.WriteString(": ")
+		b.WriteString(e.Message)
 	}
 	if e.RequestID != "" {
-		b.WriteString(" request ")
+		b.WriteString(" (request id ")
 		b.WriteString(e.RequestID)
+		b.WriteString(")")
+	}
+	if e.DocURL != "" {
+		b.WriteString(" See ")
+		b.WriteString(e.DocURL)
 	}
 	return b.String()
 }
 
-// LogValue implements [slog.LogValuer] with the same safe fields as Error.
+// GoString keeps %#v as safe as Error.
+func (e *APIError) GoString() string { return "&runtime.APIError{" + strconv.Quote(e.Error()) + "}" }
+
+// LogValue implements [slog.LogValuer] with the safe fields only.
 func (e *APIError) LogValue() slog.Value {
 	return slog.GroupValue(
-		slog.String("method", e.Method),
+		slog.String("kind", string(e.Kind)),
+		slog.String("method", strings.ToUpper(e.Method)),
 		slog.String("route", e.Route),
 		slog.Int("status", e.StatusCode),
 		slog.String("code", e.Code),
@@ -87,74 +147,129 @@ func (e *APIError) LogValue() slog.Value {
 	)
 }
 
-// DecodeBody decodes the raw error body into v, for example the error schema
-// the operation documents.
-func (e *APIError) DecodeBody(v any) error {
-	return json.Unmarshal(e.Body, v)
-}
+// Unwrap returns the transport cause.
+func (e *APIError) Unwrap() error { return e.Err }
 
-// Retryable reports whether the status is one the client retries: 408, 409,
-// 429 and every 5xx.
-func (e *APIError) Retryable() bool {
-	return retryableStatus(e.StatusCode)
-}
+// DecodeBody decodes the raw error body into v.
+func (e *APIError) DecodeBody(v any) error { return json.Unmarshal(e.Body, v) }
 
-// DecodeError reports a 2xx response whose body did not decode into the
-// documented type. It means the API and its description disagree.
-type DecodeError struct {
-	Method     string
-	Route      string
-	StatusCode int
-	Err        error
+// MissingCredentialError reports a credential the client could not resolve,
+// from an option or the environment. [New] returns it when every operation
+// needs a credential; a call returns it, before any request, when its
+// operation needs one the client does not have.
+type MissingCredentialError struct {
+	// Scheme is the security scheme that has no value, when one is known.
+	Scheme string
+	// Option and Env say how to provide it.
+	Option string
+	Env    []string
+
+	slug string
 }
 
 // Error implements error.
-func (e *DecodeError) Error() string {
-	return fmt.Sprintf("%s: %s %s: %d response did not decode: %v", Slug, e.Method, e.Route, e.StatusCode, e.Err)
+func (e *MissingCredentialError) Error() string {
+	var b strings.Builder
+	if e.slug != "" {
+		b.WriteString(e.slug)
+		b.WriteString(": ")
+	}
+	b.WriteString("missing credential")
+	if e.Scheme != "" {
+		b.WriteString(" for ")
+		b.WriteString(e.Scheme)
+	}
+	b.WriteString(": pass ")
+	b.WriteString(e.Option)
+	if len(e.Env) > 0 {
+		b.WriteString(" or set ")
+		b.WriteString(strings.Join(e.Env, " or "))
+	}
+	return b.String()
 }
 
-// Unwrap returns the JSON error.
-func (e *DecodeError) Unwrap() error { return e.Err }
-
-// IsStatus reports whether err is an [*APIError] with the given status.
-func IsStatus(err error, status int) bool {
+// KindOf returns the error kind of err, or "" when err is not a call failure.
+func KindOf(err error) ErrorKind {
+	if err == nil {
+		return ""
+	}
 	var apiErr *APIError
-	return errors.As(err, &apiErr) && apiErr.StatusCode == status
+	if errors.As(err, &apiErr) {
+		return apiErr.Kind
+	}
+	var missing *MissingCredentialError
+	if errors.As(err, &missing) {
+		return KindMissingCredential
+	}
+	var webhook *WebhookError
+	if errors.As(err, &webhook) {
+		return KindValidation
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return KindAborted
+	case errors.Is(err, context.DeadlineExceeded):
+		return KindTimeout
+	}
+	return ""
 }
 
 // IsBadRequest reports a 400.
-func IsBadRequest(err error) bool { return IsStatus(err, http.StatusBadRequest) }
+func IsBadRequest(err error) bool { return KindOf(err) == KindBadRequest }
 
 // IsUnauthorized reports a 401: the credential is missing, wrong or expired.
-func IsUnauthorized(err error) bool { return IsStatus(err, http.StatusUnauthorized) }
+func IsUnauthorized(err error) bool { return KindOf(err) == KindAuthentication }
 
 // IsForbidden reports a 403: the credential is valid but not allowed.
-func IsForbidden(err error) bool { return IsStatus(err, http.StatusForbidden) }
+func IsForbidden(err error) bool { return KindOf(err) == KindPermissionDenied }
 
 // IsNotFound reports a 404.
-func IsNotFound(err error) bool { return IsStatus(err, http.StatusNotFound) }
+func IsNotFound(err error) bool { return KindOf(err) == KindNotFound }
 
 // IsConflict reports a 409.
-func IsConflict(err error) bool { return IsStatus(err, http.StatusConflict) }
+func IsConflict(err error) bool { return KindOf(err) == KindConflict }
 
-// IsUnprocessable reports a 422: the request was understood but failed validation.
-func IsUnprocessable(err error) bool { return IsStatus(err, http.StatusUnprocessableEntity) }
+// IsUnprocessable reports a 422.
+func IsUnprocessable(err error) bool { return KindOf(err) == KindUnprocessable }
 
 // IsRateLimited reports a 429. Read [APIError.RetryAfter] for the delay the
 // server asked for.
-func IsRateLimited(err error) bool { return IsStatus(err, http.StatusTooManyRequests) }
+func IsRateLimited(err error) bool { return KindOf(err) == KindRateLimit }
 
-// IsServerError reports any 5xx.
-func IsServerError(err error) bool {
-	var apiErr *APIError
-	return errors.As(err, &apiErr) && apiErr.StatusCode >= 500
-}
+// IsServerError reports a 5xx.
+func IsServerError(err error) bool { return KindOf(err) == KindServer }
 
-var requestIDHeaders = []string{"X-Request-Id", "Request-Id", "X-Correlation-Id", "X-Amzn-Requestid", "Cf-Ray"}
+// IsAPIError reports a status outside 2xx that has no kind of its own.
+func IsAPIError(err error) bool { return KindOf(err) == KindAPI }
 
-// requestID returns the first request ID header the response carries.
-func requestID(header http.Header) string {
-	for _, name := range requestIDHeaders {
+// IsConnectionError reports a request that never got a response.
+func IsConnectionError(err error) bool { return KindOf(err) == KindConnection }
+
+// IsTimeout reports an attempt that ran out of time.
+func IsTimeout(err error) bool { return KindOf(err) == KindTimeout }
+
+// IsAborted reports a call the caller cancelled.
+func IsAborted(err error) bool { return KindOf(err) == KindAborted }
+
+// IsRedirectRefused reports a redirect the runtime would not follow.
+func IsRedirectRefused(err error) bool { return KindOf(err) == KindRedirectRefused }
+
+// IsMissingCredential reports a credential the client could not resolve.
+func IsMissingCredential(err error) bool { return KindOf(err) == KindMissingCredential }
+
+// IsDecodeError reports a 2xx response whose body did not decode.
+func IsDecodeError(err error) bool { return KindOf(err) == KindDecode }
+
+// IsValidationError reports an input the runtime refused before sending.
+func IsValidationError(err error) bool { return KindOf(err) == KindValidation }
+
+// IsStreamError reports an error event inside a stream.
+func IsStreamError(err error) bool { return KindOf(err) == KindStream }
+
+// requestID returns the first request ID header of headers that the response
+// carries.
+func requestID(header http.Header, names []string) string {
+	for _, name := range names {
 		if value := header.Get(name); value != "" {
 			return value
 		}
@@ -162,51 +277,38 @@ func requestID(header http.Header) string {
 	return ""
 }
 
-func newAPIError(r *request, res *http.Response, raw []byte) *APIError {
-	e := &APIError{
-		StatusCode: res.StatusCode,
-		Method:     r.method,
-		Route:      r.route,
-		Body:       raw,
-		Header:     res.Header,
-		RetryAfter: retryAfter(res.Header),
-		RequestID:  requestID(res.Header),
+// errorFields reads the code and message of an error body: the outer
+// members first, then a nested "error" object.
+func errorFields(body any) (code, message, docURL string) {
+	object, _ := body.(map[string]any)
+	if object == nil {
+		return "", "", ""
 	}
-	var body map[string]any
-	if json.Unmarshal(raw, &body) == nil {
-		readErrorBody(e, body)
-	}
-	return e
-}
-
-// readErrorBody fills e from an error body and from its nested "error"
-// object, the outer members first.
-func readErrorBody(e *APIError, body map[string]any) {
-	readErrorFields(e, body)
-	if nested, ok := body["error"].(map[string]any); ok {
-		readErrorFields(e, nested)
-	}
-}
-
-func readErrorFields(e *APIError, body map[string]any) {
-	text := func(keys ...string) string {
+	text := func(from map[string]any, keys ...string) string {
 		for _, key := range keys {
-			if value, ok := body[key].(string); ok && value != "" {
+			if value, ok := from[key].(string); ok && value != "" {
 				return value
 			}
 		}
 		return ""
 	}
-	if e.Code == "" {
-		e.Code = text("code", "error_code", "type", "error")
+	nested, _ := object["error"].(map[string]any)
+	if nested != nil {
+		code = text(nested, "code", "type", "error_code")
+		message = text(nested, "message", "detail")
+		docURL = text(nested, "doc_url", "documentation_url")
 	}
-	if e.Message == "" {
-		e.Message = text("message", "detail", "error_description", "title")
+	if code == "" {
+		code = text(object, "code", "error_code", "errorCode", "type", "name")
+		if code == "" {
+			code = text(object, "error")
+		}
 	}
-	if e.Param == "" {
-		e.Param = text("param", "field", "parameter")
+	if message == "" {
+		message = text(object, "message", "error_message", "errorMessage", "detail", "error_description", "title")
 	}
-	if e.DocURL == "" {
-		e.DocURL = text("doc_url", "documentation_url", "docs_url", "help_url")
+	if docURL == "" {
+		docURL = text(object, "doc_url", "documentation_url")
 	}
+	return code, message, docURL
 }

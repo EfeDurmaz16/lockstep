@@ -3,131 +3,274 @@
 package runtime
 
 import (
+	"context"
 	"encoding/base64"
-	"errors"
 	"net/http"
 	"strings"
 )
 
-// defaultAuth is the requirement of a call through [Client.Do]: the default
-// scheme when the API declares one, else none.
-var defaultAuth = func() [][]string {
-	if DefaultAuthScheme == "" {
+// envSnapshot holds the environment variables a client reads, read once in
+// [New].
+type envSnapshot map[string]string
+
+func (e envSnapshot) get(name string) string {
+	if name == "" {
+		return ""
+	}
+	return e[name]
+}
+
+// hasCredential reports whether scheme has a value, without fetching one.
+func (c *Client) hasCredential(cfg *config, scheme AuthScheme) bool {
+	if cfg.credentials[scheme.ID] != "" || c.env.get(c.constants.ExtraCredentialEnv[scheme.ID]) != "" {
+		return true
+	}
+	if scheme.Placement.Kind == "basic" {
+		return cfg.credentials["username"] != "" && cfg.credentials["password"] != ""
+	}
+	if scheme.Placement.Kind == "bearer" && c.oauthReady(cfg) {
+		return true
+	}
+	if c.isPrimary(scheme) {
+		return c.hasPrimary(cfg)
+	}
+	return c.env.get(scheme.Env) != ""
+}
+
+// isPrimary reports a scheme the primary credential (WithAPIKey and the
+// kit's credential variable) fills.
+func (c *Client) isPrimary(scheme AuthScheme) bool {
+	return scheme.Env == "" || scheme.Env == c.constants.CredentialEnv
+}
+
+func (c *Client) hasPrimary(cfg *config) bool {
+	if cfg.apiKeySet {
+		return cfg.apiKey != "" || cfg.apiKeyFunc != nil
+	}
+	return c.env.get(c.constants.CredentialEnv) != ""
+}
+
+func (c *Client) primary(ctx context.Context, cfg *config) (string, error) {
+	if cfg.apiKeyFunc != nil {
+		return cfg.apiKeyFunc(ctx)
+	}
+	if cfg.apiKeySet {
+		return cfg.apiKey, nil
+	}
+	return c.env.get(c.constants.CredentialEnv), nil
+}
+
+// credential returns the value of scheme: a WithCredential value, the
+// scheme's own environment variable, an OAuth token for a bearer scheme when
+// client credentials are set, then the primary credential.
+func (c *Client) credential(ctx context.Context, cfg *config, scheme AuthScheme) (string, error) {
+	if value := cfg.credentials[scheme.ID]; value != "" {
+		return value, nil
+	}
+	if value := c.env.get(c.constants.ExtraCredentialEnv[scheme.ID]); value != "" {
+		return value, nil
+	}
+	if scheme.Placement.Kind == "basic" {
+		return cfg.credentials["username"] + ":" + cfg.credentials["password"], nil
+	}
+	if scheme.Placement.Kind == "bearer" && c.oauthReady(cfg) {
+		return c.oauth.token(ctx, c, cfg)
+	}
+	if c.isPrimary(scheme) {
+		return c.primary(ctx, cfg)
+	}
+	return c.env.get(scheme.Env), nil
+}
+
+func (c *Client) scheme(id string) (AuthScheme, bool) {
+	for _, scheme := range c.constants.AuthSchemes {
+		if scheme.ID == id {
+			return scheme, true
+		}
+	}
+	return AuthScheme{}, false
+}
+
+// alternatives is the requirement of op: its own, else the client default.
+func (c *Client) alternatives(op *Operation) [][]string {
+	if op.NoAuth {
 		return nil
 	}
-	return [][]string{{DefaultAuthScheme}}
-}()
-
-// ErrMissingCredential reports a call that needs a credential the client does
-// not have. No request was sent.
-var ErrMissingCredential = errors.New(Slug + ": no credential for this operation; set " + EnvAPIKey + " or use WithAPIKey")
-
-// applyAuth satisfies the first security alternative it has every credential
-// for. An alternative with no schemes is anonymous: it permits the call only
-// after the authenticated alternatives had their turn.
-func applyAuth(cfg *config, req *http.Request, requirements [][]string) error {
-	if len(requirements) == 0 {
-		return nil
+	if op.Auth != nil {
+		return op.Auth
 	}
-	anonymous := false
-	type picked struct {
-		scheme authScheme
-		value  string
-	}
-	for _, alternative := range requirements {
+	return c.constants.DefaultAuth
+}
+
+// pickAuth returns the schemes of the first alternative the client has
+// every credential for. ok is false when an alternative exists and none is
+// complete.
+func (c *Client) pickAuth(cfg *config, op *Operation) ([]AuthScheme, bool) {
+	alternatives := c.alternatives(op)
+	for _, alternative := range alternatives {
 		if len(alternative) == 0 {
-			anonymous = true
-			continue
+			return nil, true
 		}
-		var chosen []picked
+		var picked []AuthScheme
 		complete := true
-		for _, name := range alternative {
-			scheme, ok := authSchemes[name]
-			if !ok || scheme.kind == "none" {
+		for _, id := range alternative {
+			scheme, known := c.scheme(id)
+			if !known || !c.hasCredential(cfg, scheme) {
 				complete = false
 				break
 			}
-			if credentialPresent(req, scheme) {
-				continue
+			picked = append(picked, scheme)
+		}
+		if complete {
+			return picked, true
+		}
+	}
+	return nil, len(alternatives) == 0
+}
+
+// applyAuth places the credentials of op on req. With no complete
+// alternative the fallback credential is sent when the kit has one;
+// otherwise the call fails before any request.
+func (c *Client) applyAuth(ctx context.Context, cfg *config, req *http.Request, op *Operation) error {
+	if op.NoAuth {
+		return nil
+	}
+	alternatives := c.alternatives(op)
+	picked, ok := c.pickAuth(cfg, op)
+	if ok && len(picked) > 0 {
+		for _, scheme := range picked {
+			value, err := c.credential(ctx, cfg, scheme)
+			if err != nil {
+				return err
 			}
-			value := cfg.credentials[name]
-			if value == "" && (name == DefaultAuthScheme || len(alternative) == 1) {
-				value = cfg.apiKey
-			}
-			if value == "" {
-				complete = false
+			place(req, scheme.Placement, value)
+		}
+		return nil
+	}
+	if ok && len(alternatives) > 0 {
+		// An anonymous alternative: the call may go without a credential.
+		return nil
+	}
+	if fallback := c.constants.AuthFallback; fallback != nil {
+		value, err := c.fallbackValue(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		if value != "" {
+			place(req, fallback.Placement, value)
+			return nil
+		}
+	}
+	if ok {
+		return nil
+	}
+	return c.missingCredential(op)
+}
+
+func (c *Client) fallbackValue(ctx context.Context, cfg *config) (string, error) {
+	if cfg.apiKeySet {
+		return c.primary(ctx, cfg)
+	}
+	if value := c.env.get(c.constants.AuthFallback.Env); value != "" {
+		return value, nil
+	}
+	return c.env.get(c.constants.CredentialEnv), nil
+}
+
+func (c *Client) missingCredential(op *Operation) *MissingCredentialError {
+	err := &MissingCredentialError{Option: "WithAPIKey", slug: c.constants.Slug}
+	alternatives := c.alternatives(op)
+	if len(alternatives) > 0 {
+		for _, id := range alternatives[0] {
+			scheme, _ := c.scheme(id)
+			if !c.hasCredential(&c.cfg, scheme) {
+				err.Scheme = id
+				if !c.isPrimary(scheme) {
+					err.Option = "WithCredential(" + `"` + id + `", ...)`
+				}
+				if env := c.constants.ExtraCredentialEnv[id]; env != "" {
+					err.Env = append(err.Env, env)
+				}
+				if scheme.Env != "" && scheme.Placement.Kind != "basic" {
+					err.Env = append(err.Env, scheme.Env)
+				}
 				break
 			}
-			chosen = append(chosen, picked{scheme: scheme, value: value})
 		}
-		if !complete {
-			continue
-		}
-		for _, p := range chosen {
-			setCredential(req, p.scheme, p.value)
-		}
-		return nil
 	}
-	if anonymous {
-		return nil
+	if len(err.Env) == 0 && c.constants.CredentialEnv != "" {
+		err.Env = []string{c.constants.CredentialEnv}
 	}
-	return ErrMissingCredential
+	return err
 }
 
-func credentialPresent(req *http.Request, scheme authScheme) bool {
-	switch {
-	case scheme.kind == "bearer" || scheme.kind == "basic":
-		return req.Header.Get("Authorization") != ""
-	case scheme.in == "query":
-		return req.URL.Query().Has(scheme.name)
-	case scheme.in == "cookie":
-		for _, part := range strings.Split(req.Header.Get("Cookie"), ";") {
-			if strings.HasPrefix(strings.TrimSpace(part), scheme.name+"=") {
-				return true
-			}
-		}
-		return false
-	default:
-		return req.Header.Get(scheme.name) != ""
+// checkConstruct is the construct-time rule: a kit whose every operation
+// needs a credential refuses to build a client that has none at all, for
+// any of its schemes, its fallback or its OAuth client.
+func (c *Client) checkConstruct() error {
+	if !c.constants.AuthRequired {
+		return nil
 	}
+	if c.constants.AuthFallback != nil && (c.hasPrimary(&c.cfg) || c.env.get(c.constants.AuthFallback.Env) != "") {
+		return nil
+	}
+	for _, scheme := range c.constants.AuthSchemes {
+		if c.hasCredential(&c.cfg, scheme) {
+			return nil
+		}
+	}
+	return c.missingCredential(&Operation{})
 }
 
-func setCredential(req *http.Request, scheme authScheme, value string) {
-	switch scheme.kind {
+// place puts one credential where its placement says.
+func place(req *http.Request, placement Placement, value string) {
+	switch placement.Kind {
 	case "bearer":
-		if req.Header.Get("Authorization") == "" {
-			if strings.Contains(value, " ") {
-				req.Header.Set("Authorization", value)
-			} else {
-				req.Header.Set("Authorization", "Bearer "+value)
-			}
+		if strings.Contains(value, " ") {
+			req.Header.Set("Authorization", value)
+		} else {
+			req.Header.Set("Authorization", "Bearer "+value)
 		}
 	case "basic":
-		if req.Header.Get("Authorization") == "" {
-			raw := value
-			if !strings.Contains(raw, ":") {
-				raw += ":"
-			}
-			req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(raw)))
+		req.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(value)))
+	case "header":
+		req.Header.Set(placement.Name, value)
+	case "query":
+		q := req.URL.Query()
+		q.Set(placement.Name, value)
+		req.URL.RawQuery = q.Encode()
+	case "cookie":
+		cookie := placement.Name + "=" + value
+		if existing := req.Header.Get("Cookie"); existing != "" {
+			cookie = existing + "; " + cookie
 		}
-	case "apiKey":
-		switch scheme.in {
-		case "query":
-			q := req.URL.Query()
-			if !q.Has(scheme.name) {
-				q.Set(scheme.name, value)
-				req.URL.RawQuery = q.Encode()
-			}
-		case "cookie":
-			cookie := scheme.name + "=" + value
-			if existing := req.Header.Get("Cookie"); existing != "" {
-				cookie = existing + "; " + cookie
-			}
-			req.Header.Set("Cookie", cookie)
-		default:
-			if req.Header.Get(scheme.name) == "" {
-				req.Header.Set(scheme.name, value)
-			}
+		req.Header.Set("Cookie", cookie)
+	}
+}
+
+// credentialHeaders are the request headers that can carry a credential of
+// this kit: they never cross to another origin and never reach a log.
+func (c *Client) credentialHeaders() []string {
+	names := []string{"Authorization", "Proxy-Authorization", "Cookie"}
+	for _, scheme := range c.constants.AuthSchemes {
+		if scheme.Placement.Kind == "header" {
+			names = append(names, scheme.Placement.Name)
 		}
 	}
+	if fallback := c.constants.AuthFallback; fallback != nil && fallback.Placement.Kind == "header" {
+		names = append(names, fallback.Placement.Name)
+	}
+	names = append(names, c.constants.Contract.Redact.Headers...)
+	return names
+}
+
+// credentialQueryNames are the query names a credential of this kit uses.
+func (c *Client) credentialQueryNames() []string {
+	var names []string
+	for _, scheme := range c.constants.AuthSchemes {
+		if scheme.Placement.Kind == "query" {
+			names = append(names, scheme.Placement.Name)
+		}
+	}
+	return names
 }

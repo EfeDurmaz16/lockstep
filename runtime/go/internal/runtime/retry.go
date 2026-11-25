@@ -6,113 +6,126 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	mathrand "math/rand/v2"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
+// idempotencyHeader is the key header of an operation that declares none.
 const (
-	defaultMaxRetries = 2
-	defaultTimeout    = 80 * time.Second
-	maxBackoff        = 8 * time.Second
-	maxRetryAfter     = 60 * time.Second
 	idempotencyHeader = "Idempotency-Key"
 )
 
-// isUnsafe reports a method that can change state on the server. GET and
-// QUERY are the only methods the client treats as safe.
-func isUnsafe(method string) bool {
-	return method != http.MethodGet && method != "QUERY"
+// retryBudget is the client-wide retry budget: at most limit retries per
+// rolling window, shared by the client and the clients derived from it, so
+// a failing server is not hit by every call's full retry count at once.
+type retryBudget struct {
+	mu    sync.Mutex
+	times []time.Time
 }
 
-// idempotencyKeyFor returns the Idempotency-Key of an unsafe request and sets
-// it on header: the per-call key wins, then a header the caller passed, then
-// a minted key when the operation asks for one. An empty key removes the
-// header.
-func idempotencyKeyFor(cfg *config, r *request, header http.Header) string {
-	key := cfg.idempotencyKey
-	if key == "" {
-		key = header.Get(idempotencyHeader)
+// take spends one retry when the window has one left.
+func (b *retryBudget) take(now time.Time, limit RetryBudgetLimit) bool {
+	if limit.MaxRetries <= 0 || limit.WindowMs <= 0 {
+		return true
 	}
-	if key == "" && r.mintKey {
-		key = newIdempotencyKey()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	cutoff := now.Add(-time.Duration(limit.WindowMs) * time.Millisecond)
+	kept := b.times[:0]
+	for _, at := range b.times {
+		if at.After(cutoff) {
+			kept = append(kept, at)
+		}
 	}
-	header.Del(idempotencyHeader)
-	if key != "" {
-		header.Set(idempotencyHeader, key)
+	b.times = kept
+	if len(b.times) >= limit.MaxRetries {
+		return false
 	}
-	return key
+	b.times = append(b.times, now)
+	return true
 }
 
-// retryLimit is how many retries this call may make. An unsafe request that
-// the API does not call idempotent and that carries no key is sent once.
-func retryLimit(cfg *config, r *request, unsafe bool, key string) int {
-	retries := cfg.maxRetries
-	if retries < 0 {
-		retries = defaultMaxRetries
+// retryClass of an operation: the descriptor's, else the method's.
+func retryClass(op *Operation) string {
+	if op.Retry != "" {
+		return op.Retry
 	}
-	if unsafe && !r.idempotent && key == "" {
-		retries = 0
+	switch strings.ToUpper(op.Method) {
+	case http.MethodGet, http.MethodHead, http.MethodOptions, "QUERY":
+		return "safe"
+	case http.MethodPut, http.MethodDelete:
+		return "idempotent"
 	}
-	return retries
+	return "never"
 }
 
-// shouldRetryResponse reports a status the client retries that the server did
-// not veto with X-Should-Retry: false.
-func shouldRetryResponse(res *http.Response) bool {
-	return retryableStatus(res.StatusCode) && !strings.EqualFold(res.Header.Get("X-Should-Retry"), "false")
-}
-
-func retryableStatus(status int) bool {
-	return status == http.StatusRequestTimeout || status == http.StatusConflict || status == http.StatusTooManyRequests || status >= 500
-}
-
-// retryDelay is the wait before retrying after apiErr: the delay the server
-// asked for, else the backoff, capped at maxRetryAfter.
-func retryDelay(apiErr *APIError, attempt int) time.Duration {
-	delay := apiErr.RetryAfter
-	if delay <= 0 {
-		delay = backoff(attempt)
+// statusCandidate reports a response the policy may retry, and whether the
+// server vetoed or asked for the retry with the should-retry header.
+func statusCandidate(contract *Contract, res *http.Response) bool {
+	switch strings.ToLower(res.Header.Get(contract.Retry.Headers.ShouldRetry)) {
+	case "false":
+		return false
+	case "true":
+		return true
 	}
-	if delay > maxRetryAfter {
-		delay = maxRetryAfter
-	}
-	return delay
+	return statusRetryable(contract, res.StatusCode)
 }
 
-// backoff is 1s, 2s, 4s, capped at 8s, minus up to 20 percent jitter so that
-// many clients do not retry in lockstep.
-func backoff(attempt int) time.Duration {
-	base := time.Second << uint(min(attempt, 3))
-	if base > maxBackoff {
-		base = maxBackoff
-	}
-	return base - time.Duration(mathrand.Float64()*0.2*float64(base))
+func statusRetryable(contract *Contract, status int) bool {
+	return slices.Contains(contract.Retry.Statuses, status) || status >= contract.Retry.MinServerStatus
 }
 
-// retryAfter reads Retry-After-Ms, then Retry-After in seconds or as an HTTP
-// date. Zero means the server asked for nothing usable.
-func retryAfter(header http.Header) time.Duration {
-	if raw := header.Get("Retry-After-Ms"); raw != "" {
+// retryDelay is the wait before retry number attempt+1: retry-after-ms,
+// then retry-after in seconds or as an HTTP date, both capped, else
+// exponential backoff with jitter. random is in [0, 1).
+func retryDelay(rc RetryContract, header http.Header, attempt int, random float64, now time.Time) time.Duration {
+	capped := func(d time.Duration) time.Duration {
+		if limit := time.Duration(rc.RetryAfterCapMs) * time.Millisecond; d > limit {
+			return limit
+		}
+		if d < 0 {
+			return 0
+		}
+		return d
+	}
+	if raw := strings.TrimSpace(header.Get(rc.Headers.RetryAfterMs)); raw != "" {
 		if ms, err := strconv.ParseFloat(raw, 64); err == nil && ms >= 0 {
-			return time.Duration(ms * float64(time.Millisecond))
+			return capped(time.Duration(ms * float64(time.Millisecond)))
 		}
 	}
-	raw := header.Get("Retry-After")
-	if raw == "" {
-		return 0
-	}
-	if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds >= 0 {
-		return time.Duration(seconds * float64(time.Second))
-	}
-	if when, err := http.ParseTime(raw); err == nil {
-		if delay := time.Until(when); delay > 0 {
-			return delay
+	if raw := strings.TrimSpace(header.Get(rc.Headers.RetryAfter)); raw != "" {
+		if seconds, err := strconv.ParseFloat(raw, 64); err == nil && seconds >= 0 {
+			return capped(time.Duration(seconds * float64(time.Second)))
+		}
+		if when, err := http.ParseTime(raw); err == nil {
+			return capped(when.Sub(now))
 		}
 	}
-	return 0
+	return backoff(rc, attempt, random)
+}
+
+// backoff is min(initial * 2^attempt, max) * (1 - random * jitter).
+func backoff(rc RetryContract, attempt int, random float64) time.Duration {
+	base := float64(rc.InitialDelayMs)
+	for i := 0; i < attempt && base < float64(rc.MaxDelayMs); i++ {
+		base *= 2
+	}
+	base = min(base, float64(rc.MaxDelayMs))
+	return time.Duration(base * (1 - random*rc.Jitter) * float64(time.Millisecond))
+}
+
+// newIdempotencyKey is prefix plus a random UUID version 4.
+func newIdempotencyKey(prefix string) string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	h := hex.EncodeToString(b[:])
+	return prefix + h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {
@@ -127,12 +140,4 @@ func sleepContext(ctx context.Context, d time.Duration) error {
 	case <-timer.C:
 		return nil
 	}
-}
-
-func newIdempotencyKey() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return strconv.FormatInt(time.Now().UnixNano(), 36)
-	}
-	return "go-" + hex.EncodeToString(b[:])
 }

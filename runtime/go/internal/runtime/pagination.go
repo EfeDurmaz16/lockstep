@@ -3,18 +3,23 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
+	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 )
 
-// The key tables the pager falls back on when the API description names no
-// cursor or items path. They are the same for every kit (Lockstep's CURSOR_KEYS,
+// The key tables the pager falls back on when the descriptor of a list has
+// no page spec. They are the same for every kit (Lockstep's CURSOR_KEYS,
 // CURSOR_ENVELOPES, NESTED_CURSOR_KEYS, LOOSE_ROW_KEYS and ENVELOPE_SKIP), so
 // they live here and not in the generated constants.go.
 var (
@@ -25,271 +30,577 @@ var (
 	envelopeSkip     = map[string]bool{"errors": true, "error": true, "warnings": true, "messages": true, "pagination": true, "meta": true, "metadata": true, "links": true, "cursors": true, "cursor": true, "next_cursor": true, "success": true, "has_more": true, "result_info": true}
 )
 
-// ErrPageLoop reports a server that answered with a continuation the pager
-// already followed. The pager stops instead of looping forever.
-var ErrPageLoop = errors.New(Slug + ": pagination returned a page it already returned")
+// looseCursorParams are the query names a list without a page spec may take
+// its continuation in.
+var looseCursorParams = []string{"cursor", "page_token", "pageToken", "starting_after", "after", "next_cursor", "page_cursor"}
 
-// paginate walks pages lazily: no request is sent until the first item is
-// read, and the next page is fetched only after the last item of this one.
-// Breaking out of the loop stops the walk.
-func paginate[T any](ctx context.Context, c *Client, first *request, spec pageSpec, opts []Option) iter.Seq2[T, error] {
-	return func(yield func(T, error) bool) {
-		var zero T
-		r := *first
-		seen := map[string]bool{}
-		for {
-			res, err := c.send(ctx, &r, opts)
-			if err != nil {
-				yield(zero, err)
-				return
-			}
-			data, err := io.ReadAll(res.Body)
-			_ = res.Body.Close()
-			if err != nil {
-				yield(zero, err)
-				return
-			}
-			current, err := url.Parse(r.sentURL)
-			if err != nil {
-				yield(zero, err)
-				return
-			}
-			seen[current.String()] = true
-			var page any
-			if len(strings.TrimSpace(string(data))) > 0 {
-				if err := DecodeJSON(data, &page); err != nil {
-					yield(zero, &DecodeError{Method: r.method, Route: r.route, StatusCode: res.StatusCode, Err: err})
-					return
-				}
-			}
-			rows := pageItems(page, spec.itemsPath)
-			for _, row := range rows {
-				raw, err := json.Marshal(row)
-				if err != nil {
-					yield(zero, err)
-					return
-				}
-				var item T
-				if err := DecodeJSON(raw, &item); err != nil {
-					yield(zero, &DecodeError{Method: r.method, Route: r.route, StatusCode: res.StatusCode, Err: err})
-					return
-				}
-				if !yield(item, nil) {
-					return
-				}
-			}
-			if pageExhausted(page, rows, current, spec) {
-				return
-			}
-			next := nextPageURL(page, current, spec)
-			if next == nil || next.Scheme != current.Scheme || next.Host != current.Host || next.Path != current.Path {
-				return
-			}
-			if seen[next.String()] {
-				yield(zero, ErrPageLoop)
-				return
-			}
-			r = *first
-			r.rawURL = next.String()
-		}
-	}
+// Page is one page of a list. Items holds its items; [Page.GetNextPage]
+// fetches the next one. A page keeps no reference to the client's state, so
+// pages of concurrent lists never mix.
+type Page[T any] struct {
+	Items []T
+	// RequestID is the server's request ID of this page.
+	RequestID string
+
+	raw     []byte
+	client  *Client
+	op      *Operation
+	in      Input
+	opts    []Option
+	current pageEdit
+	next    *pageEdit
+	nextErr error
 }
 
-// failedSeq is an iteration that yields one error, for a call refused before
-// any request was sent.
-func failedSeq[T any](err error) iter.Seq2[T, error] {
-	return func(yield func(T, error) bool) {
-		var zero T
-		yield(zero, err)
+// HasNextPage reports whether another page follows.
+func (p *Page[T]) HasNextPage() bool { return p.next != nil || p.nextErr != nil }
+
+// GetNextPage fetches the next page. It returns an error when there is none.
+func (p *Page[T]) GetNextPage(ctx context.Context) (*Page[T], error) {
+	if p.nextErr != nil {
+		return nil, p.nextErr
 	}
+	if p.next == nil {
+		return nil, errors.New("there is no next page")
+	}
+	return fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
 }
 
-func readPath(value any, path string) any {
-	current := value
-	for _, part := range strings.Split(strings.TrimPrefix(strings.TrimPrefix(path, "$"), "."), ".") {
-		if part == "" {
-			continue
-		}
-		record, ok := current.(map[string]any)
-		if !ok {
-			return nil
-		}
-		current = record[part]
-	}
-	return current
-}
-
-func pageItems(page any, itemsPath string) []any {
-	if itemsPath == "" || itemsPath == "$" {
-		if rows, ok := page.([]any); ok {
-			return rows
-		}
-		record, ok := page.(map[string]any)
-		if !ok {
-			return nil
-		}
-		for _, key := range looseRowKeys {
-			if rows, ok := record[key].([]any); ok {
-				return rows
-			}
-		}
-		var found []any
-		count := 0
-		for key, value := range record {
-			if rows, ok := value.([]any); ok && !envelopeSkip[key] {
-				found = rows
-				count++
-			}
-		}
-		if count == 1 {
-			return found
-		}
-		return nil
-	}
-	rows, _ := readPath(page, itemsPath).([]any)
-	return rows
-}
-
-func asCursor(value any) string {
-	switch v := value.(type) {
-	case string:
-		return v
-	case json.Number:
-		return v.String()
-	}
-	return ""
-}
-
-func pageCursor(page any, cursorPath string) string {
-	if cursorPath != "" {
-		return asCursor(readPath(page, cursorPath))
-	}
-	record, ok := page.(map[string]any)
-	if !ok {
+// NextPageToken is an opaque token for the next page: pass it with
+// [WithPageToken] to the same list call to resume there. Empty when this is
+// the last page.
+func (p *Page[T]) NextPageToken() string {
+	if p.next == nil {
 		return ""
 	}
-	for _, key := range cursorKeys {
-		if value := asCursor(record[key]); value != "" {
-			return value
-		}
-	}
-	for _, envelope := range cursorEnvelopes {
-		holder := record
-		if envelope != "" {
-			holder, _ = record[envelope].(map[string]any)
-		}
-		pagination, _ := holder["pagination"].(map[string]any)
-		if pagination == nil {
-			continue
-		}
-		for _, key := range nestedCursorKeys {
-			if value := asCursor(pagination[key]); value != "" {
-				return value
-			}
-		}
-	}
-	return ""
+	data, _ := json.Marshal(p.next)
+	return base64.RawURLEncoding.EncodeToString(data)
 }
 
-func nextLink(page any, spec pageSpec) string {
-	record, ok := page.(map[string]any)
-	if !ok {
-		return ""
+// RawJSON returns the page body as the server sent it.
+func (p *Page[T]) RawJSON() []byte { return p.raw }
+
+func decodePageToken(token string) (pageEdit, error) {
+	var edit pageEdit
+	data, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return edit, errors.New("the page token is not one this runtime issued")
 	}
-	next, _ := record["next"].(string)
-	if next == "" {
-		return ""
+	if err := json.Unmarshal(data, &edit); err != nil {
+		return edit, errors.New("the page token is not one this runtime issued")
 	}
-	lower := strings.ToLower(next)
-	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") || strings.HasPrefix(next, "/") ||
-		strings.HasPrefix(next, "?") || strings.HasPrefix(next, "./") || strings.HasPrefix(next, "../") || strings.Contains(next, "?") {
-		return next
-	}
-	if !strings.Contains(next, "/") {
-		return ""
-	}
-	if spec.cursorPath != "" && asCursor(readPath(page, spec.cursorPath)) == next {
-		return ""
-	}
-	return next
+	return edit, nil
 }
 
-func pageLimit(current *url.URL, spec pageSpec) int {
-	name := spec.limitParam
-	if name == "" {
-		name = "limit"
-	}
-	n, err := strconv.Atoi(current.Query().Get(name))
-	if err != nil || n <= 0 {
-		return 0
-	}
-	return n
+// List fetches the first page of a list operation.
+func List[T any](ctx context.Context, c *Client, op *Operation, in Input, opts ...Option) (*Page[T], error) {
+	return fetchPage[T](ctx, c, op, in, opts, pageEdit{})
 }
 
-func pageExhausted(page any, rows []any, current *url.URL, spec pageSpec) bool {
-	if len(rows) == 0 {
-		return true
-	}
-	if nextLink(page, spec) != "" {
+// Paginate returns a pager over every item of a list. It is lazy: no
+// request is sent until the first [AutoPager.Next], and the next page is
+// fetched only after the last item of this one, so breaking out of the loop
+// stops the walk.
+func Paginate[T any](ctx context.Context, c *Client, op *Operation, in Input, opts ...Option) *AutoPager[T] {
+	return &AutoPager[T]{ctx: ctx, client: c, op: op, in: in, opts: opts}
+}
+
+// AutoPager walks every item of a list:
+//
+//	pager := client.Items.ListAutoPaging(ctx, params)
+//	for pager.Next() {
+//		item := pager.Current()
+//	}
+//	return pager.Err()
+type AutoPager[T any] struct {
+	ctx     context.Context
+	client  *Client
+	op      *Operation
+	in      Input
+	opts    []Option
+	page    *Page[T]
+	index   int
+	current T
+	err     error
+	done    bool
+}
+
+// Next advances to the next item, fetching pages as needed. It returns false
+// at the end or on an error; read [AutoPager.Err] to tell them apart.
+func (a *AutoPager[T]) Next() bool {
+	if a.done {
 		return false
 	}
-	style := spec.style
-	if style == "" {
-		style = "cursor"
+	if a.page == nil {
+		a.page, a.err = List[T](a.ctx, a.client, a.op, a.in, a.opts...)
+		if a.err != nil {
+			a.done = true
+			return false
+		}
 	}
-	if style == "cursor" {
-		return pageCursor(page, spec.cursorPath) == ""
+	for a.index >= len(a.page.Items) {
+		if !a.page.HasNextPage() {
+			a.done = true
+			return false
+		}
+		next, err := a.page.GetNextPage(a.ctx)
+		if err != nil {
+			a.err, a.done = err, true
+			return false
+		}
+		a.page, a.index = next, 0
 	}
-	if style == "offset" {
-		if record, ok := page.(map[string]any); ok {
-			if next, present := record["next"]; present && (next == nil || next == "") {
-				return true
+	a.current = a.page.Items[a.index]
+	a.index++
+	return true
+}
+
+// Current returns the item [AutoPager.Next] advanced to.
+func (a *AutoPager[T]) Current() T { return a.current }
+
+// Err returns the error that ended the walk, or nil at a clean end.
+func (a *AutoPager[T]) Err() error { return a.err }
+
+// All returns the walk as an iterator for range-over-func.
+func (a *AutoPager[T]) All() iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		for a.Next() {
+			if !yield(a.Current(), nil) {
+				return
 			}
 		}
-		if limit := pageLimit(current, spec); limit > 0 && len(rows) < limit {
-			return true
+		if a.err != nil {
+			var zero T
+			yield(zero, a.err)
 		}
+	}
+}
+
+func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, opts []Option, edit pageEdit) (*Page[T], error) {
+	res, cfg, err := c.send(ctx, op, in, opts, edit, false)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, c.transportFailure(op, KindConnection, withoutURL(err))
+	}
+	if edit.empty() && cfg.pageToken != "" {
+		edit, _ = decodePageToken(cfg.pageToken)
+	}
+	page := &Page[T]{RequestID: requestID(res.Header, c.constants.RequestIDHeaders), raw: raw, client: c, op: op, in: in, opts: withoutPageToken(opts), current: edit}
+	var body any
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if err := DecodeJSON(raw, &body); err != nil {
+			return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the page did not decode: %w", err))
+		}
+	}
+	var items []any
+	listed := true
+	if op.Page != nil {
+		items, listed = valueAt(body, op.Page.Items).([]any)
+	} else {
+		items = looseItems(body)
+	}
+	if len(items) > 0 {
+		data, _ := json.Marshal(items)
+		if err := decodeInto(data, &page.Items); err != nil {
+			return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the page items did not decode: %w", err))
+		}
+	}
+	if listed {
+		// A page whose items are not a list ends the list.
+		page.next, page.nextErr = c.nextPage(op, in, edit, body, res.Header, items)
+	}
+	if page.next != nil && sameEdit(*page.next, edit) {
+		// The server answered with the request just sent: stop instead of looping.
+		page.next = nil
+	}
+	return page, nil
+}
+
+func withoutPageToken(opts []Option) []Option {
+	return append(append([]Option(nil), opts...), func(c *config) { c.pageToken = "" })
+}
+
+func sameEdit(a, b pageEdit) bool {
+	left, _ := json.Marshal(a)
+	right, _ := json.Marshal(b)
+	return bytes.Equal(left, right)
+}
+
+// valueAt follows path (member names and list indexes) through a decoded
+// JSON value. An empty path is the value itself.
+func valueAt(value any, path []any) any {
+	for _, step := range path {
+		switch key := step.(type) {
+		case string:
+			object, ok := value.(map[string]any)
+			if !ok {
+				return nil
+			}
+			value = object[key]
+		default:
+			index, err := strconv.Atoi(fmt.Sprint(key))
+			list, ok := value.([]any)
+			if err != nil || !ok || index < 0 || index >= len(list) {
+				return nil
+			}
+			value = list[index]
+		}
+	}
+	return value
+}
+
+// slotValue is the value the request just sent carried in slot.
+func slotValue(in Input, edit pageEdit, slot *Slot) (string, bool) {
+	switch slot.In {
+	case "query":
+		if value, ok := edit.Query[slot.Name]; ok {
+			return value, true
+		}
+		if edit.URL != "" {
+			if u, err := url.Parse(edit.URL); err == nil && u.Query().Has(slot.Name) {
+				return u.Query().Get(slot.Name), true
+			}
+			return "", false
+		}
+		return memberText(in.Query, slot.Name)
+	case "header":
+		if value, ok := edit.Header[slot.Name]; ok {
+			return value, true
+		}
+		return memberText(in.Header, slot.Name)
+	case "body":
+		if value, ok := edit.Body[slot.Name]; ok {
+			return scalarText(plain(value)), true
+		}
+		return memberText(in.Body, slot.Name)
+	}
+	return "", false
+}
+
+func memberText(values any, name string) (string, bool) {
+	ms, _ := members(values)
+	for _, m := range ms {
+		if m.name == name {
+			value := plain(m.value)
+			if value == nil {
+				return "", false
+			}
+			return scalarText(value), true
+		}
+	}
+	return "", false
+}
+
+// withSlot is edit with slot set to value.
+func withSlot(edit pageEdit, slot *Slot, value any) pageEdit {
+	out := pageEdit{URL: edit.URL}
+	copyText := func(from map[string]string) map[string]string {
+		next := map[string]string{}
+		for key, existing := range from {
+			next[key] = existing
+		}
+		return next
+	}
+	out.Query, out.Header = copyText(edit.Query), copyText(edit.Header)
+	out.Body = map[string]any{}
+	for key, existing := range edit.Body {
+		out.Body[key] = existing
+	}
+	switch slot.In {
+	case "header":
+		out.Header[slot.Name] = scalarText(plain(value))
+	case "body":
+		out.Body[slot.Name] = plain(value)
+	default:
+		if out.URL != "" {
+			if u, err := url.Parse(out.URL); err == nil {
+				q := u.Query()
+				q.Set(slot.Name, scalarText(plain(value)))
+				u.RawQuery = q.Encode()
+				out.URL = u.String()
+				break
+			}
+		}
+		out.Query[slot.Name] = scalarText(plain(value))
+	}
+	if len(out.Query) == 0 {
+		out.Query = nil
+	}
+	if len(out.Header) == 0 {
+		out.Header = nil
+	}
+	if len(out.Body) == 0 {
+		out.Body = nil
+	}
+	return out
+}
+
+func number(value any) (float64, bool) {
+	switch v := value.(type) {
+	case json.Number:
+		f, err := v.Float64()
+		return f, err == nil
+	case string:
+		f, err := strconv.ParseFloat(v, 64)
+		return f, err == nil
+	}
+	return 0, false
+}
+
+func absent(value any) bool {
+	switch v := value.(type) {
+	case nil:
+		return true
+	case string:
+		return v == ""
 	}
 	return false
 }
 
-func nextPageURL(page any, current *url.URL, spec pageSpec) *url.URL {
-	if link := nextLink(page, spec); link != "" {
-		next, err := current.Parse(link)
-		if err != nil {
-			return nil
-		}
-		return next
+// nextPage runs the stepper of the list: the edit that asks for the next
+// page, nil on the last page, or an error when the next page may not be
+// followed.
+func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, header http.Header, items []any) (*pageEdit, error) {
+	if op.Page == nil {
+		return c.loosePage(op, current, body, items), nil
 	}
-	cursor := pageCursor(page, spec.cursorPath)
-	if cursor != "" && (strings.HasPrefix(cursor, "http://") || strings.HasPrefix(cursor, "https://")) {
-		next, err := url.Parse(cursor)
-		if err != nil {
-			return nil
+	step := op.Page.Step
+	switch step.Kind {
+	case "cursor":
+		if step.Done != nil {
+			if more, ok := valueAt(body, step.Done).(bool); ok && !more {
+				return nil, nil
+			}
 		}
-		return next
+		cursor := valueAt(body, step.Next)
+		if absent(cursor) || step.Param == nil {
+			return nil, nil
+		}
+		next := withSlot(current, step.Param, cursor)
+		return &next, nil
+	case "afterId":
+		if more, _ := valueAt(body, step.HasMore).(bool); !more || len(items) == 0 || step.Param == nil {
+			return nil, nil
+		}
+		idPath := step.ID
+		if len(idPath) >= len(op.Page.Items) && pathHasPrefix(idPath, op.Page.Items) {
+			idPath = idPath[len(op.Page.Items):]
+		}
+		id := valueAt(items[len(items)-1], idPath)
+		if absent(id) {
+			return nil, nil
+		}
+		next := withSlot(current, step.Param, id)
+		return &next, nil
+	case "page":
+		if len(items) == 0 || step.Param == nil {
+			return nil, nil
+		}
+		n := float64(step.Start)
+		if sent, ok := slotValue(in, current, step.Param); ok {
+			if value, ok := number(sent); ok {
+				n = value
+			}
+		}
+		total, hasTotal := number(valueAt(body, step.TotalPages))
+		if hasTotal && n >= total {
+			return nil, nil
+		}
+		if at, ok := number(valueAt(body, step.Current)); ok && hasTotal && at >= total {
+			return nil, nil
+		}
+		next := withSlot(current, step.Param, json.Number(strconv.FormatFloat(n+1, 'f', -1, 64)))
+		return &next, nil
+	case "offset":
+		if len(items) == 0 || step.Param == nil {
+			return nil, nil
+		}
+		offset := 0.0
+		if sent, ok := slotValue(in, current, step.Param); ok {
+			if value, ok := number(sent); ok {
+				offset = value
+			}
+		}
+		following := offset + float64(len(items))
+		if total, ok := number(valueAt(body, step.Total)); ok && following >= total {
+			return nil, nil
+		}
+		next := withSlot(current, step.Param, json.Number(strconv.FormatFloat(following, 'f', -1, 64)))
+		return &next, nil
+	case "linkHeader":
+		target := linkNext(header)
+		if target == "" {
+			return nil, nil
+		}
+		resolved, ok := c.sameOriginURL(target)
+		if !ok {
+			c.warnOnce(context.Background(), &c.cfg, "link-origin:"+op.ID, op.ID+": the next page link points to another origin; the list ends here")
+			return nil, nil
+		}
+		return &pageEdit{URL: resolved}, nil
+	case "nextUrl":
+		target, _ := valueAt(body, step.Next).(string)
+		if target == "" {
+			return nil, nil
+		}
+		resolved, ok := c.sameOriginURL(target)
+		if !ok {
+			return nil, c.transportFailure(op, KindRedirectRefused, errors.New("the next page URL points to another origin"))
+		}
+		return &pageEdit{URL: resolved}, nil
 	}
-	next := *current
-	q := next.Query()
-	switch {
-	case cursor != "":
-		q.Set(spec.param, cursor)
-	case spec.style == "page":
-		n, err := strconv.Atoi(q.Get(spec.param))
-		if err != nil {
-			n = 1
+	return nil, nil
+}
+
+func pathHasPrefix(path, prefix []any) bool {
+	for i := range prefix {
+		if fmt.Sprint(path[i]) != fmt.Sprint(prefix[i]) {
+			return false
 		}
-		q.Set(spec.param, strconv.Itoa(n+1))
-	case spec.style == "offset":
-		limit := pageLimit(current, spec)
-		if limit == 0 {
-			limit = 20
+	}
+	return true
+}
+
+// sameOriginURL resolves target against the base URL and reports whether it
+// stays on the base URL's origin.
+func (c *Client) sameOriginURL(target string) (string, bool) {
+	resolved, err := resolveURL(c.cfg.baseURL, target)
+	if err != nil {
+		return "", false
+	}
+	base, err := url.Parse(c.cfg.baseURL)
+	next, err2 := url.Parse(resolved)
+	if err != nil || err2 != nil || !sameOrigin(base, next) {
+		return "", false
+	}
+	return resolved, true
+}
+
+// linkNext is the rel="next" target of a Link header (RFC 8288).
+func linkNext(header http.Header) string {
+	for _, value := range header.Values("Link") {
+		for _, link := range splitLinks(value) {
+			start := strings.Index(link, "<")
+			end := strings.Index(link, ">")
+			if start < 0 || end < start {
+				continue
+			}
+			for _, param := range strings.Split(link[end+1:], ";") {
+				name, raw, ok := strings.Cut(strings.TrimSpace(param), "=")
+				if !ok || !strings.EqualFold(strings.TrimSpace(name), "rel") {
+					continue
+				}
+				for _, rel := range strings.Fields(strings.Trim(strings.TrimSpace(raw), `"`)) {
+					if strings.EqualFold(rel, "next") {
+						return strings.TrimSpace(link[start+1 : end])
+					}
+				}
+			}
 		}
-		n, _ := strconv.Atoi(q.Get(spec.param))
-		q.Set(spec.param, strconv.Itoa(n+limit))
-	default:
+	}
+	return ""
+}
+
+// splitLinks splits a Link header at the commas between links, not those
+// inside a target or a quoted parameter.
+func splitLinks(value string) []string {
+	var out []string
+	depth, quoted, start := 0, false, 0
+	for i, ch := range value {
+		switch {
+		case ch == '"':
+			quoted = !quoted
+		case ch == '<' && !quoted:
+			depth++
+		case ch == '>' && !quoted:
+			depth--
+		case ch == ',' && !quoted && depth == 0:
+			out = append(out, value[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, value[start:])
+}
+
+// looseItems finds the rows of a page body with no page spec: the body when
+// it is a list, a member named by looseRowKeys, else the one list member
+// that is not an envelope field.
+func looseItems(body any) []any {
+	if list, ok := body.([]any); ok {
+		return list
+	}
+	object, ok := body.(map[string]any)
+	if !ok {
 		return nil
 	}
-	next.RawQuery = q.Encode()
-	return &next
+	for _, key := range looseRowKeys {
+		if list, ok := object[key].([]any); ok {
+			return list
+		}
+	}
+	keys := make([]string, 0, len(object))
+	for key := range object {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	var found []any
+	count := 0
+	for _, key := range keys {
+		if list, ok := object[key].([]any); ok && !envelopeSkip[key] {
+			found = list
+			count++
+		}
+	}
+	if count == 1 {
+		return found
+	}
+	return nil
+}
+
+// loosePage continues a list with no page spec only when the operation
+// takes a cursor parameter and the body carries a cursor in a known place.
+func (c *Client) loosePage(op *Operation, current pageEdit, body any, items []any) *pageEdit {
+	if len(items) == 0 {
+		return nil
+	}
+	var param *Slot
+	for _, name := range looseCursorParams {
+		for _, field := range op.Fields {
+			if field.In == "query" && field.Wire == name {
+				param = &Slot{In: "query", Name: name}
+			}
+		}
+		if param != nil {
+			break
+		}
+	}
+	object, _ := body.(map[string]any)
+	if param == nil || object == nil {
+		return nil
+	}
+	if more, ok := object["has_more"].(bool); ok && !more {
+		return nil
+	}
+	for _, envelope := range cursorEnvelopes {
+		holder := object
+		keys := cursorKeys
+		if envelope != "" {
+			holder, _ = object[envelope].(map[string]any)
+			keys = nestedCursorKeys
+		}
+		for _, key := range keys {
+			if value, ok := holder[key]; ok && !absent(value) {
+				if _, scalar := value.(string); !scalar {
+					continue
+				}
+				next := withSlot(current, param, value)
+				return &next
+			}
+		}
+	}
+	return nil
 }

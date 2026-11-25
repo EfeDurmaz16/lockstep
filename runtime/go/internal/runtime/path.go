@@ -4,26 +4,72 @@ package runtime
 
 import (
 	"encoding/hex"
-	"errors"
+	"fmt"
+	"net/url"
 	"strings"
 )
 
-// ErrMissingPathParam reports an empty required path parameter. No request was
-// sent: an empty segment would call a different route.
-var ErrMissingPathParam = errors.New(Slug + ": empty required path parameter")
-
-// escapePathParam encodes one path segment the way encodeURIComponent does,
-// and spells the dot segments so a value cannot walk the path.
-func escapePathParam(value string) string {
-	switch value {
-	case ".":
-		return "%2E"
-	case "..":
-		return "%2E%2E"
+// buildPath fills the route template with values, one per path field in
+// order. Each value is percent-encoded as exactly one segment, so a "/" in a
+// value cannot change the route. An empty value and the dot segments "."
+// and "..", spelled plainly or percent-encoded, are refused: the request
+// would reach another route.
+func buildPath(template string, fields []Param, values []any) (string, error) {
+	var names []string
+	for _, field := range fields {
+		if field.In == "path" {
+			names = append(names, field.Wire)
+		}
 	}
-	return escapeComponent(value)
+	if len(values) != len(names) {
+		return "", fmt.Errorf("the route %s takes %d path values, the call gave %d", template, len(names), len(values))
+	}
+	path := template
+	for i, name := range names {
+		text, err := segmentText(values[i])
+		if err != nil {
+			return "", fmt.Errorf("path parameter %s: %w", name, err)
+		}
+		if refusedSegment(text) {
+			return "", fmt.Errorf("path parameter %s: %q would change the route", name, text)
+		}
+		path = strings.Replace(path, "{"+name+"}", escapeComponent(text), 1)
+	}
+	return path, nil
 }
 
+func segmentText(value any) (string, error) {
+	switch v := plain(value).(type) {
+	case string:
+		return v, nil
+	case nil:
+		return "", nil
+	case []any, map[string]any:
+		return "", fmt.Errorf("a %T is not one path segment", value)
+	default:
+		return scalarText(v), nil
+	}
+}
+
+// refusedSegment reports "", "." and "..", also after percent-decoding.
+func refusedSegment(text string) bool {
+	decoded := text
+	for range 3 {
+		next, err := url.PathUnescape(decoded)
+		if err != nil || next == decoded {
+			break
+		}
+		decoded = next
+	}
+	switch strings.TrimSpace(decoded) {
+	case "", ".", "..":
+		return true
+	}
+	return false
+}
+
+// escapeComponent encodes one path segment the way encodeURIComponent does,
+// with upper-case hex.
 func escapeComponent(value string) string {
 	var b strings.Builder
 	for i := 0; i < len(value); i++ {

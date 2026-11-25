@@ -3,10 +3,13 @@
 package runtime
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	goruntime "runtime"
@@ -14,113 +17,445 @@ import (
 	"time"
 )
 
-// maxErrorBody caps how much of an error response is read into [APIError.Body].
-const maxErrorBody = 1 << 20
+// pageEdit is how a pager changes the first request of a list to ask for
+// the next page: values for its slots, or a whole URL (Link header, next
+// URL) whose query replaces the request's query.
+type pageEdit struct {
+	Query  map[string]string `json:"q,omitempty"`
+	Header map[string]string `json:"h,omitempty"`
+	Body   map[string]any    `json:"b,omitempty"`
+	URL    string            `json:"u,omitempty"`
+}
 
-var userAgent = Product + "/Go " + Version + " (" + goruntime.Version() + "; " + goruntime.GOOS + "/" + goruntime.GOARCH + ")"
+func (e pageEdit) empty() bool {
+	return len(e.Query) == 0 && len(e.Header) == 0 && len(e.Body) == 0 && e.URL == ""
+}
 
-// encodeBody returns the request payload and its content type. A request
-// without a body returns no payload.
-func encodeBody(r *request) ([]byte, string, error) {
-	if !r.hasBody {
-		return nil, "", nil
-	}
-	var payload []byte
-	var contentType string
-	var err error
-	if r.encode != nil {
-		payload, contentType, err = r.encode()
-	} else {
-		payload, err = json.Marshal(r.body)
-		contentType = "application/json"
-	}
+// prepared is one call ready to send: everything but the credentials,
+// which are placed on each attempt.
+type prepared struct {
+	op         *Operation
+	url        *url.URL
+	header     http.Header
+	callEdits  []headerEdit
+	body       *payload
+	key        string
+	keyHeader  string
+	streaming  bool
+	acceptJSON bool
+}
+
+// resolveURL resolves ref (absolute, or relative to the base URL's origin
+// and path) against base.
+func resolveURL(base, ref string) (string, error) {
+	b, err := url.Parse(base)
 	if err != nil {
-		return nil, "", fmt.Errorf("%s: encode %s %s body: %w", Slug, r.method, r.route, err)
+		return "", withoutURL(err)
 	}
-	return payload, contentType, nil
+	r, err := url.Parse(ref)
+	if err != nil {
+		return "", withoutURL(err)
+	}
+	if r.IsAbs() {
+		return r.String(), nil
+	}
+	if strings.HasPrefix(ref, "/") {
+		return b.ResolveReference(r).String(), nil
+	}
+	if !strings.HasSuffix(b.Path, "/") {
+		b.Path += "/"
+	}
+	return b.ResolveReference(r).String(), nil
 }
 
-// requestHeader builds the header every attempt starts from: Accept and
-// User-Agent, then the client's headers, then the content type, then the
-// header parameters of the operation, each layer winning over the one before.
-func requestHeader(cfg *config, r *request, contentType string) http.Header {
-	header := http.Header{}
-	accept := r.accept
-	if accept == "" {
-		accept = "application/json"
-	}
-	header.Set("Accept", accept)
-	header.Set("User-Agent", userAgent)
-	for name, values := range cfg.header {
-		header[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)
-	}
-	if contentType != "" {
-		header.Set("Content-Type", contentType)
-	}
-	for name, values := range r.header {
-		header[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)
-	}
-	return header
+func sameOrigin(a, b *url.URL) bool {
+	return strings.EqualFold(a.Scheme, b.Scheme) && strings.EqualFold(a.Host, b.Host)
 }
 
-// applyCookies adds the cookie parameters of the operation after any cookie
-// a credential already set.
-func applyCookies(req *http.Request, cookies []string) {
-	if len(cookies) == 0 {
+// streamFlag reads the jsonOrSse flag of a call: true asks for a stream.
+func streamFlag(op *Operation, in Input) bool {
+	if op.Response != "jsonOrSse" || op.StreamFlag == nil {
+		return false
+	}
+	var from any = in.Body
+	if op.StreamFlag.In == "query" {
+		from = in.Query
+	}
+	ms, err := members(from)
+	if err != nil {
+		return false
+	}
+	for _, m := range ms {
+		if m.name == op.StreamFlag.Name {
+			flag, _ := plain(m.value).(bool)
+			return flag
+		}
+	}
+	return false
+}
+
+// acceptOf is the Accept header of a call.
+func acceptOf(op *Operation, stream bool) string {
+	if op.Accept != "" {
+		return op.Accept
+	}
+	switch op.Response {
+	case "sse":
+		return "text/event-stream"
+	case "jsonOrSse":
+		if stream {
+			return "text/event-stream"
+		}
+		return "application/json"
+	case "text":
+		return "text/plain"
+	case "bytes":
+		return "*/*"
+	}
+	return "application/json"
+}
+
+func (c *Client) platformHeaders(header http.Header) {
+	prefix := c.constants.PlatformHeaderPrefix
+	if prefix == "" {
 		return
 	}
-	cookie := strings.Join(cookies, "; ")
-	if existing := req.Header.Get("Cookie"); existing != "" {
-		cookie = existing + "; " + cookie
-	}
-	req.Header.Set("Cookie", cookie)
+	s := c.constants.Contract.Platform.Suffixes
+	header.Set(prefix+s.Lang, "go")
+	header.Set(prefix+s.PackageVersion, c.constants.Version)
+	header.Set(prefix+s.OS, goruntime.GOOS)
+	header.Set(prefix+s.Arch, goruntime.GOARCH)
+	header.Set(prefix+s.Runtime, "go")
+	header.Set(prefix+s.RuntimeVersion, goruntime.Version())
 }
 
-// attemptContext bounds one attempt by timeout. For a streaming result the
-// returned timer bounds only the wait for the headers; the caller stops it
-// once they are in.
-func attemptContext(ctx context.Context, timeout time.Duration, streaming bool) (context.Context, context.CancelFunc, *time.Timer) {
-	switch {
-	case timeout > 0 && streaming:
-		// The body outlives send, so the timer stops once the headers are in.
-		attemptCtx, cancelCause := context.WithCancelCause(ctx)
-		cancel := func() { cancelCause(context.Canceled) }
-		timer := time.AfterFunc(timeout, func() { cancelCause(context.DeadlineExceeded) })
-		return attemptCtx, cancel, timer
-	case timeout > 0:
-		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
-		return attemptCtx, cancel, nil
-	default:
-		attemptCtx, cancel := context.WithCancel(ctx)
-		return attemptCtx, cancel, nil
+func applyEdits(header http.Header, edits []headerEdit) {
+	for _, edit := range edits {
+		if edit.delete {
+			header.Del(edit.name)
+		} else {
+			header.Set(edit.name, edit.value)
+		}
 	}
 }
 
-func (c *Client) requestURL(cfg *config, r *request) (string, error) {
-	raw := r.rawURL
-	if raw == "" {
-		raw = strings.TrimRight(cfg.baseURL, "/") + r.path
+// prepare builds a call's URL, headers and body from the descriptor and
+// the input. Nothing is sent; a refused input returns a validation error.
+func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, callEdits []headerEdit, edit pageEdit, stream bool) (*prepared, error) {
+	p := &prepared{op: op, callEdits: callEdits}
+	path, err := buildPath(op.Path, op.Fields, in.Path)
+	if err != nil {
+		return nil, c.transportFailure(op, KindValidation, err)
+	}
+	raw := strings.TrimRight(cfg.baseURL, "/") + path
+	if edit.URL != "" {
+		raw = edit.URL
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		// A *url.Error quotes the URL it could not parse; keep only the cause.
-		return "", fmt.Errorf("%s: bad request URL for %s %s: %w", Slug, r.method, r.route, withoutURL(err))
+		return nil, c.transportFailure(op, KindValidation, withoutURL(err))
 	}
-	if r.rawURL == "" && (len(r.query) > 0 || len(cfg.query) > 0) {
-		q := u.Query()
-		for key, values := range r.query {
-			for _, value := range values {
-				q.Add(key, value)
-			}
-		}
+	query := url.Values{}
+	if edit.URL != "" {
+		query = u.Query()
+	} else {
 		for key, values := range cfg.query {
-			for _, value := range values {
-				q.Add(key, value)
+			query[key] = append(query[key], values...)
+		}
+		for key, value := range op.DispatchQuery {
+			query.Set(key, value)
+		}
+		if err := c.fieldQuery(op, in.Query, query); err != nil {
+			return nil, c.transportFailure(op, KindValidation, err)
+		}
+		for key, value := range edit.Query {
+			query.Set(key, value)
+		}
+	}
+	u.RawQuery = query.Encode()
+	p.url = u
+
+	header := http.Header{}
+	header.Set("User-Agent", c.constants.UserAgent)
+	c.platformHeaders(header)
+	header.Set("Accept", acceptOf(op, stream))
+	if version := c.constants.APIVersion; version != nil {
+		value := version.Value
+		if cfg.apiVersion != "" {
+			value = cfg.apiVersion
+		}
+		header.Set(version.Header, value)
+	}
+	applyEdits(header, clientEdits)
+	for key, value := range op.DispatchHeaders {
+		header.Set(key, value)
+	}
+	if err := c.fieldHeaders(op, in, header); err != nil {
+		return nil, c.transportFailure(op, KindValidation, err)
+	}
+	for key, value := range edit.Header {
+		header.Set(key, value)
+	}
+
+	body, err := c.encodeBody(op, in.Body, edit.Body, stream)
+	if err != nil {
+		return nil, c.transportFailure(op, KindValidation, err)
+	}
+	p.body = body
+	if body != nil && body.contentType != "" {
+		header.Set("Content-Type", body.contentType)
+	}
+
+	p.keyHeader = idempotencyHeader
+	if op.Idempotency != nil && op.Idempotency.Header != "" {
+		p.keyHeader = op.Idempotency.Header
+	}
+	p.key = cfg.idempotencyKey
+	if p.key == "" {
+		p.key = header.Get(p.keyHeader)
+	}
+	if p.key == "" && op.Idempotency != nil && op.Idempotency.Mint {
+		p.key = newIdempotencyKey(c.constants.Contract.Idempotency.KeyPrefix)
+	}
+	if p.key != "" {
+		header.Set(p.keyHeader, p.key)
+	}
+	p.header = header
+	p.streaming = stream || op.Response == "sse" || op.Response == "bytes"
+	return p, nil
+}
+
+func (c *Client) fieldQuery(op *Operation, values any, query url.Values) error {
+	ms, err := members(values)
+	if err != nil {
+		return err
+	}
+	declared := map[string]Param{}
+	for _, field := range op.Fields {
+		if field.In == "query" {
+			declared[field.Wire] = field
+		}
+	}
+	var pairs []pair
+	for _, m := range ms {
+		field, ok := declared[m.name]
+		if !ok {
+			field = Param{Wire: m.name, In: "query"}
+		}
+		pairs, err = serializeParam(pairs, queryParam{name: m.name, value: m.value, style: field.Style, explode: field.Explode})
+		if err != nil {
+			return fmt.Errorf("query parameter %s: %w", m.name, err)
+		}
+	}
+	for _, p := range pairs {
+		query.Del(p.name)
+	}
+	for _, p := range pairs {
+		query.Add(p.name, p.value)
+	}
+	return nil
+}
+
+func (c *Client) fieldHeaders(op *Operation, in Input, header http.Header) error {
+	ms, err := members(in.Header)
+	if err != nil {
+		return err
+	}
+	for _, m := range ms {
+		if text, ok := headerText(m.value); ok {
+			header.Set(m.name, text)
+		}
+	}
+	cookies, err := members(in.Cookie)
+	if err != nil {
+		return err
+	}
+	var parts []string
+	for _, m := range cookies {
+		if text, ok := headerText(m.value); ok {
+			parts = append(parts, m.name+"="+text)
+		}
+	}
+	if len(parts) > 0 {
+		header.Set("Cookie", strings.Join(parts, "; "))
+	}
+	return nil
+}
+
+// encodeBody encodes the body by the descriptor. A pager's body edits and
+// the stream flag of a streaming call are set on a JSON body.
+func (c *Client) encodeBody(op *Operation, body any, edits map[string]any, stream bool) (*payload, error) {
+	encoding := "json"
+	contentType := "application/json"
+	var files []string
+	if op.Body != nil {
+		encoding = op.Body.Encoding
+		if op.Body.ContentType != "" {
+			contentType = op.Body.ContentType
+		}
+		files = op.Body.Files
+	} else if body == nil && len(edits) == 0 {
+		return nil, nil
+	}
+	if op.Response == "jsonOrSse" && stream && op.StreamFlag != nil && op.StreamFlag.In == "body" {
+		edits = withMember(edits, op.StreamFlag.Name, true)
+	}
+	switch encoding {
+	case "form":
+		return encodeForm(body)
+	case "multipart":
+		return encodeMultipart(body, files)
+	case "bytes", "text":
+		return encodeBinary(body, contentType)
+	}
+	var data []byte
+	var err error
+	if len(edits) > 0 {
+		object, _ := plain(body).(map[string]any)
+		if object == nil {
+			object = map[string]any{}
+		}
+		for key, value := range edits {
+			object[key] = value
+		}
+		data, err = json.Marshal(object)
+	} else {
+		data, err = json.Marshal(body)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &payload{contentType: contentType, data: data}, nil
+}
+
+func withMember(edits map[string]any, name string, value any) map[string]any {
+	out := make(map[string]any, len(edits)+1)
+	for key, existing := range edits {
+		out[key] = existing
+	}
+	out[name] = value
+	return out
+}
+
+// errRedirectRefused marks a redirect the runtime will not follow.
+var errRedirectRefused = errors.New("redirect refused")
+
+// doer is the HTTP client of a call. A *http.Client is copied with its
+// redirect following off: the runtime follows redirects itself, by its own
+// rule.
+func (c *Client) doer(cfg *config) HTTPDoer {
+	if client, ok := cfg.httpClient.(*http.Client); ok {
+		copied := *client
+		copied.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		return &copied
+	}
+	return cfg.httpClient
+}
+
+const maxRedirects = 5
+
+// exchange sends req and follows redirects. Same origin: followed, with the
+// credentials. Another origin: credentials, cookies and the API version
+// header are dropped, and only a GET or HEAD of a download (a bytes or text
+// response) is followed; anything else is refused.
+func (c *Client) exchange(ctx context.Context, cfg *config, p *prepared, req *http.Request) (*http.Response, error) {
+	doer := c.doer(cfg)
+	for hops := 0; ; hops++ {
+		res, err := doer.Do(req)
+		if err != nil {
+			return nil, err
+		}
+		switch res.StatusCode {
+		case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+		default:
+			return res, nil
+		}
+		location := res.Header.Get("Location")
+		if location == "" {
+			return res, nil
+		}
+		_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
+		_ = res.Body.Close()
+		ref, err := url.Parse(location)
+		if err != nil || hops >= maxRedirects {
+			return nil, errRedirectRefused
+		}
+		target := req.URL.ResolveReference(ref)
+		method := req.Method
+		var body io.Reader
+		replay := false
+		if res.StatusCode == http.StatusSeeOther || ((res.StatusCode == http.StatusMovedPermanently || res.StatusCode == http.StatusFound) && method != http.MethodGet && method != http.MethodHead) {
+			method = http.MethodGet
+		} else if p.body != nil {
+			replay = true
+		}
+		same := sameOrigin(req.URL, target)
+		download := p.op.Response == "bytes" || p.op.Response == "text"
+		if !same && (!download || (method != http.MethodGet && method != http.MethodHead)) {
+			return nil, errRedirectRefused
+		}
+		if replay {
+			if p.body.oneShot {
+				return nil, errRedirectRefused
+			}
+			body = bytes.NewReader(p.body.data)
+		}
+		next, err := http.NewRequestWithContext(req.Context(), method, target.String(), body)
+		if err != nil {
+			return nil, errRedirectRefused
+		}
+		next.Header = req.Header.Clone()
+		if !replay {
+			next.Header.Del("Content-Type")
+		}
+		if same {
+			if err := c.applyAuth(ctx, cfg, next, p.op); err != nil {
+				return nil, err
+			}
+		} else {
+			for _, name := range c.credentialHeaders() {
+				next.Header.Del(name)
+			}
+			if version := c.constants.APIVersion; version != nil {
+				next.Header.Del(version.Header)
 			}
 		}
-		u.RawQuery = q.Encode()
+		req = next
 	}
-	return u.String(), nil
+}
+
+// attemptContext bounds one attempt by timeout. For a result read after the
+// call returns (a stream, a download) the returned timer bounds only the
+// wait for the headers; the caller stops it once they are in.
+func attemptContext(ctx context.Context, timeout time.Duration, streaming bool) (context.Context, context.CancelFunc, *time.Timer) {
+	if timeout <= 0 {
+		attemptCtx, cancel := context.WithCancel(ctx)
+		return attemptCtx, cancel, nil
+	}
+	if !streaming {
+		attemptCtx, cancel := context.WithTimeoutCause(ctx, timeout, errAttemptTimeout)
+		return attemptCtx, cancel, nil
+	}
+	attemptCtx, cancelCause := context.WithCancelCause(ctx)
+	cancel := func() { cancelCause(context.Canceled) }
+	timer := time.AfterFunc(timeout, func() { cancelCause(errAttemptTimeout) })
+	return attemptCtx, cancel, timer
+}
+
+// errAttemptTimeout is the cause of an attempt that ran out of its timeout.
+var errAttemptTimeout = errors.New("attempt timed out")
+
+// mediaType is the lower-case media type of a content type header.
+func mediaType(contentType string) string {
+	media, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	}
+	return media
+}
+
+func isJSONMedia(media string) bool {
+	return media == "application/json" || strings.HasSuffix(media, "+json")
 }
 
 type cancelOnClose struct {
