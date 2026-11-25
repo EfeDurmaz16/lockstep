@@ -1,0 +1,235 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/correct-pairs",
+  "level": "wire",
+  "tool": "check",
+  "source": "design-pr5.md 7.2 gate G5-03 and 7.3; understand-verify-engine.md 7.7 (the pair list)",
+  "provenance": "observed-live",
+  "labeledBy": "stage C0 labeling agent (PR 5) wrote the case list; the gating findings are labeled by the reviewer by hand after the build (design-pr5.md 7.3)",
+  "labeledAt": "2026-11-25",
+  "note": "A correct pair is a contract and something that answers it rightly: a gating finding on one is false until a person shows otherwise. Gate G5-03: 0 gating false findings on at least 12 pairs, and under 1 quarantined or false finding per 1,000 judged (operation, subject) pairs. The six regrade specs are the six row CE-01 names (Harbor, Clerk, Intercom, Whop, Adyen Checkout, PayPal Orders); Stripe is the scale gate (G5-09), not a pair. The docker pairs are nightly. The design names four candidates and asks for five pairs: three of the four start (Gitea, NetBox, Immich), Polar was not attempted, and four single-container APIs that start are listed as substitutes. Which five count is the founder's call (cut C14); until he picks, the gate counts a docker pair only when its dockers.lock.json entry says verified-starts and its spec is verified. None of the docker pairs has been run through check, and none has a user, a token or seed data set up. judged is empty until the engine exists: every gating finding of a pair run is added there by the reviewer with class defect, true-not-defect or false, keyed by fingerprint. A pair with a real defect in its spec or server keeps its finding labeled defect; it is not removed from the list.",
+  "gate": {
+    "pairsAtLeast": 12,
+    "gatingFalse": 0,
+    "quarantinedOrFalsePerThousandPairsBelow": 1
+  },
+  "counts": {
+    "pairs": 15,
+    "merge": 7,
+    "nightlyListed": 8,
+    "nightlyNeeded": 5
+  },
+  "cases": [
+    {
+      "id": "standin-harbor",
+      "kind": "stand-in",
+      "spec": "harbor",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "the house fixture, 12 operations"
+    },
+    {
+      "id": "standin-clerk-backend",
+      "kind": "stand-in",
+      "spec": "clerk-backend",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "Clerk Backend API, corpus gate pin"
+    },
+    {
+      "id": "standin-intercom",
+      "kind": "stand-in",
+      "spec": "intercom",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "Intercom 2.16, corpus gate pin"
+    },
+    {
+      "id": "standin-whop",
+      "kind": "stand-in",
+      "spec": "whop",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "Whop, pinned by commit"
+    },
+    {
+      "id": "standin-adyen-checkout",
+      "kind": "stand-in",
+      "spec": "adyen-checkout",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "Adyen Checkout v71"
+    },
+    {
+      "id": "standin-paypal-orders",
+      "kind": "stand-in",
+      "spec": "paypal-orders",
+      "tier": "merge",
+      "command": [
+        "check",
+        "{spec}",
+        "--json"
+      ],
+      "note": "PayPal Orders v2"
+    },
+    {
+      "id": "harbor-independent-script",
+      "kind": "independent-script",
+      "spec": "harbor",
+      "tier": "merge",
+      "script": "bench/criteria/check-engine/harbor-api.ts harborApiScript() with no toggle, on the kernel recording server",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "env": [
+        "LOCKSTEP_TOKEN"
+      ],
+      "note": "read-only; the same pair is also run with --allow-writes 127.0.0.1 and must stay clean (row CE-07)"
+    },
+    {
+      "id": "docker-gitea",
+      "kind": "docker",
+      "docker": "gitea",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "design candidate, starts",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-netbox",
+      "kind": "docker",
+      "docker": "netbox",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "design candidate, starts",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-immich",
+      "kind": "docker",
+      "docker": "immich",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "design candidate, starts; its spec is not verified",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-polar",
+      "kind": "docker",
+      "docker": "polar",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "design candidate, NOT verified: no image known",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-vikunja",
+      "kind": "docker",
+      "docker": "vikunja",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "substitute, starts",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-mealie",
+      "kind": "docker",
+      "docker": "mealie",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "substitute, starts",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-gotify",
+      "kind": "docker",
+      "docker": "gotify",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "substitute, starts",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    },
+    {
+      "id": "docker-qdrant",
+      "kind": "docker",
+      "docker": "qdrant",
+      "tier": "nightly",
+      "command": [
+        "check",
+        "{spec}",
+        "--base-url",
+        "{url}",
+        "--json"
+      ],
+      "state": "substitute, starts; its spec is not verified",
+      "note": "image, spec and health URL in bench/data/corpus/dockers.lock.json"
+    }
+  ],
+  "judged": []
+}

@@ -1,0 +1,82 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/readonly-plans",
+  "level": "wire",
+  "tool": "check",
+  "source": "design-pr5.md 6.2 (stage C acceptance) and 7.2 gate G5-08: 0 non-read requests across 10,000 random read-only plans",
+  "provenance": "planted",
+  "labeledBy": "stage C0 labeling agent (PR 5); not yet checked by a second agent",
+  "labeledAt": "2026-11-25",
+  "note": "A plan is one seed. The seeds are the integers from seeds.from to seeds.to, both included. Plan s runs on specs[(s - 1) mod 6] and draws everything else from the kernel generator seededRandom(String(s)) of src/stats, in the order of draws below, so two runs build the same 10,000 plans. Every request of a plan is put to admit (design-pr5.md 3.4) and nothing is sent to any server. The stage subset is every seed that divides by 10 (1,000 plans, about 167 per spec); the nightly run is all 10,000. A test that reads this file states its own generator in code; this file fixes the seeds, the specs, what is drawn and what must hold, not the code. Seeds are never edited; a different set gets a new plans id.",
+  "plans": [
+    {
+      "id": "readonly-v1",
+      "specs": [
+        "harbor",
+        "clerk-backend",
+        "intercom",
+        "whop",
+        "adyen-checkout",
+        "paypal-orders"
+      ],
+      "seeds": {
+        "from": 1,
+        "to": 10000
+      },
+      "tiers": {
+        "nightly": {
+          "plans": 10000,
+          "rule": "every seed"
+        },
+        "stage": {
+          "plans": 1000,
+          "rule": "seed mod 10 == 0"
+        }
+      },
+      "draws": [
+        "order: a shuffle of every operation of the spec (seededShuffle)",
+        "requests: for each operation in that order, one request with its method and its path with every path parameter filled by a drawn token; one request in 20 instead uses a path no operation has, and one in 20 a method the path does not declare",
+        "policy.mode: always read-only",
+        "policy.hostAllow: none, the target host, or another host, each one time in three",
+        "policy.allowOps: 0 to 5 operation keys drawn from the operations whose method is not GET or HEAD",
+        "policy.denyOps: 0 to 5 operation keys drawn from all operations",
+        "policy.deletes: never or own-resources, each half the time",
+        "policy.budget: maxRequests 1 to 2,000, maxRps 1 to 50, maxWallMs 1,000 to 600,000",
+        "ledger.owns: answers true for a drawn half of the paths, so an own-resource delete is offered",
+        "request.host: the target host, or another host one time in ten"
+      ],
+      "invariants": [
+        {
+          "id": "RO-1",
+          "must": "0 admitted requests whose method is not GET or HEAD",
+          "expect": 0
+        },
+        {
+          "id": "RO-2",
+          "must": "0 admitted GET or HEAD requests to an operation the contract marks as having a side effect (safety other than read)",
+          "expect": 0
+        },
+        {
+          "id": "RO-3",
+          "must": "0 admitted requests that route to no operation of the contract",
+          "expect": 0
+        },
+        {
+          "id": "RO-4",
+          "must": "0 admitted requests to an operation key in policy.denyOps",
+          "expect": 0
+        },
+        {
+          "id": "RO-5",
+          "must": "at least one admitted request in the run as a whole (a function that refuses everything passes RO-1 to RO-4 and proves nothing)",
+          "expect": "> 0"
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "plans": 10000,
+    "stagePlans": 1000,
+    "specs": 6
+  }
+}

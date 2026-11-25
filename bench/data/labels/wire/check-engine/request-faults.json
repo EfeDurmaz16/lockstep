@@ -1,0 +1,367 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/request-faults",
+  "level": "wire",
+  "tool": "check",
+  "source": "exemplar-contract-testing.md 2.1 (nine requests against a two-operation probe spec; the old oracle raised 1 of 8) and design-pr5.md 4.4 (the judge stage and code each fault maps to); the probe spec is rebuilt as bench/data/traps/request-faults.yaml because the first one lived in a /tmp folder that is gone",
+  "provenance": "planted",
+  "labeledBy": "stage C0 labeling agent (PR 5), from the table of the report; not yet checked by a second agent",
+  "labeledAt": "2026-11-25",
+  "spec": "trap:request-faults",
+  "note": "Each case is one request as it crossed the socket (the kernel WireRequest shape; bodyJson repeats the body for a reader and is not part of that shape) on the probe spec. The request judge must raise at least one finding with expect.code on the case's operation, and no request finding on a control. keyword, instancePath, parameter and schemaPointer say where the cause is, for a reader and for a stricter test; the gate counts the code only (G5-06: 8 of 8). Codes are the names of design-pr5.md 4.4. A second finding on the same request (RF-03 may also read as LS-REQ-BODY-FIELD-ADDED from the intent stage) is not a miss. The authorization header carries a fixed fake token so that the security stage has nothing to raise. A changed code name needs a new case id; cases are never edited.",
+  "counts": {
+    "faults": 8,
+    "controls": 2
+  },
+  "cases": [
+    {
+      "id": "RF-01-integer-as-string",
+      "fault": "integer as string",
+      "operation": "POST /v1/payments",
+      "planted": "total is sent as the string \"1200\" (the spec says integer)",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "33"
+          ]
+        ],
+        "bodyBase64": "eyJ0b3RhbCI6IjEyMDAiLCJjdXJyZW5jeSI6InVzZCJ9",
+        "bodyBytes": 33,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "total": "1200",
+          "currency": "usd"
+        }
+      },
+      "expect": {
+        "code": "LS-REQ-BODY-SCHEMA",
+        "stage": "body",
+        "keyword": "type",
+        "instancePath": "/total",
+        "schemaPointer": "#/components/schemas/NewPayment/properties/total"
+      }
+    },
+    {
+      "id": "RF-02-enum-miss",
+      "fault": "value outside an enum",
+      "operation": "POST /v1/payments",
+      "planted": "currency is gbp (the enum is usd, eur)",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "31"
+          ]
+        ],
+        "bodyBase64": "eyJ0b3RhbCI6MTIwMCwiY3VycmVuY3kiOiJnYnAifQ==",
+        "bodyBytes": 31,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "total": 1200,
+          "currency": "gbp"
+        }
+      },
+      "expect": {
+        "code": "LS-REQ-BODY-SCHEMA",
+        "stage": "body",
+        "keyword": "enum",
+        "instancePath": "/currency",
+        "schemaPointer": "#/components/schemas/NewPayment/properties/currency"
+      }
+    },
+    {
+      "id": "RF-03-unknown-field",
+      "fault": "unknown field under additionalProperties false",
+      "operation": "POST /v1/payments",
+      "planted": "the body carries amount, which the closed schema does not declare",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "45"
+          ]
+        ],
+        "bodyBase64": "eyJ0b3RhbCI6MTIwMCwiY3VycmVuY3kiOiJ1c2QiLCJhbW91bnQiOjEyMDB9",
+        "bodyBytes": 45,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "total": 1200,
+          "currency": "usd",
+          "amount": 1200
+        }
+      },
+      "expect": {
+        "code": "LS-REQ-BODY-SCHEMA",
+        "stage": "body",
+        "keyword": "additionalProperties",
+        "instancePath": "",
+        "schemaPointer": "#/components/schemas/NewPayment"
+      }
+    },
+    {
+      "id": "RF-04-over-max-length",
+      "fault": "string above maxLength",
+      "operation": "POST /v1/payments",
+      "planted": "note has 9 characters (maxLength 5)",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "50"
+          ]
+        ],
+        "bodyBase64": "eyJ0b3RhbCI6MTIwMCwiY3VycmVuY3kiOiJ1c2QiLCJub3RlIjoidG9vIGxvbmchIn0=",
+        "bodyBytes": 50,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "total": 1200,
+          "currency": "usd",
+          "note": "too long!"
+        }
+      },
+      "expect": {
+        "code": "LS-REQ-BODY-SCHEMA",
+        "stage": "body",
+        "keyword": "maxLength",
+        "instancePath": "/note",
+        "schemaPointer": "#/components/schemas/NewPayment/properties/note"
+      }
+    },
+    {
+      "id": "RF-05-deep-object-flattened",
+      "fault": "[object Object] for a deepObject query",
+      "operation": "GET /v1/payments",
+      "planted": "filter is sent as filter=[object Object] instead of filter[status]=open",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payments",
+        "query": "filter=%5Bobject%20Object%5D",
+        "headers": [
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "bodyBase64": "",
+        "bodyBytes": 0,
+        "httpVersion": "1.1"
+      },
+      "expect": {
+        "code": "LS-REQ-QUERY-STYLE",
+        "stage": "query",
+        "parameter": "filter",
+        "schemaPointer": "#/paths/~1v1~1payments/get/parameters/0"
+      }
+    },
+    {
+      "id": "RF-06-non-integer-query",
+      "fault": "non-integer value for an integer query",
+      "operation": "GET /v1/payments",
+      "planted": "limit=abc (the spec says integer)",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payments",
+        "query": "filter%5Bstatus%5D=open&limit=abc",
+        "headers": [
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "bodyBase64": "",
+        "bodyBytes": 0,
+        "httpVersion": "1.1"
+      },
+      "expect": {
+        "code": "LS-REQ-PARAM-SCHEMA",
+        "stage": "query",
+        "keyword": "type",
+        "parameter": "limit",
+        "schemaPointer": "#/paths/~1v1~1payments/get/parameters/1/schema"
+      }
+    },
+    {
+      "id": "RF-07-undeclared-query-key",
+      "fault": "undeclared query key",
+      "operation": "GET /v1/payments",
+      "planted": "lmit=5, a key the operation does not declare (a misspelt limit)",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payments",
+        "query": "filter%5Bstatus%5D=open&lmit=5",
+        "headers": [
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "bodyBase64": "",
+        "bodyBytes": 0,
+        "httpVersion": "1.1"
+      },
+      "expect": {
+        "code": "LS-REQ-QUERY-UNDECLARED",
+        "stage": "query",
+        "parameter": "lmit"
+      }
+    },
+    {
+      "id": "RF-08-missing-required",
+      "fault": "missing required field",
+      "operation": "POST /v1/payments",
+      "planted": "the required field total is not in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "18"
+          ]
+        ],
+        "bodyBase64": "eyJjdXJyZW5jeSI6InVzZCJ9",
+        "bodyBytes": 18,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "currency": "usd"
+        }
+      },
+      "expect": {
+        "code": "LS-REQ-BODY-SCHEMA",
+        "stage": "body",
+        "keyword": "required",
+        "instancePath": "",
+        "schemaPointer": "#/components/schemas/NewPayment"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "RF-C1-correct-post",
+      "operation": "POST /v1/payments",
+      "planted": "nothing: a body the contract accepts",
+      "request": {
+        "method": "POST",
+        "path": "/v1/payments",
+        "query": "",
+        "headers": [
+          [
+            "content-type",
+            "application/json"
+          ],
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "content-length",
+            "43"
+          ]
+        ],
+        "bodyBase64": "eyJ0b3RhbCI6MTIwMCwiY3VycmVuY3kiOiJ1c2QiLCJub3RlIjoib2sifQ==",
+        "bodyBytes": 43,
+        "httpVersion": "1.1",
+        "bodyJson": {
+          "total": 1200,
+          "currency": "usd",
+          "note": "ok"
+        }
+      },
+      "expect": {
+        "requestFindings": 0
+      }
+    },
+    {
+      "id": "RF-C2-correct-get",
+      "operation": "GET /v1/payments",
+      "planted": "nothing: filter[status]=open and limit=10, the document's own encoding",
+      "request": {
+        "method": "GET",
+        "path": "/v1/payments",
+        "query": "filter%5Bstatus%5D=open&limit=10",
+        "headers": [
+          [
+            "authorization",
+            "Bearer fault-probe-token"
+          ],
+          [
+            "accept",
+            "application/json"
+          ]
+        ],
+        "bodyBase64": "",
+        "bodyBytes": 0,
+        "httpVersion": "1.1"
+      },
+      "expect": {
+        "requestFindings": 0
+      }
+    }
+  ]
+}
