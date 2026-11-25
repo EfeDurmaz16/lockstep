@@ -153,3 +153,64 @@ describe("bindingsFor drives one real call per surface on Harbor", () => {
     }, 120_000);
   }
 });
+
+describe("the MCP tool bindings reach the wire on a kit past the search threshold", () => {
+  // MCP_SEARCH_THRESHOLD is 30: with 31 operations the kit's server starts in search mode, which lists
+  // none of the one-per-operation tools the manifest binds.
+  const KEY = "GET /things30/{id}";
+  const thing = { id: "t_1" };
+  const script: Script = { steps: [{ match: { method: "GET", path: "/things30/t_1" }, respond: [{ status: 200, body: { json: thing } }] }] };
+  let kit: ReturnType<typeof kitOf>;
+  let server: RecordingServer;
+  let cache: string;
+  let specDir: string;
+
+  beforeAll(async () => {
+    const paths: Record<string, unknown> = {};
+    for (let index = 0; index < 31; index += 1) {
+      paths[`/things${index}/{id}`] = {
+        get: {
+          operationId: `getThing${index}`,
+          parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } },
+        },
+      };
+    }
+    const spec = {
+      openapi: "3.0.3",
+      info: { title: "Wide", version: "1.0.0" },
+      servers: [{ url: "https://wide.example.com" }],
+      security: [{ bearer: [] }],
+      components: { securitySchemes: { bearer: { type: "http", scheme: "bearer" } } },
+      paths,
+    };
+    specDir = mkdtempSync(join(tmpdir(), "surface-manifest-wide-"));
+    const path = join(specDir, "openapi.json");
+    writeFileSync(path, JSON.stringify(spec));
+    kit = kitOf(path);
+    server = await startRecordingServer();
+    cache = mkdtempSync(join(tmpdir(), "surface-manifest-cache-"));
+  });
+  afterAll(async () => {
+    await server?.close();
+    kit?.cleanup();
+    for (const dir of [cache, specDir]) if (dir) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("mcp: the server is started in tools mode, so the bound tool is listed and called", async () => {
+    expect(readFileSync(join(kit.dir, "mcp-server.ts"), "utf8")).toContain('"defaultMode": "search"');
+    const row = kit.manifest.operations.find((candidate) => candidate.key === KEY)!;
+    expect(row.mcp?.mode).toBe("tool");
+    const spec: LoadSpec = { ...loadSpecFor(kit.manifest, "mcp", kit.dir), credentials: { apiKey: "canary-wide" }, bindings: bindingsFor(kit.manifest, "mcp") };
+    const worker = await startWorker(server, spec, { callTimeoutMs: 60_000, cacheDir: cache });
+    try {
+      const result = await worker.call(KEY, { path: { id: "t_1" } }, "call", { script });
+      expect(result.outcome).toEqual({ kind: "value", value: thing });
+      expect(result.wire).toHaveLength(1);
+      expect(result.wire[0]!.request.path).toBe("/things30/t_1");
+      expect(header(result.wire[0]!.request, "authorization")).toBe("Bearer canary-wide");
+    } finally {
+      await worker.close();
+    }
+  }, 120_000);
+});
