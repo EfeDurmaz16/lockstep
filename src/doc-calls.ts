@@ -4,6 +4,7 @@
  * values from example-synth.ts, ids from the reference store, so a README fence,
  * a reference page, a TSDoc `@example` and a CLI help line all show the same call.
  */
+import type { TsBinding } from "./emit/ts/calls.js";
 import type { ApiIR, Operation, Param, Resource, Schema } from "./ir.js";
 import { IDEMPOTENCY_HEADER } from "./ir.js";
 import { jsIdent } from "./ident.js";
@@ -35,7 +36,13 @@ export interface DocCallNames {
    * `chain`, when the SDK nests the operation (`["orders", "items", "list"]`), is the path from the client the
    * documented call takes; a flat name is `resource.method`.
    */
-  readonly ts: { readonly resource: string; readonly method: string; readonly chain?: readonly string[] };
+  readonly ts: {
+    readonly resource: string;
+    readonly method: string;
+    readonly chain?: readonly string[];
+    /** The native method's binding (design-pr6): path values, then one params object keyed by SDK names. */
+    readonly binding?: TsBinding;
+  };
   readonly py?: {
     readonly resource: string;
     readonly method: string;
@@ -305,6 +312,38 @@ function cliArgsFor(args: ExampleArgs, names: NonNullable<DocCallNames["cli"]>):
   return out;
 }
 
+/** A property key as TypeScript writes it in an object literal. */
+function propertyKey(name: string): string {
+  return TS_IDENT.test(name) ? name : JSON.stringify(name);
+}
+
+/**
+ * The native TypeScript call (design-pr6): path values in the binding's order, then one params object holding
+ * the query, header, cookie and body values under the SDK's names, then the request options.
+ */
+export function nativeTsCall(binding: TsBinding, args: ExampleArgs, idempotency: { header: string; value: string } | undefined, tsOptions: string | undefined): string {
+  const pathValues = new Map(args.path.map(({ name, value }) => [name, value] as const));
+  const out: string[] = [];
+  for (const slot of binding.args) {
+    if (slot.slot === "path") out.push(JSON.stringify(pathValues.get(slot.name)));
+    else if (slot.slot === "params") {
+      const nameOf = (wire: string) => slot.fields.find((field) => field.wire === wire)?.name ?? wire;
+      const entries: string[] = [];
+      for (const bag of [args.query, args.headers, args.cookies]) {
+        for (const [wire, value] of Object.entries(bag)) entries.push(`${propertyKey(nameOf(wire))}: ${tsLiteral(value)}`);
+      }
+      if (idempotency) entries.push(`${propertyKey(nameOf(idempotency.header))}: ${idempotency.value}`);
+      if (args.body !== undefined && slot.body?.mode === "value") entries.push(`${propertyKey(slot.body.name)}: ${tsLiteral(args.body)}`);
+      else if (args.body !== undefined && slot.body?.mode === "fields" && args.body && typeof args.body === "object" && !Array.isArray(args.body)) {
+        for (const [wire, value] of Object.entries(args.body as Record<string, unknown>)) entries.push(`${propertyKey(nameOf(wire))}: ${tsLiteral(value)}`);
+      }
+      if (entries.length || tsOptions) out.push(entries.length ? `{ ${entries.join(", ")} }` : "{}");
+    }
+  }
+  if (tsOptions) out.push(tsOptions);
+  return `${binding.path.reduce((root, part) => member(root, part), "client")}(${out.join(", ")})`;
+}
+
 /** The documented call for one operation on every surface. */
 export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, names: DocCallNames, options: DocCallOptions = {}): DocCall {
   const synth = synthOptionsFor(api, resource, options.hints);
@@ -329,7 +368,9 @@ export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, name
   const tsArgs = [...args.path.map(({ value }) => JSON.stringify(value)), ...tsSlots.map((slot) => slot ?? "undefined")];
   const chain = names.ts.chain && names.ts.chain.length > 2 ? names.ts.chain : undefined;
   const tsTarget = chain ? chain.reduce((root, part) => member(root, part), "client") : member(member("client", jsIdent(names.ts.resource)), names.ts.method);
-  const ts = `${tsTarget}(${tsArgs.join(", ")})`;
+  const ts = names.ts.binding
+    ? nativeTsCall(names.ts.binding, args, idempotent && options.idempotencyKey ? { header: idempotent, value: options.idempotencyKey } : undefined, options.tsOptions)
+    : `${tsTarget}(${tsArgs.join(", ")})`;
   const py = names.py
     ? `client.${names.py.resource}.${names.py.method}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
     : undefined;
