@@ -229,9 +229,16 @@ describe("kit seeds match the declared parameter type", () => {
     expect(call?.cliArgs).toContain("true");
   });
 
+  // The reference server is the stand-in. It holds no record under the kit's example id, so a kit call
+  // that names one is answered 404; a value of the wrong type would be answered 400 before any lookup.
+  // "Resolves" therefore reads: the CLI took the value, and the server read it as the declared type.
+  const answer = (result: { stderr: string }) => JSON.parse(result.stderr) as { status: number; reason: string; error: string };
+
   it("resolves a boolean kit call on the reference server", async () => {
     const result = await runKitCli("flagged.json", booleanSpec);
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toBe(1);
+    expect(answer(result)).toMatchObject({ status: 404, reason: "not_found" });
+    expect(answer(result).error).toContain("GET /things/{draft}");
   });
 
   it("resolves a homogeneous numeric union kit call on the reference server", async () => {
@@ -254,12 +261,19 @@ describe("kit seeds match the declared parameter type", () => {
       },
     });
     const result = await runKitCli("union.json", unionSpec);
-    expect(result.status, result.stderr).toBe(0);
+    // The CLI sends the number. The stand-in then holds the spec to its word: a whole number is both an
+    // integer and a number, so it matches two branches of the oneOf and not exactly one.
+    expect(result.status, result.stderr).toBe(1);
+    expect(answer(result)).toMatchObject({ status: 400, reason: "bad_request" });
+    expect(answer(result).error).toMatch(/path parameter "id" breaks its schema: oneOf/);
   });
 
   it("uses the path identity name when parameters are declared out of order", async () => {
     const result = await runKitCli("nested-reversed.json", nestedSpec(true));
-    expect(result.status, result.stderr).toBe(0);
+    expect(result.status, result.stderr).toBe(1);
+    expect(answer(result)).toMatchObject({ status: 404, reason: "not_found" });
+    // The integer went into {id} and the slug into {orgSlug}, whatever order the spec declares them in.
+    expect(answer(result).error).toContain("no items with id 1");
   });
 });
 

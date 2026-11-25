@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiIR } from "../src/ir.js";
 import { parseOpenApi, generateSurfaces, graphOf } from "./helpers/compat.js";
+import { seededIds } from "./helpers/reference.js";
 import { kitIdentity } from "../src/client/identity.js";
 import { clientClassName, kitVersion } from "../src/legacy-emit/plan.js";
 import { mcpOperationSeeds, mcpServerAuthSchemes } from "../src/legacy-emit/mcp-code.js";
@@ -144,12 +145,17 @@ let harborKit: Kit;
 let depotKit: Kit;
 let reference: ServeHandle;
 let harborEnv: Record<string, string>;
+// The reference server is the stand-in: ids are read from its lists, not assumed.
+let customerIds: string[];
+let orderId: string;
 
 beforeAll(async () => {
   harborKit = await writeKit(harbor);
   depotKit = await writeKit(depot);
   reference = await startReferenceServer(harbor);
   harborEnv = { HARBOR_BASE_URL: reference.url, HARBOR_API_KEY: reference.token };
+  customerIds = await seededIds(reference, "/v1/customers");
+  orderId = (await seededIds(reference, "/v1/orders"))[0]!;
 }, 120_000);
 
 afterAll(async () => {
@@ -193,7 +199,7 @@ describe("generated MCP server: protocol over stdio", () => {
       expect((init.result?.serverInfo as { name: string }).name).toBe("harbor");
       const list = await client.request("tools/list");
       expect(list.result?.resultType).toBeUndefined();
-      expect((await client.callTool("harbor_customers_get", { id: "customer_1" })).isError).toBeUndefined();
+      expect((await client.callTool("harbor_customers_get", { id: customerIds[0] })).isError).toBeUndefined();
       expect((await client.request("ping")).result).toEqual({});
     } finally {
       await client.close();
@@ -233,7 +239,7 @@ describe("generated MCP server: Streamable HTTP", () => {
     const modern = await connectHttp(running.url);
     expect((await modern.request("server/discover")).result?.resultType).toBe("complete");
     expect((await modern.listTools()).length).toBe(12);
-    expect(payload(await modern.callTool("harbor_customers_get", { id: "customer_1" })).result).toMatchObject({ id: "customer_1" });
+    expect(payload(await modern.callTool("harbor_customers_get", { id: customerIds[0] })).result).toMatchObject({ id: customerIds[0] });
 
     const legacy = await connectHttp(running.url, { era: "legacy" });
     expect((await legacy.listTools()).length).toBe(12);
@@ -399,7 +405,7 @@ describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", (
       }
       // The module ships each component once, not once per tool.
       expect(harborKit.files["mcp-server.ts"]!.split('"Customer\\":{').length - 1).toBeLessThanOrEqual(2);
-      const called = await client.callTool("harbor_customers_get", { id: "customer_1" });
+      const called = await client.callTool("harbor_customers_get", { id: customerIds[0] });
       expect(called.isError).toBeUndefined();
     } finally {
       await client.close();
@@ -575,9 +581,9 @@ describe("generated MCP server: tool definitions", () => {
       const sdk = new Client({ baseUrl: reference.url, token: reference.token });
       const cases: Array<[string, Record<string, unknown>, () => Promise<unknown>]> = [
         ["harbor_customers_list", {}, () => sdk.customers!.list!()],
-        ["harbor_customers_get", { id: "customer_2" }, () => sdk.customers!.get!("customer_2")],
+        ["harbor_customers_get", { id: customerIds[1] }, () => sdk.customers!.get!(customerIds[1])],
         ["harbor_orders_list", { limit: 3 }, () => sdk.orders!.list!({ limit: 3 })],
-        ["harbor_orders_list_items", { id: "order_1" }, () => sdk.orders!.listItems!("order_1")],
+        ["harbor_orders_list_items", { id: orderId }, () => sdk.orders!.listItems!(orderId)],
         ["harbor_health_get", {}, () => sdk.health!.get!()],
       ];
       for (const [tool, args, direct] of cases) {
@@ -986,7 +992,8 @@ describe("generated MCP server: errors an agent can act on", () => {
       expect(miss.structuredContent).toBeUndefined();
       const body = payload(miss) as { error: { status: number; message: string }; next_steps: string[] };
       expect(body.error.status).toBe(404);
-      expect(body.error.message).toContain("id=order_999");
+      // The stand-in's own 404 body names the id that missed, and the server passes that message on.
+      expect(body.error.message).toContain("order_999");
       expect(body.next_steps.join(" ")).toContain("harbor_orders_list");
     } finally {
       await client.close();
@@ -1246,8 +1253,8 @@ paths:
       const group = tools.find((tool) => tool.name === "harbor_orders");
       expect((group?.inputSchema?.properties as { action: { enum: string[] } }).action.enum).toEqual(["list", "create", "get", "listItems", "addItem"]);
       expect(group?.annotations?.readOnlyHint).toBe(false);
-      const got = payload(await client.callTool("harbor_orders", { action: "get", arguments: { id: "order_1" } }));
-      expect(got.result).toMatchObject({ id: "order_1" });
+      const got = payload(await client.callTool("harbor_orders", { action: "get", arguments: { id: orderId } }));
+      expect(got.result).toMatchObject({ id: orderId });
       const bad = payload(await client.callTool("harbor_orders", { action: "get", arguments: {} })) as { error: { issues: string[] } };
       expect(bad.error.issues).toEqual(["id: is required"]);
     } finally {
