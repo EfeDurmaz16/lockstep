@@ -1,0 +1,82 @@
+[
+  {
+    "id": "pure/backoff-first-retry",
+    "kind": "backoff",
+    "input": {
+      "attempt": 0,
+      "headers": {}
+    },
+    "expect": {
+      "minMs": 375,
+      "maxMs": 500
+    }
+  },
+  {
+    "id": "pure/backoff-second-retry",
+    "kind": "backoff",
+    "input": {
+      "attempt": 1,
+      "headers": {}
+    },
+    "expect": {
+      "minMs": 750,
+      "maxMs": 1000
+    }
+  },
+  {
+    "id": "pure/backoff-capped-at-max-delay",
+    "kind": "backoff",
+    "input": {
+      "attempt": 6,
+      "headers": {}
+    },
+    "expect": {
+      "minMs": 6000,
+      "maxMs": 8000
+    }
+  },
+  {
+    "id": "pure/backoff-retry-after-ms-wins",
+    "kind": "backoff",
+    "input": {
+      "attempt": 0,
+      "headers": {
+        "retry-after-ms": "1200",
+        "retry-after": "10"
+      }
+    },
+    "expect": {
+      "minMs": 1200,
+      "maxMs": 1200
+    }
+  },
+  {
+    "id": "pure/backoff-retry-after-http-date",
+    "kind": "backoff",
+    "input": {
+      "attempt": 0,
+      "nowMs": 1767225600000,
+      "headers": {
+        "retry-after": "Thu, 01 Jan 2026 00:00:05 GMT"
+      }
+    },
+    "expect": {
+      "minMs": 4000,
+      "maxMs": 5000
+    }
+  },
+  {
+    "id": "pure/backoff-retry-after-capped",
+    "kind": "backoff",
+    "input": {
+      "attempt": 0,
+      "headers": {
+        "retry-after": "600"
+      }
+    },
+    "expect": {
+      "minMs": 60000,
+      "maxMs": 60000
+    }
+  }
+]

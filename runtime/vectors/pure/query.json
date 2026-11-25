@@ -1,0 +1,342 @@
+[
+  {
+    "id": "pure/query-form-explode-array",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "id",
+          "value": [
+            "1",
+            "2"
+          ],
+          "style": "form",
+          "explode": true
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "id",
+          "1"
+        ],
+        [
+          "id",
+          "2"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-form-array-not-exploded",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "id",
+          "value": [
+            "1",
+            "2"
+          ],
+          "style": "form",
+          "explode": false
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "id",
+          "1,2"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-space-delimited",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "tag",
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "style": "spaceDelimited",
+          "explode": false
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "tag",
+          "a b c"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-pipe-delimited",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "tag",
+          "value": [
+            "a",
+            "b",
+            "c"
+          ],
+          "style": "pipeDelimited",
+          "explode": false
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "tag",
+          "a|b|c"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-deep-object",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "filter",
+          "value": {
+            "status": "open",
+            "type": "card"
+          },
+          "style": "deepObject",
+          "explode": true
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "filter[status]",
+          "open"
+        ],
+        [
+          "filter[type]",
+          "card"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-form-explode-object",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "filter",
+          "value": {
+            "status": "open",
+            "type": "card"
+          },
+          "style": "form",
+          "explode": true
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "status",
+          "open"
+        ],
+        [
+          "type",
+          "card"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-form-object-not-exploded",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "filter",
+          "value": {
+            "status": "open",
+            "type": "card"
+          },
+          "style": "form",
+          "explode": false
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "filter",
+          "status,open,type,card"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-zero-is-sent",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "limit",
+          "value": 0
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "limit",
+          "0"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-false-is-sent",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "archived",
+          "value": false
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "archived",
+          "false"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-true-is-sent",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "archived",
+          "value": true
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "archived",
+          "true"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-null-not-sent-when-not-nullable",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "cursor",
+          "value": null
+        },
+        {
+          "name": "limit",
+          "value": 5
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "limit",
+          "5"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-null-sent-empty-when-nullable",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "cursor",
+          "value": null,
+          "nullable": true
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "cursor",
+          ""
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-reserved-characters-escaped",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "q",
+          "value": "a b&c=d+e/f"
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "q",
+          "a b&c=d+e/f"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "pure/query-empty-array-not-sent",
+    "kind": "query",
+    "input": {
+      "params": [
+        {
+          "name": "tag",
+          "value": [],
+          "style": "form",
+          "explode": true
+        },
+        {
+          "name": "page",
+          "value": 2
+        }
+      ]
+    },
+    "expect": {
+      "pairs": [
+        [
+          "page",
+          "2"
+        ]
+      ]
+    }
+  }
+]
