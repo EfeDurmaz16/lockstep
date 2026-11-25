@@ -59,29 +59,8 @@
       "why": "check engine (PLAN 14: PR 5)"
     },
     {
-      "file": "src/commands/audit.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
       "file": "src/commands/check.ts",
       "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
-      "file": "src/commands/demo-lies.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "the command module of a PR 5 engine"
-    },
-    {
-      "file": "src/commands/trust.ts",
-      "kind": "process.env",
       "max": 1,
       "ownerPr": 5,
       "why": "the command module of a PR 5 engine"
@@ -386,20 +365,6 @@
       "max": 1,
       "ownerPr": 6,
       "why": "native runtimes and SDK gates (PR 6)"
-    },
-    {
-      "file": "src/serve.ts",
-      "kind": "http",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
-    },
-    {
-      "file": "src/serve.ts",
-      "kind": "process.env",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "check engine (PLAN 14: PR 5)"
     },
     {
       "file": "src/subjects/control.ts",
