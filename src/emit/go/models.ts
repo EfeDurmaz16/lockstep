@@ -32,6 +32,7 @@ import { PROFILES } from "../../client/targets/registry.js";
 import { words } from "../../client/names/words.js";
 import { isTypeRef, type Scalar, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import type { EmittedType, TypeVariant } from "../types.js";
+import { InvalidModelName } from "../pack.js";
 import { GO_ROOT, goFileStem, rootModule, rt, STD, type GoKit } from "./kit.js";
 import { plainProse } from "./prose.js";
 
@@ -77,13 +78,10 @@ interface Entry {
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-/**
- * The model's type name when it is a Go identifier. A name that is not one (the planner spells an inline
- * parameter type from the raw wire name, "X-Vopts-VersionParam") is spelled again from its words by the Go
- * profile, the planner's own rule; reported as a change request to the planner.
- */
-export function goIdentifier(name: string): string {
-  return IDENTIFIER.test(name) ? name : PROFILE.spell(words(name), "type");
+/** The model's type name, which must be a Go identifier: the pack refuses any other, as every pack does (decision 0.3). */
+export function goIdentifier(name: string, what: string): string {
+  if (!IDENTIFIER.test(name)) throw new InvalidModelName("go", name, what);
+  return name;
 }
 
 /** encoding/json reads a tag name made of these characters; any other member rides in ExtraFields. */
@@ -158,7 +156,7 @@ export class GoModels {
         }
         size += cost;
         const file = goFileStem(part === 1 ? `models_${group}` : `models_${group}_${part}`);
-        const symbol = kit.scope.declare(goIdentifier(emitted.name), rootModule(file), "type", `type ${emitted.id} (${emitted.variant})`);
+        const symbol = kit.scope.declare(goIdentifier(emitted.name, `type ${emitted.id}`), rootModule(file), "type", `type ${emitted.id} (${emitted.variant})`);
         const entry: Entry = { emitted, decl, as, file, sym: symbol };
         this.entries.set(`${emitted.id}|${emitted.variant}`, entry);
         const list = this.files.get(file) ?? [];

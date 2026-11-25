@@ -14,6 +14,8 @@ import { kitConstants, SDK_TARGETS, type SdkTarget } from "./contract.js";
 import { descriptorsOf } from "./descriptor.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack } from "./pack.js";
 import { planTypes } from "./types.js";
+import { pyIdentifier } from "./python/typing.js";
+import { words } from "../client/names/words.js";
 import type { RuntimeStampEntry } from "./vendor.js";
 import { goPack } from "./go/index.js";
 import { pythonPack } from "./python/index.js";
@@ -42,12 +44,21 @@ export function packOf(id: string): LanguagePack | undefined {
 }
 
 /** Where each language's type modules go (planTypes layout). */
-function modelLayout(model: ClientModel, target: SdkTarget): { modelsRoot: string; maxLinesPerModule: number } {
+function modelLayout(model: ClientModel, target: SdkTarget): { modelsRoot: string; maxLinesPerModule: number; segment?: (raw: string) => string } {
   switch (target) {
     case "ts": return { modelsRoot: "sdk/models", maxLinesPerModule: 50_000 };
-    case "python": return { modelsRoot: `${packageNamesOf(model.identity).pythonPath}/types`, maxLinesPerModule: 5_000 };
+    // A Python module path is an import path: a resource key that is not an identifier ("issue-priority-values",
+    // a keyword) is written as its snake_case words, the rule the Go models use for file names.
+    case "python": return { modelsRoot: `${packageNamesOf(model.identity).pythonPath}/types`, maxLinesPerModule: 5_000, segment: pyModuleSegment };
     case "go": return { modelsRoot: "go/models", maxLinesPerModule: 50_000 };
   }
+}
+
+function pyModuleSegment(raw: string): string {
+  if (pyIdentifier(raw)) return raw;
+  const snaked = words(raw).join("_") || "shared";
+  const lead = snaked[0]! >= "0" && snaked[0]! <= "9" ? `m_${snaked}` : snaked;
+  return pyIdentifier(lead) ? lead : `${lead}_`;
 }
 
 /** The one EmitContext of a target: constants, descriptors and the type plan computed once. */

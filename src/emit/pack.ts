@@ -81,6 +81,21 @@ export interface LanguagePack {
 }
 
 /** Thrown by a pack whose emitter is not built yet. */
+/**
+ * A model name a pack cannot declare as written: every pack refuses it the same way, and none repairs it (decision
+ * 0.3; the planner owns names). generate reports it as a diagnosed exit 1.
+ */
+export class InvalidModelName extends Error {
+  readonly identifier: string;
+  readonly language: string;
+  constructor(language: string, identifier: string, what: string) {
+    super(`${language} pack: the model names ${what} "${identifier}", which is not a ${language === "ts" ? "TypeScript" : language === "python" ? "Python" : "Go"} identifier`);
+    this.name = "InvalidModelName";
+    this.identifier = identifier;
+    this.language = language;
+  }
+}
+
 export class PackNotBuilt extends Error {
   constructor(pack: string, member: string) {
     super(`${pack} pack: ${member} is not built`);

@@ -1,0 +1,90 @@
+/**
+ * Review fixes: every pack declares the planner's names as they are (decision 0.3), so the planner must spell
+ * identifiers and keep clear of the native runtimes' own client members. These specs crashed generate with exit 2
+ * (InvalidTsName on `X-ChannelParam`, a CodegenCollision on a resource named `constants`).
+ */
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { planClient } from "../src/client/plan.js";
+import { PY_RUNTIME_OWN_MEMBERS, TS_RUNTIME_CLIENT_MEMBERS } from "../src/client/targets/registry.js";
+import { indexGraph } from "../src/graph/index.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
+import { InvalidModelName } from "../src/emit/pack.js";
+import { emitContextOf, packOf } from "../src/emit/registry.js";
+import { inputsOf } from "../src/kit/inputs.js";
+
+const ROOT = join(import.meta.dirname, "..");
+const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+const ODD = `openapi: 3.1.0
+info: { title: Odd Names, version: "1" }
+paths:
+  /constants:
+    get:
+      operationId: listConstants
+      tags: [constants]
+      parameters:
+        - { name: X-Channel, in: header, schema: { type: string, enum: [a, b] } }
+        - { name: "service_ids[]", in: query, schema: { type: array, items: { type: string, enum: [x, y] } } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  "api-overview": { type: object, properties: { "ssh_key.fingerprints": { type: object, properties: { a: { type: string } } } } }
+  /credentials:
+    get:
+      operationId: listCredentials
+      tags: [credentials]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object } } } } }
+`;
+
+function load(spec: string) {
+  const text = readFileSync(spec, "utf8");
+  const inputs = inputsOf({}, { cwd: ROOT, project: null, specOverride: spec, specText: text });
+  const graph = graphOfView(legacyApi(spec, { text }));
+  return { inputs, graph, model: planClient(graph, inputs.client, inputs.lock) };
+}
+
+const specs = (): string[] => {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-names-"));
+  const odd = join(dir, "odd.yaml");
+  writeFileSync(odd, ODD);
+  return [odd, join(ROOT, "runtime/vectors/specs/request.yaml"), join(ROOT, "runtime/vectors/specs/options.yaml")];
+};
+
+describe("planner names every pack can declare", () => {
+  for (const spec of specs()) {
+    test(`${spec.split("/").at(-1)}: type names are identifiers, root resources avoid runtime members, and all three packs emit`, () => {
+      const { inputs, graph, model } = load(spec);
+      for (const symbol of model.types.values()) {
+        for (const target of ["ts", "python", "go"] as const) {
+          const name = symbol.names[target]?.name;
+          if (name) expect(name, `${target} ${symbol.id}`).toMatch(IDENTIFIER);
+        }
+      }
+      // The accessor chain a client exposes is the operations' planned path (what bind checks).
+      for (const contract of model.operations.values()) {
+        const ts = contract.names.ts?.path[0];
+        const py = contract.names.python?.path[0];
+        if (ts && (contract.names.ts?.path.length ?? 0) > 1) expect(TS_RUNTIME_CLIENT_MEMBERS, `ts resource ${ts}`).not.toContain(ts);
+        if (py && (contract.names.python?.path.length ?? 0) > 1) expect(PY_RUNTIME_OWN_MEMBERS, `python resource ${py}`).not.toContain(py);
+      }
+      const index = indexGraph(graph);
+      for (const target of ["ts", "python", "go"] as const) {
+        const ctx = emitContextOf(model, graph, index, inputs, target);
+        expect(() => packOf(target)!.emit(ctx), target).not.toThrow();
+      }
+    });
+  }
+
+  test("a pack refuses a name it cannot declare with the one diagnosed error, never a repair", () => {
+    const error = new InvalidModelName("go", "X-Bad", "type t");
+    expect(error.message).toBe('go pack: the model names type t "X-Bad", which is not a Go identifier');
+  });
+});

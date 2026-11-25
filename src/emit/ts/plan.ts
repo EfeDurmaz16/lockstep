@@ -13,7 +13,7 @@ import type { OperationContract, ResourceNode, WireField } from "../../client/mo
 import { Scope } from "../../codegen/scope.js";
 import type { OperationKey } from "../../match/key.js";
 import type { OperationDescriptorData } from "../descriptor.js";
-import type { EmitContext } from "../pack.js";
+import { InvalidModelName, type EmitContext } from "../pack.js";
 import { descriptorConstName } from "../descriptor.js";
 import { fieldName, valueBodyOf } from "./calls.js";
 import { CLIENT_MODULE, isIdentifier, paramsTypeName, resourceModule } from "./layout.js";
@@ -58,12 +58,10 @@ export interface KitPlan {
 }
 
 /** A model name the TypeScript kit cannot declare as written. The emitter never repairs a name (decision 0.3). */
-export class InvalidTsName extends Error {
-  readonly identifier: string;
+export class InvalidTsName extends InvalidModelName {
   constructor(identifier: string, what: string) {
-    super(`ts pack: the model names ${what} "${identifier}", which is not a TypeScript identifier`);
+    super("ts", identifier, what);
     this.name = "InvalidTsName";
-    this.identifier = identifier;
   }
 }
 
@@ -184,7 +182,10 @@ function buildPlan(ctx: EmitContext): KitPlan {
         entry: entryOf(contract),
         constName: descriptorConstName(contract.canonical.full),
         ...(pagerSymbol ? { pager: { node: placeAt(pagerSymbol.path, "pager"), name: pagerSymbol.path.at(-1)!, path: pagerSymbol.path } } : {}),
-        aliases: (names.aliases ?? []).map((alias) => ({ node: placeAt(alias, "alias"), name: alias.at(-1)!, path: alias })),
+        // An alias whose parent resource the model does not plan on TypeScript (Spotify's flat browseCategories.*
+        // aliases of a nested resource) is left out, as the Python and Go packs leave it out: no node can hold it.
+        aliases: (names.aliases ?? []).filter((alias) => byChain.has(alias.slice(0, -1).join(".")))
+          .map((alias) => ({ node: placeAt(alias, "alias"), name: alias.at(-1)!, path: alias })),
       });
     }
   }

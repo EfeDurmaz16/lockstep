@@ -16,7 +16,7 @@ import type { Sym } from "../../codegen/sym.js";
 import { pyString, pyWriter } from "../../codegen/writers/py.js";
 import { PY_TYPE_RESERVED, PYDANTIC_MODEL_RESERVED } from "../../client/targets/registry.js";
 import { isTypeRef, type Field, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
-import type { EmitContext } from "../pack.js";
+import { InvalidModelName, type EmitContext } from "../pack.js";
 import type { EmittedType } from "../types.js";
 import { localImports, T, type PyLayout } from "./layout.js";
 import { pyIdentifier, pyTyping, walkShape, type AnnOptions, type Side, type Typing } from "./typing.js";
@@ -72,7 +72,6 @@ export interface PyModels {
   /** Planned TypeSymbol ids with their emitted name, for bind. */
   readonly emittedTypes: readonly { id: TypeId; name: string }[];
   /** Planned names that are not Python identifiers: not declared, their uses written out. */
-  readonly unspellable: readonly { id: TypeId; name: string }[];
 }
 
 export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = pyTyping(ctx, layout)): PyModels {
@@ -80,7 +79,6 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
   const exports = new Map<string, Sym>();
   const packageScope = new Scope(`${layout.pkg}/types`, { reserved: PY_TYPE_RESERVED });
   const emittedTypes = new Map<TypeId, string>();
-  const unspellable: { id: TypeId; name: string }[] = [];
 
   // First pass: what each module declares.
   interface Planned { readonly planned: string; readonly module: string; readonly decls: Decl[]; readonly byName: Map<string, Decl> }
@@ -90,12 +88,7 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
     const decls: Decl[] = [];
     for (const entry of entries) {
       const decl = ctx.graph.types.get(entry.id);
-      if (!pyIdentifier(entry.name)) {
-        // A planned name Python cannot spell is a model bug (change request): the decl is not declared, and every
-        // use is written out structurally (an object as Dict[str, object]). Recorded so the caller can report it.
-        unspellable.push({ id: entry.id, name: entry.name });
-        continue;
-      }
+      if (!pyIdentifier(entry.name)) throw new InvalidModelName("python", entry.name, `type ${entry.id}`);
       decls.push({ entry, name: entry.name, side: entry.variant === "input" ? "input" : "output", twin: false, decl });
       emittedTypes.set(entry.id, entry.name);
       const twin = typing.twins.get(entry.id);
@@ -178,7 +171,7 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
   }
 
   files.push(...typesTable(layout, exports));
-  return { files, exports, typing, emittedTypes: [...emittedTypes].map(([id, name]) => ({ id, name })), unspellable };
+  return { files, exports, typing, emittedTypes: [...emittedTypes].map(([id, name]) => ({ id, name })) };
 }
 
 function declaration(layout: PyLayout, typing: Typing, item: Decl, options: AnnOptions, quote: (symbol: Sym) => boolean): Code {

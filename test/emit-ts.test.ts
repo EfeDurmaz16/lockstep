@@ -24,7 +24,7 @@ import type { KitFile } from "../src/kit/generate.js";
 import { emitContextOf } from "../src/emit/registry.js";
 import type { EmitContext, EmitResult } from "../src/emit/pack.js";
 import { emitApiMd, emitResources, tsPack } from "../src/emit/ts/index.js";
-import { InvalidTsName, kitPlan } from "../src/emit/ts/plan.js";
+import { kitPlan } from "../src/emit/ts/plan.js";
 import { BASE_CLIENT_MEMBERS } from "../src/emit/ts/client.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -43,13 +43,9 @@ const REAL_SPECS = new Set(["harbor", "resend"]);
  * Kits the pack refuses today because the model plans a name the kit cannot declare. The pack throws and never
  * repairs a name (decision 0.3); each is a change request to the planner in the stage report.
  */
-const REFUSED: Readonly<Record<string, { error: new (...args: never[]) => Error; text: string }>> = {
-  // The X-Channel header's enum is planned as the type `X-ChannelParam`. Next in line: the root resource
-  // `constants` would shadow BaseClient.constants (TS_PROFILE.runtimeNames.client lacks the runtime's members).
-  "vectors-request": { error: InvalidTsName, text: '"X-ChannelParam"' },
-  // The lifted X-Vopts-Version header's enum is planned as the type `X-Vopts-VersionParam`.
-  "vectors-options": { error: InvalidTsName, text: '"X-Vopts-VersionParam"' },
-};
+// Every fixture kit is emitted now: the planner spells identifiers from hint words and keeps root resources clear of
+// BaseClient's members (`constants` becomes `constants_2`). A refusal would be listed here with its error.
+const REFUSED: Readonly<Record<string, { error: new (...args: never[]) => Error; text: string }>> = {};
 const MAX_FILE_LINES = 50_000;
 
 const scratch = mkdtempSync(join(tmpdir(), "lockstep-emit-ts-"));
@@ -257,8 +253,13 @@ describe("the TypeScript kit layout and surface", () => {
   test("a top-level resource named like a BaseClient member is a CodegenCollision", () => {
     const ctx = contextOf(join(ROOT, "examples/harbor/openapi.yaml"));
     const root = ctx.model.resources;
+    // The planner keeps clear of BaseClient's members; a hand-made model that does not still meets the pack's scope.
     const children = root.children.map((child) => (child.path[0] === "health" ? { ...child, symbols: { ...child.symbols, ts: { ...child.symbols.ts!, name: "withOptions" } } } : child));
-    const renamed: EmitContext = { ...ctx, model: { ...ctx.model, resources: { ...root, children } } };
+    const operations = new Map([...ctx.model.operations].map(([key, contract]) => {
+      const ts = contract.names.ts;
+      return [key, contract.resource[0] === "health" && ts ? { ...contract, names: { ...contract.names, ts: { ...ts, path: ["withOptions", ...ts.path.slice(1)] } } } : contract] as const;
+    }));
+    const renamed: EmitContext = { ...ctx, model: { ...ctx.model, operations, resources: { ...root, children } } };
     expect(() => tsPack.emit(renamed)).toThrow(CodegenCollision);
     expect(() => tsPack.emit(renamed)).toThrow('"withOptions" is declared twice in class HarborClient');
   });

@@ -71,7 +71,8 @@ const key = (id: TypeId, variant: TypeVariant): string => `${id}|${variant}`;
 
 /** Pure. Partition rule above. */
 export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex, target: SdkTarget,
-  layout: { modelsRoot: string; maxLinesPerModule: number }): TypePlan {
+  layout: { modelsRoot: string; maxLinesPerModule: number; segment?: (raw: string) => string }): TypePlan {
+  const segment = layout.segment ?? ((raw: string) => raw);
   const order = new Map<OperationKey, number>();
   [...graph.operations.keys()].forEach((opKey, position) => order.set(opKey, position));
 
@@ -140,7 +141,7 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
   };
   const total = (list: readonly Draft[]): number => list.reduce((sum, draft) => sum + draft.lines, 0);
   for (const [head, list] of groups) {
-    const base = `${layout.modelsRoot}/${head}`;
+    const base = `${layout.modelsRoot}/${segment(head)}`;
     if (total(list) <= layout.maxLinesPerModule) {
       place(base, list);
       continue;
@@ -153,7 +154,7 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
       bySecond.set(second, rows);
     }
     for (const [second, rows] of bySecond) {
-      const module = second ? `${base}/${second}` : base;
+      const module = second ? `${base}/${segment(second)}` : base;
       if (total(rows) <= layout.maxLinesPerModule) {
         place(module, rows);
         continue;

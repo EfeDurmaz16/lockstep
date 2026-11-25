@@ -8,9 +8,11 @@ import { formatGates, gatesFailed, gateTargets, runKitGates, tscErrors, type Gat
 import { sdkNotices } from "../emit/registry.js";
 import { generateKit, StrictError, writeKit } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
+import { InvalidModelName } from "../emit/pack.js";
+import { CodegenCollision } from "../codegen/scope.js";
 import { arg } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { commandGeneration, generateOutOf, projectOf, sources, specFrom, warnIfStub } from "./shared.js";
+import { commandGeneration, generateOutOf, projectOf, sources, specFrom, topErrorCodes, warnIfStub } from "./shared.js";
 
 /**
  * `lockstep generate`: resolveInputs, the graph, generateKit, writeKit (design-pr3 3.15), then the kit gates
@@ -39,12 +41,7 @@ function reportGates(out: string, outcomes: readonly GateOutcome[]): void {
   const errors = tscErrors(outcomes);
   if (errors.length === 0 && existsSync(report)) rmSync(report);
   if (errors.length > 0) {
-    const byCode = new Map<string, number>();
-    for (const error of errors) {
-      const code = error.message.slice(0, error.message.indexOf(":"));
-      byCode.set(code, (byCode.get(code) ?? 0) + 1);
-    }
-    const top = [...byCode.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([code, count]) => `${code} x${count}`);
+    const top = topErrorCodes(errors);
     writeFileSync(report, [
       "# Compile report",
       "",
@@ -84,8 +81,11 @@ function generateAndWrite(argv: string[]): KitIdentity | undefined {
     // declares, and writes nothing.
     kit = generateKit(graphOfView(view), inputs, loaded);
   } catch (error) {
-    if (!(error instanceof StrictError)) throw error;
+    // A pack that refuses the model (a name it cannot declare, two names that collide) is a diagnosed refusal,
+    // exit 1 with the reason, not an internal error.
+    if (!(error instanceof StrictError) && !(error instanceof InvalidModelName) && !(error instanceof CodegenCollision)) throw error;
     process.stderr.write(`${error.message}\n`);
+    if (!(error instanceof StrictError)) process.stderr.write("lockstep wrote nothing: the model names something a generated SDK cannot declare. This is a Lockstep naming bug; please report it with the spec.\n");
     return undefined;
   }
   const { written, skipped } = writeKit(kit, out);
