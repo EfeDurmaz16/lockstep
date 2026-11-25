@@ -103,6 +103,12 @@ export interface SubjectDeps {
   runtime: RuntimeContext;
   scratch: string;
   goCacheDir: string;
+  /**
+   * The token the subject is configured with: the run's placeholder (DESIGN 4.7) or a fake token.
+   * Never the real secret. Not in DESIGN 3.5, which names no way to hand the placeholder to a
+   * subject. Default: FAKE_CREDENTIAL of src/subjects/kit.ts.
+   */
+  credential?: string;
 }
 
 /* ------------------------------------------------------------------- kit */
@@ -114,6 +120,22 @@ export interface TempKitOptions {
 }
 
 export type TempKit = { kitDir: string } | { refused: string };
+
+/**
+ * Why a kit subject could not be started, for the load finding the engine raises (LS-KIT-COMPILE
+ * for "load-failed"). A kit that has no package for the surface at all is not a load failure: its
+ * operations are "no-binding" and `loadFailure()` is undefined.
+ */
+export interface KitLoadFailure {
+  subject: SubjectId;
+  reason: Extract<NotProvable, "toolchain-missing" | "load-failed">;
+  /** The host's own words: the missing tool, the build output, the import error. */
+  detail: string;
+}
+
+export interface KitSubject extends Subject {
+  loadFailure(): KitLoadFailure | undefined;
+}
 
 /* --------------------------------------------------------------- mapping */
 
@@ -205,4 +227,13 @@ export interface DocsFence {
   lang: "sh" | "ts" | "python";
   code: string;
   documentedOutput?: JsonValue;
+}
+
+/**
+ * The docs subject. Its "operations" are fences: `SubjectCall.operationKey` is `fenceKey(fence)`
+ * ("README.md:70"), `SubjectCall.input` is not read, and the only mode is "call". Which API
+ * operation a fence reached is read off the recorded request by the engine.
+ */
+export interface DocsSubject extends Subject {
+  fences(): DocsFence[];
 }
