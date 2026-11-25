@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 import { languageInfo, languageOfFile, type LanguageId } from "../lang.js";
-import { detectPackage, extractLegacy, type LegacyExtraction } from "../routes/extract.js";
+import { detectPackage, extractLegacy, legacyPythonFiles, type LegacyExtraction } from "../routes/extract.js";
+import { extractPythonFilesAsync } from "../routes/extract-python.js";
 import { assemble, type ProducerOutput } from "./assemble.js";
 import { indexWitness, scanSources, unaccounted, witnessDataOf, type LiteralIndex } from "./claims/witness.js";
 import { resolveDelegation } from "./delegate.js";
@@ -270,23 +271,46 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
     }
   }
 
-  // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file.
+  // 4. Languages the old extractors still read, in one pass so their shared transport rules see every file. The
+  // python3 reader is a child process: it is started here and collected after step 5, so it runs while the
+  // tree-sitter frontend and the evaluator read the same files instead of before them.
   const legacyLanguages = present.filter((language) => legacyReads(language, legacyMode));
+  const pythonFiles = legacyLanguages.includes("python") ? legacyPythonFiles(files, legacyLanguages) : [];
+  const pythonRun = pythonFiles.length ? extractPythonFilesAsync(pythonFiles) : undefined;
+
+  // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
+  // Each program is read first as if its old reader runs (python3 found and done in time); a language whose old
+  // reader did not run is read again below as with the frontend alone.
+  const programs = programsOf(files, present).map((program) => {
+    const expected = program.languages.every((language) => legacyReads(language, legacyMode));
+    return { program, expected };
+  });
+  const firstReads: Array<{ read?: Awaited<ReturnType<typeof readProgram>>; error?: unknown }> = [];
+  for (const { program, expected } of programs) {
+    try {
+      firstReads.push({ read: await readProgram(absolute, program, generator, expected, kind) });
+    } catch (error) {
+      firstReads.push({ error });
+    }
+  }
+
   let legacy: LegacyExtraction | undefined;
   let legacyOutput: ProducerOutput | undefined;
   if (legacyLanguages.length) {
-    legacy = extractLegacy(absolute, { files, languages: legacyLanguages, ...(options.label ? { label: options.label } : {}) });
+    const python = pythonRun ? ((await pythonRun) ?? null) : undefined;
+    legacy = extractLegacy(absolute, { files, languages: legacyLanguages, ...(options.label ? { label: options.label } : {}), ...(python !== undefined ? { python } : {}) });
     legacyOutput = fromExtraction(legacy);
     passThrough.push(...publicPassThrough(legacy));
   }
 
-  // 5. Languages with a syntax frontend: lowering, the evaluator and the client graph, one output per program.
   // A language whose old reader did not run (python3 missing or stopped) is read as with the frontend alone.
   const notRead = new Set(legacy?.notRead ?? []);
-  for (const program of programsOf(files, present)) {
+  for (const [at, { program, expected }] of programs.entries()) {
     const dual = program.languages.every((language) => legacyReads(language, legacyMode) && !notRead.has(language));
     try {
-      const read = await readProgram(absolute, program, generator, dual, kind);
+      const first = firstReads[at]!;
+      if (dual === expected && !first.read) throw first.error;
+      const read = dual === expected ? first.read! : await readProgram(absolute, program, generator, dual, kind);
       // While the old extractors also read a language, they decide what is unread there whenever they saw
       // anything in it: the evaluator adds the facts it read (which remove the old unread sites they
       // resolve) but not its own unread sites. Its unread sites count only where the old extractors are blind.
