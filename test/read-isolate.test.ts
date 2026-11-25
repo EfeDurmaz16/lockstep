@@ -1,8 +1,8 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { readSdkIsolated } from "../src/read/isolate.js";
+import { readSdkIsolated, warmReader } from "../src/read/isolate.js";
 import { listSourceFiles } from "../src/read/files.js";
 
 const roots: string[] = [];
@@ -47,6 +47,32 @@ describe("readSdkIsolated", () => {
       expect(read.witness.size).toBe(0);
     } finally {
       process.env.PATH = path;
+    }
+  });
+
+  // The CLI entry starts the worker before it cuts the environment down to the allowlist. The worker must
+  // read with the environment of the read: a child it starts (python3) gets nothing that was dropped since.
+  it("reads in a worker started earlier with the environment the read was asked with", async () => {
+    const seen = join(tree({}), "env.txt");
+    const bin = tree({ "python3": `#!/bin/sh\nenv > ${JSON.stringify(seen)}\n` });
+    chmodSync(join(bin, "python3"), 0o755);
+    const sdk = tree({ "client.py": "class C:\n    def get(self):\n        return self._get('/x')\n" });
+    const path = process.env.PATH;
+    process.env.LOCKSTEP_TEST_DROPPED = "set when the worker started";
+    // A heap size no other test uses: this worker is the one the read takes.
+    warmReader(448);
+    delete process.env.LOCKSTEP_TEST_DROPPED;
+    process.env.LOCKSTEP_TEST_KEPT = "set when the read was asked for";
+    process.env.PATH = `${bin}${delimiter}${path ?? ""}`;
+    try {
+      await readSdkIsolated(sdk, { maxHeapMb: 448, label: "env" });
+      const names = readFileSync(seen, "utf8").split("\n").map((line) => line.split("=", 1)[0]);
+      expect(names).toContain("LOCKSTEP_TEST_KEPT");
+      expect(names).toContain("PATH");
+      expect(names).not.toContain("LOCKSTEP_TEST_DROPPED");
+    } finally {
+      process.env.PATH = path;
+      delete process.env.LOCKSTEP_TEST_KEPT;
     }
   });
 

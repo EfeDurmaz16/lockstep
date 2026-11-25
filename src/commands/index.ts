@@ -44,19 +44,19 @@ export const COMMANDS: readonly Command[] = [
   { name: "bump", group: "provider", summary: "semver bump and changelog from the diff", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "sync", group: "provider", summary: "fix pull request per SDK repo; dry run unless --write", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "audit", group: "provider", summary: "published clients vs live HTTP", flags: legacy, load: lazy(() => import("./audit.js")) },
-  { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, load: lazy(() => import("./adapt.js")) },
+  { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, readsSource: true, load: lazy(() => import("./adapt.js")) },
   { name: "docs-check", group: "provider", summary: "docs examples vs spec, SDKs and CLI", flags: "own", load: lazy(() => import("./docs-check.js")) },
   { name: "run", group: "provider", summary: "generate into lockstep-out", flags: legacy, load: lazy(() => import("./run.js")) },
   // No spec yet
-  { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, load: lazy(() => import("./routes.js")) },
-  { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, load: lazy(() => import("./routes.js")) },
+  { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
+  { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
   { name: "org", group: "no-spec", summary: "facts about a company's SDKs, CLIs and MCP servers, two links each", flags: "own", load: lazy(() => import("./org.js")) },
   { name: "recover", group: "no-spec", summary: "draft OpenAPI with provenance", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "import", group: "no-spec", summary: "OpenAPI 3.1 from traffic or a collection", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "record", group: "no-spec", summary: "record your tests to HAR", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   // Integrator
   { name: "trust", group: "integrator", summary: "spec vs live GET, plus published-SDK lag", flags: legacy, load: lazy(() => import("./trust.js")) },
-  { name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends", flags: READ_FLAGS, load: lazy(() => import("./read.js")) },
+  { name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends", flags: READ_FLAGS, readsSource: true, load: lazy(() => import("./read.js")) },
   // Also
   { name: "analyze", group: "also", summary: "spec summary, optionally the IR to a file", flags: legacy, load: lazy(() => import("./analyze.js")) },
   { name: "init", group: "also", summary: "write lockstep.yaml, adapters and a scenario file", flags: legacy, load: lazy(() => import("./init.js")) },

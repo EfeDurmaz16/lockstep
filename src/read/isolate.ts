@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Worker } from "node:worker_threads";
+import { SHARE_ENV, Worker } from "node:worker_threads";
 import { indexWitness, type WitnessData } from "./claims/witness.js";
 import type { ReadOptions, ReadResult } from "./index.js";
 import type { AbstainReason, SdkModel } from "./model.js";
@@ -106,16 +106,35 @@ function spawnSlot(heapMb: number): Slot {
     eval: true,
     workerData: { entryUrl: entry.href, lockstepReader: true, ...(typescript ? { typescript } : {}) },
     resourceLimits: { maxOldGenerationSizeMb: heapMb },
+    // The worker shares this thread's environment instead of copying it when it starts: a worker started
+    // before the CLI cut the environment down to its allowlist reads, and hands a child (python3), what this
+    // thread holds when the read is asked for.
+    env: SHARE_ENV,
+
     stdout: false,
     stderr: false,
   });
   const slot: Slot = { worker, heapMb };
-  // A worker that dies while idle is never handed a job.
-  worker.once("exit", () => {
+  // A worker that dies while idle is never handed a job, and its error is not an uncaught one of this thread.
+  const drop = (): void => {
     const at = idle.indexOf(slot);
     if (at !== -1) idle.splice(at, 1);
-  });
+  };
+  worker.once("exit", drop);
+  worker.on("error", drop);
   return slot;
+}
+
+/**
+ * Start a worker now, before a read is asked for: it loads the reader (about 60 ms) while this thread loads
+ * the command that will ask. The CLI entry calls it for the commands that read a source. The worker waits
+ * idle and never keeps the process alive; the first read with this heap size takes it.
+ */
+export function warmReader(maxHeapMb: number = DEFAULT_MAX_HEAP_MB): void {
+  if (running > 0 || idle.some((slot) => slot.heapMb === maxHeapMb)) return;
+  const slot = spawnSlot(maxHeapMb);
+  slot.worker.unref();
+  idle.push(slot);
 }
 
 async function acquire(heapMb: number): Promise<Slot> {

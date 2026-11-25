@@ -44,6 +44,8 @@ export interface Command {
   flags: "legacy-global" | "own" | readonly FlagSpec[];
   /** record: arguments after "--" belong to the customer's command and are not checked. */
   rawAfterDoubleDash?: boolean;
+  /** The command reads a source with the reader's worker: the CLI entry starts that worker before anything else loads. */
+  readsSource?: boolean;
   /** Left out of help --all. */
   hidden?: boolean;
   load: () => Promise<CommandModule>;

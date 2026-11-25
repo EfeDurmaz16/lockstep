@@ -2,7 +2,7 @@
 // The lockstep entry point. Every command is one row in src/commands/index.ts and one module under
 // src/commands; dispatch() keeps the order the old if-chain had: help, the table, the spec shortcut,
 // then "unknown command" with exit 2.
-import { dispatch } from "./commands/registry.js";
+import { dispatch, findCommand } from "./commands/registry.js";
 import { CannotJudgeError, EXIT } from "./exit-policy.js";
 
 async function main(): Promise<void> {
@@ -19,6 +19,9 @@ async function main(): Promise<void> {
     process.exitCode = await dispatch(argv);
     return;
   }
+  // A command that reads a source starts the reader's worker first: it loads while this thread loads the
+  // runtime and the command. It shares this thread's environment, so it reads with the one cut down below.
+  if (findCommand(argv[0] ?? "")?.readsSource) void import("./read/isolate.js").then((reader) => reader.warmReader());
   // The runtime reads the environment once, through an allowlist; .env is read only with --env-file.
   const { bootstrapRuntime } = await import("./runtime/bootstrap.js");
   const boot = await bootstrapRuntime(argv);
