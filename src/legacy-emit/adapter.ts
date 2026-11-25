@@ -6,24 +6,19 @@
  *
  *   adapterSurfacePlan      the SurfacePlan the emitters and surface-manifest.json read
  *   adapterMember           resourceAliasMaps, surfaceNs, aliasName
- *   adapterMethodIds        methodIds, methodId
- *   adapterRawPagers        pagerMethodId
  *   adapterNamespacePager   nsPagerName (`paginate`, `paginate<Alias>`)
  *   adapterFieldNames       the semantic parameter, keyword, Go field, CLI flag and MCP property names
- *   adapterRawPathParams    uniqueParamNames on the raw methods' path parameters
- *   adapterGo               the Go service and method generateGoKit writes, the name change impact prints
+ *   adapterGo               the Go service and method, the name change impact prints
  *   adapterCli              cliNames and FlagNames
  *   adapterMcpTool          buildMcpServerPlan's tool names; adapterClassicTool: classicToolName
- *   adapterDocsAnchor       the docs anchor of an operation
  *   adapterIdentity         every brand string a surface prints: the product, the one env prefix, the one
  *                           credential and base URL names, packages, bins, client classes, the version, the
  *                           Go package and module, and the MCP server's names
- *   adapterPageable         isPageable; adapterPage: the page strategy
- *   adapterExamples         the example value set; adapterGoldenPath and legacyGoldenPath: the quickstart order
+ *   adapterPageable         isPageable; legacyGoldenPath: the quickstart order
  *
  * Pure: no module state, no file, no environment. It imports src/client and is
  * never imported by it. Lookups are keyed by the graph's OperationKey; a
- * legacy operation built by toLegacyIr carries its key (adapterKey).
+ * legacy operation built by toLegacyIr carries its key (legacyKeyOf).
  *
  * Python keeps the path parameters in declared order in the SurfacePlan, as
  * the legacy SDK lists them, so kits stay byte-identical; the contract lists
@@ -40,9 +35,9 @@ import type { LockfileV1 } from "../lock/v1-types.js";
 import { surfaceOperationKeys } from "../surface/manifest.js";
 import { generationClientConfig, legacyResources, planClient, type ClientConfig, type GenerationSettings } from "../client/plan.js";
 import type { OperationKey } from "../match/key.js";
-import type { ClientModel, ExampleValues, OperationContract, PageStrategy, TargetSymbol, WireField } from "../client/model.js";
+import type { ClientModel, OperationContract, TargetSymbol, WireField } from "../client/model.js";
 import { childAccessor, namespaceOf, type MemberTarget } from "../client/names/collisions.js";
-import { goTypeStem, rawMethodIds, rawPagerIds, rawPathParamNames, resourceClassNames, type RawPagers, type ResourceClassNames } from "../client/names/legacy.js";
+import { rawMethodIds, rawPathParamNames, resourceClassNames, type ResourceClassNames } from "../client/names/legacy.js";
 import { flatIdent } from "../client/names/solve.js";
 import { resourceNodes } from "../client/resources.js";
 import type { TargetId } from "../client/targets/registry.js";
@@ -57,13 +52,6 @@ import type {
 /* ------------------------------------------------------------------------
  * Keys and contracts.
  * --------------------------------------------------------------------- */
-
-/** The graph key of a legacy operation. Throws for an operation toLegacyIr did not build. */
-export function adapterKey(op: Operation): OperationKey {
-  const key = legacyOperationKey(op);
-  if (!key) throw new Error(`adapter: ${op.method.toUpperCase()} ${op.path} was not built by toLegacyIr, so it has no graph key`);
-  return key;
-}
 
 /** The contract of one operation. Throws when the model does not hold it. */
 export function adapterContract(model: ClientModel, key: OperationKey): OperationContract {
@@ -101,28 +89,6 @@ export function adapterMember(model: ClientModel, key: OperationKey, target: Mem
   return { namespace: symbol.namespace ?? symbol.path[0] ?? "", method: symbol.name, path: symbol.path };
 }
 
-/** methodIds: the raw client method per operation, keyed by OperationKey. */
-export function adapterMethodIds(model: ClientModel, target: MemberTarget): ReadonlyMap<OperationKey, string> {
-  return rawMethodIds(model, target);
-}
-
-/** pagerMethodId: the raw primary and deprecated pagers of every paged operation. */
-export function adapterRawPagers(model: ClientModel, target: MemberTarget): ReadonlyMap<OperationKey, RawPagers> {
-  return rawPagerIds(model, target);
-}
-
-/**
- * uniqueParamNames on a raw method: the path parameter names in declared order. TypeScript's equal the contract's;
- * Python's raw methods keep the identifier of the wire name where the semantic method snake-cases it.
- */
-export function adapterRawPathParams(graph: ApiGraph, key: OperationKey, target: MemberTarget, sanitize = true): readonly { wire: string; name: string }[] {
-  const node = graph.operations.get(key);
-  if (!node) throw new Error(`adapter: the graph has no operation ${key}`);
-  const wires = declaredPathWires(node);
-  const names = rawPathParamNames(wires, target, sanitize);
-  return wires.map((wire, at) => ({ wire, name: names[at]! }));
-}
-
 /** nsPagerName: the namespace pager (`paginate`, `paginate<Alias>`, Go `<Method>AutoPaging`, CLI `--all`). */
 export function adapterNamespacePager(model: ClientModel, key: OperationKey, target: TargetId): string | undefined {
   return adapterContract(model, key).page?.symbols[target]?.name;
@@ -146,11 +112,6 @@ export function adapterGo(model: ClientModel, key: OperationKey): AdapterGo | un
   if (!symbol) return undefined;
   const pager = adapterNamespacePager(model, key, "go");
   return { service: symbol.path[0] ?? "", method: symbol.name, ...(pager ? { pager } : {}) };
-}
-
-/** The stem of an operation's Go types: `<stem>Params`, `<stem>Body`, `<stem>Item`. */
-export function adapterGoTypeStem(model: ClientModel, key: OperationKey): string {
-  return goTypeStem(model, key);
 }
 
 /** `Service.Method`, the Go name `lockstep names` and change impact print. */
@@ -185,30 +146,13 @@ export function adapterClassicTool(model: ClientModel, key: OperationKey): strin
   return adapterContract(model, key).mcp.classicTool;
 }
 
-export function adapterDocsAnchor(model: ClientModel, key: OperationKey): string {
-  return adapterContract(model, key).docs.anchor;
-}
-
 /* ------------------------------------------------------------------------
- * Pages, examples, the golden path.
+ * Pages.
  * --------------------------------------------------------------------- */
 
 /** isPageable: the SDKs walk this list. */
 export function adapterPageable(model: ClientModel, key: OperationKey): boolean {
   return adapterContract(model, key).page !== undefined;
-}
-
-export function adapterPage(model: ClientModel, key: OperationKey): PageStrategy | undefined {
-  return adapterContract(model, key).page;
-}
-
-export function adapterExamples(model: ClientModel, key: OperationKey): ExampleValues {
-  return adapterContract(model, key).examples;
-}
-
-/** The quickstart order for README, the quickstart files and CLI.md; [0] is the quickstart operation. */
-export function adapterGoldenPath(model: ClientModel): readonly OperationKey[] {
-  return model.goldenPath;
 }
 
 /* ------------------------------------------------------------------------
@@ -507,8 +451,6 @@ export interface LegacyNames {
   readonly surface: SurfacePlan;
   /** The raw client method per operation (methodIds). */
   readonly raw: Readonly<Record<MemberTarget, ReadonlyMap<OperationKey, string>>>;
-  /** The raw pagers of every paged operation (pagerMethodId). */
-  readonly pagers: Readonly<Record<MemberTarget, ReadonlyMap<OperationKey, RawPagers>>>;
   /** Component schema name to its type name (schemaAliases, pySchemaAliases). */
   readonly types: Readonly<Record<MemberTarget, ReadonlyMap<string, string>>>;
   readonly keys: ReadonlyMap<Operation, OperationKey>;
@@ -549,7 +491,6 @@ export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, s
     sanitize,
     surface,
     raw,
-    pagers: { ts: rawPagerIds(model, "ts", raw.ts), python: rawPagerIds(model, "python", raw.python) },
     types: { ts: typeNames("ts"), python: typeNames("python") },
     keys,
     routes: new Map([...keys].map(([op, key]) => [routeText(op), key] as const)),
@@ -604,26 +545,9 @@ export function legacyRawId(names: LegacyNames, op: Operation, target: MemberTar
   return found;
 }
 
-/** The raw pagers (pagerMethodId); absent for an operation the SDKs do not page. */
-export function legacyRawPager(names: LegacyNames, op: Operation, target: MemberTarget): RawPagers | undefined {
-  return names.pagers[target].get(legacyKeyOf(names, op));
-}
-
 /** isPageable. */
 export function legacyPageable(names: LegacyNames, op: Operation): boolean {
   return adapterPageable(names.model, legacyKeyOf(names, op));
-}
-
-/** The operation's SurfacePlan row. */
-export function legacyRow(names: LegacyNames, op: Operation): SurfaceOperationPlan {
-  const row = names.rows.get(legacyKeyOf(names, op));
-  if (!row) throw new Error(`adapter: ${op.method.toUpperCase()} ${op.path} has no surface plan row`);
-  return row;
-}
-
-/** The raw methods' path parameter names in declared order (uniqueParamNames). */
-export function legacyPathParams(names: LegacyNames, op: Operation, target: MemberTarget): string[] {
-  return adapterRawPathParams(names.graph, legacyKeyOf(names, op), target, names.sanitize).map((param) => param.name);
 }
 
 /** `Service.Method`, the Go name a legacy operation gets; absent for an operation Go emits no method for. */
@@ -637,36 +561,6 @@ export function legacyGoldenPath(names: LegacyNames): Array<{ resource: Resource
     const found = names.ops.get(key);
     return found ? [found] : [];
   });
-}
-
-/** One deprecated flat alias an SDK keeps for a nested name (design-pr3 decision 4): member `member` on the flat namespace `namespace`. */
-export interface LegacyAlias {
-  readonly namespace: string;
-  readonly member: string;
-  readonly op: Operation;
-  /** The operation's own flat namespace and method, where the alias forwards. */
-  readonly target: AdapterMember;
-}
-
-/**
- * The flat aliases the model keeps on one SDK target, by the flat namespace that carries them. An alias that is the
- * operation's own namespace and method already exists and is left out.
- */
-export function legacyAliases(names: LegacyNames, target: MemberTarget): Map<string, LegacyAlias[]> {
-  const out = new Map<string, LegacyAlias[]>();
-  for (const [key, { op }] of names.ops) {
-    const symbol = names.model.operations.get(key)?.names[target];
-    if (!symbol?.aliases) continue;
-    const own = adapterMember(names.model, key, target);
-    for (const path of symbol.aliases) {
-      const namespace = path[0];
-      const member = path.at(-1);
-      if (!namespace || !member || path.length !== 2 || (namespace === own.namespace && member === own.method)) continue;
-      const rows = out.get(namespace) ?? out.set(namespace, []).get(namespace)!;
-      rows.push({ namespace, member, op, target: own });
-    }
-  }
-  return out;
 }
 
 /** The Go `Service.Method` of every operation Go emits a method for, by the legacy operation id. */
@@ -684,20 +578,3 @@ export function legacyPager(names: LegacyNames, op: Operation, target: TargetId)
   return adapterNamespacePager(names.model, legacyKeyOf(names, op), target);
 }
 
-/**
- * The chain the client reaches a flat namespace through, as the SDK emitters write it: `[ns]` when nothing
- * nests, else the client's attribute for the root namespace and one accessor per level below it.
- */
-export function legacyChain(surface: SurfacePlan, ns: string, target: MemberTarget): string[] {
-  const rows = surface.namespaces;
-  if (!rows?.length) return [ns];
-  const namespaceSide = (row: SurfaceNamespacePlan): { resource: string; accessor: string } => (target === "ts" ? row.ts : row.py);
-  const node = rows.find((row) => namespaceSide(row).resource === ns);
-  if (!node) return [ns];
-  const byPath = new Map(rows.map((row) => [row.path.join("\0"), row] as const));
-  return node.path.map((_segment, at) => {
-    const row = byPath.get(node.path.slice(0, at + 1).join("\0"));
-    if (!row) return ns;
-    return at === 0 ? namespaceSide(row).resource : namespaceSide(row).accessor;
-  });
-}
