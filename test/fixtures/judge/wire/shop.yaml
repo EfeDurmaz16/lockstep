@@ -1,0 +1,156 @@
+# Fixture of the request and response judge tests. One base path, bearer security with one open
+# operation, a cursor-paged list, a create with a declared default and a readOnly id, and error
+# responses, so that every stage of DESIGN 4.4 has something to say.
+openapi: 3.0.3
+info:
+  title: Judge Shop
+  version: "1"
+servers:
+  - url: https://shop.example.test/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    NewOrder:
+      type: object
+      required: [total, currency]
+      properties:
+        id: { type: string, readOnly: true }
+        total: { type: integer }
+        currency: { type: string, enum: [usd, eur] }
+        note: { type: string, maxLength: 20 }
+        mode: { type: string, enum: [live, test], default: live }
+        customer:
+          type: object
+          properties:
+            email: { type: string }
+            name: { type: string }
+    Order:
+      type: object
+      required: [id, total, currency]
+      properties:
+        id: { type: string }
+        total: { type: integer }
+        currency: { type: string, enum: [usd, eur] }
+        note: { type: string }
+    OrderPage:
+      type: object
+      required: [data, has_more]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/Order" }
+        has_more: { type: boolean }
+        next_cursor: { type: string, nullable: true }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+paths:
+  /health:
+    get:
+      operationId: health
+      security: []
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+  /orders:
+    get:
+      operationId: listOrders
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, paid] }
+        - name: X-Tenant
+          in: header
+          required: true
+          schema: { type: string, pattern: "^t_[a-z0-9]+$" }
+      responses:
+        "200":
+          description: a page of orders
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OrderPage" }
+        "400":
+          description: bad request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewOrder" }
+      responses:
+        "201":
+          description: created
+          headers:
+            Location:
+              required: true
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400":
+          description: bad request
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /orders/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getOrder
+      responses:
+        "200":
+          description: one order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404":
+          description: not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+    delete:
+      operationId: deleteOrder
+      responses:
+        "204":
+          description: deleted
+  /orders/{id}/capture:
+    post:
+      operationId: captureOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: captured
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
