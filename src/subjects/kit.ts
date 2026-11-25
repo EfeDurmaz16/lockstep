@@ -51,6 +51,9 @@ const FINDING_SUBJECT: Record<KitSubjectId, string> = { ts: "sdk:typescript", py
 const BLAME: Record<KitSubjectId, SubjectSpec["blame"]> = { ts: "sdk", python: "sdk", "python-async": "sdk", go: "sdk", cli: "cli", mcp: "mcp" };
 /** The program a surface cannot run without. The Node hosts run on the Node that runs Lockstep. */
 const TOOLCHAIN: Partial<Record<SurfaceName, string>> = { python: "uv", go: "go" };
+/** The result budget of a kit's MCP server while it is a subject: large enough that nothing is cut. */
+export const MCP_RESULT_TOKENS_UNDER_TEST = 50_000_000;
+
 /** The client option a kit takes its credential in, for a manifest that names no credential env. */
 const CREDENTIAL_OPTION: Record<SurfaceName, string> = { ts: "apiKey", python: "api_key", go: "apiKey", cli: "apiKey", mcp: "apiKey" };
 
@@ -113,8 +116,17 @@ function loadSpecOf(manifest: SurfaceManifestV2, surface: SurfaceName, kitDir: s
   const target: WorkerTarget = surface;
   const token = deps.credential ?? FAKE_CREDENTIAL;
   const credentialEnv = manifest.env[surface]?.credential;
+  const base = loadSpecFor(manifest, target, kitDir);
+  // The MCP server cuts a result above its token budget on purpose and marks it `truncated`; the
+  // host hands over the result without that mark. The check is of what the server maps, not of
+  // the budget, so the server under test gets a budget no answer of a run reaches. It also has its
+  // destructive tools enabled: the proxy's admission policy is what keeps a delete off a live API,
+  // and a tool the server refuses to run would read as a call the subject cannot make.
+  const options = base.client?.options ?? {};
+  const client = surface === "mcp" ? { ...base.client, options: { ...options, args: [...(Array.isArray(options.args) ? options.args : []), "--max-result-tokens", String(MCP_RESULT_TOKENS_UNDER_TEST), "--allow-destructive", "*"] } } : base.client;
   return {
-    ...loadSpecFor(manifest, target, kitDir),
+    ...base,
+    ...(client ? { client } : {}),
     // The kit's own env name when the manifest has one: every surface reads it, and no option name is guessed.
     ...(credentialEnv ? { credentials: {}, env: { [credentialEnv]: token } } : { credentials: { [CREDENTIAL_OPTION[surface]]: token } }),
     bindings: kitBindings(manifest, target, deps.contract),

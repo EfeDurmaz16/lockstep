@@ -11,6 +11,8 @@
  *
  * Pure: no clock, no random number, no I/O.
  */
+import { DEFAULT_IDEMPOTENCY_HEADER } from "../contract/marks.js";
+import { needsCredential } from "../contract/security.js";
 import type { ContractOperation, SchemaHandle } from "../contract/types.js";
 import { queryPairs, queryText } from "../contract/params.js";
 import { pickResponse } from "../contract/responses.js";
@@ -97,9 +99,6 @@ function otherId(value: string): string {
   return reversed !== value ? reversed : `${value}0`;
 }
 
-function needsCredential(operation: ContractOperation): boolean {
-  return operation.security.some((alternative) => alternative.schemes.length > 0) && !operation.security.some((alternative) => alternative.schemes.length === 0);
-}
 
 function inputBody(call: SubjectCall): Record<string, unknown> | undefined {
   return isRecord(call.input.body) ? call.input.body : undefined;
@@ -343,7 +342,7 @@ export const LIES: readonly Lie[] = [
     plant: {
       point: "request",
       rewrite(sent, ctx) {
-        const key = (ctx.operation.node.retry.idempotencyHeader?.value ?? "idempotency-key").toLowerCase();
+        const key = (ctx.operation.node.retry.idempotencyHeader?.value ?? DEFAULT_IDEMPOTENCY_HEADER).toLowerCase();
         const request = { ...sent.request, headers: sent.request.headers.filter(([name]) => name.toLowerCase() !== key) };
         return [{ request, answer: { status: 503, body: { json: { error: "unavailable" } } } }, { ...sent, request }];
       },

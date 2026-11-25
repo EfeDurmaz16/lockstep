@@ -229,7 +229,9 @@ there; otherwise one is generated into scratch and removed afterwards
 (--gen forces that). A
 control sender, which sends the request the spec describes with no SDK
 in between, always runs first. --subject names the subjects to run
-(ts, python, python-async, go, cli, mcp, control).
+(ts, python, python-async, go, cli, mcp, control). --subject docs also
+runs the examples of the kit's README, each as one call; it runs only
+when named, and no operation has to be proven on it.
 
 Target: by default a local stand-in that answers from the spec.
 --base-url <url> (alias --against) checks a live API instead. A live
@@ -266,16 +268,21 @@ report: one static page, no script, nothing loaded from anywhere.
 --evolve adds answers the spec does not have yet (an unknown field, a
 new enum value, a dropped optional field). A subject that throws on one
 gets LS-DEC-FORWARD-COMPAT: advisory, or failing with --evolve=gate.
-Stand-in only. --self-test plants known lies on each subject after the
-run and prints how many were caught, per subject and per class, with
-every miss named. It measures the judges and the wiring to each
-subject, not whether the subject is correct.
+Stand-in only. --self-test plants known lies after the run and prints
+how many were caught, per subject and per class, with every miss named.
+A lie in the answer is sent to the subject, which makes the call again.
+A lie in the request or in the returned value is written into the
+recording of the subject's own proven call; the subject's code does not
+run again for it. A subject none of whose calls was proven gets no lie
+and is printed as NOT MEASURED. It measures the judges on each
+subject's traffic, not whether the subject is correct.
 
 Exit 0: no finding fails the run (operations that could not be proven
 are listed, they do not fail it). Exit 1: at least one finding blamed
 on an SDK, the CLI, the MCP server or the API, at high confidence.
-Exit 2: cannot judge (a bad flag, no subject loads, the target does not
-answer, the spec is refused, more operations are omitted than
+Exit 2: cannot judge (a bad flag, no subject loads, a subject made
+calls and none could be proven with no finding to say why, the target
+does not answer, the spec is refused, more operations are omitted than
 --max-omitted allows, or the spec is GraphQL: REST judgments only).
 A finding listed in lockstep-baseline.json does not fail the run until
 its expires date; --update-baseline --reason <text> accepts this run's.

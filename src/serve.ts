@@ -98,6 +98,8 @@ export async function startReferenceServer(
 ): Promise<ServeHandle> {
   const contract = contractOfApi(ir);
   const token = options?.token ?? REFERENCE_TOKEN;
+  // The default page size (20), not the 2 a check run judges on (RUN_PAGE_SIZE in src/engine/run.ts):
+  // a person reading this server wants lists the size an API returns; a run wants a second page out of three seeds.
   let target = standInTarget(contract);
   let armed: Array<{ key: string; kind: keyof typeof ARMED }> = [];
   let seq = 0;

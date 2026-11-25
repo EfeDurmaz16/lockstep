@@ -21,6 +21,7 @@ import { createValuePool, generateCall } from "../cases/values.js";
 import { readPath } from "../cases/serialize.js";
 import type { BuiltMap, CaseInput, FaultPlan, ValuePool, WireCase } from "../cases/types.js";
 import type { Contract, ContractOperation } from "../contract/types.js";
+import { needsCredential } from "../contract/security.js";
 import { makeFinding } from "../findings/fingerprint.js";
 import type { Finding } from "../findings/types.js";
 import { buildFlowGraph } from "../flows/graph.js";
@@ -34,8 +35,8 @@ import { isRecord } from "../source/json.js";
 import { pointerGet, type JsonPointer } from "../source/pointers.js";
 import { controlSubject, CONTROL_ID } from "../subjects/control.js";
 import { hostOf, kitSubjects } from "../subjects/kit.js";
-import { clip } from "../subjects/text.js";
-import type { KitSubject, KitSubjectId, Subject, SubjectCall, SubjectSpec } from "../subjects/types.js";
+import { clip, DOCS_ID } from "../subjects/text.js";
+import type { KitSubject, KitSubjectId, Subject, SubjectCall, SubjectDeps, SubjectSpec } from "../subjects/types.js";
 import { bindingsFor, readSurfaceManifest } from "../surface/manifest.js";
 import { loadBaseline, BASELINE_FILE, type Baseline } from "../suppress/baseline.js";
 import { closeLedger, openLedger, teardown } from "../targets/ledger.js";
@@ -44,7 +45,7 @@ import { READ_ONLY_POLICY, refusedReason } from "../targets/policy.js";
 import { makePlaceholders, startProxy } from "../targets/proxy.js";
 import { replayTarget } from "../targets/replay.js";
 import { faultScript, standInTarget } from "../targets/standin.js";
-import type { BudgetState, EvidenceRecord, PlaceholderMap, ProxySession, StandInTarget, Target, TeardownReport } from "../targets/types.js";
+import type { BudgetState, EvidenceRecord, Ledger, PlaceholderMap, ProxySession, SafetyPolicy, StandInTarget, Target, TeardownReport } from "../targets/types.js";
 import { strictTypeErrors } from "../typecheck.js";
 import { TEARDOWN_FILE } from "../verdict/report.js";
 import type { Verdict } from "../verdict/types.js";
@@ -225,6 +226,7 @@ interface CallMeta {
   built: BuiltMap;
   script?: Script;
   withoutCredential?: boolean;
+  expect?: Flow["steps"][number]["expect"];
 }
 
 /** One call of one sender: invoke, store the exchanges and the row. Returns the row and its records. */
@@ -248,6 +250,7 @@ async function send(state: RunState, sender: Sender, call: Omit<SubjectCall, "ca
     call: { ...call, callId },
     ...(meta.caseId !== undefined ? { caseId: meta.caseId } : {}),
     ...(meta.flow ? { flow: meta.flow } : {}),
+    ...(meta.expect && meta.expect.length > 0 ? { expect: [...meta.expect] } : {}),
     built: meta.built,
     result: result.kind === "ran" ? { kind: "ran", outcome: result.outcome, ms: result.ms } : result,
     ...(control && !state.judgedAs.deterministic ? { control } : {}),
@@ -297,9 +300,6 @@ async function runCases(state: RunState, sender: Sender, cases: readonly WireCas
 
 /* ------------------------------------------------------------------- flows */
 
-function needsCredential(operation: ContractOperation): boolean {
-  return operation.security.some((alternative) => alternative.schemes.length > 0) && !operation.security.some((alternative) => alternative.schemes.length === 0);
-}
 
 interface Built {
   input: CaseInput;
@@ -358,7 +358,7 @@ async function runFlow(state: RunState, sender: Sender, flow: Flow): Promise<voi
     // A step written with `auth: false` on an operation that asks for no credential is an ordinary call.
     const withoutCredential = step.auth === false && needsCredential(operation);
     const call: Omit<SubjectCall, "callId" | "script"> = { operationKey: step.operationKey, input: made.input, mode: step.mode, ...(withoutCredential ? { auth: false as const } : {}) };
-    const meta: CallMeta = { phase, shared, flow: tag, built: made.built, ...(withoutCredential ? { withoutCredential: true } : {}) };
+    const meta: CallMeta = { phase, shared, flow: tag, built: made.built, expect: step.expect, ...(withoutCredential ? { withoutCredential: true } : {}) };
     const { row, records } = await send(state, sender, call, meta);
     earlier[index] = answered(records);
     if (!isControl) continue;
@@ -543,6 +543,61 @@ function placeholdersOf(plan: CheckPlan): { map: PlaceholderMap; token?: string 
   return { map: new Map([[token, { credential: plan.target.credentials[0]!.env, placements }]]), token };
 }
 
+/** The page size of the stand-in a run is judged on: with three seeded records a list walk has a second page. */
+export const RUN_PAGE_SIZE = 2;
+
+/** The stand-in of a run. `check`, the self-test and observe judge on this one configuration. */
+export function runStandIn(contract: Contract, seed: number): StandInTarget {
+  return standInTarget(contract, { seed, pageSize: RUN_PAGE_SIZE });
+}
+
+export interface RunSubjects {
+  sessions: Map<string, ProxySession>;
+  depsOf(id: string): SubjectDeps;
+  control: Subject;
+  kits: KitSubject[];
+}
+
+/**
+ * The senders of a run: one proxy session per subject on one target, one ledger and one budget,
+ * the control, and one worker per kit surface. `runCheck` and the self-test both start here, so
+ * the self-test measures the wiring a check run uses. Everything started is pushed on `closers`.
+ */
+export async function startRunSubjects(input: {
+  contract: Contract;
+  target: Target;
+  ledger: Ledger;
+  budget: BudgetState;
+  runtime: RuntimeContext;
+  placeholder: PlaceholderMap;
+  closers: Array<() => Promise<unknown> | unknown>;
+  kit?: NonNullable<CheckPlan["kit"]>;
+  kitIds: readonly KitSubjectId[];
+  extraIds?: readonly string[];
+  policy?: SafetyPolicy;
+  scratch: string;
+  credentialOf?: (id: string) => string | undefined;
+}): Promise<RunSubjects> {
+  const { contract, target, ledger, budget, runtime, placeholder, closers } = input;
+  const sessions = new Map<string, ProxySession>();
+  for (const id of [CONTROL_ID, ...input.kitIds, ...(input.extraIds ?? [])]) {
+    const session = await startProxy({ target, contract, subject: id, ...(input.policy ? { policy: input.policy } : {}), ledger, budget, runtime, placeholder });
+    sessions.set(id, session);
+    closers.unshift(() => session.close());
+  }
+  const scratch = runtime.workspace.scratch(input.scratch);
+  const goCacheDir = join(runtime.workspace.root, "go-hosts");
+  const depsOf = (id: string): SubjectDeps => {
+    const credential = input.credentialOf?.(id);
+    return { contract, session: sessions.get(id)!, runtime, scratch, goCacheDir, ...(credential !== undefined ? { credential } : {}) };
+  };
+  const control = controlSubject(depsOf(CONTROL_ID));
+  closers.unshift(() => control.close());
+  const kits = input.kit && input.kit.dir !== "" && input.kitIds.length > 0 ? await kitSubjects(input.kit.dir, input.kit.source, [...input.kitIds], depsOf) : [];
+  for (const subject of kits) closers.unshift(() => subject.close());
+  return { sessions, depsOf, control, kits };
+}
+
 export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: RuntimeContext): Promise<Verdict> {
   const contract = plan.contract;
   const tool = options.tool ?? "check";
@@ -556,7 +611,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   const recorded = plan.target.kind === "replay" ? recordedTarget(plan.target.from) : undefined;
   let target: Target;
   let standIn: StandInTarget | undefined;
-  if (plan.target.kind === "stand-in") target = standIn = standInTarget(contract, { seed: plan.seed, pageSize: 2 });
+  if (plan.target.kind === "stand-in") target = standIn = runStandIn(contract, plan.seed);
   else if (plan.target.kind === "live") target = liveTarget(plan.target, runtime);
   else target = replayTarget(plan.target, contract);
   const judgedAs: JudgeFacts["target"] = recorded ?? { kind: plan.target.kind, deterministic: target.deterministic, responseBlame: target.responseBlame };
@@ -583,6 +638,8 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   const specs: SubjectSpec[] = [];
   /** The caller's subjects that did not load: in the manifest, not among the subjects an operation must be proven on. */
   const unloaded = new Set<string>();
+  /** The docs subject: judged and shown, never one of the subjects an operation must be proven on (a README calls a few operations). */
+  const docsOnly = new Set<string>();
   let teardownReport: TeardownReport | undefined;
   let typecheck: NonNullable<RunManifest["checks"]>["typecheck"] = "not-applicable";
   try {
@@ -593,38 +650,31 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
     const { map: placeholder, token } = placeholdersOf(plan);
     const kitIds = (plan.subjectIds ?? []) as KitSubjectId[];
     const extraIds = plan.extra?.ids ?? [];
-    const sessions = new Map<string, ProxySession>();
-    if (!cannotJudge) {
-      for (const id of [CONTROL_ID, ...kitIds, ...extraIds]) {
-        const session = await startProxy({ target, contract, subject: id, ...(live ? { policy: live.policy } : {}), ledger, budget, runtime, placeholder });
-        sessions.set(id, session);
-        closers.unshift(() => session.close());
-      }
-    }
-    const scratch = runtime.workspace.scratch("check-hosts");
-    const goCacheDir = join(runtime.workspace.root, "go-hosts");
-    const depsOf = (id: string) => {
-      // --trust-subjects hands the real credential to kit subjects only, for schemes a placeholder cannot serve (signing).
-      const trusted = options.trustSubjects === true && (kitIds as readonly string[]).includes(id) && live !== undefined && live.credentials.length > 0;
-      const credential = trusted ? runtime.creds.authorize(live.credentials[0]!.env, live.baseUrl, "raw") : token;
-      return { contract, session: sessions.get(id)!, runtime, scratch, goCacheDir, ...(credential !== undefined ? { credential } : {}) };
-    };
+    const started = cannotJudge
+      ? undefined
+      : await startRunSubjects({
+          contract, target, ledger, budget, runtime, placeholder, closers,
+          ...(plan.kit ? { kit: plan.kit } : {}),
+          kitIds,
+          extraIds,
+          ...(live ? { policy: live.policy } : {}),
+          scratch: "check-hosts",
+          // --trust-subjects hands the real credential to kit subjects only, for schemes a placeholder cannot serve (signing).
+          credentialOf: (id) => (options.trustSubjects === true && (kitIds as readonly string[]).includes(id) && live !== undefined && live.credentials.length > 0 ? runtime.creds.authorize(live.credentials[0]!.env, live.baseUrl, "raw") : token),
+        });
+    const sessions = started?.sessions ?? new Map<string, ProxySession>();
+    const depsOf = (id: string): SubjectDeps => started!.depsOf(id);
 
     const senders: Sender[] = [];
     let control: Sender | undefined;
-    if (!cannotJudge) {
-      const subject = controlSubject(depsOf(CONTROL_ID));
+    if (started) {
+      const subject = started.control;
       control = { subject, spec: subject.spec, session: sessions.get(CONTROL_ID)! };
-      closers.unshift(() => subject.close());
       specs.push(subject.spec);
-      let kits: KitSubject[] = [];
-      if (plan.kit && kitIds.length > 0) {
-        kits = await kitSubjects(plan.kit.dir, plan.kit.source, kitIds, depsOf);
-        for (const subject of kits) {
-          closers.unshift(() => subject.close());
-          senders.push({ subject, spec: subject.spec, session: sessions.get(subject.spec.id)! });
-          specs.push(subject.spec);
-        }
+      const kits = started.kits;
+      for (const subject of kits) {
+        senders.push({ subject, spec: subject.spec, session: sessions.get(subject.spec.id)! });
+        specs.push(subject.spec);
       }
 
       /* ---- static first */
@@ -707,6 +757,25 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
             }
           }),
         );
+
+        /* ---- the kit's README examples, when asked for: each fence is one call, judged by the route its request takes */
+        if (plan.docs && plan.kit && started) {
+          const session = await startProxy({ target, contract, subject: DOCS_ID, ...(live ? { policy: live.policy } : {}), ledger, budget, runtime, placeholder });
+          closers.unshift(() => session.close());
+          sessions.set(DOCS_ID, session);
+          // Loaded only for a run that asks for it: the fence runners bring the TypeScript compiler with them.
+          const { docsSubject, fenceKey } = await import("../subjects/docs.js");
+          const docs = docsSubject(plan.kit.dir, depsOf(DOCS_ID), plan.kit.source);
+          closers.unshift(() => docs.close());
+          specs.push(docs.spec);
+          docsOnly.add(docs.spec.id);
+          const fences = docs.fences();
+          if (fences.length === 0) notes.push("--subject docs: the kit's README holds no runnable example");
+          for (const fence of fences) {
+            if (dead(state)) break;
+            await send(state, { subject: docs, spec: docs.spec, session }, { operationKey: fenceKey(fence), input: emptyInput(), mode: "call" }, { phase: "case", shared: `docs:${fenceKey(fence)}`, built: EMPTY_BUILT });
+          }
+        }
       }
 
       /* ---- teardown: what the run created on a live target, newest first, through the control */
@@ -742,7 +811,7 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
   }
 
   /* ---- the manifest, then the verdict from what was written */
-  const others = specs.filter((spec) => spec.target !== "control" && !unloaded.has(spec.id)).map((spec) => spec.id);
+  const others = specs.filter((spec) => spec.target !== "control" && !unloaded.has(spec.id) && !docsOnly.has(spec.id)).map((spec) => spec.id);
   const counted = others.length > 0 ? others : specs.filter((spec) => spec.target === "control").map((spec) => spec.id);
   const facts: JudgeFacts = {
     tool, subjects: specs, counted, target: judgedAs, unplanned: plan.flows.unplanned,

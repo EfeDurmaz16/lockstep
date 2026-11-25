@@ -92,4 +92,9 @@ export interface SelfTestReport {
   sample: string[];
   /** Added to DESIGN 3.9. Pairs nothing was planted on, and why, one line each. */
   skipped: string[];
+  /**
+   * Subjects that were not measured: no sampled call of theirs was proven with nothing planted
+   * (a subject that sends no request, for one), so no lie was planted on them.
+   */
+  unproven: SubjectId[];
 }

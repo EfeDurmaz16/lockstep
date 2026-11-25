@@ -13,8 +13,14 @@
  * rule that decides "fails the run" is not restated here: the rows go through `judgeRun`, the same
  * function a check run ends in, and its `Verdict.gating` is read.
  *
- * What this measures is the judges and the wiring from each subject to them. It does not prove a
- * subject is correct: a kit that is wrong in a way no lie of the catalog resembles passes it.
+ * A lie is planted only on a call the subject made and the judge proved, and it counts as killed
+ * only through a finding that comes from that subject's own call (see `Judged.codes`). A subject
+ * that sends no request gets no lie and is reported as not measured.
+ *
+ * What this measures is the judges, on each subject's own traffic; for a lie in the answer also
+ * the wiring to the subject. A lie in the request or the result does not pass through the
+ * subject's code. It does not prove a subject is correct: a kit that is wrong in a way no lie of
+ * the catalog resembles passes it.
  *
  * Never sent to a live target: the self-test always runs on its own stand-in, whatever the
  * check's target is.
@@ -22,20 +28,19 @@
 import { deriveCases } from "../cases/derive.js";
 import type { BuiltMap, WireCase } from "../cases/types.js";
 import type { Contract, ContractOperation } from "../contract/types.js";
+import type { Finding } from "../findings/types.js";
 import { callKey, normalizedRow, type RunData } from "../engine/evidence.js";
 import { judgeRun } from "../engine/rejudge.js";
+import { runStandIn, startRunSubjects } from "../engine/run.js";
 import type { CallRow, CheckOptions, CheckPlan, JudgeFacts, RunManifest } from "../engine/types.js";
 import { buildFlowGraph } from "../flows/graph.js";
 import type { ControlResult } from "../judge/types.js";
 import type { OperationKey } from "../match/key.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import { CONTROL_ID, controlSubject } from "../subjects/control.js";
-import { hostOf, kitSubjects } from "../subjects/kit.js";
+import { hostOf } from "../subjects/kit.js";
 import type { KitSubject, KitSubjectId, Subject, SubjectCall, SubjectSpec } from "../subjects/types.js";
 import { closeLedger, openLedger } from "../targets/ledger.js";
-import { startProxy } from "../targets/proxy.js";
-import { standInTarget } from "../targets/standin.js";
-import type { BudgetState, EvidenceRecord, ProxySession } from "../targets/types.js";
+import type { BudgetState, EvidenceRecord } from "../targets/types.js";
 import type { Exchange, WireResponse } from "../wirekit/exchange.js";
 import type { Outcome } from "../wirekit/protocol.js";
 import type { Respond, Script } from "../wirekit/script.js";
@@ -129,8 +134,15 @@ export function plantResponse(script: Script, rewrite: (respond: Respond) => Res
 /* ----------------------------------------------------------------- judging */
 
 interface Judged {
-  /** Codes of the findings that fail the run on the operation. */
+  /**
+   * Codes of the findings that fail the run on the operation and come from this subject's own
+   * call: a finding that names the subject, or (for a lie in the answer, which is blamed on the
+   * API) a finding whose wire evidence holds an exchange of this subject. A finding the control's
+   * exchange alone would have raised does not count.
+   */
   codes: string[];
+  /** The subject's pair is proven: a 2xx answer, every stage passing, the returned value judged. */
+  proven: boolean;
 }
 
 interface Row {
@@ -193,7 +205,10 @@ function judge(contract: Contract, runtime: RuntimeContext, wireCase: WireCase, 
   const data: RunData = { manifest, rows: callRows, records, cases: { schema: "lockstep.cases/v1", contract: contract.digest, cases: [wireCase], skipped: [] } };
   const { verdict } = judgeRun(data, contract, (text) => runtime.creds.redact(text));
   const gating = new Set(verdict.gating);
-  return { codes: [...new Set(verdict.findings.filter((finding) => gating.has(finding.fingerprint) && finding.operationKey === wireCase.operationKey).map((finding) => finding.code))].sort() };
+  const own = (finding: Finding): boolean => finding.subject === counted.findingSubject || finding.evidence.some((item) => item.class === "executed-wire" && item.source === counted.findingSubject);
+  const codes = [...new Set(verdict.findings.filter((finding) => gating.has(finding.fingerprint) && finding.operationKey === wireCase.operationKey && own(finding)).map((finding) => finding.code))].sort();
+  const proven = verdict.operations.find((row) => row.operation === wireCase.operationKey)?.subjects.find((cell) => cell.subject === counted.id)?.status === "proven";
+  return { codes, proven };
 }
 
 /* --------------------------------------------------------------- the run */
@@ -211,7 +226,8 @@ export interface SelfTestHarness {
 
 export async function startHarness(plan: CheckPlan, runtime: RuntimeContext): Promise<SelfTestHarness> {
   const contract = plan.contract;
-  const target = standInTarget(contract, { seed: plan.seed, pageSize: 2 });
+  // The same stand-in, sessions, control and kit workers a check run starts (src/engine/run.ts).
+  const target = runStandIn(contract, plan.seed);
   const ledger = openLedger(runtime.workspace.scratch("self-test-run"));
   const budget: BudgetState = { sent: 0, startedMs: runtime.now().getTime(), lastSentMs: 0 };
   const closers: Array<() => Promise<unknown> | unknown> = [() => closeLedger(ledger), () => target.close()];
@@ -226,20 +242,8 @@ export async function startHarness(plan: CheckPlan, runtime: RuntimeContext): Pr
   };
   try {
     const kitIds = (plan.kit && plan.kit.dir !== "" ? (plan.subjectIds ?? []) : []) as KitSubjectId[];
-    const sessions = new Map<string, ProxySession>();
-    for (const id of [CONTROL_ID, ...kitIds]) {
-      const session = await startProxy({ target, contract, subject: id, ledger, budget, runtime, placeholder: new Map() });
-      sessions.set(id, session);
-      closers.unshift(() => session.close());
-    }
-    const scratch = runtime.workspace.scratch("self-test-hosts");
-    const goCacheDir = `${runtime.workspace.root}/go-hosts`;
-    const depsOf = (id: string) => ({ contract, session: sessions.get(id)!, runtime, scratch, goCacheDir });
-    const control = controlSubject(depsOf(CONTROL_ID));
-    closers.unshift(() => control.close());
-    const subjects = plan.kit && kitIds.length > 0 ? await kitSubjects(plan.kit.dir, plan.kit.source, kitIds, depsOf) : [];
-    for (const subject of subjects) closers.unshift(() => subject.close());
-    return { control, subjects, close };
+    const started = await startRunSubjects({ contract, target, ledger, budget, runtime, placeholder: new Map(), closers, ...(plan.kit ? { kit: plan.kit } : {}), kitIds, scratch: "self-test-hosts" });
+    return { control: started.control, subjects: started.kits, close };
   } catch (error) {
     await close();
     throw error;
@@ -258,7 +262,7 @@ function emptyReport(sample: readonly WireCase[]): SelfTestReport {
     byClass[lie.class] ??= { planted: 0, killed: 0 };
     byLie[lie.id] = { planted: 0, killed: 0, class: lie.class, point: lie.point, codes: [] };
   }
-  return { planted: 0, killed: 0, bySubject: {}, byClass, noops: [], byLie, sample: sample.map((one) => one.operationKey), skipped: [] };
+  return { planted: 0, killed: 0, bySubject: {}, byClass, noops: [], byLie, sample: sample.map((one) => one.operationKey), skipped: [], unproven: [] };
 }
 
 async function ran(subject: Subject, call: SubjectCall): Promise<{ outcome: Outcome; records: EvidenceRecord[] } | string> {
@@ -304,6 +308,7 @@ export async function plantLies(contract: Contract, harness: SelfTestHarness, sa
       report.skipped.push(`${spec.id}: the subject did not start (${failure.reason}), so no lie was planted on it`);
       return;
     }
+    let proved = 0;
     for (const wireCase of sample) {
       const operation: ContractOperation | undefined = contract.operation(wireCase.operationKey as OperationKey);
       if (!operation) continue;
@@ -325,6 +330,13 @@ export async function plantLies(contract: Contract, harness: SelfTestHarness, sa
         report.skipped.push(`${where}: the call already fails with nothing planted (${before.codes.join(", ")}), so a lie on it could not be told from that`);
         continue;
       }
+      // A lie is planted only on a call this subject really made and the judge proved: a request
+      // on the wire, a 2xx answer, a returned value. A subject that sends nothing gets no lie and no kill.
+      if (!before.proven || clean.records.length === 0 || clean.outcome.kind !== "value") {
+        report.skipped.push(`${where}: the call with nothing planted was not proven for this subject, so no lie was planted on it`);
+        continue;
+      }
+      proved += 1;
       const ctx: PlantContext = { operation, wireCase };
       for (const lie of lies) {
         if (!lie.applies(operation, call)) continue;
@@ -389,6 +401,7 @@ export async function plantLies(contract: Contract, harness: SelfTestHarness, sa
         else tally.missed.push(name);
       }
     }
+    if (proved === 0) report.unproven.push(spec.id);
   };
 
   /* Hosts side by side; the subjects of one host one after the other (the two Python subjects share a process). */
@@ -403,6 +416,7 @@ export async function plantLies(contract: Contract, harness: SelfTestHarness, sa
   // Lanes finish in any order; the report does not depend on it.
   report.noops.sort();
   report.skipped.sort();
+  report.unproven.sort();
   report.bySubject = Object.fromEntries(Object.entries(report.bySubject).sort(([a], [b]) => a.localeCompare(b)));
   return report;
 }
@@ -452,6 +466,8 @@ export function formatSelfTest(report: SelfTestReport): string {
     for (const skipped of report.skipped.slice(0, 20)) lines.push(`    ${skipped}`);
     if (report.skipped.length > 20) lines.push(`    and ${report.skipped.length - 20} more (all are in the JSON)`);
   }
-  lines.push("  This measures the judges and the wiring to each subject. It does not prove a subject is correct.");
+  for (const subject of report.unproven) lines.push(`  ${subject}: NOT MEASURED. No sampled call of this subject was proven with nothing planted, so no lie was planted on it.`);
+  lines.push("  How a lie is planted: a lie in the answer is sent to the subject, which makes the call again; a lie in the request or in the returned value is written into the recording of the subject's own proven call (the subject's code does not run again).");
+  lines.push("  So this measures the judges on each subject's own traffic, and for answer lies the wiring to the subject. It does not prove a subject is correct.");
   return `${lines.join("\n")}\n`;
 }

@@ -19,3 +19,6 @@ export function clip(text: string, limit: number = DETAIL_LIMIT): string {
 export function words(error: unknown, limit: number = DETAIL_LIMIT): string {
   return clip(error instanceof Error ? error.message : String(error), limit);
 }
+
+/** The id of the docs subject (the kit's README examples). Here, not in docs.ts, so a plan can name it without loading the fence runners. */
+export const DOCS_ID = "docs";

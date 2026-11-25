@@ -10,7 +10,7 @@ import type { LowerOptions } from "../graph/lower.js";
 import type { CaseFile } from "../cases/types.js";
 import type { SafetyPolicy, TargetSpec } from "../targets/types.js";
 import type { KitSubject, PublishedRef, SubjectDeps, SubjectId, SubjectSpec } from "../subjects/types.js";
-import type { FlowPlan } from "../flows/types.js";
+import type { Expectation, FlowPlan } from "../flows/types.js";
 import type { Finding } from "../findings/types.js";
 import type { Baseline } from "../suppress/baseline.js";
 import type { BuiltMap } from "../cases/types.js";
@@ -75,6 +75,8 @@ export interface CallRow {
   call: Omit<SubjectCall, "script">;
   caseId?: string;
   flow?: { id: string; step: number };
+  /** What the flow step expects of its answer (an authored status, gone after delete): judged from the row. */
+  expect?: Expectation[];
   built: BuiltMap;
   result: { kind: "ran"; outcome: Outcome; ms: number } | { kind: "not-provable"; reason: NotProvable; detail: string };
   /** What the control got for the same call, on a target that is not deterministic. */
@@ -177,6 +179,8 @@ export interface CheckPlan {
   requestsPlanned: { read: number; write: number };
   /** Added to DESIGN 3.8. The kit the subjects are loaded from; absent when only the control runs. */
   kit?: { dir: string; source: "generated" | "committed" };
+  /** The kit's README examples run as the docs subject (--subject docs). Not one of the subjects an operation must be proven on. */
+  docs?: boolean;
   /** Added to DESIGN 3.8. The subject ids asked for, the control excluded. */
   subjectIds?: readonly SubjectId[];
   /** Added to DESIGN 3.8. The run's id; a live policy's run tag is built from it. */

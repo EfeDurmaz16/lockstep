@@ -8,6 +8,9 @@ import { bindingsFor, type SurfaceManifestV2 } from "../surface/manifest.js";
 import type { OpBinding } from "../wirekit/protocol.js";
 import type { WorkerTarget } from "../wirekit/worker.js";
 
+/** The kit CLI's own flag that confirms a destructive command without a prompt (src/cli-kit/runtime.ts). */
+export const CLI_CONFIRM_FLAG = "--yes";
+
 /**
  * The manifest's bindings for one surface, keyed by the contract's operation keys.
  *
@@ -24,6 +27,14 @@ export function kitBindings(manifest: SurfaceManifestV2, target: WorkerTarget, c
     if (bindings[from] === undefined) continue;
     bindings[to] = bindings[from];
     delete bindings[from];
+  }
+  if (target === "cli") {
+    // The kit CLI asks a person to confirm a destructive command and refuses when no person is
+    // there. As a subject it is told yes: what may reach a live API is decided by the proxy's
+    // admission policy, and a command that stops at its own prompt would read as a call the CLI cannot make.
+    for (const [key, binding] of Object.entries(bindings)) {
+      if (binding.kind === "cli" && !binding.argv.includes(CLI_CONFIRM_FLAG)) bindings[key] = { ...binding, argv: [...binding.argv, CLI_CONFIRM_FLAG] };
+    }
   }
   return bindings;
 }

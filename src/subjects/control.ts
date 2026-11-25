@@ -14,6 +14,7 @@
  * When the control and a subject disagree, the fault is Lockstep's or the document's, which is
  * why `blame` is "lockstep".
  */
+import { DEFAULT_IDEMPOTENCY_HEADER } from "../contract/marks.js";
 import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
 import { expectedRequest } from "../cases/serialize.js";
 import { SENDABLE, chosenMedia, wireRequestOf } from "../cases/values.js";
@@ -28,8 +29,7 @@ import type { NotProvable, Subject, SubjectCall, SubjectDeps, SubjectResult, Sub
 export const CONTROL_ID = "control";
 /** How long one request may take when the call sets no timeout. */
 export const CONTROL_TIMEOUT_MS = 30_000;
-/** The header an idempotency key goes in when the operation declares none. */
-const IDEMPOTENCY_HEADER = "idempotency-key";
+const IDEMPOTENCY_HEADER = DEFAULT_IDEMPOTENCY_HEADER;
 
 export function controlUserAgent(version: string): string {
   return `lockstep-control/${version}`;

@@ -18,6 +18,7 @@ import type { OperationKey } from "../match/key.js";
 import { isLoopbackHost } from "../runtime/credentials.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import { CONTROL_ID } from "../subjects/control.js";
+import { DOCS_ID } from "../subjects/text.js";
 import { KIT_SUBJECT_IDS, generateTempKit, plannedKitSpec } from "../subjects/kit.js";
 import type { KitSubjectId, SubjectSpec } from "../subjects/types.js";
 import { SURFACE_MANIFEST_V2_FILE } from "../surface/manifest.js";
@@ -176,13 +177,15 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
 
   /* ---- subjects */
   const asked = options.subjects ? [...new Set(options.subjects)] : undefined;
-  const known = new Set<string>([...KIT_SUBJECT_IDS, CONTROL_ID]);
+  const known = new Set<string>([...KIT_SUBJECT_IDS, CONTROL_ID, DOCS_ID]);
   const unknown = (asked ?? []).filter((id) => !known.has(id));
   if (unknown.length) return cannot(`--subject ${unknown.join(", ")}: not a subject of this build (${[...known].join(", ")})`);
-  const kitIds = (asked ? asked.filter((id) => id !== CONTROL_ID) : [...KIT_SUBJECT_IDS]) as KitSubjectId[];
+  // The kit's README examples run only when asked for by name (--subject docs): a run without the flag is the six surfaces.
+  const docs = asked?.includes(DOCS_ID) === true;
+  const kitIds = (asked ? asked.filter((id) => id !== CONTROL_ID && id !== DOCS_ID) : [...KIT_SUBJECT_IDS]) as KitSubjectId[];
 
   let kit: CheckPlan["kit"];
-  if (kitIds.length > 0) {
+  if (kitIds.length > 0 || docs) {
     if (options.kit !== undefined) {
       const dir = at(options.kit);
       if (!existsSync(join(dir, SURFACE_MANIFEST_V2_FILE))) return cannot(`--kit ${options.kit}: no ${SURFACE_MANIFEST_V2_FILE} there, so it is not a Lockstep kit`);
@@ -206,7 +209,7 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
       kit = { dir: made.kitDir, source: "generated" };
     }
   }
-  const subjects: SubjectSpec[] = kit ? kitIds.map((id) => plannedKitSpec(id, kit.dir, kit.source)) : [plannedControlSpec(runtime.version)];
+  const subjects: SubjectSpec[] = kit && kitIds.length > 0 ? kitIds.map((id) => plannedKitSpec(id, kit.dir, kit.source)) : [plannedControlSpec(runtime.version)];
 
   /* ---- target */
   const runId = `${runtime.now().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14)}-${Math.random().toString(16).slice(2, 10)}`;
@@ -317,6 +320,7 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
     runDir,
     requestsPlanned: { read: read * senders, write: write * senders },
     ...(kit ? { kit } : {}),
+    ...(docs && kit ? { docs: true } : {}),
     subjectIds: kit ? kitIds : [],
     runId,
     notes,

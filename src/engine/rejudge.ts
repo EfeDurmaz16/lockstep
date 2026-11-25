@@ -6,12 +6,14 @@
 import type { WireCase } from "../cases/types.js";
 import type { Contract } from "../contract/types.js";
 import type { Finding } from "../findings/types.js";
-import { judgeCall } from "../judge/index.js";
+import { attribute, codeInfo, evidenceFor, judgeCall, judgeFlowStep, toFinding } from "../judge/index.js";
+import { makeFinding } from "../findings/fingerprint.js";
 import type { JudgeContext, JudgedCall } from "../judge/types.js";
+import type { OperationKey } from "../match/key.js";
 import type { SubjectSpec } from "../subjects/types.js";
 import { buildCoverage } from "../verdict/coverage.js";
 import type { ControlState, Coverage, CoverageCall, Verdict } from "../verdict/types.js";
-import { buildVerdict } from "../verdict/verdict.js";
+import { buildVerdict, failingFingerprints } from "../verdict/verdict.js";
 import { callKey, readRunDir, type RunData } from "./evidence.js";
 import type { CheckPlan } from "./types.js";
 
@@ -62,7 +64,16 @@ export function judgeRun(data: RunData, contract: Contract, redact: (text: strin
       ...(row.withoutCredential ? { withoutCredential: true } : {}),
       redact,
     };
-    const judged: JudgedCall = judgeCall(records, spec.target === "control" ? undefined : row.result.outcome, ctx);
+    let judged: JudgedCall = judgeCall(records, spec.target === "control" ? undefined : row.result.outcome, ctx);
+    if (row.expect && row.expect.length > 0) {
+      // What the flow step expects of its answer: an authored status, a 404 after the flow's own delete.
+      const exchanges = records.map((record) => record.exchange);
+      const issues = judgeFlowStep(row.expect, exchanges, ctx);
+      if (issues.length > 0) {
+        const more = issues.map((issue) => toFinding(issue, attribute(issue, ctx), ctx, evidenceFor(issue, exchanges, ctx)));
+        judged = { ...judged, findings: [...judged.findings, ...more], stages: { ...judged.stages, flow: "fail" }, proven: false };
+      } else judged = { ...judged, stages: { ...judged.stages, flow: "pass" } };
+    }
     findings.push(...judged.findings);
     if (!facts.target.deterministic && spec.target !== "control") {
       const state: ControlState = row.control === undefined ? "not-sent" : row.control.kind;
@@ -74,6 +85,28 @@ export function judgeRun(data: RunData, contract: Contract, redact: (text: strin
     if (counted.has(row.subject)) calls.push({ subject: row.subject, call: row.call, result: { kind: "ran", outcome: row.result.outcome, records, ms: row.result.ms }, judged });
   }
 
+  // Keywords the validators did not assert in the schemas this run used. Each is a finding against
+  // the engine itself (set aside, never failing a run), and the run says so in its notes.
+  const unasserted = contract.notJudged();
+  const info = codeInfo("LS-SPEC-KEYWORD-NOT-JUDGED");
+  for (const item of unasserted) {
+    findings.push(makeFinding({
+      code: "LS-SPEC-KEYWORD-NOT-JUDGED",
+      tool: facts.tool,
+      kind: info?.kind ?? "keyword-not-judged",
+      claim: `The keyword ${item.keyword} at ${item.pointer} is not asserted${item.detail ? ` (${item.detail.slice(0, 160)})` : ""}: values under this schema were judged without it.`,
+      blame: "lockstep",
+      subject: "lockstep",
+      evidence: [{ class: "declared", source: "spec", file: contract.doc.input, anchor: item.pointer }],
+      severity: "info",
+      confidence: "certain",
+      anchors: [`schema:${item.pointer}`, `keyword:${item.keyword}`],
+    }));
+  }
+  // Declared examples that fail their own schema, on the operations this run called: one count, not one finding each.
+  const called = [...new Set(data.rows.flatMap((row) => (row.kind === "call" ? [row.call.operationKey] : [])))].filter((key) => contract.operation(key as OperationKey) !== undefined);
+  const badExamples = called.reduce((sum, key) => sum + contract.exampleIssues(key as OperationKey).length, 0);
+
   const plan: CheckPlan = {
     contract,
     subjects: facts.subjects.filter((spec) => counted.has(spec.id)),
@@ -84,10 +117,12 @@ export function judgeRun(data: RunData, contract: Contract, redact: (text: strin
     runDir: "",
     requestsPlanned: { read: 0, write: 0 },
   };
-  const coverage = buildCoverage(plan, calls);
+  // The control's exchanges are how an API finding becomes certain, counted or not.
+  const judgedPlan: CheckPlan = { ...plan, subjects: facts.subjects };
+  const failing = failingFingerprints({ plan: judgedPlan, findings, baseline: facts.baseline, today: facts.today, controls, ...(facts.tiers ? { tiers: facts.tiers } : {}) });
+  const coverage = buildCoverage(plan, calls, failing);
   const verdict = buildVerdict({
-    // The control's exchanges are how an API finding becomes certain, counted or not.
-    plan: { ...plan, subjects: facts.subjects },
+    plan: judgedPlan,
     findings,
     coverage,
     manifest: data.manifest,
@@ -98,7 +133,13 @@ export function judgeRun(data: RunData, contract: Contract, redact: (text: strin
     ...(facts.tiers ? { tiers: facts.tiers } : {}),
     ...(facts.cannotJudge !== undefined ? { cannotJudge: facts.cannotJudge } : {}),
   });
-  return { verdict, coverage };
+  const notes = [...verdict.notes];
+  if (unasserted.length > 0) {
+    const refused = unasserted.filter((item) => item.keyword === "compile").length;
+    notes.push(`${unasserted.length} schema keyword${unasserted.length === 1 ? "" : "s"} used by this run ${unasserted.length === 1 ? "is" : "are"} not asserted (${[...new Set(unasserted.map((item) => item.keyword))].sort().join(", ")})${refused > 0 ? `, ${refused} of them a schema the validator refused whole` : ""}: a value under one of them was judged without it, so no finding there is not a proof (lockstep explain LS-SPEC-KEYWORD-NOT-JUDGED)`);
+  }
+  if (badExamples > 0) notes.push(`${badExamples} declared example${badExamples === 1 ? "" : "s"} of the operations this run called fail${badExamples === 1 ? "s" : ""} the schema beside ${badExamples === 1 ? "it" : "them"} and ${badExamples === 1 ? "was" : "were"} not used as input (lockstep explain LS-SPEC-EXAMPLE-INVALID)`);
+  return { verdict: notes.length === verdict.notes.length ? verdict : { ...verdict, notes }, coverage };
 }
 
 /**

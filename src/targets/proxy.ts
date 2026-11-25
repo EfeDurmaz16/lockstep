@@ -289,6 +289,8 @@ export async function startProxy(deps: ProxyDeps): Promise<ProxySession> {
   let halted: string | undefined;
   const looseAttempts = new Map<string, number>();
   const notes = new Map<string, Note[]>();
+  /** What `end` adds to a recorded sequence number: the count of exchanges of the calls before this one. */
+  let seqBase = 0;
   const refused: ProxyRefusal[] = [];
   const timers = new Map<NodeJS.Timeout, () => void>();
 
@@ -491,7 +493,13 @@ export async function startProxy(deps: ProxyDeps): Promise<ProxySession> {
       const { callId, tag } = open;
       const exchanges = await server.closeWindow({ maxWaitMs: END_WAIT_MS });
       open = undefined;
-      return exchanges.map((exchange) => recordOf(exchange, callId, tag));
+      const records = exchanges.map((exchange) => recordOf({ ...exchange, seq: exchange.seq + seqBase }, callId, tag));
+      // The recording server keeps every exchange it has seen, bodies included, until it is reset.
+      // A run makes thousands of calls per session, so the window's exchanges are handed on and
+      // dropped here; the sequence numbers go on counting, so one is never used twice in a session.
+      seqBase += server.exchanges().reduce((next, exchange) => Math.max(next, exchange.seq + 1), 0);
+      server.reset();
+      return records;
     },
     refusals: () => refused.map((item) => ({ ...item })),
     async close() {

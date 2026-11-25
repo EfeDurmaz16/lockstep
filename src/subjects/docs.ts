@@ -23,7 +23,7 @@ import type { JsonValue } from "../source/json.js";
 import { readSurfaceManifest, type SurfaceManifestV2, type SurfaceName } from "../surface/manifest.js";
 import { strictTypeErrors } from "../typecheck.js";
 import type { Outcome } from "../wirekit/protocol.js";
-import { FAKE_CREDENTIAL, clip as clipTo, words as wordsTo } from "./text.js";
+import { DOCS_ID, FAKE_CREDENTIAL, clip as clipTo, words as wordsTo } from "./text.js";
 import type { DocsFence, DocsSubject, NotProvable, SubjectCall, SubjectDeps, SubjectResult, SubjectSource, SubjectSpec, Unbound } from "./types.js";
 
 /** The kit files whose fences are examples. The README holds the quickstart; the others are read when a kit has them. */
@@ -460,7 +460,7 @@ export function docsSubject(kitDir: string, deps: SubjectDeps, source: Extract<S
   const run = (plan: Plan): Promise<Ran> => (plan.runner === "curl" ? runCurl(plan) : plan.runner === "cli" ? runCli(plan) : plan.runner === "ts" ? runTs(plan) : runPython(plan));
 
   const spec: SubjectSpec = {
-    id: "docs",
+    id: DOCS_ID,
     target: "docs",
     source,
     root: kit,

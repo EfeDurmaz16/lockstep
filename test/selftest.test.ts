@@ -134,6 +134,39 @@ describe("self-test: the catalog is checked too", () => {
     expect(formatSelfTest(got)).toContain("missed: extra-header@POST /v1/orders");
   });
 
+  // Review of 2026-11-26: the kill rate did not depend on the subject. An SDK that sent no request
+  // got "49 of 49 (100%)", and a subject that never received a lying answer was still counted as
+  // having caught it through the control's own finding.
+  it("a subject that sends no request gets no lie planted and is reported as not measured", async () => {
+    const real = harness.subjects[0]!;
+    const silent = Object.assign(Object.create(real) as typeof real, {
+      invoke: async () => ({ kind: "ran" as const, outcome: { kind: "error" as const, error: { className: "TypeError", isSdkError: true, message: "thrown before sending" } }, records: [], ms: 0 }),
+    });
+    const got = await plantLies(plan.contract, { ...harness, subjects: [silent] }, sampleCases(plan.contract, plan.seed), LIES, runtime);
+    expect(got.planted).toBe(0);
+    expect(got.killed).toBe(0);
+    expect(got.unproven).toEqual(["ts"]);
+    expect(formatSelfTest(got)).toContain("ts: NOT MEASURED");
+    expect(formatSelfTest(got)).not.toMatch(/ts\s+\d+ of \d+ \(100%\)/);
+  });
+
+  it("a lie in the answer counts as caught only when the subject itself received the lying answer", async () => {
+    const real = harness.subjects[0]!;
+    const clean = new Map(sampleCases(plan.contract, plan.seed).map((one) => [one.operationKey, one.respond]));
+    // This subject is always answered with the true script: no lie of the answer ever reaches it.
+    const sheltered = Object.assign(Object.create(real) as typeof real, {
+      invoke: (call: Parameters<typeof real.invoke>[0]) => real.invoke({ ...call, script: clean.get(call.operationKey) ?? call.script }),
+    });
+    const answerLies = LIES.filter((lie) => lie.point === "response");
+    const got = await plantLies(plan.contract, { ...harness, subjects: [sheltered] }, sample(), answerLies, runtime);
+    expect(got.planted).toBeGreaterThan(0);
+    expect(got.killed).toBe(0);
+    // The same lies, delivered: all caught.
+    const delivered = await plantLies(plan.contract, harness, sample(), answerLies, runtime);
+    expect(delivered.planted).toBe(got.planted);
+    expect(delivered.killed).toBe(delivered.planted);
+  });
+
   it("a transform that finds nothing to change is listed as skipped, not as planted and not as a no-op", async () => {
     const nothing: Lie = { id: "finds-nothing", class: "empty-result", point: "result", describe: "never applies to the data", applies: () => true, plant: { point: "result", rewrite: () => undefined } };
     const got = await plantLies(plan.contract, harness, sample(), [nothing], runtime);
