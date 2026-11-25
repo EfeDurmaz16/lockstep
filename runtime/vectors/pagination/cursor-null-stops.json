@@ -1,9 +1,9 @@
 {
   "id": "pagination/cursor-null-stops",
   "area": "pagination",
-  "title": "A cursor list whose response carries next_page: null stops after that page instead of asking for more.",
+  "title": "A list whose cursor parameter is named page and whose response carries next_page: null stops after that page instead of asking for more.",
   "spec": "pagination",
-  "opKey": "GET /v1/notes",
+  "opKey": "GET /v1/agents",
   "call": {
     "mode": "iterate"
   },
@@ -13,9 +13,9 @@
       {
         "match": {
           "method": "GET",
-          "path": "/v1/notes",
+          "path": "/v1/agents",
           "query": {
-            "page_token": "^n2$"
+            "page": "^n2$"
           }
         },
         "respond": [
@@ -37,7 +37,7 @@
       {
         "match": {
           "method": "GET",
-          "path": "/v1/notes"
+          "path": "/v1/agents"
         },
         "respond": [
           {
@@ -65,15 +65,15 @@
     "attempts": 2,
     "requests": [
       {
-        "path": "/v1/notes",
+        "path": "/v1/agents",
         "query": {
-          "page_token": null
+          "page": null
         }
       },
       {
-        "path": "/v1/notes",
+        "path": "/v1/agents",
         "query": {
-          "page_token": "n2"
+          "page": "n2"
         }
       }
     ],
