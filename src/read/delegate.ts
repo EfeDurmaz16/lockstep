@@ -9,7 +9,7 @@ import type { LanguageId } from "../lang.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import { readText, type SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
-import { lexSource } from "./lex.js";
+import { lexFile } from "./lex.js";
 import { commandIndex, commandMethodTable, type CliCommand } from "./tables.js";
 import { fileStem, floorIndex, LineIndex, SNIPPET_MAX } from "./text.js";
 
@@ -187,7 +187,7 @@ function scanFile(file: SourceFile, packages: readonly string[]): ScannedFile | 
   } catch {
     return undefined;
   }
-  const { code } = lexSource(text, file.language);
+  const { code } = lexFile(file);
   const lines = new LineIndex(text);
   const { starts } = lines;
   const headers = headersOf(code, file.language);

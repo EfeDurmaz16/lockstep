@@ -10,7 +10,7 @@ import type { LanguageId } from "../lang.js";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../match/route.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
 import { globRegex, readText, type SourceFile } from "./files.js";
-import { lexSource, type LexedSource, type SourceLiteral } from "./lex.js";
+import { lexFile, type LexedSource, type SourceLiteral } from "./lex.js";
 import { requestId, segmentsOf, type MethodNode, type Provenance, type RequestFact, type UnreadSite } from "./model.js";
 import { fileStem, LineIndex, SNIPPET_MAX } from "./text.js";
 
@@ -1121,7 +1121,7 @@ export function commandIndex(files: readonly SourceFile[]): CliCommand[] {
       continue;
     }
     if (!COMMAND_HINT.test(text)) continue;
-    scanCommands(structureOf(lexSource(text, file.language), file.language), file.rel, [], scan);
+    scanCommands(structureOf(lexFile(file), file.language), file.rel, [], scan);
   }
   const paths = commandPaths(scan);
   const out: CliCommand[] = [];
@@ -1151,7 +1151,7 @@ function rowsOfFile(file: SourceFile, rules: readonly CompiledRule[]): { rows: R
   const wantStrings = strings.length > 0 && ROUTE_HINT.test(text);
   const wantTuples = tuples.length > 0 && TUPLE_HINT.test(text);
   if (!wantRecords && !wantStrings && !wantTuples) return { rows: [] };
-  const s = structureOf(lexSource(text, file.language), file.language);
+  const s = structureOf(lexFile(file), file.language);
   const rows = wantRecords ? recordRows(s, records, file.rel) : [];
   for (const compiled of wantStrings ? strings : []) for (const row of routeStringRows(s, compiled.rule, file.rel)) rows.push(row);
   for (const compiled of wantTuples ? tuples : []) for (const row of routeTupleRows(s, compiled.rule, file.rel)) rows.push(row);
@@ -1218,7 +1218,7 @@ function commandMethods(files: readonly SourceFile[], named: ReadonlyArray<{ row
           continue;
         }
         if (!COMMAND_HINT.test(text)) continue;
-        s = structureOf(lexSource(text, file.language), file.language);
+        s = structureOf(lexFile(file), file.language);
       }
       scanCommands(s, file.rel, kept.get(file.rel) ?? [], scan);
     }
