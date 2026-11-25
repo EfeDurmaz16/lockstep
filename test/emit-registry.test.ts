@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { EmittedSymbols } from "../src/client/bind.js";
 import { SDK_TARGETS } from "../src/emit/contract.js";
 import type { LegacySdkBuild } from "../src/emit/legacy/shared.js";
 import { emitContextOf, packOf, packRegistry, PACKS, SDK_EMITTER, sdkGroups, SWITCHES } from "../src/emit/registry.js";
@@ -9,10 +8,8 @@ import type { LanguagePack } from "../src/emit/pack.js";
 import { stubPack } from "../src/emit/packs-test/stub/index.js";
 import { generateKit, kitFiles } from "../src/kit/generate.js";
 import { inputsOf } from "../src/kit/inputs.js";
-import { graphOfView, legacyApi, viewExampleHints } from "../src/graph/legacy.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { indexGraph } from "../src/graph/index.js";
-import { legacyNamesOf } from "../src/legacy-emit/adapter.js";
-import { defaultOperationDocs } from "../src/legacy-emit/shared.js";
 import type { WorkerTarget } from "../src/wirekit/worker.js";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -28,13 +25,13 @@ function harbor() {
 }
 
 describe("the pack registry and the switch", () => {
-  test("three built-in packs, every language legacy until its lane flips it", () => {
+  test("three built-in packs, every language native since its lane flipped it", () => {
     expect(PACKS.map((pack) => pack.id)).toEqual(["ts", "python", "go"]);
     for (const target of SDK_TARGETS) {
       expect(packOf(target)?.id).toBe(target);
       expect(SDK_EMITTER[target]).toBe(SWITCHES[target].emitter);
     }
-    expect(SDK_EMITTER).toEqual({ ts: "legacy", python: "legacy", go: "legacy" });
+    expect(SDK_EMITTER).toEqual({ ts: "native", python: "native", go: "native" });
     expect(packOf("ruby")).toBeUndefined();
   });
 
@@ -56,38 +53,22 @@ describe("the pack registry and the switch", () => {
 });
 
 describe("sdkGroups", () => {
-  test("legacy groups give the SDK files the kit holds, render once, and record into the build's collector", () => {
+  test("native groups give the SDK files the kit holds, render once, and report a binding per operation", () => {
     const { inputs, view, graph, kit } = harbor();
     const files = kitFiles(kit);
-    const emitted: EmittedSymbols[] = [];
-    const calls: string[] = [];
-    const counting = Object.fromEntries(SDK_TARGETS.map((target) => {
-      const chosen = SWITCHES[target];
-      if (chosen.emitter !== "legacy") throw new Error("expected legacy");
-      return [target, { emitter: "legacy" as const, legacy: (build: LegacySdkBuild) => (calls.push(target), chosen.legacy(build)) }];
-    })) as typeof SWITCHES;
-    // The build kitGroups hands the legacy bodies, rebuilt here from the same inputs.
-    const planned = legacyNamesOf(view, graph, kit.model, true);
-    const build: LegacySdkBuild = {
-      api: view, planned, options: { style: inputs.options.style, pythonFloor: inputs.options.pythonFloor },
-      docs: (op) => ({ docs: defaultOperationDocs(op), polished: false }), hints: viewExampleHints(view, inputs.spec.text),
-      identity: kit.model.identity, pythonFloor: inputs.options.pythonFloor, emitted,
-    };
-    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build, { switches: counting });
-    expect(groups.map((group) => [group.target, group.emitter])).toEqual([["ts", "legacy"], ["python", "legacy"], ["go", "legacy"]]);
-    const ts = groups[0]!.run();
-    expect(groups[0]!.run()).toBe(ts);
-    expect(ts.files["sdk.ts"]).toBe(files["sdk.ts"]);
-    expect(ts.package.sdkTs).toBe(files["sdk.ts"]);
-    expect(Object.keys(ts.package.sdkModules ?? {}).every((path) => files[path] === ts.package.sdkModules![path])).toBe(true);
-    const python = groups[1]!.run();
-    expect(python.files["sdk.py"]).toBe(files["sdk.py"]);
-    const go = groups[2]!.run();
-    for (const [path, text] of Object.entries(go.files)) expect(files[path]).toBe(text);
-    expect(go.extras?.go?.size).toBeGreaterThan(0);
-    expect(calls).toEqual(["ts", "python", "go"]);
-    expect(emitted.map((set) => set.target)).toEqual(["ts", "python", "go"]);
-    expect(ts.emitted).toEqual([]);
+    const build = { api: view } as unknown as LegacySdkBuild;
+    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build);
+    expect(groups.map((group) => [group.target, group.emitter])).toEqual([["ts", "native"], ["python", "native"], ["go", "native"]]);
+    for (const group of groups) {
+      const run = group.run();
+      expect(group.run(), group.target).toBe(run);
+      for (const [path, text] of Object.entries(run.files)) expect(files[path], `${group.target} ${path}`).toBe(text);
+      expect(run.emitted.map((set) => set.target)).toEqual([group.target]);
+      const operations = run.emitted[0]!.operations;
+      expect(operations.length, group.target).toBe([...kit.model.operations.values()].filter((contract) => contract.names[group.target]).length);
+      for (const row of operations) expect(row.binding?.kind, `${group.target} ${row.key}`).toBe(group.target);
+      expect(run.stamp?.target).toBe(group.target);
+    }
   });
 
   test("a native switch runs the registered pack with one EmitContext, and fails loudly without a pack", () => {
@@ -102,7 +83,8 @@ describe("sdkGroups", () => {
         return { ...result, files: [...result.files, { path: "sdk/lib/hooks.ts", text: () => "hooks\n", ownership: "user" as const }], packageFiles: [{ path: "package.json", text: () => "{}\n" }] };
       },
     };
-    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build, { switches: native, registry: packRegistry([fake]) });
+    const others = PACKS.filter((pack) => pack.id !== "ts");
+    const groups = sdkGroups(kit.model, graph, indexGraph(graph), inputs, build, { switches: native, registry: packRegistry([fake, ...others]) });
     expect(groups[0]!.emitter).toBe("native");
     const run = groups[0]!.run();
     expect(Object.keys(run.files)).toEqual(["stub/operations.txt", "sdk/lib/hooks.ts"]);
