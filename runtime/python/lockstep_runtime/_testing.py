@@ -7,6 +7,7 @@ started by `start()` (or `with`), never at import.
 from __future__ import annotations
 
 import json
+import socket
 import threading
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,8 @@ class Reply:
     body: Union[bytes, str, object] = b""
     headers: Mapping[str, str] = field(default_factory=lambda: {})
     delay_s: float = 0.0
+    # Send the headers (with the full content-length) and only this many body bytes, then drop the connection.
+    truncate_after: Optional[int] = None
 
 
 @dataclass
@@ -86,13 +89,24 @@ class ScriptedServer:
                 self.send_header("content-length", str(len(payload)))
                 self.end_headers()
                 try:
+                    if reply.truncate_after is not None:
+                        self.wfile.write(payload[: reply.truncate_after])
+                        self.wfile.flush()
+                        self.close_connection = True
+                        self.connection.shutdown(socket.SHUT_RDWR)
+                        return
                     self.wfile.write(payload)
-                except (BrokenPipeError, ConnectionResetError):
+                except (BrokenPipeError, ConnectionResetError, OSError):
                     return
 
             do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = do_HEAD = do_OPTIONS = _handle
 
-        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        class Server(ThreadingHTTPServer):
+            def handle_error(self, request: object, client_address: object) -> None:
+                # A client that gave up (a timeout test) is not a server failure.
+                return
+
+        self._server = Server(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         server = self._server
         self._thread = threading.Thread(target=lambda: server.serve_forever(poll_interval=0.02), name="lockstep-scripted-server", daemon=True)

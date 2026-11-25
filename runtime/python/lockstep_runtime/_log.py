@@ -1,27 +1,31 @@
-"""One logger per kit, named by the kit's import name.
+"""One logger per kit, named by the kit's slug.
 
-Set the kit's log environment variable to "debug" or "info" to print it to stderr. Records
-carry the redacted URL, the status and retry waits; never headers or bodies.
+The level comes from the client's `log_level` option, else the kit's log variable (`<PREFIX>_LOG`):
+off, error, warn, info or debug. A stderr handler is attached when a client asks for a level and the
+logger has none; nothing happens at import. Lines carry the method, the redacted URL, the status and
+retry waits; never a header value or a body.
 """
 
 from __future__ import annotations
 
 import logging
-import os
+from typing import Mapping, Optional
 
-from ._constants import CONSTANTS
+from ._descriptor import KitConstants
 
-logger = logging.getLogger(CONSTANTS.slug)
-
-
-def configure_logging() -> None:
-    """Attach a stderr handler when the log variable asks for one. Idempotent; starts no thread."""
-    level = (os.environ.get(CONSTANTS.log_env) or "").strip().lower()
-    if level in ("debug", "info") and not logger.handlers:
-        handler = logging.StreamHandler()
-        handler.setFormatter(logging.Formatter("[%(asctime)s %(name)s %(levelname)s] %(message)s"))
-        logger.addHandler(handler)
-        logger.setLevel(logging.DEBUG if level == "debug" else logging.INFO)
+LEVELS: Mapping[str, int] = {"off": logging.CRITICAL + 10, "error": logging.ERROR, "warn": logging.WARNING, "warning": logging.WARNING, "info": logging.INFO, "debug": logging.DEBUG}
 
 
-configure_logging()
+def kit_logger(constants: KitConstants, level: Optional[str], env: Mapping[str, str]) -> logging.Logger:
+    """The kit's logger, set to the level the option or the environment asks for."""
+    logger = logging.getLogger(constants.slug)
+    chosen = (level or env.get(constants.log_env) or "").strip().lower()
+    if chosen:
+        if chosen not in LEVELS:
+            raise ValueError(f"log level must be one of {', '.join(sorted(LEVELS))}, got {chosen!r}")
+        logger.setLevel(LEVELS[chosen])
+        if chosen != "off" and not logger.handlers:
+            handler = logging.StreamHandler()
+            handler.setFormatter(logging.Formatter("[%(asctime)s %(name)s %(levelname)s] %(message)s"))
+            logger.addHandler(handler)
+    return logger

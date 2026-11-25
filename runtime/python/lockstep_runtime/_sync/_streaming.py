@@ -2,72 +2,118 @@
 
 from __future__ import annotations
 
-from typing import Iterator, Callable, Optional
+from typing import TYPE_CHECKING, Iterator, Generic, Optional, Type, TypeVar, cast
 
 import httpx
 
+from .._descriptor import CallInput, OperationDescriptor, RequestOptions
 from .._errors import ApiConnectionError, ApiTimeoutError
-from .._sse import OpenResponse, SseDecoder
+from .._sse import END, SKIP, SseDecoder, interpret
+
+if TYPE_CHECKING:
+    from ._client import SyncAPIClient
+
+_E = TypeVar("_E")
 
 
-def _iter_events(response: httpx.Response, on_id: Callable[[str], None]) -> Iterator[object]:
-    decoder = SseDecoder(on_id)
-    for line in response.iter_lines():
-        done, value = decoder.feed(line)
-        if done:
-            yield value
-    done, value = decoder.flush()
-    if done:
-        yield value
+class Stream(Generic[_E]):
+    """The events of one stream, decoded as they arrive. Leaving the loop early: call close() or use a with block.
 
+    When the connection drops after an event that carried an id and the operation is safe to repeat, the
+    stream reconnects once with Last-Event-ID; otherwise the drop raises ApiConnectionError.
+    """
 
-class Stream:
-    """A live Server-Sent Events response. Use it as a context manager; events decode as they arrive."""
-
-    def __init__(self, open_response: OpenResponse, on_id: Callable[[str], None]) -> None:
-        self._open_response = open_response
-        self._on_id = on_id
-        self._response: Optional[httpx.Response] = None
-        self._events: Optional[Iterator[object]] = None
+    def __init__(self, client: SyncAPIClient, op: OperationDescriptor, input: CallInput, options: RequestOptions, response: httpx.Response, request_id: Optional[str], event: Type[_E]) -> None:
+        self._client = client
+        self._op = op
+        self._input = input
+        self._options = options
+        self.response: httpx.Response = response
+        self.request_id: Optional[str] = request_id
+        self._event = event
+        self._closed = False
+        self._reconnected = False
         self.last_event_id: Optional[str] = None
 
-    def _record_id(self, event_id: str) -> None:
-        self.last_event_id = event_id
-        self._on_id(event_id)
+    def _events(self) -> Iterator[_E]:
+        dialect = self._client.constants.stream_dialect
+        while True:
+            decoder = SseDecoder()
+            try:
+                for line in self.response.iter_lines():
+                    event = decoder.feed(line)
+                    if event is None:
+                        continue
+                    if decoder.last_event_id is not None:
+                        self.last_event_id = decoder.last_event_id
+                    value = interpret(event, dialect)
+                    if value is SKIP:
+                        continue
+                    if value is END:
+                        return
+                    yield cast(_E, self._client._cast(value, self._event, self.request_id))  # pyright: ignore[reportPrivateUsage]
+                # An event the stream ended in without its blank line is not dispatched (the SSE rule).
+                return
+            except httpx.TimeoutException as cause:
+                self.close()
+                raise ApiTimeoutError(f"{self._op['id']}: the stream timed out") from cause
+            except httpx.TransportError as cause:
+                self.response.close()
+                if self._reconnected or self.last_event_id is None or self._op["retry"] != "safe":
+                    self._closed = True
+                    raise ApiConnectionError(f"{self._op['id']}: the stream was cut ({type(cause).__name__})") from cause
+                self._reconnected = True
+                self.response, self.request_id = self._client._reopen(self._op, self._input, self._options, self.last_event_id)  # pyright: ignore[reportPrivateUsage]
 
-    @property
-    def response(self) -> Optional[httpx.Response]:
-        return self._response
-
-    def __enter__(self) -> Stream:
-        response = self._open_response()
-        self._response = response
-        self._events = _iter_events(response, self._record_id)
-        return self
-
-    def __iter__(self) -> Stream:
-        if self._events is None:
-            raise RuntimeError("use the stream inside a with block")
-        return self
-
-    def __next__(self) -> object:
-        if self._events is None:
-            raise RuntimeError("use the stream inside a with block")
+    def __iter__(self) -> Iterator[_E]:
+        if self._closed:
+            raise RuntimeError("the stream is closed")
         try:
-            return self._events.__next__()
-        except httpx.TimeoutException as cause:
+            for value in self._events():
+                yield value
+        finally:
             self.close()
-            raise ApiTimeoutError(cause) from cause
-        except httpx.TransportError as cause:
-            self.close()
-            raise ApiConnectionError(cause) from cause
 
     def close(self) -> None:
-        events, self._events = self._events, None
-        response, self._response = self._response, None
-        del events
-        if response is not None:
-            response.close()
+        """Abort the response: the server sees the connection close."""
+        if not self._closed:
+            self._closed = True
+            self.response.close()
 
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+    def __enter__(self) -> Stream[_E]:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+class StreamedResponse:
+    """A response whose body was not read: `with_streaming_response`. Read it, or iterate its bytes, then close it."""
+
+    def __init__(self, response: httpx.Response, request_id: Optional[str]) -> None:
+        self.http_response: httpx.Response = response
+        self.request_id: Optional[str] = request_id
+
+    @property
+    def status_code(self) -> int:
+        return self.http_response.status_code
+
+    @property
+    def headers(self) -> httpx.Headers:
+        return self.http_response.headers
+
+    def read(self) -> bytes:
+        return self.http_response.read()
+
+    def iter_bytes(self, chunk_size: Optional[int] = None) -> Iterator[bytes]:
+        for chunk in self.http_response.iter_bytes(chunk_size):
+            yield chunk
+
+    def close(self) -> None:
+        self.http_response.close()
+
+    def __enter__(self) -> StreamedResponse:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
         self.close()

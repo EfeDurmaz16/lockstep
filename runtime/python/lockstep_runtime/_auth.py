@@ -1,136 +1,162 @@
-"""Credentials: the caller's types, resolution against declared schemes, and placement on the wire."""
+"""Credentials (design 5.3): resolution from client options and the environment, choice of an alternative, placement.
+
+Each declared scheme takes the keyword named after its id in snake case (`header_key` for `headerKey`).
+A scheme that reads the kit's main credential variable also takes `api_key`. Basic auth takes `username`
+and `password`. OAuth client credentials take `client_id` and `client_secret`. Every one of them falls
+back to its environment variable. A value may be a string or a function returning one (called per attempt).
+"""
 
 from __future__ import annotations
 
 import base64
-from typing import Awaitable, Callable, Mapping, NamedTuple, Optional, Sequence, Union
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+import re
+from dataclasses import dataclass
+from typing import Callable, List, Mapping, Optional, Sequence, Tuple, Union
 
-from ._descriptor import AuthScheme
-from ._guards import is_dict, is_list, is_mapping
+from ._descriptor import AuthScheme, KitConstants, OperationDescriptor
+from ._errors import MissingCredentialError
 
-
-class BearerAuth(NamedTuple):
-    """Bearer credential supplied to a declared authentication scheme."""
-
-    token: str
-    kind: str = "bearer"
+# A credential as the caller passes it: the value, or a function returning it (sync, or awaitable in the async client).
+CredentialSource = Union[str, Callable[[], object]]
 
 
-class ApiKeyAuth(NamedTuple):
-    """API key credential supplied to a declared authentication scheme."""
-
-    value: str
-    kind: str = "apiKey"
-
-
-class BasicAuth(NamedTuple):
-    """Basic authentication credential."""
-
-    username: str
-    password: str = ""
-    kind: str = "basic"
+def option_name(scheme_id: str) -> str:
+    """The client keyword of a scheme id: snake case, lower case."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", scheme_id)
+    return re.sub(r"[^0-9a-zA-Z]+", "_", spaced).strip("_").lower()
 
 
-AuthCredential = Union[BearerAuth, ApiKeyAuth, BasicAuth]
-AuthProvider = Union[AuthCredential, Callable[[], AuthCredential]]
-AsyncAuthProvider = Union[AuthCredential, Callable[[], Union[AuthCredential, Awaitable[AuthCredential]]]]
-AuthConfig = Union[AuthProvider, Mapping[str, AuthProvider]]
-AsyncAuthConfig = Union[AsyncAuthProvider, Mapping[str, AsyncAuthProvider]]
-
-# One operation's security requirement as generated code passes it: an OR of alternatives,
-# each an AND of scheme names, `[{"schemes": [{"name": "bearer"}]}]`. An empty alternative is anonymous.
-AuthRequirements = Sequence[Mapping[str, object]]
+@dataclass(frozen=True)
+class BasicPair:
+    username: CredentialSource
+    password: CredentialSource
 
 
-def is_credential(value: object) -> bool:
-    if isinstance(value, (BearerAuth, ApiKeyAuth, BasicAuth)):
-        return True
-    return is_dict(value) and value.get("kind") in ("bearer", "apiKey", "basic")
+@dataclass(frozen=True)
+class Placement:
+    """Where one credential goes. kind: bearer, basic, header, query or cookie."""
+
+    kind: str
+    name: str
+    source: Union[CredentialSource, BasicPair, None]
+    """None means the OAuth token source supplies the value."""
 
 
-def credential_kind(value: object) -> object:
-    return value.get("kind") if is_dict(value) else getattr(value, "kind", None)
+class Credentials:
+    """The credentials of one client, resolved once at construction from options and the environment."""
+
+    def __init__(self, constants: KitConstants, options: Mapping[str, object], env: Mapping[str, str]) -> None:
+        self._constants = constants
+        self._values: dict[str, Union[CredentialSource, BasicPair]] = {}
+        for scheme in constants.auth_schemes:
+            if scheme.kind == "basic":
+                basic = _basic(options, env, scheme)
+                if basic is not None:
+                    self._values[scheme.id] = basic
+                continue
+            value = _source(options.get(option_name(scheme.id)))
+            if value is None and scheme.env == constants.credential_env:
+                value = _source(options.get("api_key"))
+            if value is None and scheme.id in constants.extra_credential_env:
+                value = _env(env, constants.extra_credential_env[scheme.id])
+            if value is None:
+                value = _env(env, scheme.env)
+            if value is not None:
+                self._values[scheme.id] = value
+        fallback = constants.auth_fallback
+        self._fallback: Optional[CredentialSource] = (_source(options.get("api_key")) or _env(env, fallback.env)) if fallback is not None else None
+        oauth = constants.oauth
+        self.client_id: Optional[str] = None
+        self.client_secret: Optional[str] = None
+        if oauth is not None:
+            client_id = options.get("client_id") or env.get(oauth.client_id_env)
+            client_secret = options.get("client_secret") or env.get(oauth.client_secret_env)
+            if isinstance(client_id, str) and client_id and isinstance(client_secret, str) and client_secret:
+                self.client_id, self.client_secret = client_id, client_secret
+
+    @property
+    def uses_oauth(self) -> bool:
+        return self.client_id is not None
+
+    def secrets(self) -> List[str]:
+        """Every static credential value, to scrub from messages."""
+        out: List[str] = []
+        for value in (*self._values.values(), self._fallback, self.client_secret):
+            if isinstance(value, str):
+                out.append(value)
+            elif isinstance(value, BasicPair) and isinstance(value.password, str):
+                out.append(value.password)
+        return out
+
+    def _has(self, scheme: AuthScheme) -> bool:
+        if scheme.id in self._values:
+            return True
+        return scheme.kind == "bearer" and self.uses_oauth
+
+    def check_construct(self) -> None:
+        """Raise MissingCredentialError now when every operation needs a credential and none can be found."""
+        if not self._constants.auth_required:
+            return
+        if self._fallback is not None or self.uses_oauth or any(self._has(scheme) for scheme in self._constants.auth_schemes):
+            return
+        names = ", ".join(sorted({"api_key", *(option_name(scheme.id) for scheme in self._constants.auth_schemes if scheme.kind != "basic")}))
+        raise MissingCredentialError(f"{self._constants.product} needs a credential: pass {names} to the client or set the {self._constants.credential_env} environment variable")
+
+    def plan(self, op: OperationDescriptor) -> List[Placement]:
+        """The placements of the first alternative whose every scheme has a value (OR of AND)."""
+        required = op.get("auth")
+        if required == "none":
+            return []
+        alternatives: Sequence[Sequence[str]] = self._constants.default_auth if required is None else required
+        for alternative in alternatives:
+            schemes = [self._constants.scheme(scheme_id) for scheme_id in alternative]
+            if schemes and all(scheme is not None and self._has(scheme) for scheme in schemes):
+                return [Placement(scheme.kind, scheme.name, self._values.get(scheme.id)) for scheme in schemes if scheme is not None]
+        fallback = self._constants.auth_fallback
+        if fallback is not None and self._fallback is not None:
+            return [Placement(fallback.kind, fallback.name, self._fallback)]
+        if not alternatives or any(not group for group in alternatives):
+            return []
+        wanted = " or ".join(" and ".join(group) for group in alternatives)
+        raise MissingCredentialError(f"{op['id']} needs a credential ({wanted}); none was given to the client or found in {self._constants.credential_env}")
 
 
-def credential_value(value: object, name: str, default: object = None) -> object:
-    return value.get(name, default) if is_dict(value) else getattr(value, name, default)
+def _source(value: object) -> Optional[CredentialSource]:
+    if isinstance(value, str):
+        return value or None
+    if callable(value):
+        return value
+    return None
 
 
-def fallback_credential(token: Optional[str], scheme: AuthScheme) -> Optional[AuthCredential]:
-    """The client's single token (option or environment) as a credential of the scheme's kind."""
-    if not token:
-        return None
-    if scheme.kind == "basic":
-        username, separator, password = token.partition(":")
-        return BasicAuth(username, password if separator else "")
-    if scheme.kind == "apiKey":
-        return ApiKeyAuth(token)
-    return BearerAuth(token)
+def _env(env: Mapping[str, str], name: str) -> Optional[str]:
+    value = env.get(name)
+    return value if value else None
 
 
-def provider_for(configured: object, scheme_name: str, alternative_size: int) -> object:
-    if is_mapping(configured) and not is_credential(configured):
-        return configured.get(scheme_name)
-    return configured if alternative_size == 1 else None
+def _basic(options: Mapping[str, object], env: Mapping[str, str], scheme: AuthScheme) -> Optional[BasicPair]:
+    """username and password options, else a `user:password` value in the scheme's variable."""
+    username = _source(options.get("username"))
+    password = options.get("password")
+    if username is not None:
+        return BasicPair(username, _source(password) or "")
+    joined = _env(env, scheme.env)
+    if joined and ":" in joined:
+        user, _, secret = joined.partition(":")
+        return BasicPair(user, secret)
+    return None
 
 
-def required_scheme_names(alternative: Mapping[str, object]) -> list[str]:
-    """The scheme names of one alternative, in order."""
-    schemes = alternative.get("schemes")
-    names: list[str] = []
-    if is_list(schemes):
-        for required in schemes:
-            name = required.get("name") if is_dict(required) else None
-            names.append(name if isinstance(name, str) else "")
-    return names
-
-
-def has_explicit_auth(url: str, headers: Mapping[str, str], scheme: AuthScheme) -> bool:
-    lowered = {str(key).lower(): str(value) for key, value in headers.items()}
-    if scheme.kind in ("bearer", "basic"):
-        return "authorization" in lowered
-    if scheme.kind != "apiKey" or not scheme.name:
-        return False
-    wire_name = scheme.name
-    if scheme.location == "query":
-        return any(key == wire_name for key, _value in parse_qsl(urlsplit(url).query, keep_blank_values=True))
-    if scheme.location == "cookie":
-        return any(part.strip().startswith(wire_name + "=") for part in lowered.get("cookie", "").split(";") if part.strip())
-    return wire_name.lower() in lowered
-
-
-def apply_credentials(url: str, headers: dict[str, str], resolved: list[tuple[AuthScheme, object]]) -> tuple[str, dict[str, str]]:
-    parsed = urlsplit(url)
-    query = list(parse_qsl(parsed.query, keep_blank_values=True))
-    query_names = {key for key, _ in query}
-    for scheme, credential in resolved:
-        if scheme.kind == "bearer" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(credential_value(credential, "token", ""))
-            headers["authorization"] = raw if " " in raw else "Bearer " + raw
-        elif scheme.kind == "basic" and "authorization" not in {key.lower() for key in headers}:
-            raw = str(credential_value(credential, "username", "")) + ":" + str(credential_value(credential, "password", ""))
-            headers["authorization"] = "Basic " + base64.b64encode(raw.encode()).decode()
-        elif scheme.kind == "apiKey":
-            wire_name = scheme.name
-            value = str(credential_value(credential, "value", ""))
-            if scheme.location == "query" and wire_name and wire_name not in query_names:
-                query.append((wire_name, value))
-                query_names.add(wire_name)
-            elif scheme.location == "cookie" and wire_name:
-                current = headers.get("cookie", "")
-                present = any(part.strip().startswith(wire_name + "=") for part in current.split(";") if part.strip())
-                if not present:
-                    headers["cookie"] = "; ".join(part for part in (current, wire_name + "=" + value) if part)
-            elif wire_name and wire_name.lower() not in {key.lower() for key in headers}:
-                headers[wire_name.lower()] = value
-    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query, doseq=True), parsed.fragment)), headers
-
-
-def query_credential_names(schemes: Mapping[str, AuthScheme]) -> set[str]:
-    """Wire names of apiKey schemes placed in the query: kept across same-origin redirects."""
-    return {scheme.name for scheme in schemes.values() if scheme.kind == "apiKey" and scheme.location == "query" and scheme.name}
-
-
-def missing_credential_message(credential_env: str) -> str:
-    return "authentication required; pass token= or auth= to the client, or set the " + credential_env + " environment variable"
+def placed(placement: Placement, value: Union[str, Tuple[str, str]]) -> Tuple[Mapping[str, str], List[Tuple[str, str]]]:
+    """The headers and the query pairs one resolved credential adds."""
+    if placement.kind == "basic":
+        user, secret = value if isinstance(value, tuple) else (value, "")
+        return {"authorization": "Basic " + base64.b64encode(f"{user}:{secret}".encode()).decode()}, []
+    text = value if isinstance(value, str) else value[0]
+    if placement.kind == "bearer":
+        return {"authorization": text if text.lower().startswith("bearer ") else "Bearer " + text}, []
+    if placement.kind == "query":
+        return {}, [(placement.name, text)]
+    if placement.kind == "cookie":
+        return {"cookie": f"{placement.name}={text}"}, []
+    return {placement.name.lower(): text}, []

@@ -1,132 +1,175 @@
-"""Pure pagination rules shared by the sync and async pagers: where the next cursor and the rows are."""
+"""Pagination rules (design 5.4), shared by the sync and async pages: one stepper per descriptor page kind.
+
+A stepper answers one question: given the request that produced this page and the response, what edit
+makes the next request, or is this the last page. An edit is plain data ({"query": {...}}, {"body": {...}},
+{"header": {...}} or {"url": ...}), so it is also the opaque page token a caller can resume from.
+"""
 
 from __future__ import annotations
 
+import base64
 import json
-from typing import Any, Awaitable, Callable, Mapping, Optional, TypeVar
-from urllib.parse import SplitResult, parse_qsl, urlencode, urljoin, urlsplit
+import re
+from typing import Any, Callable, List, Mapping, Optional, Tuple
+from urllib.parse import urljoin
 
-from ._guards import is_dict, is_list, is_page
+from ._descriptor import DescriptorPage, DescriptorSlot
+from ._errors import RedirectRefusedError, ValidationError
+from ._guards import is_dict, is_int, is_list, is_number, value_at
+from ._request import origin
 
-_Q = TypeVar("_Q")
-
-# How a pager fetches one page for a request: sync and async forms.
-Fetch = Callable[[_Q], object]
-AsyncFetch = Callable[[_Q], Awaitable[object]]
+# Edit = {"query"|"body"|"header": {name: value}} or {"url": absolute url}.
+Edit = Mapping[str, object]
 
 # The one shared list of names, the same list the TypeScript and Go runtimes and the check oracle read.
+# A cursor descriptor whose `next` path is empty (the spec names no cursor field) looks the cursor up here.
 CURSOR_KEYS = ("next_cursor", "nextCursor", "next_page_token", "nextPageToken", "next_page", "nextPage", "end_cursor", "endCursor", "cursor")
 NESTED_CURSOR_KEYS = (*CURSOR_KEYS, "next")
 CURSOR_ENVELOPES = ("", "meta", "data")
+# Rows of a page whose items path is empty and whose body is an object.
 LOOSE_ROW_KEYS = ("data", "items", "results")
 ENVELOPE_SKIP = ("errors", "error", "warnings", "messages", "pagination", "meta", "metadata", "links", "cursors", "cursor", "next_cursor", "success", "has_more", "result_info")
 
+_LINK = re.compile(r"<([^>]*)>\s*((?:;\s*[^;,]+)*)")
 
-def cursor_value(holder: Mapping[str, object], keys: tuple[str, ...]) -> object:
+
+def _cursor_value(holder: Mapping[str, object], keys: Tuple[str, ...]) -> object:
     for key in keys:
         value = holder.get(key)
-        if isinstance(value, str) and value:
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if (isinstance(value, str) and value) or is_number(value):
             return value
     return None
 
 
-def loose_cursor(page: Mapping[str, object]) -> object:
-    """Read the next cursor from the one shared list of names and envelopes."""
-    top = cursor_value(page, CURSOR_KEYS)
+def loose_cursor(body: object) -> object:
+    """The next cursor read by key, for a cursor the spec does not name."""
+    if not is_dict(body):
+        return None
+    top = _cursor_value(body, CURSOR_KEYS)
     if top is not None:
         return top
-    # A nested next is a cursor. A top-level next is usually a link.
     for envelope in CURSOR_ENVELOPES:
-        holder = page if not envelope else page.get(envelope)
-        if not is_dict(holder):
-            continue
-        block = holder.get("pagination")
-        if not is_dict(block):
-            continue
-        nested = cursor_value(block, NESTED_CURSOR_KEYS)
-        if nested is not None:
-            return nested
+        holder = body if not envelope else body.get(envelope)
+        block = holder.get("pagination") if is_dict(holder) else None
+        if is_dict(block):
+            nested = _cursor_value(block, NESTED_CURSOR_KEYS)
+            if nested is not None:
+                return nested
     return None
 
 
-def wire_origin(parts: SplitResult) -> tuple[str, str, Optional[int]]:
-    """URL.origin, which the TypeScript pager compares: host casing and a default port carry no meaning."""
-    default = {"http": 80, "https": 443}.get(parts.scheme.lower())
-    return (parts.scheme.lower(), (parts.hostname or "").lower(), parts.port or default)
-
-
-def continuation_query(next_value: object, base_url: str, path: str, current_query: Mapping[str, Any]) -> Optional[dict[str, Any]]:
-    """The query of a same-origin, same-path next link, or None when the value is not such a link."""
-    if not isinstance(next_value, str) or not next_value:
-        return None
-    lower = next_value.lower()
-    if not (lower.startswith("http://") or lower.startswith("https://") or next_value.startswith(("/", "?", "./", "../")) or "?" in next_value or "/" in next_value):
-        return None
-    root = base_url[:-1] if base_url.endswith("/") else base_url
-    expected_url = root + (path if path.startswith("/") else "/" + path)
-    current_url = expected_url + (("?" + urlencode(current_query, doseq=True)) if current_query else "")
-    expected = urlsplit(expected_url)
-    linked = urlsplit(urljoin(current_url, next_value))
-    if (wire_origin(linked), linked.path) != (wire_origin(expected), expected.path):
-        return None
-    out: dict[str, Any] = {}
-    for key, value in parse_qsl(linked.query, keep_blank_values=True):
-        current: object = out.get(key)
-        if key not in out:
-            out[key] = value
-        elif is_list(current):
-            current.append(value)
-        else:
-            out[key] = [current, value]
-    return out
-
-
-def loose_rows(page: object, strict: bool = False) -> list[Any]:
-    """Rows for an undeclared itemsPath: the same keys the harness reads."""
-    if is_list(page):
-        return page
-    if not is_dict(page):
-        return []
-    for key in LOOSE_ROW_KEYS:
-        rows = page.get(key)
-        if is_list(rows):
-            return rows
-    # One array-valued field outside the error/meta envelope keys is unambiguously the rows.
-    arrays = [value for key, value in page.items() if key not in ENVELOPE_SKIP and is_list(value)]
-    if len(arrays) == 1:
-        return arrays[0]
-    # A paginated page whose rows cannot be located must not read as an empty API.
-    if strict:
-        raise RuntimeError("cannot locate rows in page; keys were [" + ", ".join(str(key) for key in page.keys()) + "]")
+def page_items(page: DescriptorPage, body: object) -> List[object]:
+    """The items at the page's items path. An empty path is the body itself; anything but an array is no items."""
+    path = page["items"]
+    found = value_at(body, path) if path else body
+    if is_list(found):
+        return found
+    if not path and is_dict(found):
+        for key in LOOSE_ROW_KEYS:
+            rows = found.get(key)
+            if is_list(rows):
+                return rows
+        arrays = [value for key, value in found.items() if key not in ENVELOPE_SKIP and is_list(value)]
+        if len(arrays) == 1 and is_list(arrays[0]):
+            return arrays[0]
     return []
 
 
-def page_key(rows: list[Any]) -> str:
-    """Canonical row content used to reject a replayed page before yielding it twice."""
-    return json.dumps(rows, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def last_row_id(rows: list[Any]) -> object:
-    """The next cursor of a `has_more` page that names none: its last row's id (Stripe and Resend style)."""
-    last: object = rows[-1] if rows else None
-    if is_dict(last):
-        value = last.get("id")
-        if (isinstance(value, str) and value) or (isinstance(value, int) and not isinstance(value, bool)):
-            return value
-    return None
-
-
-def has_more_next(page: object, rows: list[Any]) -> object:
-    """The continuation of a `has_more` page that names no cursor: its last row's id, or a last_id beside the rows."""
-    if not is_page(page) or (page.get("has_more") is not True and page.get("hasMore") is not True):
+def link_next(header: Optional[str]) -> Optional[str]:
+    """The rel="next" target of an RFC 8288 Link header."""
+    if not header:
         return None
-    row_id = last_row_id(rows)
-    if row_id is not None:
-        return row_id
-    for key in ("last_id", "lastId"):
-        value = page.get(key)
-        if isinstance(value, str) and value:
-            return value
+    for match in _LINK.finditer(header):
+        params = match.group(2)
+        for param in params.split(";"):
+            name, _, value = param.strip().partition("=")
+            if name.strip().lower() == "rel" and "next" in value.strip().strip('"').lower().split():
+                return match.group(1).strip()
     return None
+
+
+def _slot_edit(slot: DescriptorSlot, value: object) -> Edit:
+    return {slot["in"]: {slot["name"]: value}}
+
+
+def _continues(value: object) -> bool:
+    return (isinstance(value, str) and value != "") or is_number(value)
+
+
+def _number(value: object, default: int) -> int:
+    if is_int(value):
+        return value
+    if isinstance(value, str) and value.isdigit():
+        return int(value)
+    return default
+
+
+def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: object, headers: Mapping[str, str], request_url: str, items: List[object], warn: Callable[[str], None]) -> Optional[Edit]:
+    """The edit for the next request, or None on the last page. `sent(slot, name)` is the value that request sent."""
+    step = page["step"]
+    found = value_at(body, page["items"]) if page["items"] else body
+    if not is_list(found) and not (not page["items"] and is_dict(found)):
+        # The items are not an array: the list ends here, whatever the page says about more.
+        return None
+    if step["kind"] == "cursor":
+        if "done" in step and value_at(body, step["done"]) is False:
+            return None
+        cursor = value_at(body, step["next"]) if step["next"] else loose_cursor(body)
+        return _slot_edit(step["param"], cursor) if _continues(cursor) else None
+    if step["kind"] == "afterId":
+        if value_at(body, step["hasMore"]) is not True or not items:
+            return None
+        id_path = list(step["id"])
+        items_path = list(page["items"])
+        tail = id_path[len(items_path) :] if id_path[: len(items_path)] == items_path else id_path
+        last = value_at(items[-1], tail)
+        return _slot_edit(step["param"], last) if _continues(last) else None
+    if step["kind"] == "page":
+        slot = step["param"]
+        number = _number(sent(slot["in"], slot["name"]), step["start"])
+        total = value_at(body, step["totalPages"]) if "totalPages" in step else None
+        current = value_at(body, step["current"]) if "current" in step else None
+        if not items or (is_number(total) and (number >= total or (is_number(current) and current >= total))):
+            return None
+        return _slot_edit(slot, number + 1)
+    if step["kind"] == "offset":
+        slot = step["param"]
+        offset = _number(sent(slot["in"], slot["name"]), 0)
+        total = value_at(body, step["total"]) if "total" in step else None
+        if not items or (is_number(total) and offset + len(items) >= total):
+            return None
+        return _slot_edit(slot, offset + len(items))
+    if step["kind"] == "linkHeader":
+        target = link_next(next((value for key, value in headers.items() if key.lower() == "link"), None))
+        if not target:
+            return None
+        absolute = urljoin(request_url, target)
+        if origin(absolute) != origin(request_url):
+            warn(f"the next page link points at another origin ({origin(absolute)[1]}); the list stops here")
+            return None
+        return {"url": absolute}
+    if step["kind"] == "nextUrl":
+        target = value_at(body, step["next"])
+        if not isinstance(target, str) or not target:
+            return None
+        absolute = urljoin(request_url, target)
+        if origin(absolute) != origin(request_url):
+            raise RedirectRefusedError(f"the next page URL points at another origin ({origin(absolute)[1]}); it was not requested")
+        return {"url": absolute}
+    raise ValidationError(f"unknown page kind {step!r}")
+
+
+def encode_token(edit: Edit) -> str:
+    """The opaque token of an edit: base64url of its JSON."""
+    return base64.urlsafe_b64encode(json.dumps(edit, sort_keys=True, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def decode_token(token: str) -> Edit:
+    try:
+        padded = token + "=" * (-len(token) % 4)
+        value: Any = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
+    except (ValueError, UnicodeDecodeError) as cause:
+        raise ValidationError("the page token is not one this client issued") from cause
+    if not is_dict(value) or not all(key in ("query", "body", "header", "url") for key in value):
+        raise ValidationError("the page token is not one this client issued")
+    return value

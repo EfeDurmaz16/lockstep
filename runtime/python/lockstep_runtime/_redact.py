@@ -1,90 +1,67 @@
-"""Header, query, path and body redaction. Credentials never reach a record, a log line or an error."""
+"""Redaction of headers, query strings, bodies and messages. Credentials never reach a log line, a record or an error.
+
+The names come from runtime/contract.json (redact.headers and the two name patterns, matched against the
+lower-cased name) plus every wire name the kit's own auth schemes use.
+"""
 
 from __future__ import annotations
 
-from typing import Mapping, Optional
+import re
+from typing import Iterable, Mapping, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from ._constants import CONSTANTS
-from ._descriptor import AuthScheme
+from ._descriptor import KitConstants, RuntimeContract
 from ._guards import is_dict, is_sequence
-from ._multipart import Upload
 
-_ALWAYS_SENSITIVE_HEADERS = ("authorization", "cookie", "proxy-authorization", "set-cookie")
-
-
-def sensitive_names(schemes: Mapping[str, AuthScheme]) -> tuple[frozenset[str], frozenset[str]]:
-    """Header and query names to redact: the fixed credential headers plus every declared apiKey name.
-
-    Every declared scheme is redacted, not only the fallback: a credential sent for any scheme
-    must never survive into a record or a report.
-    """
-    headers: set[str] = set(_ALWAYS_SENSITIVE_HEADERS)
-    query: set[str] = set()
-    for scheme in schemes.values():
-        if scheme.kind == "apiKey" and scheme.name:
-            if scheme.location == "query":
-                query.add(scheme.name.lower())
-            else:
-                headers.add(scheme.name.lower())
-    return frozenset(headers), frozenset(query)
+REDACTED = "[REDACTED]"
 
 
-SENSITIVE_HEADER_NAMES, SENSITIVE_QUERY_NAMES = sensitive_names(CONSTANTS.auth_schemes)
+class Redactor:
+    """The redaction rules of one kit."""
 
+    def __init__(self, contract: RuntimeContract, credential_headers: Iterable[str] = (), credential_query: Iterable[str] = ()) -> None:
+        self._headers = frozenset(name.lower() for name in (*contract.redact_headers, *credential_headers))
+        self._query_names = frozenset(name.lower() for name in credential_query)
+        self._query = re.compile(contract.redact_query_pattern)
+        self._body = re.compile(contract.redact_body_pattern)
 
-def credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return compact == "password" or compact == "privatekey" or compact.endswith("secret") or compact.endswith("key") or "token" in compact or "credential" in compact or compact.endswith("signature")
+    @classmethod
+    def of(cls, constants: KitConstants) -> Redactor:
+        headers = [scheme.name for scheme in constants.auth_schemes if scheme.kind == "header"]
+        query = [scheme.name for scheme in constants.auth_schemes if scheme.kind == "query"]
+        if constants.auth_fallback is not None and constants.auth_fallback.kind == "header":
+            headers.append(constants.auth_fallback.name)
+        return cls(constants.contract, headers, query)
 
+    def header_is_secret(self, name: str) -> bool:
+        return name.lower() in self._headers
 
-def body_credential_like(name: object) -> bool:
-    compact = str(name).lower().replace("-", "").replace("_", "")
-    return credential_like(name) or compact == "password" or compact.endswith("secret") or compact == "privatekey"
+    def query_is_secret(self, name: str) -> bool:
+        lowered = name.lower()
+        return lowered in self._query_names or self._query.search(lowered) is not None
 
+    def headers(self, headers: Mapping[str, str]) -> dict[str, str]:
+        return {str(key): REDACTED if self.header_is_secret(str(key)) else str(value) for key, value in headers.items()}
 
-def redact_headers(headers: Mapping[str, object]) -> dict[str, str]:
-    return {
-        str(key): "[REDACTED]" if str(key).lower() in SENSITIVE_HEADER_NAMES or credential_like(key) else str(value)
-        for key, value in headers.items()
-    }
+    def url(self, url: str) -> str:
+        parts = urlsplit(url)
+        if not parts.query:
+            return url
+        pairs = [(key, REDACTED if self.query_is_secret(key) else value) for key, value in parse_qsl(parts.query, keep_blank_values=True)]
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(pairs), parts.fragment))
 
-
-def redact_url(url: str, path_template: str = "") -> str:
-    parsed = urlsplit(url)
-    path = parsed.path
-    if path_template:
-        actual = path.split("/")
-        template = path_template.split("/")
-        start = len(actual) - len(template)
-        for index, segment in enumerate(template):
-            if segment.startswith("{") and segment.endswith("}") and credential_like(segment[1:-1]):
-                actual_index = start + index
-                if actual_index >= 0:
-                    actual[actual_index] = "%5BREDACTED%5D"
-        path = "/".join(actual)
-    query = [
-        (key, "[REDACTED]" if key.lower() in SENSITIVE_QUERY_NAMES or credential_like(key) else value)
-        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-    ]
-    return urlunsplit((parsed.scheme, parsed.netloc, path, urlencode(query, doseq=True), parsed.fragment))
-
-
-def redact_body(value: object, seen: Optional[set[int]] = None) -> object:
-    if isinstance(value, (Upload, bytes, bytearray, memoryview)):
-        if isinstance(value, Upload):
-            return {"data": "[BINARY]", "filename": value.filename, "content_type": value.content_type}
-        return "[BINARY]"
-    if not (is_dict(value) or is_sequence(value)):
+    def body(self, value: object, depth: int = 0) -> object:
+        if depth > 32:
+            return "[TOO DEEP]"
+        if is_dict(value):
+            return {key: REDACTED if self._body.search(str(key).lower()) else self.body(item, depth + 1) for key, item in value.items()}
+        if is_sequence(value):
+            return [self.body(item, depth + 1) for item in value]
         return value
-    seen = set() if seen is None else seen
-    marker = id(value)
-    if marker in seen:
-        return "[CIRCULAR]"
-    seen.add(marker)
-    if is_dict(value):
-        return {
-            key: "[REDACTED]" if body_credential_like(key) else redact_body(item, seen)
-            for key, item in value.items()
-        }
-    return [redact_body(item, seen) for item in value]
+
+
+def scrub(text: str, secrets: Iterable[Optional[str]]) -> str:
+    """The text with every secret the client sent replaced. Short values are left alone: they would erase words."""
+    for secret in sorted({value for value in secrets if value and len(value) >= 4}, key=len, reverse=True):
+        text = text.replace(secret, REDACTED)
+    return text

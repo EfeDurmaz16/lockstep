@@ -2,50 +2,139 @@
 
 from __future__ import annotations
 
-from typing import Any, Iterator, Callable, Optional, TypeVar
+from typing import TYPE_CHECKING, Iterator, Generic, List, Optional, Type, TypeVar, cast
 
-from .._errors import PaginationError
-from .._paging import Fetch, page_key
+import httpx
 
-_Q = TypeVar("_Q")
+from .._descriptor import CallInput, OperationDescriptor, RequestOptions, page_of
+from .._guards import is_dict
+from .._paging import Edit, decode_token, encode_token, next_edit, page_items
 
+if TYPE_CHECKING:
+    from ._client import SyncAPIClient
 
-def walk_rows(first: _Q, fetch: Fetch[_Q], rows_of: Callable[[object], list[Any]], advance: Callable[[object, list[Any], _Q], Optional[_Q]]) -> Iterator[Any]:
-    """Yield every row across pages.
-
-    `advance` gets the page, its rows and the request that produced it, and returns the next
-    request or None on the last page. A page whose rows equal the previous page's raises
-    PaginationError, and an empty page ends the walk even when it carries a continuation:
-    following a next link past the end is an unbounded GET flood of a live API.
-    """
-    request = first
-    last_key: Optional[str] = None
-    while True:
-        page = fetch(request)
-        rows = rows_of(page)
-        key = page_key(rows)
-        if key == last_key:
-            raise PaginationError("pagination made no progress: repeated page")
-        last_key = key
-        for row in rows:
-            yield row
-        if not rows:
-            return
-        following = advance(page, rows, request)
-        if following is None:
-            return
-        request = following
+_T = TypeVar("_T")
 
 
-def collect(rows: Iterator[Any], *, limit: int) -> list[Any]:
-    """At most `limit` rows from a walk. A bound is required: a list call never reads an unbounded API into memory."""
+def _check_limit(limit: int) -> None:
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:  # pyright: ignore[reportUnnecessaryIsInstance]
         raise ValueError("limit must be a non-negative integer")
-    out: list[Any] = []
-    if limit == 0:
+
+
+class SyncPage(Generic[_T]):
+    """One page of a list: its items, the decoded body, and the way to the next page."""
+
+    def __init__(self, client: SyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit], body: object, response: httpx.Response, request_id: Optional[str]) -> None:
+        self._client = client
+        self._op = op
+        self._input = input
+        self._item = item
+        self._options = options
+        self._edit = edit
+        self.body: object = body
+        self.response: httpx.Response = response
+        self.request_id: Optional[str] = request_id
+        raw = page_items(page_of(op), body)
+        self.items: List[_T] = [self._cast(value) for value in raw]
+        following = next_edit(page_of(op), self._sent, body, response.headers, str(response.request.url), raw, client._logger.warning)  # pyright: ignore[reportPrivateUsage]
+        # A next request equal to the one just sent ends the list (repeat guard).
+        self._next: Optional[Edit] = None if following is None or following == edit else following
+
+    def _cast(self, value: object) -> _T:
+        return cast(_T, self._client._cast(value, self._item, self.request_id))  # pyright: ignore[reportPrivateUsage]
+
+    def _sent(self, slot: str, name: str) -> object:
+        if self._edit is not None:
+            part = self._edit.get(slot)
+            if is_dict(part) and name in part:
+                return part[name]
+        holder = {"query": self._input.query, "header": self._input.headers}.get(slot)
+        if holder is not None:
+            return holder.get(name)
+        return self._input.body.get(name) if is_dict(self._input.body) else None
+
+    def has_next_page(self) -> bool:
+        return self._next is not None
+
+    def next_page_token(self) -> Optional[str]:
+        """Opaque. Pass it as `page_token` to the same list call to resume here. None on the last page."""
+        return encode_token(self._next) if self._next is not None else None
+
+    def get_next_page(self) -> SyncPage[_T]:
+        if self._next is None:
+            raise RuntimeError("this is the last page: check has_next_page() first")
+        return _fetch(self._client, self._op, self._input, self._item, self._options, self._next)
+
+    def iter_pages(self) -> Iterator[SyncPage[_T]]:
+        page: SyncPage[_T] = self
+        while True:
+            yield page
+            if not page.has_next_page():
+                return
+            page = page.get_next_page()
+
+    def __iter__(self) -> Iterator[_T]:
+        for page in self.iter_pages():
+            for value in page.items:
+                yield value
+
+    def to_list(self, *, limit: int) -> List[_T]:
+        """At most `limit` items from this page on. The bound is required."""
+        _check_limit(limit)
+        out: List[_T] = []
+        if limit == 0:
+            return out
+        for value in self:
+            out.append(value)
+            if len(out) >= limit:
+                break
         return out
-    for row in rows:
-        out.append(row)
-        if len(out) >= limit:
-            break
-    return out
+
+
+def _fetch(client: SyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions, edit: Optional[Edit]) -> SyncPage[_T]:
+    body, response, request_id = client._fetch_page(op, input, options, edit)  # pyright: ignore[reportPrivateUsage]
+    return SyncPage(client, op, input, item, options, edit, body, response, request_id)
+
+
+class SyncPaginator(Generic[_T]):
+    """A list call not sent yet: first_page() (or, async, await) for one page, iterate it for every item across pages."""
+
+    def __init__(self, client: SyncAPIClient, op: OperationDescriptor, input: CallInput, item: Type[_T], options: RequestOptions) -> None:
+        self._client = client
+        self._op = op
+        self._input = input
+        self._item = item
+        self._options = options
+        self.pages_fetched: int = 0
+
+    def first_page(self) -> SyncPage[_T]:
+        edit = decode_token(self._options.page_token) if self._options.page_token else None
+        page = _fetch(self._client, self._op, self._input, self._item, self._options, edit)
+        self.pages_fetched += 1
+        return page
+
+    def iter_pages(self) -> Iterator[SyncPage[_T]]:
+        page = self.first_page()
+        while True:
+            yield page
+            if not page.has_next_page():
+                return
+            page = page.get_next_page()
+            self.pages_fetched += 1
+
+    def __iter__(self) -> Iterator[_T]:
+        for page in self.iter_pages():
+            for value in page.items:
+                yield value
+
+    def to_list(self, *, limit: int) -> List[_T]:
+        """At most `limit` items across pages. The bound is required: a list call never reads an unbounded API into memory."""
+        _check_limit(limit)
+        out: List[_T] = []
+        if limit == 0:
+            return out
+        for value in self:
+            out.append(value)
+            if len(out) >= limit:
+                break
+        return out

@@ -1,102 +1,138 @@
-"""The Lockstep Python runtime: transport, retries, auth, errors, streaming and models for generated kits.
+"""The Lockstep Python runtime: transport, retries, auth, errors, pages, streams and models for generated kits.
 
-Vendored into a kit as `<import>/_runtime/`. Every file is copied byte for byte except
-`_constants.py`, which Lockstep writes from the kit's model. Imports are relative only.
+Vendored into a kit as `<import>/_runtime/`. Every file is copied byte for byte except `_constants.py`,
+which Lockstep writes from the kit's model. Imports are relative only. Importing it imports no
+OpenTelemetry package and starts no thread.
 """
 
 from __future__ import annotations
 
-from ._async._client import AsyncAPIClient, AsyncRawBase
+from ._async._client import AsyncAPIClient
 from ._async._oauth import AsyncTokenSource
-from ._async._streaming import AsyncStream
-from ._auth import ApiKeyAuth, AsyncAuthConfig, AsyncAuthProvider, AuthConfig, AuthCredential, AuthProvider, BasicAuth, BearerAuth
+from ._async._pagination import AsyncPage, AsyncPaginator
+from ._async._streaming import AsyncStream, AsyncStreamedResponse
 from ._constants import CONSTANTS
-from ._descriptor import JSON_NULL, NOT_GIVEN, AuthScheme, JsonNull, KitConstants, NotGiven, RetryContract, RuntimeContract
+from ._descriptor import (
+    NOT_GIVEN,
+    ApiVersion,
+    AuthFallback,
+    AuthScheme,
+    CallInput,
+    ConstantsError,
+    KitConstants,
+    NotGiven,
+    OAuthSettings,
+    OperationDescriptor,
+    RequestOptions,
+    RetryContract,
+    RuntimeContract,
+    StreamDialect,
+    descriptor_of,
+    kit_constants,
+    make_options,
+    runtime_contract,
+)
 from ._errors import (
+    ERROR_CLASSES,
     ApiConnectionError,
     ApiError,
     ApiTimeoutError,
     AuthenticationError,
-    AuthProviderError,
     BadRequestError,
     ConflictError,
     ForbiddenError,
-    GraphqlError,
     InternalServerError,
+    MissingCredentialError,
     NotFoundError,
-    PaginationError,
     RateLimitError,
+    RedirectRefusedError,
     RequestAbortedError,
     ResponseDecodeError,
+    StreamError,
     UnprocessableEntityError,
+    ValidationError,
 )
-from ._hooks import Hooks
-from ._models import BaseModel, construct_type
+from ._hooks import HookContext, Hooks, RetryInfo
+from ._models import BaseModel, construct_type, validate_type
 from ._multipart import Upload
 from ._otel import SpanLike, TracerLike
-from ._raw import ApiResponse
-from ._retry import AsyncBackoff, AsyncSleep, Backoff, RetryContext, Sleep
-from ._sync._client import SyncAPIClient, SyncRawBase
+from ._raw import ApiResponse, WithRawResponse, WithStreamingResponse, to_raw_response_wrapper, to_streamed_response_wrapper
+from ._response import BinaryResponse
+from ._sync._client import SyncAPIClient
 from ._sync._oauth import TokenSource
-from ._sync._streaming import Stream
-from ._webhooks import WebhookVerificationError, verify_webhook
+from ._sync._pagination import SyncPage, SyncPaginator
+from ._sync._streaming import Stream, StreamedResponse
+from ._webhooks import WebhookVerificationError, sign_webhook, verify_hmac_webhook, verify_webhook
 
 __version__ = CONSTANTS.runtime_version
 
 __all__ = [
     "CONSTANTS",
-    "JSON_NULL",
+    "ERROR_CLASSES",
     "NOT_GIVEN",
     "ApiConnectionError",
     "ApiError",
-    "ApiKeyAuth",
     "ApiResponse",
     "ApiTimeoutError",
+    "ApiVersion",
     "AsyncAPIClient",
-    "AsyncAuthConfig",
-    "AsyncAuthProvider",
-    "AsyncBackoff",
-    "AsyncRawBase",
-    "AsyncSleep",
+    "AsyncPage",
+    "AsyncPaginator",
     "AsyncStream",
+    "AsyncStreamedResponse",
     "AsyncTokenSource",
-    "AuthConfig",
-    "AuthCredential",
-    "AuthProvider",
-    "AuthProviderError",
+    "AuthFallback",
     "AuthScheme",
     "AuthenticationError",
-    "Backoff",
     "BadRequestError",
     "BaseModel",
-    "BasicAuth",
-    "BearerAuth",
+    "BinaryResponse",
+    "CallInput",
     "ConflictError",
+    "ConstantsError",
     "ForbiddenError",
-    "GraphqlError",
+    "HookContext",
     "Hooks",
     "InternalServerError",
-    "JsonNull",
     "KitConstants",
+    "MissingCredentialError",
     "NotFoundError",
     "NotGiven",
-    "PaginationError",
+    "OAuthSettings",
+    "OperationDescriptor",
     "RateLimitError",
+    "RedirectRefusedError",
     "RequestAbortedError",
+    "RequestOptions",
     "ResponseDecodeError",
-    "RetryContext",
     "RetryContract",
+    "RetryInfo",
     "RuntimeContract",
-    "Sleep",
     "SpanLike",
     "Stream",
+    "StreamDialect",
+    "StreamError",
+    "StreamedResponse",
     "SyncAPIClient",
-    "SyncRawBase",
+    "SyncPage",
+    "SyncPaginator",
     "TokenSource",
     "TracerLike",
     "UnprocessableEntityError",
     "Upload",
+    "ValidationError",
     "WebhookVerificationError",
+    "WithRawResponse",
+    "WithStreamingResponse",
     "construct_type",
+    "descriptor_of",
+    "kit_constants",
+    "make_options",
+    "runtime_contract",
+    "sign_webhook",
+    "to_raw_response_wrapper",
+    "to_streamed_response_wrapper",
+    "validate_type",
+    "verify_hmac_webhook",
     "verify_webhook",
 ]

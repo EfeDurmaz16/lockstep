@@ -2,235 +2,531 @@
 
 from __future__ import annotations
 
-import inspect
+import os
 import time
-from typing import Any, Mapping, Optional, Union
-from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
+import warnings
+from dataclasses import dataclass
+from typing import Any, ClassVar, Dict, List, Mapping, Optional, Set, Tuple, Type, TypeVar, Union, cast
+from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
 
 import httpx
 from typing_extensions import Self
 
-from .._auth import AuthConfig, AuthRequirements, apply_credentials, credential_kind, fallback_credential, has_explicit_auth, missing_credential_message, provider_for, query_credential_names, required_scheme_names
-from .._constants import CONSTANTS
-from .._descriptor import AuthScheme, KitConstants
-from .._errors import ApiConnectionError, ApiError, ApiTimeoutError, AuthProviderError, ResponseDecodeError, error_from_status, graphql_unwrap
-from .._guards import is_dict
-from .._log import logger
-from .._raw import response_result
-from .._request import BaseClient, origin, parse_error_body
-from .._retry import Backoff, Sleep, check_delay, retry_delay
+from .._auth import BasicPair, Credentials, Placement, placed
+from .._descriptor import NOT_GIVEN, CallInput, KitConstants, NotGiven, OperationDescriptor, RequestOptions
+from .._errors import ApiConnectionError, ApiError, ApiTimeoutError, RedirectRefusedError, ResponseDecodeError
+from .._guards import is_dict, is_int
+from .._hooks import HookContext, Hooks
+from .._log import kit_logger
+from .._models import construct_type, validate_type, with_request_id
+from .._otel import TracerLike, mark, span
+from .._paging import Edit
+from .._raw import RAW_MARKER, ApiResponse, WithRawResponse, WithStreamingResponse, raw_mode
+from .._redact import Redactor, scrub
+from .._request import Pairs, accept_for, header_value, encode_body, encode_path, field_pairs, join_url, mapping_pairs, merge_pairs, origin, platform_headers, serialize_param
+from .._response import decode_success, error_for_status, request_id_of
+from .._retry import DEFAULT_IDEMPOTENCY_HEADER, RetryBudget, mint_key, replayable, retry_delay_ms, status_retryable
+from ._oauth import TokenSource
+from ._pagination import SyncPaginator
+from ._streaming import Stream, StreamedResponse
 
-_REDIRECT_STATUSES = (301, 302, 303, 307, 308)
+_T = TypeVar("_T")
+_REDIRECTS = (301, 302, 303, 307, 308)
 _MAX_REDIRECTS = 5
+EMPTY_INPUT = CallInput()
+EMPTY_OPTIONS = RequestOptions()
+# The default result type: the decoded JSON as it came.
+ANY_TYPE: Type[Any] = cast(Type[Any], object)
 
 
-class SyncAPIClient(BaseClient):
-    """The transport: one pooled httpx client the client owns (per event loop in the async form), retries, redirects and auth."""
+@dataclass
+class Prepared:
+    """One request, built once per call and copied per attempt."""
 
-    def __init__(self, *, base_url: Optional[str], token: Optional[str], max_retries: Optional[int], timeout: Union[float, httpx.Timeout, None], validate: bool, strict_response_validation: bool, headers: Optional[Mapping[str, str]], max_elapsed_time: Optional[float], auth: Optional[AuthConfig], http_client: Optional[httpx.Client], backoff: Optional[Backoff], sleep: Optional[Sleep], constants: KitConstants = CONSTANTS) -> None:
-        super().__init__(base_url=base_url, token=token, max_retries=max_retries, timeout=timeout, validate=validate, strict_response_validation=strict_response_validation, headers=headers, max_elapsed_time=max_elapsed_time, constants=constants)
-        self._auth: Optional[AuthConfig] = auth
-        self._http: httpx.Client = http_client if http_client is not None else httpx.Client(follow_redirects=False)
-        self._owns_http: bool = http_client is None
-        self._backoff: Optional[Backoff] = backoff
-        self._sleep: Sleep = sleep or time.sleep
+    method: str
+    url: str
+    query: Pairs
+    headers: Dict[str, str]
+    content: Optional[bytes]
+    keyed: bool
+
+
+class _Shared:
+    """What a client and its with_options copies share."""
+
+    def __init__(self, http: Optional[httpx.Client], budget: RetryBudget) -> None:
+        self.http: Optional[httpx.Client] = http
+        self.owns_http: bool = http is None
+        self.budget: RetryBudget = budget
+        self.warned: Set[str] = set()
+        self.tokens: Optional[TokenSource] = None
+        self.closed: bool = False
+
+
+class SyncAPIClient:
+    """The transport of a generated client: auth, retries, redirects, decode, errors, pages and streams."""
+
+    # Generated kits map their declared error codes to their own subclasses here.
+    error_classes: ClassVar[Mapping[str, Type[ApiError]]] = {}
+
+    def __init__(
+        self,
+        *,
+        constants: KitConstants,
+        base_url: Optional[str] = None,
+        timeout: Union[float, None, NotGiven] = NOT_GIVEN,
+        max_retries: Optional[int] = None,
+        default_headers: Optional[Mapping[str, Optional[str]]] = None,
+        default_query: Optional[Mapping[str, object]] = None,
+        http_client: Optional[httpx.Client] = None,
+        api_version: Optional[str] = None,
+        hooks: Optional[Hooks] = None,
+        tracer: Optional[TracerLike] = None,
+        log_level: Optional[str] = None,
+        strict_responses: bool = False,
+        **credentials: object,
+    ) -> None:
+        env = dict(os.environ)
+        contract = constants.contract
+        if max_retries is not None and (not is_int(max_retries) or max_retries < 0):
+            raise ValueError("max_retries must be a non-negative integer")
+        self._constants: KitConstants = constants
+        self._base_url: str = (base_url or env.get(constants.base_url_env) or constants.base_url).rstrip("/")
+        self._timeout: Optional[float] = contract.request_timeout_ms / 1000.0 if isinstance(timeout, NotGiven) else timeout
+        self._max_retries: int = contract.retry.max_retries if max_retries is None else max_retries
+        self._default_headers: Dict[str, Optional[str]] = {key.lower(): value for key, value in (default_headers or {}).items()}
+        self._default_query: Dict[str, object] = dict(default_query or {})
+        self._api_version: Optional[str] = api_version or (constants.api_version.value if constants.api_version else None)
+        self._hooks: Hooks = hooks or {}
+        self._tracer: Optional[TracerLike] = tracer
+        self._strict: bool = strict_responses
+        self._logger = kit_logger(constants, log_level, env)
+        self._credentials = Credentials(constants, credentials, env)
+        self._credentials.check_construct()
+        self._redactor = Redactor.of(constants)
+        self._shared = _Shared(http_client, RetryBudget(contract.retry))
+        self._init: Dict[str, Any] = {
+            "base_url": base_url, "timeout": timeout, "max_retries": max_retries, "default_headers": default_headers, "default_query": default_query,
+            "api_version": api_version, "hooks": hooks, "tracer": tracer, "log_level": log_level, "strict_responses": strict_responses, **credentials,
+        }
+
+    # ------------------------------------------------------------ lifecycle
+
+    @property
+    def constants(self) -> KitConstants:
+        return self._constants
+
+    @property
+    def base_url(self) -> str:
+        return self._base_url
+
+    def with_options(self, **overrides: Any) -> Self:
+        """A copy with some options changed. The original is not changed; the copy shares the connection pool."""
+        merged = {**self._init, **overrides}
+        if "default_headers" in overrides and self._init.get("default_headers"):
+            merged["default_headers"] = {**self._init["default_headers"], **(overrides["default_headers"] or {})}
+        if "default_query" in overrides and self._init.get("default_query"):
+            merged["default_query"] = {**self._init["default_query"], **(overrides["default_query"] or {})}
+        copy = type(self)(constants=self._constants, http_client=self._shared.http, **merged)
+        copy._shared = self._shared
+        return copy
+
+    @property
+    def with_raw_response(self) -> WithRawResponse:
+        return WithRawResponse(self)
+
+    @property
+    def with_streaming_response(self) -> WithStreamingResponse:
+        return WithStreamingResponse(self)
 
     def close(self) -> None:
-        """Close the HTTP transport the client created. A caller-supplied http_client stays open."""
-        if self._closed:
+        """Close the connection pool the client created. A caller's http_client stays open."""
+        shared = self._shared
+        if shared.closed:
             return
-        self._closed = True
-        if self._owns_http:
-            self._http.close()
+        shared.closed = True
+        if shared.owns_http and shared.http is not None:
+            shared.http.close()
 
     def __enter__(self) -> Self:
-        if self._closed:
-            raise RuntimeError("client is closed")
         return self
 
-    def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
+    def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def _apply_auth(self, url: str, headers: dict[str, str], requirements: AuthRequirements) -> tuple[str, dict[str, str]]:
-        if not requirements:
-            return url, headers
-        schemes = self._constants.auth_schemes
-        # An anonymous alternative permits the call without credentials, but must not
-        # discard auth the caller explicitly configured: authenticated alternatives run first.
-        anonymous_allowed = False
-        for alternative in requirements:
-            required_schemes = required_scheme_names(alternative)
-            if not required_schemes:
-                anonymous_allowed = True
-                continue
-            resolved: list[tuple[AuthScheme, object]] = []
-            complete = True
-            for scheme_name in required_schemes:
-                scheme = schemes.get(scheme_name)
-                if scheme is None or scheme.kind == "none":
-                    complete = False
-                    break
-                if has_explicit_auth(url, headers, scheme):
-                    continue
-                provider = provider_for(self._auth, scheme_name, len(required_schemes))
-                credential: object = None
-                if provider is not None:
-                    try:
-                        credential = provider() if callable(provider) else provider
-                    except BaseException as cause:
-                        raise AuthProviderError("authentication provider failed", cause) from cause
-                    if inspect.isawaitable(credential):
-                        close = getattr(credential, "close", None)
-                        if callable(close):
-                            close()
-                        raise AuthProviderError("async authentication provider requires the async client")
-                elif scheme_name == self._constants.auth_fallback or len(required_schemes) == 1:
-                    credential = fallback_credential(self._token, scheme)
-                if credential is None or credential_kind(credential) != scheme.kind:
-                    complete = False
-                    break
-                resolved.append((scheme, credential))
-            if complete:
-                return apply_credentials(url, headers, resolved)
-        if anonymous_allowed:
-            return url, headers
-        raise AuthProviderError(missing_credential_message(self._constants.credential_env))
+    def _http(self) -> httpx.Client:
+        shared = self._shared
+        if shared.closed:
+            raise RuntimeError("the client is closed")
+        if shared.http is None:
+            shared.http = httpx.Client(follow_redirects=False)
+        return shared.http
 
-    def _send(self, method: str, url: str, data: Optional[bytes], headers: dict[str, str], timeout: Union[float, httpx.Timeout], stream: bool = False) -> httpx.Response:
-        current_url = url
-        current_method = method
-        current_data = data
-        current_headers = headers
-        auth_query_names = query_credential_names(self._constants.auth_schemes)
-        for redirects in range(_MAX_REDIRECTS + 1):
-            request = self._http.build_request(current_method, current_url, content=current_data, headers=current_headers, timeout=timeout)
-            response = self._http.send(request, stream=stream, follow_redirects=False)
-            if response.status_code not in _REDIRECT_STATUSES or not response.headers.get("location"):
-                return response
-            if redirects == _MAX_REDIRECTS:
-                response.close()
-                raise ApiConnectionError(ValueError("too many redirects"))
-            next_url = urljoin(current_url, response.headers["location"])
-            if origin(next_url) != origin(current_url):
-                response.close()
-                raise ApiConnectionError(ValueError("refused cross-origin redirect from authenticated SDK request"))
-            previous_query = dict(parse_qsl(urlsplit(current_url).query, keep_blank_values=True))
-            next_parts = urlsplit(next_url)
-            next_query = list(parse_qsl(next_parts.query, keep_blank_values=True))
-            next_names = {key for key, _value in next_query}
-            for name in auth_query_names:
-                if name in previous_query and name not in next_names:
-                    next_query.append((name, previous_query[name]))
-            next_url = urlunsplit((next_parts.scheme, next_parts.netloc, next_parts.path, urlencode(next_query, doseq=True), next_parts.fragment))
+    # ------------------------------------------------------------ entry points
+
+    def call(self, op: OperationDescriptor, *, input: CallInput = EMPTY_INPUT, cast_to: Type[_T] = ANY_TYPE, options: RequestOptions = EMPTY_OPTIONS) -> _T:
+        """Send one operation and return its decoded result (an AsyncStream when a dual-mode operation's flag asks for one)."""
+        if self._wants_stream(op, input):
+            return cast(_T, self.stream(op, input=input, options=options))
+        mode = raw_mode(options.extra_headers)
+        response, request_id = self._execute(op, input, options, None)
+        if mode == "stream":
+            return cast(_T, StreamedResponse(response, request_id))
+        content = self._read(response, request_id)
+
+        def parse() -> _T:
+            value = decode_success(op["response"]["kind"], response, content, request_id)
+            return cast(_T, self._cast(value, cast_to, request_id))
+
+        if mode == "raw":
+            return cast(_T, ApiResponse(response, request_id, parse))
+        return parse()
+
+    def list(self, op: OperationDescriptor, *, input: CallInput = EMPTY_INPUT, item: Type[_T] = ANY_TYPE, options: RequestOptions = EMPTY_OPTIONS) -> SyncPaginator[_T]:
+        """The pages of a list operation: first_page() (or, async, await) for one page, iterate it for every item. No request until then."""
+        if "page" not in op:
+            raise ValueError(f"{op['id']} is not a paginated operation")
+        return SyncPaginator(self, op, input, item, options)
+
+    def stream(self, op: OperationDescriptor, *, input: CallInput = EMPTY_INPUT, event: Type[_T] = ANY_TYPE, options: RequestOptions = EMPTY_OPTIONS) -> Stream[_T]:
+        """Open a Server-Sent Events operation. Iterate the stream for events; close it (or use a with block) when done early."""
+        response, request_id = self._execute(op, input, options, None, streaming=True)
+        self._expect_event_stream(response, request_id)
+        return Stream(self, op, input, options, response, request_id, event)
+
+    def request(self, method: str, path: str, *, cast_to: Type[_T] = ANY_TYPE, query: Optional[Mapping[str, object]] = None, body: object = NOT_GIVEN, headers: Optional[Mapping[str, str]] = None, options: RequestOptions = EMPTY_OPTIONS) -> _T:
+        """The untyped escape hatch: any method and path, with the same auth, retries and errors."""
+        verb = method.upper()
+        retry = "safe" if verb in ("GET", "HEAD", "OPTIONS") else ("idempotent" if verb in ("PUT", "DELETE") else "never")
+        op: OperationDescriptor = {"id": f"{method.lower()} {path}", "method": method.lower(), "path": path.replace("{", "%7B").replace("}", "%7D"), "fields": [], "response": {"kind": "json"}, "retry": retry}
+        if not isinstance(body, NotGiven):
+            op["body"] = {"encoding": "json", "contentType": "application/json"}
+        merged = RequestOptions(
+            extra_headers={**(options.extra_headers or {}), **(headers or {})},
+            extra_query={**(query or {}), **(options.extra_query or {})},
+            extra_body=options.extra_body, timeout=options.timeout, max_retries=options.max_retries, idempotency_key=options.idempotency_key,
+        )
+        return self.call(op, input=CallInput(body=body), cast_to=cast_to, options=merged)
+
+    # ------------------------------------------------------------ pieces the pages and streams use
+
+    def _cast(self, value: object, cast_to: object, request_id: Optional[str]) -> object:
+        built = validate_type(value, cast_to) if self._strict else construct_type(value, cast_to)
+        return with_request_id(built, request_id)
+
+    def _wants_stream(self, op: OperationDescriptor, input: CallInput) -> bool:
+        response = op["response"]
+        if response["kind"] != "jsonOrSse" or "flag" not in response:
+            return False
+        flag = response["flag"]
+        holder = input.body if flag["in"] == "body" else input.query
+        return is_dict(holder) and holder.get(flag["name"]) is True
+
+    def _read(self, response: httpx.Response, request_id: Optional[str]) -> bytes:
+        try:
+            return response.read()
+        except httpx.TimeoutException as cause:
+            raise ApiTimeoutError(f"the response body timed out (request id {request_id})" if request_id else "the response body timed out") from cause
+        except httpx.TransportError as cause:
+            raise ApiConnectionError(f"the connection closed while reading the response ({type(cause).__name__})") from cause
+        finally:
             response.close()
-            if response.status_code == 303 or (response.status_code in (301, 302) and current_method == "POST"):
-                current_method = "GET"
-                current_data = None
-                # The body is dropped, so the headers that described it go too.
-                current_headers = {key: value for key, value in current_headers.items() if key.lower() not in ("content-type", "content-length")}
-            current_url = next_url
-        raise ApiConnectionError(ValueError("too many redirects"))
 
-    def _wait_before_retry(self, attempt: int, response: Optional[httpx.Response] = None, error: object = None, started: float = 0.0) -> bool:
-        retry_after = self._retry_after_seconds(response)
-        # A hint longer than the cap is not slept through: the caller gets the error now.
-        if retry_after is not None and retry_after > self._retry_after_cap_s():
-            return False
-        delay: object
-        if self._backoff is not None:
-            delay = self._backoff({"attempt": attempt, "response": response, "error": error, "retry_after": retry_after})
+    def _expect_event_stream(self, response: httpx.Response, request_id: Optional[str]) -> None:
+        media = (response.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if media != "text/event-stream":
+            status = response.status_code
+            response.close()
+            raise ResponseDecodeError(f"{status}: expected text/event-stream, got {media or 'no content type'}", status=status, request_id=request_id, response=response)
+
+    def _warn_once(self, key: str, message: str, category: Optional[Type[Warning]] = None) -> None:
+        if key in self._shared.warned:
+            return
+        self._shared.warned.add(key)
+        if category is not None:
+            warnings.warn(message, category, stacklevel=4)
         else:
-            delay = retry_after if retry_after is not None else retry_delay(attempt, {}, self._constants.contract.retry)
-        seconds = check_delay(delay)
-        if time.monotonic() - started + seconds > self._max_elapsed_time:
-            return False
-        logger.info("%s: retrying in %.2f s (attempt %d, %s)", logger.name, seconds, attempt + 1, f"status {response.status_code}" if response is not None else type(error).__name__)
-        self._sleep(seconds)
-        return True
+            self._logger.warning("%s", message)
 
-    def _open_sse(self, method: str, path: str, body: object = None, query: Optional[Mapping[str, Any]] = None, retry: bool = False, extra_headers: Optional[Mapping[str, object]] = None, extra_cookies: Optional[Mapping[str, object]] = None, max_retries: Optional[int] = None, timeout: Optional[float] = None, idempotency_key: Optional[str] = None, last_event_id: Optional[str] = None, form: bool = False, multipart: bool = False, graphql_query: Optional[str] = None, graphql_field: Optional[str] = None, auth_requirements: Optional[AuthRequirements] = None) -> httpx.Response:
-        """Open a Server-Sent Events response and hand back the live stream, unread."""
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, "text/event-stream", last_event_id, form, multipart, graphql_query)
-        unsafe, retries = self._retry_budget(method, retry, max_retries, headers)
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self._timeout_for(timeout)
-        replayable = self._replayable(retry, unsafe, headers)
-        last: Optional[ApiError] = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s, stream=True)
-            except httpx.TimeoutException as cause:
-                last = ApiTimeoutError(cause)
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = self._request_id(response)
-            self._record_response(response, request_id)
-            if response.status_code >= 400:
-                raw_error = response.read()
-                response.close()
-                parsed = parse_error_body(raw_error)
-                last = error_from_status(response.status_code, parsed, request_id, response.headers, response)
-                if not replayable or not self._should_retry(response) or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if "text/event-stream" not in (response.headers.get("content-type") or "").lower():
-                status = response.status_code
-                response.close()
-                raise ResponseDecodeError(status, response.headers, request_id, ValueError("expected text/event-stream"))
-            return response
-        raise last if last else ApiError(0)
+    def warn_renamed(self, old: str, new: str) -> None:
+        """The deprecation warning of a renamed method's old name; generated aliases call it."""
+        self._warn_once(f"alias:{old}", f"{old} is deprecated: it was renamed to {new}", DeprecationWarning)
 
-    def _request(self, method: str, path: str, body: object = None, query: Optional[Mapping[str, Any]] = None, retry: bool = False, extra_headers: Optional[Mapping[str, object]] = None, extra_cookies: Optional[Mapping[str, object]] = None, max_retries: Optional[int] = None, timeout: Optional[float] = None, idempotency_key: Optional[str] = None, last_event_id: Optional[str] = None, form: bool = False, multipart: bool = False, graphql_query: Optional[str] = None, graphql_field: Optional[str] = None, accept: str = "application/json", binary: bool = False, auth_requirements: Optional[AuthRequirements] = None) -> Any:
-        url, headers, data = self._prepare(method, path, body, query, extra_headers, extra_cookies, idempotency_key, accept, last_event_id, form, multipart, graphql_query)
-        unsafe, retries = self._retry_budget(method, retry, max_retries, headers)
-        if self._closed:
-            raise RuntimeError("client is closed")
-        timeout_s = self._timeout_for(timeout)
-        replayable = self._replayable(retry, unsafe, headers)
-        last: Optional[ApiError] = None
-        started = time.monotonic()
-        for attempt in range(retries + 1):
-            attempt_url, attempt_headers = self._apply_auth(url, dict(headers), auth_requirements or [])
-            self._record_attempt(method, attempt_url, path, attempt_headers)
-            try:
-                response = self._send(method, attempt_url, data, attempt_headers, timeout_s)
-            except httpx.TimeoutException as cause:
-                last = ApiTimeoutError(cause)
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            except httpx.TransportError as cause:
-                last = ApiConnectionError(cause)
-                if not replayable or attempt >= retries or not self._wait_before_retry(attempt, error=last, started=started):
-                    raise last from cause
-                continue
-            request_id = self._request_id(response)
-            self._record_response(response, request_id)
-            parsed = self._decode(response, accept, request_id, binary)
-            if graphql_field is not None and is_dict(parsed) and parsed.get("errors"):
-                graphql_unwrap(parsed, graphql_field, self.last_response)
-            if response.status_code >= 400:
-                last = error_from_status(response.status_code, parsed, request_id, response.headers, response)
-                if not replayable or not self._should_retry(response) or attempt >= retries or not self._wait_before_retry(attempt, response=response, started=started):
-                    raise last
-                continue
-            if graphql_field is not None:
-                parsed = graphql_unwrap(parsed, graphql_field, self.last_response)
-            return response_result(response, parsed).data
-        raise last if last else ApiError(0)
+    def _prepare(self, op: OperationDescriptor, input: CallInput, options: RequestOptions, edit: Optional[Edit], streaming: bool) -> Prepared:
+        """Everything about the request that does not change between attempts. Refused values raise here, before any send."""
+        constants = self._constants
+        url = join_url(self._base_url, encode_path(op["path"], input.path))
+        dispatch = op.get("dispatch", {})
+        query = mapping_pairs(self._default_query)
+        query = merge_pairs(query, mapping_pairs(dispatch.get("query")))
+        query = merge_pairs(query, field_pairs(op["fields"], "query", input.query))
+        declared = {spec["wire"] for spec in op["fields"] if spec["in"] == "query"}
+        for name, value in input.query.items():
+            if name not in declared:
+                query = merge_pairs(query, serialize_param(name, value))
+        query = merge_pairs(query, mapping_pairs(options.extra_query))
+        headers: Dict[str, str] = {"user-agent": constants.user_agent, **platform_headers(constants)}
+        response = op["response"]
+        headers["accept"] = op.get("accept") or accept_for(response["kind"], streaming or self._wants_stream(op, input))
+        if constants.api_version is not None and self._api_version:
+            headers[constants.api_version.header.lower()] = self._api_version
+        self._layer(headers, self._default_headers)
+        self._layer(headers, dict(dispatch.get("headers", {})))
+        for spec in op["fields"]:
+            if spec["in"] == "header" and spec["wire"] in input.headers:
+                value = input.headers[spec["wire"]]
+                if value is not None and not isinstance(value, NotGiven):
+                    headers[spec["wire"].lower()] = header_value(value)
+        cookies = field_pairs(op["fields"], "cookie", input.cookies)
+        if cookies:
+            headers["cookie"] = "; ".join(f"{name}={quote(value, safe='')}" for name, value in cookies)
+        body: object = input.body
+        if edit is not None:
+            for name, value in _edit_part(edit, "query").items():
+                query = merge_pairs(query, serialize_param(name, value))
+            for name, value in _edit_part(edit, "header").items():
+                headers[name.lower()] = str(value)
+            body_edit = _edit_part(edit, "body")
+            if body_edit:
+                body = {**(body if is_dict(body) else {}), **body_edit}
+            target = edit.get("url")
+            if isinstance(target, str):
+                parts = urlsplit(target)
+                url = urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+                query = list(parse_qsl(parts.query, keep_blank_values=True))
+        if options.extra_body and (is_dict(body) or isinstance(body, NotGiven)):
+            body = {**(body if is_dict(body) else {}), **options.extra_body}
+        content: Optional[bytes] = None
+        if not isinstance(body, NotGiven):
+            spec_body = op.get("body", {"encoding": "json", "contentType": "application/json"})
+            content, content_type = encode_body(spec_body["encoding"], spec_body["contentType"], body, spec_body.get("files", ()))
+            headers["content-type"] = content_type
+        keyed = self._key(op, options, headers)
+        self._layer(headers, options.extra_headers or {})
+        headers.pop(RAW_MARKER, None)
+        return Prepared(op["method"].upper(), url, query, headers, content, keyed)
+
+    @staticmethod
+    def _layer(headers: Dict[str, str], layer: Mapping[str, Optional[str]]) -> None:
+        for name, value in layer.items():
+            if value is None:
+                headers.pop(name.lower(), None)
+            else:
+                headers[name.lower()] = value
+
+    def _key(self, op: OperationDescriptor, options: RequestOptions, headers: Dict[str, str]) -> bool:
+        """Put the idempotency key on the request: the caller's, else a minted one when the descriptor says so."""
+        policy = op.get("idempotency")
+        name = (policy["header"] if policy else DEFAULT_IDEMPOTENCY_HEADER).lower()
+        if options.idempotency_key:
+            headers[name] = options.idempotency_key
+            return True
+        if name in headers:
+            return True
+        if policy is not None and policy["mint"]:
+            headers[name] = mint_key(self._constants.contract.idempotency_key_prefix)
+            return True
+        return False
+
+    def _credential(self, placement: Placement) -> Union[str, Tuple[str, str]]:
+        source = placement.source
+        if source is None:
+            return self._token_source().token()
+        if isinstance(source, BasicPair):
+            return (self._resolve(source.username), self._resolve(source.password))
+        return self._resolve(source)
+
+    def _resolve(self, source: object) -> str:
+        value = source() if callable(source) else source
+        if not isinstance(value, str) or not value:
+            raise ApiError("a credential function returned no string")
+        return value
+
+    def _token_source(self) -> TokenSource:
+        shared = self._shared
+        oauth = self._constants.oauth
+        if shared.tokens is None:
+            if oauth is None or self._credentials.client_id is None or self._credentials.client_secret is None:
+                raise ApiError("OAuth client credentials are not configured")
+            shared.tokens = TokenSource(
+                token_url=urljoin(self._base_url + "/", oauth.token_url), client_id=self._credentials.client_id, client_secret=self._credentials.client_secret,
+                scopes=oauth.scopes, http=self._http, error=self._token_error,
+            )
+        return shared.tokens
+
+    def _token_error(self, response: httpx.Response, content: bytes) -> ApiError:
+        retryable = status_retryable(response.status_code, response.headers, self._constants.contract.retry)
+        return error_for_status(self._constants, None, response, content, retryable, self._redactor, self._credentials.secrets(), self.error_classes)
+
+    def _secrets(self, headers: Mapping[str, str], query: Pairs) -> List[str]:
+        sent = [value for name, value in headers.items() if self._redactor.header_is_secret(name)]
+        sent += [value.split(" ", 1)[-1] for name, value in headers.items() if name == "authorization"]
+        sent += [value for name, value in query if self._redactor.query_is_secret(name)]
+        return [*self._credentials.secrets(), *sent]
+
+    def _attempt_request(self, op: OperationDescriptor, prepared: Prepared, attempt: int, timeout: Optional[float]) -> Tuple[httpx.Request, bool]:
+        """The request of one attempt, with its credentials and attempt header. True when an OAuth token is on it."""
+        headers = dict(prepared.headers)
+        query = list(prepared.query)
+        oauth = False
+        for placement in self._credentials.plan(op):
+            value = self._credential(placement)
+            oauth = oauth or placement.source is None
+            add_headers, add_query = placed(placement, value)
+            for name, item in add_headers.items():
+                if name == "cookie" and "cookie" in headers:
+                    headers["cookie"] = headers["cookie"] + "; " + item
+                else:
+                    headers.setdefault(name, item)
+            query = merge_pairs(query, add_query)
+        if attempt > 0:
+            headers[self._constants.contract.retry.attempt_header.lower()] = str(attempt)
+        url = prepared.url + ("?" + urlencode(query, quote_via=quote) if query else "")
+        return httpx.Request(prepared.method, url, headers=headers, content=prepared.content, extensions={"timeout": httpx.Timeout(timeout).as_dict()}), oauth
+
+    def _strip_credentials(self, request: httpx.Request, target: str) -> Tuple[Dict[str, str], str]:
+        drop = {"authorization", "proxy-authorization", "cookie"}
+        drop |= {scheme.name.lower() for scheme in self._constants.auth_schemes if scheme.kind == "header"}
+        if self._constants.auth_fallback is not None and self._constants.auth_fallback.kind == "header":
+            drop.add(self._constants.auth_fallback.name.lower())
+        if self._constants.api_version is not None:
+            drop.add(self._constants.api_version.header.lower())
+        headers = {name: value for name, value in request.headers.items() if name.lower() not in drop}
+        query_names = {scheme.name for scheme in self._constants.auth_schemes if scheme.kind == "query"}
+        parts = urlsplit(target)
+        kept = [(name, value) for name, value in parse_qsl(parts.query, keep_blank_values=True) if name not in query_names]
+        return headers, urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(kept, quote_via=quote), parts.fragment))
+
+    def _send_following(self, op: OperationDescriptor, request: httpx.Request, streaming: bool) -> httpx.Response:
+        """Send, following same-origin redirects (at most 5). Another origin is followed only for a GET or HEAD
+        download, without credentials; anything else raises RedirectRefusedError."""
+        current = request
+        for hop in range(_MAX_REDIRECTS + 1):
+            response = self._http().send(current, stream=True)
+            location = response.headers.get("location")
+            if response.status_code not in _REDIRECTS or not location:
+                return response
+            response.close()
+            if hop == _MAX_REDIRECTS:
+                raise ApiConnectionError(f"more than {_MAX_REDIRECTS} redirects")
+            target = urljoin(str(current.url), location)
+            method = current.method
+            content: Optional[bytes] = current.content if current.content else None
+            if response.status_code == 303 or (response.status_code in (301, 302) and method == "POST"):
+                method, content = "GET", None
+            headers: Dict[str, str] = dict(current.headers.items())
+            if content is None:
+                headers = {name: value for name, value in headers.items() if name.lower() not in ("content-type", "content-length")}
+            if origin(target) != origin(str(current.url)):
+                download = op["response"]["kind"] in ("bytes", "text") and not streaming
+                if method not in ("GET", "HEAD") or not download:
+                    raise RedirectRefusedError(f"{op['id']}: the server redirected to another origin ({origin(target)[1]}); the request was not followed")
+                headers, target = self._strip_credentials(httpx.Request(method, target, headers=headers), target)
+            current = httpx.Request(method, target, headers=headers, content=content, extensions=current.extensions)
+        raise ApiConnectionError("too many redirects")
+
+    def _execute(self, op: OperationDescriptor, input: CallInput, options: RequestOptions, edit: Optional[Edit], streaming: bool = False, extra: Optional[Mapping[str, str]] = None) -> Tuple[httpx.Response, Optional[str]]:
+        """Send one logical call with retries (design 5.2). Returns the open success response and its request id."""
+        detail = op.get("deprecated")
+        if detail:
+            self._warn_once(f"op:{op['id']}", f"{op['id']} is deprecated" + (f": {detail}" if isinstance(detail, str) else ""), DeprecationWarning)
+        prepared = self._prepare(op, input, options, edit, streaming)
+        if extra:
+            prepared.headers.update({name.lower(): value for name, value in extra.items()})
+        policy = self._constants.contract.retry
+        limit = self._max_retries if isinstance(options.max_retries, NotGiven) else options.max_retries
+        timeout = self._timeout if isinstance(options.timeout, NotGiven) else options.timeout
+        attempt = 0
+        slept_ms = 0.0
+        oauth_retried = False
+        with span(self._tracer, op["id"], {"http.request.method": prepared.method, "url.template": op["path"], "lockstep.operation.id": op["id"]}) as call_span:
+            while True:
+                context = HookContext(op["id"], prepared.method, op["path"], attempt)
+                request, oauth = self._attempt_request(op, prepared, attempt, timeout)
+                before = self._hooks.get("before_request")
+                if before is not None:
+                    request = before(context, request) or request
+                started = time.monotonic()
+                response: Optional[httpx.Response] = None
+                error: ApiError
+                candidate = False
+                try:
+                    with span(self._tracer, op["id"] + " attempt", {"http.request.resend_count": attempt}) as attempt_span:
+                        response = self._send_following(op, request, streaming)
+                        mark(attempt_span, "http.response.status_code", response.status_code)
+                except RedirectRefusedError as refused:
+                    self._on_error(context, refused)
+                    raise
+                except httpx.TimeoutException as cause:
+                    error, candidate = ApiTimeoutError(f"{op['id']}: the attempt timed out after {timeout} s"), True
+                    error.__cause__ = cause
+                except httpx.TransportError as cause:
+                    error, candidate = ApiConnectionError(scrub(f"{op['id']}: the connection failed ({type(cause).__name__}: {cause})", self._secrets(prepared.headers, prepared.query))), True
+                    error.__cause__ = cause
+                else:
+                    after = self._hooks.get("after_response")
+                    if after is not None:
+                        response = after(context, response) or response
+                    request_id = request_id_of(response.headers, self._constants.request_id_headers)
+                    self._logger.debug("%s %s -> %d in %.0f ms (request id %s)", prepared.method, self._redactor.url(str(request.url)), response.status_code, (time.monotonic() - started) * 1000, request_id)
+                    self._deprecation_headers(op, response)
+                    if response.status_code < 400:
+                        mark(call_span, "http.response.status_code", response.status_code)
+                        return response, request_id
+                    content = self._read(response, request_id)
+                    if response.status_code == 401 and oauth and not oauth_retried and self._shared.tokens is not None:
+                        # The server accepted nothing: the cached token is dropped and the call sent once more.
+                        self._shared.tokens.invalidate()
+                        oauth_retried = True
+                        continue
+                    candidate = status_retryable(response.status_code, response.headers, policy)
+                    error = error_for_status(self._constants, op, response, content, candidate, self._redactor, self._secrets(dict(request.headers.items()), prepared.query), self.error_classes)
+                if candidate and replayable(op["retry"], prepared.keyed) and attempt < limit and self._shared.budget.take():
+                    delay_ms = retry_delay_ms(attempt, response.headers if response is not None else {}, policy)
+                    if slept_ms + delay_ms <= policy.max_total_delay_ms:
+                        reason = f"status {response.status_code}" if response is not None else type(error).__name__
+                        retry_hook = self._hooks.get("on_retry")
+                        if retry_hook is not None:
+                            retry_hook(context, {"attempt": attempt + 1, "delay_s": delay_ms / 1000.0, "reason": reason})
+                        self._logger.info("%s: retry %d in %.0f ms (%s)", op["id"], attempt + 1, delay_ms, reason)
+                        self._sleep(delay_ms / 1000.0)
+                        slept_ms += delay_ms
+                        attempt += 1
+                        continue
+                if response is not None:
+                    mark(call_span, "http.response.status_code", response.status_code)
+                self._on_error(context, error)
+                raise error
+
+    def _on_error(self, context: HookContext, error: ApiError) -> None:
+        hook = self._hooks.get("on_error")
+        if hook is not None:
+            hook(context, error)
+
+    def _sleep(self, seconds: float) -> None:
+        if seconds <= 0:
+            return
+        time.sleep(seconds)
+
+    def _deprecation_headers(self, op: OperationDescriptor, response: httpx.Response) -> None:
+        found = [(name, response.headers[name]) for name in self._constants.contract.deprecation_headers if name in response.headers]
+        if found:
+            detail = ", ".join(f"{name}: {value}" for name, value in found)
+            self._warn_once(f"header:{op['id']}", f"{op['id']} is deprecated by the server ({detail})")
+
+    def _fetch_page(self, op: OperationDescriptor, input: CallInput, options: RequestOptions, edit: Optional[Edit]) -> Tuple[object, httpx.Response, Optional[str]]:
+        """One page: the decoded body, the response and its request id."""
+        response, request_id = self._execute(op, input, options, edit)
+        content = self._read(response, request_id)
+        return decode_success(op["response"]["kind"], response, content, request_id), response, request_id
+
+    def _reopen(self, op: OperationDescriptor, input: CallInput, options: RequestOptions, last_event_id: str) -> Tuple[httpx.Response, Optional[str]]:
+        """The reconnect of a dropped event stream, asking for what comes after the last event."""
+        response, request_id = self._execute(op, input, options, None, streaming=True, extra={"last-event-id": last_event_id})
+        self._expect_event_stream(response, request_id)
+        return response, request_id
 
 
-class SyncRawBase:
-    """A handle on the transport, shared by the operation-level mixins."""
-
-    def __init__(self, client: SyncAPIClient) -> None:
-        self._client = client
+def _edit_part(edit: Edit, slot: str) -> Mapping[str, object]:
+    part = edit.get(slot)
+    return part if is_dict(part) else {}
