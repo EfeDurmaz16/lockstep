@@ -6,7 +6,7 @@ import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./ha
 import { LIST_ITEM_KEYS, dispatchParams } from "./schema.js";
 import { createAuditNormalizer } from "./audit-normalize.js";
 import { runGo } from "./go/harness.js";
-import type { GoKitPlan } from "./go/emit.js";
+import type { GoKitPlan } from "./emit/go/harness-plan.js";
 
 const UNAUTHORIZED_PROBE_CREDENTIAL = "lockstep-invalid-credential";
 

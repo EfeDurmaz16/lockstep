@@ -1,4 +1,4 @@
-import { legacyGoSdk } from "../legacy/go.js";
 import type { SdkSwitch } from "./types.js";
 
-export const SWITCH: SdkSwitch = { emitter: "legacy", legacy: legacyGoSdk };
+/** Go is native (design-pr6 6.4 F.1): the kit's Go SDK comes from src/emit/go. */
+export const SWITCH: SdkSwitch = { emitter: "native" };

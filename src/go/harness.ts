@@ -13,7 +13,7 @@
  * Two things the wire alone cannot see are checked against the IR, never
  * against the Go plan, because the plan is the emitter's own claim:
  *   - a query, header or cookie parameter the spec declares but the params
- *     struct has no field for (WithQueryParam would carry it to a match);
+ *     struct has no field for (WithQuery would carry it to a match);
  *   - a member a schema declares that a decoded body or response kept in
  *     ExtraFields (the round trip would write it back to a match).
  */
@@ -24,14 +24,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
-import { generateGoKit, type GoKitPlan, type GoOperationPlan } from "./emit.js";
+import type { GoKitPlan, GoOperationPlan } from "../emit/go/harness-plan.js";
+import { goString } from "../codegen/writers/go.js";
 import { goEnv, goToolchain } from "./gate.js";
-import { goFormat } from "./format.js";
-import { goString } from "./names.js";
+
+export { goPlanFor } from "../emit/go/harness-plan.js";
+export type { GoKitPlan } from "../emit/go/harness-plan.js";
 
 /** One HTTP exchange as the Go harness records it. Bodies are base64. */
 export interface ForeignWireExchange {
@@ -56,22 +57,6 @@ interface GoResultRow {
   wire: ForeignWireExchange[];
   walk?: { rows: unknown[]; pages: number };
   walkError?: string;
-}
-
-/**
- * The Go plan for a generated kit, recomputed from the same inputs the emitter used: the kit's model, planned
- * from the view with the kit's own lockstep.lock pins (or `planned`, when the caller holds the kit's model).
- */
-export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames): GoKitPlan {
-  const names = planned ?? legacyNamesOfKit(api, files);
-  const identity = names.model.identity;
-  const plan = generateGoKit(api, {
-    planned: names,
-    version: identity.version,
-    product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
-  }).plan;
-  const module = /^module\s+(\S+)/m.exec(files["go/go.mod"] ?? "")?.[1];
-  return module ? { ...plan, module } : plan;
 }
 
 function qualify(expr: string): string {
@@ -443,7 +428,7 @@ func client(in *input, rec *recorder) *sdk.Client {
 func stepOptions(s *step) []sdk.Option {
 	var opts []sdk.Option
 	for _, pair := range s.Query {
-		opts = append(opts, sdk.WithQueryParam(pair[0], pair[1]))
+		opts = append(opts, sdk.WithQuery(pair[0], pair[1]))
 	}
 	for name, value := range s.Headers {
 		opts = append(opts, sdk.WithHeader(name, value))
@@ -531,7 +516,7 @@ func main() {
 	}
 }
 `;
-  return goFormat(source);
+  return source;
 }
 
 type Build = { binary: string; dir: string } | { error: string; dir?: string };
@@ -659,7 +644,7 @@ function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step):
   const missing: string[] = [];
   const fields = row.params?.fields ?? [];
   // What the spec declares, read from the IR. The plan says what the emitter
-  // wrote; trusting it would let a dropped parameter ride WithQueryParam.
+  // wrote; trusting it would let a dropped parameter ride WithQuery.
   const declaredQuery = new Set<string>(op.queryParams.map((param) => param.name));
   const declaredHeaders = new Set<string>(op.headerParams.map((param) => param.name.toLowerCase()));
   for (const [location, list, carried] of PARAM_LOCATIONS) {
