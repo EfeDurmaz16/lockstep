@@ -90,10 +90,11 @@ paths:
 ${fields}
 `);
     const report = diffGenerated(before, after);
-    const sdk = report.files.find((file) => file.file === "sdk.ts");
-    expect(sdk?.status).toBe("changed");
-    const beforeTs = generateSurfaces(before).files["sdk.ts"] ?? "";
-    const afterTs = generateSurfaces(after).files["sdk.ts"] ?? "";
+    // sdk.ts re-exports the module tree; the models module is what changes.
+    expect(report.files.filter((file) => file.file.startsWith("sdk/models/")).map((file) => file.status)).toContain("changed");
+    const models = (ir: typeof before): string => Object.entries(generateSurfaces(ir).files).filter(([path]) => path.startsWith("sdk/models/")).map(([, text]) => text).join("\n");
+    const beforeTs = models(before);
+    const afterTs = models(after);
     expect(beforeTs).toContain("region_id");
     expect(afterTs).toContain("region");
     expect(afterTs).not.toContain("region_id");

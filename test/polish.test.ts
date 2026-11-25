@@ -51,8 +51,9 @@ describe("polish rejections", () => {
   });
 
   it("rejects a generated surface whose non-prose bytes moved", () => {
-    const before = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    const after = before.replace("  getCustomer: ", "  retrieveCustomer: ");
+    // The native kit's resource module, where a method name is code, not prose.
+    const before = generateSurfaces(ir).files["sdk/resources/customers.ts"] ?? "";
+    const after = before.replace("  get(", "  retrieve(");
     expect(after).not.toBe(before);
     expect(stripTsProse(before)).not.toBe(stripTsProse(after));
     expect(proseOnlyDiff(before, after)).toBe("non-prose bytes changed");

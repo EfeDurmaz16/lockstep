@@ -95,11 +95,11 @@ describe("classic MCP mode", () => {
     try {
       const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
       const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
-      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => {
+      const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => {
         customers: { get: (id: string) => Promise<unknown> };
         orders: { list: (query?: { limit?: number }) => Promise<unknown> };
       };
-      const client = new Client({ baseUrl: server.url, token: server.token });
+      const client = new Client({ baseUrl: server.url, apiKey: server.token });
 
       const got = await client.customers.get("customer_1");
       const tool = await mcpMod.callTool("customers_get", { id: "customer_1" });

@@ -1,11 +1,10 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { startHarborServer } from "../examples/harbor/server.js";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { renderAuditRegressionCi, type RegressionCandidatesBlocked } from "../src/regression.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 
@@ -15,16 +14,9 @@ function executedPythonVersion(): string {
   return probe.stdout.trim();
 }
 
-describe("Harbor generator", () => {
-  it("does not send query parameters as a GET body", () => {
-    const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
-    const ir = parseOpenApi("harbor", spec);
-    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    // The list request names its query, and no GET request carries a body.
-    expect(ts).toContain('execute<OrderPage>({ method: "GET", path: "/v1/orders", query, ');
-    expect(ts).not.toMatch(/execute<[^>]+>\(\{ method: "GET", path: (?:urlPath`[^`]+`|"[^"]+"), body\b/);
-  });
-});
+// "A GET carries no body" was pinned on the legacy single-file text. The native kit sends every request from the
+// descriptor through the vendored runtime, and the raw-spec oracle in check (test/check-coverage.test.ts) and the
+// request vectors (runtime/vectors/request) hold the wire.
 
 describe("Harbor reference sandbox", () => {
   it("detects four published Python lies, then goes green after the fix", async () => {

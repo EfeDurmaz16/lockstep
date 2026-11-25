@@ -95,16 +95,14 @@ describe("S3 naming policy", () => {
     expect(named.method).toBe("retrieve");
   });
 
-  it("keeps authored examples and omits operationId from method docs", () => {
+  it("omits operationId from method docs", () => {
+    // The native kit's method docs are the summary and the route; the authored call examples live in the docs
+    // group's README and api.md (test/kit-docs*.test.ts), not in JSDoc @example blocks.
     const ir = parseOpenApi("harbor", readFileSync("examples/harbor/openapi.yaml", "utf8"));
-    const ts = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(ts).not.toMatch(/^\s+\* operationId:/m);
-    expect(ts).toContain("@example");
-    const examples = [...ts.matchAll(/@example\n[ \t]*\* (.+)/g)].map((m) => m[1] ?? "");
-    expect(examples.length).toBeGreaterThan(0);
-    expect(examples.every((line) => line.includes("await client.") || line.includes("for await"))).toBe(true);
-    const broken = examples.map((line) => line.replace("await client.", ""));
-    expect(broken.some((line) => !line.includes("client."))).toBe(true);
+    const files = generateSurfaces(ir).files;
+    for (const [path, text] of Object.entries(files).filter(([name]) => name.startsWith("sdk/resources/") || name === "sdk/client.ts")) {
+      expect(text, path).not.toMatch(/operationId:/);
+    }
   });
 
   it("generates identical bytes twice and applies a naming overlay", () => {

@@ -93,10 +93,10 @@ describe("generated MCP code-mode sandbox", () => {
 
   it("still runs a real authenticated call and agrees with the SDK (claim 3)", async () => {
     const sdk = await import(pathToFileURL(join(dir, "sdk.js")).href);
-    const Client = sdk[clientClassName(ir)] as new (o: { baseUrl: string; token?: string }) => {
+    const Client = sdk[clientClassName(ir)] as new (o: { baseUrl: string; apiKey?: string }) => {
       customers: { get: (id: string) => Promise<unknown>; list: () => Promise<unknown> };
     };
-    const client = new Client({ baseUrl: server.url, token: SENTINEL });
+    const client = new Client({ baseUrl: server.url, apiKey: SENTINEL });
     const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
       execute: (code: string) => Promise<unknown>;
     };
@@ -337,10 +337,11 @@ describe("generated MCP worker fetch bridge", () => {
       // Bytes that are invalid UTF-8: a text round-trip replaces them and the diff shows.
       const payload = [0, 255, 1, 254, 128, 7];
       const sdk = await import(pathToFileURL(join(dir, "sdk.js")).href);
-      const Upload = sdk.Upload as new (data: Uint8Array, filename: string, contentType?: string) => unknown;
+      // The native runtime's file input (sdk/core/multipart.ts toFile).
+      const toFile = sdk.toFile as (data: Uint8Array, filename: string, options?: { type?: string }) => Promise<unknown>;
       const Client = sdk[clientClassName(binaryIr)] as new (o: object) => { files: { create: (body: object) => Promise<unknown> } };
       const direct = new Client({ baseUrl: url });
-      await direct.files.create({ upload: new Upload(new Uint8Array(payload), "raw.bin", "application/octet-stream"), purpose: "archive" });
+      await direct.files.create({ upload: await toFile(new Uint8Array(payload), "raw.bin", { type: "application/octet-stream" }), purpose: "archive" });
 
       const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as { execute: (code: string) => Promise<unknown> };
       await mcp.execute(`async () => {

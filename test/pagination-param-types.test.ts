@@ -1,7 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { pathToFileURL } from "node:url";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
 import { strictTypeErrors } from "../src/check.js";
@@ -49,45 +46,17 @@ const REQUIRED_LIMIT_SPEC = JSON.stringify({
 describe("pagination coerces the injected value to the query param type", () => {
   it("strict-compiles a page-style pager over a string page param", () => {
     const ir = parseOpenApi("p", SPEC);
-    const sdk = generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "";
+    // sdk.ts re-exports the module tree; the whole kit is written so the compiler follows it.
     const dir = mkdtempSync(join(tmpdir(), "pag-"));
-    writeGenerated(dir, { "sdk.ts": sdk });
+    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
   });
 
-  it("drops a required limit the next link omitted instead of sending it as undefined", async () => {
-    const sdk = generateSurfaces(parseOpenApi("required-limit", REQUIRED_LIMIT_SPEC), { sanitizeIds: true }).files["sdk.ts"] ?? "";
+  // The walk itself (first page without a page number, then page=2, page=3, the page size kept) is wire behavior
+  // the shared vectors pin: pagination/page-number-three-pages and pagination/page-size-kept.
+  it("strict-compiles a page pager over a required string page size", () => {
     const dir = mkdtempSync(join(tmpdir(), "pag-required-limit-"));
-    writeGenerated(dir, { "sdk.ts": sdk });
+    writeGenerated(dir, generateSurfaces(parseOpenApi("required-limit", REQUIRED_LIMIT_SPEC), { sanitizeIds: true }).files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
-
-    const calls: string[] = [];
-    const server = createServer((req, res) => {
-      calls.push(req.url ?? "");
-      const page = new URL(req.url ?? "/", "http://127.0.0.1").searchParams.get("page");
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(JSON.stringify(
-        page === "2" ? { items: [{ id: "b" }], next: null }
-        : page === "1" ? { items: [{ id: "a" }], next: "/things?page=2" }
-        : { items: [], next: null },
-      ));
-    });
-    await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
-    const { port } = server.address() as AddressInfo;
-    try {
-      const mod = await import(pathToFileURL(join(dir, "sdk.ts")).href) as {
-        PClient: new (options: { baseUrl: string }) => {
-          paginateThings: (query: { per_page: string }) => AsyncGenerator<{ id?: string }>;
-        };
-      };
-      const client = new mod.PClient({ baseUrl: `http://127.0.0.1:${port}` });
-      const ids: Array<string | undefined> = [];
-      for await (const row of client.paginateThings({ per_page: "1" })) ids.push(row.id);
-      expect(ids).toEqual(["a", "b"]);
-      expect(calls[1]).toBe("/things?page=2");
-      expect(calls.filter((call) => call.includes("undefined"))).toEqual([]);
-    } finally {
-      await new Promise<void>((ok) => server.close(() => ok()));
-    }
-  }, 30_000);
+  });
 });

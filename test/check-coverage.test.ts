@@ -116,7 +116,8 @@ describe("each of the four claims can go red", () => {
   };
 
   it("claim 1: a TypeScript SDK that drops every request body", async () => {
-    const files = mutate("sdk.ts", 'const bodyValue = method === "GET" || method === "HEAD" ? undefined : body;', "const bodyValue = undefined;");
+    // The vendored runtime's one body encoder (sdk/core/request.ts) sends nothing.
+    const files = mutate("sdk/core/request.ts", "  if (body === undefined) return undefined;", "  if (body !== null) return undefined;");
     const { report, ids } = await red(files);
     expect(ids).toContain("1");
     const detail = report.claims.find((row) => row.id === "1")?.detail ?? "";
@@ -129,8 +130,8 @@ describe("each of the four claims can go red", () => {
   it("claim 1: a wrong route on an operation no scenario may reach (audit mutation M02)", async () => {
     // On main this passed: listOrderItems was outside the sample. The sweep
     // calls every modeled operation once, so the bad route has nowhere to hide.
-    // #85 resource methods send through execute with a urlPath template.
-    const files = mutate("sdk.ts", 'path: urlPath`/v1/orders/${id}/items`, idempotent: true, check: "listOrderItems"', 'path: urlPath`/v1/orders/${id}/itemz`, idempotent: true, check: "listOrderItems"');
+    // The native kit's methods send through one static descriptor each; the route lives in it.
+    const files = mutate("sdk/resources/orders.ts", '"key":"GET /v1/orders/{id}/items","method":"get","path":"/v1/orders/{id}/items"', '"key":"GET /v1/orders/{id}/items","method":"get","path":"/v1/orders/{id}/itemz"');
     const { report, ids } = await red(files);
     expect(ids).toContain("1");
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
@@ -147,8 +148,8 @@ describe("each of the four claims can go red", () => {
   // and a client that mangles a good answer wrote the same text as a server that
   // sent a bad one. Each of these passed with the operation marked skipped and
   // the stand-in server blamed. The verdict now comes from the HTTP answer.
-  // The #85 list-items method: one execute call, which takes a .map over its value.
-  const ITEMS_RETURN = /(return this\._client\.execute<Array<LineItem>>\(\{ method: "GET", path: urlPath`\/v1\/orders\/\$\{id\}\/items`, idempotent: true, check: "listOrderItems", opts \}\));/;
+  // The native list-items method: one runtime call, which takes a .then over its value.
+  const ITEMS_RETURN = /(return this\.#client\.call<ResponseSchema2>\(_OP_ORDERS_LIST_ITEMS, \{ path: \[id\] \}, options\));/;
   const swept = async (files: Record<string, string>) => {
     const report = await runLocalCheck(ir, { limit: 6, claims: false, files, rawSpec });
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
@@ -156,7 +157,7 @@ describe("each of the four claims can go red", () => {
   };
 
   it("sweep: an SDK that strips a required field from each row fails", async () => {
-    const files = mutate("sdk.ts", ITEMS_RETURN, "$1.map((value) => (value as any[]).map((row: any) => { const copy = { ...row }; delete copy.sku; return copy; }) as any);");
+    const files = mutate("sdk/resources/orders.ts", ITEMS_RETURN, "$1.then((value) => (value as any[]).map((row: any) => { const copy = { ...row }; delete copy.sku; return copy; })) as any;");
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);
     expect(row?.status).toBe("failed");
@@ -165,7 +166,7 @@ describe("each of the four claims can go red", () => {
   }, 120_000);
 
   it("sweep: an SDK that returns another shape than the array it was sent fails", async () => {
-    const files = mutate("sdk.ts", ITEMS_RETURN, "$1.map(() => ({}) as any);");
+    const files = mutate("sdk/resources/orders.ts", ITEMS_RETURN, "$1.then(() => ({})) as any;");
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);
     expect(row?.status).toBe("failed");
@@ -174,10 +175,10 @@ describe("each of the four claims can go red", () => {
 
   it("sweep: an SDK that throws a missing-argument error before sending fails", async () => {
     const files = mutate(
-      "sdk.ts",
-      // #84 names the method orders.listItems; #85 makes it a resource class method.
-      "listItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {",
-      'listItems(id: string, opts?: RequestOptions): APIPromise<Array<LineItem>> {\n    if (id) throw new Error("missing required argument id");',
+      "sdk/resources/orders.ts",
+      // The native method: orders.listItems on OrdersResource.
+      "listItems(id: string, options?: RequestOptions): APIPromise<ResponseSchema2> {",
+      'listItems(id: string, options?: RequestOptions): APIPromise<ResponseSchema2> {\n    if (id) throw new Error("missing required argument id");',
     );
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);

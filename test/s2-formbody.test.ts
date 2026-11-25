@@ -72,11 +72,12 @@ const MULTIPART_SPEC = JSON.stringify({
   },
 });
 
-function strictErrors(source: string): number {
+/** Strict tsc over the kit's sdk.ts, which re-exports the module tree, so the whole kit is written. */
+function strictErrors(files: Record<string, string>): number {
   const dir = mkdtempSync(join(tmpdir(), "lockstep-s2-tsc-"));
-  writeFileSync(join(dir, "sdk.ts"), source);
+  writeGenerated(dir, files);
   const program = ts.createProgram([join(dir, "sdk.ts")], {
-    noEmit: true, strict: true, skipLibCheck: true,
+    noEmit: true, strict: true, skipLibCheck: true, allowImportingTsExtensions: true,
     target: ts.ScriptTarget.ES2022, lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"],
     module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
   });
@@ -127,9 +128,8 @@ describe("S2: form-body operations are emitted and marshaled", () => {
   });
 
   it("strict-compiles the generated client for a nested form body", () => {
-    const sdk = generateSurfaces(parseOpenApi("form.json", SPEC), { sanitizeIds: true }).files["sdk.ts"] ?? "";
-    expect(sdk).toContain("function formBodyPairs");
-    expect(strictErrors(sdk)).toBe(0);
+    // The marshaler is the runtime's (sdk/core/multipart.ts); the next test pins the bytes it sends.
+    expect(strictErrors(generateSurfaces(parseOpenApi("form.json", SPEC), { sanitizeIds: true }).files)).toBe(0);
   });
 
   it("sends scalar, exploded array, and nested object as bracket-encoded form bytes", async () => {

@@ -297,8 +297,10 @@ describe("check exercises pagers", () => {
   it("fails check when the generated pager stops after page one", async () => {
     const ir = parseOpenApi("gatecheck.json", OFFSET_TYPED_SPEC);
     const clean = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sabotaged = { ...clean, "sdk.ts": clean["sdk.ts"]!.replace(/ {6}offset \+= rows\.length;/g, "      break;") };
-    expect(sabotaged["sdk.ts"]).not.toBe(clean["sdk.ts"]);
+    // The native kit pages in the vendored runtime: its offset stepper is made to stop after page one.
+    const PAGER = "sdk/core/pagination.ts";
+    const sabotaged = { ...clean, [PAGER]: clean[PAGER]!.replace("      if (!items.length) return done;\n      const total = step.total", "      return done;\n      const total = step.total") };
+    expect(sabotaged[PAGER]).not.toBe(clean[PAGER]);
     const broken = await runLocalCheck(ir, { limit: 20, claims: false, files: sabotaged });
     const claim = broken.claims.find((row) => row.id === "1");
     expect(claim?.ok).toBe(false);
@@ -312,12 +314,13 @@ describe("check exercises pagers", () => {
     const clean = generateSurfaces(ir, { sanitizeIds: true }).files;
     const sabotaged = {
       ...clean,
-      "sdk.ts": clean["sdk.ts"]!.replace(
-        /const rows = \(page as \{ "data"\?: [^;]+;/,
-        'const rows: never[] = (() => { throw new Error("sabotaged pager"); })();',
+      // The vendored runtime's offset stepper throws instead of walking.
+      "sdk/core/pagination.ts": clean["sdk/core/pagination.ts"]!.replace(
+        '    case "offset": {\n',
+        '    case "offset": {\n      throw new Error("sabotaged pager");\n',
       ),
     };
-    expect(sabotaged["sdk.ts"]).not.toBe(clean["sdk.ts"]);
+    expect(sabotaged["sdk/core/pagination.ts"]).not.toBe(clean["sdk/core/pagination.ts"]);
     const broken = await runLocalCheck(ir, { limit: 20, claims: false, files: sabotaged });
     const claim = broken.claims.find((row) => row.id === "1");
     expect(claim?.ok).toBe(false);
@@ -605,6 +608,8 @@ describe("non-strict consumers", () => {
       ["giftform.json", OFFSET_ENVELOPE_SPEC],
       ["cursor-int.json", JSON.stringify(cursorSpec)],
     ] as const) {
+      // The kit's sources import with .ts specifiers (the build rewrites them), so a consumer compiling the sources
+      // needs allowImportingTsExtensions; everything else is a plain, non-strict tsconfig.
       const { dir } = generateTo(spec, name);
       const program = ts.createProgram({
         rootNames: [join(dir, "sdk.ts")],
@@ -612,6 +617,7 @@ describe("non-strict consumers", () => {
           module: ts.ModuleKind.NodeNext,
           moduleResolution: ts.ModuleResolutionKind.NodeNext,
           noEmit: true,
+          allowImportingTsExtensions: true,
           skipLibCheck: true,
           strict: false,
           target: ts.ScriptTarget.ES2022,

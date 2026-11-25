@@ -4,16 +4,36 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { tsDocExamples, tsDocExamplesModule, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
+import { tsDocExamples, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
-import { buildSurfacePlan } from "./helpers/compat.js";
+import { buildSurfacePlan, compatInputsOf } from "./helpers/compat.js";
 import { buildDocCall, type DocCall } from "../src/doc-calls.js";
-import { viewExampleHints } from "../src/graph/legacy.js";
+import { graphOfView, viewExampleHints } from "../src/graph/legacy.js";
 import { validateExample } from "../src/example-synth.js";
 import { constraintViolations, fromPattern } from "../src/graph/values.js";
 import type { ApiIR, Operation } from "../src/ir.js";
 import { referencePaths } from "../src/kit-docs.js";
+import { planClient } from "../src/client/plan.js";
+import { emitContextOf } from "../src/emit/registry.js";
+import { tsPack } from "../src/emit/ts/index.js";
+import { indexGraph } from "../src/graph/index.js";
+
+/** The native TypeScript pack's example call for every operation (LanguagePack.example), what the docs show. */
+function packExamples(name: string, text: string, options: { sanitizeIds?: boolean } = {}): string[] {
+  // The same inputs generateSurfaces builds, so the examples name the methods of the kit they are checked against.
+  const api = parseOpenApi(name, text);
+  const graph = graphOfView(api);
+  const inputs = compatInputsOf(api, { ...options, specText: text }, graph);
+  const model = planClient(graph, inputs.client, inputs.lock);
+  const ctx = emitContextOf(model, graph, indexGraph(graph), inputs, "ts");
+  return [...model.operations.values()].map((op) => tsPack.example(ctx, op.key));
+}
+
+/** A module that runs each example once, inside an async function, against the kit's sdk.ts. */
+function examplesModule(examples: readonly string[], client: string): string {
+  return `import { ${client} } from "./sdk.ts";\nconst client = new ${client}({ apiKey: "k" });\nexport async function examples(): Promise<void> {\n${examples.map((example) => `  { ${example} }`).join("\n")}\n}\n`;
+}
 
 const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-review", name), "utf8");
 
@@ -44,8 +64,8 @@ describe("doc comments carry spec values as text, never as code", () => {
     const text = fixture("comment-close.yaml");
     const files = generateSurfaces(parseOpenApi("comment-close", text), { sanitizeIds: true, specText: text }).files;
     expect(typecheck(files, ["sdk.ts", "cli.ts", "mcp.ts"])).toEqual([]);
-    // The documented call still shows the value a reader sends, escaped for the comment only.
-    expect(files["sdk.ts"]).toContain('client.widgets.list({ filter: "*\\/ ;(globalThis as any).pwned2 = 1; /*" })');
+    // The documented call still shows the value a reader sends, as a string literal.
+    expect(packExamples("comment-close", text, { sanitizeIds: true }).some((example) => example.includes('client.widgets.list({ filter: "*/ ;(globalThis as any).pwned2 = 1; /*" })'))).toBe(true);
   }, 60_000);
 });
 
@@ -181,7 +201,8 @@ describe("spec examples never put a credential or prose into a documented call",
   });
 });
 
-describe("every TSDoc @example is a call that compiles against the SDK it documents", () => {
+describe("every example call compiles against the SDK it documents", () => {
+  // The native kit's method docs carry no @example blocks; the calls the README and api.md show are the pack's own.
   const cases: Array<{ name: string; text: string }> = [
     { name: "harbor", text: readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8") },
     // Several pageable lists in one namespace: no plain `paginate` member exists.
@@ -193,9 +214,12 @@ describe("every TSDoc @example is a call that compiles against the SDK it docume
     it(name, () => {
       const api = parseOpenApi(name, text);
       const files = generateSurfaces(api, { sanitizeIds: true, specText: text }).files;
-      const sdk = files["sdk.ts"] ?? "";
-      expect(tsDocExamples(sdk).length).toBeGreaterThan(5);
-      const errors = typecheck({ "sdk.ts": sdk, "examples.ts": tsDocExamplesModule(sdk, clientClassName(api)) }, ["examples.ts"]);
+      const examples = packExamples(name, text, { sanitizeIds: true });
+      // One example per operation the kit ships.
+      const shipped = (JSON.parse(files["surface-manifest.v2.json"] ?? "{}") as { operations: { ts?: unknown }[] }).operations.filter((row) => row.ts);
+      expect(examples.length).toBe(shipped.length);
+      expect(examples.some((example) => example.includes('"..."'))).toBe(false);
+      const errors = typecheck({ ...files, "examples.ts": examplesModule(examples, clientClassName(api)) }, ["examples.ts"]);
       expect(errors.filter((row) => row.startsWith("examples.ts"))).toEqual([]);
     }, 60_000);
   }
@@ -203,9 +227,8 @@ describe("every TSDoc @example is a call that compiles against the SDK it docume
   it("shows the same values as the reference page, spec examples included", () => {
     const text = fixture("openai-chat-slice.yaml");
     const files = generateSurfaces(parseOpenApi("openai-chat-slice", text), { specText: text }).files;
-    // #84 names the operation chatCompletions.create.
-    const hover = tsDocExamples(files["sdk.ts"] ?? "").find((example) => example.includes("chatCompletions.create"));
-    expect(hover).toContain('model: "gpt-4o"');
+    const call = packExamples("openai-chat-slice", text).find((example) => /\.create\(/.test(example) && example.includes("model"));
+    expect(call).toContain('model: "gpt-4o"');
     expect(files["reference/chat-completions.md"]).toContain('model: "gpt-4o"');
   });
 

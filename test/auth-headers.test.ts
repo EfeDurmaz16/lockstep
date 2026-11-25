@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { spawnSyncPython } from "../src/python-floor.js";
 
 // Linear class: GraphQL SDL cannot declare auth, the kit defaults to Bearer,
@@ -19,26 +20,21 @@ const SPEC = JSON.stringify({
   paths: { "/me": { get: { operationId: "getMe", responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } } } } } },
 });
 
-function compileKit(dir: string): void {
-  const source = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  writeFileSync(join(dir, "sdk.js"), source);
-}
-
-async function sentAuth(Client: new (opts: object) => { me: { get: () => Promise<unknown> } }, opts: object): Promise<Record<string, string>> {
-  let captured: Record<string, string> = {};
-  const original = globalThis.fetch;
-  const fakeFetch: typeof fetch = async (input, init) => {
-    const request = input instanceof Request ? input : new Request(input, init);
-    captured = Object.fromEntries(request.headers.entries());
-    return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
-  };
-  globalThis.fetch = fakeFetch;
+/** The Authorization header the native client sends on a real socket for these constructor options. */
+async function sentAuth(dir: string, opts: object): Promise<string | undefined> {
+  const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as { HClient: new (opts: object) => { me: { get: () => Promise<unknown> } } };
+  let captured: string | undefined;
+  const server = createServer((request, response) => {
+    captured = request.headers.authorization;
+    request.resume();
+    request.on("end", () => response.writeHead(200, { "content-type": "application/json" }).end("{}"));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const address = server.address() as AddressInfo;
   try {
-    await new Client({ baseUrl: "http://stub", ...opts }).me.get();
+    await new mod.HClient({ baseUrl: `http://127.0.0.1:${address.port}`, maxRetries: 0, ...opts }).me.get();
   } finally {
-    globalThis.fetch = original;
+    await new Promise<void>((done) => server.close(() => done()));
   }
   return captured;
 }
@@ -48,13 +44,9 @@ describe("auth header control", () => {
     const ir = parseOpenApi("h", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "auth-"));
     writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
-    compileKit(dir);
-    const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-    const Client = mod.HClient;
-
-    expect((await sentAuth(Client, { token: "plain_key" })).authorization).toBe("Bearer plain_key");
-    expect((await sentAuth(Client, { token: "Basic xyz" })).authorization).toBe("Basic xyz");
-    expect((await sentAuth(Client, { token: "oauth_x", headers: { Authorization: "lin_api_raw" } })).authorization).toBe("lin_api_raw");
+    expect(await sentAuth(dir, { apiKey: "plain_key" })).toBe("Bearer plain_key");
+    expect(await sentAuth(dir, { apiKey: "Basic xyz" })).toBe("Basic xyz");
+    expect(await sentAuth(dir, { apiKey: "oauth_x", defaultHeaders: { Authorization: "lin_api_raw" } })).toBe("lin_api_raw");
   }, 60000);
 
   it("applies the same rules in the Python client", () => {

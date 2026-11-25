@@ -16,13 +16,12 @@ describe("check robustness", () => {
   it("reports a throwing SDK call as red claims instead of crashing", async () => {
     const ir = parseOpenApi("r", SPEC);
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sdk = files["sdk.ts"] ?? "";
-    const poisoned = sdk.replace(
-      /(  list\([^)]*\): (?:API|Page)Promise<[^\n]+> \{)/,
-      '$1\n    throw new Error("boom");',
-    );
+    // The native kit: the first resource module with a list method gets one that throws.
+    const LIST = /(  list\([^)]*\): (?:API|Page)Promise<[^\n]+> \{)/;
+    const [target, sdk] = Object.entries(files).find(([path, text]) => path.startsWith("sdk/resources/") && LIST.test(text)) ?? ["", ""];
+    const poisoned = sdk.replace(LIST, '$1\n    throw new Error("boom");');
     expect(poisoned).not.toBe(sdk);
-    const report = await runLocalCheck(ir, { limit: 5, files: { ...files, "sdk.ts": poisoned } });
+    const report = await runLocalCheck(ir, { limit: 5, files: { ...files, [target]: poisoned } });
     expect(report.ok).toBe(false);
     const claim2 = report.claims.find((claim) => claim.id === "2");
     const claim3 = report.claims.find((claim) => claim.id === "3");
