@@ -18,10 +18,6 @@ export const LEGACY_MODES = {
   plan: "resolved",
   /** The emitter groups generateKit renders, and the files no other emitter owns. */
   kit: "resolved",
-  ts: "resolved",
-  "ts-runtime": "resolved",
-  py: "resolved",
-  "py-types": "resolved",
   cli: "resolved",
   "mcp-code": "resolved",
   docs: "resolved",
