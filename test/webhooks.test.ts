@@ -404,11 +404,12 @@ webhooks:
 });
 
 describe("generated webhook verifier", () => {
-  it("emits a verifier for the two languages the harness runs, and not for Go", () => {
+  it("emits a verifier for the two languages the harness runs; Go's root package generates none", () => {
     const files = generateSurfaces(ir, { specText: spec }).files;
     expect(files["webhooks.ts"]).toBeTruthy();
     expect(files["webhooks.py"]).toBeTruthy();
-    const go = Object.entries(files).filter(([name]) => name.startsWith("go/")).map(([, text]) => text).join("\n");
+    // The vendored Go runtime carries the shared verifier (design-pr6 4.12); the kit's own Go code adds no HMAC.
+    const go = Object.entries(files).filter(([name]) => name.startsWith("go/") && !name.startsWith("go/internal/")).map(([, text]) => text).join("\n");
     expect(go).toContain("package ");
     expect(go).not.toMatch(/hmac/i);
     expect(JSON.parse(files["package.json"] ?? "{}").exports["./webhooks"]).toEqual({
