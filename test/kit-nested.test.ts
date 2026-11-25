@@ -1,0 +1,235 @@
+// Nested-default kits (fix-review of PR 3): the inputs `lockstep generate` resolves for a folder with no project
+// file and no lock (nested names with deprecated flat aliases, owner hints read), generated, written, strict-
+// compiled, generated again and verified. One trap fixture per way a nested kit broke on a pinned real spec:
+// OpenAI (a declared stream's namespace and its siblings' chain), Bajaj Allianz (an operation-id member and a
+// nested root on the client), Square (a flat alias and a child namespace accessor), Adyen Management (an alias
+// the second generate dropped), Whop and DigitalOcean (a pager over a row type that spans lines, and the Go
+// example stub's route order), plus the three-deep mailroom trap. A generation that fails writes nothing.
+//
+// LOCKSTEP_NESTED_SPECS=<JSON file of id to spec path> (baseline/specs53.json) runs the same loop through the
+// built CLI on real specs, one test per spec; LOCKSTEP_NESTED_SPEC=<id> picks one. It prints how many ran.
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import { BindError } from "../src/client/bind.js";
+import type { ClientModel } from "../src/client/model.js";
+import { checkKitCompiles } from "../src/commands/shared.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
+import { generateKit, writeKit, type GeneratedKit } from "../src/kit/generate.js";
+import { resolveInputs } from "../src/kit/inputs.js";
+import { verifyKit } from "../src/verify.js";
+
+const FIXTURES = [
+  "test/fixtures/nested-kits/stream-chain.yaml",
+  "test/fixtures/nested-kits/root-id-collision.yaml",
+  "test/fixtures/nested-kits/alias-accessor.yaml",
+  "test/fixtures/nested-kits/alias-fixed-point.yaml",
+  "test/fixtures/traps-pr3/nested-resources.yaml",
+  "test/fixtures/nested-kits/multiline-pager.yaml",
+  "test/fixtures/nested-kits/go-stub-routes.yaml",
+  // The owner-hint slices, read with owner hints on as the product inputs read them.
+  "test/fixtures/hints/openai-slice.json",
+  "test/fixtures/hints/polar-slice.json",
+  "test/fixtures/hints/cloudflare-slice.json",
+] as const;
+const CLI = resolve("dist/src/cli.js");
+const dirs: string[] = [];
+
+function scratch(name: string): string {
+  const dir = mkdtempSync(join(tmpdir(), `lockstep-kit-nested-${name}-`));
+  dirs.push(dir);
+  return dir;
+}
+
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+/** Every regular file under a folder, path to bytes. */
+function tree(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (current: string) => {
+    for (const name of readdirSync(current)) {
+      const path = join(current, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else out.set(relative(dir, path), readFileSync(path, "utf8"));
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  return out;
+}
+
+/** One `lockstep generate <spec> --out <kit>` with no project file: resolveInputs reads the kit's own lock. */
+function generateInto(kit: string, spec: string): { kit: GeneratedKit; written: string[] } {
+  const text = readFileSync(spec, "utf8");
+  const view = legacyApi(spec, { text });
+  const inputs = resolveInputs(kit, { cwd: kit, project: null, specOverride: spec, specText: text });
+  const generated = generateKit(graphOfView(view), inputs, { view });
+  return { kit: generated, written: writeKit(generated, kit).written };
+}
+
+function operation(model: ClientModel, key: string) {
+  const found = model.operations.get(key as never);
+  if (!found) throw new Error(`no operation ${key}`);
+  return found;
+}
+
+describe("a nested kit from the product inputs", () => {
+  for (const spec of FIXTURES) {
+    it(`${spec}: strict-compiles, regenerates unchanged and verifies`, () => {
+      const kit = scratch("fixture");
+      const first = generateInto(kit, spec);
+      // The nesting traps must nest; the pager trap is too small to (the planner's flat fallback).
+      if (/nested-kits\/(stream|root|alias)|nested-resources/.test(spec)) expect(first.kit.model.style.nesting).toBe("nested");
+      const compile = checkKitCompiles(kit);
+      expect(compile.status === "errors" ? compile.errors.map((error) => error.message) : []).toEqual([]);
+      expect(compile.status).toBe("clean");
+      const before = tree(kit);
+      const second = generateInto(kit, spec);
+      expect(second.written).toEqual([]);
+      expect(tree(kit)).toEqual(before);
+      const report = verifyKit({ spec, out: kit, cwd: kit });
+      expect(report.drift).toEqual([]);
+      expect(report.ok).toBe(true);
+    });
+  }
+
+  it("lets --toolsets name a nested resource by its chain or by its flat namespace (OpenAI)", async () => {
+    const kit = scratch("toolsets");
+    const { kit: generated } = generateInto(kit, FIXTURES[0]);
+    const server = (await import(pathToFileURL(join(kit, "dist", "mcp-server.mjs")).href)) as {
+      resolveConfig: (argv: string[], env: Record<string, string>) => unknown;
+      createState: (config: unknown) => { surface: { tools: { name: string }[] } };
+    };
+    const tools = (name: string) => server.createState(server.resolveConfig(["--mode", "tools", "--toolsets", name], {})).surface.tools.map((tool) => tool.name).sort();
+    const chain = tools("chat.completions");
+    const expected = ["GET /chat/completions", "POST /chat/completions", "GET /chat/completions/{completion_id}"].map((key) => operation(generated.model, key).names.mcp!.path.at(-1)!).sort();
+    expect(chain.filter((name) => expected.includes(name))).toEqual(expected);
+    expect(tools("chatCompletions")).toEqual(chain);
+    expect(() => tools("chatCompletionz")).toThrow(/matches no operation/);
+  });
+
+  it("reaches a declared stream through the chain its siblings use (OpenAI)", () => {
+    const { kit } = generateInto(scratch("stream"), FIXTURES[0]);
+    for (const key of ["GET /chat/completions", "POST /chat/completions", "GET /chat/completions/{completion_id}"]) {
+      expect(operation(kit.model, key).resource).toEqual(["chat", "completions"]);
+    }
+    expect(operation(kit.model, "POST /chat/completions").names.ts!.path).toEqual(["chat", "completions", "create"]);
+  });
+
+  it("keeps an operation-id member off a nested root the client holds (Bajaj Allianz)", () => {
+    const kit = scratch("root");
+    generateInto(kit, FIXTURES[1]);
+    const sdk = readFileSync(join(kit, "sdk.ts"), "utf8");
+    // `readonly cripc: CripcResource` is the nested root; the operation id member may not share its name.
+    expect(sdk).toMatch(/readonly cripc: CripcResource;/);
+    expect(sdk).not.toMatch(/^ {2}cripc: /m);
+  });
+
+  it("drops a flat alias a child namespace accessor already holds, on every target (Square)", () => {
+    const { kit } = generateInto(scratch("alias"), FIXTURES[2]);
+    const nested = operation(kit.model, "POST /v2/inventory/changes/batch-retrieve");
+    expect(nested.names.ts!.path).toEqual(["inventory", "changes", "batchRetrieve"]);
+    // inventory.batchRetrieveChanges is the accessor of POST /v2/inventory/batch-retrieve-changes's namespace.
+    expect(operation(kit.model, "POST /v2/inventory/batch-retrieve-changes").names.ts!.path.slice(0, 2)).toEqual(["inventory", "batchRetrieveChanges"]);
+    expect(nested.names.ts!.aliases).toBeUndefined();
+    expect(nested.names.python!.aliases).toBeUndefined();
+    expect(nested.names.cli!.aliases).toBeUndefined();
+  });
+
+  it("plans the same aliases with and without the kit's own lock (Adyen Management)", () => {
+    const kit = scratch("fixed");
+    const first = generateInto(kit, FIXTURES[3]).kit.model;
+    const second = generateInto(kit, FIXTURES[3]).kit.model;
+    const aliases = (model: ClientModel) => [...model.operations.values()].map((row) => [row.key, row.names.ts?.aliases ?? null, row.names.python?.aliases ?? null]);
+    expect(aliases(second)).toEqual(aliases(first));
+    // A one-segment name is not nested, so it keeps no flat alias whatever the flat solve spells.
+    const post = operation(first, "POST /companies/{companyId}/campaignManagement");
+    expect(post.resource).toEqual(["companies"]);
+    expect(post.names.ts!.aliases).toBeUndefined();
+  });
+
+  it("orders the Go example stub's routes so a literal route answers before a templated one (Whop)", () => {
+    const kit = scratch("go-stub");
+    generateInto(kit, FIXTURES[6]);
+    const rows = readFileSync(join(kit, "go/example_test.go"), "utf8").split("\n").filter((line) => line.includes("pattern: regexp.MustCompile"));
+    const literal = rows.findIndex((line) => line.includes("^/api_keys/permissions$"));
+    const templated = rows.findIndex((line) => line.includes("^/api_keys/[^/]+$"));
+    expect(literal).toBeGreaterThanOrEqual(0);
+    expect(templated).toBeGreaterThanOrEqual(0);
+    expect(literal).toBeLessThan(templated);
+  });
+
+  it("writes nothing when a generation fails after its first files render", () => {
+    const kit = scratch("bind");
+    const { kit: generated } = generateInto(kit, FIXTURES[0]);
+    const before = tree(kit);
+    // A kit whose groups render a few files and then fail the way bind does.
+    const failing: GeneratedKit = {
+      ...generated,
+      files: function* () {
+        let count = 0;
+        for (const file of generated.files()) {
+          yield { path: file.path, text: () => `${file.text()}\n// changed` };
+          count += 1;
+          if (count === 5) throw new BindError([{ target: "ts", key: "GET /x" as never, planned: "x get", kind: "missing" }]);
+        }
+      },
+    };
+    expect(() => writeKit(failing, kit)).toThrow(BindError);
+    expect(tree(kit)).toEqual(before);
+    const fresh = scratch("bind-empty");
+    expect(() => writeKit(failing, fresh)).toThrow(BindError);
+    expect(tree(fresh).size).toBe(0);
+  });
+
+  it("removes the ir.json an older kit's manifest lists, and keeps one the manifest does not know", () => {
+    const kit = scratch("retired");
+    generateInto(kit, FIXTURES[4]);
+    const manifestPath = join(kit, "artifact-manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { files: Array<{ path: string; bytes: number; sha256: string }> };
+    const stale = '{"name":"old"}\n';
+    writeFileSync(join(kit, "ir.json"), stale);
+    manifest.files = [...manifest.files, { path: "ir.json", bytes: Buffer.byteLength(stale), sha256: createHash("sha256").update(stale).digest("hex") }].sort((a, b) => (a.path < b.path ? -1 : 1));
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    generateInto(kit, FIXTURES[4]);
+    expect(existsSync(join(kit, "ir.json"))).toBe(false);
+    // An ir.json the folder's manifest does not list is the user's file, and stays.
+    writeFileSync(join(kit, "ir.json"), stale);
+    generateInto(kit, FIXTURES[4]);
+    expect(readFileSync(join(kit, "ir.json"), "utf8")).toBe(stale);
+  });
+});
+
+const listFile = process.env.LOCKSTEP_NESTED_SPECS;
+const only = process.env.LOCKSTEP_NESTED_SPEC;
+const corpus: Array<[string, string]> = listFile && existsSync(listFile)
+  ? Object.entries(JSON.parse(readFileSync(listFile, "utf8")) as Record<string, string>).filter(([id, path]) => (!only || id === only) && existsSync(path))
+  : [];
+
+describe.runIf(corpus.length > 0)("real pinned specs through `lockstep generate` (opt-in)", () => {
+  process.stdout.write(`kit-nested: ${corpus.length} pinned spec${corpus.length === 1 ? "" : "s"} from ${listFile}\n`);
+  const cwd = scratch("cwd");
+  for (const [id, spec] of corpus) {
+    it(`${id}: generates, regenerates unchanged and verifies`, { timeout: 900_000 }, () => {
+      const kit = join(scratch(id), "kit");
+      mkdirSync(kit, { recursive: true });
+      const run = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
+      const first = run("generate", spec, "--out", kit, "--skip-go-gate");
+      // Exit 1 is a gate (the strict typecheck); 2 and up are refusals and crashes, BindError included.
+      expect(first.status, first.stderr).toBeLessThan(2);
+      const compile = /strict typecheck (clean|FAILED[^\n]*)/.exec(first.stdout)?.[1] ?? "not run";
+      const second = run("generate", spec, "--out", kit, "--skip-go-gate");
+      expect(second.status, second.stderr).toBe(first.status);
+      const unchanged = /^wrote (\d+) files to .*\((\d+) unchanged\)/m.exec(second.stdout);
+      expect(unchanged?.[1], second.stdout).toBe(unchanged?.[2]);
+      const verify = run("verify", spec, "--out", kit);
+      expect(verify.status, verify.stdout + verify.stderr).toBe(0);
+      process.stdout.write(`kit-nested ${id}: ${compile}, second generate ${unchanged?.[1]} unchanged, verify ok\n`);
+    });
+  }
+});

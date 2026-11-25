@@ -4,13 +4,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { operationRef } from "../src/ir.js";
 import { runPython } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
 import { pythonPackageDrift } from "../src/publish.js";
 import { linkPythonSdk, stripPythonLiterals } from "../src/py-sdk/linker.js";
-import { pythonBrand, pythonEnvPrefix } from "../src/py-sdk/brand.js";
+import { pythonBrand } from "../src/py-sdk/brand.js";
 import { pythonEntryInDir, pythonEntryOf, pythonEntryPath } from "../src/py-sdk/entry.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
@@ -176,9 +176,13 @@ describe("generated python package", () => {
     expect(named).toContain('_TOKEN_ENV = "HARBOR_SECRET"');
     const harness = generateSurfaces(harbor, { tokenEnv: "LOCKSTEP_TOKEN" }).files[`${pkg}/_constants.py`];
     expect(harness).toContain('_TOKEN_ENV = "HARBOR_API_KEY"');
-    expect(pythonEnvPrefix("acme_payments")).toBe("ACME_PAYMENTS");
-    expect(pythonEnvPrefix("3d")).toBe("API_3D");
-    expect(pythonBrand({ importName: "x", distribution: "x", version: "1.0.0", defaultBaseUrl: "", clientClassName: "AcmeClient" }).userAgentName).toBe("Acme");
+    // The prefix is the kit identity's (src/client/identity.ts), the one every surface reads: digits first get API_.
+    const digits = parseOpenApi("3d.yaml", "openapi: 3.0.0\ninfo: { title: 3D Prints, version: '1' }\npaths: {}\n");
+    const digitFiles = generateSurfaces(digits).files;
+    const constants = Object.keys(digitFiles).find((name) => name.endsWith("/_constants.py"))!;
+    expect(digitFiles[constants]).toContain('_TOKEN_ENV = "API_3D_PRINTS_API_KEY"');
+    expect(pythonBrand({ importName: "x", distribution: "x", version: "1.0.0", defaultBaseUrl: "", clientClassName: "AcmeClient", tokenEnv: "ACME_API_KEY", baseUrlEnv: "ACME_BASE_URL", envPrefix: "ACME" }).userAgentName).toBe("Acme");
+    expect(() => pythonBrand({ importName: "x", distribution: "x", version: "1.0.0", defaultBaseUrl: "", clientClassName: "AcmeClient", tokenEnv: "LOCKSTEP_TOKEN", baseUrlEnv: "ACME_BASE_URL", envPrefix: "ACME" })).toThrow(/LOCKSTEP_TOKEN/);
   });
 
   it("points check at the package entry", () => {

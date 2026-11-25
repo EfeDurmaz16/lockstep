@@ -1241,6 +1241,105 @@ What would flip it: a buyer whose existing hand-written CLI already ships differ
 can override them once an overlay field exists; the derivation stays the default.
 
 
+## The graph is the model, one planner names every surface, and the lock is format 2 (2026-11-22)
+
+`ApiIR` stops being the source of truth. Lockstep now loads a spec once into a graph
+(`ApiGraph`, `src/graph`): every `$ref` stays a reference, every fact keeps a JSON pointer, and
+paging, auth, errors, streams and retry are typed data with a source. One planner,
+`planClient` in `src/client`, reads the graph, `lockstep.yaml` and the lock, and decides every
+name, env name, package name and call shape. The client model it returns is the old surface
+plan grown up, not a second IR. `src/ir.ts` stays only as the legacy view the old emitters read;
+PR 6 and PR 7 replace them, PR 10 deletes it. Campaign 2 PR 3, founder defaults, as follows.
+
+1. Lock format 2 pins each operation, type and resource on all six targets (TypeScript,
+   Python, Go, CLI, MCP, docs). The first `generate` after an upgrade migrates a format 1 lock,
+   keeps every shipped name and polished doc, and prints what it did before it writes.
+2. Names and paging that other generators wrote into the spec (`x-fern-*`, `x-speakeasy-*`,
+   `x-stainless-*`, `x-codeSamples`) are read by default. They are the owner's own words in the
+   owner's own document. `hints: off` turns them off. Priority: lock, `names:`, `naming:`,
+   `x-lockstep-name`, owner hint, inference.
+3. A kit reads exactly one credential name, `<PREFIX>_API_KEY` or `api.tokenEnv`, and one base
+   URL name, `<PREFIX>_BASE_URL`, on every surface. No second name is accepted, because two names
+   that both reach the wire are what the `credential.env` check exists to catch. When the spec
+   declares no scheme, a client sends `Authorization: Bearer` only when the credential is set;
+   `auth.fallback: none` turns that off. This narrows "The generated CLI owns its names, its env
+   vars, and its output contract (2026-11-17)": the CLI's env names now come from the kit's
+   identity, like every other surface's.
+4. A new kit is nested (`client.inboxes.threads.list`). The flat spelling stays as a deprecated
+   alias for one major. A kit with a lock keeps the style its lock was written in, so an upgrade
+   of Lockstep renames nobody.
+5. MCP output schemas write each component once under `$defs`. Input schemas stay expanded,
+   because the generated server's validator does not follow `$ref` yet. `generate` on Stripe
+   still runs out of memory on the MCP server file, so AR-01 stays red until PR 7.
+6. Duplicate function names (AR-11) are held to a ratchet: no more than on main (206), and none
+   defined twice inside the files this PR created. The row's owner is to move to PR 7, in a
+   bench change not made yet.
+7. `irSha256` is now the graph digest, marked `irFormat: 2`. The release check accepts that
+   change once under the same version and says why, instead of forcing every kit to bump.
+8. Generated clients never make up an idempotency key by default. `idempotency.mint:
+   when-declared` is there for an owner who wants it.
+9. The default word list that classes an operation as `money` is accepted; `safety:` in
+   `lockstep.yaml` overrides it per operation.
+10. Kit bytes change once in this PR, and `test/fixtures/quality/golden.json` is re-captured
+    once. `quality-pass` grades the kit `generate` writes, with one exception: resources stay
+    flat there, because its public-surface check reads flat coordinates only.
+
+`release.json` is a format and a reader here; nothing writes it until PR 8. `generateKit` is
+pure, and `resolveInputs` is the one place that builds generation options.
+
+What would flip it: a customer whose shipped SDK depends on a second env name or on flat names
+gets an override (`api.tokenEnv`, `names.nesting: flat`), not a second default.
+
+## Two readers report loss until PR 9 (2026-11-23)
+
+PR 3 makes the graph the model, but the omitted and degraded lists that `inspect` text, the README fidelity
+section and `generate` print still come from v1's loss scan, moved to `src/graph/legacy-loss.ts`, which reads the
+spec document a second time. The graph's own rows go to `graph.ndjson` and to `inspect --json` under
+`model.diagnostics`. The two count different things: the scan names what the legacy emitters drop (Square:
+`schema.additionalPropertiesType`, because those emitters type extra keys as unknown), the graph names what
+lowering could not carry (the same Square graph carries the value type). Rebuilding v1's exact rows from graph
+facts is not possible, because unused component parameters, refused operations' content and v1's aggregated
+counts are not in the graph.
+
+So this is a second reader on purpose, with an end date. `inspect --json` names the reader of each list under
+`sources`. The kit README table that prints the capability ledger is PR 9's (design-pr3 cut C13); when it lands
+the README stops printing the scan's rows, and `legacy-loss.ts` goes with the legacy view, which PR 10 deletes.
+Until then no new reader of the scan's rows is added.
+
+What would flip it: a release in which the README fidelity section must agree with the ledger before PR 9; then
+the scan's rows are reworded once into ledger rows here.
+
+## MCP tool schemas share one `$defs` table, and the server's validator follows refs (2026-11-23)
+
+Design-pr3 decision 5 let PR 3 make the MCP schema writer emit `$defs` instead of expanding every ref, so
+that `generate` on Stripe fits in memory. Per-tool `$defs` were not enough: each tool carried its whole
+closure, Stripe's output schemas were still 147 MB and DocuSign's expanded inputs 70 MB, and generate ran
+out of memory writing `mcp-server.ts`. So the generated module now holds each object and union component
+once per mode (`SCHEMA_DEFS`, strict for inputs, relaxed for outputs), the rows refer to it with
+`#/$defs/<key>`, and the server gives every tool schema the entries it reaches when it loads, so a client
+still receives whole JSON Schema 2020-12. The server's argument validator follows those local refs, and a
+describe result cut to the budget writes them out. A body and its parameters keep their own fields at the
+top, and a scalar component (an enum) stays where it is used. DocuSign's `mcp-server.ts` is 2.2 MB, Stripe's
+4.2 MB.
+
+This is wider than the narrow edit decision 5 named: it touches `generateMcpServer` and the runtime in
+`src/mcp-server-runtime.ts`, both PR 7's. The classic `mcp.ts` module (`jsonSchemaOf`) is unchanged.
+
+What would flip it: an MCP client that cannot read `$defs`; then the tables are expanded for that client at
+`tools/list` time, never in the generated file.
+
+## A percent-escaped local `$ref` is decoded by the loader (2026-11-23)
+
+RFC 6901 section 6 says a JSON pointer in a URI fragment is percent-encoded. No reader here decoded one,
+so DigitalOcean's bundled spec (`#/paths/~1v2~1uptime~1checks~1%7Bcheck_id%7D/...`) read 613 refs as
+unresolved and lost request bodies and parameter names. `loadApi` now rewrites a local ref to its decoded
+pointer when that one resolves and the written one does not. A pointer that already resolves is left alone,
+so a key that holds a `%` keeps working. Every reader of the loaded document (the graph, the raw-spec
+oracle, the loss scan) sees the same refs.
+
+What would flip it: a spec that names a key with a literal `%xx` and also has another key equal to its
+decoded form; the written pointer wins there already.
+
 ## Lockstep runs with an allowlisted environment and a guarded network (2026-11-18)
 
 The regrade found Lockstep's own run was the leak: `.env` was read on every command, a bare `sk_` line became `LOCKSTEP_TOKEN`, `POLAR_ACCESS_TOKEN` was copied into it, every child inherited the whole shell (`NODE_OPTIONS` and `PYTHONPATH` ran a marker in 32 children of one `check`), a token went to another origin on a redirect, and `[::ffff:169.254.169.254]` passed for a public address. One runtime (`src/runtime`) now owns the environment, the network, child processes and the disk for untrusted content, and the CLI entry builds it once.
@@ -1352,3 +1451,62 @@ Rejected: dropping the control. Without it nothing shows that a failed row is th
 not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
 when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
 breaks the rule, the row stays failed and the ruling names the file and line.
+
+## `inspect --json` leaves the graph's size to `inspect --graph` (2026-11-25)
+
+Founder rule: no command is slower than it was before campaign 2 (`fa44b9b`) on any spec, in wall time or in
+CPU time. `inspect --json` was, on the three largest smoke specs (PagerDuty 1.35 times the wall time and 1.65
+times the CPU time), and a third of that was one number: `model.graphBytes`, the size `graph.ndjson` would
+have. Counting it means packing every record of the graph the way the file writes it, which on PagerDuty took
+longer than reading the spec. Nothing but the size gate reads the number.
+
+So the model block of `inspect --json` no longer has `graphBytes`. It keeps the digest, which hashes every
+node once and packs nothing. `inspect --graph` prints the model block alone with `graphBytes`, as the design
+said it would (design-pr3 3.15, G2.2), and the flag check now accepts it; before, the command read `--graph`
+but the check in front of it refused the flag, so no run reached it. The size gate is measured where it was:
+`test/graph-corpus.test.ts` counts the bytes the writer writes for every corpus spec, and a bench row that
+wants the number runs `inspect <spec> --graph` and reads `graphBytes`. No bench file read it from
+`inspect --json`, so no stick file changes with this.
+
+The same rule moved four other costs out of `inspect --json`, none of which changes a byte it prints: the
+legacy view is no longer built to print nine counts (`legacySummary` reads them from the graph); JSON text is
+parsed once, not once to name its format and once to load it; a JSON document that names no other file is no
+longer copied whole by the bundler; and a command that reads a spec no longer loads the generation inputs, the
+MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
+`test/startup-imports.test.ts`).
+
+`generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
+this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
+typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
+its line prints where it always did. On petstore that is 0.76 times main's wall time (95% 0.74 to 0.78, nine
+paired rounds, run the way bench perf runs them). It is not free:
+the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
+with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
+hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
+
+What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
+`--graph`, or the writer's packing is made cheap enough to print the size by default again.
+
+## A kit of a spec with no scheme sends the credential when set and still says it declares none (2026-11-25)
+
+Decision 3 of the 2026-11-22 entry said a client sends `Authorization: Bearer` only when the credential is set,
+when the spec declares no scheme. Until now only the MCP server did. The TypeScript, Python and Go SDKs, the CLI
+and the HTTP baseline of `check` sent nothing, so `credential.env` read `(none)` on those surfaces. They now send
+`<PREFIX>_API_KEY` (or `api.tokenEnv`) as a bearer, or in the `auth.fallback` header, when it is set, and call
+without it when it is not. `auth.fallback: none` still turns all of it off. The CLI's command table now records
+`auth: bearer` for such a kit, where it recorded `none`.
+
+What did not change is what the docs say about the API. Since 2026-08-24 a kit of a spec with no scheme has said
+"This API does not declare authentication", and the first version of the fix dropped that line and printed an
+Authentication section that read as if a key were required. README, AGENTS.md and MAINTAINING.md keep the line,
+and README and AGENTS.md add one sentence naming the optional credential and saying it is sent only when set.
+The docs tell this case apart from a declared scheme by the view's one scheme being the fallback (`$default`,
+which an OpenAPI component name cannot spell). Kits of specs that declare a scheme do not change.
+
+Kit bytes of no-scheme specs change, so `test/fixtures/quality/golden.json` is re-captured: four of the seven
+tracked kits (customer, jikan, widget, kit-cold) change in their SDKs, CLI and docs, with identity, operation IDs
+and surface check IDs unchanged.
+
+What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
+header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
+credential becomes opt in.

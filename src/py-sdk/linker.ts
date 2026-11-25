@@ -64,21 +64,23 @@ const IDENT = /[A-Za-z_][A-Za-z0-9_]*/g;
  * `{...}` fields are code.
  */
 export function stripPythonLiterals(code: string): string {
-  let out = "";
+  // Runs of plain code are sliced, not copied a character at a time, and joined once: the text can be a
+  // whole SDK (Stripe's is 19 MB), where rebuilding the output for each literal was quadratic.
+  const parts: string[] = [];
+  let run = 0;
   let index = 0;
   while (index < code.length) {
     const char = code[index]!;
     if (char === "#") {
+      parts.push(code.slice(run, index));
       const end = code.indexOf("\n", index);
       index = end === -1 ? code.length : end;
+      run = index;
       continue;
     }
     if (char === "\"" || char === "'") {
-      const prefixStart = (() => {
-        let start = index;
-        while (start > 0 && /[rRbBuUfF]/.test(code[start - 1]!)) start -= 1;
-        return start;
-      })();
+      let prefixStart = index;
+      while (prefixStart > 0 && /[rRbBuUfF]/.test(code[prefixStart - 1]!)) prefixStart -= 1;
       const prefix = code.slice(prefixStart, index).toLowerCase();
       // A prefix only counts when it is not the tail of a longer identifier.
       const realPrefix = prefixStart === 0 || !/[A-Za-z0-9_]/.test(code[prefixStart - 1]!) ? prefix : "";
@@ -95,22 +97,23 @@ export function stripPythonLiterals(code: string): string {
         end += 1;
       }
       const body = code.slice(index + quote.length, end);
-      // The prefix letters were already copied as if they were code.
-      if (realPrefix) out = out.slice(0, out.length - realPrefix.length);
+      // The prefix letters belong to the literal, not to the code before it.
+      parts.push(code.slice(run, index - realPrefix.length));
       if (realPrefix.includes("f")) {
         // Keep only the replacement fields of an f-string.
         const fields = [...body.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1] ?? "").join(" ");
-        out += ` ${fields} `;
+        parts.push(` ${fields} `);
       } else {
-        out += " \"\" ";
+        parts.push(" \"\" ");
       }
       index = Math.min(code.length, end + quote.length);
+      run = index;
       continue;
     }
-    out += char;
     index += 1;
   }
-  return out;
+  parts.push(code.slice(run));
+  return parts.join("");
 }
 
 /** Top-level names a block binds: classes, functions, and module assignments. */
@@ -129,9 +132,8 @@ export function topLevelNames(code: string): Set<string> {
   return names;
 }
 
-/** Bare identifier uses (not attribute reads like `x.name`, not keyword-argument names). */
-function referencedNames(code: string): Set<string> {
-  const stripped = stripPythonLiterals(code);
+/** Bare identifier uses (not attribute reads like `x.name`, not keyword-argument names), in code already stripped of literals. */
+function referencedNames(stripped: string): Set<string> {
   const used = new Set<string>();
   for (const match of stripped.matchAll(IDENT)) {
     const start = match.index ?? 0;
@@ -142,8 +144,7 @@ function referencedNames(code: string): Set<string> {
   return used;
 }
 
-function attributeModules(code: string): Set<string> {
-  const stripped = stripPythonLiterals(code);
+function attributeModules(stripped: string): Set<string> {
   const used = new Set<string>();
   for (const name of STDLIB_MODULES) {
     if (new RegExp(`(?<![A-Za-z0-9_.])${name}\\.`).test(stripped)) used.add(name);
@@ -161,9 +162,10 @@ export function relativeFrom(fromModule: string, target: string): string {
   return `${".".repeat(depth + 1)}${dotted(target)}`;
 }
 
-function renderExternalImports(code: string, extraTyping: string[] = []): string {
-  const modules = attributeModules(code);
-  const refs = referencedNames(code);
+/** The import lines of code already stripped of literals. */
+function renderExternalImports(stripped: string, extraTyping: string[] = []): string {
+  const modules = attributeModules(stripped);
+  const refs = referencedNames(stripped);
   const groups = new Map<string, Set<string>>();
   const add = (from: string, name: string) => {
     const set = groups.get(from) ?? new Set<string>();
@@ -186,7 +188,7 @@ function renderExternalImports(code: string, extraTyping: string[] = []): string
   };
   const plain = [...modules].filter((name) => name !== "httpx");
   // Class bodies whose fields shadow builtins (a field named \`object\`) spell builtins through this alias.
-  if (new RegExp("(?<![A-Za-z0-9_.])_builtins\\.").test(stripPythonLiterals(code))) stdlib.push("import builtins as _builtins");
+  if (new RegExp("(?<![A-Za-z0-9_.])_builtins\\.").test(stripped)) stdlib.push("import builtins as _builtins");
   for (const from of STDLIB_ORDER) {
     if (plain.includes(from)) stdlib.push(`import ${from}`);
     if (groups.has(from) && from !== "typing_extensions") stdlib.push(...lines(from));
@@ -277,10 +279,14 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
   const imports = new Map<string, { runtime: Map<string, Set<string>>; typeOnly: Map<string, Set<string>> }>();
   /** Names each module's code is imported for, by the module that defines them. */
   const shared = new Map<string, Set<string>>();
+  /** Each module's code without literals, read twice below. */
+  const strippedBodies = new Map<string, string>();
   for (const [module, codes] of byModule) {
     const own = new Set<string>();
     for (const code of codes) for (const name of topLevelNames(code)) own.add(name);
-    const refs = referencedNames(codes.join("\n\n\n"));
+    const stripped = stripPythonLiterals(codes.join("\n\n\n"));
+    strippedBodies.set(module, stripped);
+    const refs = referencedNames(stripped);
     const runtime = new Map<string, Set<string>>();
     const typeOnly = new Map<string, Set<string>>();
     const myLayer = layerOf(options.layers, module);
@@ -314,14 +320,15 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
   const modules: Record<string, string> = {};
   for (const [module, codes] of byModule) {
     const body = codes.join("\n\n\n");
-    const refs = referencedNames(body);
+    const stripped = strippedBodies.get(module) ?? stripPythonLiterals(body);
+    const refs = referencedNames(stripped);
     const { runtime, typeOnly } = imports.get(module)!;
     const internal = (map: Map<string, Set<string>>, indent: string) => [...map.entries()]
       .sort(([left], [right]) => layerOf(options.layers, left) - layerOf(options.layers, right) || left.localeCompare(right))
       .map(([home, names]) => `${indent}from ${relativeFrom(module, home)} import ${[...names].sort().join(", ")}`);
     const runtimeLines = internal(runtime, "");
     const typeLines = internal(typeOnly, "    ");
-    const external = renderExternalImports(body, typeLines.length && !refs.has("TYPE_CHECKING") ? ["TYPE_CHECKING"] : []);
+    const external = renderExternalImports(stripped, typeLines.length && !refs.has("TYPE_CHECKING") ? ["TYPE_CHECKING"] : []);
     const doc = options.docs?.[module];
     const header = [
       doc ? `"""${doc}"""` : undefined,
@@ -341,7 +348,7 @@ export function linkPythonSdk(blocks: PyBlock[], options: LinkOptions): LinkedSd
   const singleHeader = [
     "from __future__ import annotations",
     options.singleFileDoc ? `# ${options.singleFileDoc}` : undefined,
-    renderExternalImports(allCode),
+    renderExternalImports(stripPythonLiterals(allCode)),
   ].filter((part): part is string => Boolean(part));
   const singleFile = `${singleHeader.join("\n\n")}\n\n\n${allCode}\n`;
   return { singleFile, modules, definedIn };

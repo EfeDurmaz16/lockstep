@@ -1,6 +1,9 @@
 export type { ApiIR, Schema, Resource, Operation } from "./ir.js";
-export { parseOpenApi } from "./parse.js";
-export { generateSurfaces, clientClassName, validateValue } from "./generate.js";
+export { openApi } from "./graph/lower.js";
+export { resolveInputs, type GenerationInputs } from "./kit/inputs.js";
+export { generateKit, kitFiles, writeKit, type GeneratedKit } from "./kit/generate.js";
+export { clientClassName } from "./legacy-emit/plan.js";
+export { validateValue } from "./legacy-emit/shared.js";
 export { writeGenerated } from "./write.js";
 export {
   runHttp,

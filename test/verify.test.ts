@@ -4,8 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { loadProjectFile } from "../src/project.js";
 import { writeGenerated } from "../src/write.js";
 import { formatVerify, formatVerifyMarkdown, verifyKit, type VerifyReport } from "../src/verify.js";

@@ -1,0 +1,1034 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Hetzner Cloud API",
+    "version": "1.0.0",
+    "baseUrl": "https://api.hetzner.cloud/v1"
+  },
+  "env": {
+    "ts": {
+      "credential": "HETZNER_CLOUD_API_KEY",
+      "baseUrl": "HETZNER_CLOUD_BASE_URL"
+    },
+    "python": {
+      "credential": "HETZNER_CLOUD_API_API_KEY",
+      "baseUrl": "HETZNER_CLOUD_API_BASE_URL"
+    },
+    "go": {
+      "credential": "HETZNERCLOUD_API_KEY",
+      "baseUrl": "HETZNERCLOUD_BASE_URL"
+    },
+    "cli": {
+      "credential": "HETZNER_CLOUD_API_API_KEY",
+      "baseUrl": "HETZNER_CLOUD_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "HETZNER_CLOUD_API_KEY",
+      "baseUrl": "HETZNER_CLOUD_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "hetzner-cloud-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "HetznerCloudClient"
+    },
+    "python": {
+      "name": "hetzner-cloud-api",
+      "importRoot": "src",
+      "module": "hetzner_cloud_api",
+      "clientClass": "HetznerCloudClient",
+      "asyncClientClass": "AsyncHetznerCloudClient"
+    },
+    "go": {
+      "module": "example.com/hetznercloud",
+      "dir": "go",
+      "pkg": "hetznercloud",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "hetzner-cloud-api",
+      "entry": "bin/hetzner-cloud-api.mjs"
+    },
+    "mcp": {
+      "bin": "hetzner-cloud-api-mcp",
+      "entry": "bin/hetzner-cloud-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /servers/{id}/actions/rebuild",
+      "operationId": "rebuild_server",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "rebuildActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "rebuild_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "rebuild_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "image",
+                "name": "image"
+              },
+              {
+                "wire": "user_data",
+                "name": "user_data"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "RebuildActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "RebuildServerBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "rebuild-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_rebuild_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "rebuildActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/poweroff",
+      "operationId": "poweroff_server",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "poweroffActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "poweroff_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "poweroff_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "PoweroffActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "poweroff-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_poweroff_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "poweroffActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/poweron",
+      "operationId": "poweron_server",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "poweronActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "poweron_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "poweron_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "PoweronActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "poweron-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_poweron_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "poweronActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/reset",
+      "operationId": "reset_server",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "resetActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "reset_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "reset_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "ResetActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "reset-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_reset_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "resetActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/shutdown",
+      "operationId": "shutdown_server",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "shutdownActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "shutdown_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "shutdown_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "ShutdownActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "shutdown-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_shutdown_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "shutdownActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/reset_password",
+      "operationId": "reset_server_password",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "resetPasswordActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "reset_password_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "reset_password_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "ResetPasswordActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "reset-password-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_reset_password_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "resetPasswordActions"
+      }
+    },
+    {
+      "key": "POST /servers/{id}/actions/attach_iso",
+      "operationId": "attach_server_iso",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "attachIsoActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "attach_iso_actions"
+        ],
+        "asyncPath": [
+          "servers",
+          "attach_iso_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "iso",
+                "name": "iso"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "AttachIsoActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "AttachServerIsoBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "attach-iso-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_attach_iso_actions"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "attachIsoActions"
+      }
+    },
+    {
+      "key": "GET /servers",
+      "operationId": "list_servers",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "list"
+        ],
+        "asyncPath": [
+          "servers",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "name",
+              "name": "name"
+            },
+            {
+              "wire": "label_selector",
+              "name": "label_selector"
+            },
+            {
+              "wire": "sort",
+              "name": "sort"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            },
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "per_page",
+              "name": "per_page"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "servers",
+            "paginate"
+          ],
+          "asyncPath": [
+            "servers",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListServersParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "name": "--name",
+          "label_selector": "--label-selector",
+          "sort": "--sort",
+          "status": "--status",
+          "page": "--page",
+          "per_page": "--page-size"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_list"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /servers/{id}",
+      "operationId": "get_server",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "get"
+        ],
+        "asyncPath": [
+          "servers",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_get"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "get"
+      }
+    },
+    {
+      "key": "DELETE /servers/{id}",
+      "operationId": "delete_server",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "servers",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "servers",
+          "delete"
+        ],
+        "asyncPath": [
+          "servers",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Servers",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "servers",
+          "delete"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_servers_delete"
+      },
+      "docs": {
+        "resource": "servers",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /ssh_keys",
+      "operationId": "create_ssh_key",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "sshKeys",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "ssh_keys",
+          "create"
+        ],
+        "asyncPath": [
+          "ssh_keys",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              },
+              {
+                "wire": "public_key",
+                "name": "public_key"
+              },
+              {
+                "wire": "labels",
+                "name": "labels"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "SSHKeys",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "CreateSSHKeyBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "ssh-keys",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_ssh_keys_create"
+      },
+      "docs": {
+        "resource": "sshKeys",
+        "method": "create"
+      }
+    },
+    {
+      "key": "POST /volumes/{id}/actions/detach",
+      "operationId": "detach_volume",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "volumes",
+          "detachActions"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "volumes",
+          "detach_actions"
+        ],
+        "asyncPath": [
+          "volumes",
+          "detach_actions"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Volumes",
+        "method": "DetachActions",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "volumes",
+          "detach-actions"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hetzner_cloud_volumes_detach_actions"
+      },
+      "docs": {
+        "resource": "volumes",
+        "method": "detachActions"
+      }
+    }
+  ]
+}

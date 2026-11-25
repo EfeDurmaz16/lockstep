@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { buildDocCall } from "../src/doc-calls.js";
 import {
   EXAMPLE_TIMESTAMP,
@@ -11,9 +11,17 @@ import {
   synthesize,
   synthesizeBody,
 } from "../src/example-synth.js";
-import { exampleHintsFromText } from "../src/example-hints.js";
+import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
-import { envPrefixFor, productNameFor } from "../src/kit-brand.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { literalGraph } from "./support/graph-literal.js";
+
+/** The kit identity of a spec with this title (src/client/identity.ts), which names every brand string. */
+function identityOf(title: string) {
+  return kitIdentity(literalGraph({ title, operations: [] }));
+}
+const envPrefixFor = (title: string): string => identityOf(title).envPrefix;
+const productNameFor = (title: string): string => identityOf(title).product;
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
@@ -90,7 +98,7 @@ components:
 `;
     const api = parseOpenApi("hinted", text);
     const op = api.resources[0]!.operations[0]!;
-    const body = synthesizeBody(op, { schemas: api.schemas, hints: exampleHintsFromText(text) });
+    const body = synthesizeBody(op, { schemas: api.schemas, hints: viewExampleHints(api, text) });
     // `stability: "high"` contradicts its own number schema, so the synthesizer ignores it.
     expect(body).toEqual({ name: "Rachel", model_id: "eleven_multilingual_v2", stability: 0.5, labels: ["calm"] });
   });

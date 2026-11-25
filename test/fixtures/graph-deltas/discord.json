@@ -1,0 +1,20 @@
+{
+  "spec": "discord",
+  "counts": {
+    "diagnostic-added": 348,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 5,
+    "diagnostic-recoded": 4,
+    "response-ref-now-typed": 250
+  },
+  "normalized": {
+    "inlinedV1": 6326,
+    "inlinedGraph": 6326,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 250,
+    "graph": 250
+  }
+}

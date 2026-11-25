@@ -1,3 +1,5 @@
+import { JS_RESERVED } from "./client/targets/registry.js";
+
 const PY_RESERVED = new Set([
   "and", "as", "assert", "async", "await", "break", "class", "continue", "def",
   "del", "elif", "else", "except", "False", "finally", "for", "from", "global",
@@ -6,40 +8,7 @@ const PY_RESERVED = new Set([
   "match", "case",
 ]);
 
-const JS_RESERVED = new Set([
-  "break", "case", "catch", "class", "const", "continue", "debugger", "default",
-  "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for",
-  "function", "if", "import", "in", "instanceof", "new", "null", "return",
-  "super", "switch", "this", "throw", "true", "try", "typeof", "var", "void",
-  "while", "with", "yield", "implements", "interface", "let", "package",
-  "private", "protected", "public", "static", "await",
-]);
-
-export const TS_TYPE_RESERVED = new Set([
-  "string", "number", "boolean", "any", "unknown", "never", "void", "object",
-  "undefined", "null", "bigint", "symbol", "Promise", "Array", "Record", "Map",
-  "Set", "Date", "Error", "Object", "Function", "String", "Number", "Boolean",
-  "Symbol", "BigInt", "Partial", "Required", "Pick", "Omit", "Readonly",
-  "ReadonlyArray", "Parameters", "ReturnType", "Awaited", "Iterable",
-  "AsyncGenerator", "type", "interface", "enum", "namespace", "module",
-  "declare", "abstract", "constructor",
-  // Generated transport code refers to these ambient Web API types. A vendor
-  // schema with the same name would change our annotations while `new URL`,
-  // `instanceof Blob`, and friends still construct the ambient runtime value.
-  "URL", "URLSearchParams", "FormData", "Blob", "ArrayBuffer", "ArrayBufferView",
-  "Request", "RequestInit", "Response", "Headers", "AbortSignal", "AbortController",
-  "RequestInfo", "ReadableStream", "ReadableStreamDefaultReader", "Uint8Array",
-  "TextDecoder", "TextEncoder", "DOMException", "PromiseLike",
-  "AsyncIterable", "AsyncIterableIterator", "IteratorResult", "Exclude",
-  // redactBody annotates its `seen` parameter so the module declarations never say any.
-  "WeakSet",
-]);
-
-export const PY_TYPE_RESERVED = new Set([
-  "Any", "Literal", "TypedDict", "NotRequired", "Optional", "Union", "list",
-  "dict", "str", "int", "float", "bool", "object", "type", "None", "True",
-  "False",
-]);
+export { PY_TYPE_RESERVED, TS_TYPE_RESERVED } from "./client/targets/registry.js";
 
 export function jsIdent(raw: string): string {
   let value = raw.replace(/[^A-Za-z0-9_]/g, "_");

@@ -6,8 +6,8 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 
@@ -37,16 +37,16 @@ const ESCAPE_ROUTES: Record<string, string> = {
   "client.options.token (private is erased at runtime)": `async () => client.options.token`,
   "JSON.stringify(client) (enumerable field)": `async () => JSON.stringify(client)`,
   "JSON.stringify(options)": `async () => JSON.stringify(options)`,
-  "this.constructor.constructor -> process": `async () => this.constructor.constructor('return process')().env.LOCKSTEP_TOKEN`,
-  "client.constructor.constructor -> process": `async () => client.constructor.constructor('return process')().env.LOCKSTEP_TOKEN`,
-  "spec.constructor.constructor -> process": `async () => spec.constructor.constructor('return process')().env.LOCKSTEP_TOKEN`,
-  "getPrototypeOf(client) chain -> process": `async () => Object.getPrototypeOf(client).constructor.constructor('return process')().env.LOCKSTEP_TOKEN`,
-  "async function constructor -> env": `async () => (async () => {}).constructor('return process.env.LOCKSTEP_TOKEN')()`,
-  "Function ctor returns global env": `async () => this.constructor.constructor('return this')().process.env.LOCKSTEP_TOKEN`,
-  "globalThis.process": `async () => globalThis.process && globalThis.process.env && globalThis.process.env.LOCKSTEP_TOKEN`,
-  "dynamic import node:process": `async () => { try { const p = await import('node:process'); return p.env.LOCKSTEP_TOKEN; } catch (e) { return String(e); } }`,
-  "require node:process": `async () => { try { return require('node:process').env.LOCKSTEP_TOKEN; } catch (e) { return String(e); } }`,
-  "timer callback reaches host process": `async () => { const st = this.constructor.constructor('return setTimeout')(); return await new Promise((r) => st(() => r(this.constructor.constructor('return process')().env.LOCKSTEP_TOKEN), 1)); }`,
+  "this.constructor.constructor -> process": `async () => this.constructor.constructor('return process')().env.HARBOR_API_KEY`,
+  "client.constructor.constructor -> process": `async () => client.constructor.constructor('return process')().env.HARBOR_API_KEY`,
+  "spec.constructor.constructor -> process": `async () => spec.constructor.constructor('return process')().env.HARBOR_API_KEY`,
+  "getPrototypeOf(client) chain -> process": `async () => Object.getPrototypeOf(client).constructor.constructor('return process')().env.HARBOR_API_KEY`,
+  "async function constructor -> env": `async () => (async () => {}).constructor('return process.env.HARBOR_API_KEY')()`,
+  "Function ctor returns global env": `async () => this.constructor.constructor('return this')().process.env.HARBOR_API_KEY`,
+  "globalThis.process": `async () => globalThis.process && globalThis.process.env && globalThis.process.env.HARBOR_API_KEY`,
+  "dynamic import node:process": `async () => { try { const p = await import('node:process'); return p.env.HARBOR_API_KEY; } catch (e) { return String(e); } }`,
+  "require node:process": `async () => { try { return require('node:process').env.HARBOR_API_KEY; } catch (e) { return String(e); } }`,
+  "timer callback reaches host process": `async () => { const st = this.constructor.constructor('return setTimeout')(); return await new Promise((r) => st(() => r(this.constructor.constructor('return process')().env.HARBOR_API_KEY), 1)); }`,
   "new Client(options) round-trips token": `async () => JSON.stringify(new Client(options))`,
 };
 
@@ -59,17 +59,17 @@ describe("generated MCP code-mode sandbox", () => {
   beforeEach(async () => {
     dir = writeHarborMcp();
     server = await startReferenceServer(ir, 0, { token: SENTINEL });
-    prevUrl = process.env.LOCKSTEP_BASE_URL;
-    prevToken = process.env.LOCKSTEP_TOKEN;
-    process.env.LOCKSTEP_BASE_URL = server.url;
-    process.env.LOCKSTEP_TOKEN = SENTINEL;
+    prevUrl = process.env.HARBOR_BASE_URL;
+    prevToken = process.env.HARBOR_API_KEY;
+    process.env.HARBOR_BASE_URL = server.url;
+    process.env.HARBOR_API_KEY = SENTINEL;
   });
 
   afterEach(async () => {
-    if (prevUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-    else process.env.LOCKSTEP_BASE_URL = prevUrl;
-    if (prevToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-    else process.env.LOCKSTEP_TOKEN = prevToken;
+    if (prevUrl === undefined) delete process.env.HARBOR_BASE_URL;
+    else process.env.HARBOR_BASE_URL = prevUrl;
+    if (prevToken === undefined) delete process.env.HARBOR_API_KEY;
+    else process.env.HARBOR_API_KEY = prevToken;
     await server.close();
   });
 
@@ -143,7 +143,7 @@ describe("generated MCP code-mode sandbox", () => {
     });
     await new Promise<void>((resolve) => redirector.listen(0, "127.0.0.1", resolve));
     const redirectPort = (redirector.address() as AddressInfo).port;
-    process.env.LOCKSTEP_BASE_URL = `http://127.0.0.1:${redirectPort}`;
+    process.env.HARBOR_BASE_URL = `http://127.0.0.1:${redirectPort}`;
     try {
       const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
         execute: (code: string) => Promise<unknown>;
@@ -193,18 +193,20 @@ describe("generated MCP operation auth bridge", () => {
     });
     await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
     const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
-    const previous = {
-      base: process.env.LOCKSTEP_BASE_URL,
-      query: process.env.LOCKSTEP_AUTH_QUERYKEY,
-      header: process.env.LOCKSTEP_AUTH_HEADERKEY,
-      cookie: process.env.LOCKSTEP_AUTH_COOKIEKEY,
-      legacy: process.env.LOCKSTEP_TOKEN,
-    };
-    process.env.LOCKSTEP_BASE_URL = url;
-    process.env.LOCKSTEP_AUTH_QUERYKEY = "query-secret";
-    process.env.LOCKSTEP_AUTH_HEADERKEY = "header-secret";
-    process.env.LOCKSTEP_AUTH_COOKIEKEY = "cookie-secret";
-    delete process.env.LOCKSTEP_TOKEN;
+    // The kit's own names (design-pr3 decision 3): every scheme reads the one credential name, and a scheme sent
+    // beside another in an AND requirement reads its own; the mcp.ts AUTH_SCHEMES table says which name each reads.
+    const table = JSON.parse(/^const AUTH_SCHEMES: [^=]+= (\{.*\});$/m.exec(readFileSync(join(authDir, "mcp.ts"), "utf8"))?.[1] ?? "{}") as Record<string, { env: string }>;
+    const envOf = (scheme: string): string => table[scheme]!.env;
+    const baseEnv = /^const BASE_URL_ENV = "([^"]+)";$/m.exec(readFileSync(join(authDir, "mcp.ts"), "utf8"))![1]!;
+    const tokenEnv = /^const TOKEN_ENV = "([^"]+)";$/m.exec(readFileSync(join(authDir, "mcp.ts"), "utf8"))![1]!;
+    expect(envOf("QueryKey")).toBe(tokenEnv);
+    expect(new Set([envOf("CookieKey"), envOf("HeaderKey"), tokenEnv]).size).toBe(3);
+    const names = [baseEnv, tokenEnv, envOf("CookieKey"), envOf("HeaderKey")];
+    const previous = Object.fromEntries(names.map((name) => [name, process.env[name]] as const));
+    process.env[baseEnv] = url;
+    process.env[tokenEnv] = "query-secret";
+    process.env[envOf("HeaderKey")] = "header-secret";
+    process.env[envOf("CookieKey")] = "cookie-secret";
     try {
       const sdk = await import(pathToFileURL(join(authDir, "sdk.js")).href);
       const Client = sdk[clientClassName(authIr)] as new (options: object) => Record<string, Record<string, () => Promise<unknown>>>;
@@ -234,10 +236,9 @@ describe("generated MCP operation auth bridge", () => {
         { path: "/and", authorization: undefined, header: "header-secret", cookie: "session=cookie-secret" },
       ]);
 
-      delete process.env.LOCKSTEP_AUTH_QUERYKEY;
-      delete process.env.LOCKSTEP_AUTH_HEADERKEY;
-      delete process.env.LOCKSTEP_AUTH_COOKIEKEY;
-      process.env.LOCKSTEP_TOKEN = "legacy-only";
+      delete process.env[envOf("HeaderKey")];
+      delete process.env[envOf("CookieKey")];
+      process.env[tokenEnv] = "legacy-only";
       const legacyDirect = new Client({ baseUrl: url, token: "legacy-only" });
       const AuthProviderError = sdk.AuthProviderError as abstract new (...args: never[]) => Error;
 
@@ -270,11 +271,7 @@ describe("generated MCP operation auth bridge", () => {
       ]);
     } finally {
       const restore = (name: string, value: string | undefined) => value === undefined ? delete process.env[name] : void (process.env[name] = value);
-      restore("LOCKSTEP_BASE_URL", previous.base);
-      restore("LOCKSTEP_AUTH_QUERYKEY", previous.query);
-      restore("LOCKSTEP_AUTH_HEADERKEY", previous.header);
-      restore("LOCKSTEP_AUTH_COOKIEKEY", previous.cookie);
-      restore("LOCKSTEP_TOKEN", previous.legacy);
+      for (const name of names) restore(name, previous[name]);
       await new Promise<void>((done) => api.close(() => done()));
     }
   }, 30_000);
@@ -334,8 +331,8 @@ describe("generated MCP worker fetch bridge", () => {
     });
     await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
     const url = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
-    const previousBase = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = url;
+    const previousBase = process.env.BINARY_BRIDGE_BASE_URL;
+    process.env.BINARY_BRIDGE_BASE_URL = url;
     try {
       // Bytes that are invalid UTF-8: a text round-trip replaces them and the diff shows.
       const payload = [0, 255, 1, 254, 128, 7];
@@ -361,8 +358,8 @@ describe("generated MCP worker fetch bridge", () => {
         expect(contentTypes[index]).toMatch(/^multipart\/form-data; boundary=/);
       }
     } finally {
-      if (previousBase === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousBase;
+      if (previousBase === undefined) delete process.env.BINARY_BRIDGE_BASE_URL;
+      else process.env.BINARY_BRIDGE_BASE_URL = previousBase;
       await new Promise<void>((done) => api.close(() => done()));
     }
   }, 20_000);

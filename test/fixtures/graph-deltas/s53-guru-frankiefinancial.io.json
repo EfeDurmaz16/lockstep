@@ -1,0 +1,18 @@
+{
+  "spec": "s53-guru-frankiefinancial.io",
+  "counts": {
+    "diagnostic-now-carried": 8,
+    "diagnostic-unused-component": 1,
+    "response-ref-now-typed": 186
+  },
+  "normalized": {
+    "inlinedV1": 8,
+    "inlinedGraph": 51,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 46,
+    "graph": 46
+  }
+}

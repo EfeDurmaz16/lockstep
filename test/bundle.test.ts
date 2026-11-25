@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { bundleExternalRefs } from "../src/bundle.js";
-import { parseOpenApi } from "../src/parse.js";
+import { bundleExternalRefs, bundleWithTrace } from "../src/source/bundle.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 /** A spec folder on disk: `entry.yaml` plus the given files. */
 function specDir(files: Record<string, string>): string {
@@ -166,5 +166,49 @@ describe("bundleExternalRefs", () => {
     expect(paths["/a"]).toEqual(paths["/b"]);
     expect(paths["/a"]).not.toBe(paths["/b"]);
     expect(Object.keys((bundled.components as { schemas: object }).schemas)).toEqual(["thing"]);
+  });
+});
+
+describe("a tree with nothing to bundle", () => {
+  const entry = (dir: string): string => join(dir, "entry.json");
+  const selfContained = (): Record<string, unknown> => JSON.parse(JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Tree", version: "1" },
+    paths: { "/x": { get: { responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/X" } } } } } } } },
+    components: { schemas: { X: { type: "object", properties: { id: { type: "string" }, next: { $ref: "#/components/schemas/X" } } } } },
+  })) as Record<string, unknown>;
+
+  it("is handed back as it is, where the walk returns an equal copy", () => {
+    // The walk rebuilt every object and array of a spec that names no other file: on PagerDuty (2.8 MB) that
+    // copy took about as long as JSON.parse and left as much garbage.
+    const dir = specDir({});
+    const doc = selfContained();
+    const walked = bundleWithTrace(doc, entry(dir));
+    expect(walked.document).not.toBe(doc);
+    const kept = bundleWithTrace(doc, entry(dir), { tree: true });
+    expect(kept.document).toBe(doc);
+    expect(kept).toEqual(walked);
+    expect(kept.files).toEqual([]);
+    expect(kept.origins.size).toBe(0);
+  });
+
+  it("is still walked when a ref leaves the document, a prefix map rewrites refs, or a key is __proto__", () => {
+    const dir = specDir({ "widget.yaml": "type: object\nproperties: {id: {type: string}}\n" });
+    const external = selfContained();
+    (external.components as { schemas: Record<string, unknown> }).schemas.W = { $ref: "./widget.yaml" };
+    const bundled = bundleWithTrace(external, entry(dir), { tree: true });
+    expect(bundled.document).not.toBe(external);
+    expect(bundled.files.map((file) => file.abs)).toEqual([join(dir, "widget.yaml")]);
+    expect(bundled).toEqual(bundleWithTrace(external, entry(dir)));
+
+    const rewritten = selfContained();
+    expect(bundleWithTrace(rewritten, entry(dir), { tree: true, refs: { "#/components/schemas/": "./widget.yaml#/" } }).document).not.toBe(rewritten);
+
+    // JSON.parse keeps "__proto__" as a key; the walk's copy does not, so such a document keeps the walk.
+    const proto = JSON.parse('{"openapi":"3.0.3","paths":{},"x-meta":{"__proto__":{"a":1}}}') as Record<string, unknown>;
+    const viaWalk = bundleWithTrace(proto, entry(dir));
+    const viaTree = bundleWithTrace(proto, entry(dir), { tree: true });
+    expect(viaTree.document).not.toBe(proto);
+    expect(Object.keys(viaTree.document["x-meta"] as object)).toEqual(Object.keys(viaWalk.document["x-meta"] as object));
   });
 });

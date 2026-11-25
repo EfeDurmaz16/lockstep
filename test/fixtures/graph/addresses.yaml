@@ -1,0 +1,41 @@
+openapi: 3.0.3
+info:
+  title: Addresses
+  version: "1"
+paths:
+  /orders:
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Order"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+components:
+  schemas:
+    Address:
+      type: object
+      required: [line1]
+      properties:
+        line1:
+          type: string
+        city:
+          type: string
+    Order:
+      type: object
+      properties:
+        billing:
+          $ref: "#/components/schemas/Address"
+        shipping:
+          $ref: "#/components/schemas/Address"
+        previous_shipping:
+          $ref: "#/components/schemas/Address"
+          nullable: true

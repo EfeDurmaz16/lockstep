@@ -1,13 +1,12 @@
 import { diffIr, type Change, type ImpactReport } from "../impact.js";
 import { oneLine, oneLineReport } from "./sanitize.js";
 import type { ApiIR } from "../ir.js";
-import { parseLockfile, type Lockfile } from "../lockfile.js";
 import type { ProjectConfig } from "../project.js";
-import { bumpLabel, changelogEntry, decideBump, mergeChangelog, carriedChangelogText, type BumpDecision } from "./bump.js";
+import { bumpLabel, changelogEntry, decideBump, mergeChangelog, type BumpDecision } from "./bump.js";
 import { GitHubApiError, repoName, repoPath, type GitHubClient } from "./client.js";
 import { explainChange } from "./explain.js";
 import { included, type GeneratedTarget } from "./fleet.js";
-import { generateKit, gitBlobSha, parseSpec, sha256Hex, SURFACE_LABEL, surfaceOfFile, type KitSurface } from "./kit.js";
+import { generateRepoKit, gitBlobSha, parseSpec, readRepoKit, sha256Hex, SURFACE_LABEL, surfaceOfFile, type KitSurface } from "./kit.js";
 import { cell } from "./output.js";
 import { unifiedPatch } from "./patch.js";
 import { fitBody } from "./upsert.js";
@@ -158,7 +157,7 @@ async function githubState(client: GitHubClient, target: GeneratedTarget): Promi
 /** Offline baseline: the kit the base spec generates, as if it were the repository. */
 function offlineState(target: GeneratedTarget, context: SyncContext): RepoState {
   const files = context.baseSpec
-    ? generateKit(context.baseSpec.ir, { project: context.project, specText: context.baseSpec.text })
+    ? generateRepoKit(context.baseSpec.ir, { project: context.project, specText: context.baseSpec.text })
     : {};
   const byPath = new Map(Object.entries(files).filter(([file]) => included(target, file)).map(([file, text]) => [repoFile(target, file), text]));
   return {
@@ -302,20 +301,14 @@ export async function planSync(target: GeneratedTarget, context: SyncContext): P
   const previousManifest = parseJson<{ version?: unknown }>(await kitFile("release-manifest.json"));
   const previousFiles = parseJson<{ files?: Array<{ path?: unknown }> }>(await kitFile("artifact-manifest.json"));
   const previousChangelog = await kitFile("CHANGELOG.md");
-  const lockText = await kitFile("lockstep.lock");
-  let lockfile: Lockfile | undefined;
-  try {
-    lockfile = lockText ? parseLockfile(JSON.parse(lockText)) : undefined;
-  } catch {
-    lockfile = undefined;
-  }
+  // The kit files generate reads from a kit folder, read from the repository (resolveInputs' rules, src/kit/inputs.ts).
+  const kitSources = await readRepoKit(kitFile, sourceName);
   const firstSync = previousManifest === undefined;
-  const sameVersionKit = generateKit(after, {
+  const sameVersionKit = generateRepoKit(after, {
     project,
     specText: context.specText,
     ...(typeof previousManifest?.version === "string" ? { version: previousManifest.version } : {}),
-    ...(carriedChangelogText(previousChangelog) ? { changelog: previousChangelog } : {}),
-    ...(lockfile ? { lockfile } : {}),
+    ...kitSources,
   });
   const currentVersion = typeof previousManifest?.version === "string"
     ? previousManifest.version
@@ -358,12 +351,12 @@ export async function planSync(target: GeneratedTarget, context: SyncContext): P
   if (changes.length && !firstSync) {
     version = decideBump(currentVersion, impact?.changes ?? [], true);
     const entry = changelogEntry(version.to, impact?.changes ?? [], version.note);
-    const bumpedKit = generateKit(after, {
+    const bumpedKit = generateRepoKit(after, {
       project,
       specText: context.specText,
       version: version.to,
+      ...kitSources,
       changelog: mergeChangelog(previousChangelog, version.to, entry),
-      ...(lockfile ? { lockfile } : {}),
     });
     changes = await compare(bumpedKit);
   }

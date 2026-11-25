@@ -2,8 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../../../src/generate.js";
-import { parseOpenApi } from "../../../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "../../../test/helpers/compat.js";
 import { readFileSync } from "node:fs";
 import { runMcpBakeoff, runPolarSliceBakeoff } from "../../lab/mcp-bakeoff.js";
 

@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { startWidgetServer } from "../../examples/widget/server.js";
-import { clientClassName, generateSurfaces } from "../generate.js";
+import { clientClassName } from "../legacy-emit/plan.js";
+import { viewKitFiles } from "../kit/generate.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "../harness.js";
 import { packageRoot } from "../project.js";
 import { writeGenerated } from "../write.js";
@@ -12,8 +13,8 @@ export async function run(): Promise<void> {
   const server = await startWidgetServer(0);
   const spec = resolve(packageRoot(), "examples/widget/openapi.yaml");
   const ir = loadOpenApi(spec);
-  const good = generateSurfaces(ir);
-  const bad = generateSurfaces(ir, { pythonLie: true });
+  const good = { files: viewKitFiles(ir) };
+  const bad = { files: viewKitFiles(ir, { pythonLie: true }) };
   const goodDir = resolve("generated/widget-good");
   const badDir = resolve("generated/widget-lie");
   writeGenerated(goodDir, good.files);

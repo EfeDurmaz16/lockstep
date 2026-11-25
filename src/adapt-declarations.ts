@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import ts from "typescript";
+import type ts from "typescript";
+import { typescript } from "./typescript-lazy.js";
 
 const SKIP_DIRS = new Set([
   "node_modules",
@@ -88,22 +89,22 @@ function pascalToCamel(raw: string): string {
 }
 
 function isIdent(name: ts.PropertyName | ts.DeclarationName | undefined): name is ts.Identifier {
-  return Boolean(name && ts.isIdentifier(name));
+  return Boolean(name && typescript().isIdentifier(name));
 }
 
 function typeRefName(node: ts.TypeNode | undefined): string {
   if (!node) return "";
-  if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) return node.typeName.text;
-  if (ts.isTypeReferenceNode(node) && ts.isQualifiedName(node.typeName)) return node.typeName.right.text;
+  if (typescript().isTypeReferenceNode(node) && typescript().isIdentifier(node.typeName)) return node.typeName.text;
+  if (typescript().isTypeReferenceNode(node) && typescript().isQualifiedName(node.typeName)) return node.typeName.right.text;
   return "";
 }
 
 function hasCallSignature(node: ts.TypeNode | undefined): boolean {
   if (!node) return false;
-  if (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node)) return true;
-  if (ts.isTypeLiteralNode(node)) return node.members.some((member) => ts.isCallSignatureDeclaration(member));
-  if (ts.isParenthesizedTypeNode(node)) return hasCallSignature(node.type);
-  if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) {
+  if (typescript().isFunctionTypeNode(node) || typescript().isConstructorTypeNode(node)) return true;
+  if (typescript().isTypeLiteralNode(node)) return node.members.some((member) => typescript().isCallSignatureDeclaration(member));
+  if (typescript().isParenthesizedTypeNode(node)) return hasCallSignature(node.type);
+  if (typescript().isUnionTypeNode(node) || typescript().isIntersectionTypeNode(node)) {
     return node.types.some((item) => hasCallSignature(item));
   }
   return /Method|Callback|Handler|Endpoint/i.test(typeRefName(node));
@@ -111,8 +112,8 @@ function hasCallSignature(node: ts.TypeNode | undefined): boolean {
 
 function typeLiteral(node: ts.TypeNode | undefined): ts.TypeLiteralNode | undefined {
   if (!node) return undefined;
-  if (ts.isTypeLiteralNode(node)) return node;
-  if (ts.isParenthesizedTypeNode(node)) return typeLiteral(node.type);
+  if (typescript().isTypeLiteralNode(node)) return node;
+  if (typescript().isParenthesizedTypeNode(node)) return typeLiteral(node.type);
   return undefined;
 }
 
@@ -138,11 +139,11 @@ function classNamespace(name: string): string {
 
 function walkTypeMembers(members: readonly ts.TypeElement[], prefix: string, out: string[]): void {
   for (const member of members) {
-    if (ts.isMethodSignature(member) && isIdent(member.name)) {
+    if (typescript().isMethodSignature(member) && isIdent(member.name)) {
       pushPath(out, prefix, member.name.text);
       continue;
     }
-    if (!ts.isPropertySignature(member) || !isIdent(member.name)) continue;
+    if (!typescript().isPropertySignature(member) || !isIdent(member.name)) continue;
     const name = member.name.text;
     if (hasCallSignature(member.type)) {
       pushPath(out, prefix, name);
@@ -159,31 +160,31 @@ function pushPath(out: string[], prefix: string, leaf: string): void {
 }
 
 export function declarationPathsFromText(text: string, fileName = "types.d.ts"): string[] {
-  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const source = typescript().createSourceFile(fileName, text, typescript().ScriptTarget.Latest, true, typescript().ScriptKind.TS);
   const fileNs = fileNamespace(fileName);
   const useFileNs = !/methods\.d\.ts$|method-types\.d\.ts$/i.test(fileName.replace(/\\/g, "/"));
   const out: string[] = [];
   const visit = (node: ts.Node): void => {
-    if (ts.isClassDeclaration(node) && node.name) {
+    if (typescript().isClassDeclaration(node) && node.name) {
       const classNs = useFileNs && fileNs ? fileNs : classNamespace(node.name.text);
       for (const member of node.members) {
-        if (ts.isMethodDeclaration(member) && isIdent(member.name)) {
+        if (typescript().isMethodDeclaration(member) && isIdent(member.name)) {
           pushPath(out, classNs, member.name.text);
-        } else if (ts.isPropertyDeclaration(member) && isIdent(member.name)) {
+        } else if (typescript().isPropertyDeclaration(member) && isIdent(member.name)) {
           const literal = typeLiteral(member.type);
           if (hasCallSignature(member.type)) pushPath(out, classNs, member.name.text);
           else if (literal) walkTypeMembers(literal.members, `${classNs}.${member.name.text}`, out);
         }
       }
-    } else if (ts.isInterfaceDeclaration(node) || (ts.isTypeAliasDeclaration(node) && node.type && ts.isTypeLiteralNode(node.type))) {
-      const members = ts.isInterfaceDeclaration(node) ? node.members : (node as ts.TypeAliasDeclaration).type && ts.isTypeLiteralNode((node as ts.TypeAliasDeclaration).type)
+    } else if (typescript().isInterfaceDeclaration(node) || (typescript().isTypeAliasDeclaration(node) && node.type && typescript().isTypeLiteralNode(node.type))) {
+      const members = typescript().isInterfaceDeclaration(node) ? node.members : (node as ts.TypeAliasDeclaration).type && typescript().isTypeLiteralNode((node as ts.TypeAliasDeclaration).type)
         ? ((node as ts.TypeAliasDeclaration).type as ts.TypeLiteralNode).members
         : [];
       const typeName = node.name.text;
       const skipFile = /Methods|RestEndpoint/i.test(typeName) || !useFileNs;
       walkTypeMembers(members, skipFile ? "" : fileNs, out);
     }
-    ts.forEachChild(node, visit);
+    typescript().forEachChild(node, visit);
   };
   visit(source);
   const aliases = out
@@ -290,15 +291,18 @@ export function packageTypesEntry(pkgDir: string): string | undefined {
   return undefined;
 }
 
-const ENTRY_COMPILER_OPTIONS: ts.CompilerOptions = {
-  noEmit: true,
-  skipLibCheck: true,
-  skipDefaultLibCheck: true,
-  target: ts.ScriptTarget.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  module: ts.ModuleKind.ESNext,
-  types: [],
-};
+/** Built per call: reading the compiler's enums when this file loads would load the compiler for every command. */
+function entryCompilerOptions(): ts.CompilerOptions {
+  return {
+    noEmit: true,
+    skipLibCheck: true,
+    skipDefaultLibCheck: true,
+    target: typescript().ScriptTarget.ESNext,
+    moduleResolution: typescript().ModuleResolutionKind.Bundler,
+    module: typescript().ModuleKind.ESNext,
+    types: [],
+  };
+}
 
 interface RootSurface {
   name: string;
@@ -312,7 +316,7 @@ interface RootSurface {
  * sub-client are just typed members here, which an instantiated object hides.
  */
 export function declarationPathsFromEntry(entry: string): string[] {
-  const program = ts.createProgram([entry], ENTRY_COMPILER_OPTIONS);
+  const program = typescript().createProgram([entry], entryCompilerOptions());
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
   const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
@@ -322,17 +326,17 @@ export function declarationPathsFromEntry(entry: string): string[] {
     (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
 
   const instanceTypeOf = (symbol: ts.Symbol): ts.Type | undefined => {
-    if (symbol.flags & ts.SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
+    if (symbol.flags & typescript().SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
     // `export = StripeConstructor` and other `new (): Client` factory shapes.
     const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
     if (!decl) return undefined;
-    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
+    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), typescript().SignatureKind.Construct);
     return ctors[0]?.getReturnType();
   };
 
   const roots = new Map<ts.Symbol, RootSurface>();
   for (const exported of checker.getExportsOfModule(moduleSymbol)) {
-    const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+    const symbol = exported.flags & typescript().SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     if (roots.has(symbol) || !shipped(symbol)) continue;
     const instance = instanceTypeOf(symbol);
     if (!instance) continue;
@@ -350,11 +354,11 @@ export function declarationPathsFromEntry(entry: string): string[] {
         if (depth === 0 && ROOT_PLUMBING.has(name.toLowerCase())) continue;
         const decl = prop.valueDeclaration ?? prop.declarations?.[0];
         if (!decl) continue;
-        if (ts.getCombinedModifierFlags(decl) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
+        if (typescript().getCombinedModifierFlags(decl) & (typescript().ModifierFlags.Private | typescript().ModifierFlags.Protected)) continue;
         if (program.isSourceFileDefaultLibrary(decl.getSourceFile())) continue;
         const propType = checker.getTypeOfSymbolAtLocation(prop, decl);
         const next = prefix ? `${prefix}.${name}` : name;
-        if (checker.getSignaturesOfType(propType, ts.SignatureKind.Call).length > 0) {
+        if (checker.getSignaturesOfType(propType, typescript().SignatureKind.Call).length > 0) {
           paths.push(next);
           continue;
         }

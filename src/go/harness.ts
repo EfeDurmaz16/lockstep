@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { clientClassName, isPageable, kitVersion, type SurfacePlan } from "../generate.js";
+import { adapterAuthView, legacyNamesOfKit, type LegacyNames } from "../legacy-emit/adapter.js";
 import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
@@ -58,13 +58,18 @@ interface GoResultRow {
   walkError?: string;
 }
 
-/** The Go plan for a generated kit, recomputed from the same inputs the emitter used. */
-export function goPlanFor(api: ApiIR, files: Record<string, string>, surfacePlan: SurfacePlan): GoKitPlan {
-  const plan = generateGoKit(api, {
-    surface: surfacePlan.operations,
-    version: kitVersion(api),
-    product: clientClassName(api).replace(/Client$/, "") || api.name,
-    isPageable: (op) => isPageable(op, api.schemas),
+/**
+ * The Go plan for a generated kit, recomputed from the same inputs the emitter used: the kit's model, planned
+ * from the view with the kit's own lockstep.lock pins (or `planned`, when the caller holds the kit's model).
+ */
+export function goPlanFor(api: ApiIR, files: Record<string, string>, planned?: LegacyNames): GoKitPlan {
+  const names = planned ?? legacyNamesOfKit(api, files);
+  const identity = names.model.identity;
+  // The view the kit's Go emitter read: the model's auth fallback written in (src/legacy-emit/kit.ts).
+  const plan = generateGoKit(adapterAuthView(api, names.model), {
+    planned: names,
+    version: identity.version,
+    product: identity.clientClass.ts.replace(/Client$/, "") || api.name,
   }).plan;
   const module = /^module\s+(\S+)/m.exec(files["go/go.mod"] ?? "")?.[1];
   return module ? { ...plan, module } : plan;
@@ -677,7 +682,8 @@ function stepInput(api: ApiIR, op: Operation, row: GoOperationPlan, step: Step):
     .filter(([key, value]) => value !== undefined && !declaredQuery.has(key))
     .map(([key, value]) => [key, String(value)]);
   const headers = Object.fromEntries(Object.entries(step.headers ?? {}).filter(([key]) => !declaredHeaders.has(key.toLowerCase())));
-  const walk = step.walkPages && step.walkPages > 0 && op.method === "get" && isPageable(op, api.schemas)
+  // The emitter wrote an AutoPaging iterator exactly where the model pages the operation and Go can walk it.
+  const walk = step.walkPages && step.walkPages > 0 && op.method === "get" && row.pager !== undefined
     ? { pages: Math.min(step.walkPages, 5), empty: emptyPage(op) }
     : undefined;
   return {
@@ -738,8 +744,8 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
     steps: prepared.map(({ input }) => input?.input ?? { op: -1, path: {}, hasBody: false, query: [], headers: {} }),
   };
   const env = goEnv();
-  delete env[`${plan.envPrefix}_API_KEY`];
-  delete env[`${plan.envPrefix}_BASE_URL`];
+  delete env[plan.tokenEnv];
+  delete env[plan.baseUrlEnv];
   const result = await spawnText(build.binary, [], { env, input: JSON.stringify(payload), timeoutMs: 120_000 });
   if (result.status !== 0) return failAll(steps, `Go harness failed: ${(result.stderr || result.stdout).trim().split("\n")[0] ?? `exit ${result.status}`}`);
   let rows: GoResultRow[];

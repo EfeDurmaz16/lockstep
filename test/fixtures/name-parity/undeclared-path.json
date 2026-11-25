@@ -1,0 +1,222 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Undeclared Path",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "UNDECLARED_PATH_API_KEY",
+      "baseUrl": "UNDECLARED_PATH_BASE_URL"
+    },
+    "python": {
+      "credential": "UNDECLARED_PATH_API_KEY",
+      "baseUrl": "UNDECLARED_PATH_BASE_URL"
+    },
+    "go": {
+      "credential": "UNDECLAREDPATH_API_KEY",
+      "baseUrl": "UNDECLAREDPATH_BASE_URL"
+    },
+    "cli": {
+      "credential": "UNDECLARED_PATH_API_KEY",
+      "baseUrl": "UNDECLARED_PATH_BASE_URL"
+    },
+    "mcp": {
+      "credential": "UNDECLARED_PATH_API_KEY",
+      "baseUrl": "UNDECLARED_PATH_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "undeclared-path",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "UndeclaredPathClient"
+    },
+    "python": {
+      "name": "undeclared-path",
+      "importRoot": "src",
+      "module": "undeclared_path",
+      "clientClass": "UndeclaredPathClient",
+      "asyncClientClass": "AsyncUndeclaredPathClient"
+    },
+    "go": {
+      "module": "example.com/undeclaredpath",
+      "dir": "go",
+      "pkg": "undeclaredpath",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "undeclared-path",
+      "entry": "bin/undeclared-path.mjs"
+    },
+    "mcp": {
+      "bin": "undeclared-path-mcp",
+      "entry": "bin/undeclared-path-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /anything/{anything}",
+      "operationId": "getAnything",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "anything",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "anything"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "anything",
+          "get"
+        ],
+        "asyncPath": [
+          "anything",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "anything",
+              "name": "anything"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Anything",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "anything",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "anything",
+          "get"
+        ],
+        "positionals": [
+          "anything"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "undeclared_path_anything_get"
+      },
+      "docs": {
+        "resource": "anything",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /files/{vaultUuid}/{itemUuid}",
+      "operationId": "getFile",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "files",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "vaultUuid"
+          },
+          {
+            "slot": "path",
+            "name": "itemUuid"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "files",
+          "get"
+        ],
+        "asyncPath": [
+          "files",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "vaultUuid",
+              "name": "vault_uuid"
+            },
+            {
+              "wire": "itemUuid",
+              "name": "item_uuid"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Files",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "vaultUuid",
+            "scalar": "string"
+          },
+          {
+            "wire": "itemUuid",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "files",
+          "get"
+        ],
+        "positionals": [
+          "vaultUuid",
+          "itemUuid"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "undeclared_path_files_get"
+      },
+      "docs": {
+        "resource": "files",
+        "method": "get"
+      }
+    }
+  ]
+}

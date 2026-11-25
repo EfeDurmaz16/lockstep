@@ -3,14 +3,9 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  asyncClientClassName,
-  clientClassName,
-  generateSurfaces,
-  surfacePlanFromFiles,
-} from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";

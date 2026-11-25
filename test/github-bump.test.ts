@@ -6,7 +6,7 @@ import { parseReleaseManifest, proveArtifactManifest } from "../src/artifact-pro
 import { diffIr, type Change } from "../src/impact.js";
 import { writeGenerated } from "../src/write.js";
 import { CHANGELOG_MARKER, carriedChangelog, changelogEntry, decideBump, levelOfChanges, mergeChangelog, nextVersion } from "../src/github/bump.js";
-import { generateKit, parseSpec } from "../src/github/kit.js";
+import { generateRepoKit as generateKit, parseSpec } from "../src/github/kit.js";
 import type { ApiIR } from "../src/ir.js";
 import { loadProjectFile } from "../src/project.js";
 import { computeSdkImpact } from "../src/github/sdk-impact.js";

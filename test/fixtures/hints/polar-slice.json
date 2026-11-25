@@ -1,0 +1,1737 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Polar API (hint slice)",
+  "version": "2026-10",
+  "x-lockstep-slice-of": "Polar API"
+ },
+ "servers": [
+  {
+   "url": "https://api.polar.sh",
+   "description": "Production environment",
+   "x-speakeasy-server-id": "production",
+   "x-polar-environment": "production"
+  }
+ ],
+ "paths": {
+  "/v1/events/names": {
+   "get": {
+    "tags": [
+     "events",
+     "public",
+     "mcp",
+     "cli"
+    ],
+    "summary": "List Event Names",
+    "description": "List event names.\n\n**Scopes**: `events:read` `events:write`",
+    "operationId": "events:list_names",
+    "security": [
+     {
+      "oidc": [
+       "events:read",
+       "events:write"
+      ]
+     },
+     {
+      "pat": [
+       "events:read",
+       "events:write"
+      ]
+     },
+     {
+      "oat": [
+       "events:read",
+       "events:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "organization_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid4",
+         "description": "The organization ID."
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "format": "uuid4",
+          "description": "The organization ID."
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "OrganizationID Filter",
+       "description": "Filter by organization ID."
+      },
+      "description": "Filter by organization ID."
+     },
+     {
+      "name": "customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid4",
+         "description": "The customer ID."
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "format": "uuid4",
+          "description": "The customer ID."
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "CustomerID Filter",
+       "description": "Filter by customer ID."
+      },
+      "description": "Filter by customer ID."
+     },
+     {
+      "name": "external_customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "ExternalCustomerID Filter",
+       "description": "Filter by external customer ID."
+      },
+      "description": "Filter by external customer ID."
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/EventSource"
+        },
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EventSource"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Source Filter",
+       "description": "Filter by event source."
+      },
+      "description": "Filter by event source."
+     },
+     {
+      "name": "query",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Query",
+       "description": "Query to filter event names."
+      },
+      "description": "Query to filter event names."
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Page number, defaults to 1.",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "Page number, defaults to 1."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Size of a page, defaults to 10. Maximum is 100.",
+       "default": 10,
+       "title": "Limit"
+      },
+      "description": "Size of a page, defaults to 10. Maximum is 100."
+     },
+     {
+      "name": "sorting",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EventNamesSortProperty"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before...",
+       "default": [
+        "-last_seen"
+       ],
+       "title": "Sorting"
+      },
+      "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before..."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListResource_EventName_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-tool-name": "events_list_names",
+    "x-tool-title": "List Event Names",
+    "x-tool-description": "List event names.",
+    "x-tool-annotations": [
+     "read_only",
+     "idempotent"
+    ],
+    "x-polar-allowed-subjects": [
+     "Agent",
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-pagination": {
+     "type": "offsetLimit",
+     "inputs": [
+      {
+       "name": "page",
+       "in": "parameters",
+       "type": "page"
+      },
+      {
+       "name": "limit",
+       "in": "parameters",
+       "type": "limit"
+      }
+     ],
+     "outputs": {
+      "results": "$.items",
+      "numPages": "$.pagination.max_page"
+     }
+    },
+    "x-speakeasy-group": "events",
+    "x-speakeasy-name-override": "list_names",
+    "x-polar-pagination": {
+     "type": "page_limit",
+     "item_schema": {
+      "$ref": "#/components/schemas/EventName"
+     }
+    }
+   }
+  },
+  "/v1/customers/{id}/members": {
+   "get": {
+    "tags": [
+     "customers",
+     "members",
+     "public",
+     "mcp",
+     "cli",
+     "mcp",
+     "cli"
+    ],
+    "summary": "List Members",
+    "description": "List the members of a customer.\n\n**Scopes**: `members:read` `members:write`",
+    "operationId": "customers:members:list",
+    "security": [
+     {
+      "oidc": [
+       "members:read",
+       "members:write"
+      ]
+     },
+     {
+      "pat": [
+       "members:read",
+       "members:write"
+      ]
+     },
+     {
+      "oat": [
+       "members:read",
+       "members:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The customer ID.",
+       "title": "Id"
+      },
+      "description": "The customer ID."
+     },
+     {
+      "name": "role",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/MemberRole"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Filter by member role.",
+       "title": "Role"
+      },
+      "description": "Filter by member role."
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Page number, defaults to 1.",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "Page number, defaults to 1."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Size of a page, defaults to 10. Maximum is 100.",
+       "default": 10,
+       "title": "Limit"
+      },
+      "description": "Size of a page, defaults to 10. Maximum is 100."
+     },
+     {
+      "name": "sorting",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/MemberSortProperty"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before...",
+       "default": [
+        "-created_at"
+       ],
+       "title": "Sorting"
+      },
+      "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before..."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Members retrieved.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListResource_Member_"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Customer not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-tool-name": "customers_members_list",
+    "x-tool-title": "List Members",
+    "x-tool-description": "List the members of a customer.",
+    "x-tool-annotations": [
+     "read_only",
+     "idempotent"
+    ],
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-pagination": {
+     "type": "offsetLimit",
+     "inputs": [
+      {
+       "name": "page",
+       "in": "parameters",
+       "type": "page"
+      },
+      {
+       "name": "limit",
+       "in": "parameters",
+       "type": "limit"
+      }
+     ],
+     "outputs": {
+      "results": "$.items",
+      "numPages": "$.pagination.max_page"
+     }
+    },
+    "x-speakeasy-group": "customers.members",
+    "x-speakeasy-name-override": "list",
+    "x-polar-pagination": {
+     "type": "page_limit",
+     "item_schema": {
+      "$ref": "#/components/schemas/Member"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "customers",
+     "members",
+     "public",
+     "mcp",
+     "cli"
+    ],
+    "summary": "Create Member",
+    "description": "Create a new member for a customer.\n\nOnly B2B customers with the member management feature enabled can add members.\nThe...",
+    "operationId": "customers:members:create",
+    "security": [
+     {
+      "oidc": [
+       "members:write"
+      ]
+     },
+     {
+      "pat": [
+       "members:write"
+      ]
+     },
+     {
+      "oat": [
+       "members:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The customer ID.",
+       "title": "Id"
+      },
+      "description": "The customer ID."
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberCreateFromCustomer"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Member created.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Member"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Not permitted to add members.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotPermitted"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Customer not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-tool-name": "customers_members_create",
+    "x-tool-title": "Create Member",
+    "x-tool-description": "Create a new member for a customer.\n\nOnly B2B customers with the member management feature enabled can add members.\nThe authenticated user or organization must have access to the customer's organization.",
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "customers.members",
+    "x-speakeasy-name-override": "create"
+   }
+  },
+  "/v1/customer-portal/members": {
+   "get": {
+    "tags": [
+     "customer_portal",
+     "members",
+     "public"
+    ],
+    "summary": "List Members",
+    "description": "List all members of the customer's team.\n\nOnly available to owners and billing managers of team customers.",
+    "operationId": "customer_portal:members:list_members",
+    "security": [
+     {
+      "member_session": [
+       "customer_portal:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Page number, defaults to 1.",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "Page number, defaults to 1."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Size of a page, defaults to 10. Maximum is 100.",
+       "default": 10,
+       "title": "Limit"
+      },
+      "description": "Size of a page, defaults to 10. Maximum is 100."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListResource_CustomerPortalMember_"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Authentication required"
+     },
+     "403": {
+      "description": "Not permitted - requires owner or billing manager role"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-speakeasy-pagination": {
+     "type": "offsetLimit",
+     "inputs": [
+      {
+       "name": "page",
+       "in": "parameters",
+       "type": "page"
+      },
+      {
+       "name": "limit",
+       "in": "parameters",
+       "type": "limit"
+      }
+     ],
+     "outputs": {
+      "results": "$.items",
+      "numPages": "$.pagination.max_page"
+     }
+    },
+    "x-speakeasy-group": "members",
+    "x-speakeasy-name-override": "list_members",
+    "x-polar-pagination": {
+     "type": "page_limit",
+     "item_schema": {
+      "$ref": "#/components/schemas/CustomerPortalMember"
+     }
+    }
+   }
+  },
+  "/v1/event-types/": {
+   "get": {
+    "tags": [
+     "event-types",
+     "public",
+     "mcp",
+     "cli"
+    ],
+    "summary": "List Event Types",
+    "description": "List event types with aggregated statistics.\n\n**Scopes**: `events:read` `events:write`",
+    "operationId": "event-types:list",
+    "security": [
+     {
+      "oidc": [
+       "events:read",
+       "events:write"
+      ]
+     },
+     {
+      "pat": [
+       "events:read",
+       "events:write"
+      ]
+     },
+     {
+      "oat": [
+       "events:read",
+       "events:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "organization_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid4",
+         "description": "The organization ID."
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "format": "uuid4",
+          "description": "The organization ID."
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "OrganizationID Filter",
+       "description": "Filter by organization ID."
+      },
+      "description": "Filter by organization ID."
+     },
+     {
+      "name": "customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid4",
+         "description": "The customer ID."
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "format": "uuid4",
+          "description": "The customer ID."
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "CustomerID Filter",
+       "description": "Filter by customer ID."
+      },
+      "description": "Filter by customer ID."
+     },
+     {
+      "name": "external_customer_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "ExternalCustomerID Filter",
+       "description": "Filter by external customer ID."
+      },
+      "description": "Filter by external customer ID."
+     },
+     {
+      "name": "query",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Query",
+       "description": "Query to filter event types by name or label."
+      },
+      "description": "Query to filter event types by name or label."
+     },
+     {
+      "name": "root_events",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "title": "Root Events Filter",
+       "description": "When true, only return event types with root events (parent_id IS NULL).",
+       "default": false
+      },
+      "description": "When true, only return event types with root events (parent_id IS NULL)."
+     },
+     {
+      "name": "parent_id",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "uuid"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "ParentID Filter",
+       "description": "Filter by specific parent event ID."
+      },
+      "description": "Filter by specific parent event ID."
+     },
+     {
+      "name": "source",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/EventSource"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "EventSource Filter",
+       "description": "Filter by event source (system or user)."
+      },
+      "description": "Filter by event source (system or user)."
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Page number, defaults to 1.",
+       "default": 1,
+       "title": "Page"
+      },
+      "description": "Page number, defaults to 1."
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "exclusiveMinimum": 0,
+       "description": "Size of a page, defaults to 10. Maximum is 100.",
+       "default": 10,
+       "title": "Limit"
+      },
+      "description": "Size of a page, defaults to 10. Maximum is 100."
+     },
+     {
+      "name": "sorting",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/EventTypesSortProperty"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before...",
+       "default": [
+        "-last_seen"
+       ],
+       "title": "Sorting"
+      },
+      "description": "Sorting criterion. Several criteria can be used simultaneously and will be applied in order. Add a minus sign `-` before..."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListResource_EventTypeWithStats_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-tool-name": "event_types_list",
+    "x-tool-title": "List Event Types",
+    "x-tool-description": "List event types with aggregated statistics.",
+    "x-tool-annotations": [
+     "read_only",
+     "idempotent"
+    ],
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-pagination": {
+     "type": "offsetLimit",
+     "inputs": [
+      {
+       "name": "page",
+       "in": "parameters",
+       "type": "page"
+      },
+      {
+       "name": "limit",
+       "in": "parameters",
+       "type": "limit"
+      }
+     ],
+     "outputs": {
+      "results": "$.items",
+      "numPages": "$.pagination.max_page"
+     }
+    },
+    "x-speakeasy-group": "event-types",
+    "x-speakeasy-name-override": "list",
+    "x-polar-pagination": {
+     "type": "page_limit",
+     "item_schema": {
+      "$ref": "#/components/schemas/EventTypeWithStats"
+     }
+    }
+   }
+  },
+  "/v1/customers/{id}/members/{member_id}": {
+   "delete": {
+    "tags": [
+     "customers",
+     "members",
+     "public",
+     "mcp",
+     "cli"
+    ],
+    "summary": "Delete Member",
+    "description": "Delete a member of a customer.\n\n**Scopes**: `members:write`",
+    "operationId": "customers:members:delete",
+    "security": [
+     {
+      "oidc": [
+       "members:write"
+      ]
+     },
+     {
+      "pat": [
+       "members:write"
+      ]
+     },
+     {
+      "oat": [
+       "members:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid4",
+       "description": "The customer ID.",
+       "title": "Id"
+      },
+      "description": "The customer ID."
+     },
+     {
+      "name": "member_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid",
+       "title": "Member Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Member deleted."
+     },
+     "404": {
+      "description": "Member not found.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResourceNotFound"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-tool-name": "customers_members_delete",
+    "x-tool-title": "Delete Member",
+    "x-tool-description": "Delete a member of a customer.",
+    "x-tool-annotations": [
+     "destructive",
+     "idempotent"
+    ],
+    "x-polar-allowed-subjects": [
+     "Organization",
+     "User"
+    ],
+    "x-speakeasy-group": "customers.members",
+    "x-speakeasy-name-override": "delete"
+   }
+  },
+  "/v1/oauth2/register/{client_id}": {
+   "get": {
+    "tags": [
+     "oauth2",
+     "clients",
+     "public"
+    ],
+    "summary": "Get Client",
+    "description": "Get an OAuth2 client by Client ID.",
+    "operationId": "oauth2:clients:oauth2:get_client",
+    "security": [
+     {
+      "oidc": []
+     },
+     {
+      "pat": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "client_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "title": "Client Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "x-polar-allowed-subjects": [
+     "Anonymous",
+     "User"
+    ],
+    "x-speakeasy-group": "oauth2.clients",
+    "x-speakeasy-name-override": "oauth2:get_client"
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "oidc": {
+    "type": "openIdConnect",
+    "openIdConnectUrl": "/.well-known/openid-configuration"
+   },
+   "pat": {
+    "type": "http",
+    "description": "You can generate a **Personal Access Token** from your [settings](https://polar.sh/settings).",
+    "scheme": "bearer"
+   },
+   "oat": {
+    "type": "http",
+    "description": "You can generate an **Organization Access Token** from your organization's settings.",
+    "scheme": "bearer"
+   },
+   "customer_session": {
+    "type": "http",
+    "description": "Customer session tokens are specific tokens that are used to authenticate customers on your organization. You can create those sessions programmatically using the [Create Customer Session endpoint](/api-reference/customer-sessions/create-customer-session).",
+    "scheme": "bearer"
+   },
+   "member_session": {
+    "type": "http",
+    "description": "Member session tokens are specific tokens that are used to authenticate members on your organization. You can create those sessions programmatically using the [Create Member Session endpoint](/api-reference/customer-sessions/create-customer-session).",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "EventSource": {
+    "type": "string",
+    "enum": [
+     "system",
+     "user"
+    ],
+    "title": "EventSource"
+   },
+   "EventNamesSortProperty": {
+    "type": "string",
+    "enum": [
+     "name",
+     "-name",
+     "occurrences",
+     "-occurrences",
+     "first_seen",
+     "-first_seen",
+     "last_seen",
+     "-last_seen"
+    ],
+    "title": "EventNamesSortProperty"
+   },
+   "ListResource_EventName_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventName"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "pagination": {
+      "$ref": "#/components/schemas/Pagination"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "pagination"
+    ],
+    "title": "ListResource[EventName]"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "EventName": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "The name of the event."
+     },
+     "label": {
+      "type": "string",
+      "title": "Label",
+      "description": "Human readable label of the event."
+     },
+     "source": {
+      "$ref": "#/components/schemas/EventSource",
+      "description": "The source of the event. `system` events are created by Polar. `user` events are the one you create through our ingestio..."
+     },
+     "occurrences": {
+      "type": "integer",
+      "title": "Occurrences",
+      "description": "Number of times the event has occurred."
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Seen",
+      "description": "The first time the event occurred."
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Seen",
+      "description": "The last time the event occurred."
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "label",
+     "source",
+     "occurrences",
+     "first_seen",
+     "last_seen"
+    ],
+    "title": "EventName"
+   },
+   "MemberRole": {
+    "type": "string",
+    "enum": [
+     "owner",
+     "billing_manager",
+     "member"
+    ],
+    "title": "MemberRole"
+   },
+   "MemberSortProperty": {
+    "type": "string",
+    "enum": [
+     "created_at",
+     "-created_at"
+    ],
+    "title": "MemberSortProperty"
+   },
+   "ListResource_Member_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/Member"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "pagination": {
+      "$ref": "#/components/schemas/Pagination"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "pagination"
+    ],
+    "title": "ListResource[Member]"
+   },
+   "ResourceNotFound": {
+    "properties": {
+     "error": {
+      "type": "string",
+      "const": "ResourceNotFound",
+      "title": "Error"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "error",
+     "detail"
+    ],
+    "title": "ResourceNotFound"
+   },
+   "Member": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Id",
+      "description": "The ID of the member."
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At",
+      "description": "Creation timestamp of the object."
+     },
+     "modified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modified At",
+      "description": "Last modification timestamp of the object."
+     },
+     "customer_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Customer Id",
+      "description": "The ID of the customer this member belongs to."
+     },
+     "email": {
+      "type": "string",
+      "title": "Email",
+      "description": "The email address of the member."
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "The name of the member."
+     },
+     "external_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Id",
+      "description": "The ID of the member in your system. This must be unique within the customer. "
+     },
+     "role": {
+      "$ref": "#/components/schemas/MemberRole",
+      "description": "The role of the member within the customer."
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "created_at",
+     "modified_at",
+     "customer_id",
+     "email",
+     "name",
+     "external_id",
+     "role"
+    ],
+    "title": "Member",
+    "description": "A member of a customer."
+   },
+   "MemberCreateFromCustomer": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "format": "email",
+      "title": "Email",
+      "description": "The email address of the member."
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 256,
+        "description": "The name of the member."
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "external_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "External Id",
+      "description": "The ID of the member in your system. This must be unique within the customer. "
+     },
+     "role": {
+      "type": "string",
+      "enum": [
+       "member",
+       "billing_manager"
+      ],
+      "title": "Role",
+      "description": "The role of the member within the customer. To assign or transfer ownership, use the member update endpoint.",
+      "default": "member"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email"
+    ],
+    "title": "MemberCreateFromCustomer",
+    "description": "Schema for creating a new member nested under a customer.\n\nThe customer is taken from the URL path, so it's not part of..."
+   },
+   "NotPermitted": {
+    "properties": {
+     "error": {
+      "type": "string",
+      "const": "NotPermitted",
+      "title": "Error"
+     },
+     "detail": {
+      "type": "string",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "required": [
+     "error",
+     "detail"
+    ],
+    "title": "NotPermitted"
+   },
+   "ListResource_CustomerPortalMember_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/CustomerPortalMember"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "pagination": {
+      "$ref": "#/components/schemas/Pagination"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "pagination"
+    ],
+    "title": "ListResource[CustomerPortalMember]"
+   },
+   "CustomerPortalMember": {
+    "properties": {
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At",
+      "description": "Creation timestamp of the object."
+     },
+     "modified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modified At",
+      "description": "Last modification timestamp of the object."
+     },
+     "id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Id",
+      "description": "The ID of the object."
+     },
+     "email": {
+      "type": "string",
+      "title": "Email",
+      "description": "The email address of the member."
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name",
+      "description": "The name of the member."
+     },
+     "role": {
+      "$ref": "#/components/schemas/MemberRole",
+      "description": "The role of the member within the team."
+     }
+    },
+    "type": "object",
+    "required": [
+     "created_at",
+     "modified_at",
+     "id",
+     "email",
+     "name",
+     "role"
+    ],
+    "title": "CustomerPortalMember",
+    "description": "A member of the customer's team as seen in the customer portal."
+   },
+   "EventTypesSortProperty": {
+    "type": "string",
+    "enum": [
+     "name",
+     "-name",
+     "label",
+     "-label",
+     "occurrences",
+     "-occurrences",
+     "first_seen",
+     "-first_seen",
+     "last_seen",
+     "-last_seen"
+    ],
+    "title": "EventTypesSortProperty"
+   },
+   "ListResource_EventTypeWithStats_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EventTypeWithStats"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "pagination": {
+      "$ref": "#/components/schemas/Pagination"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "pagination"
+    ],
+    "title": "ListResource[EventTypeWithStats]"
+   },
+   "EventTypeWithStats": {
+    "properties": {
+     "id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid4"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Id",
+      "description": "The ID of the event type. Null for system event types."
+     },
+     "created_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Created At",
+      "description": "Creation timestamp of the event type. Null for system event types."
+     },
+     "modified_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Modified At",
+      "description": "Last modification timestamp of the event type. Null for system event types."
+     },
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "The name of the event type."
+     },
+     "label": {
+      "type": "string",
+      "title": "Label",
+      "description": "The label for the event type."
+     },
+     "label_property_selector": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label Property Selector",
+      "description": "Property path to extract dynamic label from event metadata."
+     },
+     "organization_id": {
+      "type": "string",
+      "format": "uuid4",
+      "title": "Organization Id",
+      "description": "The ID of the organization owning the event type."
+     },
+     "source": {
+      "$ref": "#/components/schemas/EventSource",
+      "description": "The source of the events (system or user)."
+     },
+     "occurrences": {
+      "type": "integer",
+      "title": "Occurrences",
+      "description": "Number of times the event has occurred."
+     },
+     "first_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "First Seen",
+      "description": "The first time the event occurred."
+     },
+     "last_seen": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Last Seen",
+      "description": "The last time the event occurred."
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "label",
+     "organization_id",
+     "source",
+     "occurrences",
+     "first_seen",
+     "last_seen"
+    ],
+    "title": "EventTypeWithStats"
+   },
+   "Pagination": {
+    "properties": {
+     "total_count": {
+      "type": "integer",
+      "title": "Total Count"
+     },
+     "max_page": {
+      "type": "integer",
+      "title": "Max Page"
+     }
+    },
+    "type": "object",
+    "required": [
+     "total_count",
+     "max_page"
+    ],
+    "title": "Pagination"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   }
+  }
+ }
+}

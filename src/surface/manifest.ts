@@ -1,17 +1,14 @@
 // Surface manifest v2: for every operation key, the symbol each generated surface (TypeScript,
 // Python, Go, CLI, MCP, docs) gives it, as the binding a wirekit host needs to call it.
 //
-// This file is kernel code: it imports from src outside the kernel only types. Everything that
-// needs a generator function (the surface plan, the Go plan, the CLI table, which lists page) is
-// computed by the caller (src/commands/surface-manifest.ts) and passed in. Names that only exist
-// as emitted text (env names, package identity) are read from the kit's files, the same way for a
-// fresh build and for an old kit that only has surface-manifest.json v1.
+// This file is kernel code: it imports from src outside the kernel only types. The manifest's
+// contents are plain data the caller builds (src/client/manifest.ts surfaceManifestOf fills them
+// from the client model, design-pr3 3.13); buildSurfaceManifest only validates them and puts the
+// operations in key order. Names that only exist as emitted text (env names, package identity) are
+// read from a kit's files for an old kit that only has surface-manifest.json v1.
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { CliModel } from "../cli-kit/model.js";
-import type { SurfacePlan, SurfaceOperationPlan } from "../generate.js";
-import type { GoKitPlan } from "../go/emit.js";
-import type { ApiIR, Operation } from "../ir.js";
 import { operationKey } from "../match/key.js";
 import type { ArgSlot, KwField, OpBinding } from "../wirekit/protocol.js";
 import type { LoadSpec, WorkerTarget } from "../wirekit/worker.js";
@@ -53,26 +50,13 @@ export interface SurfaceManifestV2 {
   operations: SurfaceOperationV2[];
 }
 
-/** Everything the builder needs, passed in so this file imports generator modules for types only. */
+
+/** The manifest's contents as plain data. buildSurfaceManifest validates them and sorts the operations by key. */
 export interface SurfaceManifestInput {
-  api: ApiIR;
-  plan: SurfacePlan;
-  /** The generated kit, path to text. */
-  files: Record<string, string>;
-  go?: GoKitPlan;
-  mcp: { mode: "code" | "classic"; tools?: Array<{ operationKey: string; tool: string }> };
+  api: SurfaceManifestV2["api"];
   env: SurfaceManifestV2["env"];
-  /** Operation keys whose list the SDKs page through (generate.ts isPageable), with the Python pager method name. */
-  pagers?: Array<{ operationKey: string; python: string }>;
-  /** The kit CLI's command table (cli-kit readCliSpec). Read from files["cli.ts"] when absent. */
-  cli?: CliModel;
-}
-
-const SAFE_METHODS = new Set(["GET", "HEAD", "QUERY"]);
-
-/** operationsOf(api) without the runtime import: resources in order, operations in order. */
-function irOperations(api: ApiIR): Operation[] {
-  return api.resources.flatMap((resource) => resource.operations);
+  packages: SurfaceManifestV2["packages"];
+  operations: SurfaceOperationV2[];
 }
 
 /** One key per operation, unique: a repeated method and path gets "#<operationId>". */
@@ -83,8 +67,82 @@ export function surfaceOperationKeys(rows: ReadonlyArray<{ method: string; path:
   return base.map((key, index) => ((counts.get(key) ?? 0) > 1 ? `${key}#${rows[index]!.operationId}` : key));
 }
 
+/** The checks parseSurfaceManifest and buildSurfaceManifest share: an api block, and one row per key, each with an id. */
+function checkedManifest(parsed: Partial<SurfaceManifestV2>): SurfaceManifestV2 {
+  if (!parsed || parsed.schema !== "lockstep.surface/v2") throw new Error(`surface manifest schema must be lockstep.surface/v2, got ${String(parsed?.schema)}`);
+  if (!parsed.api || typeof parsed.api.name !== "string") throw new Error("surface manifest has no api block");
+  if (!Array.isArray(parsed.operations)) throw new Error("surface manifest has no operations array");
+  const seen = new Set<string>();
+  for (const [index, row] of parsed.operations.entries()) {
+    if (!row || typeof row.key !== "string" || typeof row.operationId !== "string") throw new Error(`surface manifest operation ${index} has no key or operationId`);
+    if (seen.has(row.key)) throw new Error(`surface manifest names ${row.key} twice`);
+    seen.add(row.key);
+  }
+  return { schema: "lockstep.surface/v2", api: parsed.api, env: parsed.env ?? {}, packages: parsed.packages ?? {}, operations: parsed.operations };
+}
+
+/** Validates the manifest's contents and returns them with the operations in key order (code unit order). */
+export function buildSurfaceManifest(input: SurfaceManifestInput): SurfaceManifestV2 {
+  const operations = [...input.operations].sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : 0));
+  return checkedManifest({ schema: "lockstep.surface/v2", api: input.api, env: input.env, packages: input.packages, operations });
+}
+
+export function parseSurfaceManifest(text: string): SurfaceManifestV2 {
+  return checkedManifest(JSON.parse(text) as Partial<SurfaceManifestV2>);
+}
+
+// ---------------------------------------------------------------------------
+// The v1 upgrade path: an old kit's surface-manifest.json (its surface plan) and its ir.json, read
+// through the minimal shapes declared here, so the kernel names no generator type.
+
+interface V1Param { name: string }
+interface V1Operation {
+  id: string;
+  method: string;
+  path: string;
+  kind: string;
+  pathParams: V1Param[];
+  queryParams: V1Param[];
+  headerParams: V1Param[];
+  cookieParams: V1Param[];
+  body?: unknown;
+  stream?: unknown;
+  pagination?: { location?: string };
+}
+interface V1Ir { name: string; version: string; baseUrl: string; resources: Array<{ operations: V1Operation[] }> }
+interface V1Field { wire: string; name: string }
+interface V1PlanRow {
+  operationId: string;
+  method: string;
+  path: string;
+  kind: string;
+  semantic: {
+    ts: { resource: string; method: string };
+    py: {
+      resource: string;
+      method: string;
+      inputs: {
+        path: V1Field[];
+        query: V1Field[];
+        headers: V1Field[];
+        cookies: V1Field[];
+        body?: { kind: "fields"; fields: V1Field[] } | { kind: "value"; name: string };
+      };
+    };
+  };
+  docs: { resource: string; method: string };
+}
+interface V1Plan { version: 1; operations: V1PlanRow[] }
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "QUERY"]);
+
+/** The operations of a v1 ir.json: resources in order, operations in order. */
+function irOperations(api: V1Ir): V1Operation[] {
+  return api.resources.flatMap((resource) => resource.operations);
+}
+
 /** The argument order the generated TypeScript method takes (src/harness.ts generatedTsArgs). */
-function tsArgs(op: Pick<Operation, "pathParams" | "body" | "queryParams" | "headerParams" | "cookieParams">): ArgSlot[] {
+function tsArgs(op: V1Operation): ArgSlot[] {
   return [
     ...op.pathParams.map((param): ArgSlot => ({ slot: "path", name: param.name })),
     ...(op.body ? [{ slot: "body" } as const] : []),
@@ -98,7 +156,7 @@ function kw(fields: ReadonlyArray<{ wire: string; name: string }>): KwField[] {
   return fields.map((field) => ({ wire: field.wire, name: field.name }));
 }
 
-function pythonBinding(row: SurfaceOperationPlan, op: Operation, pager: string | undefined): Extract<OpBinding, { kind: "python" }> {
+function pythonBinding(row: V1PlanRow, op: V1Operation, pager: string | undefined): Extract<OpBinding, { kind: "python" }> {
   const inputs = row.semantic.py.inputs;
   const body = inputs.body
     ? inputs.body.kind === "fields"
@@ -138,16 +196,44 @@ function cliBinding(command: CliModel["commands"][number]): Extract<OpBinding, {
   };
 }
 
-function goBinding(plan: GoKitPlan["operations"][number]): Extract<OpBinding, { kind: "go" }> {
-  return {
-    kind: "go",
-    service: plan.service,
-    method: plan.method,
-    pathArgs: plan.pathArgs.map((arg) => ({ wire: arg.wire, scalar: arg.scalar })),
-    ...(plan.body ? { body: { type: plan.body.type, optional: plan.body.optional, encoding: plan.body.encoding } } : {}),
-    ...(plan.params ? { params: { type: plan.params.type, byValue: plan.params.byValue } } : {}),
-    ...(plan.pager ? { pager: plan.pager } : {}),
-  };
+/**
+ * The rows of a v1 kit: the plan's ts, python, cli and docs names, with the TypeScript argument order and the
+ * pagers from its ir.json. Go and MCP are left out: a v1 kit's files do not say them.
+ */
+function v1Operations(api: V1Ir, plan: V1Plan, files: Record<string, string>): SurfaceOperationV2[] {
+  const ops = irOperations(api);
+  if (plan.operations.length !== ops.length) {
+    throw new Error(`surface plan has ${plan.operations.length} operations and the IR has ${ops.length}; they must come from the same build`);
+  }
+  const keys = surfaceOperationKeys(plan.operations);
+  const pageable = (op: V1Operation) => Boolean(op.pagination) && op.kind === "list" && op.pathParams.length === 0 && !op.stream;
+  // The Python pager name rule (nsPagerName): one pageable list in a namespace gets paginate.
+  const perNamespace = new Map<string, number>();
+  plan.operations.forEach((row, index) => {
+    if (ops[index] && pageable(ops[index]!)) perNamespace.set(row.semantic.py.resource, (perNamespace.get(row.semantic.py.resource) ?? 0) + 1);
+  });
+  const cli = cliModelFromFiles(files);
+  const cliByRoute = new Map((cli?.commands ?? []).map((command) => [operationKey(command.method, command.path) as string, command]));
+  return plan.operations.map((row, index): SurfaceOperationV2 => {
+    const op = ops[index]!;
+    if (op.id !== row.operationId || op.path !== row.path || op.method.toUpperCase() !== row.method) {
+      throw new Error(`surface plan row ${index} (${row.method} ${row.path}) does not match the IR operation ${op.method.toUpperCase()} ${op.path}`);
+    }
+    const pager = pageable(op) ? (perNamespace.get(row.semantic.py.resource) === 1 ? "paginate" : `paginate_${row.semantic.py.method}`) : undefined;
+    const command = cliByRoute.get(operationKey(row.method, row.path) as string);
+    return {
+      key: keys[index]!,
+      operationId: row.operationId,
+      kind: row.kind,
+      pageable: pager !== undefined,
+      streaming: Boolean(op.stream),
+      safe: SAFE_METHODS.has(row.method),
+      ts: { kind: "ts", path: [row.semantic.ts.resource, row.semantic.ts.method], args: tsArgs(op) },
+      python: pythonBinding(row, op, pager),
+      ...(command ? { cli: cliBinding(command) } : {}),
+      docs: { resource: row.docs.resource, method: row.docs.method },
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -278,66 +364,6 @@ function packagesFromFiles(files: Record<string, string>, mcpMode: "code" | "cla
 
 // ---------------------------------------------------------------------------
 
-export function buildSurfaceManifest(input: SurfaceManifestInput): SurfaceManifestV2 {
-  const ops = irOperations(input.api);
-  const rows = input.plan.operations;
-  if (rows.length !== ops.length) {
-    throw new Error(`surface plan has ${rows.length} operations and the IR has ${ops.length}; they must come from the same build`);
-  }
-  const keys = surfaceOperationKeys(rows);
-  const pagers = new Map((input.pagers ?? []).map((row) => [row.operationKey, row.python]));
-  const cli = input.cli ?? cliModelFromFiles(input.files);
-  const cliByRoute = new Map((cli?.commands ?? []).map((command) => [operationKey(command.method, command.path) as string, command]));
-  const goByIndex = new Map((input.go?.operations ?? []).map((plan) => [plan.index, plan]));
-  const tools = new Map((input.mcp.tools ?? []).map((row) => [row.operationKey, row.tool]));
-  const operations = rows.map((row, index): SurfaceOperationV2 => {
-    const op = ops[index]!;
-    if (op.id !== row.operationId || op.path !== row.path || op.method.toUpperCase() !== row.method) {
-      throw new Error(`surface plan row ${index} (${row.method} ${row.path}) does not match the IR operation ${op.method.toUpperCase()} ${op.path}`);
-    }
-    const key = keys[index]!;
-    const route = operationKey(row.method, row.path) as string;
-    const command = cliByRoute.get(route);
-    const go = goByIndex.get(index);
-    const tool = tools.get(key) ?? tools.get(route);
-    return {
-      key,
-      operationId: row.operationId,
-      kind: row.kind,
-      pageable: pagers.has(key) || pagers.has(route),
-      streaming: Boolean(op.stream),
-      safe: SAFE_METHODS.has(row.method),
-      ts: { kind: "ts", path: [row.semantic.ts.resource, row.semantic.ts.method], args: tsArgs(op) },
-      python: pythonBinding(row, op, pagers.get(key) ?? pagers.get(route)),
-      ...(go ? { go: goBinding(go) } : {}),
-      ...(command ? { cli: cliBinding(command) } : {}),
-      mcp: tool ? { kind: "mcp", mode: "tool", tool } : { kind: "mcp", mode: "code", call: [row.semantic.ts.resource, row.semantic.ts.method] },
-      docs: { resource: row.docs.resource, method: row.docs.method },
-    };
-  });
-  return {
-    schema: "lockstep.surface/v2",
-    api: { name: input.api.name, version: input.api.version, baseUrl: input.api.baseUrl },
-    env: input.env,
-    packages: packagesFromFiles(input.files, input.mcp.mode),
-    operations,
-  };
-}
-
-export function parseSurfaceManifest(text: string): SurfaceManifestV2 {
-  const parsed = JSON.parse(text) as Partial<SurfaceManifestV2>;
-  if (!parsed || parsed.schema !== "lockstep.surface/v2") throw new Error(`surface manifest schema must be lockstep.surface/v2, got ${String(parsed?.schema)}`);
-  if (!parsed.api || typeof parsed.api.name !== "string") throw new Error("surface manifest has no api block");
-  if (!Array.isArray(parsed.operations)) throw new Error("surface manifest has no operations array");
-  const seen = new Set<string>();
-  for (const [index, row] of parsed.operations.entries()) {
-    if (!row || typeof row.key !== "string" || typeof row.operationId !== "string") throw new Error(`surface manifest operation ${index} has no key or operationId`);
-    if (seen.has(row.key)) throw new Error(`surface manifest names ${row.key} twice`);
-    seen.add(row.key);
-  }
-  return { schema: "lockstep.surface/v2", api: parsed.api, env: parsed.env ?? {}, packages: parsed.packages ?? {}, operations: parsed.operations };
-}
-
 /** Every regular file under dir, relative path to text. Skips dependency and build caches. */
 function readKitFiles(dir: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -367,33 +393,18 @@ export function readSurfaceManifest(kitDir: string): { manifest: SurfaceManifest
   const irPath = join(kitDir, "ir.json");
   if (!existsSync(v1Path)) throw new Error(`${kitDir} has neither ${SURFACE_MANIFEST_V2_FILE} nor surface-manifest.json`);
   if (!existsSync(irPath)) throw new Error(`${kitDir} has surface-manifest.json but no ir.json, so the TypeScript argument order cannot be read`);
-  const plan = JSON.parse(readFileSync(v1Path, "utf8")) as SurfacePlan;
+  const plan = JSON.parse(readFileSync(v1Path, "utf8")) as V1Plan;
   if (plan.version !== 1 || !Array.isArray(plan.operations)) throw new Error(`${v1Path} is not a version 1 surface manifest`);
-  const api = JSON.parse(readFileSync(irPath, "utf8")) as ApiIR;
+  const api = JSON.parse(readFileSync(irPath, "utf8")) as V1Ir;
   const files = readKitFiles(kitDir);
-  const ops = irOperations(api);
-  const keys = surfaceOperationKeys(plan.operations);
-  const pageable = (op: Operation) => Boolean(op.pagination) && op.kind === "list" && op.pathParams.length === 0 && !op.stream;
-  // The Python pager name rule (generate.ts nsPagerName): one pageable list in a namespace gets paginate.
-  const perNamespace = new Map<string, number>();
-  plan.operations.forEach((row, index) => {
-    if (ops[index] && pageable(ops[index]!)) perNamespace.set(row.semantic.py.resource, (perNamespace.get(row.semantic.py.resource) ?? 0) + 1);
-  });
-  const pagers = plan.operations.flatMap((row, index) =>
-    ops[index] && pageable(ops[index]!)
-      ? [{ operationKey: keys[index]!, python: perNamespace.get(row.semantic.py.resource) === 1 ? "paginate" : `paginate_${row.semantic.py.method}` }]
-      : [],
-  );
-  const built = buildSurfaceManifest({ api, plan, files, mcp: { mode: "code", tools: [] }, env: envFromKitFiles(files), pagers });
-  for (const row of built.operations) {
-    delete row.go;
-    delete row.mcp;
-  }
-  delete built.packages.go;
-  delete built.packages.mcp;
-  delete built.env.go;
-  delete built.env.mcp;
-  return { manifest: built, source: "v1-upgraded" };
+  const env = envFromKitFiles(files);
+  const packages = packagesFromFiles(files, "code");
+  delete packages.go;
+  delete packages.mcp;
+  delete env.go;
+  delete env.mcp;
+  const manifest = buildSurfaceManifest({ api: { name: api.name, version: api.version, baseUrl: api.baseUrl }, env, packages, operations: v1Operations(api, plan, files) });
+  return { manifest, source: "v1-upgraded" };
 }
 
 /** The bindings a wirekit host needs for one target, keyed by operation key. python-async uses the python binding. */
@@ -439,10 +450,19 @@ export function loadSpecFor(manifest: SurfaceManifestV2, target: WorkerTarget, k
     }
     case "mcp": {
       if (!packages.mcp) throw new Error("the manifest names no MCP server");
+      // A tool binding names one tool per operation, which the server lists only in tools mode. Over
+      // MCP_SEARCH_THRESHOLD operations the server starts in search mode by default and lists none of them.
+      const toolBound = manifest.operations.some((row) => row.mcp?.mode === "tool");
       return {
         target,
         entry: join(kitDir, packages.mcp.entry),
-        client: { options: { ...(env.mcp?.baseUrl ? { baseUrlEnv: env.mcp.baseUrl } : {}), ...(env.mcp?.credential ? { credentialEnv: env.mcp.credential } : {}) } },
+        client: {
+          options: {
+            ...(env.mcp?.baseUrl ? { baseUrlEnv: env.mcp.baseUrl } : {}),
+            ...(env.mcp?.credential ? { credentialEnv: env.mcp.credential } : {}),
+            ...(toolBound ? { args: ["--mode", "tools"] } : {}),
+          },
+        },
       };
     }
   }

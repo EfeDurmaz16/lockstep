@@ -1,0 +1,284 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Shop",
+    "version": "1",
+    "baseUrl": "https://shop.example"
+  },
+  "env": {
+    "ts": {
+      "credential": "SHOP_API_KEY",
+      "baseUrl": "SHOP_BASE_URL"
+    },
+    "python": {
+      "credential": "SHOP_API_KEY",
+      "baseUrl": "SHOP_BASE_URL"
+    },
+    "go": {
+      "credential": "SHOP_API_KEY",
+      "baseUrl": "SHOP_BASE_URL"
+    },
+    "cli": {
+      "credential": "SHOP_API_KEY",
+      "baseUrl": "SHOP_BASE_URL"
+    },
+    "mcp": {
+      "credential": "SHOP_API_KEY",
+      "baseUrl": "SHOP_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "shop",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "ShopClient"
+    },
+    "python": {
+      "name": "shop",
+      "importRoot": "src",
+      "module": "shop",
+      "clientClass": "ShopClient",
+      "asyncClientClass": "AsyncShopClient"
+    },
+    "go": {
+      "module": "example.com/shop",
+      "dir": "go",
+      "pkg": "shop",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "shop",
+      "entry": "bin/shop.mjs"
+    },
+    "mcp": {
+      "bin": "shop-mcp",
+      "entry": "bin/shop-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/products/",
+      "operationId": "listProducts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "list"
+        ],
+        "asyncPath": [
+          "products",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "shop_products_list"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/products/{id}",
+      "operationId": "getProduct",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "get"
+        ],
+        "asyncPath": [
+          "products",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "shop_products_get"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v1/products/{id}",
+      "operationId": "updateProduct",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "update"
+        ],
+        "asyncPath": [
+          "products",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "ProductUpdate",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "shop_products_update"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "update"
+      }
+    }
+  ]
+}

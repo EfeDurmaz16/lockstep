@@ -1,0 +1,5239 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "REST API",
+    "version": "1.0.0",
+    "baseUrl": "https://api.deepgram.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "REST_API_KEY",
+      "baseUrl": "REST_BASE_URL"
+    },
+    "python": {
+      "credential": "REST_API_API_KEY",
+      "baseUrl": "REST_API_BASE_URL"
+    },
+    "go": {
+      "credential": "REST_API_KEY",
+      "baseUrl": "REST_BASE_URL"
+    },
+    "cli": {
+      "credential": "REST_API_API_KEY",
+      "baseUrl": "REST_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "REST_API_KEY",
+      "baseUrl": "REST_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "rest-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "RESTClient"
+    },
+    "python": {
+      "name": "rest-api",
+      "importRoot": "src",
+      "module": "rest_api",
+      "clientClass": "RESTClient",
+      "asyncClientClass": "AsyncRESTClient"
+    },
+    "go": {
+      "module": "example.com/rest",
+      "dir": "go",
+      "pkg": "rest",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "rest-api",
+      "entry": "bin/rest-api.mjs"
+    },
+    "mcp": {
+      "bin": "rest-api-mcp",
+      "entry": "bin/rest-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /v1/speak",
+      "operationId": "audio_generate",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "speak",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "speak",
+          "create"
+        ],
+        "asyncPath": [
+          "speak",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "mip_opt_out",
+              "name": "mip_opt_out"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "bit_rate",
+              "name": "bit_rate"
+            },
+            {
+              "wire": "container",
+              "name": "container"
+            },
+            {
+              "wire": "encoding",
+              "name": "encoding"
+            },
+            {
+              "wire": "model",
+              "name": "model"
+            },
+            {
+              "wire": "sample_rate",
+              "name": "sample_rate"
+            },
+            {
+              "wire": "speed",
+              "name": "speed"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "text",
+                "name": "text"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Speak",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*SpeakV1Request",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "AudioGenerateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "speak",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "callback": "--callback",
+          "callback_method": "--callback-method",
+          "mip_opt_out": "--mip-opt-out",
+          "tag": "--tag",
+          "bit_rate": "--bit-rate",
+          "container": "--container",
+          "encoding": "--encoding",
+          "model": "--model",
+          "sample_rate": "--sample-rate",
+          "speed": "--speed"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_speak_create"
+      },
+      "docs": {
+        "resource": "speak",
+        "method": "create"
+      }
+    },
+    {
+      "key": "POST /v2/speak",
+      "operationId": "audio_generate_2",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "speak",
+          "createV2"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "speak",
+          "create_v2"
+        ],
+        "asyncPath": [
+          "speak",
+          "create_v2"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "mip_opt_out",
+              "name": "mip_opt_out"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "bit_rate",
+              "name": "bit_rate"
+            },
+            {
+              "wire": "container",
+              "name": "container"
+            },
+            {
+              "wire": "encoding",
+              "name": "encoding"
+            },
+            {
+              "wire": "expressivity",
+              "name": "expressivity"
+            },
+            {
+              "wire": "model",
+              "name": "model"
+            },
+            {
+              "wire": "normalize_volume",
+              "name": "normalize_volume"
+            },
+            {
+              "wire": "sample_rate",
+              "name": "sample_rate"
+            },
+            {
+              "wire": "speed",
+              "name": "speed"
+            },
+            {
+              "wire": "priority",
+              "name": "priority"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "text",
+                "name": "text"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Speak",
+        "method": "CreateV2",
+        "pathArgs": [],
+        "body": {
+          "type": "*SpeakV2Request",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "AudioGenerate2Params",
+          "byValue": true
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "speak",
+          "create-v2"
+        ],
+        "positionals": [],
+        "flags": {
+          "callback": "--callback",
+          "callback_method": "--callback-method",
+          "mip_opt_out": "--mip-opt-out",
+          "tag": "--tag",
+          "bit_rate": "--bit-rate",
+          "container": "--container",
+          "encoding": "--encoding",
+          "expressivity": "--expressivity",
+          "model": "--model",
+          "normalize_volume": "--normalize-volume",
+          "sample_rate": "--sample-rate",
+          "speed": "--speed",
+          "priority": "--priority"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_speak_create_v2"
+      },
+      "docs": {
+        "resource": "speak",
+        "method": "createV2"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/balances",
+      "operationId": "balances_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listBalances"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_balances"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_balances"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetBalances",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-balances"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_balances"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listBalances"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/balances/{balance_id}",
+      "operationId": "balances_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getBalance"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "balance_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_balance"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_balance"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "balance_id",
+              "name": "balance_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetBalance",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "balance_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-balance"
+        ],
+        "positionals": [
+          "project_id",
+          "balance_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_balance"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getBalance"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/usage/breakdown",
+      "operationId": "breakdown_get",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getUsageBreakdown"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_usage_breakdown"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_usage_breakdown"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            },
+            {
+              "wire": "grouping",
+              "name": "grouping"
+            },
+            {
+              "wire": "accessor",
+              "name": "accessor"
+            },
+            {
+              "wire": "alternatives",
+              "name": "alternatives"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "channels",
+              "name": "channels"
+            },
+            {
+              "wire": "custom_intent_mode",
+              "name": "custom_intent_mode"
+            },
+            {
+              "wire": "custom_intent",
+              "name": "custom_intent"
+            },
+            {
+              "wire": "custom_topic_mode",
+              "name": "custom_topic_mode"
+            },
+            {
+              "wire": "custom_topic",
+              "name": "custom_topic"
+            },
+            {
+              "wire": "deployment",
+              "name": "deployment"
+            },
+            {
+              "wire": "detect_entities",
+              "name": "detect_entities"
+            },
+            {
+              "wire": "detect_language",
+              "name": "detect_language"
+            },
+            {
+              "wire": "diarize",
+              "name": "diarize"
+            },
+            {
+              "wire": "dictation",
+              "name": "dictation"
+            },
+            {
+              "wire": "encoding",
+              "name": "encoding"
+            },
+            {
+              "wire": "endpoint",
+              "name": "endpoint"
+            },
+            {
+              "wire": "extra",
+              "name": "extra"
+            },
+            {
+              "wire": "filler_words",
+              "name": "filler_words"
+            },
+            {
+              "wire": "intents",
+              "name": "intents"
+            },
+            {
+              "wire": "keyterm",
+              "name": "keyterm"
+            },
+            {
+              "wire": "keywords",
+              "name": "keywords"
+            },
+            {
+              "wire": "language",
+              "name": "language"
+            },
+            {
+              "wire": "measurements",
+              "name": "measurements"
+            },
+            {
+              "wire": "method",
+              "name": "method"
+            },
+            {
+              "wire": "model",
+              "name": "model"
+            },
+            {
+              "wire": "multichannel",
+              "name": "multichannel"
+            },
+            {
+              "wire": "numerals",
+              "name": "numerals"
+            },
+            {
+              "wire": "paragraphs",
+              "name": "paragraphs"
+            },
+            {
+              "wire": "profanity_filter",
+              "name": "profanity_filter"
+            },
+            {
+              "wire": "punctuate",
+              "name": "punctuate"
+            },
+            {
+              "wire": "redact",
+              "name": "redact"
+            },
+            {
+              "wire": "replace",
+              "name": "replace"
+            },
+            {
+              "wire": "sample_rate",
+              "name": "sample_rate"
+            },
+            {
+              "wire": "search",
+              "name": "search"
+            },
+            {
+              "wire": "sentiment",
+              "name": "sentiment"
+            },
+            {
+              "wire": "smart_format",
+              "name": "smart_format"
+            },
+            {
+              "wire": "summarize",
+              "name": "summarize"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "topics",
+              "name": "topics"
+            },
+            {
+              "wire": "utt_split",
+              "name": "utt_split"
+            },
+            {
+              "wire": "utterances",
+              "name": "utterances"
+            },
+            {
+              "wire": "version",
+              "name": "version"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetUsageBreakdown",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "BreakdownGetParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-usage-breakdown"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end",
+          "grouping": "--grouping",
+          "accessor": "--accessor",
+          "alternatives": "--alternatives",
+          "callback_method": "--callback-method",
+          "callback": "--callback",
+          "channels": "--channels",
+          "custom_intent_mode": "--custom-intent-mode",
+          "custom_intent": "--custom-intent",
+          "custom_topic_mode": "--custom-topic-mode",
+          "custom_topic": "--custom-topic",
+          "deployment": "--deployment",
+          "detect_entities": "--detect-entities",
+          "detect_language": "--detect-language",
+          "diarize": "--diarize",
+          "dictation": "--dictation",
+          "encoding": "--encoding",
+          "endpoint": "--endpoint",
+          "extra": "--extra",
+          "filler_words": "--filler-words",
+          "intents": "--intents",
+          "keyterm": "--keyterm",
+          "keywords": "--keywords",
+          "language": "--language",
+          "measurements": "--measurements",
+          "method": "--method",
+          "model": "--model",
+          "multichannel": "--multichannel",
+          "numerals": "--numerals",
+          "paragraphs": "--paragraphs",
+          "profanity_filter": "--profanity-filter",
+          "punctuate": "--punctuate",
+          "redact": "--redact",
+          "replace": "--replace",
+          "sample_rate": "--sample-rate",
+          "search": "--search",
+          "sentiment": "--sentiment",
+          "smart_format": "--smart-format",
+          "summarize": "--summarize",
+          "tag": "--tag",
+          "topics": "--topics",
+          "utt_split": "--utt-split",
+          "utterances": "--utterances",
+          "version": "--query-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_usage_breakdown"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getUsageBreakdown"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/billing/breakdown",
+      "operationId": "breakdown_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listBillingBreakdown"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_billing_breakdown"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_billing_breakdown"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            },
+            {
+              "wire": "accessor",
+              "name": "accessor"
+            },
+            {
+              "wire": "deployment",
+              "name": "deployment"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "line_item",
+              "name": "line_item"
+            },
+            {
+              "wire": "grouping",
+              "name": "grouping"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetBillingBreakdown",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "BreakdownListParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-billing-breakdown"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end",
+          "accessor": "--accessor",
+          "deployment": "--deployment",
+          "tag": "--tag",
+          "line_item": "--line-item",
+          "grouping": "--grouping"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_billing_breakdown"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listBillingBreakdown"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/agents",
+      "operationId": "configurations_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listAgents"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_agents"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_agents"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetAgents",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-agents"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_agents"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listAgents"
+      }
+    },
+    {
+      "key": "POST /v1/projects/{project_id}/agents",
+      "operationId": "configurations_create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "createAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "create_agent"
+        ],
+        "asyncPath": [
+          "projects",
+          "create_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "config",
+                "name": "config"
+              },
+              {
+                "wire": "metadata",
+                "name": "metadata"
+              },
+              {
+                "wire": "api_version",
+                "name": "api_version"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "CreateAgent",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CreateAgentConfigurationV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "create-agent"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_create_agent"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "createAgent"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/agents/{agent_id}",
+      "operationId": "configurations_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "agent_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_agent"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "agent_id",
+              "name": "agent_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetAgent",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "agent_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-agent"
+        ],
+        "positionals": [
+          "project_id",
+          "agent_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_agent"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getAgent"
+      }
+    },
+    {
+      "key": "PUT /v1/projects/{project_id}/agents/{agent_id}",
+      "operationId": "configurations_update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "updateAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "agent_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "update_agent"
+        ],
+        "asyncPath": [
+          "projects",
+          "update_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "agent_id",
+              "name": "agent_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "metadata",
+                "name": "metadata"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "UpdateAgent",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "agent_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*UpdateAgentMetadataV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "update-agent"
+        ],
+        "positionals": [
+          "project_id",
+          "agent_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_update_agent"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "updateAgent"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/agents/{agent_id}",
+      "operationId": "configurations_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteAgent"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "agent_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_agent"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_agent"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "agent_id",
+              "name": "agent_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteAgent",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "agent_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-agent"
+        ],
+        "positionals": [
+          "project_id",
+          "agent_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_agent"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteAgent"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/self-hosted/distribution/credentials",
+      "operationId": "distributionCredentials_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listSelfHostedDistributionCredentials"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_self_hosted_distribution_credentials"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_self_hosted_distribution_credentials"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetSelfHostedDistributionCredentials",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-self-hosted-distribution-credentials"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_self_hosted_distribution_credentials"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listSelfHostedDistributionCredentials"
+      }
+    },
+    {
+      "key": "POST /v1/projects/{project_id}/self-hosted/distribution/credentials",
+      "operationId": "distributionCredentials_create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "createSelfHostedDistributionCredentials"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "create_self_hosted_distribution_credentials"
+        ],
+        "asyncPath": [
+          "projects",
+          "create_self_hosted_distribution_credentials"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "scopes",
+              "name": "scopes"
+            },
+            {
+              "wire": "provider",
+              "name": "provider"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "comment",
+                "name": "comment"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "CreateSelfHostedDistributionCredentials",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CreateProjectDistributionCredentialsV1Request",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "DistributionCredentialsCreateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "create-self-hosted-distribution-credentials"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "scopes": "--scopes",
+          "provider": "--provider"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_create_self_hosted_distribution_credentials"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "createSelfHostedDistributionCredentials"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/self-hosted/distribution/credentials/{distribution_credentials_id}",
+      "operationId": "distributionCredentials_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getSelfHostedDistributionCredential"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "distribution_credentials_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_self_hosted_distribution_credential"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_self_hosted_distribution_credential"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "distribution_credentials_id",
+              "name": "distribution_credentials_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetSelfHostedDistributionCredential",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "distribution_credentials_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-self-hosted-distribution-credential"
+        ],
+        "positionals": [
+          "project_id",
+          "distribution_credentials_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_self_hosted_distribution_credential"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getSelfHostedDistributionCredential"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/self-hosted/distribution/credentials/{distribution_credentials_id}",
+      "operationId": "distributionCredentials_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteSelfHostedDistributionCredential"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "distribution_credentials_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_self_hosted_distribution_credential"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_self_hosted_distribution_credential"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "distribution_credentials_id",
+              "name": "distribution_credentials_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteSelfHostedDistributionCredential",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "distribution_credentials_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-self-hosted-distribution-credential"
+        ],
+        "positionals": [
+          "project_id",
+          "distribution_credentials_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_self_hosted_distribution_credential"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteSelfHostedDistributionCredential"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/usage/fields",
+      "operationId": "fields_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listUsageFields"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_usage_fields"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_usage_fields"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetUsageFields",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "FieldsListParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-usage-fields"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_usage_fields"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listUsageFields"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/billing/fields",
+      "operationId": "fields_list_2",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listBillingFields"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_billing_fields"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_billing_fields"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetBillingFields",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "FieldsList2Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-billing-fields"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_billing_fields"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listBillingFields"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/invites",
+      "operationId": "invites_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listInvites"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_invites"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_invites"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetInvites",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-invites"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_invites"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listInvites"
+      }
+    },
+    {
+      "key": "POST /v1/projects/{project_id}/invites",
+      "operationId": "invites_create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "createInvites"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "create_invites"
+        ],
+        "asyncPath": [
+          "projects",
+          "create_invites"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "scope",
+                "name": "scope"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "CreateInvites",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CreateProjectInviteV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "create-invites"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_create_invites"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "createInvites"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/invites/{email}",
+      "operationId": "invites_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteInvite"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "email"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_invite"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_invite"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "email",
+              "name": "email"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteInvite",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "email",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-invite"
+        ],
+        "positionals": [
+          "project_id",
+          "email"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_invite"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteInvite"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/keys",
+      "operationId": "keys_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listKeys"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_keys"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_keys"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "status",
+              "name": "status"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetKeys",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "KeysListParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-keys"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "status": "--status"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_keys"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listKeys"
+      }
+    },
+    {
+      "key": "POST /v1/projects/{project_id}/keys",
+      "operationId": "keys_create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "createKeys"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "create_keys"
+        ],
+        "asyncPath": [
+          "projects",
+          "create_keys"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "comment",
+                "name": "comment"
+              },
+              {
+                "wire": "scopes",
+                "name": "scopes"
+              },
+              {
+                "wire": "tags",
+                "name": "tags"
+              },
+              {
+                "wire": "expiration_date",
+                "name": "expiration_date"
+              },
+              {
+                "wire": "time_to_live_in_seconds",
+                "name": "time_to_live_in_seconds"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "CreateKeys",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CreateKeyV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "create-keys"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_create_keys"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "createKeys"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/keys/{key_id}",
+      "operationId": "keys_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getKey"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "key_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_key"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_key"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "key_id",
+              "name": "key_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetKey",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "key_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-key"
+        ],
+        "positionals": [
+          "project_id",
+          "key_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_key"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getKey"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/keys/{key_id}",
+      "operationId": "keys_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteKey"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "key_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_key"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_key"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "key_id",
+              "name": "key_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteKey",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "key_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-key"
+        ],
+        "positionals": [
+          "project_id",
+          "key_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_key"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteKey"
+      }
+    },
+    {
+      "key": "POST /v1/listen",
+      "operationId": "media_transcribe",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "listen",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "listen",
+          "create"
+        ],
+        "asyncPath": [
+          "listen",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "extra",
+              "name": "extra"
+            },
+            {
+              "wire": "sentiment",
+              "name": "sentiment"
+            },
+            {
+              "wire": "summarize",
+              "name": "summarize"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "topics",
+              "name": "topics"
+            },
+            {
+              "wire": "custom_topic",
+              "name": "custom_topic"
+            },
+            {
+              "wire": "custom_topic_mode",
+              "name": "custom_topic_mode"
+            },
+            {
+              "wire": "intents",
+              "name": "intents"
+            },
+            {
+              "wire": "custom_intent",
+              "name": "custom_intent"
+            },
+            {
+              "wire": "custom_intent_mode",
+              "name": "custom_intent_mode"
+            },
+            {
+              "wire": "detect_entities",
+              "name": "detect_entities"
+            },
+            {
+              "wire": "detect_language",
+              "name": "detect_language"
+            },
+            {
+              "wire": "diarize",
+              "name": "diarize"
+            },
+            {
+              "wire": "diarize_model",
+              "name": "diarize_model"
+            },
+            {
+              "wire": "dictation",
+              "name": "dictation"
+            },
+            {
+              "wire": "encoding",
+              "name": "encoding"
+            },
+            {
+              "wire": "filler_words",
+              "name": "filler_words"
+            },
+            {
+              "wire": "keyterm",
+              "name": "keyterm"
+            },
+            {
+              "wire": "keywords",
+              "name": "keywords"
+            },
+            {
+              "wire": "language",
+              "name": "language"
+            },
+            {
+              "wire": "language_hint",
+              "name": "language_hint"
+            },
+            {
+              "wire": "measurements",
+              "name": "measurements"
+            },
+            {
+              "wire": "model",
+              "name": "model"
+            },
+            {
+              "wire": "multichannel",
+              "name": "multichannel"
+            },
+            {
+              "wire": "numerals",
+              "name": "numerals"
+            },
+            {
+              "wire": "paragraphs",
+              "name": "paragraphs"
+            },
+            {
+              "wire": "profanity_filter",
+              "name": "profanity_filter"
+            },
+            {
+              "wire": "punctuate",
+              "name": "punctuate"
+            },
+            {
+              "wire": "redact",
+              "name": "redact"
+            },
+            {
+              "wire": "redact_usage",
+              "name": "redact_usage"
+            },
+            {
+              "wire": "replace",
+              "name": "replace"
+            },
+            {
+              "wire": "search",
+              "name": "search"
+            },
+            {
+              "wire": "smart_format",
+              "name": "smart_format"
+            },
+            {
+              "wire": "utterances",
+              "name": "utterances"
+            },
+            {
+              "wire": "utt_split",
+              "name": "utt_split"
+            },
+            {
+              "wire": "version",
+              "name": "version"
+            },
+            {
+              "wire": "mip_opt_out",
+              "name": "mip_opt_out"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "url",
+                "name": "url"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Listen",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*ListenV1RequestURL",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "MediaTranscribeParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "listen",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "callback": "--callback",
+          "callback_method": "--callback-method",
+          "extra": "--extra",
+          "sentiment": "--sentiment",
+          "summarize": "--summarize",
+          "tag": "--tag",
+          "topics": "--topics",
+          "custom_topic": "--custom-topic",
+          "custom_topic_mode": "--custom-topic-mode",
+          "intents": "--intents",
+          "custom_intent": "--custom-intent",
+          "custom_intent_mode": "--custom-intent-mode",
+          "detect_entities": "--detect-entities",
+          "detect_language": "--detect-language",
+          "diarize": "--diarize",
+          "diarize_model": "--diarize-model",
+          "dictation": "--dictation",
+          "encoding": "--encoding",
+          "filler_words": "--filler-words",
+          "keyterm": "--keyterm",
+          "keywords": "--keywords",
+          "language": "--language",
+          "language_hint": "--language-hint",
+          "measurements": "--measurements",
+          "model": "--model",
+          "multichannel": "--multichannel",
+          "numerals": "--numerals",
+          "paragraphs": "--paragraphs",
+          "profanity_filter": "--profanity-filter",
+          "punctuate": "--punctuate",
+          "redact": "--redact",
+          "redact_usage": "--redact-usage",
+          "replace": "--replace",
+          "search": "--search",
+          "smart_format": "--smart-format",
+          "utterances": "--utterances",
+          "utt_split": "--utt-split",
+          "version": "--query-version",
+          "mip_opt_out": "--mip-opt-out"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_listen_create"
+      },
+      "docs": {
+        "resource": "listen",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/members",
+      "operationId": "members_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listMembers"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_members"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_members"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetMembers",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-members"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_members"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listMembers"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/members/{member_id}",
+      "operationId": "members_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteMember"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "member_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_member"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_member"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "member_id",
+              "name": "member_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteMember",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "member_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-member"
+        ],
+        "positionals": [
+          "project_id",
+          "member_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_member"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteMember"
+      }
+    },
+    {
+      "key": "GET /v1/agent/settings/think/models",
+      "operationId": "models_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "agentSettingsThinkModels",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "agent_settings_think_models",
+          "list"
+        ],
+        "asyncPath": [
+          "agent_settings_think_models",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "AgentSettingsThinkModels",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "agent-settings-think-models",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_agent_settings_think_models_list"
+      },
+      "docs": {
+        "resource": "agentSettingsThinkModels",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/models",
+      "operationId": "models_list_2",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listModels"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_models"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_models"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "include_outdated",
+              "name": "include_outdated"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetModels",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "ModelsList2Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-models"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "include_outdated": "--include-outdated"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_models"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listModels"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/models/{model_id}",
+      "operationId": "models_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getModel"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "model_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_model"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_model"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "model_id",
+              "name": "model_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetModel",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "model_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-model"
+        ],
+        "positionals": [
+          "project_id",
+          "model_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_model"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getModel"
+      }
+    },
+    {
+      "key": "GET /v1/models",
+      "operationId": "models_list_3",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "models",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "models",
+          "list"
+        ],
+        "asyncPath": [
+          "models",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "include_outdated",
+              "name": "include_outdated"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Models",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "ModelsList3Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "models",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "include_outdated": "--include-outdated"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_models_list"
+      },
+      "docs": {
+        "resource": "models",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/models/{model_id}",
+      "operationId": "models_get_2",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "models",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "model_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "models",
+          "get"
+        ],
+        "asyncPath": [
+          "models",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "model_id",
+              "name": "model_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Models",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "model_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "models",
+          "get"
+        ],
+        "positionals": [
+          "model_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_models_get"
+      },
+      "docs": {
+        "resource": "models",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/projects",
+      "operationId": "projects_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list"
+        ],
+        "asyncPath": [
+          "projects",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}",
+      "operationId": "projects_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get"
+        ],
+        "asyncPath": [
+          "projects",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "page",
+              "name": "page"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetOp",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "ProjectsGetParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "limit": "--limit",
+          "page": "--page"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v1/projects/{project_id}",
+      "operationId": "projects_update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "update"
+        ],
+        "asyncPath": [
+          "projects",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*UpdateProjectV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "update"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_update"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}",
+      "operationId": "projects_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/leave",
+      "operationId": "projects_leave",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteLeave"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_leave"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_leave"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteLeave",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-leave"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_leave"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteLeave"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/purchases",
+      "operationId": "purchases_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listPurchases"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_purchases"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_purchases"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "limit",
+              "name": "limit"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetPurchases",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "PurchasesListParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-purchases"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "limit": "--limit"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_purchases"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listPurchases"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/requests",
+      "operationId": "requests_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listRequests"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_requests"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_requests"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "accessor",
+              "name": "accessor"
+            },
+            {
+              "wire": "request_id",
+              "name": "request_id"
+            },
+            {
+              "wire": "deployment",
+              "name": "deployment"
+            },
+            {
+              "wire": "endpoint",
+              "name": "endpoint"
+            },
+            {
+              "wire": "method",
+              "name": "method"
+            },
+            {
+              "wire": "status",
+              "name": "status"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetRequests",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "RequestsListParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-requests"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end",
+          "limit": "--limit",
+          "page": "--page",
+          "accessor": "--accessor",
+          "request_id": "--request-id",
+          "deployment": "--deployment",
+          "endpoint": "--endpoint",
+          "method": "--method",
+          "status": "--status"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_requests"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listRequests"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/requests/{request_id}",
+      "operationId": "requests_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getRequest"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "request_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_request"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_request"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "request_id",
+              "name": "request_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetRequest",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "request_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-request"
+        ],
+        "positionals": [
+          "project_id",
+          "request_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_request"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getRequest"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/members/{member_id}/scopes",
+      "operationId": "scopes_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listMemberScopes"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "member_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_member_scopes"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_member_scopes"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "member_id",
+              "name": "member_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetMemberScopes",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "member_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-member-scopes"
+        ],
+        "positionals": [
+          "project_id",
+          "member_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_member_scopes"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listMemberScopes"
+      }
+    },
+    {
+      "key": "PUT /v1/projects/{project_id}/members/{member_id}/scopes",
+      "operationId": "scopes_update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "updateMemberScopes"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "member_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "update_member_scopes"
+        ],
+        "asyncPath": [
+          "projects",
+          "update_member_scopes"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "member_id",
+              "name": "member_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "scope",
+                "name": "scope"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "UpdateMemberScopes",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "member_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*UpdateProjectMemberScopesV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "update-member-scopes"
+        ],
+        "positionals": [
+          "project_id",
+          "member_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_update_member_scopes"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "updateMemberScopes"
+      }
+    },
+    {
+      "key": "POST /v1/read",
+      "operationId": "text_analyze",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "read",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "read",
+          "create"
+        ],
+        "asyncPath": [
+          "read",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "sentiment",
+              "name": "sentiment"
+            },
+            {
+              "wire": "summarize",
+              "name": "summarize"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "topics",
+              "name": "topics"
+            },
+            {
+              "wire": "custom_topic",
+              "name": "custom_topic"
+            },
+            {
+              "wire": "custom_topic_mode",
+              "name": "custom_topic_mode"
+            },
+            {
+              "wire": "intents",
+              "name": "intents"
+            },
+            {
+              "wire": "custom_intent",
+              "name": "custom_intent"
+            },
+            {
+              "wire": "custom_intent_mode",
+              "name": "custom_intent_mode"
+            },
+            {
+              "wire": "language",
+              "name": "language"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Read",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "TextAnalyzeBody",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "TextAnalyzeParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "read",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "callback": "--callback",
+          "callback_method": "--callback-method",
+          "sentiment": "--sentiment",
+          "summarize": "--summarize",
+          "tag": "--tag",
+          "topics": "--topics",
+          "custom_topic": "--custom-topic",
+          "custom_topic_mode": "--custom-topic-mode",
+          "intents": "--intents",
+          "custom_intent": "--custom-intent",
+          "custom_intent_mode": "--custom-intent-mode",
+          "language": "--language"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_read_create"
+      },
+      "docs": {
+        "resource": "read",
+        "method": "create"
+      }
+    },
+    {
+      "key": "POST /v1/auth/grant",
+      "operationId": "tokens_grant",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "authGrant",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "auth_grant",
+          "create"
+        ],
+        "asyncPath": [
+          "auth_grant",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "ttl_seconds",
+                "name": "ttl_seconds"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "AuthGrant",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*GrantV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "auth-grant",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_auth_grant_create"
+      },
+      "docs": {
+        "resource": "authGrant",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/usage",
+      "operationId": "usage_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getUsage"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_usage"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_usage"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "start",
+              "name": "start"
+            },
+            {
+              "wire": "end",
+              "name": "end"
+            },
+            {
+              "wire": "accessor",
+              "name": "accessor"
+            },
+            {
+              "wire": "alternatives",
+              "name": "alternatives"
+            },
+            {
+              "wire": "callback_method",
+              "name": "callback_method"
+            },
+            {
+              "wire": "callback",
+              "name": "callback"
+            },
+            {
+              "wire": "channels",
+              "name": "channels"
+            },
+            {
+              "wire": "custom_intent_mode",
+              "name": "custom_intent_mode"
+            },
+            {
+              "wire": "custom_intent",
+              "name": "custom_intent"
+            },
+            {
+              "wire": "custom_topic_mode",
+              "name": "custom_topic_mode"
+            },
+            {
+              "wire": "custom_topic",
+              "name": "custom_topic"
+            },
+            {
+              "wire": "deployment",
+              "name": "deployment"
+            },
+            {
+              "wire": "detect_entities",
+              "name": "detect_entities"
+            },
+            {
+              "wire": "detect_language",
+              "name": "detect_language"
+            },
+            {
+              "wire": "diarize",
+              "name": "diarize"
+            },
+            {
+              "wire": "dictation",
+              "name": "dictation"
+            },
+            {
+              "wire": "encoding",
+              "name": "encoding"
+            },
+            {
+              "wire": "endpoint",
+              "name": "endpoint"
+            },
+            {
+              "wire": "extra",
+              "name": "extra"
+            },
+            {
+              "wire": "filler_words",
+              "name": "filler_words"
+            },
+            {
+              "wire": "intents",
+              "name": "intents"
+            },
+            {
+              "wire": "keyterm",
+              "name": "keyterm"
+            },
+            {
+              "wire": "keywords",
+              "name": "keywords"
+            },
+            {
+              "wire": "language",
+              "name": "language"
+            },
+            {
+              "wire": "measurements",
+              "name": "measurements"
+            },
+            {
+              "wire": "method",
+              "name": "method"
+            },
+            {
+              "wire": "model",
+              "name": "model"
+            },
+            {
+              "wire": "multichannel",
+              "name": "multichannel"
+            },
+            {
+              "wire": "numerals",
+              "name": "numerals"
+            },
+            {
+              "wire": "paragraphs",
+              "name": "paragraphs"
+            },
+            {
+              "wire": "profanity_filter",
+              "name": "profanity_filter"
+            },
+            {
+              "wire": "punctuate",
+              "name": "punctuate"
+            },
+            {
+              "wire": "redact",
+              "name": "redact"
+            },
+            {
+              "wire": "replace",
+              "name": "replace"
+            },
+            {
+              "wire": "sample_rate",
+              "name": "sample_rate"
+            },
+            {
+              "wire": "search",
+              "name": "search"
+            },
+            {
+              "wire": "sentiment",
+              "name": "sentiment"
+            },
+            {
+              "wire": "smart_format",
+              "name": "smart_format"
+            },
+            {
+              "wire": "summarize",
+              "name": "summarize"
+            },
+            {
+              "wire": "tag",
+              "name": "tag"
+            },
+            {
+              "wire": "topics",
+              "name": "topics"
+            },
+            {
+              "wire": "utt_split",
+              "name": "utt_split"
+            },
+            {
+              "wire": "utterances",
+              "name": "utterances"
+            },
+            {
+              "wire": "version",
+              "name": "version"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetUsage",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "params": {
+          "type": "UsageGetParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-usage"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {
+          "start": "--start",
+          "end": "--end",
+          "accessor": "--accessor",
+          "alternatives": "--alternatives",
+          "callback_method": "--callback-method",
+          "callback": "--callback",
+          "channels": "--channels",
+          "custom_intent_mode": "--custom-intent-mode",
+          "custom_intent": "--custom-intent",
+          "custom_topic_mode": "--custom-topic-mode",
+          "custom_topic": "--custom-topic",
+          "deployment": "--deployment",
+          "detect_entities": "--detect-entities",
+          "detect_language": "--detect-language",
+          "diarize": "--diarize",
+          "dictation": "--dictation",
+          "encoding": "--encoding",
+          "endpoint": "--endpoint",
+          "extra": "--extra",
+          "filler_words": "--filler-words",
+          "intents": "--intents",
+          "keyterm": "--keyterm",
+          "keywords": "--keywords",
+          "language": "--language",
+          "measurements": "--measurements",
+          "method": "--method",
+          "model": "--model",
+          "multichannel": "--multichannel",
+          "numerals": "--numerals",
+          "paragraphs": "--paragraphs",
+          "profanity_filter": "--profanity-filter",
+          "punctuate": "--punctuate",
+          "redact": "--redact",
+          "replace": "--replace",
+          "sample_rate": "--sample-rate",
+          "search": "--search",
+          "sentiment": "--sentiment",
+          "smart_format": "--smart-format",
+          "summarize": "--summarize",
+          "tag": "--tag",
+          "topics": "--topics",
+          "utt_split": "--utt-split",
+          "utterances": "--utterances",
+          "version": "--query-version"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_usage"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getUsage"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/agent-variables",
+      "operationId": "variables_list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "listAgentVariables"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "list_agent_variables"
+        ],
+        "asyncPath": [
+          "projects",
+          "list_agent_variables"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetAgentVariables",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "list-agent-variables"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_list_agent_variables"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "listAgentVariables"
+      }
+    },
+    {
+      "key": "POST /v1/projects/{project_id}/agent-variables",
+      "operationId": "variables_create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "createAgentVariables"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "create_agent_variables"
+        ],
+        "asyncPath": [
+          "projects",
+          "create_agent_variables"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "key",
+                "name": "key"
+              },
+              {
+                "wire": "value",
+                "name": "value"
+              },
+              {
+                "wire": "api_version",
+                "name": "api_version"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "CreateAgentVariables",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CreateAgentVariableV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "create-agent-variables"
+        ],
+        "positionals": [
+          "project_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_create_agent_variables"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "createAgentVariables"
+      }
+    },
+    {
+      "key": "GET /v1/projects/{project_id}/agent-variables/{variable_id}",
+      "operationId": "variables_get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "getAgentVariable"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "variable_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "get_agent_variable"
+        ],
+        "asyncPath": [
+          "projects",
+          "get_agent_variable"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "variable_id",
+              "name": "variable_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "GetAgentVariable",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "variable_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "get-agent-variable"
+        ],
+        "positionals": [
+          "project_id",
+          "variable_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_get_agent_variable"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "getAgentVariable"
+      }
+    },
+    {
+      "key": "PATCH /v1/projects/{project_id}/agent-variables/{variable_id}",
+      "operationId": "variables_update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "updateAgentVariable"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "variable_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "update_agent_variable"
+        ],
+        "asyncPath": [
+          "projects",
+          "update_agent_variable"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "variable_id",
+              "name": "variable_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "value",
+                "name": "value"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "UpdateAgentVariable",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "variable_id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*UpdateAgentVariableV1Request",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "update-agent-variable"
+        ],
+        "positionals": [
+          "project_id",
+          "variable_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_update_agent_variable"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "updateAgentVariable"
+      }
+    },
+    {
+      "key": "DELETE /v1/projects/{project_id}/agent-variables/{variable_id}",
+      "operationId": "variables_delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "projects",
+          "deleteAgentVariable"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "project_id"
+          },
+          {
+            "slot": "path",
+            "name": "variable_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "projects",
+          "delete_agent_variable"
+        ],
+        "asyncPath": [
+          "projects",
+          "delete_agent_variable"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "project_id",
+              "name": "project_id"
+            },
+            {
+              "wire": "variable_id",
+              "name": "variable_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Projects",
+        "method": "DeleteAgentVariable",
+        "pathArgs": [
+          {
+            "wire": "project_id",
+            "scalar": "string"
+          },
+          {
+            "wire": "variable_id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "projects",
+          "delete-agent-variable"
+        ],
+        "positionals": [
+          "project_id",
+          "variable_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "rest_projects_delete_agent_variable"
+      },
+      "docs": {
+        "resource": "projects",
+        "method": "deleteAgentVariable"
+      }
+    }
+  ]
+}

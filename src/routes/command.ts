@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { join } from "node:path";
-import { parseOpenApi } from "../parse.js";
+import { legacyApi } from "../graph/legacy.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReport, type SurfaceInput } from "./fleet.js";
 import { fetchRelease, fleetRegistryClient, type ReleaseInfo } from "./registry.js";
@@ -172,7 +172,7 @@ function splitLabel(source: string): { label?: string; source: string } {
 function specSurface(specPath: string): SurfaceInput {
   const file = resolve(specPath);
   if (!existsSync(file)) throw new SourceError(`--spec ${specPath} does not exist`);
-  const ir = parseOpenApi(file, readFileSync(file, "utf8"));
+  const ir = legacyApi(file, { text: readFileSync(file, "utf8") });
   return {
     id: "spec",
     kind: "spec",

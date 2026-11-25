@@ -7,8 +7,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { EmulatorFixtureEvidence } from "../src/emulator-driver.js";
 import { runOracleCheck, withEmulator } from "../src/oracle-check.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 
 // Two GET lists, no auth, no pagination. The generated reference server seeds both

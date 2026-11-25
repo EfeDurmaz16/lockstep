@@ -1,0 +1,3326 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "TVmaze user API",
+    "version": "1.0",
+    "baseUrl": "https://api.tvmaze.com/v1"
+  },
+  "env": {
+    "ts": {
+      "credential": "TVMAZE_USER_API_KEY",
+      "baseUrl": "TVMAZE_USER_BASE_URL"
+    },
+    "python": {
+      "credential": "TVMAZE_USER_API_API_KEY",
+      "baseUrl": "TVMAZE_USER_API_BASE_URL"
+    },
+    "go": {
+      "credential": "TVMAZEUSER_API_KEY",
+      "baseUrl": "TVMAZEUSER_BASE_URL"
+    },
+    "cli": {
+      "credential": "TVMAZE_USER_API_API_KEY",
+      "baseUrl": "TVMAZE_USER_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "T_VMAZE_USER_API_KEY",
+      "baseUrl": "T_VMAZE_USER_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "tvmaze-user-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "TVmazeUserClient"
+    },
+    "python": {
+      "name": "tvmaze-user-api",
+      "importRoot": "src",
+      "module": "tvmaze_user_api",
+      "clientClass": "TVmazeUserClient",
+      "asyncClientClass": "AsyncTVmazeUserClient"
+    },
+    "go": {
+      "module": "example.com/tvmazeuser",
+      "dir": "go",
+      "pkg": "tvmazeuser",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "tvmaze-user-api",
+      "entry": "bin/tvmaze-user-api.mjs"
+    },
+    "mcp": {
+      "bin": "tvmaze-user-api-mcp",
+      "entry": "bin/tvmaze-user-api-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /auth/poll",
+      "operationId": "auth_create_1",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "auth",
+          "createPoll"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "auth",
+          "create_poll"
+        ],
+        "asyncPath": [
+          "auth",
+          "create_poll"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "token",
+                "name": "token"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Auth",
+        "method": "CreatePoll",
+        "pathArgs": [],
+        "body": {
+          "type": "AuthCreate1Body",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "auth-api",
+          "create-poll"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_auth_create_poll"
+      },
+      "docs": {
+        "resource": "auth",
+        "method": "createPoll"
+      }
+    },
+    {
+      "key": "POST /auth/start",
+      "operationId": "auth_action_2",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "auth",
+          "start"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "auth",
+          "start"
+        ],
+        "asyncPath": [
+          "auth",
+          "start"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              },
+              {
+                "wire": "email_confirmation",
+                "name": "email_confirmation"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Auth",
+        "method": "Start",
+        "pathArgs": [],
+        "body": {
+          "type": "AuthAction2Body",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "auth-api",
+          "start"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_auth_start"
+      },
+      "docs": {
+        "resource": "auth",
+        "method": "start"
+      }
+    },
+    {
+      "key": "GET /auth/validate",
+      "operationId": "auth_list_3",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "auth",
+          "getValidate"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "auth",
+          "get_validate"
+        ],
+        "asyncPath": [
+          "auth",
+          "get_validate"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Auth",
+        "method": "GetValidate",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "auth-api",
+          "get-validate"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_auth_get_validate"
+      },
+      "docs": {
+        "resource": "auth",
+        "method": "getValidate"
+      }
+    },
+    {
+      "key": "GET /user/follows/networks",
+      "operationId": "followed-networks_list_12",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsNetworks",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_networks",
+          "list"
+        ],
+        "asyncPath": [
+          "user_follows_networks",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsNetworks",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "FollowedNetworksList12Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-networks",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_networks_list"
+      },
+      "docs": {
+        "resource": "userFollowsNetworks",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/follows/networks/{network_id}",
+      "operationId": "followed-networks_get_13",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsNetworks",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "network_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_networks",
+          "get"
+        ],
+        "asyncPath": [
+          "user_follows_networks",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "network_id",
+              "name": "network_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsNetworks",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "network_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-networks",
+          "get"
+        ],
+        "positionals": [
+          "network_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_networks_get"
+      },
+      "docs": {
+        "resource": "userFollowsNetworks",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/follows/networks/{network_id}",
+      "operationId": "followed-networks_update_14",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsNetworks",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "network_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_networks",
+          "update"
+        ],
+        "asyncPath": [
+          "user_follows_networks",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "network_id",
+              "name": "network_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsNetworks",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "network_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-networks",
+          "update"
+        ],
+        "positionals": [
+          "network_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_networks_update"
+      },
+      "docs": {
+        "resource": "userFollowsNetworks",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/follows/networks/{network_id}",
+      "operationId": "followed-networks_delete_15",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsNetworks",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "network_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_networks",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_follows_networks",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "network_id",
+              "name": "network_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsNetworks",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "network_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-networks",
+          "delete"
+        ],
+        "positionals": [
+          "network_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_networks_delete"
+      },
+      "docs": {
+        "resource": "userFollowsNetworks",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /user/follows/people",
+      "operationId": "followed-people_list_16",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsPeople",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_people",
+          "list"
+        ],
+        "asyncPath": [
+          "user_follows_people",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsPeople",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "FollowedPeopleList16Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-people",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_people_list"
+      },
+      "docs": {
+        "resource": "userFollowsPeople",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/follows/people/{person_id}",
+      "operationId": "followed-people_get_17",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsPeople",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "person_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_people",
+          "get"
+        ],
+        "asyncPath": [
+          "user_follows_people",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "person_id",
+              "name": "person_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsPeople",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "person_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-people",
+          "get"
+        ],
+        "positionals": [
+          "person_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_people_get"
+      },
+      "docs": {
+        "resource": "userFollowsPeople",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/follows/people/{person_id}",
+      "operationId": "followed-people_update_18",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsPeople",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "person_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_people",
+          "update"
+        ],
+        "asyncPath": [
+          "user_follows_people",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "person_id",
+              "name": "person_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsPeople",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "person_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-people",
+          "update"
+        ],
+        "positionals": [
+          "person_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_people_update"
+      },
+      "docs": {
+        "resource": "userFollowsPeople",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/follows/people/{person_id}",
+      "operationId": "followed-people_delete_19",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsPeople",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "person_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_people",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_follows_people",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "person_id",
+              "name": "person_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsPeople",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "person_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-people",
+          "delete"
+        ],
+        "positionals": [
+          "person_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_people_delete"
+      },
+      "docs": {
+        "resource": "userFollowsPeople",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /user/follows/shows",
+      "operationId": "followed-shows_list_20",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsShows",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_shows",
+          "list"
+        ],
+        "asyncPath": [
+          "user_follows_shows",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsShows",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "FollowedShowsList20Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-shows",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_shows_list"
+      },
+      "docs": {
+        "resource": "userFollowsShows",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/follows/shows/{show_id}",
+      "operationId": "followed-shows_get_21",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsShows",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_shows",
+          "get"
+        ],
+        "asyncPath": [
+          "user_follows_shows",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsShows",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-shows",
+          "get"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_shows_get"
+      },
+      "docs": {
+        "resource": "userFollowsShows",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/follows/shows/{show_id}",
+      "operationId": "followed-shows_update_22",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsShows",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_shows",
+          "update"
+        ],
+        "asyncPath": [
+          "user_follows_shows",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsShows",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-shows",
+          "update"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_shows_update"
+      },
+      "docs": {
+        "resource": "userFollowsShows",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/follows/shows/{show_id}",
+      "operationId": "followed-shows_delete_23",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsShows",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_shows",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_follows_shows",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsShows",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-shows",
+          "delete"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_shows_delete"
+      },
+      "docs": {
+        "resource": "userFollowsShows",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /user/follows/webchannels",
+      "operationId": "followed-webchannels_list_24",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsWebchannels",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_webchannels",
+          "list"
+        ],
+        "asyncPath": [
+          "user_follows_webchannels",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsWebchannels",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "FollowedWebchannelsList24Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-webchannels",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_webchannels_list"
+      },
+      "docs": {
+        "resource": "userFollowsWebchannels",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/follows/webchannels/{webchannel_id}",
+      "operationId": "followed-webchannels_get_25",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsWebchannels",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webchannel_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_webchannels",
+          "get"
+        ],
+        "asyncPath": [
+          "user_follows_webchannels",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webchannel_id",
+              "name": "webchannel_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsWebchannels",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "webchannel_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-webchannels",
+          "get"
+        ],
+        "positionals": [
+          "webchannel_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_webchannels_get"
+      },
+      "docs": {
+        "resource": "userFollowsWebchannels",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/follows/webchannels/{webchannel_id}",
+      "operationId": "followed-webchannels_update_26",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsWebchannels",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webchannel_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_webchannels",
+          "update"
+        ],
+        "asyncPath": [
+          "user_follows_webchannels",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webchannel_id",
+              "name": "webchannel_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsWebchannels",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "webchannel_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-webchannels",
+          "update"
+        ],
+        "positionals": [
+          "webchannel_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_webchannels_update"
+      },
+      "docs": {
+        "resource": "userFollowsWebchannels",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/follows/webchannels/{webchannel_id}",
+      "operationId": "followed-webchannels_delete_27",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userFollowsWebchannels",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "webchannel_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_follows_webchannels",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_follows_webchannels",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "webchannel_id",
+              "name": "webchannel_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserFollowsWebchannels",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "webchannel_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-follows-webchannels",
+          "delete"
+        ],
+        "positionals": [
+          "webchannel_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_follows_webchannels_delete"
+      },
+      "docs": {
+        "resource": "userFollowsWebchannels",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /user/episodes",
+      "operationId": "marked-episodes_list_8",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userEpisodes",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_episodes",
+          "list"
+        ],
+        "asyncPath": [
+          "user_episodes",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserEpisodes",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "MarkedEpisodesList8Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-episodes",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "show_id": "--show-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_episodes_list"
+      },
+      "docs": {
+        "resource": "userEpisodes",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/episodes/{episode_id}",
+      "operationId": "marked-episodes_get_9",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userEpisodes",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_episodes",
+          "get"
+        ],
+        "asyncPath": [
+          "user_episodes",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserEpisodes",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-episodes",
+          "get"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_episodes_get"
+      },
+      "docs": {
+        "resource": "userEpisodes",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/episodes/{episode_id}",
+      "operationId": "marked-episodes_update_10",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userEpisodes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_episodes",
+          "update"
+        ],
+        "asyncPath": [
+          "user_episodes",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "_embedded",
+                "name": "embedded"
+              },
+              {
+                "wire": "episode_id",
+                "name": "episode_id_2"
+              },
+              {
+                "wire": "marked_at",
+                "name": "marked_at"
+              },
+              {
+                "wire": "type",
+                "name": "type"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserEpisodes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "*MarkedEpisode",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-episodes",
+          "update"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_episodes_update"
+      },
+      "docs": {
+        "resource": "userEpisodes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/episodes/{episode_id}",
+      "operationId": "marked-episodes_delete_11",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userEpisodes",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_episodes",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_episodes",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserEpisodes",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-episodes",
+          "delete"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_episodes_delete"
+      },
+      "docs": {
+        "resource": "userEpisodes",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /scrobble/episodes",
+      "operationId": "scrobbling_create_4",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scrobbleEpisodes",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scrobble_episodes",
+          "create"
+        ],
+        "asyncPath": [
+          "scrobble_episodes",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScrobbleEpisodes",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "[]ScrobblingCreate4BodyItem",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scrobble-episodes",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_scrobble_episodes_create"
+      },
+      "docs": {
+        "resource": "scrobbleEpisodes",
+        "method": "create"
+      }
+    },
+    {
+      "key": "PUT /scrobble/episodes/{episode_id}",
+      "operationId": "scrobbling_update_5",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scrobbleEpisodes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scrobble_episodes",
+          "update"
+        ],
+        "asyncPath": [
+          "scrobble_episodes",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "_embedded",
+                "name": "embedded"
+              },
+              {
+                "wire": "episode_id",
+                "name": "episode_id_2"
+              },
+              {
+                "wire": "marked_at",
+                "name": "marked_at"
+              },
+              {
+                "wire": "type",
+                "name": "type"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScrobbleEpisodes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "*MarkedEpisode",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scrobble-episodes",
+          "update"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_scrobble_episodes_update"
+      },
+      "docs": {
+        "resource": "scrobbleEpisodes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "POST /scrobble/shows",
+      "operationId": "scrobbling_create_6",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scrobbleShows",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scrobble_shows",
+          "create"
+        ],
+        "asyncPath": [
+          "scrobble_shows",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "tvmaze_id",
+              "name": "tvmaze_id"
+            },
+            {
+              "wire": "thetvdb_id",
+              "name": "thetvdb_id"
+            },
+            {
+              "wire": "imdb_id",
+              "name": "imdb_id"
+            }
+          ],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScrobbleShows",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "[]ScrobblingCreate6BodyItem",
+          "optional": true,
+          "encoding": "json"
+        },
+        "params": {
+          "type": "ScrobblingCreate6Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scrobble-shows",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {
+          "tvmaze_id": "--tvmaze-id",
+          "thetvdb_id": "--thetvdb-id",
+          "imdb_id": "--imdb-id"
+        },
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_scrobble_shows_create"
+      },
+      "docs": {
+        "resource": "scrobbleShows",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /scrobble/shows/{show_id}",
+      "operationId": "scrobbling_get_7",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scrobbleShows",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scrobble_shows",
+          "get"
+        ],
+        "asyncPath": [
+          "scrobble_shows",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScrobbleShows",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "ScrobblingGet7Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scrobble-shows",
+          "get"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_scrobble_shows_get"
+      },
+      "docs": {
+        "resource": "scrobbleShows",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /user/tags",
+      "operationId": "tagged-shows_list_28",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "list"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_list"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /user/tags",
+      "operationId": "tagged-shows_create_29",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "create"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*Tag",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_create"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "create"
+      }
+    },
+    {
+      "key": "PATCH /user/tags/{tag_id}",
+      "operationId": "tagged-shows_update_30",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "tag_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "update"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "tag_id",
+              "name": "tag_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "id",
+                "name": "id"
+              },
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "tag_id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "*Tag",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "update"
+        ],
+        "positionals": [
+          "tag_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_update"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/tags/{tag_id}",
+      "operationId": "tagged-shows_delete_31",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "tag_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "delete"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "tag_id",
+              "name": "tag_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "tag_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "delete"
+        ],
+        "positionals": [
+          "tag_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_delete"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /user/tags/{tag_id}/shows",
+      "operationId": "tagged-shows_list_32",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "listShows"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "tag_id"
+          },
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "list_shows"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "list_shows"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "tag_id",
+              "name": "tag_id"
+            }
+          ],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "ListShows",
+        "pathArgs": [
+          {
+            "wire": "tag_id",
+            "scalar": "int64"
+          }
+        ],
+        "params": {
+          "type": "TaggedShowsList32Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "list-shows"
+        ],
+        "positionals": [
+          "tag_id"
+        ],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_list_shows"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "listShows"
+      }
+    },
+    {
+      "key": "PUT /user/tags/{tag_id}/shows/{show_id}",
+      "operationId": "tagged-shows_update_33",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "updateShow"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "tag_id"
+          },
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "update_show"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "update_show"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "tag_id",
+              "name": "tag_id"
+            },
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "UpdateShow",
+        "pathArgs": [
+          {
+            "wire": "tag_id",
+            "scalar": "int64"
+          },
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "update-show"
+        ],
+        "positionals": [
+          "tag_id",
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_update_show"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "updateShow"
+      }
+    },
+    {
+      "key": "DELETE /user/tags/{tag_id}/shows/{show_id}",
+      "operationId": "tagged-shows_delete_34",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userTags",
+          "deleteShow"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "tag_id"
+          },
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_tags",
+          "delete_show"
+        ],
+        "asyncPath": [
+          "user_tags",
+          "delete_show"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "tag_id",
+              "name": "tag_id"
+            },
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserTags",
+        "method": "DeleteShow",
+        "pathArgs": [
+          {
+            "wire": "tag_id",
+            "scalar": "int64"
+          },
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-tags",
+          "delete-show"
+        ],
+        "positionals": [
+          "tag_id",
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_tags_delete_show"
+      },
+      "docs": {
+        "resource": "userTags",
+        "method": "deleteShow"
+      }
+    },
+    {
+      "key": "GET /user/votes/episodes",
+      "operationId": "voted-episodes_list_35",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesEpisodes",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_episodes",
+          "list"
+        ],
+        "asyncPath": [
+          "user_votes_episodes",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesEpisodes",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-episodes",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_episodes_list"
+      },
+      "docs": {
+        "resource": "userVotesEpisodes",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/votes/episodes/{episode_id}",
+      "operationId": "voted-episodes_get_36",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesEpisodes",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_episodes",
+          "get"
+        ],
+        "asyncPath": [
+          "user_votes_episodes",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesEpisodes",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-episodes",
+          "get"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_episodes_get"
+      },
+      "docs": {
+        "resource": "userVotesEpisodes",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/votes/episodes/{episode_id}",
+      "operationId": "voted-episodes_update_37",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesEpisodes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_episodes",
+          "update"
+        ],
+        "asyncPath": [
+          "user_votes_episodes",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "episode_id",
+                "name": "episode_id_2"
+              },
+              {
+                "wire": "vote",
+                "name": "vote"
+              },
+              {
+                "wire": "voted_at",
+                "name": "voted_at"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesEpisodes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "*EpisodeVote",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-episodes",
+          "update"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_episodes_update"
+      },
+      "docs": {
+        "resource": "userVotesEpisodes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/votes/episodes/{episode_id}",
+      "operationId": "voted-episodes_delete_38",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesEpisodes",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "episode_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_episodes",
+          "remove"
+        ],
+        "asyncPath": [
+          "user_votes_episodes",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "episode_id",
+              "name": "episode_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesEpisodes",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "episode_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-episodes",
+          "remove"
+        ],
+        "positionals": [
+          "episode_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_episodes_remove"
+      },
+      "docs": {
+        "resource": "userVotesEpisodes",
+        "method": "remove"
+      }
+    },
+    {
+      "key": "GET /user/votes/shows",
+      "operationId": "voted-shows_list_39",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesShows",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_shows",
+          "list"
+        ],
+        "asyncPath": [
+          "user_votes_shows",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "embed",
+              "name": "embed"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesShows",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "VotedShowsList39Params",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-shows",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "embed": "--embed"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_shows_list"
+      },
+      "docs": {
+        "resource": "userVotesShows",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /user/votes/shows/{show_id}",
+      "operationId": "voted-shows_get_40",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesShows",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_shows",
+          "get"
+        ],
+        "asyncPath": [
+          "user_votes_shows",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesShows",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-shows",
+          "get"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_shows_get"
+      },
+      "docs": {
+        "resource": "userVotesShows",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PUT /user/votes/shows/{show_id}",
+      "operationId": "voted-shows_update_41",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesShows",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_shows",
+          "update"
+        ],
+        "asyncPath": [
+          "user_votes_shows",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "show_id",
+                "name": "show_id_2"
+              },
+              {
+                "wire": "vote",
+                "name": "vote"
+              },
+              {
+                "wire": "voted_at",
+                "name": "voted_at"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesShows",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ],
+        "body": {
+          "type": "*ShowVote",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-shows",
+          "update"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_shows_update"
+      },
+      "docs": {
+        "resource": "userVotesShows",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /user/votes/shows/{show_id}",
+      "operationId": "voted-shows_delete_42",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "userVotesShows",
+          "remove"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "show_id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user_votes_shows",
+          "remove"
+        ],
+        "asyncPath": [
+          "user_votes_shows",
+          "remove"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "show_id",
+              "name": "show_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "UserVotesShows",
+        "method": "Remove",
+        "pathArgs": [
+          {
+            "wire": "show_id",
+            "scalar": "int64"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user-votes-shows",
+          "remove"
+        ],
+        "positionals": [
+          "show_id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "t_vmaze_user_user_votes_shows_remove"
+      },
+      "docs": {
+        "resource": "userVotesShows",
+        "method": "remove"
+      }
+    }
+  ]
+}

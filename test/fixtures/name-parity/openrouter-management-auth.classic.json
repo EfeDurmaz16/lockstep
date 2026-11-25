@@ -1,0 +1,802 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "OpenRouter Management Auth Slice",
+    "version": "1.0.0",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "OPENROUTER_MANAGEMENT_AUTH_SLICE_API_KEY",
+      "baseUrl": "OPENROUTER_MANAGEMENT_AUTH_SLICE_BASE_URL"
+    },
+    "python": {
+      "credential": "OPENROUTER_MANAGEMENT_AUTH_SLICE_API_KEY",
+      "baseUrl": "OPENROUTER_MANAGEMENT_AUTH_SLICE_BASE_URL"
+    },
+    "go": {
+      "credential": "OPENROUTERMANAGEMENTAUTHSLICE_API_KEY",
+      "baseUrl": "OPENROUTERMANAGEMENTAUTHSLICE_BASE_URL"
+    },
+    "cli": {
+      "credential": "OPENROUTER_MANAGEMENT_AUTH_SLICE_API_KEY",
+      "baseUrl": "OPENROUTER_MANAGEMENT_AUTH_SLICE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "OPEN_ROUTER_MANAGEMENT_AUTH_SLICE_API_KEY",
+      "baseUrl": "OPEN_ROUTER_MANAGEMENT_AUTH_SLICE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "openrouter-management-auth-slice",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "OpenRouterManagementAuthSliceClient"
+    },
+    "python": {
+      "name": "openrouter-management-auth-slice",
+      "importRoot": "src",
+      "module": "openrouter_management_auth_slice",
+      "clientClass": "OpenRouterManagementAuthSliceClient",
+      "asyncClientClass": "AsyncOpenRouterManagementAuthSliceClient"
+    },
+    "go": {
+      "module": "example.com/openroutermanagementauthslice",
+      "dir": "go",
+      "pkg": "openroutermanagementauthslice",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "openrouter-management-auth-slice",
+      "entry": "bin/openrouter-management-auth-slice.mjs"
+    },
+    "mcp": {
+      "bin": "openrouter-management-auth-slice-mcp",
+      "entry": "bin/openrouter-management-auth-slice-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /activity",
+      "operationId": "getUserActivity",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "activity",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "activity",
+          "get"
+        ],
+        "asyncPath": [
+          "activity",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Activity",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "activity",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_activity_get"
+      },
+      "docs": {
+        "resource": "activity",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /byok",
+      "operationId": "listBYOKKeys",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "byok",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "byok",
+          "list"
+        ],
+        "asyncPath": [
+          "byok",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Byok",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "byok",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_byok_list"
+      },
+      "docs": {
+        "resource": "byok",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /credits",
+      "operationId": "getCredits",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "credits",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "credits",
+          "list"
+        ],
+        "asyncPath": [
+          "credits",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Credits",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "credits",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_credits_list"
+      },
+      "docs": {
+        "resource": "credits",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /observability/destinations",
+      "operationId": "listObservabilityDestinations",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "observabilityDestinations",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "observability_destinations",
+          "list"
+        ],
+        "asyncPath": [
+          "observability_destinations",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ObservabilityDestinations",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "observability-destinations",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_observability_destinations_lis"
+      },
+      "docs": {
+        "resource": "observabilityDestinations",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /scim/group-mappings",
+      "operationId": "listScimGroupMappings",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scimGroupMappings",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scim_group_mappings",
+          "list"
+        ],
+        "asyncPath": [
+          "scim_group_mappings",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScimGroupMappings",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scim-group-mappings",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_scim_group_mappings_list"
+      },
+      "docs": {
+        "resource": "scimGroupMappings",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /scim/groups",
+      "operationId": "listScimGroups",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "scimGroups",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "scim_groups",
+          "list"
+        ],
+        "asyncPath": [
+          "scim_groups",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ScimGroups",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "scim-groups",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_scim_groups_list"
+      },
+      "docs": {
+        "resource": "scimGroups",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /guardrails",
+      "operationId": "listGuardrails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "guardrails",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "guardrails",
+          "list"
+        ],
+        "asyncPath": [
+          "guardrails",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Guardrails",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "guardrails",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_guardrails_list"
+      },
+      "docs": {
+        "resource": "guardrails",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /guardrails/assignments/keys",
+      "operationId": "listKeyAssignments",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "guardrails",
+          "listAssignmentsKeys"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "guardrails",
+          "list_assignments_keys"
+        ],
+        "asyncPath": [
+          "guardrails",
+          "list_assignments_keys"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Guardrails",
+        "method": "GetAssignmentsKeys",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "guardrails",
+          "list-assignments-keys"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_guardrails_list_assignments_ke"
+      },
+      "docs": {
+        "resource": "guardrails",
+        "method": "listAssignmentsKeys"
+      }
+    },
+    {
+      "key": "GET /keys",
+      "operationId": "list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "keys",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "keys",
+          "list"
+        ],
+        "asyncPath": [
+          "keys",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Keys",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "keys",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_keys_list"
+      },
+      "docs": {
+        "resource": "keys",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /guardrails/assignments/members",
+      "operationId": "listMemberAssignments",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "guardrails",
+          "listAssignmentsMembers"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "guardrails",
+          "list_assignments_members"
+        ],
+        "asyncPath": [
+          "guardrails",
+          "list_assignments_members"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Guardrails",
+        "method": "GetAssignmentsMembers",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "guardrails",
+          "list-assignments-members"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_guardrails_list_assignments_me"
+      },
+      "docs": {
+        "resource": "guardrails",
+        "method": "listAssignmentsMembers"
+      }
+    },
+    {
+      "key": "GET /organization/members",
+      "operationId": "listOrganizationMembers",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "organizationMembers",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "organization_members",
+          "list"
+        ],
+        "asyncPath": [
+          "organization_members",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "OrganizationMembers",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "organization-members",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_organization_members_list"
+      },
+      "docs": {
+        "resource": "organizationMembers",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /analytics/meta",
+      "operationId": "getAnalyticsMeta",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "analyticsMeta",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "analytics_meta",
+          "get"
+        ],
+        "asyncPath": [
+          "analytics_meta",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "AnalyticsMeta",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "analytics-meta",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_analytics_meta_get"
+      },
+      "docs": {
+        "resource": "analyticsMeta",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /workspaces",
+      "operationId": "listWorkspaces",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "workspaces",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "workspaces",
+          "list"
+        ],
+        "asyncPath": [
+          "workspaces",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Workspaces",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "workspaces",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "open_router_management_auth_slice_workspaces_list"
+      },
+      "docs": {
+        "resource": "workspaces",
+        "method": "list"
+      }
+    }
+  ]
+}

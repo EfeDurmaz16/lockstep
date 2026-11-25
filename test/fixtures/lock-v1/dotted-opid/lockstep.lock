@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /items ProductCatalog.list": {
+      "kind": "operation",
+      "key": "op:GET /items ProductCatalog.list",
+      "sourceHash": "726e7549c8c4f71aecccdd13ad6b68ba9ebda18d404d9644882bce5b49b20bea",
+      "resource": "items",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/items",
+      "docs": {
+        "summary": "productcatalog.list",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

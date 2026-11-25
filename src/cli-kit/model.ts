@@ -8,6 +8,7 @@
 import type { ApiIR, AuthKind, BodyEncoding, Operation, OperationKind, Param, Schema } from "../ir.js";
 import { IDEMPOTENCY_HEADER } from "../ir.js";
 import { asObject, resolveSchema, scalarKind } from "../schema.js";
+import { CLI_BUILTINS, CLI_GLOBAL_FLAGS } from "../client/targets/registry.js";
 
 /** How a flag value is read from argv. `json` takes one JSON document. */
 export type CliValueType = "string" | "integer" | "number" | "boolean" | "json";
@@ -75,6 +76,8 @@ export interface CliCommand {
   /** Example argument lists, without the binary name. Each one parses against this table. */
   examples: string[];
   auth: boolean;
+  /** Set on a deprecated alias row: the key of the command it runs. */
+  aliasOf?: string;
 }
 
 export interface CliEnvNames {
@@ -109,6 +112,10 @@ export interface CliOperationInput {
   resource: string;
   /** The semantic TypeScript method (`list`, `listItems`, `delete_`). */
   method: string;
+  /** The command group and command the client model names (`orders`, `list-items`). */
+  cli: { group: string; command: string };
+  /** Deprecated spellings that still dispatch to this command: the flat names of a nested one (design-pr3 decision 4). */
+  cliAliases?: ReadonlyArray<{ group: string; command: string }>;
   /** Singular noun for prose (`order`). */
   singular: string;
   /** Seed value per path param that the reference server knows. */
@@ -130,17 +137,13 @@ export interface CliModelInput {
   api: ApiIR;
   bin: string;
   version: string;
+  /** The env names the CLI reads: the kit identity's credential and base URL names, and its CLI-only ones. */
+  env: CliEnvNames;
   operations: CliOperationInput[];
 }
 
-/** Built-in command groups. An API resource with one of these names is renamed `<name>-api`. */
-export const CLI_BUILTINS = ["help", "auth", "completion"] as const;
-
-/** Flags every command accepts. A param that would shadow one is renamed with its location. */
-export const CLI_GLOBAL_FLAGS = [
-  "json", "jsonl", "human", "fields", "base-url", "profile", "timeout", "max-retries",
-  "verbose", "debug", "dry-run", "yes", "no-input", "no-color", "help", "version",
-] as const;
+/** Built-in command groups and the flags every command accepts: defined in the target registry. */
+export { CLI_BUILTINS, CLI_GLOBAL_FLAGS };
 
 
 export function kebab(raw: string): string {
@@ -154,22 +157,15 @@ export function kebab(raw: string): string {
   return out || "x";
 }
 
-/** `HARBOR` from `harbor`, `ACME_PAY` from `acme-pay`. Never empty, never starts with a digit. */
-export function cliEnvPrefix(bin: string): string {
-  const upper = bin.toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-  if (!upper) return "API";
-  return /^[0-9]/.test(upper) ? `API_${upper}` : upper;
-}
-
-export function cliEnvNames(bin: string): CliEnvNames {
-  const prefix = cliEnvPrefix(bin);
-  return {
-    apiKey: `${prefix}_API_KEY`,
-    baseUrl: `${prefix}_BASE_URL`,
-    profile: `${prefix}_PROFILE`,
-    configDir: `${prefix}_CONFIG_DIR`,
-    debug: `${prefix}_DEBUG`,
-  };
+/** The env names the generated CLI in `cli.ts` reads, from its command table: the kit identity's names. */
+export function cliEnvOfFiles(files: Readonly<Record<string, string>>): CliEnvNames | undefined {
+  const match = /\n {2}"env": (\{[^}]*\})/.exec(files["cli.ts"] ?? "");
+  if (!match?.[1]) return undefined;
+  try {
+    return JSON.parse(match[1]) as CliEnvNames;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The `bin` a generated package.json declares, so callers can find the CLI's env names. */
@@ -186,9 +182,8 @@ export function cliBinFromPackageJson(text: string | undefined): string | undefi
 
 /** Environment for a process that runs a generated CLI against `baseUrl`. */
 export function cliProcessEnv(files: Record<string, string>, baseUrl: string, token?: string): Record<string, string> {
-  const bin = cliBinFromPackageJson(files["package.json"]);
-  if (!bin) return {};
-  const names = cliEnvNames(bin);
+  const names = cliEnvOfFiles(files);
+  if (!names) return {};
   return { [names.baseUrl]: baseUrl, ...(token ? { [names.apiKey]: token } : {}) };
 }
 
@@ -472,31 +467,6 @@ function commandSummary(op: Operation, resource: string, name: string): string {
 }
 
 /**
- * CLI spellings for SDK names, in operation order: kebab-case, built-in groups
- * renamed `<name>-api`, and a counter on the rare kebab collision. The surface
- * plan and the command table both call this, so they cannot disagree.
- */
-export function cliNames(rows: ReadonlyArray<{ resource: string; method: string }>): Array<{ resource: string; command: string }> {
-  const resources = new Map<string, string>();
-  const usedResources = new Set<string>();
-  const usedCommands = new Set<string>();
-  return rows.map((row) => {
-    let resource = resources.get(row.resource);
-    if (!resource) {
-      const base = (CLI_BUILTINS as readonly string[]).includes(kebab(row.resource)) ? `${kebab(row.resource)}-api` : kebab(row.resource);
-      resource = base;
-      for (let i = 2; usedResources.has(resource); i += 1) resource = `${base}-${i}`;
-      usedResources.add(resource);
-      resources.set(row.resource, resource);
-    }
-    let command = kebab(row.method);
-    for (let i = 2; usedCommands.has(`${resource} ${command}`); i += 1) command = `${kebab(row.method)}-${i}`;
-    usedCommands.add(`${resource} ${command}`);
-    return { resource, command };
-  });
-}
-
-/**
  * Path params in the order they appear in the path template, which is the
  * order the CLI takes them as positional arguments. A spec may declare them in
  * any order; `/orgs/{org_id}/requests/{id}` always reads `<org-id> <id>`. A
@@ -516,13 +486,13 @@ export function pathParamsInPathOrder(op: Pick<Operation, "path" | "pathParams">
 /** Build the command table. Deterministic: the same IR always gives the same table. */
 export function buildCliModel(input: CliModelInput): CliModel {
   const { api, bin } = input;
-  const spelled = cliNames(input.operations);
-  const resourceNames = new Map(input.operations.map((row, index) => [row.resource, spelled[index]!.resource]));
+  // Group and command names are the client model's (src/client/names/collisions.ts); this table only arranges them.
+  const resourceNames = new Map(input.operations.map((row) => [row.resource, row.cli.group]));
   const commands: CliCommand[] = [];
-  for (const [index, row] of input.operations.entries()) {
+  for (const row of input.operations) {
     const { op } = row;
-    const resource = spelled[index]!.resource;
-    const name = spelled[index]!.command;
+    const resource = row.cli.group;
+    const name = row.cli.command;
     const pageable = row.pageable;
     const write = !["GET", "QUERY"].includes(op.method.toUpperCase());
     const declaresKey = op.headerParams.some((param) => param.name.toLowerCase() === IDEMPOTENCY_HEADER);
@@ -594,12 +564,24 @@ export function buildCliModel(input: CliModelInput): CliModel {
     command.examples = buildExamples(command, row, api.schemas);
     commands.push(command);
   }
+  // A deprecated flat alias is its own command row that runs the same call, marked deprecated, under its group.
+  const keys = new Set(commands.map((command) => command.key));
+  for (const [index, row] of input.operations.entries()) {
+    const original = commands[index]!;
+    for (const alias of row.cliAliases ?? []) {
+      const key = `${alias.group} ${alias.command}`;
+      if (keys.has(key)) continue;
+      keys.add(key);
+      commands.push({ ...original, key, resource: alias.group, name: alias.command, aliases: [], deprecated: true, aliasOf: original.key, summary: `${original.summary} (use ${original.key})` });
+      if (![...resourceNames.values()].includes(alias.group)) resourceNames.set(`\0${alias.group}`, alias.group);
+    }
+  }
   const shownNames = new Set(resourceNames.values());
   const resources = [...resourceNames.entries()].map(([source, name]) => {
     const row = input.operations.find((candidate) => candidate.resource === source);
     // A script written against the SDK's namespace (`productCatalog`) keeps working. The
     // spelling is never a built-in command or another resource's shown name.
-    const aliased = source !== name && !shownNames.has(source) && !(CLI_BUILTINS as readonly string[]).includes(source);
+    const aliased = !source.startsWith("\0") && source !== name && !shownNames.has(source) && !(CLI_BUILTINS as readonly string[]).includes(source);
     return { name, summary: row ? `${row.singular || name} records` : name, ...(aliased ? { aliases: [source] } : {}) };
   });
   return {
@@ -611,7 +593,7 @@ export function buildCliModel(input: CliModelInput): CliModel {
     baseUrl: api.baseUrl,
     auth: api.authScheme?.kind ?? api.auth,
     secretNames: secretNames(api),
-    env: cliEnvNames(bin),
+    env: input.env,
     resources,
     commands,
   };

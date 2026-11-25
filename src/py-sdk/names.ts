@@ -6,19 +6,9 @@
  * SyntaxError at `import <pkg>`, while the same code in one file imports fine.
  */
 
-/** Hard keywords (Python 3.13 `keyword.kwlist`). Never valid as a module segment. */
-export const PY_HARD_KEYWORDS: ReadonlySet<string> = new Set([
-  "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else",
-  "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise",
-  "return", "try", "while", "with", "yield",
-]);
-
-/**
- * Soft keywords (`keyword.softkwlist`). Legal module names today, but a module
- * called `match` or `type` reads badly next to the statement and a future
- * Python may harden them, so the generator escapes them too.
- */
-export const PY_SOFT_KEYWORDS: ReadonlySet<string> = new Set(["_", "case", "match", "type"]);
+/** Hard and soft keywords (Python 3.13 `keyword.kwlist`, `keyword.softkwlist`): defined in the target registry. */
+import { PY_HARD_KEYWORDS, PY_SOFT_KEYWORDS } from "../client/targets/registry.js";
+export { PY_HARD_KEYWORDS, PY_SOFT_KEYWORDS };
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

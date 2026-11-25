@@ -1,0 +1,23 @@
+{
+  "spec": "asana",
+  "counts": {
+    "allof-merged-object": 28,
+    "diagnostic-added": 6,
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 210,
+    "diagnostic-reworded": 3,
+    "diagnostic-unused-component": 1,
+    "response-ref-now-typed": 274,
+    "sibling-ref-now-ref": 7
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 215,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 271,
+    "graph": 271
+  }
+}

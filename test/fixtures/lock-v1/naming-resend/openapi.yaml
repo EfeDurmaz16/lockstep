@@ -1,0 +1,1660 @@
+openapi: 3.0.3
+info:
+  title: Resend
+  version: 1.1.0
+  description: 'Trimmed from resend/resend-openapi (main, 2026-11-17): routes, operationIds and summaries only.'
+servers:
+- url: https://api.resend.com
+paths:
+  /emails:
+    post:
+      operationId: emails/send
+      summary: Send an email
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: emails/list
+      summary: Retrieve a list of emails
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/{email_id}:
+    get:
+      operationId: emails/get
+      summary: Retrieve a single email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: emails/update
+      summary: Update a single email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/{email_id}/cancel:
+    post:
+      operationId: emails/cancel
+      summary: Cancel the schedule of the e-mail.
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/{email_id}/share:
+    post:
+      operationId: emails/share
+      summary: Create a shareable link for a sent or received email.
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/batch:
+    post:
+      operationId: emails/send-batch
+      summary: Trigger up to 100 batch emails at once.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/{email_id}/attachments:
+    get:
+      operationId: emails/list-attachments
+      summary: Retrieve a list of attachments for a sent email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/{email_id}/attachments/{attachment_id}:
+    get:
+      operationId: emails/get-attachment
+      summary: Retrieve a single attachment for a sent email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/receiving:
+    get:
+      operationId: emails/list-receiving
+      summary: Retrieve a list of received emails
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/receiving/{email_id}:
+    get:
+      operationId: emails/get-receiving
+      summary: Retrieve a single received email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/receiving/{email_id}/attachments:
+    get:
+      operationId: emails/list-receiving-attachments
+      summary: Retrieve a list of attachments for a received email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/receiving/{email_id}/attachments/{attachment_id}:
+    get:
+      operationId: emails/get-receiving-attachment
+      summary: Retrieve a single attachment for a received email
+      parameters:
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: attachment_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /emails/metrics:
+    get:
+      operationId: emails/metrics
+      summary: Retrieve account-level email metrics
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains:
+    post:
+      operationId: domains/create
+      summary: Create a new domain
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: domains/list
+      summary: Retrieve a list of domains
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains/{domain_id}:
+    get:
+      operationId: domains/get
+      summary: Retrieve a single domain
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: domains/update
+      summary: Update an existing domain
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: domains/remove
+      summary: Remove an existing domain
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains/{domain_id}/verify:
+    post:
+      operationId: domains/verify
+      summary: Verify an existing domain
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains/claim:
+    post:
+      operationId: domains/create-claim
+      summary: Claim a domain
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains/{domain_id}/claim:
+    get:
+      operationId: domains/get-claim
+      summary: Retrieve a domain claim
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /domains/{domain_id}/claim/verify:
+    post:
+      operationId: domains/verify-claim
+      summary: Verify a domain claim
+      parameters:
+      - name: domain_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /api-keys:
+    post:
+      operationId: api-keys/create
+      summary: Create a new API key
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: api-keys/list
+      summary: Retrieve a list of API keys
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /api-keys/{api_key_id}:
+    patch:
+      operationId: api-keys/update
+      summary: Update an existing API key
+      parameters:
+      - name: api_key_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: api-keys/remove
+      summary: Remove an existing API key
+      parameters:
+      - name: api_key_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /oauth/grants:
+    get:
+      operationId: oauth/list-grants
+      summary: Retrieve a list of OAuth grants
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /oauth/grants/{oauth_grant_id}:
+    delete:
+      operationId: oauth/revoke-grant
+      summary: Revoke an OAuth grant
+      parameters:
+      - name: oauth_grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts:
+    post:
+      operationId: broadcasts/create
+      summary: Create a broadcast
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: broadcasts/list
+      summary: Retrieve a list of broadcasts
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}:
+    delete:
+      operationId: broadcasts/remove
+      summary: Remove an existing broadcast that is in the draft status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: broadcasts/get
+      summary: Retrieve a single broadcast
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: broadcasts/update
+      summary: Update an existing broadcast
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}/send:
+    post:
+      operationId: broadcasts/send
+      summary: Send or schedule a broadcast
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}/cancel:
+    post:
+      operationId: broadcasts/cancel
+      summary: Cancel a broadcast
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}/duplicate:
+    post:
+      operationId: broadcasts/duplicate
+      summary: Duplicate a broadcast
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}/recipients:
+    get:
+      operationId: broadcasts/recipients
+      summary: Retrieve broadcast recipients
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /broadcasts/{id}/clicked-links:
+    get:
+      operationId: broadcasts/list-clicked-links
+      summary: Retrieve a broadcast's clicked links
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks:
+    post:
+      operationId: webhooks/create
+      summary: Create a new webhook
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: webhooks/list
+      summary: Retrieve a list of webhooks
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}:
+    get:
+      operationId: webhooks/get
+      summary: Retrieve a single webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: webhooks/update
+      summary: Update an existing webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: webhooks/remove
+      summary: Remove an existing webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}/signing-secret/rotate:
+    post:
+      operationId: webhooks/rotate-signing-secret
+      summary: Rotate a webhook signing secret
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}/events:
+    get:
+      operationId: webhooks/list-events
+      summary: Retrieve a list of webhook events
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}/events/{event_id}:
+    get:
+      operationId: webhooks/get-event
+      summary: Retrieve a single webhook event
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}/events/{event_id}/replay:
+    post:
+      operationId: webhooks/replay-event
+      summary: Replay a webhook event
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /webhooks/{webhook_id}/events/{event_id}/attempts:
+    get:
+      operationId: webhooks/list-event-attempts
+      summary: Retrieve a list of webhook event attempts
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: event_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /suppressions:
+    post:
+      operationId: suppressions/add
+      summary: Create a suppression
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: suppressions/list
+      summary: Retrieve a list of suppressions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /suppressions/batch/add:
+    post:
+      operationId: suppressions/batch-add
+      summary: Add up to 100 suppressions at once
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /suppressions/batch/remove:
+    post:
+      operationId: suppressions/batch-remove
+      summary: Remove up to 100 suppressions at once
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /suppressions/{suppression}:
+    get:
+      operationId: suppressions/get
+      summary: Retrieve a single suppression by ID or email
+      parameters:
+      - name: suppression
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: suppressions/remove
+      summary: Remove a single suppression by ID or email
+      parameters:
+      - name: suppression
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes:
+    post:
+      operationId: inboxes/create
+      summary: Create an inbox
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    get:
+      operationId: inboxes/list
+      summary: Retrieve a list of inboxes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}:
+    get:
+      operationId: inboxes/get
+      summary: Retrieve a single inbox by ID or email address
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: inboxes/update
+      summary: Update an existing inbox by ID or email address
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: inboxes/remove
+      summary: Remove an existing inbox by ID or email address
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/agent:
+    get:
+      operationId: inboxes/get-agent
+      summary: Retrieve the agent settings for an inbox
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: inboxes/update-agent
+      summary: Update the agent settings for an inbox
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/labels:
+    get:
+      operationId: inboxes/list-labels
+      summary: Retrieve a list of inbox labels
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    post:
+      operationId: inboxes/create-label
+      summary: Create a label on an inbox
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/labels/{label_id}:
+    patch:
+      operationId: inboxes/update-label
+      summary: Update an existing inbox label
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: label_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: inboxes/remove-label
+      summary: Remove an existing inbox label
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: label_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads:
+    get:
+      operationId: inboxes/list-threads
+      summary: Retrieve a list of inbox threads
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/search:
+    get:
+      operationId: inboxes/search-threads
+      summary: Search the threads of an inbox
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}:
+    get:
+      operationId: inboxes/get-thread
+      summary: Retrieve a single inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: inboxes/update-thread
+      summary: Update an existing inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: inboxes/remove-thread
+      summary: Remove an existing inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/labels:
+    post:
+      operationId: inboxes/add-thread-labels
+      summary: Add labels to an inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    put:
+      operationId: inboxes/set-thread-labels
+      summary: Set the labels of an inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/labels/{label_id}:
+    delete:
+      operationId: inboxes/remove-thread-label
+      summary: Remove a label from an inbox thread
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: label_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/emails:
+    get:
+      operationId: inboxes/list-thread-emails
+      summary: Retrieve a list of thread emails
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}:
+    get:
+      operationId: inboxes/get-thread-email
+      summary: Retrieve a single thread email
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/reply:
+    post:
+      operationId: inboxes/reply-thread-email
+      summary: Reply to a thread email
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/threads/{thread_id}/emails/{email_id}/forward:
+    post:
+      operationId: inboxes/forward-thread-email
+      summary: Forward a thread email
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: thread_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: email_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/drafts:
+    get:
+      operationId: inboxes/list-drafts
+      summary: Retrieve a list of drafts
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    post:
+      operationId: inboxes/create-draft
+      summary: Create a draft
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/drafts/{draft_id}:
+    get:
+      operationId: inboxes/get-draft
+      summary: Retrieve a single draft
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: draft_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    patch:
+      operationId: inboxes/update-draft
+      summary: Update an existing draft
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: draft_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+    delete:
+      operationId: inboxes/remove-draft
+      summary: Remove an existing draft
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: draft_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+  /inboxes/{inbox_id}/drafts/{draft_id}/send:
+    post:
+      operationId: inboxes/send-draft
+      summary: Send a draft
+      parameters:
+      - name: inbox_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: draft_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string

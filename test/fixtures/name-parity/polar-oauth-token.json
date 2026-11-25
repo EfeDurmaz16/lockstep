@@ -1,0 +1,919 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Polar API (trimmed)",
+    "version": "2026-10",
+    "baseUrl": "https://api.polar.sh"
+  },
+  "env": {
+    "ts": {
+      "credential": "POLAR_API_TRIMMED_API_KEY",
+      "baseUrl": "POLAR_API_TRIMMED_BASE_URL"
+    },
+    "python": {
+      "credential": "POLAR_API_TRIMMED_API_KEY",
+      "baseUrl": "POLAR_API_TRIMMED_BASE_URL"
+    },
+    "go": {
+      "credential": "POLARTRIMMED_API_KEY",
+      "baseUrl": "POLARTRIMMED_BASE_URL"
+    },
+    "cli": {
+      "credential": "POLAR_API_TRIMMED_API_KEY",
+      "baseUrl": "POLAR_API_TRIMMED_BASE_URL"
+    },
+    "mcp": {
+      "credential": "POLAR_API_TRIMMED_API_KEY",
+      "baseUrl": "POLAR_API_TRIMMED_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "polar-api-trimmed",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PolarAPITrimmedClient"
+    },
+    "python": {
+      "name": "polar-api-trimmed",
+      "importRoot": "src",
+      "module": "polar_api_trimmed",
+      "clientClass": "PolarAPITrimmedClient",
+      "asyncClientClass": "AsyncPolarAPITrimmedClient"
+    },
+    "go": {
+      "module": "example.com/polartrimmed",
+      "dir": "go",
+      "pkg": "polartrimmed",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "polar-api-trimmed",
+      "entry": "bin/polar-api-trimmed.mjs"
+    },
+    "mcp": {
+      "bin": "polar-api-trimmed-mcp",
+      "entry": "bin/polar-api-trimmed-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/customer-portal/wallets/{id}",
+      "operationId": "customer_portal:wallets:get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customerPortalWallets",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customer_portal_wallets",
+          "get"
+        ],
+        "asyncPath": [
+          "customer_portal_wallets",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CustomerPortalWallets",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customer-portal-wallets",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_customer_portal_wallets_get"
+      },
+      "docs": {
+        "resource": "customerPortalWallets",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/customer-portal/wallets/",
+      "operationId": "customer_portal:wallets:list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customerPortalWallets",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customer_portal_wallets",
+          "list"
+        ],
+        "asyncPath": [
+          "customer_portal_wallets",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "sorting",
+              "name": "sorting"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "customer_portal_wallets",
+            "paginate"
+          ],
+          "asyncPath": [
+            "customer_portal_wallets",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CustomerPortalWallets",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomerPortalWalletsListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customer-portal-wallets",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "limit": "--page-size",
+          "sorting": "--sorting"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_customer_portal_wallets_list"
+      },
+      "docs": {
+        "resource": "customerPortalWallets",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/customers/export",
+      "operationId": "customers:export",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customersExport",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers_export",
+          "list"
+        ],
+        "asyncPath": [
+          "customers_export",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "organization_id",
+              "name": "organization_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "CustomersExport",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomersExportParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers-export",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "organization_id": "--organization-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_customers_export_list"
+      },
+      "docs": {
+        "resource": "customersExport",
+        "method": "list"
+      }
+    },
+    {
+      "key": "PATCH /v1/event-types/{id}",
+      "operationId": "event-types:update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "eventTypes",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "event_types",
+          "update"
+        ],
+        "asyncPath": [
+          "event_types",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "label",
+                "name": "label"
+              },
+              {
+                "wire": "label_property_selector",
+                "name": "label_property_selector"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "EventTypes",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "EventTypeUpdate",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "event-types",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_event_types_update"
+      },
+      "docs": {
+        "resource": "eventTypes",
+        "method": "update"
+      }
+    },
+    {
+      "key": "POST /v1/license-keys/deactivate",
+      "operationId": "license_keys:deactivate",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "licenseKeys",
+          "deactivate"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "license_keys",
+          "deactivate"
+        ],
+        "asyncPath": [
+          "license_keys",
+          "deactivate"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "key",
+                "name": "key"
+              },
+              {
+                "wire": "organization_id",
+                "name": "organization_id"
+              },
+              {
+                "wire": "activation_id",
+                "name": "activation_id"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "LicenseKeys",
+        "method": "Deactivate",
+        "pathArgs": [],
+        "body": {
+          "type": "LicenseKeyDeactivate",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "license-keys",
+          "deactivate"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_license_keys_deactivate"
+      },
+      "docs": {
+        "resource": "licenseKeys",
+        "method": "deactivate"
+      }
+    },
+    {
+      "key": "GET /v1/metrics/limits",
+      "operationId": "metrics:limits",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "metricsLimits",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "metrics_limits",
+          "list"
+        ],
+        "asyncPath": [
+          "metrics_limits",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MetricsLimits",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "metrics-limits",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_metrics_limits_list"
+      },
+      "docs": {
+        "resource": "metricsLimits",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/oauth2/revoke",
+      "operationId": "oauth2:revoke_token",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "oauth2",
+          "revoke"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "oauth2",
+          "revoke"
+        ],
+        "asyncPath": [
+          "oauth2",
+          "revoke"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "token",
+                "name": "token"
+              },
+              {
+                "wire": "token_type_hint",
+                "name": "token_type_hint"
+              },
+              {
+                "wire": "client_id",
+                "name": "client_id"
+              },
+              {
+                "wire": "client_secret",
+                "name": "client_secret"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Oauth2",
+        "method": "Revoke",
+        "pathArgs": [],
+        "body": {
+          "type": "RevokeTokenRequest",
+          "optional": false,
+          "encoding": "form"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "oauth2",
+          "revoke"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_oauth2_revoke"
+      },
+      "docs": {
+        "resource": "oauth2",
+        "method": "revoke"
+      }
+    },
+    {
+      "key": "GET /v1/oauth2/userinfo",
+      "operationId": "oauth2:userinfo",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "oauth2",
+          "getUserinfo"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "oauth2",
+          "get_userinfo"
+        ],
+        "asyncPath": [
+          "oauth2",
+          "get_userinfo"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Oauth2",
+        "method": "GetUserinfo",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "oauth2",
+          "get-userinfo"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_oauth2_get_userinfo"
+      },
+      "docs": {
+        "resource": "oauth2",
+        "method": "getUserinfo"
+      }
+    },
+    {
+      "key": "POST /v1/oauth2/introspect",
+      "operationId": "oauth2:introspect_token",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "oauth2",
+          "introspect"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "oauth2",
+          "introspect"
+        ],
+        "asyncPath": [
+          "oauth2",
+          "introspect"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "token",
+                "name": "token"
+              },
+              {
+                "wire": "token_type_hint",
+                "name": "token_type_hint"
+              },
+              {
+                "wire": "client_id",
+                "name": "client_id"
+              },
+              {
+                "wire": "client_secret",
+                "name": "client_secret"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Oauth2",
+        "method": "Introspect",
+        "pathArgs": [],
+        "body": {
+          "type": "IntrospectTokenRequest",
+          "optional": false,
+          "encoding": "form"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "oauth2",
+          "introspect"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_oauth2_introspect"
+      },
+      "docs": {
+        "resource": "oauth2",
+        "method": "introspect"
+      }
+    },
+    {
+      "key": "GET /v1/orders/{id}/receipt",
+      "operationId": "orders:receipt",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "getReceipt"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "get_receipt"
+        ],
+        "asyncPath": [
+          "orders",
+          "get_receipt"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "GetReceipt",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "get-receipt"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_orders_get_receipt"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "getReceipt"
+      }
+    },
+    {
+      "key": "POST /v1/webhooks/events/{id}/redeliver",
+      "operationId": "webhooks:redeliver_webhook_event",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "webhooksEvents",
+          "redeliver"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "webhooks_events",
+          "redeliver"
+        ],
+        "asyncPath": [
+          "webhooks_events",
+          "redeliver"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "WebhooksEvents",
+        "method": "Redeliver",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "webhooks-events",
+          "redeliver"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_api_trimmed_webhooks_events_redeliver"
+      },
+      "docs": {
+        "resource": "webhooksEvents",
+        "method": "redeliver"
+      }
+    }
+  ]
+}

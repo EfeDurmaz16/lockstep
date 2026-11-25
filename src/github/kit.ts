@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
-import { buildSurfacePlan, generateSurfaces, type GenerateOptions, type SurfaceOperationPlan } from "../generate.js";
-import { isGraphqlSource, parseGraphql } from "../graphql.js";
+import type { GeneratedLanguageWord, TargetId } from "../client/targets/registry.js";
+import type { SurfaceOperationPlan } from "../legacy-emit/plan.js";
+import { planClient } from "../client/plan.js";
+import { generateKit, kitFiles } from "../kit/generate.js";
+import { inputsOf, projectLoadOptions, type GenerationInputs } from "../kit/inputs.js";
+import { legacyNamesOf, type LegacyNames } from "../legacy-emit/adapter.js";
+import { isGraphqlSource } from "../graphql.js";
 import type { ApiIR } from "../ir.js";
-import type { Lockfile } from "../lockfile.js";
-import { parseOpenApi } from "../parse.js";
+import { graphOfView, legacyApi } from "../graph/legacy.js";
 import type { ProjectConfig } from "../project.js";
 
 /** The parts of a kit a reader thinks of as separate deliverables. */
-export type KitSurface = "typescript" | "python" | "go" | "cli" | "mcp" | "docs" | "release";
+export type KitSurface = GeneratedLanguageWord | Exclude<TargetId, "ts" | "python" | "go"> | "release";
 
 export const SURFACE_LABEL: Record<KitSurface, string> = {
   typescript: "TypeScript SDK",
@@ -34,8 +38,8 @@ export function surfaceOfFile(file: string): KitSurface {
 
 export function parseSpec(path: string, text: string, project?: ProjectConfig): ApiIR {
   return isGraphqlSource(path)
-    ? parseGraphql(path, text, project?.name ? { name: project.name } : undefined)
-    : parseOpenApi(path, text, project?.overlay, project?.webhookSignature);
+    ? legacyApi(path, { text, ...(project?.name ? { graphqlName: project.name } : {}) })
+    : legacyApi(path, { text, ...projectLoadOptions(project) });
 }
 
 export interface KitInputs {
@@ -43,35 +47,67 @@ export interface KitInputs {
   specText?: string;
   /** Overrides publish.version from the project. */
   version?: string;
-  /** Full CHANGELOG.md text to ship instead of the one-entry default. */
+  /** The kit's CHANGELOG.md as the repository holds it, or as the bump writes it. */
   changelog?: string;
-  lockfile?: Lockfile;
+  /** The kit's lockstep.lock, ci/lockstep.yml and lockstep.yaml as the repository holds them. */
+  lock?: string;
+  workflow?: string;
+  projectFile?: string;
+  /** The kit's stored spec copy as the repository holds it: a v1 lock is migrated against it. */
+  storedSpec?: { path: string; text: string };
 }
 
-/** Generate a kit with the same options `lockstep generate` uses for this project. */
-export function generateKit(api: ApiIR, inputs: KitInputs = {}): Record<string, string> {
-  const project = inputs.project;
-  const publish = inputs.version
-    ? { ...(project?.publish ?? {}), version: inputs.version }
-    : project?.publish;
-  const options: GenerateOptions = {
-    sanitizeIds: true,
-    ...(publish ? { publish } : {}),
-    ...(project?.pythonFloor ? { pythonFloor: project.pythonFloor } : {}),
-    ...(inputs.specText !== undefined ? { specText: inputs.specText } : {}),
-    ...(project?.naming ? { naming: project.naming } : {}),
-    ...(project?.style ? { style: project.style } : {}),
-    ...(inputs.lockfile ? { lockfile: inputs.lockfile } : {}),
-    ...(project?.mcpMode ? { mcpMode: project.mcpMode } : {}),
-    ...(inputs.changelog !== undefined ? { changelog: inputs.changelog } : {}),
+/**
+ * The kit files generation reads from a kit folder, read from a repository instead (`read` takes a path in the
+ * kit): the lock, the changelog, the action pin's workflow, the kit's own lockstep.yaml and its stored spec copy.
+ */
+export async function readRepoKit(read: (name: string) => Promise<string | undefined>, sourceName: string): Promise<Pick<KitInputs, "lock" | "changelog" | "workflow" | "projectFile" | "storedSpec">> {
+  const [lock, changelog, workflow, projectFile, stored] = await Promise.all([read("lockstep.lock"), read("CHANGELOG.md"), read("ci/lockstep.yml"), read("lockstep.yaml"), read(sourceName)]);
+  return {
+    ...(lock !== undefined ? { lock } : {}),
+    ...(changelog !== undefined ? { changelog } : {}),
+    ...(workflow !== undefined ? { workflow } : {}),
+    ...(projectFile !== undefined ? { projectFile } : {}),
+    ...(stored !== undefined ? { storedSpec: { path: sourceName, text: stored } } : {}),
   };
-  // generateSurfaces records aliases on the IR it is given. Work on a copy so
-  // generating twice from one parsed spec cannot leak state between runs.
-  return generateSurfaces(structuredClone(api), options).files;
+}
+
+/**
+ * The generation inputs of a kit a repository holds: inputsOf (the rules resolveInputs applies to a folder) over
+ * the files read from the repository, so pr-check regenerates what `lockstep generate` writes for the same kit.
+ */
+export function repoKitInputs(inputs: KitInputs = {}): GenerationInputs {
+  const stored = inputs.storedSpec;
+  return inputsOf({
+    ...(inputs.lock !== undefined ? { lock: inputs.lock } : {}),
+    ...(inputs.changelog !== undefined ? { changelog: inputs.changelog } : {}),
+    ...(inputs.workflow !== undefined ? { workflow: inputs.workflow } : {}),
+    ...(inputs.projectFile !== undefined ? { projectFile: inputs.projectFile } : {}),
+    ...(stored ? { storedSpec: () => stored } : {}),
+  }, {
+    cwd: process.cwd(),
+    project: inputs.project ?? null,
+    specOverride: inputs.project?.spec ?? "spec",
+    // No spec text: the kit holds no source copy and no project file of its own.
+    specText: inputs.specText ?? "",
+    ...(inputs.version ? { version: inputs.version } : {}),
+  });
+}
+
+/** Generate a kit with the inputs `lockstep generate` resolves for this project and the repository's kit files. */
+export function generateRepoKit(api: ApiIR, inputs: KitInputs = {}): Record<string, string> {
+  return kitFiles(generateKit(graphOfView(api), repoKitInputs(inputs), { view: api }));
+}
+
+/** The names of the kit a repository's spec generates, planned with the same inputs as generateRepoKit. */
+export function repoKitNames(api: ApiIR, project?: ProjectConfig): LegacyNames {
+  const inputs = repoKitInputs({ ...(project ? { project } : {}) });
+  const graph = graphOfView(api);
+  return legacyNamesOf(api, graph, planClient(graph, inputs.client, inputs.lock), inputs.options.sanitizeIds);
 }
 
 export function surfacePlanOf(api: ApiIR, project?: ProjectConfig): readonly SurfaceOperationPlan[] {
-  return buildSurfacePlan(structuredClone(api), true, project?.naming).operations;
+  return repoKitNames(api, project).surface.operations;
 }
 
 /** The SHA-1 git gives a blob with this content. Lets us compare to a tree without downloading files. */

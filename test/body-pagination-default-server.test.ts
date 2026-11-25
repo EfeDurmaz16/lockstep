@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces, tsEnvPrefix } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { kitIdentity } from "../src/client/identity.js";
 import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
 import { spawnPython } from "../src/python-floor.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -401,7 +402,7 @@ describe("body pagination and client server defaults", () => {
       }>;
       const Client = mod[clientClassName(ir)]!;
       // The env var carries the API's name, never the generator's.
-      envName = `${tsEnvPrefix(ir)}_BASE_URL`;
+      envName = kitIdentity(graphOf(ir)).baseUrlEnv;
       previous = process.env[envName];
       delete process.env[envName];
       expect((await new Client().raw.getDefault()).origin).toBe("spec");

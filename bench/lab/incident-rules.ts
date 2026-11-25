@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiIR } from "../../src/ir.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces } from "./compat.js";
 
 export const INCIDENT_RULES_VERSION = "incident-rules-0.1";
 

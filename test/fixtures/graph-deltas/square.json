@@ -1,0 +1,19 @@
+{
+  "spec": "square",
+  "counts": {
+    "diagnostic-added": 1,
+    "diagnostic-now-carried": 4,
+    "diagnostic-reworded": 1,
+    "sibling-ref-now-ref": 248
+  },
+  "normalized": {
+    "inlinedV1": 763,
+    "inlinedGraph": 763,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 332,
+    "graph": 332
+  }
+}

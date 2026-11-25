@@ -1,5 +1,5 @@
 import type { ApiIR, Omission } from "./ir.js";
-import { omissionSeverity } from "./omissions.js";
+import { omissionSeverity } from "./graph/diagnostics.js";
 
 /**
  * The part of `ir.degraded` that `generate`, `check` and the kit README must

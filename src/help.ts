@@ -41,7 +41,7 @@ Integrator
   trust [spec] [--base-url url] [--registry file]  spec vs live GET, plus published-SDK lag
 
 Also
-  analyze [spec] [--out ir.json]
+  analyze [spec] [--out graph.ndjson]
   init [--out lockstep.yaml] [--force]
   demo-harbor
   demo-evolve
@@ -113,9 +113,12 @@ const COMMANDS: Record<string, string> = {
 Print every operation, the name each surface gives it, the rule that chose the
 name, and the alternatives that lost. Reads lockstep.lock from --out or
 generate.out, so pinned names show as pinned; --fresh ignores the lock and
-shows what a new kit would get. --why adds the decision trace. --strict exits
-1 when any emitted name is a fallback (a last rung of the collision ladder,
-an underscore escape or a bare HTTP verb). Overrides: x-lockstep-name in the spec, names: in
+shows what a new kit would get. --why adds the decision trace. --json prints
+api, version, style, summary (rule counts and fallback names) and operations,
+each with its canonical name and its spelling on all six targets (with --why,
+its rule and trace too). --strict exits 1 when any emitted name is a fallback
+(a last rung of the collision ladder, an underscore escape or a bare HTTP
+verb), with either output. Overrides: x-lockstep-name in the spec, names: in
 lockstep.yaml. See docs/naming.md.
 `,
   "docs-check": DOCS_CHECK_HELP,
@@ -128,7 +131,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--python-lie] [--no-sanitize]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -146,6 +149,13 @@ A generated kit can run lockstep generate again from that folder.
 Docs: README.md for users (every example runs in check claim 4),
 MAINTAINING.md, api.md, reference/<resource>.md, llms.txt, llms-full.txt,
 AGENTS.md and skills/<api>-<resource>/SKILL.md.
+Also graph.ndjson (the spec as Lockstep read it), surface-manifest.v2.json,
+surface-contract.json, and lockstep.lock, which pins each operation's name on
+all six targets. A format 1 lock is migrated to format 2 on the first run; the
+notes print once. Every surface reads one credential name, <PREFIX>_API_KEY
+(or api.tokenEnv), and one base URL name, <PREFIX>_BASE_URL.
+Prints kept, degraded and omitted counts per target. --strict exits 1 and
+writes nothing when a target omits something the spec declares.
 --previous old-spec diffs the old spec against this one: CHANGELOG.md gets a
 grouped entry on top of the existing history, and MIGRATION.md shows before
 and after code for each breaking change.
@@ -201,7 +211,7 @@ Uses api.spec and generate.out from lockstep.yaml when omitted.
   check: `lockstep check [spec] [--limit N] [--max-omitted N|N%] [--no-sweep] [--require-oracle] [--json]
 lockstep check [spec] --against <url> [--limit N] [--token-env NAME|--token-stdin] [--header 'K: V']
 lockstep check [spec] --emulate <service> [--limit N]
-lockstep check --ir ir.json --base-url <url> --gen <dir>
+lockstep check --ir graph.ndjson --base-url <url> --gen <dir>
 
 First form regenerates fresh temporary surfaces from the resolved spec,
 starts a spec-derived reference server,
@@ -444,9 +454,11 @@ Next: lockstep recover --har traffic.har. See docs/recover.md.
 Fetch or read a spec and write the kit folder to lockstep-out.
 Same surfaces as lockstep generate, including CI and lockstep.yaml.
 `,
-  analyze: `lockstep analyze [spec] [--out ir.json]
+  analyze: `lockstep analyze [spec] [--out graph.ndjson]
 
 Print operation, resource, schema, and auth counts.
+--out writes the graph Lockstep read as graph.ndjson. A path ending in .json
+gets the older ir.json shape instead, with a notice.
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
   init: `lockstep init [--out lockstep.yaml] [--force]

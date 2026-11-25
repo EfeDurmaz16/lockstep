@@ -5,16 +5,18 @@ import { parseOmissionThreshold } from "../check-coverage.js";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../check.js";
 import type { EmulatorFixtureEvidence } from "../emulator-driver.js";
 import { judgeCheckScope, judgeOracleCheck } from "../exit-policy.js";
-import { clientClassName, generateSurfaces } from "../generate.js";
+import { clientClassName } from "../legacy-emit/plan.js";
+import { viewKitFiles } from "../kit/generate.js";
+import { readGraph } from "../graph/serialize.js";
+import { toLegacyIr } from "../graph/legacy.js";
 import { compare, formatReport, runHttp, runPython, runTs, type Step } from "../harness.js";
-import type { ApiIR } from "../ir.js";
 import { formatOracleCheck, runOracleCheck, withEmulator } from "../oracle-check.js";
 import { splitWaivedOmissions } from "../overlay.js";
 import { loadRawSpec } from "../raw-oracle.js";
 import { isSpecUrl } from "../spec-source.js";
 import { arg, parseHeaders, positiveNumberFlag, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
-import { loadProjectApi, mcpModeOf, mcpServerOf, projectOf, refuseStub, remoteRefOptions, reportJudgment, sources, specFrom } from "./shared.js";
+import { loadProjectApi, mcpModeOf, projectOf, refuseStub, remoteRefOptions, reportJudgment, sources, specFrom } from "./shared.js";
 import { exitAfterOutput } from "./exit.js";
 
 /** `check --ir file --base-url url --gen dir`: the first check, kept for its callers. */
@@ -23,7 +25,8 @@ async function checkIr(argv: string[]): Promise<void> {
   const baseUrl = arg("--base-url", argv);
   const gen = arg("--gen", argv);
   if (!irPath || !baseUrl || !gen) usage();
-  const ir = JSON.parse(readFileSync(resolve(irPath), "utf8")) as ApiIR;
+  // graph.ndjson, or an older kit's ir.json, which readGraph migrates.
+  const ir = toLegacyIr(readGraph(readFileSync(resolve(irPath), "utf8")));
   if (ir.omitted?.length) {
     throw new Error([
       "check --ir refuses an incomplete IR:",
@@ -73,7 +76,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const refused = splitWaivedOmissions(ir.omitted, waiveOmissions).refused.length > 0;
   const files = refused
     ? undefined
-    : generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), mcpServer: mcpServerOf(project), pythonFloor: project?.pythonFloor }).files;
+    : viewKitFiles(ir, { project: project ?? null, mcpMode: mcpModeOf(argv, project) });
   const conflict = localFlagConflict(argv);
   if (conflict) {
     process.stderr.write(`${conflict}\n`);
@@ -108,7 +111,7 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const rawSpecPath = specFrom(argv, project);
   const report = await runLocalCheck(ir, {
     limit,
-    files: files ?? generateSurfaces(ir, { sanitizeIds: true, naming: project?.naming, mcpMode: mcpModeOf(argv, project), pythonFloor: project?.pythonFloor }).files,
+    files: files ?? viewKitFiles(ir, { project: project ?? null, mcpMode: mcpModeOf(argv, project) }),
     waiveOmissions,
     rawSpec: loadRawSpec(
       rawSpecPath,

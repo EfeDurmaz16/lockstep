@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../../../src/parse.js";
-import { generateSurfaces } from "../../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import {
   anonymizeExcerpt,
   excerptGenerated,

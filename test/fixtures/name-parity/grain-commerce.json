@@ -1,0 +1,383 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Grain Generated API Seed",
+    "version": "0.0.0",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "GRAIN_GENERATED_API_SEED_API_KEY",
+      "baseUrl": "GRAIN_GENERATED_API_SEED_BASE_URL"
+    },
+    "python": {
+      "credential": "GRAIN_GENERATED_API_SEED_API_KEY",
+      "baseUrl": "GRAIN_GENERATED_API_SEED_BASE_URL"
+    },
+    "go": {
+      "credential": "GRAINGENERATEDSEED_API_KEY",
+      "baseUrl": "GRAINGENERATEDSEED_BASE_URL"
+    },
+    "cli": {
+      "credential": "GRAIN_GENERATED_API_SEED_API_KEY",
+      "baseUrl": "GRAIN_GENERATED_API_SEED_BASE_URL"
+    },
+    "mcp": {
+      "credential": "GRAIN_GENERATED_API_SEED_API_KEY",
+      "baseUrl": "GRAIN_GENERATED_API_SEED_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "grain-generated-api-seed",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "GrainGeneratedAPISeedClient"
+    },
+    "python": {
+      "name": "grain-generated-api-seed",
+      "importRoot": "src",
+      "module": "grain_generated_api_seed",
+      "clientClass": "GrainGeneratedAPISeedClient",
+      "asyncClientClass": "AsyncGrainGeneratedAPISeedClient"
+    },
+    "go": {
+      "module": "example.com/graingeneratedseed",
+      "dir": "go",
+      "pkg": "graingeneratedseed",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "grain-generated-api-seed",
+      "entry": "bin/grain-generated-api-seed.mjs"
+    },
+    "mcp": {
+      "bin": "grain-generated-api-seed-mcp",
+      "entry": "bin/grain-generated-api-seed-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /__grain/resources/checkout/start",
+      "operationId": "Checkout.start",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkout",
+          "start"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkout",
+          "start"
+        ],
+        "asyncPath": [
+          "checkout",
+          "start"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Checkout",
+        "method": "Start",
+        "pathArgs": [],
+        "body": {
+          "type": "map[string]any",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkout",
+          "start"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "grain_generated_api_seed_checkout_start"
+      },
+      "docs": {
+        "resource": "checkout",
+        "method": "start"
+      }
+    },
+    {
+      "key": "POST /__grain/resources/productcatalog/addtocart",
+      "operationId": "ProductCatalog.addToCart",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "productCatalog",
+          "addToCart"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "product_catalog",
+          "add_to_cart"
+        ],
+        "asyncPath": [
+          "product_catalog",
+          "add_to_cart"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "productId",
+                "name": "product_id"
+              },
+              {
+                "wire": "quantity",
+                "name": "quantity"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ProductCatalog",
+        "method": "AddToCart",
+        "pathArgs": [],
+        "body": {
+          "type": "*ProductCatalogAddToCartBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "product-catalog",
+          "add-to-cart"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "grain_generated_api_seed_product_catalog_add_to_cart"
+      },
+      "docs": {
+        "resource": "productCatalog",
+        "method": "addToCart"
+      }
+    },
+    {
+      "key": "GET /__grain/resources/productcatalog/list",
+      "operationId": "ProductCatalog.list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "productCatalog",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "product_catalog",
+          "list"
+        ],
+        "asyncPath": [
+          "product_catalog",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ProductCatalog",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "product-catalog",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "grain_generated_api_seed_product_catalog_list"
+      },
+      "docs": {
+        "resource": "productCatalog",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /__grain/resources/productcatalog/read",
+      "operationId": "ProductCatalog.read",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "productCatalog",
+          "read"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "product_catalog",
+          "read"
+        ],
+        "asyncPath": [
+          "product_catalog",
+          "read"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ProductCatalog",
+        "method": "Read",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "product-catalog",
+          "read"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "grain_generated_api_seed_product_catalog_read"
+      },
+      "docs": {
+        "resource": "productCatalog",
+        "method": "read"
+      }
+    },
+    {
+      "key": "GET /__grain/resources/productcatalog/search",
+      "operationId": "ProductCatalog.search",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "productCatalog",
+          "search"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "product_catalog",
+          "search"
+        ],
+        "asyncPath": [
+          "product_catalog",
+          "search"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ProductCatalog",
+        "method": "Search",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "product-catalog",
+          "search"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "grain_generated_api_seed_product_catalog_search"
+      },
+      "docs": {
+        "resource": "productCatalog",
+        "method": "search"
+      }
+    }
+  ]
+}

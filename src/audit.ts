@@ -13,13 +13,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
-import ts from "typescript";
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { typescript } from "./typescript-lazy.js";
+import { parseYaml, stringifyYaml } from "./source/yaml.js";
 import type { ApiIR } from "./ir.js";
 import { omissionLine } from "./adapter.js";
-import { parseOpenApi } from "./parse.js";
+import { legacyApi } from "./graph/legacy.js";
 import { overlayFromUnknown, splitWaivedOmissions, type SpecOverlay } from "./overlay.js";
-import { clientClassName, generateSurfaces } from "./generate.js";
+import { clientClassName } from "./legacy-emit/plan.js";
+import { viewKitFiles } from "./kit/generate.js";
 import { writeGenerated } from "./write.js";
 import { parsePythonFloor, pythonImportArgs, spawnPython } from "./python-floor.js";
 import { formatFailures } from "./format.js";
@@ -326,12 +327,12 @@ function scenariosNeedToken(source?: string): boolean {
 }
 
 function compileTs(source: string): boolean {
-  const result = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, strict: true },
+  const result = typescript().transpileModule(source, {
+    compilerOptions: { module: typescript().ModuleKind.ESNext, target: typescript().ScriptTarget.ES2022, strict: true },
     reportDiagnostics: true,
     fileName: "sdk.ts",
   });
-  const errors = (result.diagnostics ?? []).filter((item) => item.category === ts.DiagnosticCategory.Error);
+  const errors = (result.diagnostics ?? []).filter((item) => item.category === typescript().DiagnosticCategory.Error);
   return errors.length === 0 && Boolean(result.outputText.trim());
 }
 
@@ -402,7 +403,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
   if (config.mode === "live" && !baseUrl) throw new Error("live audit needs an independent base URL");
   if (config.mode === "live" && !config.scenarios) throw new Error("live audit needs scenario sources");
   const specText = readFileSync(config.spec, "utf8");
-  const ir = parseOpenApi(config.spec, specText, config.overlay);
+  const ir = legacyApi(config.spec, { text: specText, overlay: config.overlay });
   const omissions = splitWaivedOmissions(ir.omitted, config.overlay?.waiveOmissions);
   if (omissions.refused.length) {
     throw new Error([
@@ -431,7 +432,7 @@ export async function runAudit(config: AuditConfig, options?: AuditRunOptions): 
       }
     }
   }
-  const generated = generateSurfaces(ir, { sanitizeIds: true });
+  const generated = { files: viewKitFiles(ir) };
   const includeGenerated = options?.out ? config.includeGenerated === true : false;
   const genDir = options?.out && includeGenerated
     ? mkdtempSync(join(tmpdir(), `lockstep-audit-generated-${process.pid}-`))

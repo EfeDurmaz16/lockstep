@@ -11,10 +11,10 @@ import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from ".
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
 import { cursorFromPage } from "../../src/paginate.js";
-import { clientClassName, generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { clientClassName } from "../../src/legacy-emit/plan.js";
 import type { ApiIR } from "../../src/ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 import { startReferenceServer, type ServeHandle } from "../../src/serve.js";
 import { writeGenerated } from "../../src/write.js";

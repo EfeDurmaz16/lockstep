@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ApiIR, Operation, Resource } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { coverageOf, proposeScenarios, proposedYaml, scenarioInputGaps } from "../src/propose.js";
 
 function wideApi(count: number): ApiIR {

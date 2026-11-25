@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { homedir } from "node:os";
-import { parse as parseYaml } from "yaml";
+import { parseSpecText } from "./source/document.js";
 import { sniffSpecFormat, type SpecFormatId, type SpecSniff } from "./spec-format.js";
 import { specTextIsStub } from "./stub.js";
 
@@ -162,7 +162,7 @@ function readCandidate(path: string, tier: number): SpecCandidate | undefined {
   }
   let doc: unknown;
   try {
-    doc = text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    doc = parseSpecText(text);
   } catch (error) {
     return { ...base, readable: false, parseError: firstLine(error instanceof Error ? error.message : String(error)) };
   }

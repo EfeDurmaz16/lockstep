@@ -18,7 +18,7 @@ import { mapSurface } from "../src/adapt/map.js";
 import { readJsSurface } from "../src/adapt/read-js.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const FIX = resolve("test/fixtures/adapt-v2");

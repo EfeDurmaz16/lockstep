@@ -1,0 +1,18 @@
+{
+  "spec": "test/fixtures/ts-sdk/vercel-required-cursor.json",
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 1,
+    "diagnostic-reworded": 1
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 1,
+    "collapsedGraph": 1
+  },
+  "operations": {
+    "v1": 1,
+    "graph": 1
+  }
+}

@@ -1,0 +1,988 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "OpenAI API (hint slice)",
+  "version": "2.3.0",
+  "x-lockstep-slice-of": "OpenAI API"
+ },
+ "servers": [
+  {
+   "url": "https://api.openai.com/v1"
+  }
+ ],
+ "security": [
+  {
+   "ApiKeyAuth": []
+  }
+ ],
+ "paths": {
+  "/models": {
+   "get": {
+    "operationId": "listModels",
+    "tags": [
+     "Models"
+    ],
+    "summary": "List models",
+    "description": "Lists the currently available models, and provides basic information about each one such as the owner and availability.",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ListModelsResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The API credential does not have permission to list models.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PermissionErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-oaiMeta": {
+     "group": "models"
+    }
+   }
+  },
+  "/models/{model}": {
+   "delete": {
+    "operationId": "deleteModel",
+    "tags": [
+     "Models"
+    ],
+    "summary": "Delete a fine-tuned model",
+    "description": "Delete a fine-tuned model. You must have the Owner role in your organization to delete a model.",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "model",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The model to delete"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DeleteModelResponse"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "Insufficient permissions to delete the model. Model deletion requires the Owner role in the organization and a credentia...",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PermissionErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The model was not found, is not accessible, or cannot be deleted through this endpoint.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-oaiMeta": {
+     "group": "models"
+    }
+   }
+  },
+  "/organization/admin_api_keys/{key_id}": {
+   "delete": {
+    "security": [
+     {
+      "AdminApiKeyAuth": []
+     }
+    ],
+    "summary": "Delete admin API key",
+    "description": "Delete an organization admin API key",
+    "operationId": "admin-api-keys-delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "key_id",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "description": "The ID of the API key to be deleted."
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Confirmation that the API key was deleted.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "object": {
+           "type": "string",
+           "enum": [
+            "organization.admin_api_key.deleted"
+           ],
+           "x-stainless-const": true
+          },
+          "deleted": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "id",
+          "object",
+          "deleted"
+         ]
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The caller does not have permission to perform this operation.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PermissionErrorResponse"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The API key was not found or is not available to this organization.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     }
+    },
+    "x-oaiMeta": {
+     "group": "administration"
+    }
+   }
+  },
+  "/organization/workload_identity_providers": {
+   "get": {
+    "summary": "List Platform workload identity providers",
+    "description": "List OIDC providers in the authenticated Admin API key's organization.",
+    "operationId": "ListPlatformworkloadidentityproviders",
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100
+      }
+     },
+     {
+      "name": "order",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "oneOf": [
+        {
+         "default": "asc",
+         "x-stainless-const": true,
+         "type": "string",
+         "enum": [
+          "asc"
+         ]
+        },
+        {
+         "default": "desc",
+         "x-stainless-const": true,
+         "type": "string",
+         "enum": [
+          "desc"
+         ]
+        }
+       ]
+      }
+     },
+     {
+      "name": "after",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "minLength": 1
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Success",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlatformProviderListResource"
+        }
+       }
+      }
+     }
+    },
+    "x-oaiMeta": {
+     "group": "administration"
+    },
+    "security": [
+     {
+      "AdminApiKeyAuth": []
+     }
+    ]
+   }
+  },
+  "/responses/{response_id}": {
+   "delete": {
+    "operationId": "deleteResponse",
+    "tags": [
+     "Responses"
+    ],
+    "summary": "Delete a model response",
+    "description": "Deletes a model response with the given ID.\n",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "response_id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The ID of the response to delete."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "object": {
+           "type": "string",
+           "enum": [
+            "response.deleted"
+           ],
+           "default": "response.deleted",
+           "x-stainless-const": true
+          },
+          "deleted": {
+           "type": "boolean"
+          },
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "object",
+          "deleted",
+          "id"
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     }
+    },
+    "x-oaiMeta": {
+     "group": "responses"
+    }
+   }
+  },
+  "/responses/{response_id}?beta=true": {
+   "delete": {
+    "operationId": "beta_deleteResponse",
+    "tags": [
+     "Responses"
+    ],
+    "summary": "Delete a model response",
+    "description": "Deletes a model response with the given ID.\n",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "response_id",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The ID of the response to delete."
+     },
+     {
+      "name": "openai-beta",
+      "in": "header",
+      "required": false,
+      "description": "Optional beta features to enable for this request.",
+      "style": "simple",
+      "explode": false,
+      "schema": {
+       "type": "array",
+       "x-stainless-param": "betas",
+       "items": {
+        "type": "string",
+        "enum": [
+         "responses_multi_agent=v1"
+        ]
+       }
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "object": {
+           "type": "string",
+           "enum": [
+            "response.deleted"
+           ],
+           "default": "response.deleted",
+           "x-stainless-const": true
+          },
+          "deleted": {
+           "type": "boolean"
+          },
+          "id": {
+           "type": "string"
+          }
+         },
+         "required": [
+          "object",
+          "deleted",
+          "id"
+         ]
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Not Found",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BetaErrorResponse"
+        }
+       }
+      }
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     }
+    },
+    "x-oaiMeta": {
+     "group": "responses"
+    }
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "ApiKeyAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   },
+   "AdminApiKeyAuth": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  },
+  "schemas": {
+   "LiveConnectParams": {
+    "type": "object",
+    "x-stainless-empty-object": true,
+    "description": "Primary Live WebSocket connections accept no query parameters. Supply the model and startup configuration in the first s...",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "ListModelsResponse": {
+    "type": "object",
+    "properties": {
+     "object": {
+      "type": "string",
+      "const": "list"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Model"
+      }
+     }
+    },
+    "required": [
+     "object",
+     "data"
+    ]
+   },
+   "PermissionErrorResponse": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "description": "Details about the permission error.",
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Error"
+       },
+       {
+        "type": "string",
+        "description": "An explanation of the missing API permissions."
+       }
+      ]
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "DeleteModelResponse": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "deleted": {
+      "type": "boolean"
+     },
+     "object": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "object",
+     "deleted"
+    ]
+   },
+   "ErrorResponse": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "$ref": "#/components/schemas/Error"
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "PlatformProviderListResource": {
+    "properties": {
+     "object": {
+      "type": "string",
+      "enum": [
+       "list"
+      ],
+      "default": "list",
+      "x-stainless-const": true
+     },
+     "data": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformProvider"
+      },
+      "type": "array"
+     },
+     "first_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "last_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "has_more": {
+      "type": "boolean"
+     }
+    },
+    "type": "object",
+    "required": [
+     "object",
+     "data",
+     "first_id",
+     "last_id",
+     "has_more"
+    ]
+   },
+   "BetaErrorResponse": {
+    "type": "object",
+    "properties": {
+     "error": {
+      "$ref": "#/components/schemas/BetaError"
+     }
+    },
+    "required": [
+     "error"
+    ]
+   },
+   "Model": {
+    "title": "Model",
+    "description": "Describes an OpenAI model offering that can be used with the API.",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The model identifier, which can be referenced in the API endpoints."
+     },
+     "created": {
+      "type": "integer",
+      "format": "unixtime",
+      "description": "The Unix timestamp (in seconds) when the model was created."
+     },
+     "object": {
+      "type": "string",
+      "description": "The object type, which is always \"model\".",
+      "const": "model"
+     },
+     "owned_by": {
+      "type": "string",
+      "description": "The organization that owns the model."
+     },
+     "shutdown_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date when the model will shut down, or null if not announced."
+     }
+    },
+    "required": [
+     "id",
+     "object",
+     "created",
+     "owned_by"
+    ],
+    "x-oaiMeta": {
+     "name": "The model object"
+    }
+   },
+   "Error": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "param": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "type": {
+      "type": "string"
+     },
+     "misalignment": {
+      "$ref": "#/components/schemas/MisalignmentErrorDetailsResource"
+     }
+    },
+    "required": [
+     "type",
+     "message",
+     "param",
+     "code"
+    ]
+   },
+   "PlatformProvider": {
+    "properties": {
+     "object": {
+      "type": "string",
+      "enum": [
+       "organization.workload_identity_provider"
+      ],
+      "default": "organization.workload_identity_provider",
+      "x-stainless-const": true
+     },
+     "id": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "oidc"
+      ],
+      "default": "oidc",
+      "x-stainless-const": true
+     },
+     "name": {
+      "type": "string"
+     },
+     "issuer": {
+      "type": "string"
+     },
+     "audience": {
+      "type": "string"
+     },
+     "verification": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/DiscoveryVerification"
+       },
+       {
+        "$ref": "#/components/schemas/UploadedJwksVerification"
+       }
+      ]
+     },
+     "description": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "attribute_transformations": {
+      "items": {
+       "$ref": "#/components/schemas/Transformation"
+      },
+      "type": "array"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "created_at": {
+      "type": "integer"
+     },
+     "updated_at": {
+      "type": "integer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "object",
+     "id",
+     "type",
+     "name",
+     "issuer",
+     "audience",
+     "verification",
+     "description",
+     "attribute_transformations",
+     "enabled",
+     "created_at",
+     "updated_at"
+    ]
+   },
+   "BetaError": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "message": {
+      "type": "string"
+     },
+     "param": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "type": {
+      "type": "string"
+     },
+     "misalignment": {
+      "$ref": "#/components/schemas/BetaMisalignmentErrorDetailsResource"
+     }
+    },
+    "required": [
+     "type",
+     "message",
+     "param",
+     "code"
+    ]
+   },
+   "MisalignmentErrorDetailsResource": {
+    "properties": {
+     "review_target": {
+      "anyOf": [
+       {
+        "not": {
+         "pattern": "[^A-Za-z0-9._~:-]"
+        },
+        "type": "string",
+        "maxLength": 96,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._~:-]+$",
+        "description": "An opaque target for explicitly continuing this review, or null when unavailable."
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "error_type": {
+      "$ref": "#/components/schemas/_MisalignmentErrorType",
+      "description": "An optional classification; clients must accept additional values."
+     },
+     "detailed_explanation": {
+      "type": "string",
+      "description": "The public explanation for this block."
+     },
+     "steer": {
+      "$ref": "#/components/schemas/_MisalignmentSteer",
+      "description": "An optional public continuation instruction."
+     }
+    },
+    "type": "object",
+    "required": []
+   },
+   "DiscoveryVerification": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "discovery"
+      ],
+      "default": "discovery",
+      "x-stainless-const": true
+     },
+     "discovery_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "discovery_url"
+    ]
+   },
+   "UploadedJwksVerification": {
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "uploaded_jwks"
+      ],
+      "default": "uploaded_jwks",
+      "x-stainless-const": true
+     },
+     "jwks": {
+      "additionalProperties": {},
+      "type": "object",
+      "x-oaiTypeLabel": "map"
+     }
+    },
+    "type": "object",
+    "required": [
+     "type",
+     "jwks"
+    ]
+   },
+   "Transformation": {
+    "properties": {
+     "attribute": {
+      "type": "string"
+     },
+     "expression": {
+      "type": "string"
+     }
+    },
+    "type": "object",
+    "required": [
+     "attribute",
+     "expression"
+    ]
+   },
+   "BetaMisalignmentErrorDetailsResource": {
+    "properties": {
+     "review_target": {
+      "anyOf": [
+       {
+        "not": {
+         "pattern": "[^A-Za-z0-9._~:-]"
+        },
+        "type": "string",
+        "maxLength": 96,
+        "minLength": 1,
+        "pattern": "^[A-Za-z0-9._~:-]+$",
+        "description": "An opaque target for explicitly continuing this review, or null when unavailable."
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "error_type": {
+      "$ref": "#/components/schemas/Beta_MisalignmentErrorType",
+      "description": "An optional classification; clients must accept additional values."
+     },
+     "detailed_explanation": {
+      "type": "string",
+      "description": "The public explanation for this block."
+     },
+     "steer": {
+      "$ref": "#/components/schemas/Beta_MisalignmentSteer",
+      "description": "An optional public continuation instruction."
+     }
+    },
+    "type": "object",
+    "required": []
+   },
+   "_MisalignmentErrorType": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "potentially_unintended_data_transfer",
+       "potentially_unintended_data_access",
+       "potentially_unintended_destructive_activity",
+       "other"
+      ]
+     }
+    ]
+   },
+   "_MisalignmentSteer": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "description": "The public continuation instruction."
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ]
+   },
+   "Beta_MisalignmentErrorType": {
+    "anyOf": [
+     {
+      "type": "string"
+     },
+     {
+      "type": "string",
+      "enum": [
+       "potentially_unintended_data_transfer",
+       "potentially_unintended_data_access",
+       "potentially_unintended_destructive_activity",
+       "other"
+      ]
+     }
+    ]
+   },
+   "Beta_MisalignmentSteer": {
+    "properties": {
+     "message": {
+      "type": "string",
+      "description": "The public continuation instruction."
+     }
+    },
+    "type": "object",
+    "required": [
+     "message"
+    ]
+   }
+  },
+  "responses": {
+   "TooManyRequests": {
+    "description": "The request was rejected because a rate limit was exceeded.",
+    "headers": {
+     "Retry-After": {
+      "description": "The minimum number of seconds to wait before retrying. This header is returned when the server has computed a retry dela...",
+      "schema": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    },
+    "content": {
+     "application/json": {
+      "schema": {
+       "$ref": "#/components/schemas/ErrorResponse"
+      }
+     }
+    }
+   }
+  }
+ }
+}

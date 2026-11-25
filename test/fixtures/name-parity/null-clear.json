@@ -1,0 +1,153 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Null Clear",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "NULL_CLEAR_API_KEY",
+      "baseUrl": "NULL_CLEAR_BASE_URL"
+    },
+    "python": {
+      "credential": "NULL_CLEAR_API_KEY",
+      "baseUrl": "NULL_CLEAR_BASE_URL"
+    },
+    "go": {
+      "credential": "NULLCLEAR_API_KEY",
+      "baseUrl": "NULLCLEAR_BASE_URL"
+    },
+    "cli": {
+      "credential": "NULL_CLEAR_API_KEY",
+      "baseUrl": "NULL_CLEAR_BASE_URL"
+    },
+    "mcp": {
+      "credential": "NULL_CLEAR_API_KEY",
+      "baseUrl": "NULL_CLEAR_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "null-clear",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "NullClearClient"
+    },
+    "python": {
+      "name": "null-clear",
+      "importRoot": "src",
+      "module": "null_clear",
+      "clientClass": "NullClearClient",
+      "asyncClientClass": "AsyncNullClearClient"
+    },
+    "go": {
+      "module": "example.com/nullclear",
+      "dir": "go",
+      "pkg": "nullclear",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "null-clear",
+      "entry": "bin/null-clear.mjs"
+    },
+    "mcp": {
+      "bin": "null-clear-mcp",
+      "entry": "bin/null-clear-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "PATCH /items/{id}",
+      "operationId": "patchItem",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "items",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "items",
+          "update"
+        ],
+        "asyncPath": [
+          "items",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "rating",
+                "name": "rating"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Items",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "PatchItemBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "items",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "null_clear_items_update"
+      },
+      "docs": {
+        "resource": "items",
+        "method": "update"
+      }
+    }
+  ]
+}

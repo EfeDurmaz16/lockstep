@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { loadAuditConfig } from "../src/audit.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { executeScenario, parseScenarioDoc } from "../src/scenario.js";
 import { captureRegressionInputs } from "../src/regression.js";
 import { isolatedPythonEnv, spawnSyncPython } from "../src/python-floor.js";

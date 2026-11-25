@@ -1,0 +1,208 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Union Body",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "UNION_BODY_API_KEY",
+      "baseUrl": "UNION_BODY_BASE_URL"
+    },
+    "python": {
+      "credential": "UNION_BODY_API_KEY",
+      "baseUrl": "UNION_BODY_BASE_URL"
+    },
+    "go": {
+      "credential": "UNIONBODY_API_KEY",
+      "baseUrl": "UNIONBODY_BASE_URL"
+    },
+    "cli": {
+      "credential": "UNION_BODY_API_KEY",
+      "baseUrl": "UNION_BODY_BASE_URL"
+    },
+    "mcp": {
+      "credential": "UNION_BODY_API_KEY",
+      "baseUrl": "UNION_BODY_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "union-body",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "UnionBodyClient"
+    },
+    "python": {
+      "name": "union-body",
+      "importRoot": "src",
+      "module": "union_body",
+      "clientClass": "UnionBodyClient",
+      "asyncClientClass": "AsyncUnionBodyClient"
+    },
+    "go": {
+      "module": "example.com/unionbody",
+      "dir": "go",
+      "pkg": "unionbody",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "union-body",
+      "entry": "bin/union-body.mjs"
+    },
+    "mcp": {
+      "bin": "union-body-mcp",
+      "entry": "bin/union-body-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "POST /optional-note",
+      "operationId": "createNote",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "optionalNote",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "optional_note",
+          "create"
+        ],
+        "asyncPath": [
+          "optional_note",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "text",
+                "name": "text"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "OptionalNote",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "CreateNoteBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "optional-note",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "union_body_optional_note_create"
+      },
+      "docs": {
+        "resource": "optionalNote",
+        "method": "create"
+      }
+    },
+    {
+      "key": "PUT /restrictions",
+      "operationId": "replaceRestrictions",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "restrictions",
+          "replace"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "restrictions",
+          "replace"
+        ],
+        "asyncPath": [
+          "restrictions",
+          "replace"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Restrictions",
+        "method": "Replace",
+        "pathArgs": [],
+        "body": {
+          "type": "ReplaceRestrictionsBody",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "restrictions",
+          "replace"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "union_body_restrictions_replace"
+      },
+      "docs": {
+        "resource": "restrictions",
+        "method": "replace"
+      }
+    }
+  ]
+}

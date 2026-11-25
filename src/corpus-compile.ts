@@ -14,8 +14,8 @@ import { corpusInputFilePath, loadCorpusLock, readCorpusInput } from "./corpus-l
 import { loadCorpusPolicyLock } from "./corpus-policy.js";
 import { OPENAPI_INVENTORY_VERSION, inventorySpec, type SpecInventory } from "./openapi-inventory.js";
 import { selectCorpusSpecs, type CorpusShard } from "./corpus-shard.js";
-import { generateSurfaces } from "./generate.js";
-import { parseOpenApi } from "./parse.js";
+import { viewKitFiles } from "./kit/generate.js";
+import { legacyApi } from "./graph/legacy.js";
 import { strictTypeErrors } from "./typecheck.js";
 import { writeGenerated } from "./write.js";
 
@@ -36,7 +36,7 @@ export interface CorpusCompileResult {
 export function compileCorpusSpec(name: string, sourcePath: string, text: string): CorpusCompileResult {
   let ir;
   try {
-    ir = parseOpenApi(sourcePath, text);
+    ir = legacyApi(sourcePath, { text });
   } catch (error) {
     return { name, status: "parse-fail", modeledOperations: 0, omitted: [], tscErrors: 0, errorCodes: [], detail: message(error) };
   }
@@ -44,7 +44,7 @@ export function compileCorpusSpec(name: string, sourcePath: string, text: string
   const omitted = (ir.omitted ?? []).map((row) => ({ method: row.method, path: row.path, reason: row.reason }));
   let files: Record<string, string>;
   try {
-    files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    files = viewKitFiles(ir);
   } catch (error) {
     return { name, status: "gen-crash", modeledOperations, omitted, tscErrors: 0, errorCodes: [], detail: message(error) };
   }

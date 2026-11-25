@@ -1,0 +1,17 @@
+{
+  "spec": "s53-guru-amazonaws.com_lex-models",
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 3
+  },
+  "normalized": {
+    "inlinedV1": 180,
+    "inlinedGraph": 180,
+    "collapsedV1": 1424,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 42,
+    "graph": 42
+  }
+}

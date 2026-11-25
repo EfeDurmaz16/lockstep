@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkCliInvocation, indexCommanderCli, parseOptionFlags } from "../src/docs-check/cli-source.js";
 import { applyEdits, runDocsCheck } from "../src/docs-check/index.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { pythonHttpCalls, readPythonScript } from "../src/docs-check/py-parse.js";
 import { checkPythonSdkCalls, indexPythonSdk, parsePythonModule, type PySdkIndex } from "../src/docs-check/py-sdk.js";
 import { parseCliInvocations } from "../src/docs-check/shell.js";

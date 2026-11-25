@@ -1,4 +1,4 @@
-import { isMap, isScalar, isSeq, LineCounter, parseDocument, type Node } from "yaml";
+import { specLines } from "../source/lines.js";
 import type { Change } from "../impact.js";
 
 /**
@@ -20,39 +20,9 @@ export interface SpecLocator {
 const HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"];
 
 export function specLocator(text: string): SpecLocator {
-  const counter = new LineCounter();
-  const doc = parseDocument(text, { lineCounter: counter, keepSourceTokens: false });
-  const root = doc.contents as Node | null;
-
-  const lineAt = (offset: number): number => counter.linePos(offset).line;
-
-  const locate = (pointer: readonly string[]): { line: number; depth: number } | undefined => {
-    let node: Node | null | undefined = root;
-    let best: { line: number; depth: number } | undefined;
-    for (let depth = 0; depth < pointer.length; depth += 1) {
-      const segment = pointer[depth] ?? "";
-      if (isMap(node)) {
-        const pair = node.items.find((item) => isScalar(item.key) && String(item.key.value) === segment);
-        if (!pair) return best;
-        const key = pair.key as Node;
-        if (key.range) best = { line: lineAt(key.range[0]), depth: depth + 1 };
-        node = pair.value as Node | null;
-        continue;
-      }
-      if (isSeq(node)) {
-        const index = Number(segment);
-        const item: Node | undefined = Number.isInteger(index) ? (node.items[index] as Node | undefined) : undefined;
-        if (!item) return best;
-        if (item.range) best = { line: lineAt(item.range[0]), depth: depth + 1 };
-        node = item;
-        continue;
-      }
-      return best;
-    }
-    return best;
-  };
-
-  const plain = doc.toJS() as Record<string, unknown> | null;
+  // The loader's line-aware reader (src/source/lines.ts) parses the text and finds a pointer's line.
+  const { root, locate } = specLines(text);
+  const plain = root as Record<string, unknown> | null;
   const paths = plain && typeof plain === "object" && plain.paths && typeof plain.paths === "object"
     ? (plain.paths as Record<string, Record<string, { operationId?: unknown }> | null>)
     : {};

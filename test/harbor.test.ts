@@ -5,8 +5,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { startHarborServer } from "../examples/harbor/server.js";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { renderAuditRegressionCi, type RegressionCandidatesBlocked } from "../src/regression.js";
 import { spawnSyncPython } from "../src/python-floor.js";
 

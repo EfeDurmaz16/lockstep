@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { operationsOf } from "../src/ir.js";
 
 // Some specs attach documentation-only `properties` to a scalar param schema.

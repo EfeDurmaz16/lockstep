@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseLockfile } from "../src/lockfile.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { parseLock } from "../src/lock/v2.js";
 import {
   applyPolish,
   draftProposals,
@@ -65,7 +64,7 @@ describe("polish run", () => {
     for (const spec of SPECS) {
       const ir = load(spec.path);
       const first = generateSurfaces(ir);
-      const lock = parseLockfile(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
+      const lock = parseLock(JSON.parse(first.files["lockstep.lock"] ?? "{}"));
       const polished = polishApi(ir, { lockfile: lock });
       expect(polished.rejections, spec.id).toEqual([]);
       expect(polished.accepted, spec.id).toBeGreaterThan(0);

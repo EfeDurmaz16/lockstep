@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Dotted Op",
+    "version": "0.0.1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "DOTTED_OP_API_KEY",
+      "baseUrl": "DOTTED_OP_BASE_URL"
+    },
+    "python": {
+      "credential": "DOTTED_OP_API_KEY",
+      "baseUrl": "DOTTED_OP_BASE_URL"
+    },
+    "go": {
+      "credential": "DOTTEDOP_API_KEY",
+      "baseUrl": "DOTTEDOP_BASE_URL"
+    },
+    "cli": {
+      "credential": "DOTTED_OP_API_KEY",
+      "baseUrl": "DOTTED_OP_BASE_URL"
+    },
+    "mcp": {
+      "credential": "DOTTED_OP_API_KEY",
+      "baseUrl": "DOTTED_OP_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "dotted-op",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "DottedOpClient"
+    },
+    "python": {
+      "name": "dotted-op",
+      "importRoot": "src",
+      "module": "dotted_op",
+      "clientClass": "DottedOpClient",
+      "asyncClientClass": "AsyncDottedOpClient"
+    },
+    "go": {
+      "module": "example.com/dottedop",
+      "dir": "go",
+      "pkg": "dottedop",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "dotted-op",
+      "entry": "bin/dotted-op.mjs"
+    },
+    "mcp": {
+      "bin": "dotted-op-mcp",
+      "entry": "bin/dotted-op-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /items",
+      "operationId": "ProductCatalog.list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "items",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "items",
+          "list"
+        ],
+        "asyncPath": [
+          "items",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Items",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "items",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "dotted_op_items_list"
+      },
+      "docs": {
+        "resource": "items",
+        "method": "list"
+      }
+    }
+  ]
+}

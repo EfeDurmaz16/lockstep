@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 /** Sardis `GET /api/v2/ledger/entries`: offset and limit params beside a 200 body
  *  declared as a bare `type: object`. FastAPI writes this for every `-> dict`

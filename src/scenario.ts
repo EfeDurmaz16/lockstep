@@ -1,5 +1,5 @@
 import { operationForRef } from "./ir.js";
-import { parse as parseYaml } from "yaml";
+import { parseYaml } from "./source/yaml.js";
 import type { ApiIR, Operation } from "./ir.js";
 import type { Observation, RunOptions, Step } from "./harness.js";
 import { compare, runHttp, runPython, runTs, type ConformanceReport } from "./harness.js";

@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info:
+  title: Response refs
+  version: "1"
+paths:
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/WidgetResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+  responses:
+    WidgetResponse:
+      description: One widget
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Widget"
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

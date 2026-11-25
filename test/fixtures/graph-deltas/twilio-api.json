@@ -1,0 +1,18 @@
+{
+  "spec": "twilio-api",
+  "counts": {
+    "diagnostic-added": 33,
+    "diagnostic-now-carried": 4,
+    "diagnostic-reworded": 120
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 197,
+    "graph": 197
+  }
+}

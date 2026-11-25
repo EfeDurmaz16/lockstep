@@ -9,13 +9,13 @@ import {
   type ArtifactCommandRunner,
   type ArtifactProofReport,
 } from "../src/artifact-proof.js";
-import { generateSurfaces } from "../src/generate.js";
 import {
   SDK_QUALITY_CHECK_IDS,
   SDK_QUALITY_ARTIFACT_CHECK_IDS,
   PUBLIC_SDK_SURFACE_CHECK_IDS,
   captureSdkQualityGoldenForTesting,
   formatSdkQualityReport,
+  generateQualityKit,
   runSdkQualityGateForTesting,
   publicSdkSurfaceValidation,
   type SdkQualityGolden,
@@ -177,8 +177,8 @@ describe("deterministic all-kit SDK quality gate", () => {
       registryPath: fixture.registryPath,
       goldenPath: fixture.goldenPath,
       artifactProofRunner: passingArtifactProof,
-      generator: (api, options) => {
-        const result = generateSurfaces(api, options);
+      generator: (api, inputs) => {
+        const result = generateQualityKit(api, inputs);
         generation += 1;
         if (generation % 2 === 0) result.files["nondeterministic.txt"] = `${generation}\n`;
         return result;
@@ -373,10 +373,10 @@ describe("deterministic all-kit SDK quality gate", () => {
     const fixture = fixtureRepo();
     const report = runSdkQualityGateForTesting(fixture.root, {
       ...fixture,
-      generator: (api, options) => {
-        const result = generateSurfaces(api, options);
-        delete result.files["ir.json"];
-        result.files["ir.skipped.txt"] = "ir.json omitted by test\n";
+      generator: (api, inputs) => {
+        const result = generateQualityKit(api, inputs);
+        // Kits carry the graph as graph.ndjson (design-pr3 G4.8); ir.json and ir.skipped.txt are gone.
+        delete result.files["graph.ndjson"];
         return result;
       },
     });

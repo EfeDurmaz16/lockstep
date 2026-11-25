@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
-import ts from "typescript";
+import { collectGrowth } from "./memory.js";
+import { typescript } from "./typescript-lazy.js";
 import type { ApiIR } from "./ir.js";
 import type { PublishConfig } from "./project.js";
+import type { KitIdentity } from "./client/model.js";
+import { kitIdentity } from "./client/identity.js";
+import { graphOfView } from "./graph/legacy.js";
 import { compileTsSdkModules } from "./ts-sdk-modules.js";
 import { bundleCli } from "./cli-kit/bundle.js";
 
@@ -30,50 +34,26 @@ export interface PackageArtifactSources {
 
 export interface PackageArtifactOptions {
   publish?: PublishConfig;
+  /** The kit identity's package names (packageNamesOf); read from `publish` and the title when absent. */
+  names?: PackageNames;
   version: string;
   pythonRequires: string;
   description?: string;
 }
 
-/** Bare names that Node resolves to the runtime before consulting node_modules.
- * Keep this frozen instead of reading the executing Node's module list: generated
- * package identity must not change when Lockstep runs on another supported patch. */
-const NODE_BARE_BUILTINS = new Set([
-  "assert", "buffer", "cluster", "console", "constants", "crypto", "dgram", "dns", "domain",
-  "events", "fs", "http", "http2", "https", "inspector", "module", "net", "os", "path",
-  "process", "punycode", "querystring", "readline", "repl", "stream", "sys", "timers", "tls",
-  "tty", "url", "util", "v8", "vm", "wasi", "zlib",
-]);
-
-const PYTHON_KEYWORDS = new Set([
-  "false", "none", "true", "and", "as", "assert", "async", "await", "break", "class", "continue",
-  "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in",
-  "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
-]);
-
 function slug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "lockstep-client";
 }
 
-function safePythonSegment(value: string): string {
-  let out = value.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "") || "lockstep_client";
-  if (/^[0-9]/.test(out) || PYTHON_KEYWORDS.has(out)) out = `_${out}`;
-  return out;
+/** The package names of a kit, as its identity decides them (src/client/identity.ts). */
+export function packageNamesOf(identity: KitIdentity): PackageNames {
+  const { npm, pypi, pyImport } = identity.packages;
+  return { npm, npmBin: identity.bins.cli, pythonDistribution: pypi, pythonImport: pyImport, pythonPath: pyImport.split(".").join("/") };
 }
 
+/** The package names of the kit a legacy view generates: a lookup in the identity planned from the view's graph. */
 export function packageNames(api: ApiIR, publish?: PublishConfig): PackageNames {
-  const derived = slug(api.name);
-  const npm = publish?.npm?.name ?? (NODE_BARE_BUILTINS.has(derived) ? `${derived}-client` : derived);
-  const pythonDistribution = publish?.pypi?.distribution ?? derived;
-  const pythonImport = publish?.pypi?.import ?? safePythonSegment(pythonDistribution);
-  const npmLeaf = npm.split("/").at(-1) ?? derived;
-  return {
-    npm,
-    npmBin: publish?.npm?.bin ?? npmLeaf,
-    pythonDistribution,
-    pythonImport,
-    pythonPath: pythonImport.split(".").join("/"),
-  };
+  return packageNamesOf(kitIdentity(graphOfView(api), publish ? { publish } : {}));
 }
 
 /** The package roots and flat modules a pyproject.toml declares, as written
@@ -117,20 +97,24 @@ export function compileTypeScriptArtifacts(sources: Pick<PackageArtifactSources,
   const emitted: Record<string, string> = {};
   for (const [name, source] of virtual) {
     const fileName = `${name}.mts`;
-    emitted[`dist/${name}.mjs`] = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.NodeNext, target: ts.ScriptTarget.ES2022 },
+    // Each pass parses the whole source again and leaves the tree behind (src/memory.ts).
+    collectGrowth();
+    emitted[`dist/${name}.mjs`] = typescript().transpileModule(source, {
+      compilerOptions: { module: typescript().ModuleKind.NodeNext, target: typescript().ScriptTarget.ES2022 },
       fileName,
       reportDiagnostics: false,
     }).outputText;
-    emitted[`dist/${name}.d.mts`] = ts.transpileDeclaration(source, {
-      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    collectGrowth();
+    emitted[`dist/${name}.d.mts`] = typescript().transpileDeclaration(source, {
+      compilerOptions: { target: typescript().ScriptTarget.ES2022 },
       fileName,
       reportDiagnostics: false,
     }).outputText;
   }
 
-  emitted["dist/sdk.cjs"] = ts.transpileModule(sources.sdkTs, {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  collectGrowth();
+  emitted["dist/sdk.cjs"] = typescript().transpileModule(sources.sdkTs, {
+    compilerOptions: { module: typescript().ModuleKind.CommonJS, target: typescript().ScriptTarget.ES2022 },
     fileName: "sdk.cts",
     reportDiagnostics: false,
   }).outputText;
@@ -207,7 +191,7 @@ function packageJson(api: ApiIR, names: PackageNames, options: PackageArtifactOp
     devDependencies: {
       "@types/node": "24.13.3",
       pyright: "1.1.411",
-      typescript: ts.version,
+      typescript: typescript().version,
     },
     sideEffects: false,
     // The module-tree subpaths are ESM only. A CJS caller loads them through
@@ -300,7 +284,7 @@ exclude = ["/go"]
 }
 
 export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions): Record<string, string> {
-  const names = packageNames(api, options.publish);
+  const names = options.names ?? packageNames(api, options.publish);
   const packageDir = `src/${names.pythonPath}`;
   const compiled = compileTypeScriptArtifacts(sources);
   const packageParents: Record<string, string> = {};

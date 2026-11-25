@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OperationKind } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { resolveSchema } from "../src/schema.js";
 import { exampleValue, seedRecord, shapeSuccess, startReferenceServer } from "../src/serve.js";
 import { specWireFindings } from "../src/spec-wire.js";

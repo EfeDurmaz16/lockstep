@@ -3,14 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { runLocalCheck } from "../src/check.js";
-import { generateSurfaces, surfacePlanFromFiles } from "../src/generate.js";
-import { goMethodNames, goModulePath } from "../src/go/emit.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { goModulePath } from "../src/go/emit.js";
+import { goCandidates, type SpellRow } from "../src/client/names/collisions.js";
+
+/** The Go method ladder, now in the client model (src/client/names/collisions.ts goCandidates), with the old call shape. */
+function goMethodNames(tsMethod: string, op: { id: string; stream?: boolean }, serviceField: string, rows: boolean): string[] {
+  return goCandidates(tsMethod, { operationId: op.id, stream: Boolean(op.stream), rows } as SpellRow, serviceField);
+}
 import { goFormat } from "../src/go/format.js";
 import { runGoGate } from "../src/go/gate.js";
 import { goPlanFor, runGo } from "../src/go/harness.js";
 import { startReferenceServer } from "../src/serve.js";
 import { goExported, goPackageName, sanitizeDoc } from "../src/go/names.js";
-import { parseOpenApi } from "../src/parse.js";
 import { writeGenerated } from "../src/write.js";
 
 const HARBOR = "examples/harbor/openapi.yaml";
@@ -388,7 +393,7 @@ describe("check runs the Go SDK against HTTP", () => {
     if (!orders.includes("strconv.")) orders = orders.replace('\t"strconv"\n', "");
     expect(orders).not.toMatch(/\tLimit |p\.Limit/);
     files["go/orders.go"] = orders;
-    const plan = goPlanFor(ir, files, surfacePlanFromFiles(ir, files));
+    const plan = goPlanFor(ir, files);
     const row = plan.operations.find((item) => item.route === "GET /v1/orders")!;
     expect(row.params?.fields.some((field) => field.wire === "limit")).toBe(true);
     row.params!.fields = row.params!.fields.filter((field) => field.wire !== "limit");

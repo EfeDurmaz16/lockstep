@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ApiIR } from "../../src/ir.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
 import { declaredPythonPackages } from "../../src/package-artifacts.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { writeGenerated } from "../../src/write.js";
 import { parseDxSpec, type DxKind, type DxRule, type DxSurface } from "./dx-spec.js";
 

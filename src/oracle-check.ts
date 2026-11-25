@@ -1,7 +1,8 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { asyncClientClassName, clientClassName, generateSurfaces, surfacePlanFromFiles } from "./generate.js";
+import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "./legacy-emit/plan.js";
+import { viewKitFiles } from "./kit/generate.js";
 import { omissionLine } from "./adapter.js";
 import { compare, runHttp, runPython, runTs, type Mismatch, type Observation, type Step } from "./harness.js";
 import { operationRef, operationsOf, type ApiIR, type Operation } from "./ir.js";
@@ -442,7 +443,7 @@ export async function runOracleCheck(
       lines,
     };
   }
-  const generated = options.files ?? generateSurfaces(ir, { sanitizeIds: true }).files;
+  const generated = options.files ?? viewKitFiles(ir);
   const surfacePlan = surfacePlanFromFiles(ir, generated);
   const dir = mkdtempSync(join(tmpdir(), "lockstep-oracle-"));
   writeGenerated(dir, generated);

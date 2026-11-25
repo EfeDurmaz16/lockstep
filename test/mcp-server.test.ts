@@ -6,9 +6,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ApiIR } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces, kitVersion, mcpOperationSeeds, mcpServerAuthSchemes } from "../src/generate.js";
-import { buildMcpServerPlan, parseMcpServerConfig, snakeName, type McpServerConfig } from "../src/mcp-server.js";
+import { parseOpenApi, generateSurfaces, graphOf } from "./helpers/compat.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { clientClassName, kitVersion } from "../src/legacy-emit/plan.js";
+import { mcpOperationSeeds, mcpServerAuthSchemes } from "../src/legacy-emit/mcp-code.js";
+import { buildMcpServerPlan, mcpJsonSchema, mcpSchemaDefs, parseMcpServerConfig, snakeName, type McpSchemaDefs, type McpServerConfig } from "../src/mcp-server.js";
 import { connectHttp, connectStdio, type McpToolInfo, type McpToolResult } from "../src/mcp-client.js";
 import { mcpEvalOperationIds, parseEvalTasks, runMcpEval } from "../bench/lab/mcp-eval.js";
 import { fatIr } from "../src/mcp-budget.js";
@@ -65,6 +67,9 @@ interface KitModule {
   serveHttp(state: unknown, options?: { verifyToken?: (token: string) => string | undefined }): Promise<{ url: string; close: () => Promise<void> }>;
   handleMessage(state: unknown, message: unknown, ctx?: unknown): Promise<{ result?: Record<string, unknown>; error?: { code: number; message: string } } | undefined>;
   trustedText(value: unknown, max?: number): string;
+  OPERATIONS: Array<{ tool: string; inputSchema: Record<string, unknown>; outputSchema?: Record<string, unknown> }>;
+  validateSchema(schema: Record<string, unknown>, value: unknown, path: string, issues: string[]): void;
+  capSchema(schema: unknown, depth: number): unknown;
 }
 
 /** One tools/call through the kit's own message handler, in this process. */
@@ -348,6 +353,188 @@ describe("generated MCP server: Streamable HTTP", () => {
     bearer.config.log = () => undefined;
     const verified = await harborKit.module.serveHttp(bearer, { verifyToken: () => undefined });
     await verified.close();
+  });
+});
+
+/** Every `$ref` in a tool schema: each must be local and name an entry of the schema's own `$defs`. */
+function refsOf(value: unknown, out: string[] = []): string[] {
+  if (Array.isArray(value)) for (const item of value) refsOf(item, out);
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "$ref" && typeof item === "string") out.push(item);
+      else refsOf(item, out);
+    }
+  }
+  return out;
+}
+
+function expectLocalRefs(schema: Record<string, unknown>, where: string): void {
+  const defs = (schema.$defs ?? {}) as Record<string, unknown>;
+  for (const ref of refsOf(schema)) {
+    expect(ref, where).toMatch(/^#\/\$defs\//);
+    const token = decodeURIComponent(ref.slice("#/$defs/".length)).replace(/~1/g, "/").replace(/~0/g, "~");
+    expect(defs[token], `${where} ${ref}`).toBeDefined();
+  }
+}
+
+describe("generated MCP server: output schemas carry $defs (design-pr3 G4.9)", () => {
+  it("writes each component once under $defs and refers to it locally, over the real stdio transport", async () => {
+    const client = await connectStdio(process.execPath, [harborKit.bin], { env: harborEnv });
+    try {
+      const tools = (await client.request("tools/list")).result?.tools as McpToolInfo[];
+      const get = tools.find((tool) => tool.name === "harbor_customers_get")!;
+      const output = get.outputSchema as { properties: { result: Record<string, unknown> }; $defs: Record<string, unknown> };
+      expect(output.properties.result).toEqual({ $ref: "#/$defs/Customer" });
+      expect(output.$defs.Customer).toMatchObject({ type: "object" });
+      for (const tool of tools) {
+        for (const schema of [tool.outputSchema, tool.inputSchema]) {
+          if (!schema) continue;
+          expectLocalRefs(schema as Record<string, unknown>, tool.name);
+          const defs = Object.keys((schema as { $defs?: object }).$defs ?? {});
+          expect(defs, tool.name).toEqual([...defs].sort());
+        }
+        // A tool's own arguments and its body's fields stay at the top, where a reader looks for them.
+        const body = (tool.inputSchema as { properties?: { body?: Record<string, unknown> } }).properties?.body;
+        if (body) expect(body.$ref, tool.name).toBeUndefined();
+      }
+      // The module ships each component once, not once per tool.
+      expect(harborKit.files["mcp-server.ts"]!.split('"Customer\\":{').length - 1).toBeLessThanOrEqual(2);
+      const called = await client.callTool("harbor_customers_get", { id: "customer_1" });
+      expect(called.isError).toBeUndefined();
+    } finally {
+      await client.close();
+    }
+  });
+
+  it("refers to body components under $defs and validates through the refs", async () => {
+    const parcels = parseOpenApi("parcels", `
+openapi: 3.0.3
+info: { title: Parcels, version: 1.0.0 }
+servers: [{ url: "https://parcels.example.com" }]
+paths:
+  /shipments:
+    post:
+      operationId: createShipment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewShipment" }
+      responses:
+        "201": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Shipment" } } } }
+components:
+  schemas:
+    Size: { type: string, enum: [small, large] }
+    Parcel:
+      type: object
+      required: [weight]
+      properties:
+        weight: { type: integer }
+        size: { $ref: "#/components/schemas/Size" }
+    NewShipment:
+      type: object
+      required: [parcel]
+      properties:
+        parcel: { $ref: "#/components/schemas/Parcel" }
+        extra: { type: array, items: { $ref: "#/components/schemas/Parcel" } }
+    Shipment:
+      type: object
+      properties:
+        id: { type: string }
+        parcel: { $ref: "#/components/schemas/Parcel" }
+`);
+    const kit = await writeKit(parcels);
+    const row = kit.module.OPERATIONS[0]!;
+    const body = (row.inputSchema as { properties: { body: { properties: Record<string, unknown> } } }).properties.body;
+    expect(body.properties.parcel).toEqual({ $ref: "#/$defs/Parcel" });
+    // A scalar component stays where it is used, with its enum.
+    expect(((row.inputSchema as { $defs: Record<string, { properties: Record<string, unknown> }> }).$defs.Parcel!.properties.size)).toMatchObject({ enum: ["small", "large"] });
+    expectLocalRefs(row.inputSchema as Record<string, unknown>, row.tool);
+    expectLocalRefs(row.outputSchema as Record<string, unknown>, row.tool);
+    const issuesOf = (args: unknown): string[] => {
+      const issues: string[] = [];
+      kit.module.validateSchema(row.inputSchema, args, "", issues);
+      return issues;
+    };
+    expect(issuesOf({ body: { parcel: { weight: 2, size: "small" } } })).toEqual([]);
+    expect(issuesOf({ body: { parcel: { weight: "two" } } })).toEqual(["body.parcel.weight: expected integer, got string"]);
+    expect(issuesOf({ body: { parcel: {}, extra: [{ weight: 1 }, {}] } })).toEqual(["body.parcel.weight: is required", "body.extra[1].weight: is required"]);
+    expect(issuesOf({ body: { parcel: { weight: 1, size: "huge" } } })).toEqual(['body.parcel.size: must be one of "small", "large"']);
+    // A describe cut writes the refs out and leaves $defs behind.
+    const cut = kit.module.capSchema(row.inputSchema, 3) as Record<string, unknown>;
+    expect(refsOf(cut)).toEqual([]);
+    expect(cut.$defs).toBeUndefined();
+    expect(JSON.stringify(cut)).toContain('"weight"');
+  });
+
+  it("keeps the module the size of the components on a schema every tool shares", () => {
+    const shared = parseOpenApi("shared", `
+openapi: 3.0.3
+info: { title: Shared, version: 1.0.0 }
+servers: [{ url: "https://shared.example.com" }]
+paths:
+${Array.from({ length: 40 }, (_, index) => `  /things${index}:
+    post:
+      operationId: createThing${index}
+      requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/Big" } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Big" } } } } }`).join("\n")}
+components:
+  schemas:
+    Big:
+      type: object
+      properties:
+${Array.from({ length: 30 }, (_, index) => `        field${index}: { $ref: "#/components/schemas/Leaf" }`).join("\n")}
+    Leaf:
+      type: object
+      properties:
+${Array.from({ length: 30 }, (_, index) => `        value${index}: { type: string, description: "a long description of value ${index} that repeats" }`).join("\n")}
+`);
+    const plan = buildMcpServerPlan(shared, mcpOperationSeeds(shared), { version: "1", authSchemes: [] });
+    const rows = JSON.stringify(plan.operations);
+    const defs = JSON.stringify(plan.defs);
+    // Leaf is written once per mode, not 30 times per tool for 40 tools.
+    expect(defs.split('"value0"').length - 1).toBe(2);
+    expect(rows).not.toContain('"value0"');
+    expect(rows.length + defs.length).toBeLessThan(120_000);
+  });
+
+  it("refers to a component, keeps an object that only shares its name inline, and cuts a cycle with a ref", () => {
+    const api = parseOpenApi("defs", `
+openapi: 3.0.3
+info: { title: Defs, version: 1.0.0 }
+paths: {}
+components:
+  schemas:
+    Node:
+      type: object
+      properties:
+        id: { type: string }
+        next: { $ref: "#/components/schemas/Node" }
+        parent: { allOf: [{ $ref: "#/components/schemas/Node" }], nullable: true }
+    Pair:
+      type: object
+      properties:
+        left: { $ref: "#/components/schemas/Node" }
+        right: { $ref: "#/components/schemas/Node" }
+        label: { type: object, title: Node, properties: { text: { type: string } } }
+`);
+    const defs: McpSchemaDefs = mcpSchemaDefs();
+    // The table entry is a use of itself: the ref, with the entry written once under $defs.
+    expect(mcpJsonSchema(api.schemas.Pair!, api.schemas, false, undefined, 0, defs)).toEqual({ $ref: "#/$defs/Pair" });
+    const pair = defs.table.Pair as { properties: Record<string, unknown> };
+    expect(pair.properties.left).toEqual({ $ref: "#/$defs/Node" });
+    expect(pair.properties.right).toEqual({ $ref: "#/$defs/Node" });
+    // An inline object titled like the component says something else: it is not the component.
+    expect(pair.properties.label).toMatchObject({ type: "object", properties: { text: { type: "string" } } });
+    const node = defs.table.Node as { properties: Record<string, unknown> };
+    expect(node.properties.next).toEqual({ $ref: "#/$defs/Node" });
+    expect(node.properties.parent).toEqual({ anyOf: [{ $ref: "#/$defs/Node" }, { type: "null" }] });
+    expect(Object.keys(defs.table).sort()).toEqual(["Node", "Pair"]);
+    // Without defs the old expansion stands.
+    expect(refsOf(mcpJsonSchema(api.schemas.Pair!, api.schemas, true))).toEqual([]);
+    // Written inline, the node keeps its own fields and refers below them.
+    const inline = mcpJsonSchema(api.schemas.Pair!, api.schemas, true, undefined, 0, mcpSchemaDefs(), true) as { properties: Record<string, unknown> };
+    expect(inline.properties.left).toEqual({ $ref: "#/$defs/Node" });
   });
 });
 
@@ -1002,7 +1189,8 @@ paths:
       summary: Health
       responses: { "200": { description: ok } }
 `);
-    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [] });
+    // The kit's server reads the kit identity's names, the ones every surface reads.
+    const plan = buildMcpServerPlan(odeme, mcpOperationSeeds(odeme), { version: "1", authSchemes: [], kit: kitIdentity(graphOf(odeme)) });
     expect(plan.identity.envPrefix).toMatch(/^[A-Z_][A-Z0-9_]*$/);
     expect(plan.identity.slug).toBe("3_commas_odeme");
     const kit = await writeKit(odeme);

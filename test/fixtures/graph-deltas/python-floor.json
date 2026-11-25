@@ -1,0 +1,14 @@
+{
+  "spec": "test/fixtures/python-floor.yaml",
+  "counts": {},
+  "normalized": {
+    "inlinedV1": 3,
+    "inlinedGraph": 3,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 2,
+    "graph": 2
+  }
+}
