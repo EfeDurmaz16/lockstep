@@ -9,7 +9,8 @@ import { afterAll, describe, expect, it } from "vitest";
 import { defaultRuntime } from "../src/runtime/bootstrap.js";
 import { loadVectors, vectorErrors, VectorLoadError } from "../src/vectors/load.js";
 import { runPure } from "../src/vectors/pure.js";
-import { runVectors, substituteSecond } from "../src/vectors/run.js";
+import { callTimeoutMs, runVectors, substituteSecond } from "../src/vectors/run.js";
+import { loadContract } from "../src/emit/contract.js";
 import { credentialsFor, descriptorsLock } from "../src/vectors/subjects.js";
 import type { Vector } from "../src/vectors/types.js";
 
@@ -102,6 +103,11 @@ describe("runner helpers", () => {
     expect(credentialsFor("python-async", { apiKey: "k", bearerToken: "t" })).toEqual({ api_key: "k", bearer_token: "t" });
     expect(credentialsFor("go", { apiKey: "k" })).toEqual({ apiKey: "k" });
     expect(substituteSecond({ steps: [{ respond: [{ headers: { location: "{{second}}/v1/x" } }] }] }, "http://127.0.0.1:9")).toEqual({ steps: [{ respond: [{ headers: { location: "http://127.0.0.1:9/v1/x" } }] }] });
+  });
+
+  it("gives a call more time than the contract's Retry-After cap, so a capped wait can land", () => {
+    const contract = loadContract(resolve("."));
+    expect(callTimeoutMs(contract)).toBeGreaterThan(contract.retry.retryAfterCapMs);
   });
 
   it("exports the seed spec's descriptors for all three SDK targets", () => {

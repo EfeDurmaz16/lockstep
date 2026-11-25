@@ -39,7 +39,11 @@ export interface VectorRun {
 /** The default credential a vector without `client.credentials` gets, in neutral spelling. */
 export const VECTOR_CREDENTIAL = Object.freeze({ apiKey: "vk_test" });
 const SECOND = "{{second}}";
-const CALL_TIMEOUT_MS = 60_000;
+/**
+ * A call may legitimately wait the contract's Retry-After cap before its retry lands (retry/retry-after-capped), so
+ * the worker's call timeout is that cap plus this margin, never the cap itself.
+ */
+const CALL_TIMEOUT_MARGIN_MS = 60_000;
 const START_TIMEOUT_MS = 240_000;
 
 interface Unit { spec: string; config: Vector["config"]; mint: MintMode; target: VectorTarget; vectors: Vector[] }
@@ -123,6 +127,11 @@ async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker
   }
 }
 
+/** The worker's per-call timeout: the contract's Retry-After cap plus a margin. */
+export function callTimeoutMs(contract: RuntimeContract): number {
+  return contract.retry.retryAfterCapMs + CALL_TIMEOUT_MARGIN_MS;
+}
+
 async function runUnit(unit: Unit, options: RunVectorsOptions, contract: RuntimeContract, memo: VectorKitMemo, hostErrors: string[]): Promise<VectorResult[]> {
   const label = `${unit.spec} ${unit.target} mint=${unit.mint}`;
   let subject: VectorSubject;
@@ -142,7 +151,7 @@ async function runUnit(unit: Unit, options: RunVectorsOptions, contract: Runtime
   let worker: WorkerClient | undefined;
   try {
     try {
-      worker = await startWorker(primary, loadFor(subject, unit.vectors[0]!), { ...subject.worker, callTimeoutMs: CALL_TIMEOUT_MS, startTimeoutMs: START_TIMEOUT_MS });
+      worker = await startWorker(primary, loadFor(subject, unit.vectors[0]!), { ...subject.worker, callTimeoutMs: callTimeoutMs(contract), startTimeoutMs: START_TIMEOUT_MS });
     } catch (error) {
       if (error instanceof WirekitError && error.code === "toolchain-missing") {
         options.log?.(`vectors: ${label}: ${error.message}`);
