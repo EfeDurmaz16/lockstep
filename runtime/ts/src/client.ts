@@ -289,8 +289,9 @@ export abstract class BaseClient {
       for (const [name, value] of pairs) params.append(name, value);
     };
     set(Object.entries(this.options.defaultQuery ?? {}), false);
-    set(Object.entries(op.dispatch?.query ?? {}), true);
     set(prepared.query, true);
+    // After the caller's params: a loose object that names a dispatch key cannot turn this call into another operation.
+    set(Object.entries(op.dispatch?.query ?? {}), true);
     const extra: Array<[string, string]> = [];
     for (const [name, value] of Object.entries(options.query ?? {})) extra.push(...queryPairs(name, value));
     set(extra, true);
@@ -306,8 +307,8 @@ export abstract class BaseClient {
     headers.set("accept", acceptOf(op, streaming));
     if (this.constants.apiVersion) headers.set(this.constants.apiVersion.header, this.options.apiVersion ?? this.constants.apiVersion.value);
     setHeaders(headers, this.options.defaultHeaders);
-    for (const [name, value] of Object.entries(op.dispatch?.headers ?? {})) headers.set(name, value);
     for (const [name, value] of Object.entries(prepared.headers)) headers.set(name, value);
+    for (const [name, value] of Object.entries(op.dispatch?.headers ?? {})) headers.set(name, value);
     if (prepared.cookies.length) headers.set("cookie", prepared.cookies.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join("; "));
     if (encoded) headers.set("content-type", encoded.contentType);
     return headers;

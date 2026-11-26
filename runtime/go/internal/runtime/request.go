@@ -162,11 +162,12 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 		for key, values := range cfg.query {
 			query[key] = append(query[key], values...)
 		}
-		for key, value := range op.DispatchQuery {
-			query.Set(key, value)
-		}
 		if err := c.fieldQuery(op, in.Query, query); err != nil {
 			return nil, c.transportFailure(op, KindValidation, err)
+		}
+		// After the caller's fields: no input can turn this call into another operation.
+		for key, value := range op.DispatchQuery {
+			query.Set(key, value)
 		}
 		for key, value := range edit.Query {
 			query.Set(key, value)
@@ -187,11 +188,11 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 		header.Set(version.Header, value)
 	}
 	applyEdits(header, clientEdits)
-	for key, value := range op.DispatchHeaders {
-		header.Set(key, value)
-	}
 	if err := c.fieldHeaders(op, in, header); err != nil {
 		return nil, c.transportFailure(op, KindValidation, err)
+	}
+	for key, value := range op.DispatchHeaders {
+		header.Set(key, value)
 	}
 	for key, value := range edit.Header {
 		header.Set(key, value)
