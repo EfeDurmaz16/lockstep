@@ -167,25 +167,14 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     if (gatesFailed(outcomes)) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "the typecheck failed", ms: 0, output: "" }))];
     if (pending.length === 0) return outcomes;
   }
-  // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
-  if (target === "python") {
-    const links = pythonLinks(kitDir, identity);
-    outcomes.push(links);
-    if (!links.ok) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
-  }
   const absent = [...new Set(pending.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
-  if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
-  // A formatting or vet finding is reported and the build still runs, so those commands start without waiting and
-  // run beside the next one; a command whose failure ends the language is waited for before anything after it.
-  const pendingOutcomes: Promise<GateOutcome>[] = [];
-  let stopped: string | undefined;
-  const runGate = async (gate: PackGate): Promise<GateOutcome> => {
+  const runGate = async (gate: PackGate, signal = options.signal): Promise<GateOutcome> => {
     const spawnOptions: SpawnOptions = {
       cwd: gate.cwd,
       envAllow: TOOLCHAIN_ENV,
       ...(target === "go" ? { env: GO_ENV } : {}),
       timeoutMs: gate.timeoutMs,
-      ...(options.signal ? { signal: options.signal } : {}),
+      ...(signal ? { signal } : {}),
     };
     const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
     const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
@@ -196,12 +185,35 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     const ok = result.exit === 0 && !result.timedOut && !(gate.id === "gofmt" && result.stdout.trim() !== "");
     return { id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output };
   };
+  // Started beside Python's import check, which runs in this process; its outcome counts only if that check is clean.
+  let started: { gate: PackGate; outcome: Promise<GateOutcome> } | undefined;
+  // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
+  if (target === "python") {
+    const first = pending[0];
+    const beside = new AbortController();
+    if (first && !absent) {
+      started = { gate: first, outcome: runGate(first, options.signal ? AbortSignal.any([options.signal, beside.signal]) : beside.signal) };
+      started.outcome.catch(() => undefined);
+    }
+    const links = pythonLinks(kitDir, identity);
+    outcomes.push(links);
+    if (!links.ok) {
+      beside.abort();
+      await started?.outcome.catch(() => undefined);
+      return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
+    }
+  }
+  if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
+  // A formatting or vet finding is reported and the build still runs, so those commands start without waiting and
+  // run beside the next one; a command whose failure ends the language is waited for before anything after it.
+  const pendingOutcomes: Promise<GateOutcome>[] = [];
+  let stopped: string | undefined;
   for (const gate of pending) {
     if (stopped) {
       pendingOutcomes.push(Promise.resolve({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" }));
       continue;
     }
-    const outcome = runGate(gate);
+    const outcome = started?.gate === gate ? started.outcome : runGate(gate);
     pendingOutcomes.push(outcome);
     if (gate.unavailable === undefined && ADVISORY_GATES.has(gate.id)) {
       // Awaited below with the rest; until then a spawn error must not count as an unhandled rejection.

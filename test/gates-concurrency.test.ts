@@ -20,7 +20,7 @@ function recording(exits: Record<string, number>, ms = 60) {
   const spawn: Spawner = {
     which: (command) => `/usr/bin/${command}`,
     run(command, args) {
-      const id = command === "gofmt" ? "gofmt" : `go-${args[0]}`;
+      const id = command === "gofmt" ? "gofmt" : command === "go" ? `go-${args[0]}` : "python";
       events.push(`start ${id}`);
       return new Promise<SpawnResult>((resolve) => setTimeout(() => {
         events.push(`end ${id}`);
@@ -55,5 +55,26 @@ describe("the Go gate's command order", () => {
     const { spawn, events } = recording({});
     await runKitGates(kit, identity, { level: "full", spawn, targets: ["go"] });
     expect(events.indexOf("start go-test")).toBeGreaterThan(events.indexOf("end go-build"));
+  });
+});
+
+describe("the Python gate's command order", () => {
+  const python = mkdtempSync(join(tmpdir(), "lockstep-gates-order-py-"));
+  mkdirSync(join(python, "src", "pkg"), { recursive: true });
+  writeFileSync(join(python, "pyproject.toml"), "[project]\nname = \"pkg\"\n");
+  afterAll(() => rmSync(python, { recursive: true, force: true }));
+  const pyIdentity = { packages: { pyImport: "pkg" } } as KitIdentity;
+
+  it("starts py-compile beside the import check, and counts it only when the check is clean", async () => {
+    writeFileSync(join(python, "src", "pkg", "__init__.py"), "from .missing import thing\n");
+    const red = recording({});
+    const outcomes = await runKitGates(python, pyIdentity, { level: "offline", spawn: red.spawn, targets: ["python"] });
+    expect(outcomes.map((outcome) => [outcome.id, outcome.ok, outcome.skipped ?? ""])).toEqual([["py-links", false, ""], ["py-compile", true, "py-links failed"]]);
+    expect(red.events[0]).toBe("start python");
+
+    writeFileSync(join(python, "src", "pkg", "__init__.py"), "thing = 1\n");
+    const clean = recording({ python: 1 });
+    const again = await runKitGates(python, pyIdentity, { level: "offline", spawn: clean.spawn, targets: ["python"] });
+    expect(again.map((outcome) => [outcome.id, outcome.ok])).toEqual([["py-links", true], ["py-compile", false]]);
   });
 });
