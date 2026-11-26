@@ -97,7 +97,7 @@ describe("classic MCP mode", () => {
       const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
       const Client = sdkMod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => {
         customers: { get: (id: string) => Promise<unknown> };
-        orders: { list: (query?: { limit?: number }) => Promise<unknown> };
+        orders: { list: (params?: { limit?: number }) => Promise<{ items: unknown[]; body: unknown }> };
       };
       const client = new Client({ baseUrl: server.url, apiKey: server.token });
 
@@ -106,9 +106,11 @@ describe("classic MCP mode", () => {
       expect(tool.isError).toBeUndefined();
       expect(tool.content[0]?.text).toBe(JSON.stringify(got));
 
+      // A native list resolves to a Page (design-pr6 4.12); the tool answers with the page the API sent, its body.
       const listed = await client.orders.list({ limit: 1 });
       const toolList = await mcpMod.callTool("orders_list", { limit: 1 });
-      expect(toolList.content[0]?.text).toBe(JSON.stringify(listed));
+      expect(listed.items).toHaveLength(1);
+      expect(toolList.content[0]?.text).toBe(JSON.stringify(listed.body));
 
       expect(mcpMod.listTools()).toHaveLength(ir.source.operationCount);
 
