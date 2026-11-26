@@ -73,9 +73,11 @@ describe("P3 cluster A surface", () => {
     expect(ts).toMatch(/^  create\(params: KeysCreateParams/m);
     expect(ts).toMatch(/export (type|interface) KeysListParams/);
     expect(ts).toMatch(/export (type|interface) KeysCreateParams/);
-    // The anyOf's unconstrained member does not swallow the declared ones.
-    expect(ts).toMatch(/OrgParam = string \| (Array<string>|OrgParamSchema);/);
-    expect(ts).not.toMatch(/OrgParam = [^;]*\| unknown;/);
+    // The anyOf's unconstrained member does not swallow the declared ones. The inline
+    // type is named by where it sits (operation keys.list, parameter org).
+    expect(ts).toMatch(/KeysListOrg = string \| (Array<string>|KeysListOrgVariant1);/);
+    expect(ts).toMatch(/KeysListOrgVariant1 = Array<string>;/);
+    expect(ts).not.toMatch(/KeysListOrg = [^;]*\| unknown;/);
     // The only `key_1` is the reference store's first seeded key, used as the
     // documented path value; no identifier or body value carries a _1 suffix.
     expect(ts).not.toMatch(/name_1|key_1|keys_1/);

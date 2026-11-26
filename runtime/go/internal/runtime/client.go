@@ -258,7 +258,7 @@ func (c *Client) attempts(ctx context.Context, cfg *config, p *prepared) (*http.
 		if attempt > 0 && rc.AttemptHeader != "" {
 			req.Header.Set(rc.AttemptHeader, strconv.Itoa(attempt))
 		}
-		if err := c.applyAuth(ctx, cfg, req, op); err != nil {
+		if err := c.applyAuth(ctx, cfg, req, op, p.held); err != nil {
 			cancel()
 			return nil, 0, err
 		}

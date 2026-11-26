@@ -9,7 +9,7 @@
  * (src/emit/registry.ts); tests call it directly.
  */
 import { join } from "node:path";
-import { kitFile, renderPart } from "../../codegen/file.js";
+import { kitFile } from "../../codegen/file.js";
 import { PROFILES } from "../../client/targets/registry.js";
 import type { EmittedSymbols } from "../../client/bind.js";
 import type { KitFile } from "../../kit/generate.js";
@@ -25,7 +25,7 @@ import { emitModels } from "./models.js";
 import { tsBindingOf } from "./calls.js";
 import { kitPlan, type MethodPlan } from "./plan.js";
 import { emitResources } from "./resources.js";
-import { emitTests, invocation } from "./tests.js";
+import { emitTests, methodExample } from "./tests.js";
 
 /** The `runtime` subject host: speaks the wirekit worker protocol, bindings of kind "adapter". */
 export const TS_VECTOR_HOST = "runtime/ts/test/vector-host.ts";
@@ -99,9 +99,7 @@ export const tsPack: LanguagePack = {
   writer: TS_KIT_WRITER,
   emit,
   example(ctx, key) {
-    const method = methodOf(ctx, key);
-    const call = renderPart(invocation(ctx, method, false, "client").call, TS_KIT_WRITER);
-    return method.entry === "list" ? `for await (const item of ${call}) console.log(item);` : `const result = await ${call};`;
+    return methodExample(ctx, methodOf(ctx, key));
   },
   binding(ctx, key) {
     return bindingOf(methodOf(ctx, key));

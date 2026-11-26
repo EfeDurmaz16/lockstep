@@ -76,7 +76,9 @@ function tsDoc(block: DocBlock): Code {
   for (const item of block.throws ?? []) tag("throws", `{@link ${item.name}} ${item.text}`);
   if (block.deprecated !== undefined) tag("deprecated", block.deprecated === true ? "" : block.deprecated);
   if (block.see) tag("see", block.see);
-  if (block.example) tags.push("@example", `\`\`\`${block.example.lang}`, ...proseLines(block.example.code), "```");
+  // A one-line example is the tag's own line (editors show @example text as code); a longer one is fenced.
+  if (block.example && !block.example.code.includes("\n")) tags.push(`@example ${block.example.code}`);
+  else if (block.example) tags.push("@example", `\`\`\`${block.example.lang}`, ...block.example.code.split("\n"), "```");
   paragraph(tags);
   return lines(["/**", ...body.map((line) => (line ? ` * ${jsdocText(line)}` : " *")), " */"]);
 }

@@ -13,7 +13,7 @@ import { tsProbe, writeKit } from "./helpers/kit-probe.js";
 type Names = Record<string, Partial<Record<"ts" | "python" | "go", string>>>;
 
 const SPEC = resolve("test/fixtures/inline-names.json");
-const LOCKED: Names = JSON.parse(readFileSync(resolve("test/fixtures/inline-names.types.json"), "utf8"));
+const LOCKED: Names = JSON.parse(readFileSync(resolve("test/fixtures/inline-names/types.json"), "utf8"));
 
 function typeNames(files: Readonly<Record<string, string>>): Names {
   const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { types: { id: string; names: Names[string] }[] };

@@ -20,6 +20,7 @@ import { lineCount } from "../stats.js";
 import { CORE, member, propertyKey, shortDoc, TS_KIT_WRITER, tsPath } from "./layout.js";
 import { tsTypeOf } from "./models.js";
 import { fieldName, kitPlan, type KitPlan, type MethodPlan } from "./plan.js";
+import { methodExample } from "./tests.js";
 
 const writer = TS_KIT_WRITER;
 /** The kit writer without header and imports: renders one method's own lines. */
@@ -188,10 +189,11 @@ function memberOptional(target: string, name: string): string {
 
 /**
  * The method's doc: summary and route, the arguments the spec describes, what the call resolves to, and the error it
- * rejects with when the spec declares error responses. One line when the operation has a one-line summary and no
- * description (the G6-08 line budget), else the writer's block. Field docs live on the params type's members.
+ * rejects with when the spec declares error responses, then the pack's example call (TS-16; none on a deprecated
+ * method). One line when the operation has a one-line summary and no description (the G6-08 line budget), else the
+ * writer's block. Field docs live on the params type's members.
  */
-function methodDoc(method: MethodPlan, names: ReturnType<typeof locals>): Part {
+function methodDoc(ctx: EmitContext, method: MethodPlan, names: ReturnType<typeof locals>): Part {
   const contract = method.contract;
   const deprecated = contract.deprecation ? contract.deprecation.message ?? true : undefined;
   const route = `\`${contract.route.method.toUpperCase()} ${contract.route.path}\``;
@@ -204,12 +206,15 @@ function methodDoc(method: MethodPlan, names: ReturnType<typeof locals>): Part {
   ];
   const returns = returnsText(method);
   const throws = contract.errors.length ? [{ name: "ApiError", text: "when the API answers with an error status." }] : [];
-  const oneLine = !description && !(summary ?? "").includes("\n") && params.every((param) => !param.text.includes("\n")) && !returns.includes("\n");
+  const example = methodExample(ctx, method);
+  const oneLine = !description && !(summary ?? "").includes("\n") && params.every((param) => !param.text.includes("\n")) && !returns.includes("\n") && !example.includes("\n");
   if (oneLine) {
+    // @example is last: its text runs to the end of the comment.
     const tags = [
       ...params.map((param) => `@param ${param.name} ${param.text}`),
       `@returns ${returns}`,
       ...throws.map((item) => `@throws ${item.name} ${item.text}`),
+      ...(deprecated === undefined ? [`@example ${example}`] : []),
     ];
     const short = shortDoc([summary ? `${summary} ${route}` : route, ...tags].join(" "), deprecated);
     if (typeof short === "string") return short;
@@ -221,7 +226,7 @@ function methodDoc(method: MethodPlan, names: ReturnType<typeof locals>): Part {
     ...(params.length ? { params } : {}),
     returns,
     ...(throws.length ? { throws } : {}),
-    ...(deprecated !== undefined ? { deprecated } : {}),
+    ...(deprecated !== undefined ? { deprecated } : { example: { lang: "ts", code: example } }),
   });
 }
 
@@ -249,7 +254,7 @@ function methodMember(ctx: EmitContext, method: MethodPlan, self: Self, name: st
   const { prelude, input } = callInput(method, names);
   const call = code`return ${self.runtime}.${method.entry}${typeArgs(ctx, method)}(${method.constName}, ${input}, ${names.options});`;
   return lines([
-    pagerOf ? shortDoc(`Every item of every page of \`${pagerOf}\`: iterate it with \`for await\`.`) : methodDoc(method, names),
+    pagerOf ? shortDoc(`Every item of every page of \`${pagerOf}\`: iterate it with \`for await\`.`) : methodDoc(ctx, method, names),
     ...head.overloads,
     code`${head.impl} {`,
     indent(lines([prelude, call])),

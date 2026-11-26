@@ -340,6 +340,21 @@ export abstract class BaseClient {
     return headers;
   }
 
+  /**
+   * The headers the caller set: default headers, declared header parameters and per-call headers. A credential does
+   * not replace them; it does replace the runtime's own (a key sent as User-Agent), as in Python and Go.
+   */
+  private heldHeaders(prepared: Prepared, options: RequestOptions): ReadonlySet<string> {
+    const held = new Set<string>();
+    for (const values of [this.options.defaultHeaders, prepared.headers, options.headers]) {
+      for (const [name, value] of Object.entries(values ?? {})) {
+        if (value === null) held.delete(name.toLowerCase());
+        else held.add(name.toLowerCase());
+      }
+    }
+    return held;
+  }
+
   /** 5.1 and 5.2: build the request once, send it with retries, the redirect rule and the per-attempt timeout. */
   private async send(op: OperationDescriptor, prepared: Prepared, options: RequestOptions, streaming: boolean): Promise<Sent> {
     const contract = this.constants.contract;
@@ -347,6 +362,7 @@ export abstract class BaseClient {
     const url = this.buildUrl(op, prepared, options);
     const encoded = method === "GET" || method === "HEAD" ? undefined : encodeBody(op, prepared.body, boundary);
     const base = this.baseHeaders(op, prepared, streaming, encoded);
+    const held = this.heldHeaders(prepared, options);
     const keyHeader = op.idempotency?.header ?? IDEMPOTENCY_HEADER;
     const key = options.idempotencyKey ?? base.get(keyHeader) ?? (op.idempotency?.mint ? (this.options.idempotencyKey?.() ?? mintIdempotencyKey(contract)) : undefined);
     const maxRetries = options.maxRetries ?? this.options.maxRetries ?? contract.retry.maxRetries;
@@ -358,7 +374,7 @@ export abstract class BaseClient {
     for (let attempt = 0; ; attempt += 1) {
       const context: HookContext = { operationId: op.id, method, path: op.path, attempt };
       const attemptSpan = startSpan(this.options.tracer, `${this.constants.slug}.${op.id} attempt`, { "lockstep.attempt": attempt });
-      const outcome = await this.attempt(op, url, base, encoded, options, key, keyHeader, attempt, timeout, streaming, context);
+      const outcome = await this.attempt(op, url, base, held, encoded, options, key, keyHeader, attempt, timeout, streaming, context);
       if ("response" in outcome) {
         endSpan(attemptSpan, { "http.response.status_code": outcome.response.status });
         endSpan(span, { "http.response.status_code": outcome.response.status, "lockstep.attempts": attempt + 1 });
@@ -401,7 +417,7 @@ export abstract class BaseClient {
     if (notes.length) this.warnOnce(`header:${op.id}`, `the server reports ${op.id} as deprecated (${notes.map(([name, value]) => `${name}: ${value}`).join(", ")})`);
   }
 
-  private async attempt(op: OperationDescriptor, url: URL, base: Headers, encoded: EncodedBody | undefined, options: RequestOptions, key: string | undefined, keyHeader: string, attempt: number, timeout: number, streaming: boolean, context: HookContext): Promise<Outcome & { abort?: () => void }> {
+  private async attempt(op: OperationDescriptor, url: URL, base: Headers, held: ReadonlySet<string>, encoded: EncodedBody | undefined, options: RequestOptions, key: string | undefined, keyHeader: string, attempt: number, timeout: number, streaming: boolean, context: HookContext): Promise<Outcome & { abort?: () => void }> {
     const controller = new AbortController();
     const caller = options.signal;
     const onCallerAbort = (): void => controller.abort(caller?.reason);
@@ -419,7 +435,7 @@ export abstract class BaseClient {
     const headers = new Headers(base);
     let placed: Placed = { secrets: [], oauth: false };
     try {
-      placed = await this.credentials.place(op, sentUrl, headers, controller.signal);
+      placed = await this.credentials.place(op, sentUrl, headers, controller.signal, held);
       setHeaders(headers, options.headers);
       if (key !== undefined) headers.set(keyHeader, key);
       if (attempt > 0) headers.set(this.constants.contract.retry.attemptHeader, String(attempt));
