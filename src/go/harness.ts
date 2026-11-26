@@ -147,6 +147,12 @@ function renderCall(row: GoOperationPlan): string {
       "\t\tdefer stream.Close()",
       "\t\tevents := []any{}",
       "\t\tfor len(events) < maxEvents && stream.Next() {",
+      // An event whose data is not JSON comes as a per-event decode error that holds the text.
+      "\t\t\tvar eventErr *sdk.APIError",
+      "\t\t\tif errors.As(stream.CurrentErr(), &eventErr) {",
+      "\t\t\t\tevents = append(events, string(eventErr.Body))",
+      "\t\t\t\tcontinue",
+      "\t\t\t}",
       "\t\t\tevents = append(events, stream.Current())",
       "\t\t}",
       "\t\treturn events, stream.Err()",

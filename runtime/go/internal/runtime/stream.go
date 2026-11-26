@@ -23,9 +23,16 @@ import (
 //	}
 //	defer stream.Close()
 //	for stream.Next() {
+//		if err := stream.CurrentErr(); err != nil {
+//			continue // data that is not JSON; the error's Body holds it
+//		}
 //		event := stream.Current()
 //	}
 //	return stream.Err()
+//
+// An event whose data is not JSON, when T cannot hold text, is yielded with
+// a zero Current and a decode error in [Stream.CurrentErr] that carries the
+// text; the stream goes on.
 //
 // The kit's stream dialect decides which events are dropped (keep-alives),
 // which data ends the stream ("[DONE]") and which event is an error. When
@@ -42,6 +49,7 @@ type Stream[T any] struct {
 	reader      *bufio.Reader
 	dialect     StreamDialect
 	current     T
+	currentErr  *APIError
 	err         error
 	done        bool
 	lastID      string
@@ -179,10 +187,14 @@ func (s *Stream[T]) dispatch(event, data string) (emitted, stop bool) {
 			return false, true
 		}
 	} else if !setText(&value, data) {
-		s.finish(s.client.transportFailure(s.op, KindDecode, errors.New("a stream event is not JSON")))
-		return false, true
+		// Not dropped and not fatal: the event is yielded as a typed per-event error holding its text.
+		e := s.client.transportFailure(s.op, KindDecode, errors.New("a stream event is not JSON"))
+		e.Body = []byte(data)
+		e.RequestID = s.RequestID
+		s.current, s.currentErr = value, e
+		return true, false
 	}
-	s.current = value
+	s.current, s.currentErr = value, nil
 	return true, false
 }
 
@@ -255,6 +267,27 @@ func (s *Stream[T]) finish(err error) {
 
 // Current returns the event [Stream.Next] decoded.
 func (s *Stream[T]) Current() T { return s.current }
+
+// CurrentErr is the error of the event [Stream.Next] last yielded, or nil
+// when [Stream.Current] holds it. An event whose data is not JSON, in a
+// stream whose event type cannot hold text, is yielded with a zero Current
+// and a KindDecode [*APIError] here whose Body is the event's data; the
+// stream goes on. Check it before reading Current:
+//
+//	for stream.Next() {
+//		if err := stream.CurrentErr(); err != nil {
+//			var apiErr *APIError
+//			errors.As(err, &apiErr) // apiErr.Body is the text the server sent
+//			continue
+//		}
+//		event := stream.Current()
+//	}
+func (s *Stream[T]) CurrentErr() error {
+	if s.currentErr == nil {
+		return nil
+	}
+	return s.currentErr
+}
 
 // Err returns the error that ended the stream, or nil at a clean end and
 // after Close.
