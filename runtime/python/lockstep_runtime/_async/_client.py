@@ -404,6 +404,7 @@ class AsyncAPIClient:
         headers = dict(prepared.headers)
         query = list(prepared.query)
         oauth = False
+        credential_headers: Set[str] = set()
         for placement in self._credentials.plan(op):
             value = await self._credential(placement)
             oauth = oauth or placement.source is None
@@ -411,8 +412,12 @@ class AsyncAPIClient:
             for name, item in add_headers.items():
                 if name == "cookie" and "cookie" in headers:
                     headers["cookie"] = headers["cookie"] + "; " + item
-                else:
-                    headers.setdefault(name, item)
+                elif name not in credential_headers:
+                    # A credential replaces a header the request already holds, as in the TypeScript and Go
+                    # runtimes (a key sent as User-Agent replaces the runtime's own user agent); among the
+                    # placements of one request the first one wins.
+                    headers[name] = item
+                    credential_headers.add(name)
             query = merge_pairs(query, add_query)
         if attempt > 0:
             headers[self._constants.contract.retry.attempt_header.lower()] = str(attempt)
