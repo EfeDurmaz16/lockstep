@@ -170,6 +170,33 @@ def test_a_declared_success_field_set_to_false_raises_a_logical_error(both: Both
     both.run(scenario)
 
 
+class Counted(BaseModel):
+    id: str
+    count: int
+    ratio: float = 0.0
+
+
+def test_strict_responses_refuse_a_type_mismatch_instead_of_coercing_it(both: Both) -> None:
+    """strict_responses=True must not coerce "3" into 3 (pydantic lax mode); a lenient client keeps the value as sent."""
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={"id": "w_1", "count": "3"}), Reply(body={"id": 7, "count": 3}), Reply(body={"id": "w_1", "count": 3, "ratio": 2}), Reply(body={"id": "w_1", "count": "3"})]) as server:
+            strict = both.client(server.base_url, strict_responses=True)
+            with pytest.raises(ValidationError):
+                await both.wait(strict.call(op(), cast_to=Counted))
+            with pytest.raises(ValidationError):
+                await both.wait(strict.call(op(), cast_to=Counted))
+            fine = await both.wait(strict.call(op(), cast_to=Counted))
+            assert isinstance(fine, Counted) and fine.count == 3 and fine.ratio == 2
+            await both.close(strict)
+            lenient = both.client(server.base_url)
+            kept = await both.wait(lenient.call(op(), cast_to=Counted))
+            assert kept.count == "3"
+            await both.close(lenient)
+
+    both.run(scenario)
+
+
 def test_path_values_and_uploads_are_refused_before_anything_is_sent(both: Both) -> None:
     files = op("post", body={"encoding": "multipart", "contentType": "multipart/form-data", "files": ["file"]})
 

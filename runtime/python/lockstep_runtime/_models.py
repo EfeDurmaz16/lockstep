@@ -3,7 +3,8 @@
 Generated response types subclass BaseModel. `construct_type` builds a value by its annotation without
 validation: unknown fields are kept, an unknown enum value is kept as its string, and a value that does not
 fit its annotation is kept as it is, so a server that adds a field or an enum value never breaks a caller.
-`validate_type` is the strict path (client option strict_responses): it raises ValidationError instead.
+`validate_type` is the strict path (client option strict_responses): it raises ValidationError instead, and
+it validates in pydantic strict mode, so a value of the wrong JSON type ("3" for an int) is refused, not coerced.
 """
 
 from __future__ import annotations
@@ -156,7 +157,8 @@ def validate_type(value: object, annotation: object) -> object:
     if _is_model(annotation):
         _complete(cast(type[pydantic.BaseModel], annotation))
     try:
-        return pydantic.TypeAdapter(as_any(annotation)).validate_python(value)
+        # strict=True: lax mode would coerce "3" into an int field; a strict client refuses a type mismatch.
+        return pydantic.TypeAdapter(as_any(annotation)).validate_python(value, strict=True)
     except pydantic.ValidationError as cause:
         raise ValidationError(f"the response does not match {getattr(annotation, '__name__', annotation)!s}: {cause.error_count()} problem(s)") from cause
 
