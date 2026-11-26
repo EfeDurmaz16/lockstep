@@ -114,6 +114,11 @@ describe("compareVector", () => {
       "error kind not-found: expected NotFoundError, got ApiError (status 404)",
       'error message must not include "vk_test"',
     ]);
+    // A Go kit names its error type and says the kind through KindOf; the contract's predicate reads that kind.
+    expect(diffs(expectError, await wire(notFound, [{ path: "/v1/items/x" }], sdkError("NotFound", { kind: "not-found" })), "go")).toEqual([]);
+    expect(diffs({ error: { kind: "timeout" } }, await wire(notFound, [{ path: "/v1/items/x" }], sdkError("APIError", { status: undefined, kind: "connection" })), "go")).toEqual([
+      "error kind timeout: expected IsTimeout, got APIError",
+    ]);
     const host: Outcome = { kind: "error", error: { className: "HostError", isSdkError: false, message: "binding gone" } };
     expect(diffs(expectError, await wire(notFound, [{ path: "/v1/items/x" }], host))).toEqual(["the host failed before the SDK answered: HostError: binding gone"]);
   });

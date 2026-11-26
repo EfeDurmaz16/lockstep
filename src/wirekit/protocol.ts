@@ -135,6 +135,8 @@ export interface TypedError {
   requestId?: string;
   retryable?: boolean;
   bodyBase64?: string;
+  /** The SDK's own error kind (ErrorKind) when it classifies errors itself (a Go kit's KindOf). */
+  kind?: string;
   /** "construct" when the client constructor raised it (a missing credential), "call" (default) otherwise. */
   at?: "construct" | "call";
 }

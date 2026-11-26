@@ -162,7 +162,9 @@ function compareError(expected: NonNullable<VectorExpect["error"]>, result: Call
   const got = bareName(error.className);
   // Go has one API error type and predicates: the kind is the one the status maps to.
   const goApiError = sdk === "go" && got === "APIError" && error.status !== undefined && errorKindOfStatus(context.contract, error.status) === expected.kind;
-  if (got !== name && !goApiError) out.push(`error kind ${expected.kind}: expected ${name ?? "a mapped class"}, got ${error.className}${error.status !== undefined ? ` (status ${error.status})` : ""}`);
+  // A Go kit classifies its errors with KindOf; the predicate the contract names (IsTimeout) reads the same kind.
+  const goKind = sdk === "go" && error.kind === expected.kind;
+  if (got !== name && !goApiError && !goKind) out.push(`error kind ${expected.kind}: expected ${name ?? "a mapped class"}, got ${error.className}${error.status !== undefined ? ` (status ${error.status})` : ""}`);
   const at = (expected as { at?: unknown }).at;
   if (at !== undefined && (error.at ?? "call") !== at) out.push(`error raised at: expected ${show(at)}, got ${show(error.at ?? "call")}`);
   if (expected.status !== undefined && error.status !== expected.status) out.push(`error status: expected ${expected.status}, got ${show(error.status)}`);
