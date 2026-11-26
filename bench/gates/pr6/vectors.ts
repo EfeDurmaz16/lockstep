@@ -57,8 +57,11 @@ export async function vectorsKit(ctx: Pr6Context): Promise<OrgMeasure> {
 /** G6-02: the runtimes alone (`--subject runtime`) and the pure cases (`--pure`). */
 export async function vectorsRuntime(ctx: Pr6Context): Promise<OrgMeasure> {
   const listed = await ctx.vectorList();
-  const runtime = await ctx.vectors(["--subject", "runtime", "--target", VECTOR_TARGETS.join(","), "--mint", MINT_MODES.join(",")]);
-  const pure = await ctx.vectors(["--pure"]);
+  // One runtime run with --pure: `--pure` alone also runs the default kit subject, whose results are not G6-02's.
+  const run = await ctx.vectors(["--subject", "runtime", "--pure", "--target", VECTOR_TARGETS.join(","), "--mint", MINT_MODES.join(",")]);
+  const isPure = (row: { id: string }): boolean => row.id.startsWith("pure/");
+  const runtime = { results: run.results.filter((row) => !isPure(row)) };
+  const pure = { results: run.results.filter(isPure) };
   const notes: string[] = [];
   const socket = tally(runtime.results, listed.ids, CATALOG_VECTORS, notes);
   const pureTally = tally(pure.results, [], 0, notes);

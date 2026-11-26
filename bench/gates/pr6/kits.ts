@@ -99,7 +99,8 @@ const codeLines = (text: string, comment: RegExp): string[] =>
 
 export function isTsReexport(text: string): boolean {
   const lines = codeLines(text, /^(\/\/|\/\*|\*)/);
-  return lines.length > 0 && lines.every((line) => /^export \* from "\.\/sdk\/index\.js";?$/.test(line) || /^export \{[^}]*\} from "\.\/sdk\/index\.js";?$/.test(line));
+  // The kit imports with .ts specifiers (the module tree runs under Node type stripping); .js is the compiled spelling.
+  return lines.length > 0 && lines.every((line) => /^export \* from "\.\/sdk\/index\.(?:js|ts)";?$/.test(line) || /^export \{[^}]*\} from "\.\/sdk\/index\.(?:js|ts)";?$/.test(line));
 }
 export function isPyReexport(text: string): boolean {
   const lines = codeLines(text, /^#/);
@@ -200,7 +201,8 @@ interface TestRun {
 async function runTsTests(kitDir: string, env: Record<string, string>): Promise<TestRun> {
   const dir = join(kitDir, "tests", "ts");
   if (!existsSync(dir)) return { tests: 0, failed: 0, why: "no tests/ts" };
-  const result = await runProcess(process.execPath, ["--test", "--test-reporter=tap", dir], { cwd: kitDir, env, timeoutMs: 600_000 });
+  // The emitted tests are TypeScript under tests/ts/**: the pack's own command (a directory argument is not a test file).
+  const result = await runProcess(process.execPath, ["--experimental-strip-types", "--test", "--test-reporter=tap", "tests/ts/**/*.test.ts"], { cwd: kitDir, env, timeoutMs: 600_000 });
   const tests = Number(/^# tests (\d+)/m.exec(result.stdout)?.[1] ?? 0);
   const failed = Number(/^# fail (\d+)/m.exec(result.stdout)?.[1] ?? (result.exit === 0 ? 0 : 1));
   return { tests, failed, ...(tests ? {} : { why: `node --test ran no test (exit ${result.exit}): ${lastLines(result.stderr || result.stdout)}` }) };
