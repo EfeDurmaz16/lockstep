@@ -7,7 +7,7 @@ import { compareEvents, parseSseEvents, REFERENCE_STREAM_EVENTS } from "../src/s
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryPath } from "../src/py-sdk/entry.js";
+import { pythonEntryPath } from "../src/emit/python/layout.js";
 import { startReferenceServer } from "../src/serve.js";
 import { detectionRates } from "../src/detect.js";
 

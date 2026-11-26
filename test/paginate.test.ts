@@ -1635,7 +1635,7 @@ print(json.dumps({
 // The name finally tells the truth: listAll collects what paginate streams.
 import { generateSurfaces as _gs } from "./helpers/compat.js";
 import { parseOpenApi as _po } from "./helpers/compat.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 describe("a bounded collect beside the streaming list", () => {
   it("collects a list into an array with a required bound in TypeScript and Python", async () => {

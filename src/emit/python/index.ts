@@ -162,9 +162,10 @@ function uvPython(floor: string, extra: readonly string[] = [], tail: readonly s
 }
 
 /**
- * The fast import gate: every module of the package is compiled from source in memory (no .pyc) and then
- * imported, so a resource or type module that fails at import fails the gate (resources load lazily, so importing
- * only the package root would miss them).
+ * Every module of the package compiled from source in memory (no .pyc, nothing run): a syntax error fails it.
+ * With `importing`, each module is then imported, so a resource or type module that fails at import fails the
+ * gate (resources load lazily, so importing only the package root would miss them); that runs the generated
+ * code and needs httpx and pydantic, so it is the fast level's, never the default's.
  */
 function everyModule(top: string, importing: boolean): string {
   return [
@@ -195,17 +196,29 @@ function pyrightEntry(): string | undefined {
   }
 }
 
+/**
+ * The interpreter of the floor through uv, offline and with nothing installed: compile() needs no package. uv
+ * downloads no Python under --offline; a machine without that interpreter skips the gate (`unavailable`).
+ */
+function offlinePython(floor: string): { command: string; args: string[] } {
+  const base = pythonArgv(floor, false);
+  return { command: base.command, args: [base.args[0]!, "--offline", ...base.args.slice(1)] };
+}
+
+const NO_INTERPRETER = "No interpreter found";
+
 /** Toolchain commands for a written kit (design-pr6 5.15). Pure: builds the list, runs nothing. */
 export function pythonGates(kitDir: string, importName: string, floor = "3.9"): PackGate[] {
   const python = uvPython(floor);
+  const offline = offlinePython(floor);
   const tested = uvPython(floor, ["pytest==8.3.5"]);
   // pyright (the pinned copy Lockstep depends on) picks the interpreter uv puts first on PATH, so the dependencies resolve.
   const entry = pyrightEntry();
   const pyright = entry ? uvPython(floor, [], [process.execPath, entry, "-p", "pyproject.toml"]) : undefined;
   const top = importName.includes(".") ? importName.slice(0, importName.indexOf(".")) : importName;
   return [
-    // Compiled in memory, never to .pyc in the user's tree; then every module imported, not only the package root.
-    { id: "py-compile", command: python.command, args: [...python.args, "-c", everyModule(top, false)], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
+    // Compiled in memory, never to .pyc in the user's tree, offline; then (fast) every module imported, not only the package root.
+    { id: "py-compile", command: offline.command, args: [...offline.args, "-c", everyModule(top, false)], cwd: kitDir, timeoutMs: 120_000, level: "offline", unavailable: NO_INTERPRETER },
     { id: "py-import", command: python.command, args: [...python.args, "-c", everyModule(top, true)], cwd: kitDir, timeoutMs: 120_000, level: "fast" },
     ...(pyright ? [{ id: "pyright", command: pyright.command, args: pyright.args, cwd: kitDir, timeoutMs: 600_000, level: "full" as const }] : []),
     { id: "pytest", command: tested.command, args: [...tested.args, "-m", "pytest", "-q", "-p", "no:cacheprovider", PY_TESTS], cwd: kitDir, timeoutMs: 600_000, level: "full" },

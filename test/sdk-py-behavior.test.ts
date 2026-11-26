@@ -16,7 +16,7 @@ import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 const spec = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
 const ir = parseOpenApi("harbor", spec);

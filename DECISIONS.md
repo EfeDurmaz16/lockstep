@@ -1647,7 +1647,7 @@ it: raising the floor to 3.10, which allows the shorter style and drops a suppor
   stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
   `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
 
-### D13 (draft, 2026-11-26). generate may reach PyPI for the Python gate
+### D13 (draft, 2026-11-26, superseded by D15). generate may reach PyPI for the Python gate
 
 The fast Python gate imports every module of the written package through `uv`, with `httpx`, `pydantic` and
 `typing-extensions` pinned to the versions `runtime/python/uv.lock` tests against
@@ -1658,6 +1658,19 @@ fails on a cache miss, naming the package); `--skip-gates=python` skips it. Why:
 pydantic proves nothing about a pydantic kit. What would flip it: a vendored wheel set, or making the Python gate
 opt-in.
 
+### D15 (2026-11-26). generate's default gates run offline and run no generated code
+
+Founder rule: the default `generate` reaches no network and runs no generated code. The default gate level is
+`offline` (`src/emit/gates.ts`): strict tsc and the kit-surfaces compile, Python's py-links (every import of the
+package resolved against the written files, in Node) and py-compile (the floor interpreter through
+`uv run --offline --no-project`, compile only), and Go's gofmt, vet and build (`GOPROXY=off`). The import of every
+Python module with pinned httpx, pydantic and typing-extensions, which may download them, is `--gate=fast`. The
+two tsc runs happen in checker processes started before generation (`src/emit/ts-check.ts`), so the compiler's
+start-up overlaps generation. Not taken: turning the tsc and Go gates off by default to meet the anchor time rule
+(ef526669, reverted in eb1640ef): it met the rule by checking less, and the anchor ran its typecheck. The default
+`generate` is still slower than the anchor fa44b9b; the numbers and the open question are in the PR 6 perf report,
+for the founder.
+
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
@@ -1666,8 +1679,12 @@ opt-in.
   (`src/legacy-emit/webhooks.ts`, frozen SEC-12 calls it synchronously and pins its text) beside the runtime's
   WebCrypto verifier. Owner: the I.6 follow-up, after a SEC-12 relabel or a synchronous runtime verifier.
 - G6-17: no descriptor dump command, so the gate cannot run. Owner: PR 6 follow-up.
-- 6.7 deletions still open: `src/py-sdk/names.ts` (test import), `src/py-sdk/entry.ts` (check.ts and tests),
-  `src/go/gate.ts` (`bench/lab/campaign.ts` imports `runGoGate`; bench is PR 1's), `src/legacy-emit/webhooks.ts`
-  (I.6). Owner: whoever moves those importers.
+- 6.7 deletions still open: `src/py-sdk/names.ts` (test import) and `src/legacy-emit/webhooks.ts` (I.6: the
+  runtime verifiers in the three languages are HMAC-SHA256 without a signature prefix, while kits declare
+  hmac-sha512 and prefixes such as `v1=`, and the frozen SEC-12 calls the TypeScript verifier synchronously and
+  mutates its emitted text; kits keep the generated verifier until the runtimes match). `src/py-sdk/entry.ts` moved
+  into `src/emit/python/layout.ts`; `src/go/gate.ts` is gone (generate's Go commands are in `src/emit/gates.ts`,
+  which `bench/lab/campaign.ts` and the Go tests now run; the check harness keeps `goEnv` and `goToolchain` in
+  `src/go/harness.ts`). Owner: whoever moves those importers.
 - Go GraphQL: the capability ledger still omits GraphQL operations on Go. The Go runtime and writer carry the
   document (`Operation.GraphQL`), so the follow-up is the Go pack's methods. Owner: PR 6 follow-up.

@@ -9,6 +9,8 @@
  * Every name here is the model's (KitIdentity, ResourceNode, TypeSymbol) or a
  * name the vendored runtime declares.
  */
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { external, sym, type Sym } from "../../codegen/sym.js";
 import type { ResourceNode } from "../../client/model.js";
 import { packageNamesOf } from "../../package-artifacts.js";
@@ -112,4 +114,32 @@ export const T = {
  */
 export function localImports(writer: { imports(module: string, used: readonly Sym[]): readonly string[] }, module: string, used: readonly Sym[]): string[] {
   return writer.imports(module, used).filter((line, index) => index > 0 && line !== "");
+}
+
+const PACKAGE_INIT = "__init__.py";
+const CLIENT_MODULE = "_client.py";
+
+/**
+ * The file a Python runner loads for a generated kit: the package entry (`src/<pkg>/__init__.py`) when the kit
+ * ships the multi-module package (an `__init__.py` beside `_client.py`), else the single-file `sdk.py`. `check`
+ * proves the package, which is what the wheel ships. (Moved from src/py-sdk/entry.ts, design-pr6 6.7.)
+ */
+export function pythonEntryOf(files: Record<string, string>): string {
+  const entry = Object.keys(files)
+    .filter((path) => path.startsWith(`${PY_SRC}/`) && path.endsWith(`/${PACKAGE_INIT}`) && path.length > PY_SRC.length + PACKAGE_INIT.length + 2)
+    .find((path) => files[`${path.slice(0, -PACKAGE_INIT.length)}${CLIENT_MODULE}`] !== undefined);
+  return entry ?? "sdk.py";
+}
+
+export function pythonEntryPath(dir: string, files: Record<string, string>): string {
+  return join(dir, pythonEntryOf(files));
+}
+
+/** The same choice made from a kit folder on disk. */
+export function pythonEntryInDir(dir: string): string {
+  const src = join(dir, PY_SRC);
+  const pkg = existsSync(src)
+    ? readdirSync(src, { withFileTypes: true }).find((entry) => entry.isDirectory() && existsSync(join(src, entry.name, PACKAGE_INIT)) && existsSync(join(src, entry.name, CLIENT_MODULE)))
+    : undefined;
+  return pkg ? join(src, pkg.name, PACKAGE_INIT) : join(dir, "sdk.py");
 }

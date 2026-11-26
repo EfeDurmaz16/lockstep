@@ -38,12 +38,11 @@ import {
   type OracleSummary,
 } from "./check-coverage.js";
 import { compileRawOracle, kitUserAgents, OracleRecorder, violationLine, type RecordedViolation } from "./raw-oracle.js";
-import { disposeGoHarness, goPlanFor } from "./go/harness.js";
-import { goToolchain } from "./go/gate.js";
+import { disposeGoHarness, goPlanFor, goToolchain } from "./go/harness.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
-import { pythonEntryPath } from "./py-sdk/entry.js";
+import { pythonEntryPath } from "./emit/python/layout.js";
 
 export { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 

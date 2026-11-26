@@ -14,7 +14,7 @@ import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { operationRef } from "../src/ir.js";
 import { runPython } from "../src/harness.js";
-import { pythonEntryInDir, pythonEntryOf, pythonEntryPath } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir, pythonEntryOf, pythonEntryPath } from "../src/emit/python/layout.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 

@@ -1,7 +1,7 @@
 // Spec, project, stub and judgment helpers shared by the commands, moved unchanged from src/cli.ts.
 // Finding and reading a spec lives in ./spec-load.ts and is exported again from here.
-import { closeSync, existsSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { closeSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import type { McpMode } from "../kit/options.js";
 import type { LoadedViews } from "../kit/generate.js";
 import { inputsOf, resolveInputs, type GenerationInputs, type Invocation } from "../kit/inputs.js";
@@ -15,7 +15,6 @@ import type { SpecOverlay } from "../overlay.js";
 import { invocationCwd, parseMcpMode, projectLoadOptions, resolveInvocationOut, resolveUserPath, type ProjectConfig } from "../project.js";
 import { isSpecUrl } from "../spec-source.js";
 import { formatCannotJudge, type Judgment } from "../exit-policy.js";
-import { strictTypeErrors } from "../typecheck.js";
 import { arg, positionals } from "./flags.js";
 import { graphqlProjectName, parseApiSource, sources } from "./spec-load.js";
 
@@ -68,28 +67,7 @@ export function writeJson(path: string, value: unknown): void {
   writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
 }
 
-/**
- * Strict-compile the kit we just wrote and say so out loud. Generation used to
- * emit TypeScript it never proved compiles, so a customer only found out at their
- * own tsc. This is the loud-flag half of the compile invariant: the kit is still
- * written, but a non-compiling one exits non-zero and names the damage. (The
- * census keeps the hard zero-error gate; a customer kit is not refused yet.)
- */
-export type KitCompile =
-  | { status: "skipped" }
-  | { status: "clean" }
-  | { status: "errors"; count: number; top: string[]; errors: { file: string; line: number; message: string }[] };
-
-/** Classify a written kit's strict-compile result. Pure of side effects so it is testable. */
-export function checkKitCompiles(out: string): KitCompile {
-  // The module tree is the same SDK in another layout, and it must compile on its own.
-  const errors = strictTypeErrors(out, ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts", ...(existsSync(join(out, "sdk/index.ts")) ? ["sdk/index.ts"] : [])]);
-  if (errors === undefined) return { status: "skipped" };
-  if (errors.length === 0) return { status: "clean" };
-  return { status: "errors", count: errors.length, top: topErrorCodes(errors), errors };
-}
-
-/** The four most frequent TypeScript error codes, `TS2307 x3`: the one tally COMPILE.md and checkKitCompiles print. */
+/** The four most frequent TypeScript error codes, `TS2307 x3`: the tally COMPILE.md prints. */
 export function topErrorCodes(errors: readonly { message: string }[]): string[] {
   const byCode = new Map<string, number>();
   for (const e of errors) {

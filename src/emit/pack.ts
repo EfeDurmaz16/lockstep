@@ -58,7 +58,15 @@ export interface EmitResult {
 export interface PackGate {
   /** "tsc-strict", "pyright", "py-import", "gofmt", "go-vet", "go-build". */
   readonly id: string;
-  readonly command: string; readonly args: readonly string[]; readonly cwd: string; readonly timeoutMs: number; readonly level: "fast" | "full";
+  readonly command: string; readonly args: readonly string[]; readonly cwd: string; readonly timeoutMs: number;
+  /**
+   * The lowest gate level that runs it. "offline" is what `generate` runs by default: no package is resolved
+   * or downloaded and no generated code runs. "fast" (`--gate=fast`) adds what may resolve packages or import the
+   * generated package; "full" adds the test runners and pyright.
+   */
+  readonly level: "offline" | "fast" | "full";
+  /** Text in the command's output that means the tool cannot run here offline (no such interpreter): skipped, not failed. */
+  readonly unavailable?: string;
 }
 export interface LanguagePack {
   /** A TargetId for the three built-in packs. A plain string is allowed so a new pack needs no edit outside its folder and the registries. */

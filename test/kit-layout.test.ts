@@ -33,7 +33,8 @@ describe("the native Harbor kit", () => {
     const first = await generate();
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toMatch(/^strict typecheck clean: tsc-strict, kit-surfaces/m);
-    expect(first.stdout).toMatch(hasUv ? /^python gate clean: py-compile, py-import/m : /^python gate skipped: /m);
+    // The default resolves no Python package and imports nothing from the kit (py-import is --gate=fast's).
+    expect(first.stdout).toMatch(hasUv ? /^python gate clean: py-links, py-compile \(/m : /^python gate clean: py-links \([^)]*\); the rest skipped: no uv on PATH/m);
     expect(first.stdout).toMatch(hasGo ? /^go gate clean: gofmt, go-vet, go-build/m : /^go gate skipped: /m);
     expect(readFileSync(join(kit, ".lockstep.stats.yml"), "utf8")).toMatch(/^configured_endpoints: 12$/m);
     const stamp = JSON.parse(readFileSync(join(kit, ".lockstep/runtime.json"), "utf8")) as { entries: { target: string; files: { path: string }[] }[]; userOwned?: string[] };

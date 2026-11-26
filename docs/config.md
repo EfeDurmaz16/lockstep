@@ -163,6 +163,16 @@ A kit reads one credential name and one base URL name, and every surface reads t
 
 `lockstep generate` prints, per target, how many constructs the kit keeps, degrades or omits. `lockstep generate --strict` exits 1 and writes nothing when a target omits something the spec declares, and lists those rows.
 
+After writing, `generate` checks the kit and exits 1 when a check fails. Three levels; each runs what the one before it runs:
+
+| Flag | What runs |
+| --- | --- |
+| none (default) | Offline; no package is downloaded and no generated code runs. TypeScript: strict tsc over `sdk/**`, `sdk.ts` and `tests/ts` with the kit's `tsconfig.sdk.json` settings (`tsc-strict`) and a strict compile of `cli.ts`, `mcp.ts` and `mcp-server.ts` (`kit-surfaces`). Python: every import of the package must name a module the kit wrote and a name that module defines (`py-links`), and every module must compile (`py-compile`, the `python.floor` interpreter through `uv run --offline`, nothing installed; skipped when that interpreter is not installed). Go: `gofmt -l`, `go vet` and `go build` (`GOPROXY=off`) |
+| `--gate=fast` | Also the import of every Python module through uv with pinned `httpx`, `pydantic` and `typing-extensions` (`py-import`; uv may download them into its cache, `UV_OFFLINE=1` stays offline) |
+| `--gate=full` | Also `node --test`, pyright, pytest and `go test` |
+
+`--skip-gates` skips every language, `--skip-gates=ts,python,go` the languages named, and `--skip-go-gate` is `--skip-gates=go`. A TypeScript failure is written to `COMPILE.md` in the kit.
+
 Besides the SDKs, CLI, MCP and docs, a kit holds:
 
 | File | What it is |

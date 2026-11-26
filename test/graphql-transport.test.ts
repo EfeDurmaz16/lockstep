@@ -10,7 +10,7 @@ import { parseGraphql } from "../src/graphql.js";
 import { compare, runHttp, runPython, runTs } from "../src/harness.js";
 import { executeScenario } from "../src/scenario.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 type APIPromise<T = unknown> = Promise<T> & {
   withResponse(): Promise<{ data: T; response: Response; requestId: string | null }>;

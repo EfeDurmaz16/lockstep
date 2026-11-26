@@ -11,7 +11,7 @@ import { operationsOf } from "../src/ir.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
 import { withFetchTrace } from "../src/wire.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 import { cliProcessEnv } from "../src/cli-kit/model.js";
 
 const FORM_SPEC = `openapi: 3.0.0
