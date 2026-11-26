@@ -1532,8 +1532,13 @@ print(json.dumps(out, default=as_jsonable))
           const walk = row.walk
             ? { ids: (row.walk.rows ?? []).map(itemId).filter((id): id is string => id !== undefined), pages: row.walk.pages, items: itemFingerprints(row.walk.rows ?? []) }
             : undefined;
+          // The HTTP oracle reads an empty body as {}; a native Python SDK returns None there, as the TypeScript
+          // SDK returns undefined (runTs). Only an empty wire body maps to {}: a None over a real body stays null.
+          const traces = Array.isArray(row.wire) ? (row.wire as WireTrace[]) : [];
+          const value = row.ok && row.value === null && wireBodyEmpty(traces[traces.length - 1]) ? {} : row.value;
           return {
             ...row,
+            ...(row.ok ? { value } : {}),
             walk,
             stepId: steps[index]?.id,
             operationId: steps[index]?.operationId,
