@@ -293,7 +293,8 @@ print(json.dumps({"request": client.last_request, "metadata_rejected": rejected}
       },
     });
     expect(lie.ok).toBe(false);
-    expect(lie.failures).toEqual(["LS-REQ-BODY-FIELD-CHANGED sdk:typescript POST /files"]);
+    // A case that gave auth_token sees it changed; a case that did not sees a part the caller never gave.
+    expect(lie.failures).toEqual(["LS-REQ-BODY-FIELD-ADDED sdk:typescript POST /files", "LS-REQ-BODY-FIELD-CHANGED sdk:typescript POST /files"]);
   }, 240_000);
 
   it("uses backoff when Retry-After-Ms is absent and honors zero, seconds, and HTTP dates", async () => {
