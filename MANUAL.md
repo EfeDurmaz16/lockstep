@@ -18,7 +18,7 @@ Record what a human still does. Classify each step. Do not guess the future prod
 | Run live HTTP + published clients | machine | automate immediately | `lockstep audit --config` |
 | Redact secrets in traces and reports | machine | automate immediately | Done. Auth headers, token keys, known secret values. |
 | Decide if a mismatch matters | human | keep human | Machine finds. Human judges relevance. |
-| Approve severity | human | keep human | Start from `src/severity.ts`. Customer can override. |
+| Approve severity | human | keep human | Start from the severity of each code in `src/judge/codes.ts` (`lockstep explain <code>`). Customer can override. |
 | Write the executive story | human | automate later | Folder is generated. Tone still needs a pass. |
 | Customer review of findings | human | keep human | Record scores in `experiments/sales/finding-quality.md`. |
 | Leave `ci/lockstep.yml` | machine | automate immediately | They opt in. We do not require CI adoption. |

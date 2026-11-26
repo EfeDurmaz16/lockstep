@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
-import { runLocalCheck } from "../src/check.js";
+import { parseOpenApi } from "./helpers/compat.js";
+import { engineCheck } from "./helpers/engine-check.js";
 import type { Schema } from "../src/ir.js";
 
 function specWith(success: Record<string, unknown>): string {
@@ -52,9 +52,7 @@ describe("untyped enums", () => {
   it("lets the generated clients accept the reference server's boolean literal", async () => {
     // The Catena agent API answers POST /feedback with { success: true } typed as
     // `{ enum: [true] }`. Before the fix the kit refused its own server's reply.
-    const ir = parseOpenApi("typeless", specWith({ type: "object", required: ["success"], properties: { success: { enum: [true] } } }));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 4, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok, claim.ok ? "" : claim.detail])).toEqual([["1", true, ""], ["2", true, ""], ["3", true, ""], ["4", true, ""]]);
+    const report = await engineCheck(specWith({ type: "object", required: ["success"], properties: { success: { enum: [true] } } }));
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
-import { strictTypeErrors } from "../src/check.js";
+import { strictTypeErrors } from "../src/typecheck.js";
 
 /** Two operations on one wire path, told apart only by a required one-value enum. */
 const QUERY_PROTOCOL = JSON.stringify({

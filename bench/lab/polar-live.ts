@@ -1,6 +1,6 @@
 import { polarToken } from "./polar-token.js";
 import { redactValue, secretsFrom } from "../../src/redact.js";
-import { withFetchTrace, type WireTrace } from "../../src/wire.js";
+import { withFetchTrace, type WireTrace } from "./wire-trace.js";
 
 export const POLAR_SANDBOX = "https://sandbox-api.polar.sh";
 

@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { loadAuditConfig, runAudit } from "../src/audit.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
 import { loadRegistry } from "../src/adapt.js";
 import { adaptSurface, adaptTargets, AdaptUsageError, parseAdaptLanguage, runAdapt } from "../src/adapt/command.js";
 import { mapSurface } from "../src/adapt/map.js";
@@ -300,15 +301,17 @@ describe("adapt v2 adapters run with zero hand edits", () => {
       expect(result.exitCode).toBe(0);
     }
     const server = await startReferenceServer(ir, 0);
+    const runtime = createRuntimeContext({ cwd: project, processEnv: { PATH: process.env.PATH, HOME: process.env.HOME }, cacheDir: join(project, "cache") });
     try {
-      const adapted = await runAudit(loadAuditConfig(join(project, "lockstep.yaml")), { baseUrl: server.url, token: server.token });
-      const handWritten = await runAudit(loadAuditConfig(resolve("examples/harbor/lockstep.yaml")), { baseUrl: server.url, token: server.token });
-      const causes = (findings: { cause: string }[]) => findings.map((finding) => finding.cause).sort();
-      expect(adapted.runs.length).toBe(handWritten.runs.length);
-      expect(causes(adapted.findings)).toEqual(causes(handWritten.findings));
-      expect(causes(adapted.findings).some((cause) => /\/v1\/shipment\b/.test(cause))).toBe(true);
-      expect(adapted.findings.some((finding) => /did not execute|no adapter/.test(finding.cause))).toBe(false);
+      const adapted = await runAudit(loadAuditConfig(join(project, "lockstep.yaml")), { baseUrl: server.url, token: server.token }, runtime);
+      const handWritten = await runAudit(loadAuditConfig(resolve("examples/harbor/lockstep.yaml")), { baseUrl: server.url, token: server.token }, runtime);
+      // The adapters adapt wrote load and run, and the audit fails on the same causes as with the hand-written config.
+      expect(adapted.clients.map((client) => [client.language, client.loaded]).sort()).toEqual([["py", true], ["ts", true]]);
+      expect(adapted.verdict.result).not.toBe("cannot-judge");
+      const causes = (run: typeof adapted) => run.verdict.findings.filter((finding) => run.verdict.gating.includes(finding.fingerprint)).map((finding) => `${finding.code} ${finding.blame} ${finding.operationKey ?? ""}`).sort();
+      expect(causes(adapted)).toEqual(causes(handWritten));
     } finally {
+      await runtime.workspace.dispose();
       await server.close();
     }
   }, 240_000);

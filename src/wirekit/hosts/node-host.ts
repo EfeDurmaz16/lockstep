@@ -165,14 +165,60 @@ function guardStdout(): (line: string, flushed?: () => void) => void {
   };
 }
 
+/** How often a host checks that the process that started it is still its parent. */
+const PARENT_CHECK_MS = 1000;
+/** How long a host whose stdin ended may spend closing before it exits anyway. */
+const CLOSE_GRACE_MS = 3000;
+
 export function runHost(handlers: HostHandlers): void {
   const send = guardStdout();
   const reply = (message: HostReply, flushed?: () => void): void => send(encodeMessage(message), flushed);
+  // A host lives as long as the process that started it. When that process is gone (killed, so no
+  // close message ever comes) stdin ends, stdout and stderr break, and the parent pid changes; any one
+  // of them ends the host. Before, a host whose parent was killed wrote to its broken stderr, the
+  // write failed, the failure reached the uncaught-exception handler, which wrote to stderr again:
+  // a loop that held a core for hours (two MCP hosts, five hours, 2026-11-26).
+  let dying = false;
+  const die = (code: number): void => {
+    if (dying) return;
+    dying = true;
+    process.exit(code);
+  };
+  const brokenPipe = (error: unknown): boolean => {
+    const code = (error as { code?: unknown } | null)?.code;
+    return code === "EPIPE" || code === "ERR_STREAM_DESTROYED" || code === "ERR_STREAM_WRITE_AFTER_END" || code === "ECONNRESET";
+  };
+  process.stdout.on("error", () => die(0));
+  process.stderr.on("error", () => die(0));
+  const parent = process.ppid;
+  setInterval(() => {
+    if (process.ppid !== parent) die(0);
+  }, PARENT_CHECK_MS).unref();
+  let reporting = false;
+  const report = (text: string): void => {
+    if (reporting || dying || process.stderr.destroyed) return;
+    reporting = true;
+    try {
+      process.stderr.write(text);
+    } catch {
+      die(0);
+    } finally {
+      reporting = false;
+    }
+  };
   process.on("uncaughtException", (error) => {
-    process.stderr.write(`wirekit host: uncaught ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
+    if (brokenPipe(error)) {
+      die(0);
+      return;
+    }
+    report(`wirekit host: uncaught ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
   });
   process.on("unhandledRejection", (reason) => {
-    process.stderr.write(`wirekit host: unhandled rejection ${reason instanceof Error ? reason.message : String(reason)}\n`);
+    if (brokenPipe(reason)) {
+      die(0);
+      return;
+    }
+    report(`wirekit host: unhandled rejection ${reason instanceof Error ? reason.message : String(reason)}\n`);
   });
   let loaded = false;
   let closing = false;
@@ -258,6 +304,8 @@ export function runHost(handlers: HostHandlers): void {
     void pump();
   });
   lines.on("close", () => {
-    void finish().then(() => process.exit(0));
+    // stdin ended: the parent closed it or is gone. Close what the host holds, but never wait on it longer than CLOSE_GRACE_MS.
+    setTimeout(() => die(0), CLOSE_GRACE_MS);
+    void finish().then(() => die(0));
   });
 }

@@ -1,9 +1,9 @@
-// Read-only adapter: `lockstep check --json` (lockstep.check/v2) to kernel findings.
-// Failed operation rows and raw-spec oracle violations become findings. PR 5 deletes this
-// when check emits Finding directly (bench/data/kernel-debt.json).
-import type { CheckJson } from "../../check.js";
+// Read-only adapter: `lockstep check --json` to kernel findings.
+// lockstep.check/v3 (the evidence engine) already prints kernel findings: they are returned as they
+// are, after each one is checked to be a Finding. lockstep.check/v2 is kept for recorded outputs of
+// the engine before it: failed operation rows and raw-spec oracle violations become findings.
 import type { Blame, Finding } from "../types.js";
-import { makeFinding } from "../fingerprint.js";
+import { isFinding, makeFinding } from "../fingerprint.js";
 import { asArray, asObject, asOperationKey, codePart, num, sentence, str } from "./read.js";
 
 /** "<scenario> / generated <Language> / <step>: <category>: <detail>", the cause format of a client disagreement. */
@@ -28,9 +28,26 @@ function violationBlame(agents: readonly string[]): { blame: Blame; subject: str
   return { blame: "sdk", subject: "kit" };
 }
 
+/** The rows of lockstep.check/v2 this adapter reads. Local: the module that printed them is not imported. */
+interface CheckV2 {
+  schema: "lockstep.check/v2";
+  operations?: unknown;
+  oracle?: unknown;
+}
+
+/** lockstep.check/v3: `findings` are kernel findings. One that is not is an error, never dropped. */
+function fromV3(doc: Record<string, unknown>): Finding[] {
+  return asArray(doc.findings ?? [], "check findings").map((value, index) => {
+    if (!isFinding(value)) throw new Error(`check --json output: findings[${index}] is not a kernel finding`);
+    return value;
+  });
+}
+
 export function fromCheckJson(json: unknown): Finding[] {
-  const doc = asObject(json, "check --json output") as Partial<CheckJson> & Record<string, unknown>;
-  if (doc.schema !== "lockstep.check/v2") throw new Error(`check --json output must have schema lockstep.check/v2, got ${String(doc.schema)}`);
+  const any = asObject(json, "check --json output");
+  if (any.schema === "lockstep.check/v3") return fromV3(any);
+  const doc = any as Partial<CheckV2> & Record<string, unknown>;
+  if (doc.schema !== "lockstep.check/v2") throw new Error(`check --json output must have schema lockstep.check/v3 or lockstep.check/v2, got ${String(doc.schema)}`);
   const out: Finding[] = [];
   const oracle = doc.oracle ? asObject(doc.oracle, "check oracle") : {};
   const violations = Array.isArray(oracle.violations) ? oracle.violations : [];

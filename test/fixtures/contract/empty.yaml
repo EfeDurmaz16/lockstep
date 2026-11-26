@@ -1,0 +1,6 @@
+# Contract fixture: a valid OpenAPI document that declares no operation.
+openapi: 3.0.3
+info:
+  title: Empty
+  version: "1"
+paths: {}

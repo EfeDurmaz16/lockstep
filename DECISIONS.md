@@ -1510,3 +1510,126 @@ and surface check IDs unchanged.
 What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
+
+## ajv is the one JSON Schema validator, imported by one file (2026-11-25)
+
+The check engine judges a request and a response by compiling the raw schema node of the spec, never the lowered shape, so a misread in the model cannot hide on both sides (design-pr5 decision 2). That needs a JSON Schema validator. Writing one is a second product; `ajv` is the accepted dependency (founder default for campaign 2), pinned to the exact version 8.20.0 with no caret.
+
+Rules:
+- `src/contract/validators.ts` is the only file that imports `ajv`. Every other file asks the contract for a `SchemaHandle`. A second importer is a review failure.
+- No `ajv-formats`. The formats the engine asserts (date, date-time, uuid, email, uri, ipv4, ipv6, int32, int64, byte) are hand-written functions registered on the instance; a format the engine does not know passes and is never a finding.
+- The validator never fetches: no `loadSchema`, no remote `$ref`. The document is already bundled by the loader.
+- `$data` stays off. The two security fixes in 8.18.0 (CVE-2025-69873, `pattern` with `$data`) and 8.19.0 (prototype pollution through `format` with `$data`) are both on that path, and a spec is input from outside.
+- No generated validator code is written to a kit. ajv runs inside Lockstep only; the generated kit still imports nothing new.
+
+What was read before pinning (2026-11-25): the ajv release notes through 8.20.0, `docs/json-schema.md` and the options page at that tag, and the published package manifest. 8.20.0 drops Node 16 and 21 and adds 22 and 24; Lockstep needs Node 22 or later. The package is CommonJS with no `exports` map and four small dependencies (fast-deep-equal, fast-uri, json-schema-traverse, require-from-string).
+
+What would flip it: a measured compile cost on the 612-operation Stripe spec that per-pointer lazy compilation cannot bring under the CE-10 memory and time limits would move the choice to a validator that interprets instead of compiling; a spec dialect ajv cannot be taught with one node rewrite (`dialectNode`) would add a second class behind the same file, not a second importer.
+
+## `lockstep check` runs on the evidence engine: exit codes, read-only by default, placeholder credentials, v3 JSON, removed flags (2026-11-25)
+
+What changed: `check` no longer compares generated clients with a reference server compiled from the same model. It calls every operation through each subject (the TypeScript, Python sync and async, and Go SDKs, the CLI, the MCP server, and a control sender that sends the request the spec itself describes), records every exchange on a real socket, and judges each one against the raw document (`src/engine`, `src/judge`, design-pr5). The engine before it stays reachable as `check --legacy` until its modules are deleted.
+
+Rules:
+- Exit codes. 0: no finding fails the run; operations that could not be proven are listed and do not fail it. 1: at least one finding blamed on an SDK, the CLI, the MCP server, the docs or the API, at certain or high confidence, with a gating code, not in the baseline. 2: cannot judge (a bad flag, no subject loads, the target does not answer, every answer is 401 or 403, the spec declares a credential and none is set, the spec is refused, more operations are omitted than `--max-omitted` allows, or the spec is GraphQL: REST judgments only). There is no INCONCLUSIVE exit 1 any more. A spec with omitted operations above the threshold was exit 1 and is now exit 2: nothing is generated or sent for it. A webhooks-only spec was exit 0 and is now exit 2: it has no call to judge.
+- A live target (`--base-url`, alias `--against`) is read-only by default. Every request passes one admission function: only GET and HEAD without a declared side effect, at most 500 requests, 2 per second, each tagged with the run and the subject. `--allow-writes <host>` opens writes to that host; deletes are sent only for resources the run created, from a ledger file that survives a crash (`check --teardown <run dir>`).
+- On a live target a case is sent only when it writes nothing and names no path value. An id the engine made up addresses nothing on a real API, and its 404 would be read as a finding. Flows reach those operations with ids the target returned.
+- No subject process holds the real credential. Subjects are configured with a placeholder (`lsph_` and 32 hex digits, new per run); the proxy swaps it for the secret only on requests it admits, only at the places the spec's security schemes name. `--trust-subjects` is the explicit opt-out for kit subjects. The run directory never holds the secret, and on a live run it holds shapes and salted hashes of bodies unless `--keep-values` is given.
+- `check --json` prints `lockstep.check/v3`: kernel findings, the fingerprints that fail the run, quarantined findings (blame `input`, `standin`, `lockstep`), and one row per operation with one cell per subject. An operation is `proven` only when every subject of the run is proven for it. `src/findings/legacy/check.ts` reads v3 and the recorded v2.
+- The verdict is made from what the run wrote (`judgeRun`), so `rejudge(runDir)` gives the same findings byte for byte. `--record` keeps the run directory, `--replay` answers from one.
+- A flag is never ignored. Removed, exit 2 with the replacement named: `--ir` and `--gen <dir>` (pass the spec and `--kit <dir>`), `--no-sweep` (use `--limit`), `--require-oracle` (always on), `--header` and `--mcp` (not read by the engine). Flags of later stages (`--self-test`, `--evolve`, `--report`, `--published`) exit 2 with "not available in this build". `--max-omitted` applies to every target, not only the local check.
+- `--scenarios <file>` runs the flows of that file and nothing else: no derived case and no planned flow is added to it. This is what keeps the flag from being ignored (bench CE-14 compares the operation table with and without it).
+- `--limit <n>` caps the cases and the flows; without it every derived case runs. The default of 20 sampled scenarios is gone.
+
+Choices taken in the build, each open to the founder:
+- The control is not one of the subjects an operation must be proven on, unless it is the only subject (`--subject control`). It is the reference the subjects are compared with.
+- Requests to a loopback target default to 100 per second (2 per second everywhere else): there is no one to be polite to on this machine, and the bench runs the live rows against loopback.
+- Planted faults (a 429 with Retry-After, a 503, a dropped answer) run on the list, get and create of the first resource only, not of every resource: a subject that retries waits about a second per planted answer, so every further resource adds about ten seconds per subject and tests the same retry code again.
+- The CLI subject's calls are split over four hosts on a stand-in run above 300 calls. The CLI host starts a process per call; on Whop that was 116 of 125 seconds, and is 44 seconds split. A live target and a replay are never split.
+- `src/corpus-check.ts` and `src/corpus-gate/run.ts` pass `--legacy`: they read the v2 verdict and are ported with the delete stage.
+
+What would flip it: a real pilot that needs writes on by default for a sandbox it owns (then a project-file setting, never a default); a credential scheme that most kits use and that a placeholder cannot serve (then `--trust-subjects` needs a per-scheme form); a finding class that only shows on later resources under faults (then the fault sample grows and the time cost is paid).
+
+## `check` judges the kit the project ships; audit and trust clients are engine subjects; a path id is compared with the input (2026-11-25)
+
+Decided while the self-test, audit, trust and the reference server were joined to the engine (PR 5, integration stage). Each rule came from a measured miss.
+
+- `lockstep check` in a project judges the kit at `generate.out` when one is there (`--kit`, then the working directory, then `generate.out`; `--gen` forces a fresh kit). Before this it generated a fresh kit and passed a project whose committed kit was wrong: bench row CE-02 killed 0 of 42 planted mutants. After: 32 of 42, and the 10 left are named in the stage report.
+- A kit generated from another revision of the spec is bound by operationId when its manifest names a route the spec no longer has. Before this the operation read as "no binding" and check exited 0 (bench CE-17 and CE-18 were red; both pass now).
+- New code `LS-REQ-PATH-VALUE` (gating, high): a path value that passes its schema and is not the value the call was given. Only scalars are compared, and only when the call names the operation. Before this a request to another record's id raised nothing (the self-test missed it on every subject). Measured for false reds: 0 findings on the 2,096 derived cases of the six regrade specs and on bench CE-01 (7 specs, six subjects).
+- The MCP surface of a Lockstep kit is read as returning the body it received (response map "identity"), like the other five surfaces. In code mode the one SDK call is made by the host's own program, so the value is the SDK's. Before this every lie in an MCP return value was held at medium and never failed a run (self-test 74% on mcp; 100% now). Measured for false reds on bench CE-01. A client whose mapping is unknown (a published SDK) keeps full confidence only for an empty result and for fewer rows than the pages held.
+- audit and trust hand their configured clients to `runCheck` as subjects (`CheckOptions.extra`). The second run loop that asked each client for the control's calls is gone, and with it the forced keeping of body values on a live audit (decision D10 holds again). A client that does not load is named in a note and is not a finding against it; when none loads the run cannot judge.
+- `lockstep audit` that passes with no client configured exits 2 ("no client is configured, so no client was compared"): an audit compares clients, and the API against the spec alone is `trust`.
+- The exported vitest is run from its own folder by file name: an absolute path through a symlink (a temp dir on macOS) made vitest find no test, so the exported test "failed" on a fixed kit.
+
+What would flip it: a kit whose MCP tools reshape answers (then the manifest must say so per surface and the map goes back to unknown for it); a spec where two operations swap operationIds between revisions (then binding by operationId names the wrong method and the rule needs the path shape too); a buyer who wants a no-client audit to be a pass.
+
+## The engine before the evidence engine is deleted; its harness stays as a test driver; what did not move (2026-11-25)
+
+Decided in the delete stage of PR 5 (campaign 2). The rule was: one check engine, so the old one goes in the same pull request that makes the new one the product.
+
+Deleted from `src`:
+- `check.ts`, `check-coverage.ts`, `raw-oracle.ts`, `oracle-check.ts`: the four sampled checks, the coverage table, the raw-spec oracle and the oracle mode. Replaced by `src/engine`, `src/judge`, `src/verdict`. The `--max-omitted` rule moved to `src/subjects/omitted.ts`.
+- `propose.ts`: replaced by `src/flows/plan.ts` and `src/commands/propose.ts`.
+- `docs-run.ts`: its fence reader is `src/subjects/docs.ts`. Check no longer runs README examples (the docs subject is not wired into a run).
+- `regression.ts`, `audit-explain.ts`, and the report shapes of the audit before the engine in `audit.ts`: the audit folder no longer writes regression candidates or a CI workflow, and `explain` reads the code table.
+- `format.ts` (`formatFailure`, `formatFailures`), `mutate.ts` (bench row DM-13 version 2 reads `check --self-test`).
+- `check --legacy` and `check --ir`. `--legacy` is refused by name with exit 2.
+- bench labs `drift`, `mcp-eval`, `ci-proof`, and the `docs-run` lab command.
+
+Moved out of the product, kept as a test driver under `test/helpers/legacy`: `harness.ts`, `go/harness.ts`, `py-wire.ts`, `audit-normalize.ts`, `audit-difference.ts` and the scenario runner of `scenario.ts`. About twenty test files prove emitter behavior (transport, pagination, form bodies, SSE, Python packaging, Go) by sending calls through this harness and comparing with plain HTTP. Porting each to `kitSubjects`, `startProxy` and `judgeCall` is real work that belongs with the emitter rewrites (PR 6 and PR 7); deleting them would have removed coverage of code that ships. The product build no longer contains the harness.
+
+Kept in `src`, with the importer that keeps it:
+- `scenario.ts`, cut down to the scenario file's shape and reader: `src/github/commands.ts` imports its `Scenario` type and `src/audit.ts` its reader.
+- `wire.ts`: `bench/lab/polar-live.ts`, `bench/lab/polar-official.ts`, and the test harness.
+- `paginate.ts`: `bench/lab/compare-b.ts`, and the test harness.
+- `spec-wire.ts`: `src/legacy-emit/reference-values.ts`, `bench/lab/polar-python.ts`.
+
+What this broke on purpose, and is not fixed:
+- `src/corpus-check.ts` and `src/corpus-gate/run.ts` spawn `check --legacy` and read the four-claim verdict. After the reference server became the stand-in the old check already failed Harbor (its README examples name seed ids the stand-in does not hold) while still passing the widget fixture; how many corpus documents it failed was not measured. `corpus-check` now gets exit 2 from its child and reports it. The corpus gate's check stage runs the engine (`src/corpus-gate/run.ts` drops `--legacy` and reads the `lockstep check: PASS` line). The corpus harness and its recorded evidence are built on four claims; moving them to `lockstep.check/v3` is its own change.
+- `bench/lab/kit-benchmark.ts` and `bench/lab/generation-lab.ts` report their sampled check as not run.
+
+What the tests showed when they were moved onto the engine, each still red and listed in `test/MIGRATION-pr5.md`: the stand-in pages an offset list with no total forever, so a correct offset pager is reported as throwing; a Go model that lacks a declared field passes because the value round-trips through `ExtraFields`; the Python SDK draws two request findings on a spec that declares `Content-Type` as a header parameter. Check also does not print the reduced-fidelity lines the old one printed beside its result.
+
+What would flip it: a decision that the corpus gate matters before PR 6 (then port it first and nothing else); the emitter rewrites landing (then the tests under `test/helpers/legacy` move onto engine subjects and the folder is deleted).
+
+## Review fixes of PR 5: what counts as a fault of the subject, and what was cut (2026-11-26)
+
+Two adversarial reviews measured the engine on the real regrade specs. Most failing findings there were false, three gates passed without measuring what they claimed, and a spec could inject a shell command into an exported file. What was decided while fixing it:
+
+- A request with no body is a finding only when the spec requires the body, or when the call was given content that never left. An optional body the call left empty is not a fault, and a missing body never also counts as a missing content type. Before: 27 of 34 failing findings on Clerk were this.
+- A deepObject array has no spelling in OpenAPI. The decoder reads `a[0]=x`, `a[]=x` and `a=x` as one value, in a query and in a form body, and the judge compares the decoded value. The kits should still settle on one spelling; that is the emitters' work (PR 6, PR 7). Before: 2,921 failing findings on a fresh Stripe kit. After: 766, which are other things (Python writes `True` in forms, an array of objects loses its index, Go sends zero values, the TypeScript, CLI and MCP surfaces send `[object Object]` for a deepObject object); none was triaged one by one.
+- An SDK error with no request on the wire, for an input the spec accepts, fails the run (`LS-REQ-NOT-SENT`). A usage refusal of the CLI or the MCP server is advisory (`LS-REQ-INPUT-REFUSED`), because the host builds the arguments and a surface may leave an input out by design. A subject that made calls, proved none and has no finding cannot be judged: exit 2, not a pass.
+- A pair of operation and subject with a finding that fails the run is `failed`, whatever its other calls proved.
+- The kit's own guards are off while it is a subject: the MCP server gets a result budget nothing reaches and its destructive tools enabled, the CLI gets `--yes`. The proxy's admission policy is the guard for a live API. Cost: the budget cut and the confirmation prompt are not exercised by `check`.
+- An offset walk is scripted with an empty page for any offset the script holds no page for. A pager that jumps by a size of its own is then judged for the rows it skips (the Go pager does: it adds 20 where the page held 2) instead of being fed page 1 until its cap of 5,000 requests.
+- The proxy drops a call's exchanges from the recording server once they are handed on. Before, every body of a run stayed in memory: Clerk peaked at 4.1 GB, now 0.7 GB.
+- The self-test plants only on a call the subject made and the judge proved, counts a kill only through a finding from that subject's own call, and says in its output that a request or result lie does not pass through the subject's code. It starts its subjects through the same function a check run does (`startRunSubjects`). A proxy hook that would send a request lie for real was not built.
+- Flow expectations: `status` (authored) and `gone-after-delete` are judged. `round-trip` and `visible-in-list` were planned and never judged; they are cut from the planner and the type, because an API that normalizes what it stores or pages its lists would fail them without being wrong.
+- `LS-SPEC-KEYWORD-NOT-JUDGED` is raised (set aside as the engine's own, and named in the run's notes). `LS-SPEC-EXAMPLE-INVALID` is reported as one count in the notes, not one finding per example: Whop alone has examples failing on 308 operations and the first audit must stay readable.
+- The docs subject runs with `--subject docs`, only when named, and no operation has to be proven on it.
+- One reader of the scenario format (`readScenarioFile` in `src/flows/authored.ts`); `src/scenario.ts` is its throwing face for audit and diff. `corpus-check` reads `lockstep.check/v3`; its four rows are now by blamed party (SDKs, CLI, MCP server, everything else).
+- A header name, a path or any other text from a spec is one quoted shell word in a repro command, and a comment line of an exported file cannot hold a line break.
+
+Not done, on purpose: the old harness stays under `test/helpers/legacy` as a test driver until the emitter rewrites land (porting about twenty emitter tests is PR 6 and PR 7 work, and deleting them now would lose their cover); `src/wire.ts`, `src/paginate.ts` and `src/spec-wire.ts` keep their bench lab importers; the kit generator's memory on Stripe (2.1 GB) is over the 2 GB budget by itself.
+
+What would flip it: an emitter that writes one deepObject array spelling (then the decoder can name the others as advisory); a proxy plant hook (then request lies are sent for real and the self-test's wording changes back); a founder decision that advisory `LS-REQ-INPUT-REFUSED` should fail a run.
+
+## PR 5 review fixes, second round: what is a spelling, the harness deleted, and the memory of a large check (2026-11-26)
+
+The first round left 766 failing findings on a fresh Stripe kit and the old harness under `test/helpers/legacy`. Decided:
+
+- A finding fails the run only when the wire shows a value that differs from what the spec defines. Where OpenAPI leaves the text open, the decoder reads the spelling and the judge compares the value: `True` for a boolean in a form or query (OAS 3.1.1 Appendix B leaves typed text to the implementation and recommends `true`), an array of objects written without its index, an object as bracket-named multipart parts (3.0 ignores `style` for multipart, 3.1 applies it), an array part, an empty object left out of a multipart body. Each is named once in the new advisory `LS-REQ-TEXT-SPELLING`. `[object Object]`, a zero value the caller did not give and a missing field still fail. Stripe on a fresh kit: 2,921 failing findings before the first round, 766 after it, 95 now, all read by class and real (TypeScript writes a deepObject object in the query as `[object Object]`, 83; Go sends zero values for fields not given, 12).
+- A declared input the SDK has no field or keyword for (the host says so) is `LS-KIT-CONSTRUCT-DROPPED`, advisory, blamed on the subject. Before, check passed with nothing said.
+- The legacy harness is deleted. Every test that drove an SDK through it runs subjects on recording servers and is judged by the engine (test/MIGRATION-pr5.md lists each file and the gaps). `src/wire.ts` and the cursor reader of `src/paginate.ts` moved to `bench/lab`, the only readers; the rest of `src/paginate.ts`, `src/sse.ts` and `src/severity.ts` are deleted.
+- A spec with 500 operations or more gets its check kit from a child process: the generator's heap (0.8 GB for the legacy view of Stripe) stays in the check process otherwise, because V8 keeps the pages. Below 500 the kit is generated in process, so small specs pay no process start. The Go host build gets a soft heap limit of 1536 MiB unless the environment sets one (Stripe: 2.5 GB to 1.8 GB, about 4 s slower). A Stripe check now peaks at 1.9 GB in its largest process.
+- CE-16 version 2 fails a self-test that could not measure a subject (`selfTest.unproven`).
+- The Go host returns the value a Go caller reads through the Go types: every `ExtraFields` map is cleared before it is encoded, so a declared field the struct lost is `LS-DEC-FIELD-DROPPED` instead of riding along in the catch-all. No gating finding moved on the six real specs.
+- CE-05 and CE-09 version 2 plant into the build as it is now (the model view in `subjects/kit.js`, the runtime in `legacy-emit/ts-runtime.js`); entries by founder-default.
+- The kit child builds the graph only and runs with a 1536 MB V8 heap ceiling, retried without it when the child runs out of memory; the Go host build runs two backend workers. Stripe's largest process: 1.7 GB.
+- One call per planted fault: the 429 on a read, the timeout on a list, the 503 on the create (a write, where a retry must carry its key), and on the stand-in the faults of each kit surface run on a second host beside its cases. Before, nine fault calls per subject ran after the cases in one lane, and each is a real wait: check on Harbor took 18 s against 7 s for the anchor fa44b9b, now 6.4 s. Cost: each retry path is exercised on one operation per subject, not three. The 3 s TypeScript retry after a 429 was the runtime, proven on the wire: the SDK called fetch 1,017 ms into the call and the bytes reached the recording server's socket 3,005 ms after the first request. A bare fetch does the same on Node 26.7.0 (undici 8.9.0) and not on Node 22.23.2: a request to an origin with an idle kept-alive socket is held until two seconds before the keep-alive timeout the server announced (Node's default 5 s). The recording server now announces 2 s, so nothing is held, and each surface plants its faults on a host of its own. Harbor and petstore end in about 4 s. Not a defect of the kit's retry code, so check reports nothing for it; a Node 26 caller of any fetch-based SDK against a server with a 5 s keep-alive pays it.
+
+Not done, on purpose: request and result lies of the self-test are still applied to the recorded exchange, not sent through a proxy hook; the output says so. The five test helpers the port added (`kit-rig`, `judged-call`, `kit-pager`, `kit-calls`, `subjects-on-sessions`) overlap and should become one.
+
+What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
+

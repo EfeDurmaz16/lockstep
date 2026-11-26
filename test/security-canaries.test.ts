@@ -86,7 +86,8 @@ describe("security canaries (design section 8.3)", () => {
       const server = await track(recording());
       const cwd = dir(`c1-${item.id}`);
       writeFileSync(join(cwd, ".env"), item.dotenv(item.canary));
-      const result = await lockstep(["trust", REDIRECT_SPEC, "--base-url", server.url, "--limit", "1", "--out", join(cwd, "out")], { cwd });
+      // trust sends nothing without a credential for a spec that declares one, so the run gets its own, by the name it reads.
+      const result = await lockstep(["trust", REDIRECT_SPEC, "--base-url", server.url, "--limit", "1", "--out", join(cwd, "out")], { cwd, env: { LOCKSTEP_TOKEN: "c1-own-token-not-the-canary" } });
       const exchanges = server.exchanges();
       expect(exchanges.length, `${item.id}: trust sent requests (${output(result).slice(-300)})`).toBeGreaterThan(0);
       expect(exchanges.filter((exchange) => wireCarries(exchange, item.canary)).length, `${item.id}: requests carrying the canary`).toBe(0);

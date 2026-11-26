@@ -6,7 +6,7 @@ import { jsonEqual } from "../../src/normalize.js";
 import { polarToken } from "./polar-token.js";
 import { firstId, POLAR_SAFE_LISTS_EXPANDED, polarGet, type PolarListTarget, type PolarProbe } from "./polar-live.js";
 import { secretsFrom } from "../../src/redact.js";
-import { withFetchTrace, type WireTrace } from "../../src/wire.js";
+import { withFetchTrace, type WireTrace } from "./wire-trace.js";
 
 export const POLAR_OFFICIAL_TS = {
   package: "@polar-sh/sdk",

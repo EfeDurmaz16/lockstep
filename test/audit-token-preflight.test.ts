@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadAuditConfig, loadScenarios, runAudit } from "../src/audit.js";
+import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
 
 const SPEC = [
   "openapi: 3.0.3",
@@ -91,8 +92,8 @@ async function fixture(
     writeFileSync(
       join(root, "client", "adapter.ts"),
       `export class PublishedClient {
-  constructor(_baseUrl: string, token?: string) {
-    if (!token) throw new Error("published client token is required");
+  constructor(options: { baseUrl: string; token?: string }) {
+    if (!options.token) throw new Error("published client token is required");
   }
   getWidget(id: string): { id: string } { return { id }; }
 }
@@ -126,27 +127,40 @@ async function fixture(
   return { configPath, requests: () => requestCount };
 }
 
+/** A runtime with an empty environment, so no token of this machine reaches the run. */
+function runtimeFor(configPath: string): RuntimeContext {
+  const root = join(configPath, "..");
+  return createRuntimeContext({ cwd: root, processEnv: {}, cacheDir: join(root, "cache") });
+}
+
 describe("audit token preflight", () => {
-  it("fails configured authentication before making an HTTP request", async () => {
+  it("cannot judge a config that names a token variable with no token in it, before any HTTP request", async () => {
     const tokenEnv = `LOCKSTEP_MISSING_TOKEN_${process.pid}`;
     delete process.env[tokenEnv];
     const fx = await fixture(tokenEnv);
     const config = loadAuditConfig(fx.configPath);
+    const runtime = runtimeFor(fx.configPath);
 
     expect(config.tokenEnvConfigured).toBe(true);
-    await expect(runAudit(config)).rejects.toThrow(`live audit configuration needs a token from ${tokenEnv}`);
+    const audit = await runAudit(config, {}, runtime);
+    expect(audit.verdict.result).toBe("cannot-judge");
+    expect(audit.verdict.cannotJudge).toBe(`live audit configuration needs a token from ${tokenEnv}`);
     expect(fx.requests()).toBe(0);
+    await runtime.workspace.dispose();
   });
 
   it("does not invent an authentication requirement for an unauthenticated config", async () => {
     const fx = await fixture();
     const config = loadAuditConfig(fx.configPath);
+    const runtime = runtimeFor(fx.configPath);
 
     expect(config.tokenEnv).toBe("LOCKSTEP_TOKEN");
     expect(config.tokenEnvConfigured).toBe(false);
-    const result = await runAudit(config);
-    expect(result.findings).toEqual([]);
+    const audit = await runAudit(config, {}, runtime);
+    expect(audit.verdict.result).toBe("pass");
+    expect(audit.verdict.findings).toEqual([]);
     expect(fx.requests()).toBe(1);
+    await runtime.workspace.dispose();
   }, 30_000);
 
   it("does not require a configured token when every scenario opts out of authentication", async () => {
@@ -154,11 +168,13 @@ describe("audit token preflight", () => {
     delete process.env[tokenEnv];
     const fx = await fixture(tokenEnv, UNAUTHENTICATED_SCENARIOS, false);
     const config = loadAuditConfig(fx.configPath);
+    const runtime = runtimeFor(fx.configPath);
 
     expect(config.tokenEnvConfigured).toBe(true);
-    const result = await runAudit(config);
-    expect(result.findings).toEqual([]);
+    const audit = await runAudit(config, {}, runtime);
+    expect(audit.verdict.result).toBe("pass");
     expect(fx.requests()).toBe(1);
+    await runtime.workspace.dispose();
   }, 30_000);
 
   it("does not require a configured token when every step opts out of authentication", async () => {
@@ -166,10 +182,25 @@ describe("audit token preflight", () => {
     delete process.env[tokenEnv];
     const fx = await fixture(tokenEnv, STEP_OPT_OUT_SCENARIOS, false);
     const config = loadAuditConfig(fx.configPath);
+    const runtime = runtimeFor(fx.configPath);
 
-    const result = await runAudit(config);
-    expect(result.findings).toEqual([]);
+    const audit = await runAudit(config, {}, runtime);
+    expect(audit.verdict.result).toBe("pass");
     expect(fx.requests()).toBe(1);
+    await runtime.workspace.dispose();
+  }, 30_000);
+
+  it("a token handed to runAudit is held by the runtime under the config's name and is in no written file", async () => {
+    const tokenEnv = `LOCKSTEP_HANDED_TOKEN_${process.pid}`;
+    const fx = await fixture(tokenEnv, SCENARIOS, false);
+    const config = loadAuditConfig(fx.configPath);
+    const runtime = runtimeFor(fx.configPath);
+    const out = join(fx.configPath, "..", "out");
+    const audit = await runAudit(config, { token: "canary-preflight-7c1e9a44d2b0", out }, runtime);
+    expect(runtime.creds.get(tokenEnv)).toBeDefined();
+    expect(audit.verdict.result).toBe("pass");
+    for (const name of ["report.json", "REPORT.md", "report.html"]) expect(readFileSync(join(out, name), "utf8"), name).not.toContain("canary-preflight-7c1e9a44d2b0");
+    await runtime.workspace.dispose();
   }, 30_000);
 
   it("keeps the checked-in customer template runnable without a token", () => {

@@ -143,6 +143,9 @@ function responderError(message: string): Respond {
   return { status: 500, headers: { "x-wirekit-responder-error": "1" }, body: { text: message } };
 }
 
+/** The keep-alive timeout the recording server announces (see where it is set). */
+export const KEEP_ALIVE_MS = 2000;
+
 export function startRecordingServer(options: RecordingServerOptions = {}): Promise<RecordingServer> {
   const host = options.host ?? "127.0.0.1";
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY;
@@ -428,6 +431,11 @@ export function startRecordingServer(options: RecordingServerOptions = {}): Prom
       }
     });
   });
+  // Node 26.7's fetch (undici 8.9) holds a request to an origin with an idle kept-alive socket until
+  // two seconds before the keep-alive timeout the server announced: with Node's default of 5 s a
+  // retry sent 1 s after a 429 reached this server 3 s after the first request, and every subject
+  // that runs on Node paid it. At 2 s there is nothing to hold for. A client on Node 22 is not affected.
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
   server.on("connection", (socket: Socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));

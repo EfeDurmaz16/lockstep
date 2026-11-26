@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: Stand-in fixture depot
+  version: 1.0.0
+servers:
+  - url: https://api.depot.test/api
+security:
+  - bearer: []
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: color, in: query, schema: { type: string, enum: [red, blue] } }
+      responses:
+        "200":
+          description: A page of widgets with rows below the root and the cursor one level further down
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                additionalProperties: false
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Widget" }
+                  pagination:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      next_cursor: { type: string, nullable: true }
+        "401": { $ref: "#/components/responses/Problem" }
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WidgetInput" }
+      responses:
+        "201":
+          description: Created
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /widgets/{widget_id}:
+    parameters:
+      - { name: widget_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getWidget
+      responses:
+        "200":
+          description: One widget
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "404": { $ref: "#/components/responses/Problem" }
+    patch:
+      operationId: updateWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                color: { type: string, enum: [red, blue] }
+      responses:
+        "200":
+          description: The widget after the change
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    delete:
+      operationId: deleteWidget
+      responses:
+        "204": { description: Gone }
+        "404": { $ref: "#/components/responses/Problem" }
+  /crates:
+    get:
+      operationId: listCrates
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: A numbered page of crates
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page, total_pages]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Crate" }
+                  page: { type: integer }
+                  total_pages: { type: integer }
+    post:
+      operationId: createCrate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label: { type: string }
+      responses:
+        "201":
+          description: Created, in an envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Crate" }
+  /crates/{id}:
+    get:
+      operationId: getCrate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One crate, in an envelope
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Crate" }
+    delete:
+      operationId: deleteCrate
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: A bare true, not the crate
+          content:
+            application/json:
+              schema: { type: boolean }
+  /crates/{id}/tags:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listCrateTags
+      responses:
+        "200":
+          description: The tags of one crate
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Tag" }
+    post:
+      operationId: createCrateTag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tag" }
+  /crates/{id}/tags/{tag_id}:
+    get:
+      operationId: getCrateTag
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: tag_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: One tag of one crate
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Tag" }
+  /pallets/{id}:
+    delete:
+      operationId: deletePallet
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: A receipt that names the pallet
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: { type: integer }
+                  deleted: { type: boolean }
+  /pallets:
+    get:
+      operationId: listPallets
+      parameters:
+        - { name: offset, in: query, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: Pallets by offset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Pallet" }
+                  total: { type: integer }
+    post:
+      operationId: createPallet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [weight]
+              properties:
+                weight: { type: integer, minimum: 1 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pallet" }
+  /pallets/{id}/ping:
+    post:
+      operationId: pingPallet
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: zone, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: An action with no store behind it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  responses:
+    Problem:
+      description: An error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message]
+            additionalProperties: false
+            properties:
+              code: { type: string }
+              message: { type: string }
+  schemas:
+    Widget:
+      type: object
+      required: [id, name, color, created_at]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1 }
+        color: { type: string, enum: [red, blue] }
+        created_at: { type: string, format: date-time, readOnly: true }
+        secret: { type: string, writeOnly: true }
+    WidgetInput:
+      type: object
+      required: [name, color]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1 }
+        color: { type: string, enum: [red, blue] }
+        secret: { type: string, writeOnly: true }
+    Crate:
+      type: object
+      required: [id, label]
+      properties:
+        id: { type: string, pattern: "^crt_[a-z0-9]{8}$" }
+        label: { type: string }
+    Pallet:
+      type: object
+      required: [id, weight]
+      properties:
+        id: { type: integer, minimum: 1 }
+        weight: { type: integer, minimum: 1 }
+    Tag:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string }
+        text: { type: string }

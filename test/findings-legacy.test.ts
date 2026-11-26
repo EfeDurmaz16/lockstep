@@ -44,7 +44,21 @@ describe("fromCheckJson", () => {
   });
 
   it("refuses output that is not check --json", () => {
-    expect(() => fromCheckJson({ schema: "lockstep.fleet/v1" })).toThrow(/lockstep.check\/v2/);
+    expect(() => fromCheckJson({ schema: "lockstep.fleet/v1" })).toThrow(/lockstep.check\/v3 or lockstep.check\/v2/);
+  });
+
+  it("returns the findings of lockstep.check/v3 as they are: the engine already prints kernel findings", () => {
+    const doc = recorded("check-v3-anyof.json") as { findings: Finding[] };
+    const findings = fromCheckJson(doc);
+    wellFormed(findings);
+    expect(findings).toEqual(doc.findings);
+    expect(findings.map((row) => row.code)).toEqual(Array.from({ length: 5 }, () => "LS-KIT-CONSTRUCT-DROPPED"));
+    expect(findings.every((row) => row.operationKey === "POST /v1/connections")).toBe(true);
+  });
+
+  it("refuses a v3 document whose findings are not kernel findings, instead of dropping them", () => {
+    expect(() => fromCheckJson({ schema: "lockstep.check/v3", findings: [{ code: "LS-X", claim: "not a finding" }] })).toThrow(/findings\[0\] is not a kernel finding/);
+    expect(fromCheckJson({ schema: "lockstep.check/v3", findings: [] })).toEqual([]);
   });
 
   // F1 kernel review: the oracle adapter anchored a violation without a parameter on its message text.

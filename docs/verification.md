@@ -6,90 +6,161 @@ HTTP is the oracle. Compile success is not conformance.
 
 | Command | What it compares | Server |
 | --- | --- | --- |
-| `lockstep check` | Fresh temporary SDK=HTTP scenarios, selected temporary CLI=SDK calls, selected direct temporary `mcp.ts` dispatch=SDK calls, runnable fences inside the temporary generated README examples block | Local reference server from the spec |
+| `lockstep check` | Every operation called through each subject (the TypeScript, Python sync and async, and Go SDKs, the CLI, the MCP server), and what went over HTTP judged against the spec: the request, the answer, the attempts, the returned value | A local stand-in that answers from the spec, or a live `--base-url` (read-only unless `--allow-writes`) |
 | `lockstep audit` | Published clients you already ship | Live `api.baseUrl` |
 | `lockstep trust` | Response and auth-class drift vs live GET, plus registry surface lag and explicit coverage | Live `--base-url` or the spec server |
 
-`check` is the customer conformance command. It regenerates temporary surfaces from the resolved spec; it does not read the files under `generate.out` or the existing lockfile. By default, claim 1 covers up to 20 proposed runnable scenarios. Claims 2 and 3 cover selected representative calls. They pass path arguments only, so they pick operations with no required query or header input. When a spec has no such operation (every read needs a query value), they fall back to the first read; the oracle's complaint about an input the generated SDK does take is then listed under `excused` and not counted, because check built that request, not the kit. A parameter the IR does not model stays a violation. Claim 4 runs every runnable fence inside the generated README examples block, normally TypeScript and Python. `mcp.ts` has no JSON-RPC transport or server entrypoint. The command names which sampled check failed and reports per-operation coverage (below); claims 2 to 4 stay sampled, and it is not a published-client audit.
+`check` is the customer conformance command. This page describes the engine it runs on since campaign 2 (`src/engine`). The engine before it is deleted; `check --legacy` exits 2 and says so.
+
+## What `check` does
+
+1. It reads the spec into a contract: the raw document for every schema decision, the model only to find operations, parameters and security. A GraphQL document exits 2 (REST judgments only). So does a spec with no operation, or with more omitted operations than `--max-omitted` allows (default 10%).
+2. It picks the subjects. When `--kit <dir>`, the working directory, or the project's `generate.out` holds `surface-manifest.v2.json` (looked for in that order), that kit is checked as it is: what the project ships is what is judged. Otherwise, or with `--gen`, a kit is generated into scratch and removed afterwards. A kit that was generated from another revision of the spec is asked for each operation through the method that carries the same operationId, so a route the kit still calls by its old path fails the run instead of reading as "no binding". The subjects are `ts`, `python`, `python-async`, `go`, `cli` and `mcp`; `--subject` picks fewer. A control sender always runs first: it sends the request the spec describes, with no SDK in between.
+3. Static checks come first: the TypeScript surfaces are typechecked under strict, and the return types of the SDK are read against the response schemas.
+4. Every subject gets its own recording proxy on loopback. Each call is recorded there, on a real socket.
+5. Cases: one or more calls per operation, with inputs the contract accepts (checked before they are sent). On the stand-in each case has a scripted answer. The control sends each case first.
+6. Flows: list then get with an id the target returned, and create, read back, update, delete. Each subject runs every flow with the values its own calls returned.
+7. Faults, on the stand-in only: a 429 with Retry-After, a 503 and an answer that never comes, on the list, get and create of the first resource.
+8. Each call is judged in stages: route, security, headers, query, body, status, content type, response body, attempts, returned value. A later stage is skipped when an earlier one already failed.
 
 ## Coverage, not all or nothing
 
-`check` runs on every operation the compiler modeled and says what it did not cover. Each operation the spec declares gets exactly one status, and the counts add up to the declared total.
+Every operation the spec declares gets one row, with one cell per subject.
 
-| Status | Meaning |
+| Cell | Meaning |
 | --- | --- |
-| `proven` | A sampled scenario ran its success path: HTTP answered 2xx, generated TypeScript, Python and async Python each matched it, and the raw-spec oracle accepted the requests. An operation a scenario reached only on an error path (an expected 404, an unauthorized probe) is not proven; it stays eligible for the sweep, and if nothing reaches a success it is skipped with the cause `only an error path ran` |
-| `swept` | No scenario reached it. One synthesized call through the generated TypeScript SDK matched HTTP and passed the oracle. Python is not run in the sweep |
-| `failed` | A client disagreed with HTTP, or the oracle rejected a request the spec would not accept |
-| `skipped` | Modeled and generated, not exercised. The cause is printed: an input the proposer could not synthesize, a streaming or GraphQL operation, a synthesized call the reference server answered with an error, a path the reference server could not route, or a reference-server answer that did not satisfy the response schema |
+| `proven` | The subject made at least one call that got a 2xx answer, every stage passed, and the value it returned was judged against the answer it received |
+| `failed` | A call of the subject has a finding blamed on an SDK, the CLI, the MCP server, the docs or the API |
+| `error-path-only` | Every judged call ended in a declared error answer |
+| `not-implemented` | The subject has no method, command or tool for the operation |
+| `not-provable` | With the reason: `toolchain-missing`, `load-failed`, `unsupported-mode`, `unsupported-media`, `no-input`, `write-blocked`, `needs-value`, `replay-miss`, `budget`, `streaming-live` |
+| `not-run` | No call was planned for the pair in this run |
 
-In the sweep, skip versus fail is decided from the HTTP side, never from the client's error text. When the reference server's own answer fails the response schema, the call proves nothing and the operation is skipped. When the answer is valid and the generated SDK threw, returned another shape, or dropped a field, the operation is failed.
-| `omitted` | Declared by the spec, not modeled by the compiler. Never verified, never counted in the coverage percent |
+An operation is `proven` only when every subject of the run is proven for it. With any other mix it is `partial`, `failed` or `not-provable`. An operation the compiler does not model is `omitted`. One missing toolchain therefore leaves every operation short of proven, and the report says so. The text says "verified" and "100%" only when every row is proven and the run passes; otherwise it prints "N of M operations proven on every subject" and one line per reason something was not proven.
 
-The coverage percent is `(proven + swept) / declared`. Omitted operations are always listed. They fail the run only when the unwaived ones exceed `--max-omitted`, which takes a count (`3`) or a share of declared operations (`10%`, the default). `--max-omitted 0` is the old strict gate. Operations named in `overlay.waiveOmissions` are listed as waived and do not count against the threshold. `--no-sweep` turns the sweep off; unsampled operations are then reported as skipped.
+## Blame, and what fails a run
 
-A pass therefore means: the four sampled checks held on what was exercised, the oracle saw no violation, and omissions are within the threshold. It does not mean every declared operation was verified; the `Coverage` block and the summary line say how many were.
+Every finding is blamed on one party: `sdk`, `cli`, `mcp`, `docs`, `api`, `spec`, `input`, `standin`, `lockstep` or `ambiguous`.
 
-## The raw-spec oracle
+A finding fails the run (exit 1) only when all of these hold: the blame is `sdk`, `cli`, `mcp`, `docs` or `api`; the confidence is certain or high; the code is a gating code; the control was accepted for the same call, or the target always gives the same answer; and the finding is not in the baseline. Findings blamed on `input`, `standin` or `lockstep` are the engine's own health: they are counted under "engine health" and never fail a run. A value the engine made up can only be blamed on `input`. A subject is not judged on what it did with an answer that itself breaks the contract.
 
-The reference server is compiled from the same IR as the kit. If the parser drops a construct, the SDK does not send it and the server does not ask for it, so the two agree and prove nothing. Swagger 2 `formData` was the measured case: `login()` sent no credentials, `uploadAttachment(id)` sent no file, and `check` passed.
+Exit 0 means no finding fails the run. Operations that could not be proven are listed and do not fail it. Exit 2 means nothing could be judged: a bad flag, no subject loads, the target does not answer, or the spec is refused.
 
-The oracle closes that loop. It reads the OpenAPI or Swagger document directly (`src/raw-oracle.ts` never imports the IR) and validates every request the reference server receives, from the HTTP harness and from every generated client:
+## A live target
 
-| Rule | Violation kind |
+`--base-url <url>` (alias `--against`) checks a real API. Every request passes one admission function before it is sent.
+
+- Read-only is the default: only GET and HEAD are sent, and never a GET the spec marks as having a side effect. A write is refused before it leaves, and its operation is `not-provable: write-blocked`.
+- At most 500 requests and 2 per second (`--max-requests`, `--rps`); 100 per second to a loopback address.
+- Each request carries `x-lockstep-run` and a user-agent suffix naming the run and the subject, so the owner of the API can find every request (`--no-tag` turns that off).
+- `--allow-writes <host>` opens writes to that host. A lifecycle flow then creates one resource per subject and removes it. Deletes are only sent for resources the run created; they are recorded in `ledger.ndjson`, and `check --teardown <run dir>` removes what an unfinished run left.
+- On a live target a case is sent only when it writes nothing and names no path value: an id the engine made up addresses nothing. Operations with a path value are reached by flows, with ids the target returned.
+- The credential is read from the environment (`--token-env`, default `LOCKSTEP_TOKEN`). No subject process holds it: subjects are configured with a placeholder, and the proxy swaps it for the secret only on requests it admits to the target, and only at the places the spec's security schemes name. `--trust-subjects` hands the secret to kit subjects, for signing schemes a placeholder cannot serve.
+- When the control's contract-valid request is rejected, it is sent once more with other values before the API is blamed.
+
+## The run directory
+
+`--record <dir>` keeps it; without the flag it lives in scratch and is removed.
+
+| File | Holds |
 | --- | --- |
-| The path and method are declared. Literal segments are compared percent-decoded, so `/a%20b/1` matches `/a b/{id}` and `/users/1%3Aactivate` matches `/users/{id}:activate` | `route` |
-| A credential the operation's `security` requires is present (API key header, query or cookie; `Authorization: Bearer` or `Basic`; any `Authorization` for OAuth 2 and OpenID Connect) | `auth` |
-| Required query, header and cookie parameters are sent, and a required query value is not empty (`?account_id=`) unless the parameter sets `allowEmptyValue` | `parameter` |
-| A required request body is sent. A body the document leaves optional counts as required when every declared encoding requires fields inside it (Adyen Checkout marks 1 of 24 bodies required; 22 of the rest require fields) | `body-missing` |
-| The content type is one the operation declares | `content-type` |
-| A JSON body parses | `body-malformed` |
-| Required JSON fields (nested, through `allOf`, `oneOf`, `anyOf`; `readOnly` skipped; in OpenAPI 3.1 also a `required` list beside a `$ref`), required form fields, required multipart parts, and non-empty file parts are present. A JSON `null`, array or string where an object with required fields belongs misses all of them. A file part sent with no filename is not judged: check synthesizes a string for a binary field, so its own runs send one | `body-field` |
-| A GET or HEAD carries no body the document does not declare | `body-unexpected` |
+| `run.json` | The manifest: subjects, target, policy, request counts, file hashes |
+| `exchanges.ndjson` | One recorded exchange per line, with the subject and the call it belongs to |
+| `outcomes.ndjson` | One line per call: what was asked and what the subject returned |
+| `cases.json` | The cases of the run (`lockstep.cases/v1`) |
+| `findings.json`, `coverage.json` | The verdict |
+| `ledger.ndjson`, `teardown.json` | What the run created on a live target, and what was removed |
 
-A violation fails the claim whose calls produced it and names the operation, the rule and who sent the request. The oracle checks presence, not values: it does not validate types, enums or formats, it does not check responses, and it stays silent on what it cannot judge (an unresolved `$ref`, mutual TLS, an unknown scheme type). It runs for OpenAPI 3.x and Swagger 2 documents. For a GraphQL source the report says the oracle did not run.
-
-One known gap: the oracle accepts a path with or without the document's server prefix (`basePath`, the path of `servers[].url`), because the reference server serves the IR paths at its root and the generated clients are pointed there. A client that drops the prefix is therefore not caught by `check`; `audit` against the live API is where that shows.
+The judges are pure functions over those files: judging the directory again gives the same findings, byte for byte. `--replay <dir>` answers a later run from the recording. A live run stores shapes and salted hashes of bodies, not values, unless `--keep-values` is given; such a directory cannot be judged again. No file holds the credential.
 
 ## `check --json`
 
-Schema tag `lockstep.check/v2`. Exit code 0 when `ok` is true, 1 otherwise.
+Schema tag `lockstep.check/v3`. Exit code 0 when `result` is `pass`, 1 when `fail`, 2 when `cannot-judge`.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema` | `"lockstep.check/v2"` | Shape version |
-| `ok` | boolean | All claims held, zero oracle violations, omissions within the threshold, and with `--require-oracle` the oracle ran |
-| `result` | `"PASS"` or `"FAIL"` | Same verdict as text |
-| `summary` | string | One line: proven (over `runnable of proposed` scenarios), swept, sampled, skipped, omitted, oracle |
-| `coverage` | object | `declared`, `modeled`, `proven`, `swept`, `failed`, `skipped`, `omitted` (unwaived), `waived`, `percent`, `omittedPercent`, `threshold`, `withinThreshold`. `proven + swept + failed + skipped + omitted + waived = declared` |
-| `claims` | array | `{ id: "1".."4", title, ok, detail }`, unchanged from the earlier shape |
-| `oracle` | object | `status` (`pass`, `fail`, `unavailable`), `dialect` (`openapi`, `swagger`), `requests`, `operationsObserved`, `reason` when unavailable, `required: true` when `--require-oracle` was given, and `violations`: `{ operation, operationId?, kind, message, parameter?, phase, agents, count }`. `parameter` is `{ in, name }` on `parameter` violations. `phase` is `scenarios`, `sweep`, `cli and mcp` or `docs`. `excused`, when present, lists violations check provoked itself (same shape plus `reason`); they do not count |
-| `operations` | array | One row per declared operation: `{ operation, operationId?, resource?, status, languages, oracle, causes, waived? }`. `status` is one of the five above. `oracle` is `pass`, `fail`, `not-observed` or `unavailable` |
-| `omissions` | array | `{ path, method?, reason }` for every omitted operation, unchanged |
-| `waived` | array of strings | Present only when the overlay waived omissions |
+| `schema` | `"lockstep.check/v3"` | Shape version |
+| `result`, `ok` | `"pass"`, `"fail"` or `"cannot-judge"`; boolean | The verdict |
+| `findings` | array | Kernel findings, the ones that fail the run first: `code`, `kind`, `claim`, `blame`, `subject`, `operationKey`, `evidence` (the recorded exchange, the returned value, the place in the spec), `severity`, `confidence`, `fingerprint`, `repro`, `fix` |
+| `gating` | array of strings | Fingerprints of the findings that fail the run |
+| `quarantined` | array | Findings blamed on `input`, `standin` or `lockstep` |
+| `baselined`, `expired` | arrays | Findings the baseline hides, and ones whose entry expired |
+| `operations` | array | One row per declared operation: `{ operation, operationId?, status, provability, subjects: [{ subject, status, judged, cases, proven, reason? }] }` |
+| `coverage` | object | `operations`, `proven`, `partial`, `failed`, `notProvable`, `omitted`, `provabilityIndex`, `bySubject` |
+| `budget` | object | `pairsJudged`, `quarantined`, `ambiguous`, `ambiguousShare`, `degraded` |
+| `run` | object | The run manifest |
+| `notes` | array of strings | What was not proven and why |
+| `cannotJudge` | string | Present when `result` is `cannot-judge` |
 
-```json
-{
-  "schema": "lockstep.check/v2",
-  "ok": false,
-  "result": "FAIL",
-  "coverage": { "declared": 7, "modeled": 7, "proven": 4, "swept": 1, "failed": 2, "skipped": 0, "omitted": 0, "waived": 0, "percent": 71.4, "omittedPercent": 0, "threshold": "10%", "withinThreshold": true },
-  "oracle": {
-    "status": "fail",
-    "dialect": "swagger",
-    "requests": 49,
-    "operationsObserved": 7,
-    "violations": [
-      { "operation": "POST /login", "operationId": "login", "kind": "body-missing", "message": "no request body was sent; the spec requires one (application/x-www-form-urlencoded) with username, password", "phase": "scenarios", "agents": ["HTTP harness", "generated client"], "count": 4 }
-    ]
-  },
-  "operations": [
-    { "operation": "POST /login", "operationId": "login", "resource": "login", "status": "failed", "languages": ["typescript", "python", "python-async"], "oracle": "fail", "causes": ["oracle: no request body was sent; the spec requires one (application/x-www-form-urlencoded) with username, password"] }
-  ]
-}
-```
+One finding per cause: the same schema keyword broken on six operations through six subjects is one finding that says "seen on 6 operations". A finding's fingerprint does not change when the same cause shows on another operation, so `lockstep-baseline.json` can name it.
 
-`check --against <url>` probes every parameter-free GET and can use returned ids to seed GET-by-id calls. If the spec has no parameter-free GET, the oracle is not contacted and the result is inconclusive. If candidates exist but every probe returns no HTTP status, the command reports the oracle unreachable. Once any discovery probe returns a status, 404, 501, and individual transport errors are gaps. Temporary generated TypeScript, sync Python, and async Python clients must match the independent oracle on every covered operation. The generated reference server votes only on comparable parameter-free GETs; it abstains when auth prevents comparison or the two stores have different item counts. A reachable oracle with zero covered operations is inconclusive. Failed and inconclusive runs exit 1.
+With `--self-test` the object also has `selfTest` (below). With `--record`, when a finding fails the run, it also has `exported`: the tests written for those findings, each `{ kind, path, runWith }`.
+
+## A finding, after the run
+
+Every finding names a code. `lockstep explain <code>` prints what the code means, how to confirm it by hand, the usual causes, whether it can fail a run, and the fix. `lockstep explain` with no code lists every code.
+
+A finding that came from a case carries `repro.command`: `lockstep replay <caseId> --subject <id>`. That command runs the one case again through the one subject and prints three things: the request the spec describes for the case's input, the request the subject sent, and the findings. The target is the local stand-in with the answer the case scripts, or with `--run <run dir>` the recording of that run. Nothing is sent to a live API. It exits 1 while the finding is there and 0 once it is gone. The case is found by its id: in `--cases <file>`, in the run directory, in `lockstep.cases.json` of the working directory, or in the cases the spec gives (cases are derived from the spec and a seed, so the same id names the same case).
+
+`check --record <dir>` also writes one test per failing finding under `<dir>/exports`, a folder `generate` never writes to:
+
+| Subject | File | How the SDK is driven |
+| --- | --- | --- |
+| TypeScript SDK of a kit | `<name>.test.ts` (vitest) | `ClientOptions.fetch` is a function in the test |
+| Python SDK of a kit, sync or async | `test_<name>.py` (pytest) | `http_client` is an httpx client on `httpx.MockTransport` |
+| Go SDK of a kit | `go_<name>/export_test.go` and a `go.mod` that points at the kit | `WithHTTPClient` gets a value with a `Do` method |
+| Anything else (the CLI, the MCP server) | `<name>.curl.sh` | Not driven: the request the spec describes as a curl line, with the expectation and what was observed as comments |
+
+A test starts no server and sends nothing. It gives the SDK the answer the case scripts, then asserts the request the spec describes (method, path, query, declared headers, body, number of requests) and the value that came back. It asserts what the case expects, not the wording of one finding, so it fails for as long as the SDK is wrong on that call and passes when it is right. There is no test in a language for a paged or streamed call, or for a Go call that takes query values; those get the curl file only.
+
+`check --report <file.html>` writes the access report of the run: the scope (spec, target, policy, subjects), the requests sent and refused, the findings grouped by who is blamed with their evidence, what was not proven and why, and the cleanup of a live run. It is one static HTML file: no script, no image, no link, nothing loaded from anywhere, so it can be mailed or attached as it is.
+
+## Forward compatibility: `check --evolve`
+
+An API adds a field, or a value to an enum, long before every client is rebuilt. `--evolve` adds cases whose scripted answer is one step ahead of the spec: a field the spec does not have, a new enum value, an optional field left out, a union variant the spec does not list, an integer above 2^53. A subject that throws on such an answer gets `LS-DEC-FORWARD-COMPAT`; an integer that comes back changed gets `LS-DEC-VALUE-CHANGED`.
+
+By default the forward-compat finding is advisory and the exit code does not change: an SDK that is strict about what it reads is a choice some teams make on purpose. `--evolve=gate` makes it fail the run. The cases exist on the stand-in only (a live API cannot be asked for a field it does not have), so `--evolve` with `--base-url`, `--emulate` or `--replay` exits 2.
+
+## The self-test: `check --self-test`
+
+A green run is only worth something if a wrong subject would have made it red. `--self-test` measures that. After the run it takes the first list, get, create, update and delete of up to five resources, and for each subject and each of those calls it plants known lies, one at a time, and judges the call again:
+
+| Where | What is planted |
+| --- | --- |
+| The request | another path, another id in the path, a body field dropped, a number dropped, the body sent as a form, a list in the query joined into one value, the credential left out, the request sent twice, the request sent again after a 503 with no idempotency key |
+| The answer | a required field renamed, a field with another type, a field set to null, a route that answers 404, a success status the spec does not declare |
+| The returned value | another id, fewer rows, an empty object |
+
+A lie is planted only on a call the subject really made and the judge proved with nothing planted: a request on the wire, a 2xx answer, a returned value. A subject that sends no request gets no lie, has no kill rate, and is printed as `NOT MEASURED`. A lie is caught when the judged call has a finding that fails the run on that operation and that comes from the subject's own call: a finding that names the subject, or, for a lie in the answer (which is blamed on the API), a finding whose evidence holds an exchange of that subject. A finding the control's exchange alone would raise does not count. The report gives the share caught per subject and per kind of lie, and names every lie that was missed. A lie that changes nothing when it is applied is an error in the list of lies; it is reported and not counted.
+
+How the three places are planted. A lie in the answer is real: the subject makes the call again and receives the changed answer, and so does the control, which is how the engine knows the answer and not the subject is at fault. A lie in the returned value changes what the subject's host process handed back before the judge reads it. A lie in the request rewrites the request the subject really sent, after it was recorded; the answer the subject got is the one to its original request. So for the request and the returned value the subject's code does not run again: those two rows measure the judges on that subject's recorded traffic, not the subject.
+
+What the number means. It measures the judges, on each subject's own traffic, and for lies in the answer the wiring to the subject. It does not show that a subject is correct: a kit that is wrong in a way none of the planted lies resembles still passes. Every lie that is missed is named in the report, every time. On the Harbor example no planted lie is missed.
+
+Two things decide what can be caught in a returned value. A subject whose return value is known to hold the body it received (every surface of a Lockstep kit, the MCP server included) is compared field by field. A client whose mapping is not known (a published SDK with no declared mapping) is only checked for an empty result and for fewer rows than the pages held; a changed field there is held at medium confidence and does not fail a run.
+
+`--self-test` never touches a live target: it runs on its own stand-in whatever the target of the run is.
+
+## What `check` proves, and what it does not
+
+It proves, per operation and subject, that a call made through the subject sent the request the spec describes for the input it was given, that the answer fit the spec, that the call was sent as often as it should be, and that the value handed back holds what the answer held. Each of those is one recorded exchange you can read.
+
+It does not prove these, and the report says so where it applies:
+
+1. A read-only run proves no write. On a live target without `--allow-writes`, every write operation is `not-provable: write-blocked`.
+2. When a live API and the spec disagree, the engine blames `api` if the control saw the same answer. It cannot know which of the two the owner intends, so the finding names both fixes.
+3. A subject whose returned value is not known to mirror the answer (a configured client with no declared mapping) is judged on empty results and dropped rows only. Fewer false findings, and less proven.
+4. The self-test measures the judges on each subject's traffic, not the subject. A share of 100 percent does not mean the kit is right, and a request or result lie never passes through the subject's code.
+5. Writing to a real staging API (`--allow-writes`) has been run against local servers only. It is not claimed for a customer environment until one has run it.
+6. On a very large spec the engine and the kit generator are measured apart: the engine alone on the Stripe spec stays under 1 GB. A spec with 500 operations or more gets its kit from a child process, so the generator's memory leaves with it (measured 2026-11-26 on Stripe: the check process peaks at 1.6 GB, the generator child at 1.7 GB under a 1536 MB heap ceiling, the Go host build at 1.65 GB under its 1536 MiB soft limit with two backend workers; a full check ends in about a minute and its largest process stays near 1.7 GB).
+7. A read-only run against a live API sees what a read shows. Of the eight drifts the bench plants on its Harbor script it reports five as failing: a field the spec does not declare is advisory (`LS-RES-FIELD-UNDECLARED`, the spec may simply be behind), an optional cursor that stops coming back breaks no rule of the spec, and a changed status of a write is never seen because no write is sent. Do not read a green read-only run as "no drift".
+8. The kit's own guards are switched off for the subject under test, because the proxy's admission policy is what protects a live API: the MCP server runs with a result budget nothing reaches and with destructive tools enabled, and the CLI is passed `--yes`. What those guards do for a person is not judged here.
+9. A deepObject array (`expand` on Stripe) has no single spelling in OpenAPI. `a[0]=x`, `a[]=x` and `a=x` are read as the same value, in a query and in a form body; the value is compared, the spelling is not. The same holds for the other spellings the document leaves open: a boolean written `True`, an array of objects in a form written without its index, an object sent as bracket-named multipart parts or as one JSON part, an empty object a subject leaves out of a multipart body. The value is judged; the spelling is shown once, as the advisory `LS-REQ-TEXT-SPELLING` (some servers refuse it: Stripe answers "Invalid boolean" for `True`). A value the wire lost, such as `[object Object]`, still fails the run.
+12. A declared input the subject has no argument for (a Go params struct without the field) is shown as the advisory `LS-KIT-CONSTRUCT-DROPPED` with the host's words, not failed: the kit lowered the construct away, as `generate` reports for constructs kept with reduced fidelity.
+10. An SDK error with no request on the wire fails the run (`LS-REQ-NOT-SENT`) only for an input the spec accepts. A CLI that exits with its usage code, or an MCP server that answers invalid arguments, is shown as advisory (`LS-REQ-INPUT-REFUSED`): the surface says itself that it does not take that input.
+11. Flow steps expect two things only: a status an author wrote in a scenario (`LS-FLOW-STATUS`, fails the run) and a 404 or 410 on the read after the flow's own delete (`LS-FLOW-NOT-GONE`, advisory). "Reads back what was written" and "shows in the list" are not judged: a real API normalizes what it stores and pages its lists.
+
+Other limits of the engine are in [limitations.md](limitations.md).
 
 `trust` is for the integrator who does not own the API. GET only. The default is eight probes; `--limit` can lower or raise it, and every artifact names the probeable GETs not run. No accounts. Token from `LOCKSTEP_TOKEN` only, never written.
 

@@ -1,0 +1,271 @@
+# Contract fixture (OpenAPI 3.0.3). Hand-written for test/contract-*.test.ts: every parameter location
+# and style the contract decodes, three body media types, direction rules (readOnly, writeOnly),
+# nullable in both 3.0 forms, links, security alternatives, an undeclared path parameter, a
+# side-effect GET and one example that breaks its own schema.
+openapi: 3.0.3
+info:
+  title: Shop
+  version: "1"
+servers:
+  - url: https://api.shop.test/api/v1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    key:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    tenant:
+      type: apiKey
+      in: query
+      name: tenant
+  parameters:
+    Trace:
+      name: X-Trace
+      in: header
+      schema:
+        type: array
+        items: { type: integer }
+  headers:
+    RateLimit:
+      required: true
+      schema: { type: integer }
+  responses:
+    NotFound:
+      description: not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Money:
+      type: object
+      required: [amount]
+      properties:
+        amount: { type: integer }
+    Order:
+      type: object
+      additionalProperties: false
+      required: [id, total, currency, secret]
+      properties:
+        id: { type: string, readOnly: true }
+        total: { type: integer }
+        currency:
+          type: string
+          enum: [usd, eur]
+        note: { type: string, maxLength: 5, nullable: true }
+        email: { type: string, format: email }
+        secret: { type: string, writeOnly: true }
+        discount:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        tags:
+          type: array
+          items: { type: string }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              status:
+                type: string
+                enum: [open, settled]
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+          example: 500
+        - name: ids
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            items: { type: integer }
+        - name: q
+          in: query
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  term: { type: string }
+        - $ref: "#/components/parameters/Trace"
+      responses:
+        "200":
+          description: ok
+          headers:
+            X-Rate-Limit:
+              $ref: "#/components/headers/RateLimit"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+        4XX:
+          description: a client error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createOrder
+      security:
+        - key: []
+        - bearer: []
+          tenant: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Order"
+            examples:
+              good:
+                value: { total: 1200, currency: usd, secret: s3 }
+              bad:
+                value: { total: "1200", currency: usd, secret: s3 }
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/Order"
+            encoding:
+              tags:
+                style: form
+                explode: false
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                total: { type: integer }
+                receipt: { type: string, format: binary }
+                meta:
+                  type: object
+                  properties:
+                    source: { type: string }
+            encoding:
+              receipt:
+                contentType: application/pdf
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+          links:
+            self:
+              operationId: getOrder
+              parameters:
+                id: $response.body#/id
+            items:
+              operationRef: "#/paths/~1orders~1{id}~1items/get"
+              parameters:
+                id: $response.body#/id
+        default:
+          description: an error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: replaceOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Order"
+      responses:
+        "200":
+          description: ok
+    delete:
+      operationId: deleteOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: gone
+  /orders/{id}/items:
+    get:
+      operationId: listItems
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+  /orders/{id}/export:
+    get:
+      operationId: orderFile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+  /reports/{name}:
+    get:
+      operationId: readReport
+      responses:
+        "200":
+          description: ok
+          content:
+            text/plain:
+              schema: { type: string }
+  /status:
+    get:
+      operationId: readStatus
+      responses:
+        "200":
+          description: ok

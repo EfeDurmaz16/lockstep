@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { loadAuditConfig, type AuditConfig } from "../src/audit.js";
 import {
   ACTION_PINS,
   defaultLockstepActionPin,
@@ -11,7 +10,6 @@ import {
   renderRepositoryWorkflowExample,
   renderReleaseWorkflow,
 } from "../src/ci-workflow.js";
-import { auditWorkflowPlan, renderAuditProjectCi, renderAuditRegressionCi } from "../src/regression.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
 const HARBOR = resolve("examples/harbor/openapi.yaml");
@@ -32,13 +30,10 @@ function rendered(): Record<string, string> {
     },
     auth: true,
   });
-  const audit: AuditConfig = { name: "Widgets", mode: "live", spec: HARBOR, tokenEnv: "WIDGETS_TOKEN", clients: [] };
   return {
     "kit ci/lockstep.yml": kit,
     "kit with registry jobs": releasing,
     "examples/github/lockstep.yml": renderRepositoryWorkflowExample(),
-    "audit folder, not live": renderAuditProjectCi(loadAuditConfig(resolve("examples/harbor/lockstep.yaml"))),
-    "audit folder, live, no regressionCi": renderAuditRegressionCi(audit),
     "audit folder, malformed regressionCi": renderAuditWorkflowBlocked("installCommand must perform a supported frozen install"),
   };
 }
@@ -116,31 +111,4 @@ describe("one workflow renderer", () => {
     expect(doc.jobs.nightly?.steps.at(-1)?.run).toContain("lockstep trust");
   });
 
-  it("fills the audit workflow from lockstep.yaml instead of a stub that exits 1", () => {
-    const audit: AuditConfig = { name: "Widgets", mode: "live", spec: HARBOR, tokenEnv: "WIDGETS_TOKEN", clients: [] };
-    const plan = auditWorkflowPlan(audit);
-    expect(plan).toMatchObject({ install: { kind: "action" }, tokenEnv: "WIDGETS_TOKEN", tokenSecret: "LOCKSTEP_TOKEN", trust: true });
-    const text = workflows["audit folder, live, no regressionCi"]!;
-    expect(text).not.toContain("exit 1");
-    expect(text).toContain('lockstep audit --config "$LOCKSTEP_CONFIG"');
-    expect(text).toContain("WIDGETS_TOKEN: ${{ secrets.LOCKSTEP_TOKEN }}");
-    // trust reads LOCKSTEP_TOKEN, so a custom tokenEnv also maps the secret there.
-    expect(text).toMatch(/lockstep trust[\s\S]*/);
-    const doc = parse(text) as Workflow;
-    const trust = doc.jobs["live-http"]!.steps.find((step) => step.run?.includes("lockstep trust"));
-    expect(trust?.env).toMatchObject({ LOCKSTEP_TOKEN: "${{ secrets.LOCKSTEP_TOKEN }}", WIDGETS_TOKEN: "${{ secrets.LOCKSTEP_TOKEN }}" });
-  });
-
-  it("refuses a published Python audit whose clients disagree on the runtime", () => {
-    const audit = {
-      name: "Widgets",
-      mode: "live",
-      spec: HARBOR,
-      clients: [
-        { id: "a", kind: "published", language: "py", pythonRuntime: "3.9" },
-        { id: "b", kind: "published", language: "py", pythonRuntime: "3.12" },
-      ],
-    } as unknown as AuditConfig;
-    expect(() => auditWorkflowPlan(audit)).toThrow(/different pythonRuntime values/);
-  });
 });

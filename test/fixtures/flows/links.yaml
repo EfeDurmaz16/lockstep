@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info: { title: Library, version: "1" }
+servers: [{ url: https://library.example/v1 }]
+paths:
+  /authors:
+    get:
+      operationId: listAuthors
+      responses:
+        "200":
+          description: authors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Author" } }
+    post:
+      operationId: createAuthor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Author" }
+          links:
+            GetAuthor:
+              operationId: getAuthor
+              parameters: { author_id: $response.body#/id }
+            BooksOfAuthor:
+              operationId: listBooks
+              parameters: { query.author_id: $response.body#/id }
+            Unreadable:
+              operationId: listBooks
+              parameters: { author_id: $request.body#/name }
+  /authors/{author_id}:
+    get:
+      operationId: getAuthor
+      parameters: [{ name: author_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: author
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Author" }
+  /books:
+    get:
+      operationId: listBooks
+      parameters:
+        - { name: author_id, in: query, schema: { type: string } }
+        - { name: shelf_id, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: books
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Book" } }
+  /shelves:
+    get:
+      operationId: listShelves
+      responses:
+        "200":
+          description: shelves
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: object, required: [id], properties: { id: { type: string } } }
+components:
+  schemas:
+    Author:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    Book:
+      type: object
+      required: [id, author_id]
+      properties: { id: { type: string }, author_id: { type: string } }

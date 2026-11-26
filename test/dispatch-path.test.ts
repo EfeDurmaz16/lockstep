@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
-import { runLocalCheck } from "../src/check.js";
+import { engineCheck } from "./helpers/engine-check.js";
 
 // apis.guru AWS class: colliding ops keyed as /#Action=Name or /#X-Amz-Target=Svc.Op.
 // A fragment never reaches the wire, so the op routes on the stripped path and the
@@ -55,7 +55,7 @@ describe("fragment-keyed dispatch specs", () => {
     expect(ir.resources.flatMap((resource) => resource.operations)).toHaveLength(4);
   });
 
-  it("routes by dispatch key and passes all four claims", async () => {
+  it("routes by dispatch key and passes check", async () => {
     const ir = parseOpenApi("d", DISPATCH);
     const calls = kitCalls(ir);
     // The dispatch key is a wire constant, so it belongs in the transport and
@@ -64,8 +64,8 @@ describe("fragment-keyed dispatch specs", () => {
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     expect(files["sdk.ts"]).toContain('"Action":');
     expect(files["sdk.py"]).toContain('"Action":');
-    const report = await runLocalCheck(ir, { limit: 8, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(DISPATCH);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
@@ -92,8 +92,7 @@ describe("query slot holes render as undefined", () => {
     const ir = parseOpenApi("q", HEADER_DISPATCH_WITH_QUERY);
     const calls = kitCalls(ir);
     expect(calls[0]?.tsExpr).not.toMatch(/\(\s*,|,\s*,/);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(HEADER_DISPATCH_WITH_QUERY);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });

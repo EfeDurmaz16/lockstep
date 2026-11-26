@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
-import { runLocalCheck } from "../src/check.js";
-import { startReferenceServer } from "../src/serve.js";
-import { compare, type Observation } from "../src/harness.js";
+import { editKit, engineCheck } from "./helpers/engine-check.js";
 
 // apimatic class: a spec whose only op takes a multipart body. A string-only
 // body survives the form marshaling byte-identical, so it is comparable,
@@ -36,9 +34,8 @@ describe("multipart writes are comparable", () => {
   it("passes all four claims on a multipart-only spec", async () => {
     const ir = parseOpenApi("m", MULTIPART_ONLY);
     expect(kitCalls(ir)).toHaveLength(1);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(MULTIPART_ONLY);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
@@ -46,50 +43,35 @@ describe("enum beats an out-of-enum example", () => {
   it("passes all four claims with the first enum member everywhere", async () => {
     const ir = parseOpenApi("r", ENUM_VS_EXAMPLE);
     expect(JSON.stringify(kitCalls(ir))).not.toContain("mars-north-1");
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(ENUM_VS_EXAMPLE);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
-// F2: a request that names no operation gets no_route, and a surface that
-// drops a dispatch header is a finding, not silent agreement.
-const TWIN_DISPATCH = JSON.stringify({
-  openapi: "3.0.3", info: { title: "T", version: "1.0.0" }, servers: [{ url: "https://t.example" }],
-  paths: {
-    "/#Action=DescribeA": { post: { operationId: "DescribeA", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeA"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { a: { type: "string" } } } } } } } } },
-    "/#Action=DescribeB": { post: { operationId: "DescribeB", parameters: [{ name: "Action", in: "query", required: true, schema: { type: "string", enum: ["DescribeB"] } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { b: { type: "string" } } } } } } } } },
-  },
+// F2: a surface that drops a dispatch header is a finding, not silent agreement.
+// The header is a wire constant of the operation: the engine expects it on every request.
+const HEADER_DISPATCH = JSON.stringify({
+  openapi: "3.0.3", info: { title: "D", version: "1.0.0" }, servers: [{ url: "https://d.example" }],
+  paths: { "/#X-Amz-Target=Svc.CreateWidget": { post: {
+    operationId: "CreateWidget",
+    parameters: [{ name: "X-Amz-Target", in: "header", required: true, schema: { type: "string", enum: ["Svc.CreateWidget"] } }],
+    requestBody: { required: true, content: { "application/json": { schema: { type: "object", properties: { label: { type: "string" } }, required: ["label"] } } } },
+    responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } } } } },
+  } } },
 });
 
 describe("dispatch keys gate the route and the diff", () => {
-  it("answers no_route when every candidate declares a key and none matches", async () => {
-    const ir = parseOpenApi("t", TWIN_DISPATCH);
-    const server = await startReferenceServer(ir, 0);
-    try {
-      const wrong = await fetch(`${server.url}/?Action=DescribeZ`, { method: "POST", headers: { authorization: `Bearer ${server.token}` } });
-      expect(wrong.status).toBe(404);
-      expect(await wrong.json()).toEqual({ error: "no_route" });
-      const right = await fetch(`${server.url}/?Action=DescribeB`, { method: "POST", headers: { authorization: `Bearer ${server.token}` } });
-      expect(right.status).toBe(200);
-    } finally {
-      await server.close();
-    }
-  }, 30000);
-
-  it("reds a surface that drops a dispatch header the oracle sent", () => {
-    const oracle: Observation[] = [{
-      surface: "http", step: "s", ok: true, status: 200, value: { ok: true },
-      request: { method: "POST", url: "http://x/", headers: { "x-amz-target": "Svc.Op" }, body: undefined },
-      dispatchHeaders: ["X-Amz-Target"],
-    } as Observation];
-    const client: Observation[] = [{
-      surface: "ts", step: "s", ok: true, status: 200, value: { ok: true },
-      request: { method: "POST", url: "http://x/", headers: {}, body: undefined },
-    } as Observation];
-    const report = compare(oracle, client, {});
-    expect(report.mismatches.some((row) => row.cause.includes("missing dispatch header X-Amz-Target"))).toBe(true);
-  });
+  it("reds a surface that drops a dispatch header the spec fixes", async () => {
+    const clean = await engineCheck(HEADER_DISPATCH, { subjects: ["ts"] });
+    expect(clean.ok, clean.failures.join("\n") || clean.text).toBe(true);
+    // Planted: the TypeScript client sends the operation without its X-Amz-Target constant.
+    const dropped = await engineCheck(HEADER_DISPATCH, {
+      subjects: ["ts"],
+      edit: (kit) => editKit(kit, "dist/sdk/resources/root.mjs", (text) => text.replace('headers: { "X-Amz-Target": "Svc.CreateWidget" }', "headers: {}")),
+    });
+    expect(dropped.ok).toBe(false);
+    expect(dropped.failures).toContain("LS-REQ-HEADER-MISSING sdk:typescript POST /");
+  }, 120000);
 });
 
 // Review F-1: a converter-emitted Content-Type header parameter on a multipart
@@ -109,8 +91,7 @@ describe("transport-owned header parameters are ignored", () => {
   it("passes all four claims when the spec declares Content-Type beside a multipart body", async () => {
     const ir = parseOpenApi("c", MULTIPART_WITH_CT_PARAM);
     expect(ir.resources.flatMap((resource) => resource.operations).every((op) => op.headerParams.length === 0)).toBe(true);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const report = await engineCheck(MULTIPART_WITH_CT_PARAM);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });

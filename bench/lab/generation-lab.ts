@@ -4,7 +4,6 @@ import { spawn } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
-import { runLocalCheck } from "../../src/check.js";
 import { strictTypeErrors, type KitTypeError } from "../../src/typecheck.js";
 import { needsSanitizing } from "../../src/ident.js";
 import { groupingKind, largestResource } from "../../src/shape.js";
@@ -603,18 +602,10 @@ export async function processLabApi(
         },
       ];
     } else {
-      try {
-        const check = await runLocalCheck(ir, { limit: 6, claims: true });
-        runtimeOk = check.ok;
-        result.runtime_status = check.ok ? "pass" : "fail";
-        result.claims_status = check.claims.every((claim) => claim.ok) ? "pass" : "fail";
-        result.claims = check.claims.map((claim) => ({ id: claim.id, ok: claim.ok, detail: claim.detail }));
-      } catch (error) {
-        result.runtime_status = "fail";
-        result.claims_status = "fail";
-        runtimeOk = false;
-        result.claims = [{ id: "1", ok: false, detail: error instanceof Error ? error.message : String(error) }];
-      }
+      // The sampled check this lab ran went with the engine before the evidence engine (PR 5).
+      // Until the lab is moved onto planCheck and runCheck the runtime step is skipped, never passed.
+      result.runtime_status = "skip";
+      result.claims_status = "skip";
     }
   }
 

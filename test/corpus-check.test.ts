@@ -36,22 +36,28 @@ const RUNNER: CorpusRunnerEvidence = {
 const FAKE_CLI = `
 const fs = require("node:fs");
 const file = process.argv[3] ?? "";
-const ids = ["1", "2", "3", "4"];
-const claims = (failed) => ids.map((id) => ({ id, title: "claim " + id, ok: id !== failed, detail: id === failed ? "finding" : "ok" }));
+if (process.argv[2] !== "check" || process.argv.includes("--legacy") || !process.argv.includes("--json")) {
+  console.error("the corpus must run: check <file> --json");
+  process.exit(2);
+}
+const verdict = (failed) => {
+  const findings = failed ? [{ fingerprint: "f1", code: "LS-REQ-ROUTE", blame: "sdk", claim: "finding", subject: "sdk:python" }] : [];
+  return { schema: "lockstep.check/v3", tool: "check", result: failed ? "fail" : "pass", ok: !failed, findings, gating: findings.map((row) => row.fingerprint), coverage: { operations: 1, proven: failed ? 0 : 1, omitted: 0 } };
+};
 if (file.endsWith("pass.json")) {
-  setTimeout(() => console.log(JSON.stringify({ ok: true, claims: claims(), omissions: [] })), 80);
+  setTimeout(() => console.log(JSON.stringify(verdict(false))), 80);
 } else if (file.endsWith("fail.json")) {
-  console.log(JSON.stringify({ ok: false, claims: claims("1"), omissions: [] }));
+  console.log(JSON.stringify(verdict(true)));
   process.exit(1);
 } else if (file.endsWith("crash.json")) {
   console.error("TypeError: boom");
   process.exit(1);
 } else if (file.endsWith("mutate.json")) {
   fs.writeFileSync(file, "changed");
-  console.log(JSON.stringify({ ok: true, claims: claims(), omissions: [] }));
+  console.log(JSON.stringify(verdict(false)));
 } else if (file.endsWith("delete.json")) {
   fs.unlinkSync(file);
-  console.log(JSON.stringify({ ok: true, claims: claims(), omissions: [] }));
+  console.log(JSON.stringify(verdict(false)));
 } else if (file.endsWith("env-safe.json")) {
   const disabled = process.env.LOCKSTEP_DISABLE_ENV_FILE === "1";
   const envFileWouldLeak = !disabled && fs.existsSync(".env") && fs.readFileSync(".env", "utf8").includes("sentinel-secret");
@@ -64,7 +70,7 @@ if (file.endsWith("pass.json")) {
     || process.env.GITHUB_ENV
     || process.env.NODE_OPTIONS
   ) || envFileWouldLeak || !isolated;
-  console.log(JSON.stringify({ ok: !leaked, claims: claims(leaked ? "1" : undefined), omissions: [] }));
+  console.log(JSON.stringify(verdict(leaked)));
   process.exit(leaked ? 1 : 0);
 } else {
   setTimeout(() => {}, 60000);
@@ -149,7 +155,7 @@ describe("corpus-check", () => {
     expect(report.results.map((row) => row.id)).toEqual(["crash", "fail", "hang", "pass"]);
     const byName = new Map(report.results.map((row) => [row.name, row]));
     expect(byName.get("pass")?.ok).toBe(true);
-    expect(byName.get("fail")?.claims[0]?.detail).toBe("finding");
+    expect(byName.get("fail")?.claims[0]?.detail).toBe("1 failing finding, first LS-REQ-ROUTE: finding");
     expect(byName.get("crash")?.error).toContain("boom");
     expect(byName.get("hang")?.error).toContain("killed after 0s");
     const evidence = corpusCheckEvidence(report, RUNNER);
@@ -157,9 +163,9 @@ describe("corpus-check", () => {
     expect((evidence.results as { id: string; claims: { title: string; detail: string }[] }[])
       .find((row) => row.id === "fail")?.claims[0]).toEqual({
         id: "1",
-        title: "claim 1",
+        title: "generated SDKs match the spec on the wire",
         ok: false,
-        detail: "finding",
+        detail: "1 failing finding, first LS-REQ-ROUTE: finding",
       });
   });
 
@@ -370,15 +376,35 @@ describe("corpus-check", () => {
     expect(corpusEvidenceExitCode(evidence)).toBe(1);
   });
 
+  const v3 = (over: Record<string, unknown> = {}): string =>
+    JSON.stringify({ schema: "lockstep.check/v3", result: "pass", ok: true, findings: [], gating: [], coverage: { omitted: 0 }, ...over });
+  const failing = { fingerprint: "f1", code: "LS-KIT-COMPILE", blame: "cli", claim: "the CLI does not load" };
+
   it.each([
-    ["nonboolean ok", JSON.stringify({ ok: "yes", claims: [], omissions: [] }), 0, /ok must be boolean/],
-    ["nonarray claims", JSON.stringify({ ok: true, claims: {}, omissions: [] }), 0, /claims must be an array/],
-    ["missing claims", JSON.stringify({ ok: true, claims: [], omissions: [] }), 0, /claims 1 through 4/],
-    ["exit disagreement", JSON.stringify({ ok: true, claims: [1, 2, 3, 4].map((id) => ({ id: String(id), title: String(id), ok: true, detail: "ok" })), omissions: [] }), 1, /disagreed/],
-    ["reordered claims", JSON.stringify({ ok: true, claims: [2, 1, 3, 4].map((id) => ({ id: String(id), title: String(id), ok: true, detail: "ok" })), omissions: [] }), 0, /ordered 1 through 4/],
-    ["extra stdout", `log\n${JSON.stringify({ ok: true, claims: [], omissions: [] })}`, 0, /exactly one JSON/],
+    ["the verdict of the engine before v3", JSON.stringify({ ok: true, claims: [], omissions: [] }), 0, /schema must be lockstep.check\/v3/],
+    ["nonboolean ok", v3({ ok: "yes" }), 0, /ok must be boolean/],
+    ["ok against result", v3({ ok: false }), 0, /ok disagreed with its result/],
+    ["nonarray findings", v3({ findings: {} }), 0, /findings must be an array/],
+    ["missing coverage", v3({ coverage: undefined }), 0, /coverage must be an object/],
+    ["exit disagreement", v3(), 1, /disagreed/],
+    ["a fail with no failing finding", v3({ result: "fail", ok: false }), 1, /disagreed with its failing findings/],
+    ["a gating fingerprint with no finding", v3({ result: "fail", ok: false, gating: ["zz"] }), 1, /names a finding the verdict does not hold/],
+    ["cannot judge", v3({ result: "cannot-judge", ok: false, cannotJudge: "no subject could be loaded" }), 2, /could not judge: no subject could be loaded/],
+    ["extra stdout", `log\n${v3()}`, 0, /exactly one JSON/],
   ])("rejects %s", (_case, out, code, expected) => {
     expect(parseCorpusCheckVerdict(out, code).error).toMatch(expected as RegExp);
+  });
+
+  it("reads a lockstep.check/v3 verdict into the four rows, by the party a failing finding blames", () => {
+    const pass = parseCorpusCheckVerdict(v3(), 0);
+    expect(pass).toMatchObject({ ok: true, error: undefined });
+    expect(pass.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
+    const fail = parseCorpusCheckVerdict(v3({ result: "fail", ok: false, findings: [failing, { ...failing, fingerprint: "f2", blame: "api" }, { ...failing, fingerprint: "f3", blame: "sdk" }], gating: ["f1", "f2"] }), 1);
+    expect(fail.ok).toBe(false);
+    // f3 is advisory (not in gating): the SDK row stays clean.
+    expect(fail.claims.map((claim) => claim.ok)).toEqual([true, false, true, false]);
+    const omitted = parseCorpusCheckVerdict(v3({ coverage: { omitted: 2 } }), 0);
+    expect(omitted).toMatchObject({ ok: false, error: "2 omitted operations" });
   });
 
   it("passes only the explicit runtime allowlist and isolated writable roots", () => {

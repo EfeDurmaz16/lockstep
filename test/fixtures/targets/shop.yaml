@@ -1,0 +1,148 @@
+openapi: 3.0.3
+info:
+  title: Targets fixture shop
+  version: "1"
+  description: A small API for the admission, proxy, ledger and replay tests. Every way OpenAPI can place a credential is used once.
+servers:
+  - url: https://api.shop.test/api
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+    basic:
+      type: http
+      scheme: basic
+    headerKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+    queryKey:
+      type: apiKey
+      in: query
+      name: api_key
+    cookieKey:
+      type: apiKey
+      in: cookie
+      name: sid
+  schemas:
+    Widget:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    NewWidget:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        note: { type: string }
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Widget" } }
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewWidget" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+  /widgets/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getWidget
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+    patch:
+      operationId: updateWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewWidget" }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+    delete:
+      operationId: deleteWidget
+      responses:
+        "204": { description: gone }
+  /reports/export:
+    get:
+      operationId: exportReport
+      description: A GET that starts a job. The last path word marks it as a side effect.
+      responses:
+        "200": { description: started }
+  /events:
+    get:
+      operationId: streamEvents
+      responses:
+        "200":
+          description: a stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+  /basic/ping:
+    get:
+      operationId: basicPing
+      security: [{ basic: [] }]
+      responses:
+        "200": { description: ok }
+  /header/ping:
+    get:
+      operationId: headerPing
+      security: [{ headerKey: [] }]
+      responses:
+        "200": { description: ok }
+  /query/ping:
+    get:
+      operationId: queryPing
+      security: [{ queryKey: [] }]
+      responses:
+        "200": { description: ok }
+  /cookie/ping:
+    get:
+      operationId: cookiePing
+      security: [{ cookieKey: [] }]
+      responses:
+        "200": { description: ok }
+  /echo:
+    get:
+      operationId: echo
+      responses:
+        "200": { description: ok }
+  /jobs:
+    post:
+      operationId: startJob
+      responses:
+        "202":
+          description: accepted, with a Location and no body id

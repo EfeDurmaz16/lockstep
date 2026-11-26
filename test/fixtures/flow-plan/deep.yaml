@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info: { title: Deep, version: "1" }
+paths:
+  /a:
+    get: { operationId: listA, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+  /a/{a_id}/b:
+    parameters: [{ name: a_id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: listB, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+  /a/{a_id}/b/{b_id}/c:
+    parameters:
+      - { name: a_id, in: path, required: true, schema: { type: string } }
+      - { name: b_id, in: path, required: true, schema: { type: string } }
+    get: { operationId: listC, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+  /a/{a_id}/b/{b_id}/c/{c_id}/d:
+    parameters:
+      - { name: a_id, in: path, required: true, schema: { type: string } }
+      - { name: b_id, in: path, required: true, schema: { type: string } }
+      - { name: c_id, in: path, required: true, schema: { type: string } }
+    get: { operationId: listD, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+  /a/{a_id}/b/{b_id}/c/{c_id}/d/{d_id}/e:
+    parameters:
+      - { name: a_id, in: path, required: true, schema: { type: string } }
+      - { name: b_id, in: path, required: true, schema: { type: string } }
+      - { name: c_id, in: path, required: true, schema: { type: string } }
+      - { name: d_id, in: path, required: true, schema: { type: string } }
+    get: { operationId: listE, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+  /a/{a_id}/b/{b_id}/c/{c_id}/d/{d_id}/e/{e_id}/f:
+    parameters:
+      - { name: a_id, in: path, required: true, schema: { type: string } }
+      - { name: b_id, in: path, required: true, schema: { type: string } }
+      - { name: c_id, in: path, required: true, schema: { type: string } }
+      - { name: d_id, in: path, required: true, schema: { type: string } }
+      - { name: e_id, in: path, required: true, schema: { type: string } }
+    get: { operationId: listF, responses: { "200": { $ref: "#/components/responses/Rows" } } }
+components:
+  responses:
+    Rows:
+      description: rows
+      content:
+        application/json:
+          schema:
+            type: array
+            items:
+              type: object
+              required: [id]
+              properties:
+                id: { type: string }

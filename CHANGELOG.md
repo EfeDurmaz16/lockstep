@@ -4,6 +4,18 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 
 ## [Unreleased]
 
+### lockstep check, audit and trust on the evidence engine (breaking)
+
+- `lockstep check` judges the kit the project ships against the spec on real HTTP: cases and flows derived from the spec go through every surface of the kit and through a control sender, each recorded exchange is judged against the raw document, and a finding carries the exchange that proves it. JSON is `lockstep.check/v3`. Exit 0 pass, 1 a finding that fails the run, 2 cannot judge. See `docs/verification.md`.
+- New: `check --base-url <url>` (alias `--against`) against a live API, read-only unless `--allow-writes <host>`; `--record` and `--replay`; `--self-test`; `--evolve` and `--evolve=gate`; `--report <file.html>`; `lockstep explain <code>`; `lockstep replay <case>`.
+- Removed: the check before the engine and everything only it used. `check --legacy`, `--ir`, `--gen <dir>`, `--no-sweep`, `--require-oracle`, `--header` and `--mcp` exit 2 and name the replacement. The sampled SDK, CLI, MCP and README checks, the default of 20 scenarios, the raw-spec oracle summary and the stand-in's vote are gone.
+- `check` no longer runs the README examples of a kit, and no longer runs on a GraphQL schema or a webhooks-only document (exit 2).
+- `lockstep audit` and `lockstep trust` run on the same engine. The audit folder holds `report.json` (`lockstep.audit/v2`), `REPORT.md`, `report.html` and `repro/`. Not written any more: `EXECUTIVE.md`, `FINDINGS.md`, `EXPLAIN.md`, `normalization.md`, `traces/`, `regression-candidates.json`, `ci/lockstep.yml`. A live audit is read-only unless `live.allowWrites` names the target's host.
+- `lockstep serve` starts the stand-in. It exits 2 on a GraphQL schema. Seed ids are no longer `customer_1` style: read an id from a list.
+- `lockstep propose` writes the engine's planned flows in the scenario format.
+- The package no longer exports `runHttp`, `runTs`, `runPython`, `compare`, `formatReport`, `executeScenario`, `proposeScenarios`, `coverageOf`, `runLocalCheck`, `runOracleCheck`, `formatOracleCheck`, `withEmulator` or `formatFailures`. It exports `openContract`, `planCheck` and `runCheck`.
+- Known gap: `lockstep corpus-check` still asks for `check --legacy --json` and reads the four-claim verdict, so every document fails there until it is moved to `lockstep.check/v3`. The corpus gate's check stage runs the new check.
+
 ### Environment, tokens and network (breaking)
 
 - `.env` and `.env.local` are no longer read. `--env-file <path>` reads one file; a line without `=` is an error, so a bare token line is never promoted. `LOCKSTEP_DISABLE_ENV_FILE` has no effect and is gone from the docs.

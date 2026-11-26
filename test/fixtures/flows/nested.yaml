@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info: { title: Directory, version: "1" }
+paths:
+  /orgs:
+    get:
+      operationId: listOrgs
+      responses:
+        "200":
+          description: orgs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Named" } }
+                  next_cursor: { type: string }
+  /orgs/{org_id}/teams:
+    get:
+      operationId: listTeams
+      parameters: [{ $ref: "#/components/parameters/org" }]
+      responses:
+        "200":
+          description: teams
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Named" } }
+    post:
+      operationId: createTeam
+      parameters: [{ $ref: "#/components/parameters/org" }]
+      responses:
+        "201":
+          description: team
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Named" }
+  /orgs/{org_id}/teams/{team_id}/members:
+    get:
+      operationId: listTeamMembers
+      parameters: [{ $ref: "#/components/parameters/org" }, { $ref: "#/components/parameters/team" }]
+      responses:
+        "200":
+          description: members
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Named" } }
+  /orgs/{org_id}/teams/{team_id}/members/{member_id}:
+    get:
+      operationId: getTeamMember
+      parameters:
+        - { $ref: "#/components/parameters/org" }
+        - { $ref: "#/components/parameters/team" }
+        - { name: member_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: member
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Named" }
+  /projects/{project_id}/members:
+    get:
+      operationId: listProjectMembers
+      parameters: [{ name: project_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: members
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Named" } }
+  /regions/{region}:
+    get:
+      operationId: getRegion
+      parameters: [{ name: region, in: path, required: true, schema: { type: string, enum: [eu, us] } }]
+      responses:
+        "200": { description: region }
+  /invoices:
+    post:
+      operationId: createInvoice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vendor_id, org_id, amount, currency_id]
+              properties:
+                vendor_id: { type: string }
+                org_id: { type: string }
+                amount: { type: integer }
+                currency_id: { type: string, example: cur_eur }
+                note_id: { type: string }
+      responses:
+        "201": { description: created }
+components:
+  parameters:
+    org: { name: org_id, in: path, required: true, schema: { type: string } }
+    team: { name: team_id, in: path, required: true, schema: { type: string } }
+  schemas:
+    Named:
+      type: object
+      required: [id]
+      properties: { id: { type: string }, name: { type: string } }

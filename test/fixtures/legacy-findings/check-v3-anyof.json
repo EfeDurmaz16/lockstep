@@ -1,0 +1,341 @@
+{
+  "schema": "lockstep.check/v3",
+  "tool": "check",
+  "result": "pass",
+  "ok": true,
+  "findings": [
+    {
+      "code": "LS-KIT-CONSTRUCT-DROPPED",
+      "tool": "check",
+      "kind": "construct-dropped",
+      "claim": "The kit's input type cannot express something the spec requires on POST /v1/connections: the body needs domain, or domains, and the input type lists them as optional fields [anyOf at #/components/schemas/NewConnection].",
+      "blame": "sdk",
+      "subject": "sdk:go",
+      "operationKey": "POST /v1/connections",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "anchor": "#/components/schemas/NewConnection"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI or MCP: carry the construct in the input type, or check it before sending."
+      },
+      "anchors": [
+        "keyword:anyOf",
+        "schema:#/components/schemas/NewConnection"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_1b5301419feb5dd4"
+    },
+    {
+      "code": "LS-KIT-CONSTRUCT-DROPPED",
+      "tool": "check",
+      "kind": "construct-dropped",
+      "claim": "The kit's input type cannot express something the spec requires on POST /v1/connections: the body needs domain, or domains, and the input type lists them as optional fields [anyOf at #/components/schemas/NewConnection].",
+      "blame": "cli",
+      "subject": "kit:cli",
+      "operationKey": "POST /v1/connections",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "anchor": "#/components/schemas/NewConnection"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI or MCP: carry the construct in the input type, or check it before sending."
+      },
+      "anchors": [
+        "keyword:anyOf",
+        "schema:#/components/schemas/NewConnection"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_4062877d989b9100"
+    },
+    {
+      "code": "LS-KIT-CONSTRUCT-DROPPED",
+      "tool": "check",
+      "kind": "construct-dropped",
+      "claim": "The kit's input type cannot express something the spec requires on POST /v1/connections: the body needs domain, or domains, and the input type lists them as optional fields [anyOf at #/components/schemas/NewConnection].",
+      "blame": "sdk",
+      "subject": "sdk:typescript",
+      "operationKey": "POST /v1/connections",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "anchor": "#/components/schemas/NewConnection"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI or MCP: carry the construct in the input type, or check it before sending."
+      },
+      "anchors": [
+        "keyword:anyOf",
+        "schema:#/components/schemas/NewConnection"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_a197fb0a2b827f1d"
+    },
+    {
+      "code": "LS-KIT-CONSTRUCT-DROPPED",
+      "tool": "check",
+      "kind": "construct-dropped",
+      "claim": "The kit's input type cannot express something the spec requires on POST /v1/connections: the body needs domain, or domains, and the input type lists them as optional fields [anyOf at #/components/schemas/NewConnection].",
+      "blame": "mcp",
+      "subject": "kit:mcp-server",
+      "operationKey": "POST /v1/connections",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "anchor": "#/components/schemas/NewConnection"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI or MCP: carry the construct in the input type, or check it before sending."
+      },
+      "anchors": [
+        "keyword:anyOf",
+        "schema:#/components/schemas/NewConnection"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_c93585f1810be082"
+    },
+    {
+      "code": "LS-KIT-CONSTRUCT-DROPPED",
+      "tool": "check",
+      "kind": "construct-dropped",
+      "claim": "The kit's input type cannot express something the spec requires on POST /v1/connections: the body needs domain, or domains, and the input type lists them as optional fields [anyOf at #/components/schemas/NewConnection].",
+      "blame": "sdk",
+      "subject": "sdk:python",
+      "operationKey": "POST /v1/connections",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "anchor": "#/components/schemas/NewConnection"
+        }
+      ],
+      "severity": "medium",
+      "confidence": "high",
+      "fix": {
+        "summary": "SDK, CLI or MCP: carry the construct in the input type, or check it before sending."
+      },
+      "anchors": [
+        "keyword:anyOf",
+        "schema:#/components/schemas/NewConnection"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_ca132488d0b0c070"
+    }
+  ],
+  "gating": [],
+  "quarantined": [],
+  "baselined": [],
+  "expired": [],
+  "operations": [
+    {
+      "operation": "GET /v1/connections",
+      "status": "proven",
+      "provability": 1,
+      "subjects": [
+        {
+          "subject": "ts",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "python",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "python-async",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "go",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "cli",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "mcp",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        }
+      ],
+      "operationId": "listConnections"
+    },
+    {
+      "operation": "POST /v1/connections",
+      "status": "proven",
+      "provability": 1,
+      "subjects": [
+        {
+          "subject": "ts",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        },
+        {
+          "subject": "python",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        },
+        {
+          "subject": "python-async",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        },
+        {
+          "subject": "go",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        },
+        {
+          "subject": "cli",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        },
+        {
+          "subject": "mcp",
+          "status": "proven",
+          "judged": true,
+          "cases": 7,
+          "proven": 4
+        }
+      ],
+      "operationId": "createConnection"
+    },
+    {
+      "operation": "GET /v1/connections/{id}",
+      "status": "proven",
+      "provability": 1,
+      "subjects": [
+        {
+          "subject": "ts",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "python",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "python-async",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "go",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "cli",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        },
+        {
+          "subject": "mcp",
+          "status": "proven",
+          "judged": true,
+          "cases": 6,
+          "proven": 6
+        }
+      ],
+      "operationId": "getConnection"
+    }
+  ],
+  "coverage": {
+    "operations": 3,
+    "proven": 3,
+    "partial": 0,
+    "failed": 0,
+    "notProvable": 0,
+    "omitted": 0,
+    "provabilityIndex": 1,
+    "bySubject": {
+      "ts": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      },
+      "python": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      },
+      "python-async": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      },
+      "go": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      },
+      "cli": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      },
+      "mcp": {
+        "proven": 3,
+        "judged": 3,
+        "notProvable": 0
+      }
+    }
+  },
+  "notes": []
+}

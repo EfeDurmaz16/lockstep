@@ -113,6 +113,19 @@ function verdictError(error: string): { ok: false; claims: []; error: string } {
   return { ok: false, claims: [], error };
 }
 
+/** The four rows a corpus record holds per document, read off a lockstep.check/v3 verdict by the party a failing finding blames. */
+const CLAIM_ROWS: ReadonlyArray<{ id: string; title: string; blames: readonly string[] }> = [
+  { id: "1", title: "generated SDKs match the spec on the wire", blames: ["sdk"] },
+  { id: "2", title: "the generated CLI matches the spec on the wire", blames: ["cli"] },
+  { id: "3", title: "the generated MCP server matches the spec on the wire", blames: ["mcp"] },
+  { id: "4", title: "no other finding fails the run (docs, API, kit load)", blames: [] },
+];
+
+/**
+ * Reads the one JSON document `lockstep check --json` prints (schema lockstep.check/v3) and the
+ * child's exit code. A verdict that cannot be read, that disagrees with its own exit code, or that
+ * could not judge is an error, never a pass.
+ */
 export function parseCorpusCheckVerdict(out: string, code: number | null): {
   ok: boolean;
   claims: CorpusCheckObservation["claims"];
@@ -126,36 +139,40 @@ export function parseCorpusCheckVerdict(out: string, code: number | null): {
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return verdictError("check verdict must be an object");
   const parsed = value as Record<string, unknown>;
-  const unknownVerdictField = Object.keys(parsed).find((key) => !["ok", "claims", "omissions"].includes(key));
-  if (unknownVerdictField) return verdictError(`check verdict has unknown field ${unknownVerdictField}`);
+  if (parsed.schema !== "lockstep.check/v3") return verdictError(`check verdict schema must be lockstep.check/v3, got ${JSON.stringify(parsed.schema) ?? "nothing"}`);
+  if (parsed.result !== "pass" && parsed.result !== "fail" && parsed.result !== "cannot-judge") return verdictError("check verdict result must be pass, fail or cannot-judge");
   if (typeof parsed.ok !== "boolean") return verdictError("check verdict ok must be boolean");
-  if (!Array.isArray(parsed.claims)) return verdictError("check verdict claims must be an array");
-  if (!Array.isArray(parsed.omissions)) return verdictError("check verdict omissions must be an array");
-  const claims: CorpusCheckObservation["claims"] = [];
-  const ids = new Set<string>();
-  for (const [index, valueClaim] of parsed.claims.entries()) {
-    if (!valueClaim || typeof valueClaim !== "object" || Array.isArray(valueClaim)) return verdictError(`claim ${index} must be an object`);
-    const claim = valueClaim as Record<string, unknown>;
-    const unknownClaimField = Object.keys(claim).find((key) => !["id", "title", "ok", "detail"].includes(key));
-    if (unknownClaimField) return verdictError(`claim ${index} has unknown field ${unknownClaimField}`);
-    if (typeof claim.id !== "string" || !["1", "2", "3", "4"].includes(claim.id)) return verdictError(`claim ${index} has invalid id`);
-    if (claim.id !== String(index + 1)) return verdictError("check claims must be ordered 1 through 4");
-    if (ids.has(claim.id)) return verdictError(`claim ${claim.id} is duplicated`);
-    if (typeof claim.title !== "string" || typeof claim.ok !== "boolean" || typeof claim.detail !== "string") {
-      return verdictError(`claim ${claim.id} has invalid fields`);
-    }
-    ids.add(claim.id);
-    claims.push({ id: claim.id, title: claim.title, ok: claim.ok, detail: claim.detail });
+  if (parsed.ok !== (parsed.result === "pass")) return verdictError("check verdict ok disagreed with its result");
+  if (!Array.isArray(parsed.findings)) return verdictError("check verdict findings must be an array");
+  if (!Array.isArray(parsed.gating) || parsed.gating.some((entry) => typeof entry !== "string")) return verdictError("check verdict gating must be an array of fingerprints");
+  const coverage = parsed.coverage;
+  if (!coverage || typeof coverage !== "object" || Array.isArray(coverage)) return verdictError("check verdict coverage must be an object");
+  const omitted = (coverage as Record<string, unknown>).omitted;
+  if (typeof omitted !== "number" || !Number.isInteger(omitted) || omitted < 0) return verdictError("check verdict coverage.omitted must be a count");
+  const expectedCode = parsed.result === "pass" ? 0 : parsed.result === "fail" ? 1 : 2;
+  if (code !== expectedCode) return verdictError(`check exit ${code ?? "null"} disagreed with verdict ${parsed.result}`);
+  if (parsed.result === "cannot-judge") return verdictError(`check could not judge: ${typeof parsed.cannotJudge === "string" ? parsed.cannotJudge : "no reason given"}`);
+
+  const gating = new Set(parsed.gating as string[]);
+  const failing: Array<{ code: string; blame: string; claim: string }> = [];
+  for (const [index, entry] of parsed.findings.entries()) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return verdictError(`finding ${index} must be an object`);
+    const finding = entry as Record<string, unknown>;
+    if (typeof finding.fingerprint !== "string" || typeof finding.code !== "string" || typeof finding.blame !== "string" || typeof finding.claim !== "string") return verdictError(`finding ${index} has invalid fields`);
+    if (gating.has(finding.fingerprint)) failing.push({ code: finding.code, blame: finding.blame, claim: finding.claim });
   }
-  if (["1", "2", "3", "4"].some((id) => !ids.has(id))) return verdictError("check verdict must contain claims 1 through 4 exactly once");
-  if (parsed.ok !== claims.every((claim) => claim.ok)) return verdictError("check verdict ok disagreed with its claims");
-  const semanticOk = parsed.ok && claims.every((claim) => claim.ok) && parsed.omissions.length === 0;
-  const expectedCode = semanticOk ? 0 : 1;
-  if (code !== expectedCode) return verdictError(`check exit ${code ?? "null"} disagreed with verdict ${semanticOk ? "pass" : "fail"}`);
+  if (failing.length !== gating.size) return verdictError("check verdict gating names a finding the verdict does not hold");
+  if ((parsed.result === "fail") !== (failing.length > 0)) return verdictError("check verdict result disagreed with its failing findings");
+  const named = new Set(CLAIM_ROWS.flatMap((row) => row.blames));
+  const claims = CLAIM_ROWS.map((row) => {
+    const mine = failing.filter((finding) => (row.blames.length > 0 ? row.blames.includes(finding.blame) : !named.has(finding.blame)));
+    const first = mine[0];
+    return { id: row.id, title: row.title, ok: mine.length === 0, detail: first ? `${mine.length} failing finding${mine.length === 1 ? "" : "s"}, first ${first.code}: ${first.claim.slice(0, 200)}` : "no failing finding" };
+  });
   return {
-    ok: semanticOk,
+    ok: parsed.result === "pass" && omitted === 0,
     claims,
-    error: parsed.omissions.length ? `${parsed.omissions.length} omitted operations` : undefined,
+    error: omitted > 0 ? `${omitted} omitted operations` : undefined,
   };
 }
 

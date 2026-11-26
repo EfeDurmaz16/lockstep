@@ -1,7 +1,7 @@
 import type { ApiIR, Operation } from "../ir.js";
 import { jsIdent } from "../ident.js";
 import { asObject } from "../schema.js";
-import { exampleBody } from "../serve.js";
+import { exampleBody } from "./reference-values.js";
 import { emitCli } from "../cli-kit/emit.js";
 import type { CliEnvNames, CliOperationInput } from "../cli-kit/model.js";
 import type { KitIdentity } from "../client/model.js";

@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { seededIds } from "./helpers/reference.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -100,8 +101,9 @@ describe("generated MCP code-mode sandbox", () => {
     const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as {
       execute: (code: string) => Promise<unknown>;
     };
-    const direct = await client.customers.get("customer_1");
-    const viaExecute = await mcp.execute(`async () => client.customers.get("customer_1")`);
+    const [id] = await seededIds({ url: server.url, token: SENTINEL }, "/v1/customers");
+    const direct = await client.customers.get(id!);
+    const viaExecute = await mcp.execute(`async () => client.customers.get(${JSON.stringify(id)})`);
     expect(JSON.stringify(viaExecute)).toBe(JSON.stringify(direct));
   }, 20_000);
 
