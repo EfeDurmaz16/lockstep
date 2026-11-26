@@ -19,14 +19,15 @@ describe("the precompiled TypeScript runtime", () => {
   });
 
   it("gives the same output as compiling every module", () => {
-    const table = loadPrecompiledRuntime(root);
-    expect(table.size).toBeGreaterThan(10);
-    expect(compileTsSdkModules(vendored, table)).toEqual(compileTsSdkModules(vendored, new Map()));
+    const table = pack.precompiled;
+    expect(table?.modules.size).toBeGreaterThan(10);
+    expect(compileTsSdkModules(vendored, table)).toEqual(compileTsSdkModules(vendored));
   });
 
   it("compiles an edited runtime module from its own bytes", () => {
     const edited = { ...vendored, "sdk/core/retry.ts": `${vendored["sdk/core/retry.ts"]}\nexport const plantedRuntime: number = 1;\n` };
     const out = compileTsSdkModules(edited, loadPrecompiledRuntime(root));
+    expect(out["dist/sdk/core/auth.mjs"]).toBe(pack.precompiled!.modules.get("sdk/core/auth.ts")!.mjs);
     expect(out["dist/sdk/core/retry.mjs"]).toContain("export const plantedRuntime = 1;");
     expect(out["dist/sdk/core/retry.d.mts"]).toContain("export declare const plantedRuntime: number;");
   });
