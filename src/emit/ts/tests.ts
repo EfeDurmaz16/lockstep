@@ -192,8 +192,9 @@ function requestCase(ctx: EmitContext, method: MethodPlan, all: boolean): Part {
       code`${A.ok}(sent);`,
       code`${A.equal}(sent.method, ${writer.string(method.contract.route.method.toUpperCase())});`,
       path !== undefined ? code`${A.equal}(${H.pathOf}(sent), ${writer.string(path)});` : undefined,
-      // A declared JSON body is sent even when no field is given: the server sees its content type.
-      method.contract.body?.encoding === "json" && method.contract.body.mode === "fields"
+      // A required JSON body is sent even when no field is given, and an optional one when a field is: the server
+      // sees its content type. An optional body with no field given is not sent at all.
+      method.contract.body?.encoding === "json" && method.contract.body.mode === "fields" && (method.contract.body.required || invoked.sent.some((entry) => entry.field.in === "body"))
         ? code`${A.ok}((sent.headers["content-type"] ?? "").startsWith("application/json"), "the JSON body is sent with its content type");`
         : undefined,
       ...placed(method, invoked.sent),

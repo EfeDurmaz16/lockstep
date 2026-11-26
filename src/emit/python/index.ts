@@ -25,7 +25,7 @@ import type { JsonValue } from "../../source/json.js";
 import { exampleCall } from "../examples.js";
 import type { EmitContext, EmitResult, EmitStats, LanguagePack, PackGate } from "../pack.js";
 import { vendorRuntime } from "../vendor.js";
-import { emitClient, optionsTypeOf } from "./client.js";
+import { bodyOptionsTypeOf, emitClient, optionsTypeOf } from "./client.js";
 import { PY_SRC, PY_TESTS, pyLayout, type PyLayout } from "./layout.js";
 import { emitModels } from "./models.js";
 import { emitPackage } from "./package.js";
@@ -69,7 +69,7 @@ export function emitPython(ctx: EmitContext): PythonEmit {
   const models = emitModels(ctx, layout, typing);
   const bases = resourceBases(layout);
   const isModel = (id: string): boolean => ctx.graph.types.get(id as never)?.shape.kind === "object";
-  const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bases, isModel, pythonLie: ctx.inputs.options.pythonLie });
+  const resources = emitResources(ctx, { layout, typing, optionsType: optionsTypeOf(layout), bodyOptionsType: bodyOptionsTypeOf(layout), bases, isModel, pythonLie: ctx.inputs.options.pythonLie });
   const client = emitClient(ctx, layout, resources, models.exports);
   const tests = ctx.inputs.client.sdk?.tests === false ? [] : emitTests(ctx, layout, resources);
   const vendored = vendorRuntime(ctx.runtime, { runtime: `${PY_SRC}/${layout.pkg}/_runtime` }, client.constantsText, { tests: true, otel: false });
