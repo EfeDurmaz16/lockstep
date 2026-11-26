@@ -15,8 +15,8 @@ import { nativeCredentials, paramsObject } from "../../../src/wirekit/params.ts"
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 interface Message { v: 1; id: number; type: string; [key: string]: unknown }
 interface CallArgs { path?: Record<string, unknown>; query?: Record<string, unknown>; headers?: Record<string, string>; cookies?: Record<string, unknown>; body?: unknown }
-interface Outcome { kind: "value"; value: unknown; items?: unknown[]; pages?: number; chunks?: unknown[] }
-interface Failure { kind: "error"; error: { className: string; isSdkError: boolean; message: string; status?: number; code?: string; requestId?: string; retryable?: boolean } }
+interface Outcome { kind: "value"; value: unknown; items?: unknown[]; pages?: number; chunks?: unknown[]; requestId?: string; requestIds?: string[]; warnings?: string[] }
+interface Failure { kind: "error"; error: { className: string; isSdkError: boolean; message: string; status?: number; code?: string; requestId?: string; retryable?: boolean; at?: "construct" | "call" }; warnings?: string[] }
 interface DescriptorsFile { specs: Record<string, Record<string, { constants: KitConstants; operations: Record<string, OperationDescriptor> }>> }
 
 const MAX_ITEMS = 10_000;
@@ -27,7 +27,20 @@ class VectorClient extends BaseClient {
   constructor(options: ClientOptions, constants: KitConstants) {
     super(options, constants);
   }
+  /** What a generated deprecated alias does before it calls the renamed method (src/emit/ts/resources.ts aliasMember). */
+  warnRenamed(oldName: string, newName: string): void {
+    this.warnOnce(`renamed:${oldName}`, `${oldName} is renamed to ${newName}`);
+  }
 }
+
+// The runtime's default logger is the console, bound when a client is built: every warning a call logs is
+// recorded here for that call's outcome, and still written to stderr.
+let warnings: string[] | undefined;
+const consoleWarn = console.warn.bind(console);
+console.warn = (...parts: unknown[]): void => {
+  warnings?.push(parts.map((part) => (typeof part === "string" ? part : JSON.stringify(part))).join(" "));
+  consoleWarn(...parts);
+};
 
 const write = process.stdout.write.bind(process.stdout);
 process.stdout.write = ((chunk: unknown, encoding?: unknown, callback?: unknown) => (process.stderr.write as (...args: unknown[]) => boolean)(chunk, encoding, callback)) as typeof process.stdout.write;
@@ -47,8 +60,18 @@ function applyEnv(env: Record<string, string | null> | undefined): void {
 }
 
 const files = new Map<string, DescriptorsFile>();
-let loaded: { constants: KitConstants; operations: Record<string, OperationDescriptor>; options: ClientOptions; env: Record<string, string | null> | undefined } | undefined;
-let client: VectorClient | undefined;
+let loaded: { constants: KitConstants; operations: Record<string, OperationDescriptor>; options: ClientOptions; derive: Partial<ClientOptions> | undefined; env: Record<string, string | null> | undefined } | undefined;
+let client: { client: VectorClient; derived: VectorClient | undefined } | undefined;
+
+function neutralOptions(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    const mapped = NEUTRAL_OPTIONS[name];
+    if (!mapped) throw new Error(`the runtime host does not know the client option ${name}`);
+    out[mapped] = value;
+  }
+  return out;
+}
 
 function load(message: Message): { operations: number; missing: string[] } {
   const entry = String(message.entry);
@@ -57,7 +80,7 @@ function load(message: Message): { operations: number; missing: string[] } {
     file = JSON.parse(readFileSync(entry, "utf8")) as DescriptorsFile;
     files.set(entry, file);
   }
-  const spec = message.client as { options?: Record<string, unknown> } | undefined;
+  const spec = message.client as { options?: Record<string, unknown>; derive?: Record<string, unknown> } | undefined;
   const raw = { ...(spec?.options ?? {}) };
   const specName = String(raw.spec);
   const target = String(raw.target ?? "ts");
@@ -65,12 +88,8 @@ function load(message: Message): { operations: number; missing: string[] } {
   delete raw.target;
   const kit = file.specs[specName]?.[target];
   if (!kit) throw new Error(`the descriptors file has no ${specName}/${target}`);
-  const options: Record<string, unknown> = { baseUrl: String(message.baseUrl) };
-  for (const [name, value] of Object.entries(raw)) {
-    const mapped = NEUTRAL_OPTIONS[name];
-    if (!mapped) throw new Error(`the runtime host does not know the client option ${name}`);
-    options[mapped] = value;
-  }
+  const options: Record<string, unknown> = { baseUrl: String(message.baseUrl), ...neutralOptions(raw) };
+  const derive = spec?.derive ? neutralOptions(spec.derive) as Partial<ClientOptions> : undefined;
   // The one credential rule (src/wirekit/params.ts): the runner's own option names, every other key a scheme id.
   const given = (message.credentials ?? {}) as Record<string, string>;
   const schemes = Object.fromEntries(Object.entries(given).filter(([name]) => !OWN_CREDENTIALS.has(name)));
@@ -81,7 +100,7 @@ function load(message: Message): { operations: number; missing: string[] } {
     clientId: given.clientId,
     clientSecret: given.clientSecret,
   }));
-  loaded = { constants: kit.constants, operations: kit.operations, options: options as ClientOptions, env: message.env as Record<string, string | null> | undefined };
+  loaded = { constants: kit.constants, operations: kit.operations, options: options as ClientOptions, derive, env: message.env as Record<string, string | null> | undefined };
   client = undefined;
   const bindings = Object.keys((message.bindings ?? {}) as Record<string, unknown>);
   const missing = bindings.filter((key) => !kit.operations[key]);
@@ -133,7 +152,8 @@ function requestOptions(options: Record<string, unknown> | undefined): RequestOp
   if (typeof options.idempotencyKey === "string") out.idempotencyKey = options.idempotencyKey;
   if (typeof options.maxRetries === "number") out.maxRetries = options.maxRetries;
   if (typeof options.timeoutMs === "number") out.timeout = options.timeoutMs;
-  if (options.headers && typeof options.headers === "object") out.headers = options.headers as Record<string, string>;
+  if (options.headers && typeof options.headers === "object") out.headers = options.headers as Record<string, string | null>;
+  if (options.query && typeof options.query === "object") out.query = options.query as Record<string, unknown>;
   return out;
 }
 
@@ -179,51 +199,104 @@ async function collect<T>(source: AsyncIterable<T>, limit: number): Promise<unkn
   return out;
 }
 
-async function call(message: Message): Promise<Outcome | Failure | { protocolError: { code: string; message: string } }> {
+type Answer = Outcome | Failure | { protocolError: { code: string; message: string } };
+
+async function call(message: Message): Promise<Answer> {
+  warnings = [];
+  try {
+    const answer = await callOnce(message);
+    if ("protocolError" in answer) return answer;
+    return warnings.length ? { ...answer, warnings } : answer;
+  } finally {
+    warnings = undefined;
+  }
+}
+
+async function callOnce(message: Message): Promise<Answer> {
   if (!loaded) return { protocolError: { code: "not-loaded", message: "call before load" } };
   const op = loaded.operations[String(message.opKey)];
   if (!op) return { protocolError: { code: "unknown-op", message: `no descriptor for ${String(message.opKey)}` } };
   const mode = String(message.mode);
   const limit = typeof message.limit === "number" ? Math.min(message.limit, MAX_ITEMS) : MAX_ITEMS;
   const input = inputOf(op, (message.args ?? {}) as CallArgs);
-  const options = requestOptions(message.options as Record<string, unknown> | undefined);
-  try {
-    if (!client) {
+  const base = requestOptions(message.options as Record<string, unknown> | undefined);
+  if (!client) {
+    try {
       applyEnv(loaded.env);
-      client = new VectorClient(loaded.options, loaded.constants);
+      const built = new VectorClient(loaded.options, loaded.constants);
+      client = { client: built, derived: loaded.derive ? built.withOptions(loaded.derive) : undefined };
+    } catch (error) {
+      const failed = failure(error, true);
+      return { ...failed, error: { ...failed.error, at: "construct" } };
     }
-    const sdk = client;
-    switch (mode) {
-      case "call": {
-        const pending = op.response.kind === "jsonOrSse" ? sdk.callOrStream(op, input, options) : op.response.kind === "sse" ? sdk.stream(op, input, options) : sdk.call(op, input, options);
+  }
+  const via = String(message.via ?? "client");
+  if (via === "derived" && !client.derived) return failure(new Error("call via derived, but the load named no client.derive"), false);
+  const sdk = via === "derived" ? client.derived! : client.client;
+  if (via === "alias") {
+    const old = op.renamedFrom?.[0];
+    if (!old) return failure(new Error(`${op.id} has no deprecated alias (the descriptor lists no renamedFrom)`), false);
+    sdk.warnRenamed(old, op.id);
+  }
+  const concurrent = typeof message.concurrent === "number" ? message.concurrent : 1;
+  const abortAfterMs = typeof message.abortAfterMs === "number" ? message.abortAfterMs : undefined;
+  const one = async (): Promise<Outcome | Failure | { protocolError: { code: string; message: string } }> => {
+    const options = { ...base };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (abortAfterMs !== undefined) {
+      const controller = new AbortController();
+      timer = setTimeout(() => controller.abort(), abortAfterMs);
+      options.signal = controller.signal;
+    }
+    try {
+      return await run(sdk, op, mode, input, options, limit);
+    } catch (error) {
+      return failure(error, true);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  if (concurrent <= 1) return one();
+  const all = await Promise.all(Array.from({ length: concurrent }, one));
+  const bad = all.find((answer) => "protocolError" in answer || answer.kind === "error");
+  if (bad) return bad;
+  const values = all as Outcome[];
+  return { kind: "value", value: values.map((answer) => answer.value), requestIds: values.flatMap((answer) => (answer.requestId !== undefined ? [answer.requestId] : [])) };
+}
+
+async function run(sdk: VectorClient, op: OperationDescriptor, mode: string, input: CallInput, options: RequestOptions, limit: number): Promise<Outcome | { protocolError: { code: string; message: string } }> {
+  switch (mode) {
+    case "call": {
+      if (op.response.kind === "jsonOrSse" || op.response.kind === "sse") {
+        const pending = op.response.kind === "jsonOrSse" ? sdk.callOrStream(op, input, options) : sdk.stream(op, input, options);
         return { kind: "value", value: await valueOf(await pending) };
       }
-      case "iterate": {
-        if (limit === 0) return { kind: "value", value: null, items: [], pages: 0 };
-        const items: unknown[] = [];
-        let pages = 0;
-        outer: for await (const page of sdk.list(op, input, options).iterPages()) {
-          pages += 1;
-          for (const item of page.items) {
-            items.push(jsonSafe(item));
-            if (items.length >= limit) break outer;
-          }
-        }
-        return { kind: "value", value: null, items, pages };
-      }
-      case "stream": {
-        const stream: Stream<unknown> = await sdk.stream<unknown>(op, input, options);
-        return { kind: "value", value: null, chunks: await collect(stream, limit) };
-      }
-      case "raw": {
-        const response = await sdk.call(op, input, options).asResponse();
-        return { kind: "value", value: { status: response.status, headers: [...response.headers.entries()], body: await response.text() } };
-      }
-      default:
-        return { protocolError: { code: "unsupported-mode", message: `mode ${mode}` } };
+      const { data, requestId } = await sdk.call(op, input, options).withResponse();
+      return { kind: "value", value: await valueOf(data), ...(requestId !== null ? { requestId } : {}) };
     }
-  } catch (error) {
-    return failure(error, true);
+    case "iterate": {
+      if (limit === 0) return { kind: "value", value: null, items: [], pages: 0 };
+      const items: unknown[] = [];
+      let pages = 0;
+      outer: for await (const page of sdk.list(op, input, options).iterPages()) {
+        pages += 1;
+        for (const item of page.items) {
+          items.push(jsonSafe(item));
+          if (items.length >= limit) break outer;
+        }
+      }
+      return { kind: "value", value: null, items, pages };
+    }
+    case "stream": {
+      const stream: Stream<unknown> = await sdk.stream<unknown>(op, input, options);
+      return { kind: "value", value: null, chunks: await collect(stream, limit) };
+    }
+    case "raw": {
+      const response = await sdk.call(op, input, options).asResponse();
+      return { kind: "value", value: { status: response.status, headers: [...response.headers.entries()], body: await response.text() } };
+    }
+    default:
+      return { protocolError: { code: "unsupported-mode", message: `mode ${mode}` } };
   }
 }
 

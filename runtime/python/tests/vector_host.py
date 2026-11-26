@@ -14,13 +14,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import concurrent.futures
 import io
 import json
+import logging
 import math
 import os
 import platform
 import sys
 import time
+import warnings
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from lockstep_runtime import (
@@ -59,6 +62,8 @@ class State:
         self.mode = mode
         self.loop = asyncio.new_event_loop()
         self.client: Optional[Client] = None
+        # The client derived at load with with_options (load.client.derive), for calls via "derived".
+        self.derived: Optional[Client] = None
         self.construct_error: Optional[ApiError] = None
         self.operations: Dict[str, OperationDescriptor] = {}
         self.files: Dict[str, Any] = {}
@@ -136,7 +141,38 @@ def read_lock(state: State, path: str) -> Any:
     return state.files[path]
 
 
+class WarningLines(logging.Handler):
+    """Every warning a call logs, through the logging module or warnings.warn, for that call's outcome."""
+
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.lines: Optional[List[str]] = None
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self.lines is not None:
+            self.lines.append(record.getMessage())
+
+
+WARNINGS = WarningLines()
+logging.getLogger().addHandler(WARNINGS)
+
+
+def client_keywords(options: Dict[str, Any]) -> Dict[str, Any]:
+    keywords: Dict[str, Any] = {}
+    for name, value in options.items():
+        if name in HOST_ONLY_OPTIONS:
+            continue
+        if name == "timeoutMs":
+            keywords["timeout"] = float(value) / 1000.0
+        elif name in CLIENT_OPTIONS:
+            keywords[CLIENT_OPTIONS[name]] = value
+        else:
+            raise ValueError(f"client option {name} has no runtime keyword")
+    return keywords
+
+
 def close_client(state: State) -> None:
+    state.derived = None
     client, state.client = state.client, None
     if isinstance(client, AsyncAPIClient):
         state.loop.run_until_complete(client.close())
@@ -155,16 +191,8 @@ def load(state: State, message: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"the descriptors file has no python entry for spec {spec!r}")
     constants: KitConstants = kit_constants(data["constants"])
     state.operations = {key: descriptor_of(value) for key, value in data["operations"].items()}
-    keywords: Dict[str, Any] = {}
-    for name, value in options.items():
-        if name in HOST_ONLY_OPTIONS:
-            continue
-        if name == "timeoutMs":
-            keywords["timeout"] = float(value) / 1000.0
-        elif name in CLIENT_OPTIONS:
-            keywords[CLIENT_OPTIONS[name]] = value
-        else:
-            raise ValueError(f"client option {name} has no runtime keyword")
+    keywords = client_keywords(options)
+    derive = (message.get("client") or {}).get("derive")
     keywords.update(message.get("credentials") or {})
     state.construct_error = None
     try:
@@ -179,6 +207,8 @@ def load(state: State, message: Dict[str, Any]) -> Dict[str, Any]:
     except ApiError as error:
         # A construction failure (MissingCredentialError) is the SDK's answer to every call of this load.
         state.construct_error = error
+    if state.client is not None and isinstance(derive, dict):
+        state.derived = state.client.with_options(**client_keywords(derive))
     bindings = message.get("bindings") or {}
     missing = sorted(key for key, binding in bindings.items() if binding.get("kind") != "adapter" or key not in state.operations)
     return {"operations": len(bindings) - len(missing), "missing": missing}
@@ -226,10 +256,26 @@ def call_options(options: Dict[str, Any]) -> Any:
         kwargs["timeout"] = options["timeoutMs"] / 1000.0
     if "headers" in options:
         kwargs["extra_headers"] = options["headers"]
-    unknown = set(options) - {"idempotencyKey", "maxRetries", "timeoutMs", "headers"}
+    if "query" in options:
+        kwargs["extra_query"] = options["query"]
+    unknown = set(options) - {"idempotencyKey", "maxRetries", "timeoutMs", "headers", "query"}
     if unknown:
         raise HostArgError("call options the runtime host cannot pass: " + ", ".join(sorted(unknown)))
     return make_options(**kwargs)
+
+
+def with_request_id(outcome: Dict[str, Any], request_id: Optional[str]) -> Dict[str, Any]:
+    if request_id is not None:
+        outcome["requestId"] = request_id
+    return outcome
+
+
+def concurrently(outcomes: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Every copy of a concurrent call: the first error, else every value and every request id."""
+    for outcome in outcomes:
+        if outcome["kind"] == "error":
+            return outcome
+    return {"kind": "value", "value": [outcome["value"] for outcome in outcomes], "requestIds": [outcome["requestId"] for outcome in outcomes if "requestId" in outcome]}
 
 
 def raw_value(result: ApiResponse[Any]) -> Dict[str, Any]:
@@ -239,7 +285,10 @@ def raw_value(result: ApiResponse[Any]) -> Dict[str, Any]:
 async def run_async(client: AsyncAPIClient, op: OperationDescriptor, mode: str, inputs: CallInput, options: Any, limit: Optional[int]) -> Dict[str, Any]:
     cap = min(limit if limit is not None else MAX_ITEMS, MAX_ITEMS)
     if mode == "call":
-        return {"kind": "value", "value": jsonable(await client.call(op, input=inputs, options=options))}
+        if op["response"]["kind"] in ("sse", "jsonOrSse"):
+            return {"kind": "value", "value": jsonable(await client.call(op, input=inputs, options=options))}
+        answer = await client.with_raw_response.call(op, input=inputs, options=options)
+        return with_request_id({"kind": "value", "value": jsonable(answer.parse())}, answer.request_id)
     if mode == "raw":
         result = await client.with_raw_response.call(op, input=inputs, options=options)
         return {"kind": "value", "value": raw_value(result)}
@@ -268,7 +317,10 @@ async def run_async(client: AsyncAPIClient, op: OperationDescriptor, mode: str, 
 def run_sync(client: SyncAPIClient, op: OperationDescriptor, mode: str, inputs: CallInput, options: Any, limit: Optional[int]) -> Dict[str, Any]:
     cap = min(limit if limit is not None else MAX_ITEMS, MAX_ITEMS)
     if mode == "call":
-        return {"kind": "value", "value": jsonable(client.call(op, input=inputs, options=options))}
+        if op["response"]["kind"] in ("sse", "jsonOrSse"):
+            return {"kind": "value", "value": jsonable(client.call(op, input=inputs, options=options))}
+        answer = client.with_raw_response.call(op, input=inputs, options=options)
+        return with_request_id({"kind": "value", "value": jsonable(answer.parse())}, answer.request_id)
     if mode == "raw":
         return {"kind": "value", "value": raw_value(client.with_raw_response.call(op, input=inputs, options=options))}
     if mode == "iterate":
@@ -294,26 +346,80 @@ def run_sync(client: SyncAPIClient, op: OperationDescriptor, mode: str, inputs: 
 
 
 def call(state: State, message: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[str, str]]]:
+    WARNINGS.lines = []
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            outcome, problem = call_once(state, message)
+        # A ResourceWarning is the interpreter's note about an unclosed socket, not a warning the SDK gave.
+        lines = [str(item.message) for item in caught if not issubclass(item.category, ResourceWarning)] + WARNINGS.lines
+    finally:
+        WARNINGS.lines = None
+    if outcome is not None and lines:
+        outcome["warnings"] = lines
+    return outcome, problem
+
+
+def call_once(state: State, message: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], Optional[Tuple[str, str]]]:
     op = state.operations.get(message["opKey"])
     if op is None:
         return None, ("unknown-op", "no descriptor for " + message["opKey"])
     if state.construct_error is not None:
-        return {"kind": "error", "error": typed_error(state.construct_error)}, None
-    client = state.client
+        error = typed_error(state.construct_error)
+        error["at"] = "construct"
+        return {"kind": "error", "error": error}, None
+    via = message.get("via") or "client"
+    client = state.derived if via == "derived" else state.client
     if client is None:
-        return host_failure("no client was constructed"), None
+        return host_failure("call via derived, but the load named no client.derive" if via == "derived" else "no client was constructed"), None
+    if message.get("abortAfterMs") is not None:
+        # The runtime has no caller cancellation of its own: asyncio cancellation propagates CancelledError as it is.
+        return host_failure("the Python runtime has no caller abort to call (abortAfterMs)", "HostArgError"), None
+    if via == "alias":
+        renamed = op.get("renamedFrom") or []
+        if not renamed:
+            return host_failure(op["id"] + " has no deprecated alias (the descriptor lists no renamedFrom)"), None
+        # What a generated alias does before it calls the renamed method (src/emit/python/resources.ts).
+        client.warn_renamed(renamed[0], op["id"])
     try:
         inputs = call_input(message["args"])
         options = call_options(message.get("options") or {})
     except HostArgError as error:
         return host_failure(str(error), "HostArgError"), None
     mode = message["mode"]
-    try:
-        if isinstance(client, AsyncAPIClient):
-            return state.loop.run_until_complete(run_async(client, op, mode, inputs, options, message.get("limit"))), None
-        return run_sync(client, op, mode, inputs, options, message.get("limit")), None
-    except Exception as error:
-        return {"kind": "error", "error": typed_error(error)}, None
+    limit = message.get("limit")
+    copies = max(1, int(message.get("concurrent") or 1))
+
+    def failed(error: BaseException) -> Dict[str, Any]:
+        return {"kind": "error", "error": typed_error(error)}
+
+    if isinstance(client, AsyncAPIClient):
+        aclient = client
+
+        async def one() -> Dict[str, Any]:
+            try:
+                return await run_async(aclient, op, mode, inputs, options, limit)
+            except Exception as error:
+                return failed(error)
+
+        async def many() -> List[Dict[str, Any]]:
+            return list(await asyncio.gather(*(one() for _ in range(copies))))
+
+        if copies == 1:
+            return state.loop.run_until_complete(one()), None
+        return concurrently(state.loop.run_until_complete(many())), None
+    sclient = client
+
+    def sync_one() -> Dict[str, Any]:
+        try:
+            return run_sync(sclient, op, mode, inputs, options, limit)
+        except Exception as error:
+            return failed(error)
+
+    if copies == 1:
+        return sync_one(), None
+    with concurrent.futures.ThreadPoolExecutor(max_workers=copies) as pool:
+        return concurrently(list(pool.map(lambda _: sync_one(), range(copies)))), None
 
 
 def handle(state: State, line: str) -> bool:
