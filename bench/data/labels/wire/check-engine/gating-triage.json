@@ -1,0 +1,69 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/gating-triage",
+  "level": "wire",
+  "tool": "check",
+  "source": "lockstep check <spec> --json (lockstep.check/v3) on a fresh kit of each CE-01 spec, branch feat/c2-05-evidence-engine after the review fixes of 2026-11-26; every failing finding read by hand with its evidence",
+  "provenance": "observed-live",
+  "labeledBy": "PR 5 review-fix stage (agent), by hand from the recorded exchange of each finding; not checked by a second labeler",
+  "labeledAt": "2026-11-26",
+  "note": "One row per (spec, code, subject) class of failing finding that was read and found to be a real defect of the generated kit, not a red the check made. CE-01 version 3 fails on any failing finding of these specs that no row covers. A row is a class, not a count: the number of operations a class shows on moves with the spec revision. Rows were triaged on the regrade copies of the specs; CE-01 runs the gate copy of the same id. Harbor, the two traps, PayPal Orders and Whop have no row: no finding may fail the run there.",
+  "rows": [
+    {
+      "spec": "clerk-backend",
+      "code": "LS-DEC-ITEMS-DROPPED",
+      "subject": "sdk:go",
+      "class": "true",
+      "why": "the Go pager adds its own page size (20) to the offset after a page of 2 rows with no limit sent, so it asks for offset 20, gets an empty page and returns 2 of 6 rows. Evidence: GET /v1/clients?offset=20 -> 200 []."
+    },
+    {
+      "spec": "adyen-checkout",
+      "code": "LS-REQ-BODY-SCHEMA",
+      "subject": "sdk:go",
+      "class": "true",
+      "why": "the Go SDK writes an unset enum field as the empty string (fundRecipient.paymentMethod.type = \"\"), which the enum of the spec does not hold."
+    },
+    {
+      "spec": "adyen-checkout",
+      "code": "LS-REQ-BODY-FIELD-ADDED",
+      "subject": "sdk:go",
+      "class": "true",
+      "why": "the same cause seen as an added field where the schema stage does not name it: a zero value sent for a field the caller did not give."
+    },
+    {
+      "spec": "intercom",
+      "code": "LS-REQ-PARAM-MISSING",
+      "subject": "sdk:typescript",
+      "class": "true",
+      "why": "GET /events declares the object parameter filter in form style, exploded (user_id=... on the wire). The SDK sends filter=[object Object]; the required key user_id is not sent."
+    },
+    {
+      "spec": "intercom",
+      "code": "LS-REQ-PARAM-MISSING",
+      "subject": "sdk:python",
+      "class": "true",
+      "why": "the same parameter: the SDK sends filter=user_id (the key, not the pair)."
+    },
+    {
+      "spec": "intercom",
+      "code": "LS-REQ-PARAM-MISSING",
+      "subject": "sdk:go",
+      "class": "true",
+      "why": "the same parameter: the SDK sends filter={\"user_id\":...} as one JSON value."
+    },
+    {
+      "spec": "intercom",
+      "code": "LS-REQ-PARAM-MISSING",
+      "subject": "kit:cli",
+      "class": "true",
+      "why": "the same parameter: the CLI sends filter=[object Object]."
+    },
+    {
+      "spec": "intercom",
+      "code": "LS-REQ-PARAM-MISSING",
+      "subject": "kit:mcp-server",
+      "class": "true",
+      "why": "the same parameter: the MCP server sends filter=[object Object]."
+    }
+  ]
+}

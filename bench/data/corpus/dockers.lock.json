@@ -1,0 +1,319 @@
+{
+  "schema": "bench.dockers-lock/v1",
+  "source": "design-pr5.md 7.2 gate G5-03, 7.3 and cut C14; candidates from understand-verify-engine.md 7.7 (Gitea, NetBox, Immich, Polar)",
+  "note": "Open-source APIs that ship an OpenAPI document and run in Docker, for the nightly correct pairs of bench/data/labels/wire/check-engine/correct-pairs.json. status verified-starts means exactly this: the image was pulled by the tag, its digest recorded, it was started once on this machine, the health URL answered 200 and, where the server serves its spec, the spec was fetched and hashed. It does not mean check was run against it, that it has a user, a token or seed data, or that its spec is right: all of that is the nightly job's and the reviewer's. A nightly job must pull by digest, never by tag. Digests are what docker reported on arm64 for the tag (RepoDigests); they were not compared on amd64. Three of the four design candidates start (Gitea, NetBox, Immich); Polar was not attempted. Four more single-container APIs were started as possible replacements; which five count is the founder's decision, and the gate number is not lowered here (cut C14).",
+  "verified": {
+    "at": "2026-11-25",
+    "by": "stage C0 agent (PR 5)",
+    "machine": "darwin arm64, Docker 29.4.0",
+    "how": "docker pull by tag, RepoDigests read from docker image inspect, one docker run bound to a random 127.0.0.1 port, health URL polled until 200, spec fetched when the server serves one; then the containers, the network and every pulled image were removed"
+  },
+  "counts": {
+    "designCandidates": 4,
+    "designCandidatesVerified": 3,
+    "substitutesVerified": 4,
+    "unverified": 1,
+    "specServedAndHashed": 5,
+    "specNotVerified": 2
+  },
+  "images": [
+    {
+      "id": "gitea",
+      "role": "design candidate",
+      "image": "gitea/gitea",
+      "tag": "1.22.6",
+      "digest": "sha256:538658de667c5d098a274f2f63aa6ec891d88f670cdd5282cf27221ba747dda4",
+      "imageBytes": 69608396,
+      "arch": "arm64",
+      "containerPort": 3000,
+      "healthPath": "/api/healthz",
+      "healthUrl": "http://127.0.0.1:{port}/api/healthz",
+      "healthWaitS": 8,
+      "run": {
+        "env": {
+          "GITEA__security__INSTALL_LOCK": "true",
+          "GITEA__database__DB_TYPE": "sqlite3"
+        }
+      },
+      "spec": {
+        "source": "served",
+        "path": "/swagger.v1.json",
+        "dialect": "swagger 2.0",
+        "title": "Gitea API",
+        "version": "1.22.6",
+        "paths": 253,
+        "operations": 406,
+        "bytes": 664938,
+        "sha256": "3028d3f9e9443fa22e4c4c2b0ab2f92af27964c60818896b1664d809ec37dccf"
+      },
+      "auth": [
+        "AccessToken",
+        "AuthorizationHeaderToken",
+        "BasicAuth",
+        "SudoHeader",
+        "SudoParam",
+        "TOTPHeader"
+      ],
+      "status": "verified-starts",
+      "notes": "a fresh instance has no user: most operations answer 401 or 404 until a user and a token are made inside the container (gitea admin user create), which this stage did not do"
+    },
+    {
+      "id": "netbox",
+      "role": "design candidate",
+      "image": "netboxcommunity/netbox",
+      "tag": "v4.1",
+      "digest": "sha256:d1260201d775b3f1d0b19e425bd19facc1e907e7153a8247d04d996037969e53",
+      "imageBytes": 221458637,
+      "arch": "arm64",
+      "containerPort": 8080,
+      "healthPath": "/login/",
+      "healthUrl": "http://127.0.0.1:{port}/login/",
+      "healthWaitS": 90,
+      "run": {
+        "env": {
+          "DB_HOST": "<postgres>",
+          "DB_NAME": "netbox",
+          "DB_USER": "netbox",
+          "DB_PASSWORD": "<local only>",
+          "REDIS_HOST": "<redis>",
+          "REDIS_CACHE_HOST": "<redis>",
+          "REDIS_PASSWORD": "",
+          "REDIS_CACHE_PASSWORD": "",
+          "SECRET_KEY": "<50 or more characters, local only>",
+          "SKIP_SUPERUSER": "true",
+          "LOGIN_REQUIRED": "false"
+        },
+        "network": "one private docker network with the two services"
+      },
+      "spec": {
+        "source": "served",
+        "path": "/api/schema/?format=json",
+        "dialect": "openapi 3.0.3",
+        "title": "NetBox REST API",
+        "version": "4.1.11 (4.1)",
+        "paths": 263,
+        "operations": 1059,
+        "bytes": 8365229,
+        "sha256": "e65bcc4b4658f1d3071573c1174ca12b7f374f546b15808a8d457930b77bdd01"
+      },
+      "auth": [
+        "cookieAuth",
+        "tokenAuth"
+      ],
+      "status": "verified-starts",
+      "services": [
+        {
+          "name": "postgres",
+          "image": "postgres",
+          "tag": "17-alpine",
+          "digest": null,
+          "note": "an image already on this machine was used; its digest was not read"
+        },
+        {
+          "name": "redis",
+          "image": "redis",
+          "tag": "7.4-alpine",
+          "digest": null,
+          "note": "an image already on this machine was used; its digest was not read"
+        }
+      ],
+      "notes": "v4.1 is a moving tag (it resolved to NetBox 4.1.11): pin by the digest. 1,059 operations and an 8 MB document: a scale case as much as a correct pair. LOGIN_REQUIRED false lets anonymous reads through; writes need a token"
+    },
+    {
+      "id": "immich",
+      "role": "design candidate",
+      "image": "ghcr.io/immich-app/immich-server",
+      "tag": "v1.123.0",
+      "digest": "sha256:666ce77995230ff7327da5d285c861895576977237de08564e3c3ddf842877eb",
+      "imageBytes": 469822851,
+      "arch": "arm64",
+      "containerPort": 2283,
+      "healthPath": "/api/server/ping",
+      "healthUrl": "http://127.0.0.1:{port}/api/server/ping",
+      "healthWaitS": 36,
+      "run": {
+        "env": {
+          "DB_HOSTNAME": "<postgres>",
+          "DB_USERNAME": "postgres",
+          "DB_PASSWORD": "<local only>",
+          "DB_DATABASE_NAME": "immich",
+          "REDIS_HOSTNAME": "<redis>",
+          "IMMICH_MACHINE_LEARNING_ENABLED": "false"
+        },
+        "network": "one private docker network with the two services"
+      },
+      "spec": {
+        "source": "repository",
+        "url": "https://raw.githubusercontent.com/immich-app/immich/v1.123.0/open-api/immich-openapi-specs.json",
+        "dialect": "openapi 3.0 (not read)",
+        "note": "the server does not serve its OpenAPI document; the URL is where the project keeps it at this tag, from the agent's memory, NOT fetched and not hashed by this stage"
+      },
+      "auth": [
+        "not read"
+      ],
+      "status": "verified-starts",
+      "services": [
+        {
+          "name": "postgres",
+          "image": "tensorchord/pgvecto-rs",
+          "tag": "pg14-v0.2.0",
+          "digest": "sha256:739cdd626151ff1f796dc95a6591b55a714f341c737e27f045019ceabf8e8c52"
+        },
+        {
+          "name": "redis",
+          "image": "redis",
+          "tag": "7.4-alpine",
+          "digest": null,
+          "note": "an image already on this machine was used; its digest was not read"
+        }
+      ],
+      "notes": "started and answered the ping; its spec is not verified. Nearly every operation needs a user made through the admin sign-up call"
+    },
+    {
+      "id": "polar",
+      "role": "design candidate",
+      "image": null,
+      "tag": null,
+      "digest": null,
+      "status": "unverified",
+      "notes": "not attempted: this stage knows of no published server image for Polar (the project is run from source with Postgres, Redis and object storage). It needs either a build from a pinned commit or a replacement; neither was done"
+    },
+    {
+      "id": "vikunja",
+      "role": "substitute, for the founder to approve",
+      "image": "vikunja/vikunja",
+      "tag": "0.24.6",
+      "digest": "sha256:ed1f3ed467fecec0b57e9de7bc6607f8bbcbb23ffced6a81f5dfefc794cdbe3b",
+      "imageBytes": 34721653,
+      "arch": "arm64",
+      "containerPort": 3456,
+      "healthPath": "/api/v1/info",
+      "healthUrl": "http://127.0.0.1:{port}/api/v1/info",
+      "healthWaitS": 4,
+      "run": {
+        "env": {
+          "VIKUNJA_SERVICE_JWTSECRET": "<local only>",
+          "VIKUNJA_DATABASE_TYPE": "sqlite",
+          "VIKUNJA_DATABASE_PATH": "/db/vikunja.db"
+        },
+        "args": [
+          "--tmpfs",
+          "/db:uid=1000,gid=0,mode=0770"
+        ]
+      },
+      "spec": {
+        "source": "served",
+        "path": "/api/v1/docs.json",
+        "dialect": "swagger 2.0",
+        "title": "Vikunja API",
+        "version": "v0.24.6",
+        "paths": 103,
+        "operations": 143,
+        "bytes": 368283,
+        "sha256": "575f1dfc67d29e7237160a4a951fe52999a3171198a792c39e3c93d4188fc181"
+      },
+      "auth": [
+        "BasicAuth",
+        "JWTKeyAuth"
+      ],
+      "status": "verified-starts",
+      "notes": "one container with SQLite. The first start with the database under /tmp failed (the image has no writable /tmp); the tmpfs mount above is what worked. Registration is open, so a run can make its own user"
+    },
+    {
+      "id": "mealie",
+      "role": "substitute, for the founder to approve",
+      "image": "ghcr.io/mealie-recipes/mealie",
+      "tag": "v2.4.1",
+      "digest": "sha256:efd4001597fbcea58aa1e2ff54f5e5b5f8fe6237df6862a2e4576dcb5ff0d24e",
+      "imageBytes": 158071707,
+      "arch": "arm64",
+      "containerPort": 9000,
+      "healthPath": "/api/app/about",
+      "healthUrl": "http://127.0.0.1:{port}/api/app/about",
+      "healthWaitS": 20,
+      "run": {
+        "env": {}
+      },
+      "spec": {
+        "source": "served",
+        "path": "/openapi.json",
+        "dialect": "openapi 3.1.0",
+        "title": "Mealie",
+        "version": "v2.4.1",
+        "paths": 167,
+        "operations": 249,
+        "bytes": 342964,
+        "sha256": "bc5b732ab7f035c2e0be30ee5a241055403199eb652d381e5a5f9ac6002e3f48"
+      },
+      "auth": [
+        "OAuth2PasswordBearer"
+      ],
+      "status": "verified-starts",
+      "notes": "one container with SQLite, the only OpenAPI 3.1 document of the set (generated by FastAPI). A default admin exists; the token comes from a password login, which the placeholder swap does not cover (design cut C13)"
+    },
+    {
+      "id": "gotify",
+      "role": "substitute, for the founder to approve",
+      "image": "gotify/server",
+      "tag": "2.6.1",
+      "digest": "sha256:04f4c4bb7cdde8c84e5a89d1287bd1f766c02c1cd477dc01c47acae80bff3c77",
+      "imageBytes": 46242603,
+      "arch": "arm64",
+      "containerPort": 80,
+      "healthPath": "/health",
+      "healthUrl": "http://127.0.0.1:{port}/health",
+      "healthWaitS": 8,
+      "run": {
+        "env": {}
+      },
+      "spec": {
+        "source": "served",
+        "path": "/swagger",
+        "dialect": "swagger 2.0",
+        "title": "Gotify REST-API.",
+        "version": "2.0.2",
+        "paths": 20,
+        "operations": 32,
+        "bytes": 67781,
+        "sha256": "2ca3872ee8c3fbb39e020ded7ace4f21d4fa72901640484f31690578bdb2df1e"
+      },
+      "auth": [
+        "appTokenAuthorizationHeader",
+        "appTokenHeader",
+        "appTokenQuery",
+        "basicAuth",
+        "clientTokenAuthorizationHeader",
+        "clientTokenHeader"
+      ],
+      "status": "verified-starts",
+      "notes": "small (32 operations); key in header, query or bearer, which covers the three placements of the swap"
+    },
+    {
+      "id": "qdrant",
+      "role": "substitute, for the founder to approve",
+      "image": "qdrant/qdrant",
+      "tag": "v1.12.5",
+      "digest": "sha256:05fecce7dce45d1254e0468bc037e8210e187fd56fa847688b012293d5f08aae",
+      "imageBytes": 75695044,
+      "arch": "arm64",
+      "containerPort": 6333,
+      "healthPath": "/healthz",
+      "healthUrl": "http://127.0.0.1:{port}/healthz",
+      "healthWaitS": 6,
+      "run": {
+        "env": {}
+      },
+      "spec": {
+        "source": "repository",
+        "url": "https://raw.githubusercontent.com/qdrant/qdrant/v1.12.5/docs/redoc/master/openapi.json",
+        "dialect": "openapi 3.0 (not read)",
+        "note": "the server does not serve its OpenAPI document; the URL is where the project keeps it at this tag, from the agent's memory, NOT fetched and not hashed by this stage"
+      },
+      "auth": [
+        "none by default"
+      ],
+      "status": "verified-starts",
+      "notes": "keyless by default, so a read-only run needs no credential; its spec is not verified"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import type { ToolResult } from "../../core/tools.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { API_TOGGLES, harborApiScript, HARBOR_TOKEN, type ApiToggle } from "../check-engine/harbor-api.js";
 import { remoteChecks, liveRun, WRITE_FLAG } from "../check-engine/remote.js";
+import { SELF_TEST_FLAG, selfTestOf } from "../check-engine/selftest.js";
 import {
   absent,
   canned,
@@ -694,7 +695,8 @@ export const dm12 = defineCriterion({
 });
 
 // ------------------------------------------------------------------------------------------------
-// DM-13: every mutation applies or throws (src/mutate.ts of the build, and bench Mutations).
+// DM-13: every mutation applies or throws: bench Mutations, the lies of check --self-test (its
+// report names the lies that applied as a no-op), and src/mutate.ts for as long as a build has it.
 // ------------------------------------------------------------------------------------------------
 
 const MUTATE_PROBE = `
@@ -712,11 +714,12 @@ process.stdout.write(JSON.stringify({ kinds: (CLIENT_MUTATIONS ?? []).length, in
 export const dm13 = defineCriterion({
   id: "drift-matrix/DM-13",
   area: "drift-matrix",
-  version: 1,
+  version: 2,
   owner: 1,
   mode: "machine",
   buyerFirst: false,
-  tier: "stage",
+  tier: "merge",
+  timeoutMs: 600_000,
   subjectKinds: TOOL,
   exemplarRefs: [],
   applies: () => true,
@@ -724,6 +727,7 @@ export const dm13 = defineCriterion({
     const evidence: EvidenceRef[] = [];
     // The bench kernel: a mutation that changes nothing must throw.
     const probe = join(ctx.scratch, "probe.txt");
+    mkdirSync(ctx.scratch, { recursive: true });
     writeFileSync(probe, "unchanged\n");
     let benchThrows = false;
     try {
@@ -732,30 +736,48 @@ export const dm13 = defineCriterion({
       benchThrows = error instanceof MutationNotApplied;
     }
     evidence.push({ kind: "result", summary: `bench applyMutation throws on a no-op: ${benchThrows}` });
-    // The build's own mutation lab: every kind on every input either changes the source or throws.
-    const module = ctx.subject.kind === "fixture" ? join(ctx.subject.root, "dist", "src", "mutate.js") : join(dirname(ctx.subject.lockstepCli!), "mutate.js");
-    if (!existsSync(module)) return ctx.unknown(`no mutate.js in the build (${module})`, evidence);
-    const files: string[] = [];
-    if (ctx.subject.kind === "tool") {
-      const kit = await cleanKit(ctx);
-      for (const file of ["sdk.ts", "sdk.py"]) if (kit && existsSync(join(kit, file))) files.push(join(kit, file));
-    }
-    const script = join(ctx.scratch, "mutate-probe.mjs");
-    writeFileSync(script, MUTATE_PROBE);
-    const run = await runProcess(process.execPath, [script, module, ...files], { cwd: ctx.scratch, timeoutMs: 60_000 });
-    const result = (() => {
-      try {
-        return JSON.parse(run.stdout) as { kinds: number; inputs: number; silent: string[] };
-      } catch {
-        return undefined;
-      }
-    })();
-    if (!result) return ctx.unknown(`the mutation probe did not run: ${firstLine(run.stderr)}`, evidence);
-    evidence.push({ kind: "result", summary: `src/mutate.ts: ${result.kinds} kinds on ${result.inputs} inputs, ${result.silent.length} silent no-ops${result.silent.length ? ` (${result.silent.slice(0, 5).join(", ")})` : ""}` });
     if (!benchThrows) return ctx.fail("a bench mutation that changes nothing does not throw", evidence);
-    if (result.silent.length) return ctx.fail(`${result.silent.length} mutation(s) return their input unchanged without throwing`, evidence);
-    if (result.kinds === 0) return ctx.unknown("the build lists no client mutations", evidence);
-    return ctx.pass(`every mutation applies or throws (${result.kinds} kinds of src/mutate.ts, and bench Mutations)`, evidence);
+
+    // The build's self-test (the same run check-engine/CE-16 reads): its report lists the lies that changed nothing.
+    const selfRun = await runOnce(ctx, "check", [harborSpec(ctx), SELF_TEST_FLAG, "--json"], { timeoutMs: 540_000 });
+    const hasSelfTest = !absent(selfRun);
+    const selfTest = hasSelfTest ? selfTestOf(jsonOf(selfRun)) : undefined;
+    evidence.push(exitLine(`check ${SELF_TEST_FLAG} on Harbor`, selfRun));
+
+    // The build's older mutation lab, while it exists: every kind on every input either changes the source or throws.
+    const module = ctx.subject.kind === "fixture" ? join(ctx.subject.root, "dist", "src", "mutate.js") : join(dirname(ctx.subject.lockstepCli!), "mutate.js");
+    let lab: { kinds: number; inputs: number; silent: string[] } | undefined;
+    if (existsSync(module)) {
+      const files: string[] = [];
+      if (ctx.subject.kind === "tool") {
+        const kit = await cleanKit(ctx);
+        for (const file of ["sdk.ts", "sdk.py"]) if (kit && existsSync(join(kit, file))) files.push(join(kit, file));
+      }
+      const script = join(ctx.scratch, "mutate-probe.mjs");
+      writeFileSync(script, MUTATE_PROBE);
+      const run = await runProcess(process.execPath, [script, module, ...files], { cwd: ctx.scratch, timeoutMs: 60_000 });
+      try {
+        lab = JSON.parse(run.stdout) as { kinds: number; inputs: number; silent: string[] };
+      } catch {
+        return ctx.unknown(`the mutation probe did not run: ${firstLine(run.stderr)}`, evidence);
+      }
+      evidence.push({ kind: "result", summary: `src/mutate.ts: ${lab.kinds} kinds on ${lab.inputs} inputs, ${lab.silent.length} silent no-ops${lab.silent.length ? ` (${lab.silent.slice(0, 5).join(", ")})` : ""}` });
+      if (lab.silent.length) return ctx.fail(`${lab.silent.length} mutation(s) return their input unchanged without throwing`, evidence);
+    }
+
+    if (!hasSelfTest && !lab) return ctx.fail(`the build has no check ${SELF_TEST_FLAG} and no mutation lab: nothing shows that its planted lies change anything`, evidence);
+    if (hasSelfTest) {
+      if (!selfTest) return ctx.unknown(`check ${SELF_TEST_FLAG} --json printed no selfTest object (exit ${selfRun.exit})`, evidence);
+      const planted = typeof selfTest.planted === "number" ? selfTest.planted : 0;
+      if (selfTest.noops === undefined) return ctx.fail("the self-test report does not say which lies applied as a no-op (selfTest.noops)", evidence);
+      const noops = Array.isArray(selfTest.noops) ? selfTest.noops.length : selfTest.noops;
+      evidence.push({ kind: "result", summary: `check ${SELF_TEST_FLAG}: ${planted} lies planted, ${noops} applied as a no-op` });
+      if (noops > 0) return ctx.fail(`${noops} self-test lie(s) applied as a no-op${Array.isArray(selfTest.noops) ? ` (${selfTest.noops.slice(0, 5).map(String).join(", ")})` : ""}`, evidence);
+      if (planted === 0) return ctx.unknown("the self-test planted no lie", evidence);
+    }
+    if (lab && lab.kinds === 0 && !selfTest) return ctx.unknown("the build lists no client mutations", evidence);
+    const judged = [selfTest ? `the ${selfTest.planted} lies of check ${SELF_TEST_FLAG}` : undefined, lab ? `${lab.kinds} kinds of src/mutate.ts` : undefined, "bench Mutations"].filter(Boolean);
+    return ctx.pass(`every mutation applies or throws (${judged.join(", ")})${hasSelfTest ? "" : `; check has no ${SELF_TEST_FLAG} yet, so its lies were not judged`}`, evidence);
   },
   redFixtures: [
     {
@@ -764,6 +786,14 @@ export const dm13 = defineCriterion({
       build: (fx) =>
         cannedTree(fx, "tree", {
           "dist/src/mutate.js": 'export const CLIENT_MUTATIONS = ["wrong_method"];\nexport function mutateTs(source) { return source; }\nexport function mutatePy(source) { throw new Error("mutation did not apply"); }\n',
+        }),
+    },
+    {
+      id: "self-test-lie-is-a-no-op",
+      describe: "check --self-test counts a lie as planted although it changed nothing",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/check.json": canned(0, JSON.stringify({ schema: "lockstep.check/v3", ok: true, selfTest: { planted: 12, killed: 11, bySubject: {}, byClass: {}, noops: ["wrong-encoding@GET /v1/health"] } })),
         }),
     },
   ],

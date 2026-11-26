@@ -133,7 +133,9 @@ function strings(value: unknown, out: string[] = []): string[] {
 export const cs07 = defineCriterion({
   id: "cold-start/CS-07",
   area: "cold-start",
-  version: 1,
+  // v2: also reads a finding's claim. The audit report is lockstep.check/v3 since PR 5 and carries its
+  // text in claim, not title, cause and impact, so v1 read no pair from the demo and answered unknown.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: false,
@@ -166,7 +168,7 @@ export const cs07 = defineCriterion({
       if (!existsSync(report)) continue;
       const doc = JSON.parse(readFileSync(report, "utf8")) as { findings?: Array<Record<string, unknown>> };
       for (const finding of doc.findings ?? []) {
-        texts.push(...strings({ title: finding.title, cause: finding.cause, impact: finding.impact }).map((text) => ({ source: `audit ${name}`, text })));
+        texts.push(...strings({ title: finding.title, cause: finding.cause, impact: finding.impact, claim: finding.claim }).map((text) => ({ source: `audit ${name}`, text })));
         if (finding.expected !== undefined && finding.observed !== undefined && JSON.stringify(finding.expected) === JSON.stringify(finding.observed)) {
           texts.push({ source: `audit ${name}`, text: `expected ${JSON.stringify(finding.expected)}, observed ${JSON.stringify(finding.observed)}` });
         }

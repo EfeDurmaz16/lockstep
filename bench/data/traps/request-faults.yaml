@@ -1,0 +1,104 @@
+# Trap spec: the request-fault probe. Two operations whose contract a request can break in eight
+# ways a presence check does not see (exemplar-contract-testing.md 2.1): a closed body
+# (additionalProperties false) with an integer, an enum and a maxLength, a required deepObject
+# query and an integer query. The eight planted requests and the one correct control are in
+# bench/data/labels/wire/check-engine/request-faults.json. The first probe spec lived in a /tmp
+# folder that is gone; this one is rebuilt from the table of that report, with new field values.
+openapi: 3.0.3
+info:
+  title: Fault Probe
+  version: "1"
+servers:
+  - url: http://127.0.0.1:1
+security:
+  - bearer: []
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    NewPayment:
+      type: object
+      additionalProperties: false
+      required: [total, currency]
+      properties:
+        total: { type: integer }
+        currency:
+          type: string
+          enum: [usd, eur]
+        note: { type: string, maxLength: 5 }
+    Payment:
+      type: object
+      required: [id, total, currency]
+      properties:
+        id: { type: string }
+        total: { type: integer }
+        currency:
+          type: string
+          enum: [usd, eur]
+        note: { type: string, maxLength: 5 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+paths:
+  /v1/payments:
+    get:
+      operationId: listPayments
+      parameters:
+        - name: filter
+          in: query
+          required: true
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            additionalProperties: false
+            properties:
+              status:
+                type: string
+                enum: [open, settled]
+          example: { status: open }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+          example: 10
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Payment"
+        "400":
+          description: the request breaks the contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPayment"
+            example: { total: 1200, currency: usd, note: "ok" }
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "400":
+          description: the request breaks the contract
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
