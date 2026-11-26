@@ -398,7 +398,13 @@ function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Fie
     }
     return { kind: "sse", ...(event ? { event } : {}) };
   }
-  if (!media) return { kind: "empty" };
+  if (!media) {
+    // A GET whose success declares no content is a read whose body the spec did not describe: it decodes as unknown
+    // (an empty body is still undefined), never as nothing. A 204, a 205 or a write with no content is empty.
+    const status = node.success?.status;
+    const read = node.route.method === "get" && status !== undefined && status !== 204 && status !== 205;
+    return read ? { kind: "json", type: unknownUse(node.pointer) } : { kind: "empty" };
+  }
   if (media.kind === "text") return { kind: "text" };
   if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
   if (media.type) return { kind: "json", type: media.type };
