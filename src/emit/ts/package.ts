@@ -13,13 +13,15 @@
  */
 import type { KitFile } from "../../kit/generate.js";
 import { compileTsSdkModules } from "../../ts-sdk-modules.js";
+import { typescript } from "../../typescript-lazy.js";
 import type { EmitContext } from "../pack.js";
 import { SDK_REEXPORT_FILE, TESTS_ROOT } from "./layout.js";
 
 export const BUILD_CONFIG = "tsconfig.build.json";
 export const CHECK_CONFIG = "tsconfig.sdk.json";
 /** The TypeScript the kit builds with: the one Lockstep itself pins. */
-const TYPESCRIPT_RANGE = "^5.9.3";
+/** The pyright the Python package pins too (src/emit/python/package.ts PY_DEV). */
+const PYRIGHT_VERSION = "1.1.411";
 const NODE_TYPES = "24.13.3";
 const ENGINES_NODE = ">=22.12";
 
@@ -74,7 +76,9 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
       typecheck: `tsc -p ${CHECK_CONFIG}`,
       test: `node --experimental-strip-types --test "${TESTS_ROOT}/**/*.test.ts"`,
     },
-    devDependencies: { "@types/node": NODE_TYPES, typescript: TYPESCRIPT_RANGE },
+    // Exact pins: the TypeScript that compiled dist/ (so a rebuild gives the same bytes), and the pyright the kit's
+    // release job runs with `npx --no-install pyright` (ci/lockstep.yml).
+    devDependencies: { "@types/node": NODE_TYPES, pyright: PYRIGHT_VERSION, typescript: typescript().version },
     sideEffects: false,
     engines: { node: ENGINES_NODE },
   };
