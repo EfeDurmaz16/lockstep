@@ -242,7 +242,7 @@ export interface EncodedParam {
 }
 
 export type DecodedParam =
-  | { ok: true; present: boolean; value: unknown }
+  | { ok: true; present: boolean; value: unknown; spellings?: string[] }
   | { ok: false; reason: "style" | "malformed"; detail: string };
 
 export interface EncodedBody {
@@ -258,7 +258,8 @@ export interface DecodedPart {
 }
 
 export type DecodedBody =
-  | { ok: true; media: ContractMedia; value: unknown; parts?: DecodedPart[] }
+  /** spellings: wire spellings OpenAPI leaves open that were read (see Spellings in contract/params.ts). */
+  | { ok: true; media: ContractMedia; value: unknown; parts?: DecodedPart[]; spellings?: string[] }
   | { ok: false; reason: "no-content-type" | "undeclared-media" | "malformed"; detail: string };
 
 /* -------------------------------------------------------------- security */

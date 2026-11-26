@@ -232,13 +232,28 @@ function propertyOf(node: Node, name: string, deref: Deref): Node {
 const NUMBER_TEXT = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
 const INTEGER_TEXT = /^-?(?:0|[1-9]\d*)$/;
 
-/** Wire text as the JSON value the schema asks for. Text the schema's type cannot read stays a string, for the validator to report. */
-function coerce(text: string, node: Node, deref: Deref): unknown {
+/**
+ * Spellings of a form or query value that OpenAPI leaves to the implementation and the decoder read
+ * anyway: `True` for a boolean (OAS 3.1.1 Appendix B leaves typed text to the implementation and
+ * recommends `true`), an array of objects without its index. The judge names them in one advisory
+ * finding; the value they spell is judged like any other.
+ */
+export type Spellings = Set<string>;
+
+/**
+ * Wire text as the JSON value the schema asks for. Text the schema's type cannot read stays a string,
+ * for the validator to report. With `notes`, a boolean in another letter case is read and noted.
+ */
+function coerce(text: string, node: Node, deref: Deref, notes?: Spellings): unknown {
   const types = typesOf(node, deref);
   if (types.size === 0 || types.has("string")) return text;
   if (types.has("integer") && INTEGER_TEXT.test(text)) return Number(text);
   if (types.has("number") && NUMBER_TEXT.test(text)) return Number(text);
   if (types.has("boolean") && (text === "true" || text === "false")) return text === "true";
+  if (types.has("boolean") && notes && /^(true|false)$/i.test(text)) {
+    notes.add(`a boolean written ${text}`);
+    return text.toLowerCase() === "true";
+  }
   if (types.has("null") && text === "") return null;
   return text;
 }
@@ -339,13 +354,13 @@ function buildTree(rows: readonly Row[]): Tree {
 }
 
 /** The text tree as JSON values: numeric keys from 0 become an array, leaves are read by the schema. */
-function finalize(tree: Tree, node: Node, deref: Deref): unknown {
+function finalize(tree: Tree, node: Node, deref: Deref, notes?: Spellings): unknown {
   if (typeof tree === "string") {
-    return kindOf(node, deref) === "array" ? [coerce(tree, itemsOf(node, deref), deref)] : coerce(tree, node, deref);
+    return kindOf(node, deref) === "array" ? [coerce(tree, itemsOf(node, deref), deref, notes)] : coerce(tree, node, deref, notes);
   }
   if (Array.isArray(tree)) {
     const items = itemsOf(node, deref);
-    return tree.map((item) => (typeof item === "string" ? coerce(item, items, deref) : finalize(item, items, deref)));
+    return tree.map((item) => (typeof item === "string" ? coerce(item, items, deref, notes) : finalize(item, items, deref, notes)));
   }
   const names = Object.keys(tree);
   const indexed = names.length > 0 && names.every((name, index) => name === String(index));
@@ -353,11 +368,18 @@ function finalize(tree: Tree, node: Node, deref: Deref): unknown {
     const items = itemsOf(node, deref);
     return names.map((name) => {
       const item = tree[name]!;
-      return typeof item === "string" ? coerce(item, items, deref) : finalize(item, items, deref);
+      return typeof item === "string" ? coerce(item, items, deref, notes) : finalize(item, items, deref, notes);
     });
   }
+  // a[k]=x where the schema says an array of objects: one item written without its index. OpenAPI
+  // defines deepObject for an object of scalars only, so no spelling of a nested array is wrong by
+  // the document; this one is read as the one-item array it spells.
+  if (notes && names.length > 0 && kindOf(node, deref) === "array" && !typesOf(node, deref).has("object") && kindOf(itemsOf(node, deref), deref) === "object") {
+    notes.add("an array of objects written without its index");
+    return [finalize(tree, itemsOf(node, deref), deref, notes)];
+  }
   const out: Record<string, unknown> = {};
-  for (const name of names) out[name] = finalize(tree[name]!, propertyOf(node, name, deref), deref);
+  for (const name of names) out[name] = finalize(tree[name]!, propertyOf(node, name, deref), deref, notes);
   return out;
 }
 
@@ -365,6 +387,12 @@ const splitDelimited = (raw: string, style: ParamStyle["style"]): string[] =>
   style === "spaceDelimited" ? raw.split(/%20|\+| /) : style === "pipeDelimited" ? raw.split(/%7C|\|/i) : style === "tsv" ? raw.split(/%09|\t/) : raw.split(",");
 
 function decodeQuery(param: ContractParam, request: WireRequest, node: Node, deref: Deref): DecodedParam {
+  const notes: Spellings = new Set();
+  const read = readQuery(param, request, node, deref, notes);
+  return read.ok && notes.size > 0 ? { ...read, spellings: [...notes] } : read;
+}
+
+function readQuery(param: ContractParam, request: WireRequest, node: Node, deref: Deref, notes: Spellings): DecodedParam {
   const { decl } = param;
   const { style, explode } = decl.style;
   const decode = (text: string): string => percentDecode(text, true);
@@ -397,8 +425,8 @@ function decodeQuery(param: ContractParam, request: WireRequest, node: Node, der
       if (!tokens) throw new Malformed(`"${name}" is not a bracket path`);
       rows.push({ tokens: tokens.slice(1), text: decode(value) });
     }
-    const listed = rows.length === 0 ? [] : finalize(buildTree(rows), node, deref);
-    return { ok: true, present: true, value: [...own.map((text) => coerce(decode(text), items, deref)), ...(Array.isArray(listed) ? listed : [listed])] };
+    const listed = rows.length === 0 ? [] : finalize(buildTree(rows), node, deref, notes);
+    return { ok: true, present: true, value: [...own.map((text) => coerce(decode(text), items, deref, notes)), ...(Array.isArray(listed) ? listed : [listed])] };
   }
 
   if (style === "deepObject" && kind !== "primitive") {
@@ -412,7 +440,7 @@ function decodeQuery(param: ContractParam, request: WireRequest, node: Node, der
       if (!tokens) throw new Malformed(`"${name}" is not a bracket path`);
       rows.push({ tokens: tokens.slice(1), text: decode(value) });
     }
-    return { ok: true, present: true, value: finalize(buildTree(rows), node, deref) };
+    return { ok: true, present: true, value: finalize(buildTree(rows), node, deref, notes) };
   }
 
   if (kind === "object" && style === "form" && explode) {
@@ -420,7 +448,7 @@ function decodeQuery(param: ContractParam, request: WireRequest, node: Node, der
     for (const [name, schema] of Object.entries(propertiesOf(node, deref))) {
       const found = pairs.filter(([key]) => key === name).map(([, value]) => decode(value));
       if (found.length === 0) continue;
-      out[name] = kindOf(schema, deref) === "array" ? found.map((text) => coerce(text, itemsOf(schema, deref), deref)) : coerce(found[0]!, schema, deref);
+      out[name] = kindOf(schema, deref) === "array" ? found.map((text) => coerce(text, itemsOf(schema, deref), deref, notes)) : coerce(found[0]!, schema, deref, notes);
     }
     return Object.keys(out).length === 0 ? absent : { ok: true, present: true, value: out };
   }
@@ -432,12 +460,12 @@ function decodeQuery(param: ContractParam, request: WireRequest, node: Node, der
 
   if (kind === "primitive") {
     if (own.length > 1) throw new WrongStyle(`"${decl.wire}" is declared as one value and was sent ${own.length} times`);
-    return { ok: true, present: true, value: coerce(decode(own[0]!), node, deref) };
+    return { ok: true, present: true, value: coerce(decode(own[0]!), node, deref, notes) };
   }
 
   if (kind === "array") {
     const items = itemsOf(node, deref);
-    const read = (text: string): unknown => coerce(decode(text), items, deref);
+    const read = (text: string): unknown => coerce(decode(text), items, deref, notes);
     if (style === "form" && explode) {
       const itemTypes = typesOf(items, deref);
       if (own.length === 1 && own[0]!.includes(",") && itemTypes.size > 0 && !itemTypes.has("string")) {
@@ -735,7 +763,7 @@ function schemaReader(schema: SchemaHandle | undefined): { node: Node; deref: De
   return schema ? { node: schema.node(), deref: (value) => schema.deref(value) } : { node: {}, deref: (value) => (isRecord(value) ? value : {}) };
 }
 
-function decodeForm(media: ContractMedia, text: string): unknown {
+function decodeForm(media: ContractMedia, text: string, notes?: Spellings): unknown {
   const { node, deref } = schemaReader(media.schema);
   const rows: Row[] = [];
   for (const [rawName, rawValue] of pairsOf(text)) {
@@ -751,7 +779,7 @@ function decodeForm(media: ContractMedia, text: string): unknown {
   const tree = buildTree(rows);
   const out: Record<string, unknown> = {};
   if (typeof tree === "string" || Array.isArray(tree)) return out;
-  for (const [name, value] of Object.entries(tree)) out[name] = finalize(value, propertyOf(node, name, deref), deref);
+  for (const [name, value] of Object.entries(tree)) out[name] = finalize(value, propertyOf(node, name, deref), deref, notes);
   return out;
 }
 
@@ -759,14 +787,14 @@ function indexOfBytes(buffer: Buffer, needle: Buffer, from: number): number {
   return buffer.indexOf(needle, from);
 }
 
-function decodeMultipart(media: ContractMedia, contentType: string, body: Buffer): { value: unknown; parts: DecodedPart[] } {
+function decodeMultipart(media: ContractMedia, contentType: string, body: Buffer, notes?: Spellings): { value: unknown; parts: DecodedPart[] } {
   const boundary = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType);
   const token = boundary?.[1] ?? boundary?.[2];
   if (!token) throw new Malformed("the Content-Type has no multipart boundary");
   const { node, deref } = schemaReader(media.schema);
   const marker = Buffer.from(`--${token}`);
   const parts: DecodedPart[] = [];
-  const values: Record<string, unknown[]> = {};
+  const raw: PartText[] = [];
   let at = indexOfBytes(body, marker, 0);
   if (at < 0) throw new Malformed("the body does not contain the boundary its Content-Type names");
   for (;;) {
@@ -783,25 +811,71 @@ function decodeMultipart(media: ContractMedia, contentType: string, body: Buffer
     const filename = /filename="([^"]*)"/i.exec(disposition)?.[1];
     const partType = /content-type:\s*([^\r\n]+)/i.exec(head)?.[1]?.trim();
     parts.push({ name, ...(filename !== undefined ? { filename } : {}), ...(partType !== undefined ? { contentType: partType } : {}), bytes: content.length });
-    const property = propertyOf(node, name, deref);
+    raw.push({ name, ...(filename !== undefined ? { filename } : {}), ...(partType !== undefined ? { contentType: partType } : {}), text: filename !== undefined ? content.toString("latin1") : content.toString("utf8") });
+    at = next;
+  }
+  return { value: partsValue(node, deref, raw, notes), parts };
+}
+
+/** One multipart part as read off the wire, or as a case expects it. */
+export interface PartText {
+  name: string;
+  filename?: string;
+  contentType?: string;
+  text: string;
+}
+
+/**
+ * The value of multipart parts: a file part is its bytes as latin1 text, a JSON part is parsed, any
+ * other part is text read by the property's schema, a repeated name or an array property is a list.
+ * A part named with brackets (`link[create]`) is a member of the object it names, read like a form
+ * row: OpenAPI 3.0 ignores `style` for multipart and 3.1 applies it, so both spellings of an object,
+ * one JSON part or bracket-named parts, are read.
+ */
+function partsValue(node: Node, deref: Deref, raw: readonly PartText[], notes?: Spellings): Record<string, unknown> {
+  const values: Record<string, unknown[]> = {};
+  const bracketed = new Map<string, Row[]>();
+  for (const part of raw) {
+    const tokens = part.filename === undefined ? bracketPath(part.name) : undefined;
+    if (tokens && tokens.length > 1) {
+      const rows = bracketed.get(tokens[0]!) ?? [];
+      rows.push({ tokens: tokens.slice(1), text: part.text });
+      bracketed.set(tokens[0]!, rows);
+      continue;
+    }
+    const property = propertyOf(node, part.name, deref);
     const leaf = kindOf(property, deref) === "array" ? itemsOf(property, deref) : property;
     let value: unknown;
-    if (filename !== undefined) value = content.toString("latin1");
-    else if (partType !== undefined && isJsonMedia(partType)) {
+    if (part.filename !== undefined) value = part.text;
+    else if (part.contentType !== undefined && isJsonMedia(part.contentType)) {
       try {
-        value = JSON.parse(content.toString("utf8")) as unknown;
+        value = JSON.parse(part.text) as unknown;
       } catch {
-        throw new Malformed(`the part "${name}" is ${partType} and is not JSON`);
+        throw new Malformed(`the part "${part.name}" is ${part.contentType} and is not JSON`);
       }
-    } else value = coerce(content.toString("utf8"), leaf, deref);
-    (values[name] ??= []).push(value);
-    at = next;
+    } else value = coerce(part.text, leaf, deref, notes);
+    (values[part.name] ??= []).push(value);
   }
   const out: Record<string, unknown> = {};
   for (const [name, list] of Object.entries(values)) {
     out[name] = kindOf(propertyOf(node, name, deref), deref) === "array" || list.length > 1 ? list : list[0];
   }
-  return { value: out, parts };
+  for (const [name, rows] of bracketed) {
+    if (Object.hasOwn(out, name)) throw new Malformed(`the parts name ${name} both whole and by member`);
+    out[name] = finalize(buildTree(rows), propertyOf(node, name, deref), deref, notes);
+  }
+  return out;
+}
+
+/** The value of the text parts a case expects, read as `decodeBody` reads parts off the wire. Undefined when a part does not read. */
+export function multipartValue(media: ContractMedia, raw: readonly PartText[]): Record<string, unknown> | undefined {
+  const { node, deref } = schemaReader(media.schema);
+  try {
+    return partsValue(node, deref, raw, new Set());
+  } catch (error) {
+    if (error instanceof Malformed || error instanceof WrongStyle) return undefined;
+    throw error;
+  }
 }
 
 /**
@@ -831,10 +905,15 @@ export function decodeBody(media: readonly ContractMedia[], message: WireRequest
         throw new Malformed(`the body is not JSON: ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    if (kind === "form") return { ok: true, media: found, value: decodeForm(found, body.toString("utf8")) };
+    const notes: Spellings = new Set();
+    const spelled = (): { spellings?: string[] } => (notes.size > 0 ? { spellings: [...notes] } : {});
+    if (kind === "form") {
+      const value = decodeForm(found, body.toString("utf8"), notes);
+      return { ok: true, media: found, value, ...spelled() };
+    }
     if (kind === "multipart") {
-      const read = decodeMultipart(found, contentType, body);
-      return { ok: true, media: found, value: read.value, parts: read.parts };
+      const read = decodeMultipart(found, contentType, body, notes);
+      return { ok: true, media: found, value: read.value, parts: read.parts, ...spelled() };
     }
     if (kind === "bytes") return { ok: true, media: found, value: new Uint8Array(body) };
     if (kind === "jsonl") {

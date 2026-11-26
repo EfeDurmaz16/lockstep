@@ -15,10 +15,10 @@ import { bodyText, header, type Exchange, type WireRequest } from "../wirekit/ex
 import type { OperationKey } from "../match/key.js";
 import { isRecord } from "../source/json.js";
 import { decodePointerPart as unescapePart, escapePointerPart as escapePart } from "../source/pointers.js";
-import { decodeBody, decodeFormText, decodeParam, queryPairs, undeclaredQueryKeys, wireFormIsOpen } from "../contract/params.js";
+import { decodeBody, decodeFormText, decodeParam, multipartValue, queryPairs, undeclaredQueryKeys, wireFormIsOpen } from "../contract/params.js";
 import { placementsOf, readSecurity } from "../contract/security.js";
 import type { Contract, ContractMedia, ContractOperation, ContractParam, SchemaHandle, SchemaIssue, WirePlacement } from "../contract/types.js";
-import type { ExpectedBody, ExpectedRequest } from "../cases/types.js";
+import type { ExpectedBody, ExpectedPart, ExpectedRequest } from "../cases/types.js";
 import type { JudgeContext, JudgeStage, RawIssue, StageState } from "./types.js";
 
 /* ------------------------------------------------------- shared helpers */
@@ -247,6 +247,10 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
     issues.push({ ...issue, stage, side: "request", operationKey: op.key, exchange: exchange.seq, ...(status !== undefined ? { responseStatus: status } : {}) });
     stages[stage] = "fail";
   };
+  /** An advisory note that a value was read in a spelling the spec leaves open: shown, never a failed stage. */
+  const spelled = (stage: RequestStage, at: RawIssue["at"], spellings: readonly string[]): void => {
+    issues.push({ code: "LS-REQ-TEXT-SPELLING", kind: "text-spelling", at, ...pair("a spelling the spec fixes", spellings.join("; ")), wireEqualsInput: true, stage, side: "request", operationKey: op.key, exchange: exchange.seq, ...(status !== undefined ? { responseStatus: status } : {}) });
+  };
   const expect: ExpectedRequest | undefined = ctx.case && ctx.case.operationKey === op.key ? ctx.case.expect.request : undefined;
   const credentials = credentialPlacements(op);
   const secretHeaders = new Set(["authorization", "cookie", "proxy-authorization", ...credentials.filter((entry) => entry.in === "header").map((entry) => entry.name.toLowerCase())]);
@@ -298,6 +302,7 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
       });
       return;
     }
+    if (decoded.spellings) spelled(stage, { in: location, name: wire, pointer }, decoded.spellings);
     if (!decoded.present) {
       const dropped = location === "query" && wireFormIsOpen(param) && given.found && asked?.key === op.key && Array.isArray(given.value) && given.value.length > 0;
       if (!param.decl.required && !dropped) return;
@@ -493,6 +498,7 @@ export function judgeRequest(exchange: Exchange, contract: Contract, ctx: JudgeC
     push("body", { code: "LS-REQ-BODY-MALFORMED", kind: "body-malformed", at: { in: "body", pointer: "/body" }, keyword: "malformed", ...pair(`a readable ${header(request, "content-type")?.split(";")[0]?.trim() ?? "declared"} body`, short(decodedBody.detail, 120)), wireEqualsInput: false });
   } else if (decodedBody && decodedBody.ok) {
     stages.body = "pass";
+    if (decodedBody.spellings) spelled("body", { in: "body", pointer: "/body" }, decodedBody.spellings);
     const media = decodedBody.media;
     const value = decodedBody.value;
     const schemaFlagged = new Set<string>();
@@ -659,7 +665,21 @@ function bodyIntent(expected: ExpectedBody, media: ContractMedia, value: unknown
   }
   if (expected.parts) {
     const fields = isRecord(value) ? value : {};
-    for (const part of expected.parts) {
+    // The text parts are read by the decoder that read the wire, so an array part, a JSON part and
+    // bracket-named parts compare as the values they carry. File parts are compared by their bytes.
+    const textParts = expected.parts.filter((part) => part.text !== undefined && part.filename === undefined);
+    const wanted = media.kind === "multipart" ? multipartValue(media, textParts.map((part) => ({ name: part.name, text: part.text!, ...(part.contentType !== undefined ? { contentType: part.contentType } : {}) }))) : undefined;
+    let byBytes: readonly ExpectedPart[] = expected.parts;
+    if (wanted) {
+      const files = new Set(expected.parts.filter((part) => !textParts.includes(part)).map((part) => part.name));
+      const sent = Object.fromEntries(Object.entries(fields).filter(([name]) => !files.has(name)));
+      // An empty object or list has no bracket-named part: a subject that writes members as parts
+      // can only leave it out, which says the same value.
+      for (const [name, item] of Object.entries(wanted)) if (!Object.hasOwn(sent, name) && ((isRecord(item) && Object.keys(item).length === 0) || (Array.isArray(item) && item.length === 0))) delete wanted[name];
+      diffJson(wanted, sent, "", media.schema, media.schema?.node(), complete, emit, count);
+      byBytes = expected.parts.filter((part) => !textParts.includes(part));
+    }
+    for (const part of byBytes) {
       if (count.n >= MAX_INTENT_ISSUES) return;
       const pointer = `/body/${escapePart(part.name)}`;
       if (!Object.hasOwn(fields, part.name)) {

@@ -112,6 +112,11 @@ const ROWS: Array<[string, CodeInfo]> = [
     "SDK, CLI, MCP or docs: accept every input the spec accepts, or say in the docs which operations the surface leaves out.",
   ),
   row(
+    "LS-REQ-TEXT-SPELLING", "text-spelling", "A form or query value is written in a spelling OpenAPI leaves to the implementation", "low", "advisory",
+    `The wire carries the value the call was given, in a spelling the spec does not fix: a boolean written True or False, an array of objects in a form written without its index (a[k]=x for a[0][k]=x). OpenAPI defines deepObject for objects of scalars only and leaves the text of typed values to the implementation (OAS 3.1.1, Appendix B, which recommends true and false), so the value is judged and the spelling is only shown. ${WIRE} Usual causes: a Python client that writes str(True), a form serializer that drops the index of a one-item list. Some servers refuse these spellings (Stripe answers Invalid boolean for True).`,
+    "SDK, CLI, MCP or docs: write booleans as true and false and index every array item. Spec: say which spelling the API reads.",
+  ),
+  row(
     "LS-REQ-BODY-MISSING", "body-missing", "Request has no body where one is required or was given", "high", "gating",
     `The operation requires a request body, or the call was given a body with content, and the request has no body bytes. An optional body the call left empty is not reported. ${WIRE} Usual causes: the client takes the body argument and never writes it, or writes it only for some methods.`,
     "SDK, CLI, MCP or docs: write the body the caller gave.",
