@@ -67,25 +67,26 @@ describe("P3 cluster A surface", () => {
     expect(ts).not.toMatch(/^\s+\* operationId:/m);
     expect(py).not.toMatch(/operationId:/);
     expect(mcp).toContain("operationId");
-    expect(ts).toMatch(/^  list\(query\?: KeysListParams/m);
-    expect(ts).toMatch(/^  async \*paginate\(query\??: KeysListParams/m);
-    expect(ts).toMatch(/^  async listAll\(query\??: KeysListParams/m);
-    expect(ts).toMatch(/^  create\(body: KeysCreateBody/m);
+    // The native methods (design-pr6 4.12): one named params object, a pager that walks every page.
+    expect(ts).toMatch(/^  list\(params\?: KeysListParams/m);
+    expect(ts).toMatch(/^  paginate\(params\?: KeysListParams/m);
+    expect(ts).toMatch(/^  create\(params: KeysCreateParams/m);
     expect(ts).toMatch(/export (type|interface) KeysListParams/);
-    expect(ts).toMatch(/export (type|interface) KeysCreateBody/);
-    expect(ts).toContain("org?: string | Array<string>");
-    expect(ts).not.toMatch(/org\?: string \| Array<string> \| unknown/);
+    expect(ts).toMatch(/export (type|interface) KeysCreateParams/);
+    // The anyOf's unconstrained member does not swallow the declared ones.
+    expect(ts).toMatch(/OrgParam = string \| (Array<string>|OrgParamSchema);/);
+    expect(ts).not.toMatch(/OrgParam = [^;]*\| unknown;/);
     // The only `key_1` is the reference store's first seeded key, used as the
     // documented path value; no identifier or body value carries a _1 suffix.
-    expect(ts.replaceAll('client.keys.get("key_1")', "")).not.toMatch(/name_1|key_1|keys_1/);
-    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.list\(\)/);
-    expect(ts).toMatch(/@example\n\s+\* await client\.keys\.create\(\{ name: "Example key" \}\)/);
-    expect(ts).not.toContain("{ ... }");
-    // #85 emits resource members as class methods, two spaces in.
+    expect(ts).not.toMatch(/name_1|key_1|keys_1/);
+    // Real example calls live in the README (the native SDK's doc comment is the summary and the route).
+    const readme = files["README.md"] ?? "";
+    expect(readme).toContain('client.keys.get("key_1")');
+    expect(readme).toContain("client.keys.paginate()");
+    expect(readme).not.toContain("{ ... }");
     const getAt = ts.search(/^  get\(/m);
     const getDoc = ts.slice(ts.lastIndexOf("/**", getAt), getAt);
     expect(getDoc).toContain("Get a key");
-    expect(getDoc).toMatch(/@example\n\s+\* await client\.keys\.get\("key_1"\)/);
     const again = tsSdkSource(generateSurfaces(ir, { sanitizeIds: true }).files);
     expect(again).toBe(ts);
   });
