@@ -86,12 +86,30 @@ function pagerArgs(row: CliOperationInput): string {
   return args.join(", ");
 }
 
-function specLiteral(model: CliModel): string {
+/**
+ * Commands per typed chunk. TypeScript reduces an array literal's element types to their union and gives up
+ * (TS2590) past about a million subtype comparisons, which Cloudflare's 3,700 commands pass; a typed chunk of
+ * at most this many keeps every array below that.
+ */
+const SPEC_CHUNK = 1000;
+const CHUNK_NAME = "SPEC_COMMANDS_";
+
+function specRows(commands: readonly CliModel["commands"][number][]): string {
+  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
+  return commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
+}
+
+/** The SPEC declaration, preceded by typed command chunks when the table is larger than one chunk. */
+function specDeclaration(model: CliModel): string {
   const { commands, ...rest } = model;
   const head = JSON.stringify(rest, null, 2).replace(/\n}$/, "");
-  // aliasOf is the emitter's own bookkeeping (which call an alias row runs); the runtime's command type has no such field.
-  const rows = commands.map(({ aliasOf: _aliasOf, ...command }) => `    ${JSON.stringify(command)}`).join(",\n");
-  return `${head},\n  "commands": [\n${rows}\n  ]\n}`;
+  if (commands.length <= SPEC_CHUNK) return `const SPEC: CliSpec = ${head},\n  "commands": [\n${specRows(commands)}\n  ]\n};`;
+  const chunks: string[] = [];
+  for (let start = 0; start < commands.length; start += SPEC_CHUNK) {
+    chunks.push(`const ${CHUNK_NAME}${chunks.length}: CliCommand[] = [\n${specRows(commands.slice(start, start + SPEC_CHUNK))}\n];`);
+  }
+  const spread = chunks.map((_, index) => `...${CHUNK_NAME}${index}`).join(", ");
+  return `${chunks.join("\n\n")}\n\nconst SPEC: CliSpec = ${head},\n  "commands": [${spread}]\n};`;
 }
 
 export function emitCli(input: CliEmitInput): CliEmitResult {
@@ -122,7 +140,7 @@ import * as cliPath from "node:path";
 import * as cliUrl from "node:url";
 import { ${input.className} } from "./sdk.ts";
 
-const SPEC: CliSpec = ${specLiteral(model)};
+${specDeclaration(model)}
 
 ${input.native ? nativeNewClient(input.className, "ClientInit") : `function newClient(init: ClientInit): ${input.className} {
   return new ${input.className}(init);
@@ -272,7 +290,14 @@ export function readCliSpec(cliTs: string): CliModel | undefined {
   const match = /\nconst SPEC: CliSpec = (\{[\s\S]*?\n\});\n/.exec(cliTs);
   if (!match?.[1]) return undefined;
   try {
-    return JSON.parse(match[1]) as CliModel;
+    const spread = /"commands": \[(?:\.\.\.SPEC_COMMANDS_\d+(?:, )?)+\]/.exec(match[1]);
+    if (!spread) return JSON.parse(match[1]) as CliModel;
+    const model = JSON.parse(`${match[1].slice(0, spread.index)}"commands": []${match[1].slice(spread.index + spread[0].length)}`) as CliModel;
+    const commands: CliModel["commands"][number][] = [];
+    for (const chunk of cliTs.matchAll(/\nconst SPEC_COMMANDS_\d+: CliCommand\[\] = (\[[\s\S]*?\n\]);\n/g)) {
+      commands.push(...(JSON.parse(chunk[1]!) as CliModel["commands"]));
+    }
+    return { ...model, commands };
   } catch {
     return undefined;
   }
