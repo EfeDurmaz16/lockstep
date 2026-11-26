@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSyncPython } from "../src/python-floor.js";
+import { spawnPython } from "../src/python-floor.js";
 
 // Linear class: GraphQL SDL cannot declare auth, the kit defaults to Bearer,
 // and Linear rejects "Bearer lin_api_..." outright. The escape is generic, not
@@ -49,30 +49,40 @@ describe("auth header control", () => {
     expect(await sentAuth(dir, { apiKey: "oauth_x", defaultHeaders: { Authorization: "lin_api_raw" } })).toBe("lin_api_raw");
   }, 60000);
 
-  it("applies the same rules in the Python client", () => {
+  it("applies the same rules in the Python client", async () => {
     const ir = parseOpenApi("h", SPEC);
     const dir = mkdtempSync(join(tmpdir(), "authpy-"));
     writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    const seen: Array<string | undefined> = [];
+    const server = createServer((request, response) => {
+      seen.push(request.headers.authorization);
+      request.resume();
+      request.on("end", () => response.writeHead(200, { "content-type": "application/json" }).end("{}"));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const probe = `
-import httpx, json, sys
+import sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
 
-seen = []
-
-def send(request):
-    seen.append(request.headers.get("authorization"))
-    return httpx.Response(200, json={}, request=request)
-
-transport = httpx.Client(transport=httpx.MockTransport(send))
-sdk.HClient("http://stub", token="plain_key", http_client=transport).me.get()
-sdk.HClient("http://stub", token="Basic xyz", http_client=transport).me.get()
-sdk.HClient("http://stub", token="oauth_x", headers={"Authorization": "lin_api_raw"}, http_client=transport).me.get()
-transport.close()
-print(json.dumps(seen))
+url = ${JSON.stringify(url)}
+sdk.HClient(base_url=url, api_key="plain_key", max_retries=0).me.get()
+sdk.HClient(base_url=url, api_key="Basic xyz", max_retries=0).me.get()
+sdk.HClient(base_url=url, api_key="oauth_x", default_headers={"Authorization": "lin_api_raw"}, max_retries=0).me.get()
 `;
-    const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
-    expect(run.status, String(run.stderr)).toBe(0);
-    expect(JSON.parse(String(run.stdout).trim())).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
+    try {
+      const run = await new Promise<{ status: number | null; stderr: string }>((done, fail) => {
+        const child = spawnPython(["-c", probe], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+        let stderr = "";
+        child.stderr?.on("data", (chunk) => { stderr += String(chunk); });
+        child.on("error", fail);
+        child.on("close", (status) => done({ status, stderr }));
+      });
+      expect(run.status, run.stderr).toBe(0);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+    expect(seen).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
   }, 60000);
 });
