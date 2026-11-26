@@ -4,7 +4,7 @@
 // collect-all helper requires a limit, or does not exist. Pages are scripted on the recording server.
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
+import { replaceInFile } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, queryParams } from "../../core/wire.js";
 import { continuationValue, pagedArgs, repeatScript } from "../py-sdk/support.js";
@@ -24,7 +24,8 @@ function listOf(ctx: Pick<RunContext, "role">) {
 export const p2 = defineCriterion({
   id: "ts-sdk/P2",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -75,14 +76,18 @@ export const p2 = defineCriterion({
   redFixtures: [
     {
       id: "no-page-control",
-      describe: "the page walk is gone and no cursor is ever sent",
+      describe: "no cursor is ever sent, so no page has a next page and the walk stops at page one, and a caller cursor is dropped",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/api-promise.mjs", "    pages() {\n        return this.iteratePages();\n    }\n", "", "no pages() on the list promise"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], '...(cursor == null ? {} : { "cursor": String(cursor) })', "...{}", "never send the cursor"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], /execute\(\{ method: "GET", path: ("[^"]+"), query, /g, 'execute({ method: "GET", path: $1, query: query && Object.fromEntries(Object.entries(query).filter(([key]) => key !== "cursor")), ', "list() drops a caller cursor"),
+          replaceInFile("dist/sdk/core/pagination.mjs", "            return set(step.param, cursor);", "            return set(step.param, undefined);", "never send the cursor"),
+          replaceInFile(
+            "dist/sdk/core/client.mjs",
+            "let first = { params: input.params ?? {}, body: input.body };",
+            "let first = { params: Object.fromEntries(Object.entries(input.params ?? {}).filter(([key]) => key !== op.page.step.param?.name)), body: input.body };",
+            "list() drops a caller cursor",
+          ),
         );
       },
     },
@@ -92,7 +97,8 @@ export const p2 = defineCriterion({
 export const p3 = defineCriterion({
   id: "ts-sdk/P3",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -163,10 +169,8 @@ export const p3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFiles(["dist/sdk/resources/*.mjs"], "let q = { ...query };", "let q = {};", "later pages drop the query"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], '...(limit == null ? {} : { "limit": limit })', '...(limit == null || cursor != null ? {} : { "limit": limit })', "the page size only on page one"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], 'if (pageKey === lastPageKey)\n                throw new Error("pagination made no progress: repeated page");', "void pageKey;", "no repeated-page guard"),
-          replaceInFiles(["dist/sdk/resources/*.mjs"], "if (seenCursors.has(cursorKey))\n                break;", "void cursorKey;", "no repeated-cursor guard"),
+          replaceInFile("dist/sdk/core/pagination.mjs", "return { ...request, params: { ...request.params, [slot.name]: value } };", "return { ...request, params: { [slot.name]: value } };", "later pages drop the query"),
+          replaceInFile("dist/sdk/core/pagination.mjs", '        if (!next.done && "edit" in next && requestKey(applyEdit(request, next.edit)) === requestKey(request))\n            next = { done: true };\n', "", "no repeated-page guard"),
         );
       },
     },
@@ -179,7 +183,8 @@ export const p4 = defineCriterion({
   id: "ts-sdk/P4",
   area: "ts-sdk",
   // v2: the type check imports the client as its declarations export it (clientImport).
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -229,15 +234,15 @@ export const p4 = defineCriterion({
   redFixtures: [
     {
       id: "unbounded-to-array",
-      describe: "the list promise gains an unbounded toArray()",
+      describe: "toArray() on the list promise collects every row when no limit is given",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
           replaceInFile(
-            "dist/sdk/core/api-promise.mjs",
-            "    pages() {\n        return this.iteratePages();\n    }\n",
-            "    pages() {\n        return this.iteratePages();\n    }\n    async toArray() {\n        const rows = [];\n        for await (const row of this)\n            rows.push(row);\n        return rows;\n    }\n",
+            "dist/sdk/core/pagination.mjs",
+            '        if (!Number.isInteger(options.limit) || options.limit < 0)\n            throw new ValidationError({ message: "toArray needs a non-negative integer limit" });',
+            "        options = { limit: Infinity, ...options };",
             "an unbounded toArray()",
           ),
         );

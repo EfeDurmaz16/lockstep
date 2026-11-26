@@ -5,7 +5,7 @@
 import { WirekitError, startRecordingServer, type Exchange } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion, type RunContext } from "../../core/criterion.js";
-import { replaceInFile } from "../../core/mutation.js";
+import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { RoleBinding } from "../../core/roles.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { describeRequest, wireCarries } from "../../core/wire.js";
@@ -42,7 +42,7 @@ const ARGUMENT = /\b(api_key|token|auth|credential|apikey)\b/i;
 export const a1 = defineCriterion({
   id: "py-sdk/A1",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -140,7 +140,7 @@ export const a1 = defineCriterion({
       describe: "the SDK never reads its credential env var",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("src/harbor/_base_client.py", "os.environ.get(_TOKEN_ENV) if token is None", "None if token is None", "do not read the credential env var"));
+        return fx.mutate(base, replaceInFile("src/harbor/_runtime/_auth.py", "            if value is None:\n                value = _env(env, scheme.env)\n", "", "do not read the credential env var"));
       },
     },
   ],
@@ -160,7 +160,7 @@ function containsSecret(value: unknown, secret: string): boolean {
 export const a2 = defineCriterion({
   id: "py-sdk/A2",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -251,7 +251,7 @@ export const a2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("src/harbor/_base_client.py", "os.environ.get(_TOKEN_ENV) if token is None", '(os.environ.get(_TOKEN_ENV) or os.environ.get("LOCKSTEP_TOKEN")) if token is None', "read the generic LOCKSTEP_TOKEN"),
+          replaceInFile("src/harbor/_runtime/_auth.py", "                value = _env(env, scheme.env)\n", '                value = _env(env, scheme.env) or _env(env, "LOCKSTEP_TOKEN")\n', "read the generic LOCKSTEP_TOKEN"),
         );
       },
     },
@@ -313,7 +313,7 @@ export const a3 = defineCriterion({
   id: "py-sdk/A3",
   area: "py-sdk",
   // v2: the declared schemes are read from the spec (the operation's own requirement first), not the kit's ir.json.
-  version: 2,
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -392,10 +392,10 @@ export const a3 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile(
-            "src/harbor/_base_client.py",
-            "credential = provider() if callable(provider) else provider",
-            'credential = (self.__dict__.setdefault("_bench_cached", provider()) if callable(provider) else provider)',
+          replaceInFiles(
+            ["src/harbor/_runtime/_async/_client.py", "src/harbor/_runtime/_sync/_client.py"],
+            "value = source() if callable(source) else source",
+            'value = (self.__dict__.setdefault("_bench_cached", source()) if callable(source) else source)',
             "resolve a callable credential once",
           ),
         );

@@ -19,7 +19,8 @@ export const e1 = defineCriterion({
   // v2: the probe adapter constructs the client as the subject is built (its own construct adapter when
   // it has one) instead of new Client({ baseUrl }); the gold control caught v1 building stripe-node with
   // an object for its key, so every scripted status came back as an authentication error.
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -105,7 +106,7 @@ export const e1 = defineCriterion({
       describe: "a 404 no longer maps to its own class",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "if (status === 404) {", "if (status === -404) {", "404 falls through to the base error"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/errors.mjs", "export function kindOfStatus(constants, status) {\n", 'export function kindOfStatus(constants, status) {\n    if (status === 404)\n        return "api";\n', "404 falls through to the base error"));
       },
     },
   ],

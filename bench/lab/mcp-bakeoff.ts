@@ -2,7 +2,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { startHarborServer } from "../../examples/harbor/server.js";
@@ -79,7 +78,7 @@ const TASKS: BakeoffTask[] = [
     id: "t06",
     ask: "List orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.list()`,
+    execute: `async () => (await client.orders.list()).body`,
     check: (value) => (value && typeof value === "object" && Array.isArray((value as { data?: unknown }).data) ? undefined : "expected order page"),
   },
   {
@@ -88,7 +87,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "listOrders" && (op.pathParams ?? []).length === 0)`,
     execute: `async () => {
       const first = await client.orders.list({ limit: 1 });
-      return client.orders.list({ limit: 1, cursor: first.next_cursor });
+      return (await first.getNextPage()).body;
     }`,
     check: (value) => (value && typeof value === "object" && Array.isArray((value as { data?: unknown }).data) ? undefined : "next page failed"),
   },
@@ -96,7 +95,7 @@ const TASKS: BakeoffTask[] = [
     id: "t08",
     ask: "Filter paid orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.list({ status: "paid" })`,
+    execute: `async () => (await client.orders.list({ status: "paid" })).body`,
     check: (value) => {
       const data = value && typeof value === "object" ? (value as { data?: { status?: string }[] }).data : undefined;
       if (!Array.isArray(data) || data.length === 0) return "no paid orders";
@@ -116,7 +115,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "getOrder")`,
     execute: `async () => {
       const page = await client.orders.list({ limit: 1 });
-      return client.orders.get(page.data[0].id);
+      return client.orders.get(page.items[0].id);
     }`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "fetch order failed"),
   },
@@ -126,7 +125,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "addOrderItem")`,
     execute: `async () => {
       const page = await client.orders.list({ limit: 1 });
-      return client.orders.addItem(page.data[0].id, { sku: "SKU-1", quantity: 2 });
+      return client.orders.addItem(page.items[0].id, { sku: "SKU-1", quantity: 2 });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { sku?: string }).sku === "SKU-1" ? undefined : "add item failed"),
   },
@@ -136,7 +135,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "listOrderItems")`,
     execute: `async () => {
       const page = await client.orders.list({ limit: 1 });
-      return client.orders.listItems(page.data[0].id);
+      return client.orders.listItems(page.items[0].id);
     }`,
     check: (value) => (Array.isArray(value) ? undefined : "expected item list"),
   },
@@ -146,7 +145,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "createShipment")`,
     execute: `async () => {
       const page = await client.orders.list({ status: "paid", limit: 1 });
-      return client.shipments.create({ order_id: page.data[0].id, carrier: "usps" });
+      return client.shipments.create({ order_id: page.items[0].id, carrier: "usps" });
     }`,
     check: (value) => (value && typeof value === "object" && (value as { carrier?: string }).carrier === "usps" ? undefined : "create shipment failed"),
   },
@@ -156,7 +155,7 @@ const TASKS: BakeoffTask[] = [
     search: `async () => spec.filter((op) => op.operationId === "getShipment")`,
     execute: `async () => {
       const page = await client.orders.list({ status: "paid", limit: 1 });
-      const created = await client.shipments.create({ order_id: page.data[0].id, carrier: "dhl" });
+      const created = await client.shipments.create({ order_id: page.items[0].id, carrier: "dhl" });
       return client.shipments.get(created.id);
     }`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "fetch shipment failed"),
@@ -178,7 +177,9 @@ const TASKS: BakeoffTask[] = [
     }`,
     check: (value) => {
       const error = value as { name?: string; status?: number } | undefined;
-      return error?.name === "AuthProviderError" && error.status === 0
+      // The native runtime refuses a call that needs a credential it does not hold before it opens a
+      // socket: MissingCredentialError, with no HTTP status because nothing was sent.
+      return error?.name === "MissingCredentialError" && error.status === undefined
         ? undefined
         : "expected fail-closed auth before network";
     },
@@ -212,7 +213,7 @@ const TASKS: BakeoffTask[] = [
       search: `async () => spec.filter((op) => op.resource === "orders" && (op.verb === "list" || op.verb === "get"))`,
     execute: `async () => {
       const page = await client.orders.list({ limit: 1 });
-      return client.orders.get(page.data[0].id);
+      return client.orders.get(page.items[0].id);
     }`,
     check: (value) => (value && typeof value === "object" && typeof (value as { id?: string }).id === "string" ? undefined : "list-then-get failed"),
   },
@@ -230,7 +231,7 @@ const TASKS: BakeoffTask[] = [
     id: "t20",
     ask: "List cancelled orders",
     search: `async () => spec.filter((op) => op.operationId === "listOrders")`,
-    execute: `async () => client.orders.list({ status: "cancelled" })`,
+    execute: `async () => (await client.orders.list({ status: "cancelled" })).body`,
     check: (value) => {
       const data = value && typeof value === "object" ? (value as { data?: { status?: string }[] }).data : undefined;
       if (!Array.isArray(data) || data.length === 0) return "no cancelled orders";
@@ -243,17 +244,6 @@ interface McpModule {
   tools: { name: string }[];
   search: (code: string) => Promise<unknown>;
   execute: (code: string) => Promise<unknown>;
-}
-
-function transpileGenerated(dir: string): void {
-  for (const name of ["sdk.ts", "mcp.ts"]) {
-    const source = readFileSync(join(dir, name), "utf8");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: name,
-    }).outputText;
-    writeFileSync(join(dir, name.replace(".ts", ".js")), js);
-  }
 }
 
 const POLAR_TASKS: BakeoffTask[] = [
@@ -353,9 +343,9 @@ async function runGeneratedSession(opts: {
   const ir = parseOpenApi(specPath, readFileSync(specPath, "utf8"));
   const files = generateSurfaces(ir, { sanitizeIds: true }).files;
   const dir = resolve(opts.out ?? join(tmpdir(), `lockstep-mcp-${Date.now()}`));
-  writeGenerated(dir, { "sdk.ts": files["sdk.ts"] ?? "", "mcp.ts": files["mcp.ts"] ?? "" });
-  transpileGenerated(dir);
-  const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
+  // The kit ships its own build: dist/mcp.mjs loads dist/sdk.mjs, which re-exports the dist/sdk module tree.
+  writeGenerated(dir, files);
+  const mcp = (await import(pathToFileURL(join(dir, "dist/mcp.mjs")).href)) as McpModule;
   const server = await opts.startServer();
   // The kit reads its own env names (design-pr3 decision 3), not LOCKSTEP_TOKEN or LOCKSTEP_BASE_URL.
   const env = kitEnvNames(ir.name);

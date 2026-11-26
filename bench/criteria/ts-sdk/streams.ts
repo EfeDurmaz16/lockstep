@@ -106,7 +106,8 @@ export async function invoke(ctx) {
 export const s2 = defineCriterion({
   id: "ts-sdk/S2",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -187,7 +188,7 @@ export const s2 = defineCriterion({
       describe: "leaving the stream loop no longer closes the response body",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "file:bench/criteria/ts-sdk/red/stream.yaml" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/sse.mjs", "    async return() {\n        await this.close();\n        return { done: true, value: undefined };\n    }", "    async return() {\n        return { done: true, value: undefined };\n    }", "return() leaves the body open"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/streaming.mjs", "                if (!finished)\n                    void reader.cancel().catch(() => undefined);\n                else\n                    reader.releaseLock();", "                if (finished)\n                    reader.releaseLock();", "return() leaves the body open"));
       },
     },
   ],

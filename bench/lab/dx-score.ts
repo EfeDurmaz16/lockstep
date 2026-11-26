@@ -149,29 +149,16 @@ function loadText(root: string): Record<string, string> {
   for (const rel of ["sdk.ts", "sdk.py", "cli.ts", "mcp.ts", "README.md", "readme.md", "ir.json", "AGENTS.md", "package.json"]) {
     readIf(root, rel, out, budget);
   }
-  // A native kit (design-pr6 1.3): sdk.ts and sdk.py are re-exports of module trees, and the vendored runtime
-  // holds the transport. The kit's own modules are read first, then its runtime.
-  if (existsSync(join(root, "sdk")) || existsSync(join(root, "src"))) {
-    const tree = [
-      ...walkFiles(join(root, "sdk")).filter((rel) => rel.endsWith(".ts")).map((rel) => `sdk/${rel}`),
-      ...walkFiles(join(root, "src")).filter((rel) => rel.endsWith(".py")).map((rel) => `src/${rel}`),
-    ];
-    const vendored = (rel: string): boolean => rel.startsWith("sdk/core/") || rel.includes("/_runtime/");
-    for (const rel of [...tree.filter((rel) => !vendored(rel)), ...tree.filter(vendored)]) readIf(root, rel, out, budget);
-  }
   const skillsRoot = join(root, "skills");
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
   }
   if (out["sdk.ts"]) {
-    // A native kit (design-pr6 1.3): sdk.ts and sdk.py re-export the module trees under sdk/ and src/, which hold
-    // the classes and methods the rules read. The vendored runtimes are read too (user agent, retries, errors).
-    for (const tree of ["sdk", "src"]) {
-      if (!existsSync(join(root, tree))) continue;
-      for (const rel of walkFiles(root, tree)) {
-        if (tree === "sdk" ? rel.endsWith(".ts") : rel.endsWith(".py")) readIf(root, rel, out, budget);
-      }
-    }
+    // Since PR 6 a kit's sdk.ts and sdk.py are re-exports of module trees: read the trees the rules scan
+    // (the TypeScript `sdk/` folder, the Python package under `src/`, whose `_sync` twin is generated from
+    // `_async` and adds nothing to read).
+    if (existsSync(join(root, "sdk"))) for (const rel of walkFiles(join(root, "sdk"))) if (rel.endsWith(".ts")) readIf(root, `sdk/${rel}`, out, budget);
+    if (existsSync(join(root, "src"))) for (const rel of walkFiles(join(root, "src"))) if (rel.endsWith(".py") && !rel.includes("/_sync/")) readIf(root, `src/${rel}`, out, budget);
     return out;
   }
 

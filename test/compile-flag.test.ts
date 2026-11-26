@@ -27,7 +27,9 @@ describe("generate reports whether the kit strict-compiles", () => {
     // error to prove the flag reports a kit that does not.
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const files = generateSurfaces(ir).files;
-    files["sdk.ts"] = `${files["sdk.ts"] ?? ""}\nconst _poison: number = "not a number";\n`;
+    // sdk.ts re-exports the sdk/ module tree (PR 6): the error goes into a module the entry reaches by import.
+    const module = Object.keys(files).filter((path) => /^sdk\/resources\/[^/]+\.ts$/.test(path)).sort()[0]!;
+    files[module] = `${files[module] ?? ""}\nconst _poison: number = "not a number";\n`;
     const dir = mkdtempSync(join(tmpdir(), "lockstep-compile-"));
     writeGenerated(dir, files);
     const result = checkKitCompiles(dir);
@@ -36,5 +38,6 @@ describe("generate reports whether the kit strict-compiles", () => {
     if (result.status !== "errors") return;
     expect(result.count).toBeGreaterThan(0);
     expect(result.top.some((code) => code.startsWith("TS"))).toBe(true);
+    expect(result.errors.map((error) => error.file)).toContain(module);
   });
 });

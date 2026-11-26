@@ -103,8 +103,10 @@ describe("W2 additions", () => {
   it("keeps Harbor generate bytes identical when flags stay off", () => {
     const path = resolve("examples/harbor/openapi.yaml");
     const ir = parseOpenApi(path, readFileSync(path, "utf8"));
-    const a = generateSurfaces(ir).files["sdk.ts"];
-    const b = generateSurfaces(ir).files["sdk.ts"];
-    expect(a).toBe(b);
+    // Every kit file, not the sdk.ts re-export alone: the module trees and the vendored runtimes too.
+    const a = generateSurfaces(ir).files;
+    const b = generateSurfaces(ir).files;
+    expect(Object.keys(a).length).toBeGreaterThan(50);
+    expect(b).toEqual(a);
   });
 });

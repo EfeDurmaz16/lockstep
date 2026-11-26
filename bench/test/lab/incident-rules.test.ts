@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import { clientClassName } from "../../../src/legacy-emit/plan.js";
@@ -50,7 +51,7 @@ describe("incident rules on generated output", () => {
       "IR-02": poison(kit, { ts: `${kit.ts}\nconst after = last_id;\n` }),
       "IR-03": poison(kit, { py: `${kit.py}\nclass Color(Enum):\n    Red = "red",\n` }),
       "IR-04": poison(kit, { ts: `${kit.ts}\n// first-match Multiple matches\n` }),
-      "IR-05": poison(kit, { py: kit.py.replace("json.dumps(body)", "model_dump(exclude_unset=True)") }),
+      "IR-05": poison(kit, { py: kit.py.replace("json.dumps(without_not_given(value)", "json.dumps(value.model_dump(exclude_unset=True)") }),
       "IR-06": poison(kit, { py: `${kit.py}\nraise ApiAttributeError(from_dict())\n` }),
       "IR-07": poison(kit, { ts: `${kit.ts}\nJSON.stringify(new Set(items))\n` }),
       "IR-08": poison(kit, { ts: kit.ts.replace(/\|\s*null/g, "") + "\nupdate(data: never)\n" }),
@@ -66,16 +67,15 @@ describe("incident rules on generated output", () => {
 
   it("allows last-id continuation only inside the has_more fallback", () => {
     const rule = INCIDENT_RULES.find((row) => row.id === "IR-02")!;
-    expect(kit.ts).toContain("function hasMoreNext(");
-    expect(kit.py).toContain("def _has_more_next(");
     expect(checkIncidentRule(rule, kit).ok).toBe(true);
-    const tsGate = "if (rec.has_more !== true && rec.hasMore !== true) return undefined;";
-    // #92 narrows decoded JSON with the _is_page TypeIs guard instead of isinstance(page, dict).
-    const pyGate = 'if not _is_page(page) or (page.get("has_more") is not True and page.get("hasMore") is not True):\n        return None';
+    // Since PR 6 the fallback is the vendored runtime's afterId stepper (runtime/ts/src/pagination.ts and
+    // runtime/python/lockstep_runtime/_paging.py): it continues after the last row only when has_more is true.
+    const tsGate = "if (pathValue(body, step.hasMore) !== true || !items.length) return done;";
+    const pyGate = 'if value_at(body, step["hasMore"]) is not True or not items:\n            return None';
     expect(kit.ts).toContain(tsGate);
     expect(kit.py).toContain(pyGate);
     expect(checkIncidentRule(rule, poison(kit, { ts: kit.ts.replace(tsGate, "") })).ok).toBe(false);
-    expect(checkIncidentRule(rule, poison(kit, { py: kit.py.replace(pyGate, "if not _is_page(page):\n        return None") })).ok).toBe(false);
+    expect(checkIncidentRule(rule, poison(kit, { py: kit.py.replace(pyGate, "if not items:\n            return None") })).ok).toBe(false);
   });
 
   it("scores Harbor and measures MI from the same verdicts", () => {
@@ -99,23 +99,24 @@ describe("incident rules on generated output", () => {
     const clear = parseOpenApi("null-clear", spec);
     const dir = mkdtempSync(join(tmpdir(), "lockstep-null-"));
     writeGenerated(dir, generateSurfaces(clear).files);
-    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    expect(source).toContain("JSON.stringify(payload)");
-    expect(source).not.toContain("exclude_unset");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    const out = join(dir, ".sdk.js");
-    writeFileSync(out, js);
+    // The wire is read off a real socket: a server that records the body the generated client sent.
+    const bodies: string[] = [];
+    const recorder = createServer((request, response) => {
+      const chunks: Buffer[] = [];
+      request.on("data", (chunk: Buffer) => chunks.push(chunk));
+      request.on("end", () => {
+        bodies.push(Buffer.concat(chunks).toString("utf8"));
+        response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: "item_1", rating: null }));
+      });
+    });
+    await new Promise<void>((done) => recorder.listen(0, "127.0.0.1", done));
     const server = await startReferenceServer(clear);
     try {
-      const mod = await import(pathToFileURL(out).href);
-      const Client = mod[clientClassName(clear)];
-      const client = new Client({ baseUrl: server.url });
-      const patch = client.items.patchItem ?? client.items.patch ?? client.items.updateItem ?? client.items.update;
-      await patch("item_1", { rating: null });
-      expect(client.lastRequest?.body).toEqual({ rating: null });
+      const mod = (await import(pathToFileURL(join(dir, "sdk.ts")).href)) as Record<string, new (options: { baseUrl: string; apiKey?: string }) => Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>>;
+      const Client = mod[clientClassName(clear)]!;
+      const client = new Client({ baseUrl: `http://127.0.0.1:${(recorder.address() as AddressInfo).port}`, apiKey: "test" });
+      await client.items!.update!("item_1", { rating: null });
+      expect(bodies.map((body) => JSON.parse(body) as unknown)).toEqual([{ rating: null }]);
       const echoed = await fetch(`${server.url}/items/item_1`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -124,6 +125,7 @@ describe("incident rules on generated output", () => {
       expect(echoed.ok).toBe(true);
     } finally {
       await server.close();
+      await new Promise<void>((done) => recorder.close(() => done()));
     }
   });
 });

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ApiIR } from "../../src/ir.js";
-import { generateSurfaces } from "./compat.js";
+import { generateSurfaces, pySdkSource, tsSdkSource } from "./compat.js";
 
 export const INCIDENT_RULES_VERSION = "incident-rules-0.1";
 
@@ -32,6 +32,8 @@ export interface GeneratedKit {
   py: string;
   cli: string;
   mcp: string;
+  /** The Python files one by one, when the SDK is a package tree (a rule that reads a file's head needs them). */
+  pyFiles?: string[];
 }
 
 /** Every wd-001..100 row. Codegen rows are the MI denominator. */
@@ -171,6 +173,15 @@ const HAS_MORE_FALLBACKS: { pattern: RegExp; gate: RegExp }[] = [
     pattern: /def _has_more_next\([\s\S]*?\n\n\n/g,
     gate: /page\.get\("has_more"\) is not True and page\.get\("hasMore"\) is not True\):\s*return None/,
   },
+  // The native runtimes (PR 6): the afterId stepper continues after the last row only when has_more is true.
+  {
+    pattern: /case "afterId": \{[\s\S]*?\n    \}\n/g,
+    gate: /if \(pathValue\(body, step\.hasMore\) !== true \|\| !items\.length\) return done;/,
+  },
+  {
+    pattern: /if step\["kind"\] == "afterId":[\s\S]*?(?=\n    if step\["kind"\])/g,
+    gate: /if value_at\(body, step\["hasMore"\]\) is not True or not items:\s*return None/,
+  },
 ];
 
 function withoutHasMoreFallback(text: string): string {
@@ -182,7 +193,8 @@ function withoutHasMoreFallback(text: string): string {
 
 function kitFrom(ir: ApiIR): GeneratedKit {
   const files = generateSurfaces(ir).files;
-  return { ir, ts: files["sdk.ts"] ?? "", py: files["sdk.py"] ?? "", cli: files["cli.ts"] ?? "", mcp: files["mcp.ts"] ?? "" };
+  const pyFiles = Object.keys(files).filter((path) => /^src\/[^/]+\/.+\.py$/.test(path)).map((path) => files[path]!);
+  return { ir, ts: tsSdkSource(files), py: pySdkSource(files), cli: files["cli.ts"] ?? "", mcp: files["mcp.ts"] ?? "", ...(pyFiles.length ? { pyFiles } : {}) };
 }
 
 export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVerdict {
@@ -190,12 +202,12 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
   switch (rule.id) {
     case "IR-01":
       if (has(src, /for\s*\(\s*;\s*;\s*\)/) && !has(src, /attempt/)) return { id: rule.id, ok: false, detail: "unbounded retry" };
-      if (has(kit.ts, /retry/) && !has(kit.ts, /headers\.get\(["']retry-after/i) && !has(kit.ts, /["']Retry-After["']/)) {
+      if (has(kit.ts, /retry/) && !has(kit.ts, /headers\.get\(["']retry-after/i) && !has(kit.ts, /["']Retry-After["']/) && !has(kit.ts, /retryAfter:\s*["']retry-after["']/i)) {
         return { id: rule.id, ok: false, detail: "retries do not read Retry-After" };
       }
       return { id: rule.id, ok: true, detail: "bounded retry with header" };
     case "IR-02":
-      if (has(withoutHasMoreFallback(src), /after\s*=\s*last|last_id|rows\.at\(-1\)|rows\[-1\]\.id/)) return { id: rule.id, ok: false, detail: "last-id-as-after" };
+      if (has(withoutHasMoreFallback(src), /after\s*=\s*last|last_id|rows\.at\(-1\)|rows\[-1\]\.id|items\[-1\]|pathValue\(body, step\.id\)/)) return { id: rule.id, ok: false, detail: "last-id-as-after" };
       if (has(src, /class Next\b|HasMore\.from_dict|Next\.from_dict/)) return { id: rule.id, ok: false, detail: "pagination $ref became a model" };
       const lists = kit.ir.resources.flatMap((resource) => resource.operations.filter((op) => op.kind === "list" || op.pagination));
       if (lists.length && !has(kit.ts, /async \*paginate|async \*listAll|AsyncGenerator/) && !has(kit.py, /def paginate|def list_all|yield from/)) {
@@ -214,8 +226,10 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       }
       return { id: rule.id, ok: true, detail: "thin JSON keeps variants" };
     case "IR-05":
-      if (has(src, /exclude_unset|stripEmptySlots|__SPEAKEASY_UNSET__/)) return { id: rule.id, ok: false, detail: "omit/null rewriter" };
-      if (!has(kit.ts, /JSON\.stringify\((?:body|payload)\)/) || !has(kit.py, /json\.dumps\(body\)/)) {
+      // A response model's to_dict dumps what the server set (exclude_unset keeps an explicit null there); a
+      // request body that goes through exclude_unset or an unset sentinel is the wd-034 rewriter.
+      if (has(src.replace(/def to_dict\(self\)[^\n]*\n(?:[ \t]+[^\n]*\n)*?[ \t]+return self\.model_dump\([^)\n]*\)/g, ""), /exclude_unset|stripEmptySlots|__SPEAKEASY_UNSET__/)) return { id: rule.id, ok: false, detail: "omit/null rewriter" };
+      if (!has(kit.ts, /JSON\.stringify\((?:body|payload)\)/) || !has(kit.py, /json\.dumps\((?:body|without_not_given\(value\))/)) {
         return { id: rule.id, ok: false, detail: "body not dumped as JSON" };
       }
       return { id: rule.id, ok: true, detail: "dumps keep null and []" };
@@ -225,7 +239,9 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
       if (!has(kit.ts, /response\.json\(\)|JSON\.parse\(/) || !has(kit.py, /json\.loads/)) return { id: rule.id, ok: false, detail: "no JSON parse" };
       return { id: rule.id, ok: true, detail: "raw JSON parse" };
     case "IR-07":
-      if (has(src, /\[object Object\]|aiohttp.*data=|JSON\.stringify\(\s*new Set|toISOString\(\)/)) {
+      // toISOString on a value already known to be a Date is the date's wire form; called on anything else it is wd-080.
+      const unguardedIso = src.split("\n").some((line) => line.includes("toISOString()") && !/instanceof Date/.test(line));
+      if (unguardedIso || has(src, /\[object Object\]|aiohttp.*data=|JSON\.stringify\(\s*new Set/)) {
         return { id: rule.id, ok: false, detail: "bad request encoding" };
       }
       if (has(kit.ts, /\$\{/) === false && kit.ir.resources.some((resource) => resource.operations.some((op) => op.pathParams.length))) {
@@ -253,7 +269,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
           }
         }
       }
-      if (has(kit.ts, /:\s*never\b/) && kit.ir.resources.some((resource) => resource.operations.some((op) => op.body))) {
+      if (has(kit.ts, /:\s*never\b(?!\[)/) && kit.ir.resources.some((resource) => resource.operations.some((op) => op.body))) {
         return { id: rule.id, ok: false, detail: "body typed never" };
       }
       return { id: rule.id, ok: true, detail: "IR types present" };
@@ -277,7 +293,7 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
     }
     case "IR-10":
       if (has(src, /ca_cert_data|PoolManager\(|from_dict\(|AnyOf\b/)) return { id: rule.id, ok: false, detail: "unsafe generated helper" };
-      if (has(kit.py, /from __future__/) && kit.py.trimStart().slice(20).includes("from __future__")) {
+      if ((kit.pyFiles ?? [kit.py]).some(lateFuture)) {
         return { id: rule.id, ok: false, detail: "late __future__" };
       }
       if (has(kit.ts, /\._delete\b|\bdelete\s*\(/) && has(kit.ts, /function _delete/)) return { id: rule.id, ok: false, detail: "reserved _delete" };
@@ -286,6 +302,13 @@ export function checkIncidentRule(rule: IncidentRule, kit: GeneratedKit): RuleVe
     default:
       return { id: rule.id, ok: false, detail: "no checker" };
   }
+}
+
+/** A Python file whose `from __future__` import comes after other code (only comments, blank lines and a docstring may precede it). */
+function lateFuture(text: string): boolean {
+  if (!text.includes("from __future__")) return false;
+  const head = text.replace(/^(?:[ \t]*(?:#[^\n]*)?\n)*/, "").replace(/^(?:"""[\s\S]*?"""|'''[\s\S]*?''')[ \t]*\n(?:[ \t]*(?:#[^\n]*)?\n)*/, "");
+  return !head.startsWith("from __future__");
 }
 
 export function scoreIncidentKit(ir: ApiIR): { kit: GeneratedKit; verdicts: RuleVerdict[] } {
