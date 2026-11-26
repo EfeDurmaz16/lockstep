@@ -175,10 +175,12 @@ describe("consumer quickstart safety", () => {
     expect(readme).toContain("```ts\n// unrunnable\n");
     // The native method takes the whole body as one `body` value in its params (design-pr6 4.12), so the call is
     // `create({ body: <value> })`: the value itself is never spread into invented object fields.
-    const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: { operationId: string; fields: { id: string; in: string; names: { ts?: string } }[] }[] };
-    const create = contract.operations.find((op) => op.operationId === "createMessage");
-    expect(create?.fields.filter((field) => field.in === "body").map((field) => [field.id, field.names.ts])).toEqual([["body", "body"]]);
     const literal = _name === "primitive" ? '"Hello, world!"' : '["Hello, world!"]';
+    const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: { operationId: string; fields: { id: string; in: string; names: { ts?: string; python?: string } }[] }[] };
+    const create = contract.operations.find((op) => op.operationId === "createMessage");
+    // Python takes the same value as the `body` keyword; a method without it sent no body at all.
+    expect(create?.fields.filter((field) => field.in === "body").map((field) => [field.id, field.names.ts, field.names.python])).toEqual([["body", "body", "body"]]);
+    expect(readme).toContain(`client.messages.create(body=${literal})`);
     expect(readme).toContain(`client.messages.create({ body: ${literal} })`);
     expect(readme).not.toMatch(/client\.messages\.create\(\{ (?!body: )/);
     expect(readme).not.toContain("{ ... }");
