@@ -82,6 +82,16 @@ describe("kitIdentity", () => {
     });
   });
 
+  test("a client class never takes the name of a runtime client base it extends", () => {
+    // Sentry's title "API Reference" spelled APIClient, and its async twin AsyncAPIClient is the Python runtime's base:
+    // the kit's _client.py could not import the base and declare the class under one spelling.
+    expect(kitIdentity(titled("API Reference")).clientClass).toEqual({ ts: "ApiClient", python: "ApiClient", pythonAsync: "AsyncApiClient", go: "Client" });
+    expect(kitIdentity(titled("Sync API Client")).clientClass).toMatchObject({ ts: "SyncApiClient", pythonAsync: "AsyncSyncApiClient" });
+    // BaseClient is the TypeScript runtime's base.
+    expect(kitIdentity(titled("Base")).clientClass).toMatchObject({ ts: "BaseApiClient", python: "BaseApiClient" });
+    expect(kitIdentity(titled("Harbor")).clientClass.ts).toBe("HarborClient");
+  });
+
   test("a tokenEnv override names the credential; a LOCKSTEP_ tokenEnv is the project default and counts as unset", () => {
     expect(kitIdentity(titled("Ledgerline API"), { tokenEnv: "LEDGER_TOKEN" })).toMatchObject({ credentialEnv: "LEDGER_TOKEN", baseUrlEnv: "LEDGERLINE_BASE_URL" });
     expect(kitIdentity(titled("Harbor"), { tokenEnv: "LOCKSTEP_TOKEN" }).credentialEnv).toBe("HARBOR_API_KEY");

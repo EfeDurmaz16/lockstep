@@ -87,10 +87,21 @@ function classWords(title: string): string[] {
   return parts;
 }
 
+/**
+ * The client bases the vendored runtimes declare: TypeScript's BaseClient (runtime/ts/src/client.ts) and Python's
+ * SyncAPIClient and AsyncAPIClient (runtime/python/lockstep_runtime). The kit's client module imports its base and
+ * declares the client class, so neither the class nor its Python async twin may be spelled like one.
+ */
+const RUNTIME_CLIENT_BASES: ReadonlySet<string> = new Set(["BaseClient", "SyncAPIClient", "AsyncAPIClient"]);
+
 function clientClassOf(title: string): string {
   const pascal = classWords(title).map((part) => part[0]!.toUpperCase() + part.slice(1)).join("") || "Api";
   const withClient = pascal.endsWith("Client") ? pascal : `${pascal}Client`;
-  return /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
+  const named = /^[A-Za-z_]/.test(withClient) ? withClient : `Api${withClient}`;
+  if (!RUNTIME_CLIENT_BASES.has(named) && !RUNTIME_CLIENT_BASES.has(`Async${named}`)) return named;
+  // "APIClient" and "SyncAPIClient" spell the acronym as a word ("ApiClient"); "BaseClient" says what it is ("BaseApiClient").
+  const stem = named.slice(0, -"Client".length);
+  return stem.endsWith("API") ? `${stem.slice(0, -3)}ApiClient` : `${stem}ApiClient`;
 }
 
 /** The Go package: one lower-case word from the client class's name, through the Go profile's package spelling. */
