@@ -91,6 +91,15 @@ function setHeaders(headers: Headers, values: Readonly<Record<string, string | n
   }
 }
 
+/** The parsed GraphQL envelope, or the text when it is not JSON (then it carries no data and fails). */
+function graphqlEnvelope(text: string): unknown {
+  try {
+    return parseJson(text);
+  } catch {
+    return text;
+  }
+}
+
 export abstract class BaseClient {
   readonly baseUrl!: string;
   protected readonly options!: ClientOptions;
@@ -238,6 +247,8 @@ export abstract class BaseClient {
       return new Stream({ response, requestId: sent.requestId, dialect: this.constants.streamDialect, abort: sent.abort, signal: sent.signal, idleTimeoutMs: sent.timeout, reconnect, secrets: sent.placed.secrets }) as T;
     }
     if (kind === "bytes") return response as T;
+    // A GraphQL answer is the envelope whatever its content type; an empty one carries no data and fails.
+    if (op.graphql && kind !== "text") return this.graphqlData(op, op.graphql.field, bytes?.byteLength ? graphqlEnvelope(new TextDecoder().decode(bytes)) : undefined, sent) as T;
     if (kind === "empty" || bytes === undefined || bytes.byteLength === 0) return undefined as T;
     const text = new TextDecoder().decode(bytes);
     if (kind === "text") return text as T;
@@ -266,7 +277,11 @@ export abstract class BaseClient {
       throw new ApiError({ message: `${this.constants.product}: ${op.id}: ${message}`, status: sent.response.status, requestId: sent.requestId, headers: sent.response.headers, body: value });
     }
     const data = envelope["data"];
-    return data !== null && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>)[field] : undefined;
+    // A field that never arrived is a failure, not undefined (DECISIONS 2026-08-25).
+    if (data === null || typeof data !== "object" || Array.isArray(data) || !(field in data)) {
+      throw new ResponseDecodeError({ message: `${this.constants.product}: ${op.id}: the GraphQL answer carried neither data for "${field}" nor an error`, status: sent.response.status, requestId: sent.requestId, headers: sent.response.headers, body: value });
+    }
+    return (data as Record<string, unknown>)[field];
   }
 
   private async reopen(op: OperationDescriptor, sent: Sent, lastEventId: string): Promise<Response> {

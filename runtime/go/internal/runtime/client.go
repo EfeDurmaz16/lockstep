@@ -544,18 +544,25 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 		return c.transportFailure(op, KindConnection, withoutURL(err))
 	}
 	media := mediaType(res.Header.Get("Content-Type"))
+	if op.GraphQL != nil && op.Response != "text" {
+		// A GraphQL answer is the envelope whatever its content type; an empty one carries no data and fails.
+		unwrapped, err := c.graphqlData(op, res, data)
+		if err != nil || unwrapped == nil {
+			return err
+		}
+		if out == nil {
+			return nil
+		}
+		if err := decodeInto(unwrapped, out); err != nil {
+			return c.transportFailure(op, KindDecode, fmt.Errorf("the %d response did not decode: %w", res.StatusCode, err))
+		}
+		return nil
+	}
 	if op.Response == "text" || (strings.HasPrefix(media, "text/") && !isJSONMedia(media)) {
 		return c.deliverText(op, data, out)
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil
-	}
-	if op.GraphQL != nil {
-		unwrapped, err := c.graphqlData(op, res, data)
-		if err != nil || unwrapped == nil {
-			return err
-		}
-		data = unwrapped
 	}
 	if media != "" && !isJSONMedia(media) {
 		// An undeclared binary body is handed over as bytes, never as text.
@@ -579,6 +586,9 @@ func (c *Client) graphqlData(op *Operation, res *http.Response, data []byte) ([]
 			Message string `json:"message"`
 		} `json:"errors"`
 	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the %d GraphQL answer carried neither data for %q nor an error", res.StatusCode, op.GraphQL.Field))
+	}
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the %d GraphQL answer did not decode: %w", res.StatusCode, err))
 	}
@@ -592,7 +602,11 @@ func (c *Client) graphqlData(op *Operation, res *http.Response, data []byte) ([]
 		return nil, e
 	}
 	field, ok := envelope.Data[op.GraphQL.Field]
-	if !ok || string(field) == "null" {
+	if !ok {
+		// A field that never arrived is a failure (DECISIONS 2026-08-25); an explicit null is a value.
+		return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the %d GraphQL answer carried neither data for %q nor an error", res.StatusCode, op.GraphQL.Field))
+	}
+	if string(field) == "null" {
 		return nil, nil
 	}
 	return field, nil
