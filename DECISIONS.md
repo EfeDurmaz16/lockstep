@@ -1615,3 +1615,17 @@ Not done, on purpose: the old harness stays under `test/helpers/legacy` as a tes
 
 What would flip it: an emitter that writes one deepObject array spelling (then the decoder can name the others as advisory); a proxy plant hook (then request lies are sent for real and the self-test's wording changes back); a founder decision that advisory `LS-REQ-INPUT-REFUSED` should fail a run.
 
+## PR 5 review fixes, second round: what is a spelling, the harness deleted, and the memory of a large check (2026-11-26)
+
+The first round left 766 failing findings on a fresh Stripe kit and the old harness under `test/helpers/legacy`. Decided:
+
+- A finding fails the run only when the wire shows a value that differs from what the spec defines. Where OpenAPI leaves the text open, the decoder reads the spelling and the judge compares the value: `True` for a boolean in a form or query (OAS 3.1.1 Appendix B leaves typed text to the implementation and recommends `true`), an array of objects written without its index, an object as bracket-named multipart parts (3.0 ignores `style` for multipart, 3.1 applies it), an array part, an empty object left out of a multipart body. Each is named once in the new advisory `LS-REQ-TEXT-SPELLING`. `[object Object]`, a zero value the caller did not give and a missing field still fail. Stripe on a fresh kit: 2,921 failing findings before the first round, 766 after it, 95 now, all read by class and real (TypeScript writes a deepObject object in the query as `[object Object]`, 83; Go sends zero values for fields not given, 12).
+- A declared input the SDK has no field or keyword for (the host says so) is `LS-KIT-CONSTRUCT-DROPPED`, advisory, blamed on the subject. Before, check passed with nothing said.
+- The legacy harness is deleted. Every test that drove an SDK through it runs subjects on recording servers and is judged by the engine (test/MIGRATION-pr5.md lists each file and the gaps). `src/wire.ts` and the cursor reader of `src/paginate.ts` moved to `bench/lab`, the only readers; the rest of `src/paginate.ts`, `src/sse.ts` and `src/severity.ts` are deleted.
+- A spec with 500 operations or more gets its check kit from a child process: the generator's heap (0.8 GB for the legacy view of Stripe) stays in the check process otherwise, because V8 keeps the pages. Below 500 the kit is generated in process, so small specs pay no process start. The Go host build gets a soft heap limit of 1536 MiB unless the environment sets one (Stripe: 2.5 GB to 1.8 GB, about 4 s slower). A Stripe check now peaks at 1.9 GB in its largest process.
+- CE-16 version 2 fails a self-test that could not measure a subject (`selfTest.unproven`).
+
+Not done, on purpose: request and result lies of the self-test are still applied to the recorded exchange, not sent through a proxy hook; the output says so. The five test helpers the port added (`kit-rig`, `judged-call`, `kit-pager`, `kit-calls`, `subjects-on-sessions`) overlap and should become one.
+
+What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
+
