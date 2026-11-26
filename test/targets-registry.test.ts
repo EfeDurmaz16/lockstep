@@ -10,9 +10,7 @@ import {
   languageOf,
   PROFILES,
   PY_CLIENT_MEMBERS,
-  PY_HARD_KEYWORDS,
   PY_OPERATION_CONTROL_NAMES,
-  PY_SOFT_KEYWORDS,
   PY_TYPE_RESERVED,
   PYDANTIC_MODEL_RESERVED,
   TARGETS,
@@ -23,7 +21,6 @@ import {
 import { typePascalOf } from "../src/client/names/collisions.js";
 import { goExported, kebab, pyMember, snake, tsMember } from "../src/client/names/words.js";
 import * as ident from "../src/ident.js";
-import * as pyNames from "../src/py-sdk/names.js";
 import * as cliModel from "../src/cli-kit/model.js";
 import * as shared from "../src/legacy-emit/shared.js";
 import { SURFACE_NAMES } from "../src/surface/manifest.js";
@@ -97,8 +94,6 @@ describe("target registry", () => {
   test("every moved constant is still reachable from its old file, as the same object", () => {
     expect(ident.TS_TYPE_RESERVED).toBe(TS_TYPE_RESERVED);
     expect(ident.PY_TYPE_RESERVED).toBe(PY_TYPE_RESERVED);
-    expect(pyNames.PY_HARD_KEYWORDS).toBe(PY_HARD_KEYWORDS);
-    expect(pyNames.PY_SOFT_KEYWORDS).toBe(PY_SOFT_KEYWORDS);
     expect(cliModel.CLI_BUILTINS).toBe(CLI_BUILTINS);
     expect(cliModel.CLI_GLOBAL_FLAGS).toBe(CLI_GLOBAL_FLAGS);
     expect(shared.JS_CLIENT_MEMBERS).toBe(JS_CLIENT_MEMBERS);
@@ -108,7 +103,6 @@ describe("target registry", () => {
     expect(shared.PYDANTIC_MODEL_RESERVED).toBe(PYDANTIC_MODEL_RESERVED);
     // The functions that read the private moved sets still see them.
     expect(ident.jsIdent("delete")).toBe("delete_");
-    expect(pyNames.pyModuleName("type")).toBe("type_");
   });
 
   test("the runtime's own type names and the pascal rule have one copy, which src/legacy-emit/shared.ts re-exports", () => {
