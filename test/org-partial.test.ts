@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGitHubReader } from "../src/org/github.js";
-import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
+import { localRepoView, partialRepoView, publicPageStatus, remoteRepoView, repoCommitsSince, repoPageStatus, repoResolves, repoTags, resolveRepo, cloneUrl } from "../src/org/repo-view.js";
 import { factStoreFromSnapshot, memoryFactStore, OfflineMiss } from "../src/org/store.js";
 import { createRunMeter, type RepoListing } from "../src/org/types.js";
 import { detectGenerator } from "../src/read/dialects/fingerprint.js";
@@ -63,18 +63,21 @@ describe("org repo view over a partial clone", () => {
     const tree = await view.list();
     expect(tree).toContainEqual({ path: "src/client.ts", type: "blob" });
     expect(await view.read("package.json")).toBe('{ "name": "acme", "version": "1.0.0" }\n');
+    // A path the tree does not list is not at this commit: it is answered without a raw read.
     expect(await view.read("no-such-file")).toBeUndefined();
     expect(view.link("src/client.ts", 2)).toBe(`https://github.com/acme/acme-node/blob/${repo.shas[2]}/src/client.ts#L2`);
     const fingerprint = await detectGenerator(view);
     expect(fingerprint).toMatchObject({ generator: "stainless", confidence: "certain" });
     expect(api.exchanges()).toHaveLength(0);
     expect(github.limits().calls).toBe(0);
-    expect(raw.exchanges().map((exchange) => exchange.response?.status)).toEqual([429, 429, 429]);
-    expect(meter.rawFetches).toBe(3);
+    expect(raw.exchanges().map((exchange) => exchange.response?.status)).toEqual([429, 429]);
+    expect(raw.exchanges().some((exchange) => exchange.request.path.endsWith("/no-such-file"))).toBe(false);
+    expect(meter.rawFetches).toBe(2);
     expect(meter.clones).toBe(1);
     expect(await repoTags(ref!, ctx, store, meter)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
     const since = await repoCommitsSince(ref!, "v1.0.0", ctx, store, meter);
-    expect(since?.map((commit) => [commit.sha, commit.files])).toEqual([
+    expect(since?.truncated).toBe(false);
+    expect(since?.commits.map((commit) => [commit.sha, commit.files])).toEqual([
       [repo.shas[2], ["README.md"]],
       [repo.shas[1], ["src/client.ts"]],
     ]);
@@ -93,9 +96,11 @@ describe("org repo view over a partial clone", () => {
       expect(await replay.read("no-such-file")).toBeUndefined();
       expect(await detectGenerator(replay)).toEqual(fingerprint);
       expect(await repoTags(again!, dead, offline)).toEqual([{ name: "v1.0.0", sha: repo.shas[0] }]);
-      expect((await repoCommitsSince(again!, "v1.0.0", dead, offline))?.length).toBe(2);
+      expect((await repoCommitsSince(again!, "v1.0.0", dead, offline))?.commits.length).toBe(2);
       expect(await repoCommitsSince(again!, "no-such-tag", dead, offline)).toBeUndefined();
-      await expect(replay.read("src/never-read.ts")).rejects.toBeInstanceOf(OfflineMiss);
+      // A file the tree lists and the run never read is not in the snapshot; a path the tree does not list needs no answer.
+      await expect(replay.read("README.md")).rejects.toBeInstanceOf(OfflineMiss);
+      expect(await replay.read("src/never-read.ts")).toBeUndefined();
     } finally {
       rmSync(dead.workspace.root, { recursive: true, force: true });
     }
@@ -114,7 +119,8 @@ describe("org repo view over a partial clone", () => {
       expect(await view.list()).toHaveLength(42);
       expect(view.truncated).toBe(false);
       expect(JSON.parse((await view.read("package.json"))!)).toMatchObject({ name: "jotform", version: "1.0.1" });
-      expect(await view.read("no-such-file")).toBeUndefined();
+      // A path the tree does not list is not at this commit: it is answered without a raw read.
+    expect(await view.read("no-such-file")).toBeUndefined();
       expect(await detectGenerator(view)).toMatchObject({ generator: "none", confidence: "none" });
       expect(github.limits().calls).toBe(1);
       // The token goes to the API only, never to raw.
@@ -168,6 +174,76 @@ describe("org repo view over a partial clone", () => {
       expect(header(pages.exchanges()[0]!.request, "authorization")).toBeUndefined();
     } finally {
       await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // github.com answers HEAD with content-encoding: gzip and no body. Decoding that empty body threw, so the
+  // dead-package-pointer input never stored a status and every replay missed it.
+  it("keeps a HEAD status whose answer says gzip and has no body, and replays it offline", async () => {
+    const pages = await serve({ steps: [{ match: { method: "HEAD", path: "/acme/old-sdk" }, respond: [{ status: 404, headers: { "content-encoding": "gzip", "content-type": "text/html; charset=utf-8" } }] }] });
+    const ctx = loopbackContext({}, { now: () => NOW });
+    try {
+      const store = memoryFactStore(() => NOW);
+      expect(await publicPageStatus(`${pages.url}/acme/old-sdk`, ctx, store)).toBe(404);
+      expect(store.snapshot().entries.map((entry) => entry.key)).toEqual([{ kind: "http", url: `HEAD ${pages.url}/acme/old-sdk` }]);
+      const replay = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+      expect(await publicPageStatus(`${pages.url}/acme/old-sdk`, ctx, replay)).toBe(404);
+      expect(pages.exchanges()).toHaveLength(1);
+    } finally {
+      await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // The key named the web endpoint, so a snapshot recorded under one endpoint missed under another (5 of 19
+  // snapshots missed when replayed with a loopback githubWeb).
+  it("keeps a repository page status under its github.com address, so a replay under other endpoints finds it", async () => {
+    const pages = await serve({ steps: [{ match: { method: "HEAD", path: "/acme/old-sdk" }, respond: [{ status: 404 }] }] });
+    const ctx = loopbackContext({ githubWeb: `${pages.url}/` }, { now: () => NOW });
+    const dead = loopbackContext({ githubWeb: "http://127.0.0.1:9" }, { now: () => NOW });
+    try {
+      const store = memoryFactStore(() => NOW);
+      expect(await repoPageStatus({ owner: "acme", name: "old-sdk" }, ctx, store)).toBe(404);
+      expect(store.snapshot().entries.map((entry) => entry.key)).toEqual([{ kind: "http", url: "HEAD https://github.com/acme/old-sdk" }]);
+      const replay = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+      expect(await repoPageStatus({ owner: "acme", name: "old-sdk" }, dead, replay)).toBe(404);
+      expect(pages.exchanges().map((exchange) => `${exchange.request.method} ${exchange.request.path}`)).toEqual(["HEAD /acme/old-sdk"]);
+    } finally {
+      await pages.close();
+      rmSync(ctx.workspace.root, { recursive: true, force: true });
+      rmSync(dead.workspace.root, { recursive: true, force: true });
+    }
+  });
+
+  // A read a reader went on from (a manifest file that answered 500, a page or repository with no answer) left
+  // nothing in the snapshot, so the replay of a complete run met "not in the snapshot" there.
+  it("replays a failed file read, a page with no answer and a repository git cannot reach, with no request", async () => {
+    const broken = await serve({ steps: [], fallback: { status: 500, body: { text: "internal error" } } });
+    const ctx = loopbackContext({ githubWeb: git.url, githubRaw: broken.url, githubApi: api.url }, { now: () => NOW, allowLoopbackRepos: true, cacheDir: join(root, "cache-failures"), processEnv: GIT_ENV });
+    const store = memoryFactStore(() => NOW);
+    try {
+      const ref = await resolveRepo(listing, ctx, store);
+      const view = await remoteRepoView(ref!, createGitHubReader(ctx, store), ctx, store);
+      await expect(view.read("package.json")).rejects.toThrow(/answered 500$/);
+      // Live, the failure is not read back: the next read asks again.
+      await expect(view.read("package.json")).rejects.toThrow(/answered 500$/);
+      expect(broken.exchanges()).toHaveLength(2);
+      expect(await publicPageStatus("http://127.0.0.1:9/acme/gone", ctx, store)).toBe(0);
+      expect(await repoResolves({ owner: "acme", name: "no-such-repo" }, ctx, store)).toBe(false);
+      const dead = loopbackContext({ githubWeb: "http://127.0.0.1:9", githubRaw: "http://127.0.0.1:9", githubApi: "http://127.0.0.1:9" }, { now: () => NOW, allowLoopbackRepos: true, processEnv: GIT_ENV });
+      try {
+        const offline = factStoreFromSnapshot(JSON.parse(JSON.stringify(store.snapshot())), () => NOW);
+        const replay = await remoteRepoView((await resolveRepo(listing, dead, offline))!, createGitHubReader(dead, offline), dead, offline);
+        await expect(replay.read("package.json")).rejects.toThrow(/answered 500$/);
+        expect(await publicPageStatus("http://127.0.0.1:9/acme/gone", dead, offline)).toBe(0);
+        expect(await repoResolves({ owner: "acme", name: "no-such-repo" }, dead, offline)).toBe(false);
+        expect(await repoResolves({ owner: "acme", name: "never-asked" }, dead, offline).catch((error: unknown) => error)).toBeInstanceOf(OfflineMiss);
+      } finally {
+        rmSync(dead.workspace.root, { recursive: true, force: true });
+      }
+    } finally {
+      await broken.close();
       rmSync(ctx.workspace.root, { recursive: true, force: true });
     }
   });

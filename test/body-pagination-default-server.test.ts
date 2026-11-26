@@ -5,11 +5,10 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { clientClassName, generateSurfaces, tsEnvPrefix } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
-import { proposeScenarios, scenarioInputGaps } from "../src/propose.js";
+import { generateSurfaces, graphOf, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { kitIdentity } from "../src/client/identity.js";
 import { spawnPython } from "../src/python-floor.js";
-import { startReferenceServer } from "../src/serve.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -244,15 +243,6 @@ describe("body pagination and client server defaults", () => {
         totalPagesPath: "$.pagination.totalPages",
       });
       expect(single?.pagination).toBeUndefined();
-      const proposed = proposeScenarios(ir).find((scenario) => scenario.reason === "pagination");
-      expect(proposed?.steps.map((step) => step.body)).toEqual([
-        { filter: "filter_1", limit: 2, page: 1 },
-        { filter: "filter_1", limit: 2, page: 2 },
-      ]);
-      expect(proposed?.needsHuman).toEqual(["body"]);
-      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
-      expect(proposed?.steps.every((step) => step.query === undefined)).toBe(true);
-
       const files = generateSurfaces(ir).files;
       expect(generateSurfaces(parseOpenApi("body-pages.json", spec(server.url))).files).toEqual(files);
       expect(files["sdk.ts"]).not.toContain("paginateSingles");
@@ -277,14 +267,9 @@ describe("body pagination and client server defaults", () => {
       expect(bodies.every((body) => body.filter === "keep" && body.limit === 2)).toBe(true);
       expect(new Set(bodies.map((body) => Number(body.page)))).toEqual(new Set([1, 2]));
 
-      const reference = await startReferenceServer(ir);
-      try {
-        const referenceRows: string[] = [];
-        for await (const row of new Client({ baseUrl: reference.url }).things.paginate(input)) referenceRows.push(row.id);
-        expect(referenceRows).toHaveLength(5);
-      } finally {
-        await reference.close();
-      }
+      // The walk over the reference server that stood here is gone (test/MIGRATION-pr5.md): the stand-in
+      // gives a list role to GET collections only, so a POST list with its page in the body is answered
+      // with the same example page every time and has no rows to walk.
     } finally {
       await server.close();
     }
@@ -325,15 +310,6 @@ describe("body pagination and client server defaults", () => {
     });
     try {
       const ir = parseOpenApi("pager-dx.json", pagerDxSpec(server.url));
-      const proposed = proposeScenarios(ir).find((scenario) =>
-        scenario.reason === "pagination" && scenario.steps[0]?.operation === "listStringThings",
-      );
-      expect(proposed?.steps.map((step) => step.body)).toEqual([
-        { filter: "filter_1", limit: "2", page: "1" },
-        { filter: "filter_1", limit: "2", page: "2" },
-      ]);
-      expect(proposed?.needsHuman).toEqual(["body"]);
-      expect(proposed ? scenarioInputGaps(ir, proposed) : ["missing proposal"]).toEqual([]);
       const files = generateSurfaces(ir).files;
       const dir = mkdtempSync(join(tmpdir(), "lockstep-pager-dx-"));
       writeGenerated(dir, files);
@@ -401,7 +377,7 @@ describe("body pagination and client server defaults", () => {
       }>;
       const Client = mod[clientClassName(ir)]!;
       // The env var carries the API's name, never the generator's.
-      envName = `${tsEnvPrefix(ir)}_BASE_URL`;
+      envName = kitIdentity(graphOf(ir)).baseUrlEnv;
       previous = process.env[envName];
       delete process.env[envName];
       expect((await new Client().raw.getDefault()).origin).toBe("spec");

@@ -10,6 +10,7 @@
 
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationsOf } from "../ir.js";
+import { compileRoutes, matchAll, pathShape } from "../match/route.js";
 import type { GoKitPlan, GoOperationPlan } from "./emit.js";
 import type { GoModels } from "./model.js";
 import { goString, sanitizeDoc } from "./names.js";
@@ -152,13 +153,32 @@ function routePattern(path: string): string {
   return `^${path.split(/\{[^}]+\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("[^/]+")}$`;
 }
 
+/**
+ * The stub answers with the first route whose pattern matches, so a route goes in front of every route that is
+ * more general than it: GET /api_keys/permissions before GET /api_keys/{id}, which would otherwise answer it
+ * with an API key. More general is the kernel's routing rule (a literal segment beats a hole, left to right);
+ * every other pair keeps its order.
+ */
+function stubRouteOrder<T extends { op: Operation }>(routes: readonly T[]): T[] {
+  const table = compileRoutes(routes.map((route, index) => ({ method: route.op.method, path: route.op.path, value: index })));
+  const order: number[] = [];
+  routes.forEach((route, index) => {
+    const hits = matchAll(table, route.op.method, route.op.path.replace(/\{[^}]*\}/g, "~")).map((hit) => hit.value);
+    const shape = pathShape(route.op.path);
+    const wider = new Set(hits.slice(hits.indexOf(index) + 1).filter((other) => pathShape(routes[other]!.op.path) !== shape));
+    const at = order.findIndex((other) => wider.has(other));
+    order.splice(at < 0 ? order.length : at, 0, index);
+  });
+  return order.map((index) => routes[index]!);
+}
+
 function exampleFile(api: ApiIR, plan: GoKitPlan, models: GoModels): string {
   const pkg = plan.pkg;
   const picks = pickExamples(api, plan, models);
   const pager = pickPager(api, plan);
-  // The pager route goes first: it answers its follow-up page with an empty
-  // page, and the first matching route wins.
-  const routes = [...(pager ? [pager] : []), ...picks];
+  // The pager route goes first among routes of one shape: it answers its follow-up page with an empty page,
+  // and the first matching route wins.
+  const routes = stubRouteOrder([...(pager ? [pager] : []), ...picks]);
   const routeRows = routes.map((pick) => {
     const op = pick.op;
     const row = [
@@ -689,7 +709,7 @@ function docFile(api: ApiIR, plan: GoKitPlan, ctx: GoRuntimeContext): string {
 // Package ${plan.pkg} is the Go client for the ${ctx.product} API (version ${api.version}).
 ${description ? `//\n${description.split("\n").map((line) => (line ? `// ${line}` : "//")).join("\n")}\n` : ""}//
 // Create one client and share it. It reads the credential from
-// ${plan.envPrefix}_API_KEY and the base URL from ${plan.envPrefix}_BASE_URL:
+// ${plan.tokenEnv} and the base URL from ${plan.baseUrlEnv}:
 //
 //	client := ${plan.pkg}.NewClient()
 ${call ? `//	out, err := ${call}\n` : ""}//
@@ -740,7 +760,7 @@ import (
 )
 
 func main() {
-	client := ${pkg}.NewClient() // reads ${plan.envPrefix}_API_KEY and ${plan.envPrefix}_BASE_URL
+	client := ${pkg}.NewClient() // reads ${plan.tokenEnv} and ${plan.baseUrlEnv}
 	ctx := context.Background()
 	${quickstart.split("\n").join("\n\t")}
 }
@@ -750,9 +770,9 @@ func main() {
 
 | Option | Effect |
 | --- | --- |
-| \`WithAPIKey(key)\` | Credential for the declared security schemes. Wins over \`${plan.envPrefix}_API_KEY\`. |
+| \`WithAPIKey(key)\` | Credential for the declared security schemes. Wins over \`${plan.tokenEnv}\`. |
 | \`WithCredential(scheme, value)\` | Credential for one named scheme, for operations that need two. |
-| \`WithBaseURL(url)\` | Another server. Wins over \`${plan.envPrefix}_BASE_URL\`. Default \`${api.baseUrl}\`. |
+| \`WithBaseURL(url)\` | Another server. Wins over \`${plan.baseUrlEnv}\`. Default \`${api.baseUrl}\`. |
 | \`WithHTTPClient(doer)\` | Any \`Do(*http.Request)\`: proxies, mTLS, tracing, a test server. |
 | \`WithHeader(name, value)\`, \`WithQueryParam(name, value)\` | Extra header or query parameter. |
 | \`WithMaxRetries(n)\`, \`WithTimeout(d)\` | Retry budget and per-attempt timeout (default 2 and 80s). For a stream or a download the timeout bounds the wait for headers; the context bounds the body. |

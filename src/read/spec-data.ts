@@ -17,5 +17,13 @@ export function specViewFromData(data: SpecViewData): SpecView {
     data.operations.map((operation) => ({ method: operation.method, path: operation.matchPath, value: operation })),
     { basePaths: data.basePaths },
   );
-  return { ...data, table, match: (method: string, rawPath: string) => matchRoute(table, method, rawPath) };
+  return { ...data, table, match: (method: string, rawPath: string) => matchRoute(table, method, requestPath(rawPath)) };
+}
+
+/** The request path of a full URL, or the text itself. */
+function requestPath(raw: string): string {
+  const authority = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i.exec(raw)?.[0];
+  if (!authority) return raw;
+  const rest = raw.slice(authority.length);
+  return rest.startsWith("/") ? rest : `/${rest}`;
 }

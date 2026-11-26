@@ -1,16 +1,21 @@
 import { createServer, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
-import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
+import { spawnSync } from "node:child_process";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import type { Contract } from "../src/contract/types.js";
 import { parseGraphql } from "../src/graphql.js";
-import { compare, runHttp, runPython, runTs } from "../src/harness.js";
-import { executeScenario } from "../src/scenario.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
+import { kitSubjects } from "../src/subjects/kit.js";
+import type { KitSubjectId } from "../src/subjects/types.js";
+import type { Script } from "../src/wirekit/script.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { callOf, subjectsOnSessions, type SubjectsOnSessions } from "./support/subjects-on-sessions.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
 type APIPromise<T = unknown> = Promise<T> & {
@@ -82,178 +87,89 @@ async function rejection(promise: Promise<unknown>): Promise<Error & Record<stri
   throw new Error("expected generated GraphQL call to reject");
 }
 
-describe("generated TypeScript GraphQL transport", () => {
-  it("keeps conformance red when HTTP and every generated SDK reject the same GraphQL error envelope", async () => {
-    const schemaPath = resolve("examples/linear/schema.graphql");
-    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operation = ir.resources.flatMap((resource) => resource.operations)
-      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
-    expect(operation).toBeDefined();
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-graphql-all-fail-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
-    const server = await listen((response) => graphqlFailure(response, 200, "application/json"));
-    try {
-      const steps = [{ name: "priority-values", operationId: operation!.id, args: {} }];
-      const options = { baseUrl: server.url, token: "fixture-token" };
-      const http = await runHttp(ir, steps, options);
-      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, options);
-      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, options);
-      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, options);
-      expect([...http, ...ts, ...py, ...pyAsync]).toEqual([
-        expect.objectContaining({ surface: "http", ok: false, status: 200, failureKind: "graphql" }),
-        expect.objectContaining({ surface: "ts", ok: false, status: 200 }),
-        expect.objectContaining({ surface: "py", ok: false, status: 200 }),
-        expect.objectContaining({ surface: "py", ok: false, status: 200 }),
-      ]);
-      const report = compare(http, [...ts, ...py, ...pyAsync], ir.schemas);
-      expect(report.ok).toBe(false);
-      expect(report.mismatches).toEqual([
-        expect.objectContaining({
-          surface: "http",
-          label: "oracle",
-          cause: "HTTP oracle failed unexpectedly: GraphQL response contained 1 error",
-        }),
-      ]);
-    } finally {
-      await server.close();
-    }
-  }, 40_000);
+const SUBJECTS: readonly KitSubjectId[] = ["ts", "python", "python-async", "cli", "mcp"];
+const PRIORITY_VALUES = "POST /graphql#issuePriorityValues";
+const uv = spawnSync("which", ["uv"], { encoding: "utf8" }).status === 0;
+if (!uv) console.warn("graphql-transport: no uv on PATH, the Python subjects are expected to report toolchain-missing");
+const partial = { data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] }, errors: [{ message: "partial failure" }] };
 
-  it.each([
-    { status: 200, contentType: "application/json" },
-    { status: 500, contentType: "application/json" },
-    { status: 200, contentType: "text/event-stream" },
-  ])("marks GraphQL errors as HTTP-oracle failures at status $status with $contentType and preserves partial data", async ({ status, contentType }) => {
+// The Linear kit's surfaces as subjects, each on its own recording server. `check` refuses GraphQL
+// SDL (exit 2), so the kit's GraphQL behavior is asked of the subjects directly. The engine's
+// contract reads OpenAPI only; the subjects use it to rename stale keys and drop dispatch
+// constants, neither of which a GraphQL kit has, so an empty one stands in.
+describe("every surface of the generated GraphQL kit, over HTTP", () => {
+  const scratch = mkdtempSync(join(tmpdir(), "lockstep-graphql-subjects-"));
+  const runtime = createRuntimeContext({ cwd: scratch, processEnv: process.env, cacheDir: join(scratch, "cache") });
+  const noContract = { keys: () => [], operation: () => undefined } as unknown as Contract;
+  let bench: SubjectsOnSessions;
+  let calls = 0;
+
+  beforeAll(async () => {
     const schemaPath = resolve("examples/linear/schema.graphql");
     const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operation = ir.resources.flatMap((resource) => resource.operations)
-      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
-    expect(operation).toBeDefined();
-    let hits = 0;
-    const server = await listen((response) => {
-      hits += 1;
-      graphqlFailure(response, status, contentType);
-    });
-    try {
-      const [observation] = await runHttp(ir, [{
-        name: "priority-values",
-        operationId: operation!.id,
-        args: {},
-      }], server.url);
-      expect(observation).toMatchObject({
-        surface: "http",
-        ok: false,
-        status,
-        error: "GraphQL response contained 1 error",
-        value: [{ priority: 1, label: "Urgent" }],
-        response: {
-          status,
-          body: {
-            data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
-            errors: [{ message: "partial failure" }],
-          },
-        },
-      });
-      expect(hits).toBe(1);
-      const report = compare([observation!], [{
-        surface: "ts",
-        step: "priority-values",
-        operationId: operation!.id,
-        ok: true,
-        status,
-        value: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
-      }], ir.schemas);
-      expect(report.ok).toBe(false);
-      expect(report.mismatches[0]?.cause).toContain("HTTP failed while ts succeeded: GraphQL response contained 1 error");
-    } finally {
-      await server.close();
-    }
+    const kitDir = join(scratch, "kit");
+    writeGenerated(kitDir, generateSurfaces(ir, { sanitizeIds: true }).files);
+    bench = await subjectsOnSessions(SUBJECTS, (deps) => kitSubjects(kitDir, "generated", SUBJECTS, deps), { contract: noContract, runtime, scratch, credential: "fixture-token" });
+  }, 120_000);
+
+  afterAll(async () => {
+    await bench?.close();
+    await runtime.workspace.dispose();
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  const answer = (status: number, body: unknown, contentType = "application/json"): Script => ({
+    steps: [{ match: { method: "POST", path: "/graphql" }, respond: [{ status, headers: { "content-type": contentType, "x-request-id": `gql-${status}` }, body: body === undefined ? { empty: true } : { text: JSON.stringify(body) } }] }],
   });
 
   it.each([
-    { name: "a 500 without an errors array", status: 500, body: { message: "internal" } },
+    { name: "errors with partial data at 200", status: 200, body: partial, contentType: "application/json" },
+    { name: "errors with partial data at 500", status: 500, body: partial, contentType: "application/json" },
+    { name: "errors with partial data at 200 labelled text/event-stream", status: 200, body: partial, contentType: "text/event-stream" },
+    { name: "an errors-only envelope", status: 200, body: { errors: [{ message: "execution refused" }] }, contentType: "application/json" },
+  ])("each surface fails on $name, once, without a retry", async ({ status, body, contentType }) => {
+    for (const id of SUBJECTS) {
+      const subject = bench.subject(id);
+      if (!uv && (id === "python" || id === "python-async")) continue;
+      expect(subject.loadFailure(), id).toBeUndefined();
+      const got = await subject.invoke(callOf(`gql-${(calls += 1)}`, PRIORITY_VALUES, answer(status, body, contentType)));
+      expect(got.kind, id).toBe("ran");
+      if (got.kind !== "ran") continue;
+      expect(got.outcome.kind, `${id}: ${JSON.stringify(got.outcome)}`).toBe("error");
+      if (got.outcome.kind === "error") expect(got.outcome.error, id).toMatchObject({ isSdkError: true, status });
+      expect(got.records.map((record) => [record.exchange.request.method, record.exchange.request.path, record.exchange.response?.status]), id).toEqual([["POST", "/graphql", status]]);
+    }
+  }, 120_000);
+
+  it.each([
     { name: "a 200 that omits the selected field", status: 200, body: { data: {} } },
-  ])("reports the reader message instead of an error count for $name", async ({ status, body }) => {
-    const schemaPath = resolve("examples/linear/schema.graphql");
-    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operation = ir.resources.flatMap((resource) => resource.operations)
-      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
-    expect(operation).toBeDefined();
-    const server = await listen((response) => graphqlEnvelope(response, status, body));
-    try {
-      const [observation] = await runHttp(ir, [{
-        name: "priority-values",
-        operationId: operation!.id,
-        args: {},
-      }], server.url);
-      expect(observation).toMatchObject({
-        ok: false,
-        status,
-        failureKind: "graphql",
-        error: 'GraphQL response carried neither data for "issuePriorityValues" nor an error',
-        response: { body },
-      });
-      expect(observation).toHaveProperty("value", undefined);
-    } finally {
-      await server.close();
+    { name: "a 200 with null data", status: 200, body: { data: null } },
+    { name: "a 500 without an errors array", status: 500, body: { message: "internal" } },
+  ])("each surface fails on $name", async ({ status, body }) => {
+    for (const id of SUBJECTS) {
+      if (!uv && (id === "python" || id === "python-async")) continue;
+      const got = await bench.subject(id).invoke(callOf(`gql-${(calls += 1)}`, PRIORITY_VALUES, answer(status, body)));
+      expect(got.kind, id).toBe("ran");
+      if (got.kind !== "ran") continue;
+      expect(got.outcome.kind, `${id}: ${JSON.stringify(got.outcome)}`).toBe("error");
+      expect(got.records.length, id).toBeGreaterThan(0);
+      expect(got.records.every((record) => record.exchange.request.path === "/graphql"), id).toBe(true);
     }
-  });
+  }, 120_000);
 
-  it("captures from partial data on an error envelope with the shape a success uses", async () => {
-    const schemaPath = resolve("examples/linear/schema.graphql");
-    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operations = ir.resources.flatMap((resource) => resource.operations);
-    const list = operations.find((candidate) => candidate.graphql?.field === "issuePriorityValues");
-    const byId = operations.find((candidate) => candidate.graphql?.field === "issue");
-    expect(list).toBeDefined();
-    expect(byId).toBeDefined();
-    const server = await listen((response) => graphqlEnvelope(response, 200, {
-      data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
-      errors: [{ message: "partial failure" }],
-    }));
-    try {
-      const run = await executeScenario(ir, {
-        name: "capture-partial",
-        steps: [
-          { name: "priority-values", operation: list!.id, capture: { label: "$.0.label" } },
-          { name: "issue", operation: byId!.id, args: { id: "$label" } },
-        ],
-      }, { baseUrl: server.url, token: "fixture-token" }, []);
-      expect(run.report.mismatches.map((mismatch) => mismatch.step)).toEqual(["priority-values", "issue"]);
-      expect(run.steps[1]?.args).toEqual({ id: "Urgent" });
-    } finally {
-      await server.close();
+  it("each surface returns the selected value of an envelope with no errors", async () => {
+    for (const id of SUBJECTS) {
+      if (!uv && (id === "python" || id === "python-async")) continue;
+      const got = await bench.subject(id).invoke(callOf(`gql-${(calls += 1)}`, PRIORITY_VALUES, answer(200, { data: partial.data })));
+      expect(got.kind, id).toBe("ran");
+      if (got.kind !== "ran") continue;
+      expect(got.outcome, id).toEqual({ kind: "value", value: [{ priority: 1, label: "Urgent" }] });
+      expect(got.records, id).toHaveLength(1);
     }
-  });
+  }, 120_000);
+});
 
-  it("marks an errors-only GraphQL envelope as a failure without inventing partial data", async () => {
-    const schemaPath = resolve("examples/linear/schema.graphql");
-    const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
-    const operation = ir.resources.flatMap((resource) => resource.operations)
-      .find((candidate) => candidate.graphql?.field === "issuePriorityValues");
-    expect(operation).toBeDefined();
-    const server = await listen((response) => {
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ errors: [{ message: "execution refused" }] }));
-    });
-    try {
-      const [observation] = await runHttp(ir, [{
-        name: "priority-values",
-        operationId: operation!.id,
-        args: {},
-      }], server.url);
-      expect(observation).toMatchObject({
-        ok: false,
-        status: 200,
-        error: "GraphQL response contained 1 error",
-        response: { body: { errors: [{ message: "execution refused" }] } },
-      });
-      expect(observation).toHaveProperty("value", undefined);
-    } finally {
-      await server.close();
-    }
-  });
-
+describe("generated TypeScript GraphQL transport", () => {
   it.each([
     { status: 200, contentType: "application/json" },
     { status: 200, contentType: "text/plain" },
@@ -293,6 +209,7 @@ describe("generated TypeScript GraphQL transport", () => {
     { name: "null data", status: 200, body: { data: null } },
     { name: "missing data", status: 200, body: {} },
     { name: "a 204 response", status: 204, body: undefined },
+    { name: "an errors-only envelope", status: 200, body: { errors: [{ message: "execution refused" }] } },
   ])("rejects $name on ordinary, withResponse, and asResponse surfaces", async ({ status, body }) => {
     const runtime = await loadRuntime();
     let hits = 0;
@@ -311,6 +228,8 @@ describe("generated TypeScript GraphQL transport", () => {
         const error = await rejection(call());
         expect(error).toBeInstanceOf(runtime.GraphqlError);
         expect(error).toMatchObject({ status });
+        // No partial data is invented for an envelope that carried none.
+        if (body && !("data" in body)) expect(error.partialData).toBeUndefined();
       }
       expect(hits).toBe(3);
     } finally {

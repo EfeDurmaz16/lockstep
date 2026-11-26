@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { formatInspect } from "../src/adapter.js";
 import { operationsOf, type ApiIR, type Operation, type Schema } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { dispatchParams } from "../src/schema.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");

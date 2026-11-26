@@ -1,0 +1,232 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Spec Wire",
+    "version": "0.1.0",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "SPEC_WIRE_API_KEY",
+      "baseUrl": "SPEC_WIRE_BASE_URL"
+    },
+    "python": {
+      "credential": "SPEC_WIRE_API_KEY",
+      "baseUrl": "SPEC_WIRE_BASE_URL"
+    },
+    "go": {
+      "credential": "SPECWIRE_API_KEY",
+      "baseUrl": "SPECWIRE_BASE_URL"
+    },
+    "cli": {
+      "credential": "SPEC_WIRE_API_KEY",
+      "baseUrl": "SPEC_WIRE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "SPEC_WIRE_API_KEY",
+      "baseUrl": "SPEC_WIRE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "spec-wire",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "SpecWireClient"
+    },
+    "python": {
+      "name": "spec-wire",
+      "importRoot": "src",
+      "module": "spec_wire",
+      "clientClass": "SpecWireClient",
+      "asyncClientClass": "AsyncSpecWireClient"
+    },
+    "go": {
+      "module": "example.com/specwire",
+      "dir": "go",
+      "pkg": "specwire",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "spec-wire",
+      "entry": "bin/spec-wire.mjs"
+    },
+    "mcp": {
+      "bin": "spec-wire-mcp",
+      "entry": "bin/spec-wire-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /account",
+      "operationId": "getAccount",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "account",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "account",
+          "get"
+        ],
+        "asyncPath": [
+          "account",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Account",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "account",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "spec_wire_account_get"
+      },
+      "docs": {
+        "resource": "account",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /audit",
+      "operationId": "getAudit",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "audit",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "audit",
+          "get"
+        ],
+        "asyncPath": [
+          "audit",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Audit",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "audit",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "spec_wire_audit_get"
+      },
+      "docs": {
+        "resource": "audit",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /roles",
+      "operationId": "getRoles",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "roles",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "roles",
+          "list"
+        ],
+        "asyncPath": [
+          "roles",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Roles",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "roles",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "spec_wire_roles_list"
+      },
+      "docs": {
+        "resource": "roles",
+        "method": "list"
+      }
+    }
+  ]
+}

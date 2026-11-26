@@ -1,4 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
+import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Candidate, FileExtraction } from "./types.js";
 
 // The reader runs under `python3 -I` (isolated mode: no site, no user paths, no
@@ -411,82 +414,94 @@ export interface PythonExtraction extends FileExtraction {
   stopped?: true;
 }
 
-const PYTHON_MAX_OUTPUT = 256 * 1024 * 1024;
-
-/** How a run of the python3 reader ended, the same for the blocking and the background run. */
-function pythonOutcome(run: { stopped: boolean; failed: boolean; stdout: string }): PythonExtraction | undefined {
-  // Killed at the timeout: python3 is there, but it read none of the files.
-  if (run.stopped) return { candidates: [], errors: [], stopped: true };
-  if (run.failed) return undefined;
-  const parsed = JSON.parse(run.stdout) as FileExtraction;
-  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
-}
-
-function pythonInput(files: readonly { path: string; rel: string }[]): string {
-  return files.map((file) => `${file.path}\t${file.rel}`).join("\n");
-}
-
 /** Extract candidates from Python files in one subprocess. Returns undefined when python3 is missing. */
 export function extractPythonFiles(files: { path: string; rel: string }[]): PythonExtraction | undefined {
   if (files.length === 0) return { candidates: [], errors: [] };
   const run = spawnSync("python3", ["-I", "-c", READER], {
-    input: pythonInput(files),
+    input: files.map((file) => `${file.path}\t${file.rel}`).join("\n"),
     encoding: "utf8",
-    maxBuffer: PYTHON_MAX_OUTPUT,
+    maxBuffer: 256 * 1024 * 1024,
     timeout: PYTHON_READER_TIMEOUT_MS,
     killSignal: "SIGKILL",
   });
-  const stopped = run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT";
-  return pythonOutcome({ stopped, failed: run.error !== undefined || run.status !== 0, stdout: run.stdout });
+  if (run.signal === "SIGKILL" || (run.error as NodeJS.ErrnoException | undefined)?.code === "ETIMEDOUT") {
+    // Killed at the timeout: python3 is there, but it read none of the files.
+    return { candidates: [], errors: [], stopped: true };
+  }
+  if (run.error || run.status !== 0) return undefined;
+  const parsed = JSON.parse(run.stdout) as FileExtraction;
+  return { candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] };
 }
 
 /**
- * extractPythonFiles without blocking the thread: the same subprocess, input, timeout and output cap, and the
- * same result, so the reader can run the evaluator while python3 reads (lockstep read and routes waited for
- * python3 first, then read the rest). The timeout is a timer of this thread's event loop: a reader worker
- * ended at its deadline takes it along, so `onChild` hands the pid to whoever must kill a child left running.
+ * extractPythonFiles without blocking the thread: the reader starts python3 before the tree-sitter frontend and
+ * the evaluator run, and collects it after, so the two readers of a dual-read Python SDK overlap instead of
+ * adding up (algoliasearch-client-python: python3 alone is 2.6 s). Same arguments, limits and answers.
+ * `onChild` is told the subprocess pid when it starts and again when it ends.
  */
-export function startPythonFiles(files: readonly { path: string; rel: string }[], onChild?: (pid: number, running: boolean) => void): Promise<PythonExtraction | undefined> {
+export function extractPythonFilesAsync(files: { path: string; rel: string }[], onChild?: (pid: number, running: boolean) => void): Promise<PythonExtraction | undefined> {
   if (files.length === 0) return Promise.resolve({ candidates: [], errors: [] });
-  return new Promise((resolveRun, rejectRun) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let settled = false;
-    const done = (result: PythonExtraction | undefined): void => {
-      if (settled) return;
-      settled = true;
-      resolveRun(result);
-    };
+  // The file list goes in through a file, not a pipe: a pipe is written only when the thread's event loop
+  // runs, and the reader keeps the thread busy until it collects the answer, so python3 would wait the whole time.
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-py-reader-"));
+  const list = join(dir, "files.txt");
+  let input: number;
+  try {
+    writeFileSync(list, files.map((file) => `${file.path}\t${file.rel}`).join("\n"));
+    input = openSync(list, "r");
+  } catch {
+    rmSync(dir, { recursive: true, force: true });
+    return Promise.resolve(undefined);
+  }
+  return new Promise<PythonExtraction | undefined>((resolve) => {
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn("python3", ["-I", "-c", READER], { stdio: ["pipe", "pipe", "ignore"], timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
+      child = spawn("python3", ["-I", "-c", READER], { stdio: [input, "pipe", "ignore"], timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
     } catch {
-      done(undefined);
+      resolve(undefined);
       return;
     }
+    // The timeout is a timer of this thread's event loop: a read worker ended at its deadline takes it along, so
+    // the pid goes to whoever must kill a child left running (isolate.ts).
     const pid = child.pid;
-    if (pid !== undefined) onChild?.(pid, true);
-    child.on("exit", () => {
-      if (pid !== undefined) onChild?.(pid, false);
-    });
-    child.on("error", () => done(undefined));
-    child.stdin!.on("error", () => undefined);
+    if (pid !== undefined) {
+      onChild?.(pid, true);
+      child.on("exit", () => onChild?.(pid, false));
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let failed = false;
     child.stdout!.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      // spawnSync's maxBuffer: the child is killed (SIGKILL, so the run counts as stopped, as there).
-      if (size > PYTHON_MAX_OUTPUT) child.kill("SIGKILL");
-      else chunks.push(chunk);
+      if (size > MAX_OUTPUT_BYTES) {
+        failed = true;
+        child.kill("SIGKILL");
+        return;
+      }
+      chunks.push(chunk);
     });
-    child.on("close", (status, signal) => {
-      if (settled) return;
-      settled = true;
+    // python3 missing (ENOENT): "close" may never come.
+    child.on("error", () => {
+      failed = true;
+      resolve(undefined);
+    });
+    child.on("close", (code, signal) => {
+      // Killed at the timeout: python3 is there, but it read none of the files.
+      if (signal === "SIGKILL" && size <= MAX_OUTPUT_BYTES) return resolve({ candidates: [], errors: [], stopped: true });
+      if (failed || code !== 0) return resolve(undefined);
       try {
-        resolveRun(pythonOutcome({ stopped: signal === "SIGKILL", failed: status !== 0, stdout: Buffer.concat(chunks).toString("utf8") }));
-      } catch (error) {
-        // Output that is not JSON throws, as extractPythonFiles does.
-        rejectRun(error);
+        const parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")) as FileExtraction;
+        resolve({ candidates: parsed.candidates as Candidate[], errors: parsed.errors, methods: parsed.methods ?? [] });
+      } catch {
+        resolve(undefined);
       }
     });
-    child.stdin!.end(pythonInput(files));
+  }).finally(() => {
+    closeSync(input);
+    rmSync(dir, { recursive: true, force: true });
   });
 }
+
+/** The maxBuffer extractPythonFiles gives spawnSync. */
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+

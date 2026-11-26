@@ -1,0 +1,498 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Supermemory Container Tags Probe",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "SUPERMEMORY_CONTAINER_TAGS_PROBE_API_KEY",
+      "baseUrl": "SUPERMEMORY_CONTAINER_TAGS_PROBE_BASE_URL"
+    },
+    "python": {
+      "credential": "SUPERMEMORY_CONTAINER_TAGS_PROBE_API_KEY",
+      "baseUrl": "SUPERMEMORY_CONTAINER_TAGS_PROBE_BASE_URL"
+    },
+    "go": {
+      "credential": "SUPERMEMORYCONTAINERTAGSPROBE_API_KEY",
+      "baseUrl": "SUPERMEMORYCONTAINERTAGSPROBE_BASE_URL"
+    },
+    "cli": {
+      "credential": "SUPERMEMORY_CONTAINER_TAGS_PROBE_API_KEY",
+      "baseUrl": "SUPERMEMORY_CONTAINER_TAGS_PROBE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "SUPERMEMORY_CONTAINER_TAGS_PROBE_API_KEY",
+      "baseUrl": "SUPERMEMORY_CONTAINER_TAGS_PROBE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "supermemory-container-tags-probe",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "SupermemoryContainerTagsProbeClient"
+    },
+    "python": {
+      "name": "supermemory-container-tags-probe",
+      "importRoot": "src",
+      "module": "supermemory_container_tags_probe",
+      "clientClass": "SupermemoryContainerTagsProbeClient",
+      "asyncClientClass": "AsyncSupermemoryContainerTagsProbeClient"
+    },
+    "go": {
+      "module": "example.com/supermemorycontainertagsprobe",
+      "dir": "go",
+      "pkg": "supermemorycontainertagsprobe",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "supermemory-container-tags-probe",
+      "entry": "bin/supermemory-container-tags-probe.mjs"
+    },
+    "mcp": {
+      "bin": "supermemory-container-tags-probe-mcp",
+      "entry": "bin/supermemory-container-tags-probe-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v3/container-tags/list",
+      "operationId": "getV3ContainerTagsList",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "list"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_list"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v3/container-tags/{containerTag}",
+      "operationId": "getV3ContainerTagsByContainerTag",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "containerTag"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "get"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "containerTag",
+              "name": "container_tag"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "containerTag",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "get"
+        ],
+        "positionals": [
+          "containerTag"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_get"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v3/container-tags/{containerTag}",
+      "operationId": "patchV3ContainerTagsByContainerTag",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "containerTag"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "update"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "containerTag",
+              "name": "container_tag"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "containerTag",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "map[string]any",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "update"
+        ],
+        "positionals": [
+          "containerTag"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_update"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /v3/container-tags/{containerTag}",
+      "operationId": "deleteV3ContainerTagsByContainerTag",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "containerTag"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "delete"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "containerTag",
+              "name": "container_tag"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "containerTag",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "delete"
+        ],
+        "positionals": [
+          "containerTag"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_delete"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "POST /v3/container-tags/merge",
+      "operationId": "postV3ContainerTagsMerge",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "merge"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "merge"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "merge"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "value",
+            "name": "body"
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "Merge",
+        "pathArgs": [],
+        "body": {
+          "type": "map[string]any",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "merge"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_merge"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "merge"
+      }
+    },
+    {
+      "key": "GET /v3/container-tags/merge/{mergeId}",
+      "operationId": "getV3ContainerTagsMergeByMergeId",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "containerTags",
+          "getMerge"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "mergeId"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "container_tags",
+          "get_merge"
+        ],
+        "asyncPath": [
+          "container_tags",
+          "get_merge"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "mergeId",
+              "name": "merge_id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContainerTags",
+        "method": "GetMerge",
+        "pathArgs": [
+          {
+            "wire": "mergeId",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "container-tags",
+          "get-merge"
+        ],
+        "positionals": [
+          "mergeId"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "supermemory_container_tags_probe_container_tags_get_merge"
+      },
+      "docs": {
+        "resource": "containerTags",
+        "method": "getMerge"
+      }
+    }
+  ]
+}

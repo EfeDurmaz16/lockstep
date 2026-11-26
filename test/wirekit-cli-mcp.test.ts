@@ -233,7 +233,7 @@ describe("wirekit mcp host on the Harbor kit", () => {
       target: "mcp",
       entry: shim,
       credentials: { apiKey: "canary-1" },
-      client: { options: { baseUrlEnv: "LOCKSTEP_BASE_URL", credentialEnv: "LOCKSTEP_AUTH_BEARER" } },
+      client: { options: { baseUrlEnv: "HARBOR_BASE_URL", credentialEnv: "HARBOR_API_KEY" } },
       bindings: { [GET_CUSTOMER]: { kind: "mcp", mode: "code", call: ["customers", "get"] } },
     });
     try {

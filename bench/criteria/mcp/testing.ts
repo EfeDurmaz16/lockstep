@@ -3,7 +3,7 @@
 // call equals the HTTP exchange, proven in CI), Q4 (agent evals with a real model: judged), Q5 (a
 // metadata linter for the static rules). Q1, Q2 and Q5 read the subject's repository (its CI and
 // tests); a published artifact that carries none of it is unknown on them, never failed.
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { bodyText } from "../../../src/wirekit/index.js";
 import { defineCriterion } from "../../core/criterion.js";
@@ -25,14 +25,23 @@ function commands(tree: RepoTree): Array<{ where: string; text: string }> {
 
 const SNAPSHOT_FILE = /(^|\/)(__toolsnaps__|toolsnaps|tool-?snapshots?|__snapshots__)\/[^/]+$|\.snap(\.json)?$|(^|\/)tool-?snapshots?\.json$/;
 
-/** Tool definitions found in snapshot files, by tool name. */
-function snapshots(roots: string[], files: string[]): Map<string, Record<string, unknown>> {
+/**
+ * v2 of Q1: a committed file of tool definitions under any name is a snapshot (a generated
+ * toolDefinitions.json that CI regenerates and diffs does what a __toolsnaps__ dir does). Candidates
+ * are JSON files outside test fixtures and package metadata; one counts only when it holds entries with
+ * a name and an inputSchema, so a package.json or a list of named things is never taken for one.
+ */
+const DEFINITION_CANDIDATE = /\.json$/;
+const NOT_DEFINITIONS = /(^|\/)(package(-lock)?|tsconfig[^/]*|composer|deno|turbo|nx|lerna|server|manifest|surface-manifest[^/]*|ir|bench\.ir)\.json$|(^|\/)(tests?|__tests__|fixtures?|__fixtures__|mocks?|__mocks__|examples?|\.[^/]+)\//;
+
+/** Tool definitions found in snapshot files, by tool name. strict: an entry needs an inputSchema (a file not named as a snapshot). */
+function snapshots(roots: string[], files: string[], strict = false): Map<string, Record<string, unknown>> {
   const out = new Map<string, Record<string, unknown>>();
   const take = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(take);
     else if (value && typeof value === "object") {
       const record = value as Record<string, unknown>;
-      if (typeof record.name === "string" && ("inputSchema" in record || "description" in record)) out.set(record.name, record);
+      if (typeof record.name === "string" && (strict ? Boolean(record.inputSchema) && typeof record.inputSchema === "object" : "inputSchema" in record || "description" in record)) out.set(record.name, record);
       else if (Array.isArray(record.tools)) take(record.tools);
     }
   };
@@ -63,13 +72,30 @@ function snapshots(roots: string[], files: string[]): Map<string, Record<string,
   return out;
 }
 
+/** The committed tool definitions of the read roots: files named as snapshots, else a definitions file under another name. */
+export function committedDefinitions(roots: string[]): { files: string[]; snaps: Map<string, Record<string, unknown>> } {
+  const all = [...new Set(roots.flatMap((root) => listRel(root)))];
+  const files = all.filter((file) => SNAPSHOT_FILE.test(file));
+  const snaps = snapshots(roots, files);
+  if (snaps.size) return { files, snaps };
+  const named: string[] = [];
+  for (const file of all.filter((candidate) => DEFINITION_CANDIDATE.test(candidate) && !NOT_DEFINITIONS.test(candidate))) {
+    const size = roots.map((root) => fileSize(join(root, file))).find((bytes) => bytes !== undefined);
+    if (size === undefined || size > 16_000_000) continue;
+    if (snapshots(roots, [file], true).size) named.push(file);
+  }
+  return { files: named, snaps: snapshots(roots, named, true) };
+}
+
 const canonical = (value: unknown): string => JSON.stringify(value, (_key, inner: unknown) => (inner && typeof inner === "object" && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : inner));
 const DEFINITION = ["name", "title", "description", "inputSchema", "outputSchema", "annotations"] as const;
+/** A schema without its root `$schema` keyword: the SDK adds the dialect when it serializes, and it constrains nothing. */
+const noDialect = (value: unknown): unknown => (value && typeof value === "object" && !Array.isArray(value) && "$schema" in (value as Record<string, unknown>) ? Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => key !== "$schema")) : value);
 
 export const q1 = defineCriterion({
   id: "mcp/Q1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -80,9 +106,8 @@ export const q1 = defineCriterion({
   async run(ctx) {
     const tree = repoTree(ctx);
     const roots = readRoots(ctx);
-    const files = [...new Set(roots.flatMap((root) => listRel(root)))].filter((file) => SNAPSHOT_FILE.test(file));
-    const snaps = snapshots(roots, files);
-    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length} snapshot files hold ${snaps.size} tool definitions; CI files ${tree.ci.length}, test files ${tree.tests.length}` }];
+    const { files, snaps } = committedDefinitions(roots);
+    const evidence: EvidenceRef[] = [{ kind: "file", summary: `${files.length} snapshot files (${files.slice(0, 3).join(", ") || "none"}) hold ${snaps.size} tool definitions; CI files ${tree.ci.length}, test files ${tree.tests.length}` }];
     if (!snaps.size) {
       const gap = repoScopeGap(ctx, tree, "per-tool snapshots");
       if (gap) return ctx.unknown(gap, evidence);
@@ -93,12 +118,15 @@ export const q1 = defineCriterion({
     const missing = tools.filter((tool) => !snaps.has(tool.name)).map((tool) => tool.name);
     const stale = tools.filter((tool) => snaps.has(tool.name)).filter((tool) => {
       const snap = snaps.get(tool.name)!;
-      return DEFINITION.some((key) => key in snap && canonical(snap[key]) !== canonical((tool as unknown as Record<string, unknown>)[key]));
+      return DEFINITION.some((key) => key in snap && canonical(noDialect(snap[key])) !== canonical(noDialect((tool as unknown as Record<string, unknown>)[key])));
     });
-    const gated = commands(tree).some((command) => /toolsnap|snapshot|__snapshots__|\.snap\b/i.test(command.text)) || tree.tests.some((file) => /snap/i.test(file));
+    // A command that names the snapshot file (a regenerate-and-diff script) checks it, as one that says "snapshot" does.
+    const names = [...new Set(files.map((file) => file.split("/").pop()!))].filter((name) => !SNAPSHOT_FILE.test(name) || /snap/i.test(name));
+    const gated = commands(tree).some((command) => /toolsnap|snapshot|__snapshots__|\.snap\b/i.test(command.text) || names.some((name) => command.text.includes(name))) || tree.tests.some((file) => /snap/i.test(file));
+    const unsnapped = DEFINITION.filter((key) => key !== "name" && key !== "outputSchema" && key !== "title" && tools.some((tool) => key in tool && snaps.has(tool.name) && !(key in snaps.get(tool.name)!)));
     evidence.push({ kind: "result", summary: `${tools.length} served tools: ${missing.length} without a snapshot, ${stale.length} whose snapshot differs (${stale.slice(0, 3).map((tool) => tool.name).join(", ")}); CI or tests check snapshots: ${gated}` });
     if (stale.length) return ctx.fail(`${stale.length} snapshots disagree with the served tool definitions (${stale.slice(0, 3).map((tool) => tool.name).join(", ")})`, evidence);
-    const gaps = [...(missing.length ? [`${missing.length} tools have no snapshot (${missing.slice(0, 3).join(", ")})`] : []), ...(gated ? [] : ["no CI step or test checks the snapshots"])];
+    const gaps = [...(missing.length ? [`${missing.length} tools have no snapshot (${missing.slice(0, 3).join(", ")})`] : []), ...(unsnapped.length ? [`the snapshots leave out ${unsnapped.join(", ")}, which the served tools carry`] : []), ...(gated ? [] : ["no CI step or test checks the snapshots"])];
     if (gaps.length) return ctx.partial(`snapshots match the served tools; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`every one of ${tools.length} tools has a snapshot equal to its served definition, and CI checks them`, evidence);
   },
@@ -116,6 +144,14 @@ export const q1 = defineCriterion({
 
 function listRel(root: string): string[] {
   return listFiles(root, (rel) => /^(dist|build|vendor|\.venv)\//.test(rel));
+}
+
+function fileSize(path: string): number | undefined {
+  try {
+    return statSync(path).size;
+  } catch {
+    return undefined;
+  }
 }
 
 const CONFORMANCE = /@modelcontextprotocol\/conformance\b|\bmcp-conformance\b/;
@@ -311,10 +347,11 @@ const Q4_PROCEDURE = [
 
 /** A metadata linter: a CI step, script or test that lints tool metadata (names, titles, hints, lengths). */
 function linters(tree: RepoTree, subjectRoot: string): string[] {
-  const out: string[] = [];
+  const lines: string[] = [];
   for (const command of commands(tree)) {
-    for (const line of command.text.split("\n")) if (/\b(lint|validate|check|verify)\w*\b/i.test(line) && /\b(mcp|tools?|metadata|annotations?)\b/i.test(line) && !/npm install|pip install/.test(line)) out.push(`${command.where}: ${line.trim().slice(0, 100)}`);
+    for (const line of command.text.split("\n")) if (/\b(lint|validate|check|verify)\w*\b/i.test(line) && /\b(mcp|tools?|metadata|annotations?)\b/i.test(line) && !/npm install|pip install/.test(line)) lines.push(`${command.where}: ${line.trim().slice(0, 100)}`);
   }
+  const tests: string[] = [];
   for (const file of tree.tests) {
     let text = "";
     try {
@@ -322,15 +359,18 @@ function linters(tree: RepoTree, subjectRoot: string): string[] {
     } catch {
       continue;
     }
-    if (/readOnlyHint/.test(text) && /\btitle\b/.test(text) && /(throw|assert|expect|process\.exit\(1\)|fail)/.test(text)) out.push(`test ${file}`);
+    if (/readOnlyHint/.test(text) && /\btitle\b/.test(text) && /(throw|assert|expect|process\.exit\(1\)|fail)/.test(text)) tests.push(`test ${file}`);
   }
-  return out;
+  // v2: a test that asserts on the tool metadata is named before a CI line that only reads like one,
+  // and a test named for metadata or lint before the others (a large repository has many of both).
+  tests.sort((a, b) => Number(!/metadata|lint/i.test(a)) - Number(!/metadata|lint/i.test(b)));
+  return [...tests, ...lines];
 }
 
 export const q5 = defineCriterion({
   id: "mcp/Q5",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,

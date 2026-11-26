@@ -1,0 +1,92 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /widgets/{id} getWidget": {
+      "kind": "operation",
+      "key": "op:GET /widgets/{id} getWidget",
+      "sourceHash": "dbde8e3af4f4df34e0b9b909f49a2d61d73bc2d64a2a9ce94694006b903b271e",
+      "resource": "widgets",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/widgets/{id}",
+      "docs": {
+        "summary": "widgets.get",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PUT /widgets/{id} replaceWidget": {
+      "kind": "operation",
+      "key": "op:PUT /widgets/{id} replaceWidget",
+      "sourceHash": "bbdd4478fef89dae2c9df9024e80ba9618a3c3fb377d433302f3def9ba90acf3",
+      "resource": "widgets",
+      "method": "replace",
+      "alias": {
+        "js": "replace",
+        "py": "replace"
+      },
+      "httpMethod": "PUT",
+      "path": "/widgets/{id}",
+      "docs": {
+        "summary": "widgets.update",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /widgets/{id} patchWidget": {
+      "kind": "operation",
+      "key": "op:PATCH /widgets/{id} patchWidget",
+      "sourceHash": "aef3cfd6dbfd98fb60587966f37aa508a773c2c3584668a16b758e4c9383672b",
+      "resource": "widgets",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/widgets/{id}",
+      "docs": {
+        "summary": "widgets.update",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /widgets/{id}/{algorithm} getWidgetAlgorithm": {
+      "kind": "operation",
+      "key": "op:GET /widgets/{id}/{algorithm} getWidgetAlgorithm",
+      "sourceHash": "08f37af13cf619e7b0115edb41d8dce4818318f63e3260f67e59e4f9a67bfb6a",
+      "resource": "widgets",
+      "method": "getWidgetAlgorithm",
+      "alias": {
+        "js": "getWidgetAlgorithm",
+        "py": "get_widget_algorithm"
+      },
+      "httpMethod": "GET",
+      "path": "/widgets/{id}/{algorithm}",
+      "docs": {
+        "summary": "widgets.get",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

@@ -5,8 +5,8 @@
 // the judgment needs (a GraphQL endpoint or document, method_missing, __getattr__, a Proxy).
 import { cleanPath, unifyHoles } from "../../match/route.js";
 import { staticSegments } from "../../match/template.js";
-import { lexedText, sourceText, type SourceFile } from "../files.js";
-import { joinsAdjacentLiterals } from "../lex.js";
+import type { SourceFile } from "../files.js";
+import { joinsAdjacentLiterals, lexFile, type LexedSource } from "../lex.js";
 import type { RequestFact, SourceRef, UnreadSite } from "../model.js";
 import { LineIndex } from "../text.js";
 
@@ -29,11 +29,6 @@ export interface LiteralIndex {
 export interface WitnessData {
   hits: LiteralHit[];
   pathLike: number[];
-  /**
-   * Per hit, shapeOf(text).statics, as the scan already computed them: an index built from the data (in the
-   * worker, then again in the parent) need not shape every literal again. Computed when absent.
-   */
-  statics?: string[][];
 }
 
 /** Code signals the judgment reads, each with where it was seen (at most 20 kept per kind). */
@@ -127,15 +122,25 @@ function addSignal(list: SourceRef[], ref: SourceRef): void {
 
 function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
   const built: Built = { hits: [], statics: [], pathLike: [] };
+  // One shape per distinct text: a source repeats its literals ("GET", "application/json", a path per method).
+  const shapes = new Map<string, LiteralShape>();
+  const shapeFor = (text: string): LiteralShape => {
+    let shape = shapes.get(text);
+    if (!shape) {
+      shape = shapeOf(text);
+      shapes.set(text, shape);
+    }
+    return shape;
+  };
   for (const file of files) {
-    let text: string;
+    let lexed: LexedSource;
     try {
-      text = sourceText(file);
+      lexed = lexFile(file);
     } catch {
       continue;
     }
     const adjacent = joinsAdjacentLiterals(file.language);
-    const { literals, code } = lexedText(file, text);
+    const { literals, code } = lexed;
     // Runs: literals joined by + or . (with at most one simple operand between), or adjacent in Python and Ruby.
     const inRun = new Set<number>();
     const runs: Array<{ from: number; to: number; text: string }> = [];
@@ -157,16 +162,20 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
     }
     const add = (at: SourceRef, value: string, pathCandidate: boolean): void => {
       if (!tokenish(value)) return;
-      const shape = shapeOf(value);
+      const shape = shapeFor(value);
       const id = built.hits.length;
-      built.hits.push({ at, text: value });
+      const hit: LiteralHit = { at, text: value };
+      built.hits.push(hit);
       built.statics.push(shape.statics);
-      if (pathCandidate && shape.pathLike) built.pathLike.push(id);
+      if (pathCandidate && shape.pathLike) {
+        built.pathLike.push(id);
+        PATH_STATICS.set(hit, shape.statics);
+      }
     };
     literals.forEach((literal, index) => {
       const at = { file: file.rel, line: literal.line };
       if (/^\s*(query|mutation|subscription)\b[^{]*\{/.test(literal.text)) addSignal(signals.graphql, at);
-      const statics = tokenish(literal.text) ? shapeOf(literal.text).statics : [];
+      const statics = tokenish(literal.text) ? shapeFor(literal.text).statics : [];
       if (statics.length && statics[statics.length - 1] === "graphql") addSignal(signals.graphql, at);
       if (literal.import && DISPATCH_LIBRARIES.has(literal.text)) addSignal(signals.dynamicDispatch, at);
       add(at, literal.text, !inRun.has(index) && !literal.import);
@@ -188,21 +197,28 @@ function collect(files: readonly SourceFile[], signals: SourceSignals): Built {
 const DATA = new WeakMap<LiteralIndex, WitnessData>();
 
 /** An index over literal hits. `pathLike` are indexes into `hits`. */
-export function indexWitness(data: WitnessData): LiteralIndex {
-  const statics = data.statics ?? data.hits.map((hit) => shapeOf(hit.text).statics);
-  const postings = new Map<string, number[]>();
-  statics.forEach((segments, id) => {
-    for (const segment of new Set(segments)) {
-      const list = postings.get(segment);
-      if (list) list.push(id);
-      else postings.set(segment, [id]);
-    }
-  });
+export function indexWitness(data: WitnessData, known?: readonly string[][]): LiteralIndex {
+  // Built at the first search: `routes` and a read with no reference never search, and an index is made three
+  // times per read (the scan, the narrowed one readSdk returns, the copy the worker's parent rebuilds).
+  let built: { statics: readonly string[][]; postings: Map<string, number[]> } | undefined;
+  const build = (): NonNullable<typeof built> => {
+    const statics = known ?? data.hits.map((hit) => shapeOf(hit.text).statics);
+    const postings = new Map<string, number[]>();
+    statics.forEach((segments, id) => {
+      for (const segment of new Set(segments)) {
+        const list = postings.get(segment);
+        if (list) list.push(id);
+        else postings.set(segment, [id]);
+      }
+    });
+    return { statics, postings };
+  };
   const index: LiteralIndex = {
     size: data.hits.length,
     search(segments: readonly string[]): LiteralHit[] {
       const wanted = segments.map((segment) => segment.toLowerCase()).filter(Boolean);
       if (wanted.length === 0) return [];
+      const { statics, postings } = (built ??= build());
       let candidates: number[] | undefined;
       for (const segment of wanted) {
         const list = postings.get(segment);
@@ -239,7 +255,7 @@ function isSubsequence(wanted: readonly string[], have: readonly string[]): bool
 export function scanSources(files: readonly SourceFile[]): { witness: LiteralIndex; signals: SourceSignals } {
   const signals: SourceSignals = { graphql: [], dynamicDispatch: [] };
   const built = collect(files, signals);
-  return { witness: indexWitness({ hits: built.hits, pathLike: built.pathLike, statics: built.statics }), signals };
+  return { witness: indexWitness({ hits: built.hits, pathLike: built.pathLike }, built.statics), signals };
 }
 
 /** One pass over every non-skipped source file with a string-literal scanner per language family. */
@@ -267,9 +283,12 @@ export function witnessFor(index: LiteralIndex, pathTemplate: string, basePaths:
   return index.search(segments.length ? segments : full);
 }
 
+/** The static segments the scan already worked out for its path-like hits. */
+const PATH_STATICS = new WeakMap<LiteralHit, string[]>();
+
 /** The static segments of a path-like literal, for the accounting rule below. */
 function literalStatics(hit: LiteralHit): string[] {
-  return shapeOf(hit.text).statics;
+  return PATH_STATICS.get(hit) ?? shapeOf(hit.text).statics;
 }
 
 /** A static path prefix written at the start of an unread site's argument: `"/v1/customers/" + id`. */

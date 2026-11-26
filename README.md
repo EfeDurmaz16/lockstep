@@ -71,24 +71,24 @@ pnpm lockstep audit
 pnpm lockstep trust
 ```
 
-`lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, tokens come from `LOCKSTEP_TOKEN`. Do not put secrets in the yaml file.
+`lockstep.yaml` is the project file. After init, most commands can omit the spec path. If the spec declares authentication, Lockstep's own commands read the token from `LOCKSTEP_TOKEN`. A generated kit reads one credential name on every surface, `<PREFIX>_API_KEY`, and one base URL name, `<PREFIX>_BASE_URL` (see `docs/config.md`). Do not put secrets in the yaml file.
 
-`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock`, an `ir.json` or omission note, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
+`lockstep generate` writes the kit: TypeScript, Python, CLI, an `mcp.ts` dispatch module, docs, skills, `ci/lockstep.yml`, `package.json`, `dist/`, `src/<import>/py.typed`, `lockstep.lock` (format 2: each operation's name pinned on all six targets), `graph.ndjson`, `surface-manifest.v2.json`, `surface-contract.json`, and `lockstep.yaml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and points `lockstep.yaml` at that copy; it does not emit that file from the IR. A stranger can run `lockstep generate` again from the folder. `lockstep polish` may improve doc comments once; later generates read the lockfile. `lockstep upgrade` applies a naming bump only to accepted units.
 
-`lockstep check` regenerates fresh temporary surfaces from the resolved spec and runs four sampled checks against a reference server built from that spec. It does not read the files under `generate.out` or the existing `lockstep.lock`:
+`lockstep check` judges a kit against the spec on real HTTP. The kit is the one the project ships (`--kit <dir>`, the working directory, or the folder at `generate.out`); when there is none, or with `--gen`, a fresh kit is generated into scratch. Cases and flows are derived from the spec and sent through every surface of the kit (TypeScript, sync Python, async Python, Go, the CLI and the MCP server) and through a control sender. A local proxy records every exchange, and each one is judged against the raw document:
 
-- Proposed runnable scenarios, up to `--limit` (default 20), compare generated TypeScript, sync Python, and async Python with HTTP
-- Selected CLI `--json` calls match `JSON.stringify` of the generated SDK
-- Selected direct `mcp.ts` dispatch calls match the generated SDK; `mcp.ts` has no JSON-RPC transport or server entrypoint
-- Runnable fences inside the generated README examples block match their documented JSON, normally one TypeScript and one Python example
+- the request each surface sent: route, credential placement, parameters and body
+- the response it received: status, media type and schema
+- how many times it sent, and what a retry carried
+- the value the surface handed back to the caller
 
-That is not exhaustive operation coverage or a published-client audit.
+The default target is the stand-in, a local server that answers from the spec. `lockstep check --base-url <url>` (alias `--against`) checks a live API instead: read-only unless `--allow-writes <host>` names the host, at most 500 requests, and no subject process holds the real credential. An operation is proven only when every subject of the run is proven for it; operations that could not be proven are listed and do not fail the run. Exit 0 is a pass, 1 is a finding that fails the run, 2 is a run that could not judge. `lockstep explain <code>` says what a finding code means and `lockstep replay <case>` sends one case again. See `docs/verification.md`.
 
-`lockstep check --against <url>` probes every parameter-free GET. If none exists, the result is inconclusive without contacting the oracle. If candidates exist but none returns an HTTP status, the oracle is reported unreachable. Once any discovery probe responds, 404, 501, and individual transport errors are gaps. The three temporary generated clients vote on covered GETs, including GET-by-id calls seeded from returned ids. The generated reference server votes only on comparable parameter-free GETs and can abstain on auth or different data populations. A reachable oracle with zero covered operations is inconclusive. Failed and inconclusive runs exit 1.
+That is not a published-client audit; `lockstep audit` is.
 
 M3C is 24/24 on the 24 corpus specs with 30 or fewer operations, 23/23 on the 23 specs with 31 to 100 operations, and 51/51 on every corpus spec over 100 operations. The old 7/10 cell was a sample of the first ten of those 51. Five vendor slices (Stripe, Polar, Cloudflare, Square, Adyen) pass the sampled checks on a 16-operation slice. A blind panel still ships the vendor on most pairs. Earlier MB is 2/13 after K15, parity MB2 0/5, family 3 0/2. Those used a mismatched picker. After a shared-resource picker, MBF is 0/7. Mapped B-model vs Stainless, Speakeasy, and Fern is 47/48 vs 47/48, a tie. We do not claim we beat a commercial generator on taste. Pages: `experiments/parity/REPORT.md`, `experiments/rival/SCORECARD.md`.
 
-Generated kit Python targets `python.floor` (default `3.9`). Sync is the default import and the async client uses httpx. A fresh temporary check generation represents both clients at the default floor; `lockstep check` does not read the emitted kit. Go is a typed module in `go/`, gated by gofmt, go vet, go build, and go test at generation and replayed by `lockstep check` when a Go toolchain is installed.
+Generated kit Python targets `python.floor` (default `3.9`). Sync is the default import and the async client uses httpx. `lockstep check` runs both Python clients of the kit it judges. Go is a typed module in `go/`, gated by gofmt, go vet, go build, and go test at generation and run by `lockstep check` when a Go toolchain is installed.
 
 `lockstep trust` is the integrator command. It GETs the live API, judges response schemas and declared auth classes against the wire, and names published-SDK surface lag from the adapter registry. It defaults to eight GETs; `--limit` can lower or raise coverage, and every report names what was not probed. It writes a folder a stranger can read. No accounts.
 
@@ -99,6 +99,14 @@ Generated kit Python targets `python.floor` (default `3.9`). Sync is the default
 See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`. `docs/corpus.md` explains the nightly acceptance gate over 100 public specs and where its dated tables live.
 
 Measured evidence lives in `experiments/`. Compile success is not API compatibility.
+
+## No spec: what a company already ships
+
+```bash
+pnpm lockstep org jotform --out report
+```
+
+`lockstep org` takes an org name, a domain, a package (`npm:postmark`) or a docs URL and finds the company's SDKs, CLIs and MCP servers on GitHub and the package registries. It reports facts with two links each: which API version each SDK targets, which spec hash each answer key records, what one SDK lists and another does not, how long since the last release and how many code commits followed it, packages still installable from archived repositories. No judgment words, no score. `--probe` adds at most 25 GET requests to the live API, without credentials, to see which routes answer that they are deprecated. Without a GitHub token, GitHub allows about one org an hour. See `docs/org.md`.
 
 ## What we do not do
 

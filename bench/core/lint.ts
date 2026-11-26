@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listFiles } from "./paths.js";
 
-export type LintRule = "one-kernel" | "one-server" | "imports" | "cli-size" | "lab-in-dist" | "debt-stale";
+export type LintRule = "one-kernel" | "one-server" | "imports" | "cli-size" | "lab-in-dist" | "debt-stale" | "settlements";
 export interface LintProblem {
   rule: LintRule;
   file: string;
@@ -180,6 +180,18 @@ export function kernelLint(repoRoot: string): LintResult {
   for (const entry of debt.entries) {
     const text = texts.get(entry.file);
     if (!text || !new RegExp(`\\b${entry.symbol}\\b`).test(codeOnly(text))) problems.push({ rule: "debt-stale", file: entry.file, message: `kernel-debt entry ${entry.symbol} in ${entry.file} no longer matches; remove it` });
+  }
+
+  // settlements: an exemplar ruling must be one its status allows. An unknown row was not measured, so only
+  // "instrument-gap" (or "open") rules it; a row still below pass cannot be "criterion-fixed" or "row-dropped".
+  const settlementsPath = join(repoRoot, "bench", "data", "calibration", "settlements.json");
+  if (existsSync(settlementsPath)) {
+    const file = JSON.parse(readFileSync(settlementsPath, "utf8")) as { exemplars?: Array<{ row: string; exemplar: string; status: string; ruling: string }> };
+    for (const entry of file.exemplars ?? []) {
+      const where = `${entry.row} on ${entry.exemplar} (${entry.status})`;
+      if (entry.status === "unknown" && entry.ruling !== "instrument-gap" && entry.ruling !== "open") problems.push({ rule: "settlements", file: "bench/data/calibration/settlements.json", message: `${where} is ruled ${entry.ruling}: an unknown row was not measured, so it is an instrument-gap` });
+      if (["fail", "partial", "unknown"].includes(entry.status) && (entry.ruling === "criterion-fixed" || entry.ruling === "row-dropped")) problems.push({ rule: "settlements", file: "bench/data/calibration/settlements.json", message: `${where} is ruled ${entry.ruling} while it is still below pass` });
+    }
   }
   return { ok: problems.length === 0, problems, notes };
 }

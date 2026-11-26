@@ -9,12 +9,17 @@ import {
   type Resource,
   type Schema,
 } from "./ir.js";
-import { jsIdent, pyIdent } from "./ident.js";
-import { goSymbolFor } from "./go/symbols.js";
-import type { Scenario } from "./scenario.js";
-import { asObject, resolveSchema } from "./schema.js";
-import { runHttp, type Step } from "./harness.js";
-import { startReferenceServer } from "./serve.js";
+import { indexGraph } from "./graph/index.js";
+import { legacyOperationKey, legacyOrigin } from "./graph/legacy.js";
+import { componentTypeId } from "./graph/schema.js";
+import { legacyGoSymbol, legacyNames, legacyRawId, type LegacyNames } from "./legacy-emit/adapter.js";
+import type { AuthoredFlow as Scenario } from "./flows/types.js";
+import { LOOPBACK_RPS } from "./engine/plan.js";
+import { observeAgainst } from "./engine/run.js";
+import type { Finding } from "./findings/types.js";
+import { isLoopbackHost } from "./runtime/credentials.js";
+import { contractOfApi, startReferenceServer } from "./serve.js";
+import type { Verdict } from "./verdict/types.js";
 import { omissionLine } from "./adapter.js";
 import { omissionKey, splitWaivedOmissions } from "./overlay.js";
 import { pathForNaming } from "./shape.js";
@@ -184,15 +189,16 @@ function pairOps(before: ApiIR, after: ApiIR): { left?: Operation; right?: Opera
   return pairs;
 }
 
-function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): SurfaceHit[] {
+function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[], planned: LegacyNames): SurfaceHit[] {
   const resource = findResource(api, op);
-  const js = jsIdent(op.id);
-  const py = pyIdent(op.id);
-  const go = goSymbolFor(api, op);
+  // The kit's raw client methods, as the planner named them (a repeat steps to _2 there, not here).
+  const js = legacyRawId(planned, op, "ts");
+  const py = legacyRawId(planned, op, "python");
+  const go = legacyGoSymbol(planned, op);
   const hits: SurfaceHit[] = [
     { surface: "sdk.ts", name: js },
     { surface: "sdk.py", name: py },
-    { surface: "go", name: go },
+    ...(go ? [{ surface: "go" as const, name: go }] : []),
     { surface: "cli", name: `${resource?.name ?? "api"} ${op.kind}` },
     { surface: "mcp", name: js },
     { surface: "docs", name: `${op.method.toUpperCase()} ${op.path}` },
@@ -206,9 +212,29 @@ function hitsFor(api: ApiIR, op: Operation, scenarios: Scenario[] = []): Surface
   return hits;
 }
 
-function schemaHits(name: string, api: ApiIR, scenarios: Scenario[]): SurfaceHit[] {
-  const related = ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
-  const hits = related.flatMap((op) => hitsFor(api, op, scenarios));
+/**
+ * The operations a component schema reaches, through the graph's reverse edges (design-pr3 G4.10): every
+ * operation whose request or response closure holds the decl, its parameters and error bodies included.
+ * An IR with no graph behind it (a hand-built IR, or parseGraphql's IR read directly) keeps the old text
+ * search; the views the commands, verify and pr-check read have one for both dialects.
+ */
+function schemaUsers(api: ApiIR): (name: string) => Operation[] {
+  const origin = legacyOrigin(api);
+  if (!origin) return (name) => ops(api).filter((op) => JSON.stringify(op.success).includes(name) || JSON.stringify(op.body ?? {}).includes(name));
+  const index = indexGraph(origin.graph);
+  return (name) => {
+    const id = componentTypeId(name);
+    const keys = new Set(origin.graph.types.has(id) ? index.operationsUsing(id) : []);
+    return ops(api).filter((op) => {
+      const key = legacyOperationKey(op);
+      return key !== undefined && keys.has(key);
+    });
+  };
+}
+
+function schemaHits(name: string, api: ApiIR, scenarios: Scenario[], users: (name: string) => Operation[], planned: LegacyNames): SurfaceHit[] {
+  const related = users(name);
+  const hits = related.flatMap((op) => hitsFor(api, op, scenarios, planned));
   const seen = new Set<string>();
   return hits.filter((hit) => {
     const key = `${hit.surface}:${hit.name}`;
@@ -361,6 +387,9 @@ export function diffIr(
   options: DiffOptions = {},
 ): ImpactReport {
   const { omitted, waived } = splitDiffOmissions(before, after, options.waiveOmissions);
+  // The Go names each side's kit carries, from its client model (design-pr3 cut C14).
+  const namesBefore = legacyNames(before);
+  const namesAfter = legacyNames(after);
   const changes: Change[] = [];
   diffOmitted(before, after, changes);
   if (before.auth !== after.auth) {
@@ -370,20 +399,23 @@ export function diffIr(
       path: "auth",
       before: before.auth,
       after: after.auth,
-      surfaces: ops(after).flatMap((op) => hitsFor(after, op, scenarios)).slice(0, 12),
+      surfaces: ops(after).flatMap((op) => hitsFor(after, op, scenarios, namesAfter)).slice(0, 12),
     });
   }
 
+  const usersAfter = schemaUsers(after);
+  const usersBefore = schemaUsers(before);
   for (const [name, schema] of Object.entries(before.schemas)) {
     const next = after.schemas[name];
     if (!next) continue;
+    const hitsAfter = schemaHits(name, after, scenarios, usersAfter, namesAfter);
     compareSchemas(
       `schema.${name}`,
       schema,
       next,
       before.schemas,
       after.schemas,
-      schemaHits(name, after, scenarios).length ? schemaHits(name, after, scenarios) : schemaHits(name, before, scenarios),
+      hitsAfter.length ? hitsAfter : schemaHits(name, before, scenarios, usersBefore, namesBefore),
       undefined,
       changes,
     );
@@ -397,7 +429,7 @@ export function diffIr(
         operationId: operationRef(before, left),
         path: `${left.method.toUpperCase()} ${left.path}`,
         before: left.id,
-        surfaces: hitsFor(before, left, scenarios),
+        surfaces: hitsFor(before, left, scenarios, namesBefore),
       });
       continue;
     }
@@ -408,12 +440,12 @@ export function diffIr(
         operationId: operationRef(after, right),
         path: `${right.method.toUpperCase()} ${right.path}`,
         after: right.id,
-        surfaces: hitsFor(after, right, scenarios),
+        surfaces: hitsFor(after, right, scenarios, namesAfter),
       });
       continue;
     }
     if (!left || !right) continue;
-    const surfaces = hitsFor(after, right, scenarios);
+    const surfaces = hitsFor(after, right, scenarios, namesAfter);
     const ref = operationRef(after, right);
     if (left.path !== right.path) {
       push(changes, {
@@ -559,37 +591,6 @@ function findOp(api: ApiIR, id: string | undefined): Operation | undefined {
   }
 }
 
-function exampleScalar(schema: Schema, key: string): unknown {
-  const resolved = schema.kind === "ref" ? schema : schema;
-  if (resolved.kind === "string") {
-    if (resolved.enum?.length) return resolved.enum[0];
-    if (resolved.format === "email" || key === "email") return "user@example.com";
-    if (key === "id" || key.endsWith("_id")) return `${key.replace(/_id$/, "")}_1`;
-    return `${key}_1`;
-  }
-  if (resolved.kind === "integer" || resolved.kind === "number") return 1;
-  if (resolved.kind === "boolean") return true;
-  return null;
-}
-
-function exampleBody(
-  op: Operation,
-  schemas: Record<string, Schema>,
-  omit: string[],
-  override: Record<string, unknown>,
-): Record<string, unknown> | undefined {
-  if (!op.body) return undefined;
-  const object = asObject(op.body, schemas);
-  if (!object) return { ...override };
-  const body: Record<string, unknown> = {};
-  for (const key of object.required) {
-    if (omit.includes(key)) continue;
-    const field = object.properties[key];
-    body[key] = field ? exampleScalar(resolveSchema(field, schemas), key) : `${key}_1`;
-  }
-  return { ...body, ...override };
-}
-
 export function fieldPathFromChange(path: string): string[] {
   const afterSuccess = path.split(".success.")[1];
   const afterSchema = path.match(/^schema\.[^.]+\.(.+)$/)?.[1];
@@ -625,63 +626,62 @@ export function valueHasField(value: unknown, field: string): boolean {
   return false;
 }
 
-export function removedGetProbe(before: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
-  if (change.category !== "removed-operation") return undefined;
-  const op = findOp(before, change.operationId);
-  if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios
-    .flatMap((scenario) => scenario.steps)
-    .find((step) => operationMatchesRef(before, op, step.operation));
-  const args = { ...(fromScenario?.args ?? {}) };
-  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
-  return {
-    name: `probe-removed ${change.id}`,
-    operationId: operationRef(before, op),
-    args,
-    query: fromScenario?.query,
-  };
+/** One read a change can be probed with: the operation and the values a scenario gives it. */
+const OBSERVE_CREDENTIAL = "LOCKSTEP_OBSERVE_TOKEN";
+
+/**
+ * One read-only pass of the control over one side of the diff (observeAgainst, src/engine/run.ts):
+ * read-walk flows, judged against that side's contract. Nothing but GET and HEAD is sent.
+ * Undefined when that side has no contract to read by (no OpenAPI document behind it, or no operation).
+ */
+async function observePass(api: ApiIR, baseUrl: string, token: string | undefined): Promise<Verdict | undefined> {
+  let contract;
+  try {
+    contract = contractOfApi(api);
+  } catch {
+    return undefined;
+  }
+  // Loaded here, not at the top: the bootstrap reads project files with the yaml package, and this module is on the
+  // start path of generate and check (test/startup-imports.test.ts).
+  const { defaultRuntime } = await import("./runtime/bootstrap.js");
+  const runtime = defaultRuntime();
+  try {
+    if (token !== undefined) runtime.creds.add(OBSERVE_CREDENTIAL, token, { from: "env" });
+    return await observeAgainst(contract, {
+      kind: "live",
+      baseUrl,
+      ...(token !== undefined ? { credential: OBSERVE_CREDENTIAL } : {}),
+      ...(isLoopbackHost(new URL(baseUrl).hostname) ? { rps: LOOPBACK_RPS } : {}),
+    }, runtime);
+  } finally {
+    await runtime.workspace.dispose().catch(() => undefined);
+  }
 }
 
-export function responseProbeFor(after: ApiIR, change: Change, scenarios: Scenario[] = []): Step | undefined {
-  if (change.category !== "field-removed") return undefined;
-  const op = findOp(after, change.operationId);
-  if (!op || op.method !== "get") return undefined;
-  const fromScenario = scenarios
-    .flatMap((scenario) => scenario.steps)
-    .find((step) => operationMatchesRef(after, op, step.operation));
-  const args = { ...(fromScenario?.args ?? {}) };
-  if (op.pathParams.some((param) => param.required && args[param.name] === undefined)) return undefined;
-  return {
-    name: `probe-field ${change.id}`,
-    operationId: operationRef(after, op),
-    args,
-    query: fromScenario?.query,
-  };
+function keyOf(api: ApiIR, operationId: string | undefined): string | undefined {
+  const op = findOp(api, operationId);
+  return op ? legacyOperationKey(op) : undefined;
 }
 
-function probeFor(after: ApiIR, change: Change): Step | undefined {
-  if (change.kind !== "breaking") return undefined;
-  const field = change.path.split(".").at(-1) ?? "";
-  const hinted = findOp(after, change.operationId);
-  const op = hinted?.body
-    ? hinted
-    : ops(after).find((item) => {
-        if (!item.body || !field) return false;
-        const object = asObject(item.body, after.schemas);
-        return Boolean(object?.properties[field]);
-      });
-  if (!op || !op.body) return undefined;
-  if (change.category === "required-added" && field) {
-    const body = exampleBody(op, after.schemas, [field], {});
-    if (!body) return undefined;
-    return { name: `probe ${change.id}`, operationId: operationRef(after, op), args: {}, body };
-  }
-  if (change.category === "enum-removed" && field && change.before !== undefined) {
-    const body = exampleBody(op, after.schemas, [], { [field]: change.before });
-    if (!body) return undefined;
-    return { name: `probe ${change.id}`, operationId: operationRef(after, op), args: {}, body };
-  }
-  return undefined;
+/**
+ * True when a finding is about the field a change names. A finding that was merged over several
+ * fields of one object names the first of them only, so a second field of that object is missed.
+ */
+function namesChange(finding: Finding, key: string | undefined, change: Change): boolean {
+  const field = fieldPathFromChange(change.path).at(-1);
+  if (field === undefined) return false;
+  const pointer = (finding.anchors ?? []).find((anchor) => anchor.startsWith("schema:")) ?? "";
+  if (!pointer.includes(`/properties/${field}/`) && !finding.claim.includes(`(body ${field})`)) return false;
+  // A change in a named schema shows wherever that schema is returned; one in an operation's own schema, on that operation.
+  return change.path.startsWith("schema.") || finding.operationKey === key || /seen on \d+ operations$/.test(finding.claim);
+}
+
+/** A breaking change the pass saw break: a finding that fails the pass and names the change. */
+function brokenFor(verdict: Verdict, api: ApiIR, change: Change): boolean {
+  const key = keyOf(api, change.operationId);
+  const failing = verdict.findings.filter((finding) => verdict.gating.includes(finding.fingerprint));
+  if (change.category === "removed-operation") return key !== undefined && failing.some((finding) => finding.code === "LS-API-ROUTE-MISSING" && finding.operationKey === key);
+  return failing.some((finding) => finding.code === "LS-RES-SCHEMA" && namesChange(finding, key, change));
 }
 
 export async function observeDiff(
@@ -691,24 +691,22 @@ export async function observeDiff(
   options: ObserveOptions = {},
 ): Promise<ImpactReport> {
   const predicted = diffIr(before, after, scenarios, { waiveOmissions: options.waiveOmissions });
-  if (options.baseUrl) return observeLive(predicted, before, after, options, scenarios);
-  const server = await startReferenceServer(after);
-  const failed = new Set<string>();
+  if (options.baseUrl) return observeLive(predicted, before, after, options);
+  // The v2 stand-in, read by a client that follows the v1 spec. Read-only: a change that only a
+  // write would show (a new required request field, a removed request enum value) is not observed.
+  let server;
   try {
-    for (const change of predicted.changes) {
-      const step = probeFor(after, change);
-      if (!step) continue;
-      const observed = await runHttp(after, [step], { baseUrl: server.url, token: server.token });
-      if (observed.some((row) => !row.ok)) {
-        failed.add(change.id);
-        failed.add(step.operationId);
-        if (change.operationId) failed.add(change.operationId);
-      }
-    }
+    server = await startReferenceServer(after);
+  } catch {
+    return observeImpact(predicted, [], { target: "reference" });
+  }
+  try {
+    const verdict = await observePass(before, server.url, server.token);
+    const failed = verdict ? predicted.changes.filter((change) => change.kind === "breaking" && brokenFor(verdict, before, change)).map((change) => change.id) : [];
+    return observeImpact(predicted, failed, { target: "reference" });
   } finally {
     await server.close();
   }
-  return observeImpact(predicted, [...failed], { target: "reference" });
 }
 
 async function observeLive(
@@ -716,69 +714,33 @@ async function observeLive(
   before: ApiIR,
   after: ApiIR,
   options: ObserveOptions,
-  scenarios: Scenario[] = [],
 ): Promise<ImpactReport> {
   const gone = new Set<string>();
   const present = new Set<string>();
-  const grouped = new Map<string, { step: Step; changes: Change[] }>();
-  for (const change of predicted.changes) {
-    if (change.kind !== "breaking") continue;
-    const step = responseProbeFor(after, change, scenarios);
-    if (!step) continue;
-    const existing = grouped.get(step.operationId);
-    if (existing) existing.changes.push(change);
-    else grouped.set(step.operationId, { step, changes: [change] });
-  }
-  const ranked = [...grouped.keys()].sort((left, right) => liveProbeRank(after, left) - liveProbeRank(after, right));
-  let successes = 0;
-  let attempts = 0;
-  for (const operationId of ranked) {
-    if (successes >= 20 || attempts >= 40) break;
-    attempts += 1;
-    const group = grouped.get(operationId);
-    if (!group) continue;
-    const rows = await runHttp(after, [group.step], {
-      baseUrl: options.baseUrl!,
-      token: options.token,
-      headers: { "user-agent": "lockstep-observe/0.1", ...options.headers },
-    });
-    const row = rows[0];
-    if (!row?.ok) continue;
-    successes += 1;
-    for (const change of group.changes) {
-      if (valueHasPath(row.value, fieldPathFromChange(change.path))) present.add(change.id);
-      else gone.add(change.id);
+  const breaking = predicted.changes.filter((change) => change.kind === "breaking");
+  const fields = breaking.filter((change) => change.category === "field-removed");
+  const reads = breaking.filter((change) => change.category === "removed-operation" && findOp(before, change.operationId)?.method === "get");
+  if (fields.length || reads.length) {
+    // What a reader of the v1 spec finds missing: a removed read that answers 404, a removed field v1 requires.
+    const old = await observePass(before, options.baseUrl!, options.token);
+    if (old) {
+      for (const change of [...fields, ...reads]) if (brokenFor(old, before, change)) gone.add(change.id);
+      for (const change of reads) {
+        const key = keyOf(before, change.operationId);
+        if (!gone.has(change.id) && old.operations.some((row) => row.operation === key && row.status === "proven")) present.add(change.id);
+      }
     }
   }
-  for (const change of predicted.changes) {
-    if (change.kind !== "breaking") continue;
-    const step = removedGetProbe(before, change, scenarios);
-    if (!step) continue;
-    if (successes >= 20 || attempts >= 40) break;
-    attempts += 1;
-    const rows = await runHttp(before, [step], {
-      baseUrl: options.baseUrl!,
-      token: options.token,
-      headers: { "user-agent": "lockstep-observe/0.1", ...options.headers },
-    });
-    const row = rows[0];
-    if (row?.status === 404) {
-      gone.add(change.id);
-      successes += 1;
-    } else if (row?.ok) {
-      present.add(change.id);
-      successes += 1;
+  if (fields.some((change) => !gone.has(change.id))) {
+    // What the v2 spec no longer names and the API still returns.
+    const now = await observePass(after, options.baseUrl!, options.token);
+    for (const change of fields) {
+      if (!now || gone.has(change.id)) continue;
+      const key = keyOf(after, change.operationId);
+      if (now.findings.some((finding) => (finding.code === "LS-RES-FIELD-UNDECLARED" || finding.code === "LS-RES-SCHEMA") && namesChange(finding, key, change))) present.add(change.id);
     }
   }
   return observeImpact(predicted, [], { gone: [...gone], present: [...present], target: "live" });
-}
-
-function liveProbeRank(api: ApiIR, operationId: string): number {
-  const op = findOp(api, operationId);
-  const path = op?.path ?? "";
-  if (/rate_limit|^\/zen$|^\/meta$|^\/emojis$|^\/$/.test(path)) return 0;
-  if (/\/user|\/notifications|\/orgs$/.test(path)) return 2;
-  return 1;
 }
 
 export function observeImpact(

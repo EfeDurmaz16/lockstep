@@ -11,7 +11,7 @@ import type { EvidenceRef } from "../../core/types.js";
 import { requestHeader } from "../../core/wire.js";
 import { getOrList } from "./errors.js";
 import { ref } from "./refs.js";
-import { anyRequestScript, argsWithExtra, genericOk, helpText, listedWrites, modelVisible, operationSurface, routeFor, unboundNote, withMcp, writesSent, type McpSession } from "./support.js";
+import { anyRequestScript, argsWithExtra, genericOk, helpText, listedWrites, modelVisible, operationSurface, routeFor, unboundNote, withMcp, WRITE_METHODS, writesSent, type McpSession } from "./support.js";
 
 const IDEMPOTENCY = /idempotency/i;
 
@@ -60,7 +60,7 @@ async function listedWriteAfter503(session: McpSession): Promise<{ tool: string;
 export const r1 = defineCriterion({
   id: "mcp/R1",
   area: "mcp",
-  version: 2,
+  version: 3,
   owner: 7,
   mode: "machine",
   buyerFirst: false,
@@ -82,7 +82,18 @@ export const r1 = defineCriterion({
       evidence.push({ kind: "wire", summary: `${seen.tool} (listed as a write, no role bound), 503 then 201: ${seen.writes} writes sent; a tool takes an idempotency argument: ${seen.keyed}; result: ${seen.text}` });
       if (!seen.writes) return ctx.unknown(`${seen.tool} sent no write with the arguments bench built, so the replay rule could not be observed`, evidence);
       if (seen.writes > 1 && !seen.keyed) return ctx.fail(`${seen.tool} takes no idempotency key and its write was sent ${seen.writes} times after a 503`, evidence);
-      return ctx.unknown(`${seen.tool} sends an unkeyed write once after a 503; whether the API has an idempotency key the tools leave out needs a pinned spec (none for this exemplar)`, evidence);
+      // v3: the lock may pin the API's spec (ctx.spec()). Then bench reads from it whether any write of the
+      // API declares an idempotency header, instead of saying no spec is pinned.
+      const model = ctx.spec();
+      if (!model) return ctx.unknown(`${seen.tool} sends an unkeyed write once after a 503; whether the API has an idempotency key the tools leave out needs a pinned spec (none for this exemplar)`, evidence);
+      const writes = model.operations.filter((op) => (WRITE_METHODS as readonly string[]).includes(op.method));
+      const keyedOps = writes.filter((op) => op.params.some((param) => param.in === "header" && IDEMPOTENCY.test(param.name)));
+      evidence.push({ kind: "file", summary: `the pinned spec declares ${writes.length} write operations; ${keyedOps.length} declare an idempotency header${keyedOps.length ? ` (${keyedOps.slice(0, 2).map((op) => op.key).join(", ")})` : ""}` });
+      if (!keyedOps.length) return ctx.pass(`the API's pinned spec declares no idempotency header on its ${writes.length} write operations; ${seen.tool} sends its unkeyed write once after a 503`, evidence);
+      const tools = await withMcp(ctx, {}, (session) => session.tools());
+      const taking = tools.filter((tool) => Object.keys(tool.inputSchema?.properties ?? {}).some((name) => IDEMPOTENCY.test(name)));
+      if (!taking.length) return ctx.fail(`the API declares an idempotency header on ${keyedOps.length} write operations (${keyedOps[0]!.key}) and no listed tool takes one`, evidence);
+      return ctx.unknown(`${taking.length} listed tools take an idempotency argument, but no write role is bound for this exemplar, so a keyed retry cannot be run on it`, evidence);
     }
     const failures: string[] = [];
     const gaps: string[] = [];

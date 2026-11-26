@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Hyphen Op",
+    "version": "0.0.1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "HYPHEN_OP_API_KEY",
+      "baseUrl": "HYPHEN_OP_BASE_URL"
+    },
+    "python": {
+      "credential": "HYPHEN_OP_API_KEY",
+      "baseUrl": "HYPHEN_OP_BASE_URL"
+    },
+    "go": {
+      "credential": "HYPHENOP_API_KEY",
+      "baseUrl": "HYPHENOP_BASE_URL"
+    },
+    "cli": {
+      "credential": "HYPHEN_OP_API_KEY",
+      "baseUrl": "HYPHEN_OP_BASE_URL"
+    },
+    "mcp": {
+      "credential": "HYPHEN_OP_API_KEY",
+      "baseUrl": "HYPHEN_OP_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "hyphen-op",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "HyphenOpClient"
+    },
+    "python": {
+      "name": "hyphen-op",
+      "importRoot": "src",
+      "module": "hyphen_op",
+      "clientClass": "HyphenOpClient",
+      "asyncClientClass": "AsyncHyphenOpClient"
+    },
+    "go": {
+      "module": "example.com/hyphenop",
+      "dir": "go",
+      "pkg": "hyphenop",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "hyphen-op",
+      "entry": "bin/hyphen-op.mjs"
+    },
+    "mcp": {
+      "bin": "hyphen-op-mcp",
+      "entry": "bin/hyphen-op-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /items",
+      "operationId": "appCategories-get_collection",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "items",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "items",
+          "list"
+        ],
+        "asyncPath": [
+          "items",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Items",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "items",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "hyphen_op_items_list"
+      },
+      "docs": {
+        "resource": "items",
+        "method": "list"
+      }
+    }
+  ]
+}

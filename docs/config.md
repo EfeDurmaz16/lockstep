@@ -2,7 +2,7 @@
 
 `lockstep.yaml` is the project file. After `lockstep init`, most commands can omit the spec path.
 
-Do not put secrets in this file. Tokens come from the environment named in `api.tokenEnv`.
+Do not put secrets in this file. Tokens come from the environment. Lockstep's own commands read the variable named in `api.tokenEnv`. A generated kit reads exactly one credential name and one base URL name on every surface (see [Kit env names](#kit-env-names)).
 
 ```yaml
 name: Customer API
@@ -82,14 +82,15 @@ scenarios: ./scenarios/proposed.yaml
 | `api.spec` | OpenAPI file or GraphQL SDL for inspect, generate, check, propose, serve. A path relative to this file, or an `http(s)` URL fetched without credentials. A URL here must be on a public host: loopback, private, and link-local addresses, and redirects to them, exit 2 unless `--allow-private-spec-url`, so a `lockstep.yaml` in a pull request cannot make CI read an internal service. A positional input overrides it | required for those commands |
 | `api.stub` | Set by `lockstep init` when it found no spec and wrote the placeholder. While `true`, `check`, `audit`, and `trust` on `api.spec` exit 2 unless `--allow-stub`. Delete it once `api.spec` names your real spec | unset |
 | `api.baseUrl` | Live host for audit. Not used by `diff --observe` unless you pass `--base-url` | unset |
-| `api.tokenEnv` | Environment variable that holds the token. The generated Python SDK reads it too, unless it is a `LOCKSTEP_` name: then the SDK reads `<PREFIX>_API_KEY`, where `<PREFIX>` is the Python import name in upper case | `LOCKSTEP_TOKEN` |
+| `api.tokenEnv` | Environment variable that holds the token for Lockstep's own commands. When it is not a `LOCKSTEP_` name it is also the kit's one credential name, on every surface. Otherwise the kit reads `<PREFIX>_API_KEY` | `LOCKSTEP_TOKEN` |
 | `api.headers` | Extra headers on the HTTP oracle. Use for version pins such as `Api-Version-Date`. Every configured name is redacted by key on write, so a benign pin never becomes a global redaction needle | unset |
 | `generate.out` | Directory for `lockstep generate` | `generated/` |
 | `generate.mcp` | `mcp.ts` dispatch mode. `code` exposes two tool definitions, `search` and `execute`, over the full catalog, and search returns at most 15 catalog rows per call. `classic` exposes one tool definition and dispatch branch per modeled operation through shared `callTool`, and refuses more than 15 modeled operations | `code` |
-| `mcp` | Settings for the generated MCP server: `mode`, `searchThreshold`, `serverName`, `title`, `envPrefix`, `tokenEnv`, `allowDestructive`, `destructive`, `groups`, `authorization`, `maxResultTokens`, `auth` (`bearer`, `header:<Name>` or `none`: how to send the credential when the spec declares no security scheme), `websiteUrl`, `instructions`. An unknown key is an error. See [mcp-server.md](mcp-server.md) | `mode: auto`, destructive operations denied |
+| `mcp` | Settings for the generated MCP server: `mode`, `searchThreshold`, `serverName`, `title`, `envPrefix`, `tokenEnv`, `allowDestructive`, `destructive`, `groups`, `authorization`, `maxResultTokens`, `auth` (`bearer`, `header:<Name>` or `none`: read as `auth.fallback` for every surface; `auth.fallback` wins when both are set), `websiteUrl`, `instructions`. `envPrefix` and `tokenEnv` here no longer rename the server's env variables: the server reads the kit's own names. An unknown key is an error. See [mcp-server.md](mcp-server.md) | `mode: auto`, destructive operations denied |
 | `generate.fullDocs` | Write spec descriptions, param text, and `@returns` | `true` |
 | `generate.conventionalOrder` | Reorder methods to create, get, update, delete, list, action | `false` |
 | `generate.blankLineRhythm` | Blank line between resource interface members | `false` |
+| `publish.envPrefix` | The `<PREFIX>` of every env name the kit reads, in upper snake case, such as `ACME` | from the spec title |
 | `publish.version` | Exact SDK semantic version. Local generation may derive a version, but live publish requires this field | derived locally |
 | `publish.license` | SPDX license expression written to both package manifests | unset |
 | `publish.repository` | Public HTTPS source repository. Live publish requires it and refuses credentials, query strings, and fragments | unset |
@@ -112,19 +113,46 @@ scenarios: ./scenarios/proposed.yaml
 | `clients` | Published SDK adapters. Official clients are not auto-discovered | `[]` |
 | `clients[].pythonRuntime` | Exact Python minor used to execute a published Python adapter. This does not change the generated SDK floor. The emitted regression workflow installs the locked environment for that minor, so `regressionCi.pythonVersion` must be a patch of it | `3.9` |
 | `clients[].provenance` | Exact adapter artifact. For `pypi`, `artifact` is the complete installed import root and `lockfile` must pin and hash every distribution in it. Published Python runs without ambient packages | required for published Python |
-| `includeGenerated` | Compare generated clients to HTTP | `false` |
+| `clients[].capabilities` | What the client hands back, when its file does not export `capabilities` itself: `responseMap` (`identity` when the value is the response body), `bodyComplete`, `pager`. Returned values are compared only when `responseMap` is declared, and page walks only with `pager: walks` | none |
+| `live.allowWrites` | Hosts a live audit may write to. Without the target's own host here the run sends only GET and HEAD | `[]` |
+| `includeGenerated` | Also run the generated TypeScript and Python kit subjects | `false` |
 | `packages.npm` / `packages.pypi` | Record published package versions in the audit folder | unset |
 | `redactExtraKeys` | List of extra payload field names to blank on write. A list of strings; a scalar is refused. Names your API's fields, not Lockstep's report structure, and naming a stable-identity field such as `id`, `step`, or `class` is refused before the audit runs | unset |
-| `names.nesting` | `flat` (one resource per collection, `inboxes.listThreads`) or `nested` (`inboxes.threads.list`). See [naming](naming.md) | `flat` |
+| `names.nesting` | `flat` (one resource per collection, `inboxes.listThreads`) or `nested` (`inboxes.threads.list`). A nested kit keeps the flat spelling as a deprecated alias for one major. A kit with a `lockstep.lock` keeps the style its lock was written in until this is set. See [naming](naming.md) | `nested` for a new kit |
 | `names.maxDepth` | Nested only: deepest resource chain. Segments past it join into the last one | `4` |
 | `names.verbs` | House word for an inferred CRUD verb: `list`, `get`, `create`, `update`, `delete` to one word each | unset |
 | `names.operations` | Per operation name, keyed by operationId or `METHOD /path`. A string `resource.method` or bare `method`, or `{ resource, method }`. An unknown `names` key is refused | unset |
+| `hints` | `off` stops reading names and paging that other generators wrote into the spec (`x-fern-*`, `x-speakeasy-*`, `x-stainless-*`). See [naming](naming.md) | `on` |
+| `safety` | The class of an operation where the word rule is wrong, keyed by operationId or `METHOD /path`: `read`, `write`, `destructive` or `money` | unset |
+| `pagination` | How an operation pages, keyed by operationId or `METHOD /path`. Outranks what the spec declares or implies. Keys: `scheme` (`cursor`, `afterId`, `page`, `offset`, `linkHeader` or `nextUrl`), `param` (a name, or `{ in: query\|body\|header, name }`), `next`, `done`, `id`, `hasMore`, `start` (`0` or `1`), `current`, `totalPages`, `total`, `items`, `limit`. Paths are dotted; digits are indexes | unset |
+| `idempotency.mint` | `never`: the caller passes the idempotency key. `when-declared`: a generated client makes one when the operation declares the header | `never` |
+| `idempotency.header` | The idempotency header name when the spec does not declare one | unset |
+| `auth.fallback` | What a client sends when the spec declares no security scheme: `bearer` (`Authorization: Bearer <credential>`, only when the credential is set), `none`, or `{ header: <Name> }` | `bearer` |
 | `overlay.auth` | Replace declared auth. `kind` is `none`, `bearer`, `basic`, or `apiKey` | unset |
 | `overlay.servers` | Replace servers / swagger host | unset |
 | `overlay.operationIds` | Map `METHOD /path` to an operationId after local `$ref` files are inlined | unset |
 | `overlay.refs` | Rewrite `$ref` URL prefixes to local directories next to the spec. Remote URLs are not fetched unless the command is run with `--fetch-refs`, and a mapped prefix is never fetched. A rewritten path that leaves the spec directory is refused | unset |
-| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `check --against`, `audit`, and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
+| `overlay.waiveOmissions` | Accept named compiler omissions as `METHOD /path`. A waived omission lets `audit` and `trust` run and is named as waived in the report. An omission not named here still refuses those runs. Only operation rows (`ir.omitted`) refuse; `degraded` and `info` rows never do. See `docs/omissions.md`. `check` runs either way: it verifies the modeled operations, lists every omission, and a waived one does not count against `--max-omitted`. `diff` is predicted and never refuses: it names every omission, waived or not, and reports a removed or changed omitted operation as a finding | unset |
 | `scenarios` | Audit scenario file or directory | unset |
+
+## Kit env names
+
+A kit reads one credential name and one base URL name, and every surface reads the same two: the TypeScript and Python SDKs, the Go module, the CLI, `mcp.ts`, the MCP server and the README. They are `<PREFIX>_API_KEY` and `<PREFIX>_BASE_URL`. `<PREFIX>` is up to three words of the spec title in upper snake case, without noise words such as `API` (`Harbor` gives `HARBOR`, `Customer API` gives `CUSTOMER`), or `publish.envPrefix`. `api.tokenEnv`, when it is not a `LOCKSTEP_` name, replaces the credential name. No second name is accepted. A scheme that must be sent together with the first one (an AND requirement) gets `<PREFIX>_<SCHEME>`.
+
+## Generate
+
+`lockstep generate` prints, per target, how many constructs the kit keeps, degrades or omits. `lockstep generate --strict` exits 1 and writes nothing when a target omits something the spec declares, and lists those rows.
+
+Besides the SDKs, CLI, MCP and docs, a kit holds:
+
+| File | What it is |
+| --- | --- |
+| `graph.ndjson` | The spec as Lockstep read it: one record per line, a format tag first and a digest last. It replaces `ir.json` and `ir.skipped.txt`. `check --ir` reads it, and `analyze --out` writes it |
+| `surface-manifest.v2.json` | How each operation is called on each surface (TypeScript, Python, Go, CLI, MCP) |
+| `surface-contract.json` | The public surface as data: names per target, fields, env names, packages |
+| `lockstep.lock` | Lock format 2: for every operation, type and resource, the name it was given on each of the six targets |
+
+`lockstep.lock` format 1 kept TypeScript and Python names only. The first `generate` after an upgrade of Lockstep reads a format 1 lock, prints what it carried over, and writes format 2. Every name the kit shipped is kept, on every target, and so are polished docs. The release manifests keep `format: 1`; their `irSha256` is now the graph digest, marked `irFormat: 2`, and the release check accepts that change once under the same version.
 
 `lockstep audit` defaults to `./lockstep.yaml`. `lockstep audit --demo` ignores this file and runs the Harbor reference before/after. `lockstep trust` and `lockstep diff --observe --base-url` GET live hosts. They do not POST. `lockstep trust --registry` selects the adapter registry file. Without it, trust reads `experiments/adapt/registry.json`.
 

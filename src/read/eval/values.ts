@@ -81,6 +81,49 @@ export interface EvalEnv {
   construct?: (call: Extract<CallExpr, { k: "new" }>, cls: ClassIR, env: EvalEnv) => Record<string, Value> | undefined;
 }
 
+/**
+ * How many times a read depended on where it was made from, in two counts summaries.ts compares before and
+ * after a body. `cycles`: a class member or module constant seen while it was still being computed; a result
+ * with one in it is never reused for another caller. `cuts`: the depth cap was reached; such a result is the
+ * same only at the depth it was read at.
+ */
+const contextCounts = { cycles: 0, cuts: 0 };
+
+export function contextReads(): Readonly<{ cycles: number; cuts: number }> {
+  return contextCounts;
+}
+
+export function noteDepthCut(): void {
+  contextCounts.cuts += 1;
+}
+
+/**
+ * Counts the members and constants whose value was first cut by the depth cap (so not kept) and later read
+ * whole and kept. A result read while it was cut may no longer be what reading again gives: summaries.ts
+ * drops what it kept when the count moves.
+ */
+let membersMended = 0;
+
+export function mendedMembers(): number {
+  return membersMended;
+}
+
+const cutMembers = new WeakMap<ProgramFacts, Set<string>>();
+
+/** The deepest depth an environment was made at since the mark was last set (summaries.ts sets it per body). */
+let deepestDepth = 0;
+
+/** Sets the mark and returns the one before it. */
+export function depthMark(next: number): number {
+  const before = deepestDepth;
+  deepestDepth = next;
+  return before;
+}
+
+export function noteDepth(depth: number): void {
+  if (depth > deepestDepth) deepestDepth = depth;
+}
+
 /** Why a value is unknown because a cap was reached. */
 export const BUDGET = "budget";
 /** A value that is not there: a missing argument, null, undefined, None. Dropped from alternatives. */
@@ -1431,13 +1474,26 @@ function memo(facts: ProgramFacts, key: string, compute: () => Value): Value {
     fieldCache.set(facts, map);
   }
   const hit = map.get(key);
-  if (hit) return hit;
+  if (hit) {
+    if (hit.t === "unknown" && hit.why === "cycle") contextCounts.cycles += 1;
+    return hit;
+  }
   // A placeholder first, so a member that refers to itself ends instead of looping.
   map.set(key, unknown("cycle"));
   const value = compute();
   // A value cut by the depth cap depends on where it was first read; it is not kept for other readers.
-  if (hasBudget(value)) map.delete(key);
-  else map.set(key, value);
+  let cut = cutMembers.get(facts);
+  if (hasBudget(value)) {
+    map.delete(key);
+    if (!cut) {
+      cut = new Set();
+      cutMembers.set(facts, cut);
+    }
+    cut.add(key);
+  } else {
+    map.set(key, value);
+    if (cut?.delete(key)) membersMended += 1;
+  }
   return value;
 }
 
@@ -1461,6 +1517,7 @@ function hasBudget(value: Value): boolean {
 /** An environment for a class-level or module-level expression of a file. */
 function staticEnv(env: EvalEnv, file: string, owner?: string): EvalEnv {
   const index = programIndex(env.facts);
+  noteDepth(env.depth + 1);
   return { fn: index.stubFn(file, owner), facts: env.facts, summaries: env.summaries, bindings: new Map(), depth: env.depth + 1, ...(env.instantiate ? { instantiate: env.instantiate } : {}), ...(env.construct ? { construct: env.construct } : {}) };
 }
 
@@ -1723,6 +1780,7 @@ export function lambdaObject(fnId: string, env: EvalEnv, closure?: ReadonlyMap<s
   const bindings = new Map(closure ?? env.bindings);
   const params = [...fn.params].sort((a, b) => a.index - b.index);
   params.forEach((param, at) => bindings.set(param.name, args?.[at] ?? unknown("lambda parameter")));
+  noteDepth(env.depth + 1);
   const inner: EvalEnv = { ...env, fn, bindings, depth: env.depth + 1 };
   const objects = fn.returns.filter((expr) => expr.k === "obj").map((expr) => evaluate(expr, inner)).filter((value): value is Extract<Value, { t: "obj" }> => value.t === "obj");
   if (!objects.length) return undefined;
@@ -2029,7 +2087,10 @@ function evalObj(expr: Extract<Expr, { k: "obj" }>, env: EvalEnv): Value {
 
 /** The value of an expression in the environment. Depth above MAX_DEPTH is unknown, reason budget. */
 export function evaluate(expr: Expr, env: EvalEnv): Value {
-  if (env.depth > MAX_DEPTH) return { t: "unknown", why: BUDGET };
+  if (env.depth > MAX_DEPTH) {
+    noteDepthCut();
+    return { t: "unknown", why: BUDGET };
+  }
   switch (expr.k) {
     case "lit":
       return strValue(litStr(expr.v));

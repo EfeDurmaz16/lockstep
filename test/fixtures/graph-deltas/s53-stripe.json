@@ -1,0 +1,18 @@
+{
+  "spec": "s53-stripe",
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 370,
+    "diagnostic-reworded": 2
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 612,
+    "graph": 612
+  }
+}

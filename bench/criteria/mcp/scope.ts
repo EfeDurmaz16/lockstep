@@ -119,7 +119,51 @@ export function repoTree(ctx: RunContext): RepoTree {
       else if (TEST_FILE.test(file)) tests.push(path);
     }
   }
-  return { ci, tests: [...new Set(tests)], scripts: packageInfo(ctx)?.scripts ?? {} };
+  return { ci, tests: [...new Set(tests)], scripts: { ...rootScripts(ctx), ...(packageInfo(ctx)?.scripts ?? {}) } };
+}
+
+/**
+ * Scripts of a package.json at a read root other than the server's package: a composite exemplar's
+ * repository root (a workspace) holds the scripts its CI runs (`pnpm run check:generated`), while the
+ * published package under it carries only its own.
+ */
+function rootScripts(ctx: RunContext): Record<string, string> {
+  const out: Record<string, string> = {};
+  const own = packageRoot(ctx);
+  for (const root of readRoots(ctx)) {
+    if (root === own) continue;
+    try {
+      const json = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { scripts?: Record<string, string> };
+      for (const [name, text] of Object.entries(json.scripts ?? {})) if (typeof text === "string") out[name] = text;
+    } catch {
+      /* no package.json at this root */
+    }
+  }
+  return out;
+}
+
+const CHANGELOG = /(^|\/)(changelog|changes|history)[^/]*\.md$/i;
+
+/**
+ * The changelogs a reader finds: the top-level ones of the read roots, else any in the tree. A
+ * monorepo keeps the changelog next to the package its release tool versions (packages/<x>/CHANGELOG.md),
+ * not at the root.
+ */
+export function changelogDocs(ctx: RunContext): Array<{ file: string; text: string }> {
+  const top = rootDocs(ctx, /^(changelog|changes|history)[^/]*\.md$/i);
+  if (top.length) return top;
+  const out: Array<{ file: string; text: string }> = [];
+  const seen = new Set<string>();
+  for (const root of readRoots(ctx)) {
+    for (const file of listFiles(root, (rel) => /^(dist|build|vendor|\.venv)\//.test(rel) || /(^|\/)\.[^/]+\//.test(`${rel}/`))) {
+      if (!CHANGELOG.test(file)) continue;
+      const path = relative(ctx.subject.root, join(root, file)) || file;
+      if (seen.has(path)) continue;
+      seen.add(path);
+      out.push({ file: path, text: readFileSync(join(root, file), "utf8") });
+    }
+  }
+  return out;
 }
 
 /**

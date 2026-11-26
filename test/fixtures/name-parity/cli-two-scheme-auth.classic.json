@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Two Key",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "TWO_KEY_API_KEY",
+      "baseUrl": "TWO_KEY_BASE_URL"
+    },
+    "python": {
+      "credential": "TWO_KEY_API_KEY",
+      "baseUrl": "TWO_KEY_BASE_URL"
+    },
+    "go": {
+      "credential": "TWOKEY_API_KEY",
+      "baseUrl": "TWOKEY_BASE_URL"
+    },
+    "cli": {
+      "credential": "TWO_KEY_API_KEY",
+      "baseUrl": "TWO_KEY_BASE_URL"
+    },
+    "mcp": {
+      "credential": "TWO_KEY_API_KEY",
+      "baseUrl": "TWO_KEY_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "two-key",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "TwoKeyClient"
+    },
+    "python": {
+      "name": "two-key",
+      "importRoot": "src",
+      "module": "two_key",
+      "clientClass": "TwoKeyClient",
+      "asyncClientClass": "AsyncTwoKeyClient"
+    },
+    "go": {
+      "module": "example.com/twokey",
+      "dir": "go",
+      "pkg": "twokey",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "two-key",
+      "entry": "bin/two-key.mjs"
+    },
+    "mcp": {
+      "bin": "two-key-mcp",
+      "entry": "bin/two-key-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /reports",
+      "operationId": "listReports",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "reports",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "reports",
+          "list"
+        ],
+        "asyncPath": [
+          "reports",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Reports",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "reports",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "two_key_reports_list"
+      },
+      "docs": {
+        "resource": "reports",
+        "method": "list"
+      }
+    }
+  ]
+}

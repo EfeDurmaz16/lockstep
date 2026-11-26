@@ -278,3 +278,18 @@ describe("codeOnly and BlockStream", () => {
     });
   }
 });
+
+describe("header search on blanked comments", () => {
+  // A blanked doc comment is a line of spaces. The TypeScript and Java header patterns each had two blank runs
+  // next to each other, so every such line backtracked in the square of its length: a generated SDK of long
+  // indented doc comments (segmentio public-api-sdk-typescript) spent 300 ms in one regular expression.
+  it.each(["ts", "java"] as const)("splits a %s file of long blank comment lines in linear time", (language) => {
+    const comment = `/**\n${Array.from({ length: 400 }, () => `${" ".repeat(2000)}* x`).join("\n")}\n */\n`;
+    const method = language === "ts" ? "  get(id: string) {\n    return this.client.get(`/a/${id}`);\n  }\n" : "  public Item get(String id) {\n    return client.get(\"/a/\" + id);\n  }\n";
+    const text = `class Api {\n${comment}${method}}\n`;
+    const started = performance.now();
+    const blocks = splitBlocks(text, language);
+    expect(performance.now() - started).toBeLessThan(400);
+    expect(blocks.some((block) => block.name === "get")).toBe(true);
+  });
+});

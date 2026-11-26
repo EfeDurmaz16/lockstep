@@ -14,10 +14,11 @@ import { runRestore } from "../src/adapt/restore.js";
 import { loadReviewedRegistry } from "../src/adapt/registry.js";
 import { readPySurface } from "../src/adapt/read-py.js";
 import { runTrust } from "../src/trust.js";
+import { createRuntimeContext } from "../src/runtime/context.js";
 import { mapSurface } from "../src/adapt/map.js";
 import type { OperationMapping, SdkSurface } from "../src/adapt/types.js";
 import { prepareSandbox, SANDBOX_MARKER, SandboxRefusedError, sealSandbox } from "../src/adapt/sandbox.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
 
 const FIX = resolve("test/fixtures/adapt-v2");
@@ -223,11 +224,12 @@ describe("every generated method of the flat Python adapter runs", () => {
         "        out[name] = 'http %d' % error.code",
         "    except Exception as error:",
         "        out[name] = '%s: %s' % (type(error).__name__, error)",
-        "note = run('createNote', lambda: client.createNote(body={'title': 'from the adapter', 'tags': ['a']})) or {}",
+        // Every field is given: the fixture client sends null for one left out, which the spec does not allow and the stand-in refuses.
+        "note = run('createNote', lambda: client.createNote(body={'title': 'from the adapter', 'body': 'text', 'tags': ['a']})) or {}",
         "note_id = str(note.get('id', 'missing'))",
         "run('listNotes', lambda: client.listNotes(query={'limit': 5}))",
         "run('getNote', lambda: client.getNote(note_id))",
-        "run('updateNote', lambda: client.updateNote(note_id, body={'title': 'renamed'}))",
+        "run('updateNote', lambda: client.updateNote(note_id, body={'title': 'renamed', 'body': 'more text'}))",
         "run('uploadAttachment', lambda: client.uploadAttachment(note_id, body={'file': 'bytes'}))",
         "run('login', lambda: client.login_2(body={'username': 'u', 'password': 'p'}))",
         "run('deleteNote', lambda: client.deleteNote(note_id))",
@@ -279,11 +281,15 @@ describe("reviewed mappings reach audit and trust", () => {
     const project = tempDir("lockstep-adapt-trust-");
     const ir = loadOpenApi(join(FIX, "notes.yaml"));
     await runAdapt({ ir, positionals: [], fromDir: join(FIX, "notes-js"), projectRoot: project });
+    const runtime = createRuntimeContext({ cwd: project, processEnv: { PATH: process.env.PATH, HOME: process.env.HOME }, cacheDir: join(project, "cache") });
     const server = await startReferenceServer(ir, 0);
     try {
-      const report = await runTrust(ir, { baseUrl: server.url, token: server.token, projectRoot: project });
+      runtime.creds.add("LOCKSTEP_TOKEN", server.token, { from: "env" });
+      const report = await runTrust({ spec: join(FIX, "notes.yaml"), baseUrl: server.url, cwd: project, projectRoot: project, credential: "LOCKSTEP_TOKEN" }, runtime);
+      expect(report.verdict.cannotJudge).toBeUndefined();
       expect(report.surfaceLag.map((row) => row.package)).toContain("notes-sdk-js");
     } finally {
+      await runtime.workspace.dispose();
       await server.close();
     }
   }, 60_000);

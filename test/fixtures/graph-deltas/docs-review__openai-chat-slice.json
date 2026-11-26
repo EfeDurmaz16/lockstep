@@ -1,0 +1,16 @@
+{
+  "spec": "test/fixtures/docs-review/openai-chat-slice.yaml",
+  "counts": {
+    "diagnostic-now-carried": 1
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 2,
+    "graph": 2
+  }
+}

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { FakeGitHub } from "../src/github/fake.js";
 import { parseFleet } from "../src/github/fleet.js";
-import { generateKit, parseSpec } from "../src/github/kit.js";
+import { generateRepoKit as generateKit, parseSpec } from "../src/github/kit.js";
 import { releaseVersion } from "../src/github/sdk-impact.js";
 import { applySync, planSync } from "../src/github/sync.js";
 import { clientFor, harbor, HARBOR_CLIENTS, harborV1Kit, run, startFake, tempDir, TOKEN, writeFleet } from "./helpers/github-fixture.js";

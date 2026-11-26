@@ -55,7 +55,7 @@ The `search` list stays under 2,000 tokens at every size; a test holds it there 
 - A write that times out or fails with a 5xx is reported as `outcome: unknown` with the instruction to read before retrying. The server adds no retries; the SDK's rule (replay a write only when idempotent or keyed) applies.
 - Upstream error text is stripped of control, zero-width and bidi characters and capped before it reaches the model.
 - The credential is read from the environment per call. It is never an argument, a result or a log line.
-- A spec that declares no security scheme (the public GitHub REST spec is one) gives the SDK nowhere to put a token, so the server sends `<PREFIX>_API_KEY` itself, as `Authorization: Bearer <token>` by default. `mcp.auth: header:<Name>` sends the raw token in another header; `mcp.auth: none` sends nothing, and a 401 then says the server has no credential configured instead of naming a variable that does nothing. `lockstep generate` prints which one applies.
+- A spec that declares no security scheme (the public GitHub REST spec is one) still gets the kit's one credential name: the SDKs, the CLI and the server read `<PREFIX>_API_KEY` and send it, as `Authorization: Bearer <token>` by default, only when it is set. The server sends it itself. `mcp.auth: header:<Name>` sends the raw token in another header; `mcp.auth: none` sends nothing, and a 401 then says the server has no credential configured instead of naming a variable that does nothing. `lockstep generate` prints which one applies.
 - A base URL that is still a server URL template (`https://{region}.sentry.io/api/0`) is refused at startup and on every call, with the variable to set; generate prints a notice. The parser does not fill server variables from their defaults yet.
 
 ## Result size
@@ -101,34 +101,7 @@ What is not generated: the verifier. Bearer mode refuses to start without one. T
 
 ## Eval
 
-```bash
-pnpm bench lab mcp-eval examples/harbor/openapi.yaml
-```
-
-Generates the kit, starts the reference server, spawns the kit's own server binary over stdio and runs tasks through the protocol:
-
-| Task | What passes |
-| --- | --- |
-| call | The driver finds the operation from the task's words and calls it. For a read, the result equals the SDK's result as JSON |
-| paginate | Following `page.next_cursor` visits exactly the rows the API has |
-| recover | After a 404, the driver follows `next_steps` to the list operation and retries with a real id |
-| invalid | The server rejects a wrong-typed field by name; the corrected call succeeds |
-
-It reports tasks passed, right operation chosen, reads equal to the SDK, and tokens (tool list, calls, total).
-
-The shipped driver is scripted: it picks tools by word overlap and follows hints by pattern. It measures whether the surface can be driven from its own text. It is not a model's success rate, and the report says so.
-
-The derived tasks are worded with each operation's own summary, and the tool text carries the same summary, so "right operation" on derived tasks is close to a lookup: the Harbor 15/15 says the surface is reachable, not that an agent would find it. The Sentry misses are operations that share a summary. To measure selection honestly, write tasks in your users' words and pass them with `--tasks tasks.json` (a JSON array of `{ "intent": "...", "operation": "orders.list", "values": {...} }`); the report names its task source. The MCP = SDK check is independent of the wording. `AgentDriver` in `src/mcp-eval.ts` is the seam for a model-backed driver.
-
-Measured on 2026-11-17:
-
-| API | Mode | Tasks | Passed | Right operation | Reads equal to SDK | Tool list tokens | Tokens per task |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Harbor (12 operations) | tools | 15 | 15 | 15 | 7/7 | 3,754 | 106 |
-| Harbor (12 operations) | search | 15 | 15 | 15 | 7/7 | 1,372 | 675 |
-| Sentry (295 operations) | search | 42 | 35 | 36 | 21/21 | 1,521 | 1,989 |
-
-The Sentry losses are kept: six tasks where the search ranked a sibling operation first (for example `organizations.listEvents` for a task about issues), and one where the reference server rejected the example body. On a small API `search` costs more per task than `tools`, because each task pays for a search and a describe call.
+The scripted eval lab (`pnpm bench lab mcp-eval`) was deleted with the reference server it ran on (campaign 2, PR 5). The numbers it gave on 2026-11-17 are in git history and are not re-measured. What replaces it for correctness: `lockstep check` runs the kit's MCP server as a subject and compares each tool result with the response the server received, field by field ([verification.md](verification.md)). Nothing replaces its task scoring (right operation chosen, tokens per task) yet.
 
 ## Rubric scorecard
 

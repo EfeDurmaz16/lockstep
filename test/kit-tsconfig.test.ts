@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3", info: { title: "K", version: "1" }, servers: [{ url: "https://k.example" }],

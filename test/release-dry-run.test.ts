@@ -50,7 +50,7 @@ function fakeRunner(overrides: (call: Call) => ReleaseCommandResult | undefined 
       const files = [...REQUIRED_PACKED_FILES].map((path) => ({ path }));
       return { status: 0, stdout: JSON.stringify({ lockstep: { filename: "lockstep-0.2.0.tgz", files, size: 600_000, unpackedSize: 2_500_000 } }), stderr: "" };
     }
-    if (command === "npx") return { status: 0, stdout: args[4] === "check" ? "Result: PASS\n" : "ok\n", stderr: "" };
+    if (command === "npx") return { status: 0, stdout: args[4] === "check" ? "lockstep check: PASS\n" : "ok\n", stderr: "" };
     if (command === "npm" && args[0] === "view") return { status: 1, stdout: "", stderr: "npm error code E404\nnpm error 404 Not Found" };
     if (command === "npm" && args[0] === "publish") return { status: 0, stdout: "", stderr: "npm notice" };
     return { status: 1, stdout: "", stderr: `unexpected ${command} ${args.join(" ")}` };

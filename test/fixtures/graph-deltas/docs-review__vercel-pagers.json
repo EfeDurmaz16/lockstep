@@ -1,0 +1,16 @@
+{
+  "spec": "test/fixtures/docs-review/vercel-pagers.json",
+  "counts": {
+    "diagnostic-now-carried": 3
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 4,
+    "graph": 4
+  }
+}

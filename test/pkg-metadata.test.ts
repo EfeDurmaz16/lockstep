@@ -5,10 +5,10 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { pythonArgv } from "../src/python-floor.js";
-import { canonicalIrSha256 } from "../src/release-artifacts.js";
+import { irSha256Of } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
 import { verifyPythonWheel } from "../src/publish.js";
@@ -125,7 +125,7 @@ describe("artifact delivery metadata", () => {
     expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --initial-release");
     expect(files["MAINTAINING.md"]).toContain("lockstep publish --npm --pypi --previous-manifest /path/to/previous-release-manifest.json");
     expect(files["MAINTAINING.md"]).toContain('"initialRelease": true');
-    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${canonicalIrSha256(ir)}"`);
+    expect(files["MAINTAINING.md"]).toContain(`"irSha256": "${irSha256Of(ir)}"`);
   });
 
   it("builds a wheel whose typed sdk package is the verified source", () => {

@@ -3,12 +3,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { parseOpenApi } from "../../src/parse.js";
-import { generateSurfaces } from "../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { startHarborServer } from "../../examples/harbor/server.js";
 import { startReferenceServer } from "../../src/serve.js";
 import { packageRoot } from "../../src/project.js";
+import { kitEnvNames } from "../../src/client/identity.js";
 import { readFileSync } from "node:fs";
 
 export interface McpSessionRow {
@@ -268,8 +268,15 @@ const POLAR_TASKS: BakeoffTask[] = [
     id: "p02",
     ask: "Fetch the first seeded customer",
     search: `async () => spec.filter((op) => op.operationId === "customers:get")`,
-    execute: `async () => client.customers.get("customer_1")`,
-    check: (value) => ((value as { id?: string } | undefined)?.id === "customer_1" ? undefined : "get customer failed"),
+    // The first record the server holds: the stand-in seeds its own ids, so the id is read off the list.
+    execute: `async () => {
+      const first = (await client.customers.list()).items[0];
+      return { asked: first.id, got: await client.customers.get(first.id) };
+    }`,
+    check: (value) => {
+      const read = value as { asked?: string; got?: { id?: string } } | undefined;
+      return typeof read?.asked === "string" && read.got?.id === read.asked ? undefined : "get customer failed";
+    },
   },
   {
     id: "p03",
@@ -282,8 +289,15 @@ const POLAR_TASKS: BakeoffTask[] = [
     id: "p04",
     ask: "Fetch the first seeded product",
     search: `async () => spec.filter((op) => op.operationId === "products:get")`,
-    execute: `async () => client.products.get("product_1")`,
-    check: (value) => ((value as { id?: string } | undefined)?.id === "product_1" ? undefined : "get product failed"),
+    // The first record the server holds: the stand-in seeds its own ids, so the id is read off the list.
+    execute: `async () => {
+      const first = (await client.products.list()).items[0];
+      return { asked: first.id, got: await client.products.get(first.id) };
+    }`,
+    check: (value) => {
+      const read = value as { asked?: string; got?: { id?: string } } | undefined;
+      return typeof read?.asked === "string" && read.got?.id === read.asked ? undefined : "get product failed";
+    },
   },
   {
     id: "p05",
@@ -331,8 +345,15 @@ const POLAR_TASKS: BakeoffTask[] = [
     id: "p10",
     ask: "Fetch the first seeded order",
     search: `async () => spec.filter((op) => op.operationId === "orders:get")`,
-    execute: `async () => client.orders.get("order_1")`,
-    check: (value) => ((value as { id?: string } | undefined)?.id === "order_1" ? undefined : "get order failed"),
+    // The first record the server holds: the stand-in seeds its own ids, so the id is read off the list.
+    execute: `async () => {
+      const first = (await client.orders.list()).items[0];
+      return { asked: first.id, got: await client.orders.get(first.id) };
+    }`,
+    check: (value) => {
+      const read = value as { asked?: string; got?: { id?: string } } | undefined;
+      return typeof read?.asked === "string" && read.got?.id === read.asked ? undefined : "get order failed";
+    },
   },
 ];
 
@@ -357,10 +378,12 @@ async function runGeneratedSession(opts: {
   transpileGenerated(dir);
   const mcp = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
   const server = await opts.startServer();
-  const previousUrl = process.env.LOCKSTEP_BASE_URL;
-  const previousToken = process.env.LOCKSTEP_TOKEN;
-  process.env.LOCKSTEP_BASE_URL = server.url;
-  process.env.LOCKSTEP_TOKEN = server.token;
+  // The kit reads its own env names (design-pr3 decision 3), not LOCKSTEP_TOKEN or LOCKSTEP_BASE_URL.
+  const env = kitEnvNames(ir.name);
+  const previousUrl = process.env[env.baseUrlEnv];
+  const previousToken = process.env[env.credentialEnv];
+  process.env[env.baseUrlEnv] = server.url;
+  process.env[env.credentialEnv] = server.token;
   const rows: McpSessionRow[] = [];
   try {
     for (const task of opts.tasks) {
@@ -404,10 +427,10 @@ async function runGeneratedSession(opts: {
       }
     }
   } finally {
-    if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-    else process.env.LOCKSTEP_BASE_URL = previousUrl;
-    if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-    else process.env.LOCKSTEP_TOKEN = previousToken;
+    if (previousUrl === undefined) delete process.env[env.baseUrlEnv];
+    else process.env[env.baseUrlEnv] = previousUrl;
+    if (previousToken === undefined) delete process.env[env.credentialEnv];
+    else process.env[env.credentialEnv] = previousToken;
     if (!opts.keepServer) await server.close();
   }
   const completed = rows.filter((row) => row.ok).length;

@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { graphDigest } from "./graph/hash.js";
+import { graphOfView } from "./graph/legacy.js";
 import type { ApiIR } from "./ir.js";
 import type { PackageNames } from "./package-artifacts.js";
 import type { ReleaseManifest } from "./artifact-proof.js";
@@ -13,6 +15,8 @@ export interface ArtifactManifestEntry {
 export interface ArtifactManifest {
   format: 1;
   irSha256: string;
+  /** What `irSha256` hashes: 2 is the graph digest. Absent in kits generated before it (format 1, the legacy IR's canonical JSON). */
+  irFormat?: typeof IR_FORMAT;
   /** The manifest excludes itself so its digest graph is finite. */
   self: "excluded";
   /** Which Lockstep generated the kit, and the action pin its CI runs.
@@ -25,18 +29,21 @@ function sha256(text: string): string {
   return createHash("sha256").update(text).digest("hex");
 }
 
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  return `{${Object.entries(value as Record<string, unknown>)
-    .filter(([, item]) => item !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-    .map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`)
-    .join(",")}}`;
-}
+/**
+ * What a manifest's `irSha256` holds (design-pr3 G4.7, decision 7): 2 is the hex of the graph digest. A
+ * manifest without `irFormat` is format 1, the SHA-256 of the legacy IR's canonical JSON, which needed one
+ * string of the whole IR (1.1 GB on Stripe). Moving from 1 to 2 is a format migration: artifact-proof allows
+ * it once under an unchanged version, with a notice.
+ */
+export const IR_FORMAT = 2 as const;
 
-export function canonicalIrSha256(api: ApiIR): string {
-  return sha256(canonicalJson(api));
+/**
+ * `irSha256`: the graph digest of the graph behind a legacy view, as hex. It names what the API is: the
+ * spec's text layout, file split and diagnostics do not change it (src/graph/hash.ts). A view with no graph
+ * behind it (a hand-built IR) is up-converted first (graphOfView); graphDigest reads no source identity.
+ */
+export function irSha256Of(api: ApiIR): string {
+  return graphDigest(graphOfView(api)).slice("sha256:".length);
 }
 
 function wheelDistribution(value: string): string {
@@ -117,11 +124,6 @@ function sdistFiles(files: Record<string, string>, names: PackageNames, version:
   return [...included.map((path) => `${root}/${path}`), `${root}/PKG-INFO`].sort();
 }
 
-export function renderChangelog(api: ApiIR, version: string): string {
-  const operations = api.resources.flatMap((resource) => resource.operations).length;
-  return `# Changelog\n\n## [${version}]\n\n- Generated ${api.name} SDK release.\n- ${operations} operations across ${api.resources.length} resources.\n`;
-}
-
 /** Digest of every generated file except the two manifests. The IR hash binds
  * the model; this binds the bytes, so a polish or overlay change cannot ship
  * under a version whose bytes were already published. */
@@ -144,7 +146,8 @@ export function renderReleaseManifest(
   const manifest: ReleaseManifest = {
     format: 1,
     version,
-    irSha256: canonicalIrSha256(api),
+    irSha256: irSha256Of(api),
+    irFormat: IR_FORMAT,
     generatedSha256: generatedFilesSha256(files),
     npm: { name: names.npm, bin: names.npmBin, files: npmFiles(files) },
     python: {
@@ -168,7 +171,8 @@ export function renderReleaseManifest(
 export function renderArtifactManifest(api: ApiIR, files: Record<string, string>, generator?: GeneratorIdentity): string {
   const manifest: ArtifactManifest = {
     format: 1,
-    irSha256: canonicalIrSha256(api),
+    irSha256: irSha256Of(api),
+    irFormat: IR_FORMAT,
     self: "excluded",
     ...(generator ? { generator } : {}),
     files: Object.entries(files)
@@ -185,6 +189,7 @@ export function parseArtifactManifest(raw: unknown): ArtifactManifest {
   if (record.format !== 1 || record.self !== "excluded" || typeof record.irSha256 !== "string" || !/^[a-f0-9]{64}$/.test(record.irSha256)) {
     throw new Error("artifact manifest authority fields are invalid");
   }
+  if (record.irFormat !== undefined && record.irFormat !== IR_FORMAT) throw new Error(`artifact manifest irFormat must be ${IR_FORMAT} or absent`);
   if (!Array.isArray(record.files)) throw new Error("artifact manifest files must be an array");
   const files = record.files.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) throw new Error(`artifact manifest file ${index} is invalid`);
@@ -201,5 +206,5 @@ export function parseArtifactManifest(raw: unknown): ArtifactManifest {
   if (new Set(paths).size !== paths.length) throw new Error("artifact manifest contains duplicate paths");
   if (JSON.stringify(paths) !== JSON.stringify([...paths].sort())) throw new Error("artifact manifest paths must be sorted");
   const generator = parseGeneratorIdentity(record.generator);
-  return { format: 1, irSha256: record.irSha256, self: "excluded", ...(generator ? { generator } : {}), files };
+  return { format: 1, irSha256: record.irSha256, ...(record.irFormat === IR_FORMAT ? { irFormat: IR_FORMAT } : {}), self: "excluded", ...(generator ? { generator } : {}), files };
 }

@@ -7,8 +7,9 @@
 // Lexical: imports, assignments and call chains read over code with strings and comments blanked.
 import type { LanguageId } from "../lang.js";
 import { regionOf, type ProducerOutput } from "./assemble.js";
-import { lexedText, sourceText, type SourceFile } from "./files.js";
+import { readText, type SourceFile } from "./files.js";
 import { hasNameGuess, requestId, type MethodNode, type RequestFact, type SdkModel, type SourceRef, type UnreadSite } from "./model.js";
+import { lexFile } from "./lex.js";
 import { commandIndex, commandMethodTable, type CliCommand } from "./tables.js";
 import { fileStem, floorIndex, LineIndex, SNIPPET_MAX } from "./text.js";
 
@@ -182,11 +183,11 @@ function startsACall(prior: string): boolean {
 function scanFile(file: SourceFile, packages: readonly string[]): ScannedFile | undefined {
   let text: string;
   try {
-    text = sourceText(file);
+    text = readText(file);
   } catch {
     return undefined;
   }
-  const { code } = lexedText(file, text);
+  const { code } = lexFile(file);
   const lines = new LineIndex(text);
   const { starts } = lines;
   const headers = headersOf(code, file.language);

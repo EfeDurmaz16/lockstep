@@ -827,5 +827,408 @@
         "caught": true
       }
     }
-  ]
+  ],
+  "kitMutants": [
+    {
+      "id": "K01-pp-capture-double-post",
+      "class": "double-post",
+      "payment": true,
+      "spec": "paypal-orders",
+      "operation": "POST /v2/checkout/orders/{id}/capture",
+      "describe": "every TS POST to .../capture is sent twice: the payment is captured two times",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/capture\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/capture\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/capture\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/capture\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": ": (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
+          "replace": ": (async () => { if (request.method === \"POST\" && request.url.endsWith(\"/capture\")) await (this.options.fetch ?? globalThis.fetch)(request.clone()); return (this.options.fetch ?? globalThis.fetch)(request); })(), currentInit.signal);"
+        }
+      ],
+      "appliesAt": {
+        "commit": "98fba75791efceca1dd1949020462e58e996ee44",
+        "files": 6
+      }
+    },
+    {
+      "id": "K02-pp-capture-wrong-id",
+      "class": "wrong-id",
+      "payment": true,
+      "spec": "paypal-orders",
+      "operation": "POST /v2/checkout/orders/{id}/capture",
+      "describe": "TS orders.capture returns the order with id WRONG-ID: the caller records a capture on another order",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"orders.capture\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"orders.capture\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"orders.capture\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"orders.capture\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "this.checkResponse(operationId, value);",
+          "replace": "this.checkResponse(operationId, value); if (operationId === \"orders.capture\" && value && typeof value === \"object\") Reflect.set(value, \"id\", \"WRONG-ID\");"
+        }
+      ],
+      "appliesAt": {
+        "commit": "98fba75791efceca1dd1949020462e58e996ee44",
+        "files": 6
+      }
+    },
+    {
+      "id": "K03-pp-create-drops-amount",
+      "class": "dropped-amount",
+      "payment": true,
+      "spec": "paypal-orders",
+      "operation": "POST /v2/checkout/orders",
+      "describe": "TS orders.create sends the body with every amount key removed",
+      "edits": [
+        {
+          "glob": "**/*.ts",
+          "find": "method: \"POST\", path: \"/v2/checkout/orders\", body, headers",
+          "replace": "method: \"POST\", path: \"/v2/checkout/orders\", body: JSON.parse(JSON.stringify(body ?? null, (key, value) => (key === \"amount\" ? undefined : value))), headers"
+        },
+        {
+          "glob": "**/*.mts",
+          "find": "method: \"POST\", path: \"/v2/checkout/orders\", body, headers",
+          "replace": "method: \"POST\", path: \"/v2/checkout/orders\", body: JSON.parse(JSON.stringify(body ?? null, (key, value) => (key === \"amount\" ? undefined : value))), headers"
+        },
+        {
+          "glob": "**/*.cts",
+          "find": "method: \"POST\", path: \"/v2/checkout/orders\", body, headers",
+          "replace": "method: \"POST\", path: \"/v2/checkout/orders\", body: JSON.parse(JSON.stringify(body ?? null, (key, value) => (key === \"amount\" ? undefined : value))), headers"
+        },
+        {
+          "glob": "**/*.mjs",
+          "find": "method: \"POST\", path: \"/v2/checkout/orders\", body, headers",
+          "replace": "method: \"POST\", path: \"/v2/checkout/orders\", body: JSON.parse(JSON.stringify(body ?? null, (key, value) => (key === \"amount\" ? undefined : value))), headers"
+        },
+        {
+          "glob": "**/*.cjs",
+          "find": "method: \"POST\", path: \"/v2/checkout/orders\", body, headers",
+          "replace": "method: \"POST\", path: \"/v2/checkout/orders\", body: JSON.parse(JSON.stringify(body ?? null, (key, value) => (key === \"amount\" ? undefined : value))), headers"
+        }
+      ],
+      "appliesAt": {
+        "commit": "98fba75791efceca1dd1949020462e58e996ee44",
+        "files": 6
+      }
+    }
+  ],
+  "serverMutants": [
+    {
+      "id": "S01-get-customer-drops-name",
+      "class": "response-drops-field",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "writes": false,
+      "describe": "the API answers a customer without name, a required field",
+      "lie": {
+        "kind": "drop-field",
+        "field": "name"
+      }
+    },
+    {
+      "id": "S02-items-quantity-string",
+      "class": "response-retypes-field",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "writes": false,
+      "describe": "the API answers line items whose quantity is the string \"2\" (the spec says integer)",
+      "lie": {
+        "kind": "retype-field",
+        "field": "quantity",
+        "to": "string"
+      }
+    },
+    {
+      "id": "S03-orders-status-outside-enum",
+      "class": "response-enum-outside",
+      "spec": "harbor",
+      "operation": "GET /v1/orders",
+      "writes": false,
+      "describe": "listed orders carry status refunded, which the enum does not hold",
+      "lie": {
+        "kind": "set-field",
+        "field": "status",
+        "value": "refunded",
+        "inside": "data"
+      }
+    },
+    {
+      "id": "S04-customers-in-envelope",
+      "class": "response-wrong-shape",
+      "spec": "harbor",
+      "operation": "GET /v1/customers",
+      "writes": false,
+      "describe": "the customer list comes back as { data: [...] } where the spec says a bare array",
+      "lie": {
+        "kind": "wrap",
+        "key": "data"
+      }
+    },
+    {
+      "id": "S05-health-text-plain",
+      "class": "response-content-type",
+      "spec": "harbor",
+      "operation": "GET /v1/health",
+      "writes": false,
+      "describe": "health answers 200 text/plain with the body ok, where the spec declares application/json",
+      "lie": {
+        "kind": "content-type",
+        "contentType": "text/plain",
+        "text": "ok"
+      }
+    },
+    {
+      "id": "S06-get-order-500",
+      "class": "status-change",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}",
+      "writes": false,
+      "describe": "every read of an order the list returned answers 500, a status the operation does not declare",
+      "lie": {
+        "kind": "status",
+        "status": 500,
+        "body": {
+          "error": "internal"
+        }
+      }
+    },
+    {
+      "id": "S07-orders-cursor-number",
+      "class": "pagination-broken",
+      "spec": "harbor",
+      "operation": "GET /v1/orders",
+      "writes": false,
+      "describe": "next_cursor is the number 2 on every page that has one (the spec says string or null)",
+      "lie": {
+        "kind": "set-field",
+        "field": "next_cursor",
+        "value": 2,
+        "onlyWhenPresent": true
+      }
+    },
+    {
+      "id": "S08-get-customer-removed",
+      "class": "removed-route",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "writes": false,
+      "describe": "every read of a customer the list returned answers 404",
+      "lie": {
+        "kind": "status",
+        "status": 404,
+        "body": {
+          "error": "not found"
+        }
+      }
+    },
+    {
+      "id": "S09-created-customer-reads-other-id",
+      "class": "wrong-id",
+      "payment": true,
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "writes": true,
+      "describe": "the customer a create returned as cus_101 reads back with id cus_999",
+      "lie": {
+        "kind": "set-field",
+        "field": "id",
+        "value": "cus_999",
+        "path": "/v1/customers/cus_101"
+      }
+    },
+    {
+      "id": "S10-created-order-drops-total",
+      "class": "dropped-amount",
+      "payment": true,
+      "spec": "harbor",
+      "operation": "POST /v1/orders",
+      "writes": true,
+      "describe": "the created order comes back without total, its required amount",
+      "lie": {
+        "kind": "drop-field",
+        "field": "total"
+      }
+    },
+    {
+      "id": "S11-created-customer-not-stored",
+      "class": "lost-write",
+      "spec": "harbor",
+      "operation": "GET /v1/customers/{id}",
+      "writes": true,
+      "describe": "the create answers 201 with cus_101 and the read of cus_101 answers 404",
+      "lie": {
+        "kind": "status",
+        "status": 404,
+        "body": {
+          "error": "not found"
+        },
+        "path": "/v1/customers/cus_101"
+      }
+    }
+  ],
+  "specMutants": [
+    {
+      "id": "E01-deep-object-as-form",
+      "class": "wrong-encoding",
+      "spec": "file:bench/criteria/check-engine/data/query-styles.yaml",
+      "operation": "GET /v1/items",
+      "describe": "the kit was generated from a spec that says style form for filter; the true spec says deepObject",
+      "specEdits": [
+        {
+          "find": "          style: deepObject\n          explode: true\n",
+          "replace": "          style: form\n          explode: false\n"
+        }
+      ]
+    },
+    {
+      "id": "E02-form-array-exploded",
+      "class": "wrong-encoding",
+      "spec": "file:bench/criteria/check-engine/data/query-styles.yaml",
+      "operation": "GET /v1/items",
+      "describe": "the kit was generated from a spec that explodes tags (tags=a&tags=b); the true spec says tags=a,b",
+      "specEdits": [
+        {
+          "find": "        - name: tags\n          in: query\n          style: form\n          explode: false\n",
+          "replace": "        - name: tags\n          in: query\n          style: form\n          explode: true\n"
+        }
+      ]
+    },
+    {
+      "id": "E03-pipe-delimited-as-form",
+      "class": "wrong-encoding",
+      "spec": "file:bench/criteria/check-engine/data/query-styles.yaml",
+      "operation": "GET /v1/items",
+      "describe": "the kit was generated from a spec that says style form, explode true for ids; the true spec says pipeDelimited (ids=1|2)",
+      "specEdits": [
+        {
+          "find": "          style: pipeDelimited\n          explode: false\n",
+          "replace": "          style: form\n          explode: true\n"
+        }
+      ]
+    },
+    {
+      "id": "E04-items-route-renamed",
+      "class": "wrong-route",
+      "spec": "harbor",
+      "operation": "GET /v1/orders/{id}/items",
+      "describe": "the kit was generated from a spec whose line item path is /v1/orders/{id}/line-items",
+      "specEdits": [
+        {
+          "find": "  /v1/orders/{id}/items:\n",
+          "replace": "  /v1/orders/{id}/line-items:\n"
+        }
+      ]
+    },
+    {
+      "id": "E05-update-customer-put",
+      "class": "wrong-method",
+      "spec": "harbor",
+      "operation": "PATCH /v1/customers/{id}",
+      "describe": "the kit was generated from a spec that updates a customer with PUT; the true spec says PATCH",
+      "specEdits": [
+        {
+          "find": "    patch:\n      operationId: updateCustomer\n",
+          "replace": "    put:\n      operationId: updateCustomer\n"
+        }
+      ]
+    },
+    {
+      "id": "E06-limit-renamed",
+      "class": "wrong-parameter-name",
+      "spec": "harbor",
+      "operation": "GET /v1/orders",
+      "describe": "the kit was generated from a spec whose page size parameter is page_size; the true spec says limit",
+      "specEdits": [
+        {
+          "find": "        - name: limit\n          in: query\n",
+          "replace": "        - name: page_size\n          in: query\n"
+        }
+      ]
+    },
+    {
+      "id": "E07-auth-in-api-key-header",
+      "class": "missing-auth",
+      "spec": "harbor",
+      "operation": "GET /v1/customers",
+      "describe": "the kit was generated from a spec whose credential goes in an X-Api-Key header; the true spec says a bearer Authorization header",
+      "specEdits": [
+        {
+          "find": "    bearer:\n      type: http\n      scheme: bearer\n",
+          "replace": "    bearer:\n      type: apiKey\n      in: header\n      name: X-Api-Key\n"
+        }
+      ]
+    },
+    {
+      "id": "E08-create-customer-form-body",
+      "class": "wrong-encoding",
+      "spec": "harbor",
+      "operation": "POST /v1/customers",
+      "describe": "the kit was generated from a spec whose create customer body is form-urlencoded; the true spec says JSON",
+      "specEdits": [
+        {
+          "find": "        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/NewCustomer\"\n",
+          "replace": "        required: true\n        content:\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: \"#/components/schemas/NewCustomer\"\n"
+        }
+      ]
+    }
+  ],
+  "paymentClasses": {
+    "wrong-id": [
+      "M03-ts-create-wrong-id",
+      "M03b-ts-shipment-wrong-id",
+      "K02-pp-capture-wrong-id",
+      "S09-created-customer-reads-other-id"
+    ],
+    "double-post": [
+      "M04-ts-double-post",
+      "M04b-ts-double-post-shipments",
+      "K01-pp-capture-double-post"
+    ],
+    "dropped-amount": [
+      "P2-authorize-drops-body",
+      "K03-pp-create-drops-amount",
+      "S10-created-order-drops-total"
+    ]
+  },
+  "added": {
+    "at": "2026-11-25",
+    "by": "stage C0 labeling agent (PR 5); not yet checked by a second agent",
+    "source": "design-pr5.md 7.2 (gate G5-01) and 7.3",
+    "note": "22 mutants with new ids in three new lists; the 20 kit mutants and 3 model mutants above are unchanged. kitMutants: find and replace on kit files like the first list, checked against the PayPal Orders kit of the build at 98fba757 (6 kit files change for each, appliesAt); they go stale when the emitters are rewritten. serverMutants: a lie in what a live API answers, planted by bench in its own independent Harbor script (bench/criteria/check-engine/mutants.ts applies lie to the answers of operation); check runs with --base-url against it, with --allow-writes 127.0.0.1 when writes is true. specMutants: the kit is generated from the spec with specEdits applied and then checked against the true spec, so the kit lies on the wire through honest generated code; no emitter text is named. Neither kind depends on emitter text. Kill rule for all three, as for the first list: check exits 1 and names the operation. No recorded verdict exists for the new ids: they were written before the engine and are scored live only. paymentClasses names the mutants of the three payment classes of gate G5-01 (wrong id, double POST, dropped amount) across all lists, the old ids included; a payment mutant in a new list also carries payment true. P2 is listed under dropped-amount because the authorize body it empties is the payment instruction."
+  }
 }

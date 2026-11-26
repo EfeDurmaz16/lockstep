@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /exchanges exchanges": {
+      "kind": "operation",
+      "key": "op:GET /exchanges exchanges",
+      "sourceHash": "57821388bfb7b2aa1f22599adc96c9ee2bcc96750ab5b888bd31318394095ca4",
+      "resource": "exchanges",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/exchanges",
+      "docs": {
+        "summary": "exchanges.list",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /exchanges/{id} getExchange": {
+      "kind": "operation",
+      "key": "op:GET /exchanges/{id} getExchange",
+      "sourceHash": "2263264bf497fcc175710a3f66d43df131da9a2460999f478a7ae8a6cfe3dcb6",
+      "resource": "exchanges",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/exchanges/{id}",
+      "docs": {
+        "summary": "exchanges.get",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

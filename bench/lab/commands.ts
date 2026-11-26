@@ -4,10 +4,10 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { arg, argsAll, positionals, rejectUnknownFlags } from "../../src/commands/flags.js";
-import { fetchRemoteDocsFor, loadOpenApi, loadProjectApi, mcpServerOf, prefetchSpecs, projectOf, specFrom, userFile } from "../../src/commands/shared.js";
+import { fetchRemoteDocsFor, loadOpenApi, prefetchSpecs, projectOf, specFrom } from "../../src/commands/shared.js";
 import { canonicalJson } from "../../src/corpus-registry.js";
+import { parseOpenApi } from "./compat.js";
 import { polarToken } from "./polar-token.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { LAB_HELP } from "./help.js";
 
 export interface LabCommand {
@@ -91,18 +91,6 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     },
   },
   {
-    name: "docs-run",
-    usage: "docs-run",
-    async run() {
-      // src/docs-run.ts is product code (claim 4 of check); this is only the old lab entry point.
-      const { formatDocsRun, runDocsSuite } = await import("../../src/docs-run.js");
-      const result = await runDocsSuite();
-      for (const report of result.reports) process.stdout.write(formatDocsRun(report));
-      process.stdout.write(`${result.path}\n`);
-      process.exit(result.ok ? 0 : 1);
-    },
-  },
-  {
     name: "compare-raw",
     usage: "compare-raw --lang ts|py [--spec file] [--out dir]",
     async run(argv) {
@@ -167,30 +155,6 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     },
   },
   {
-    name: "mcp-eval",
-    usage: "mcp-eval [spec] [--mode tools|search|both] [--limit N] [--tasks file] [--json]",
-    async run(argv) {
-      const { formatMcpEval, mcpEvalOperationIds, parseEvalTasks, runMcpEval } = await import("./mcp-eval.js");
-      const ir = loadProjectApi(argv);
-      const project = projectOf(argv);
-      const wanted = arg("--mode", argv) ?? "both";
-      if (wanted !== "tools" && wanted !== "search" && wanted !== "both") {
-        process.stderr.write(`--mode must be tools, search or both, got ${wanted}\n`);
-        process.exit(2);
-      }
-      const limitRaw = arg("--limit", argv);
-      const tasksFile = arg("--tasks", argv);
-      const tasks = tasksFile ? parseEvalTasks(JSON.parse(readFileSync(userFile(tasksFile), "utf8")), mcpEvalOperationIds(ir, mcpServerOf(project))) : undefined;
-      const reports = [];
-      for (const mode of wanted === "both" ? (["tools", "search"] as const) : ([wanted] as const)) {
-        reports.push(await runMcpEval(ir, { mode, config: mcpServerOf(project), limit: limitRaw ? Number(limitRaw) : undefined, ...(tasks ? { tasks } : {}) }));
-      }
-      process.stdout.write(argv.includes("--json") ? `${JSON.stringify(reports, null, 2)}\n` : formatMcpEval(reports));
-      // Set the status and return: process.exit() can drop the tail of a piped report.
-      process.exitCode = reports.every((report) => report.passed === report.tasks.length) ? 0 : 1;
-    },
-  },
-  {
     name: "mcp-bakeoff",
     usage: "mcp-bakeoff",
     async run(argv) {
@@ -233,16 +197,6 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
     },
   },
   {
-    name: "ci-proof",
-    usage: "ci-proof [--out dir]",
-    async run(argv) {
-      const { runCiProof } = await import("./ci-proof.js");
-      const result = await runCiProof(resolve(arg("--out", argv) ?? "experiments/ci"));
-      process.stdout.write(`ci-proof: lie ${result.lie.findings.length} findings, pass ${result.pass.findings.length}\n`);
-      process.exit(result.lie.findings.length > 0 && result.pass.findings.length === 0 ? 0 : 1);
-    },
-  },
-  {
     name: "patrol",
     usage: "patrol [--date YYYY-MM-DD] [--out dir] [--only id]",
     async run(argv) {
@@ -271,16 +225,6 @@ export const LAB_COMMANDS: readonly LabCommand[] = [
       const findings = compareTypeToWire(type, await response.json());
       process.stdout.write(formatTypeWire(type, findings));
       process.exit(findings.length ? 1 : 0);
-    },
-  },
-  {
-    name: "drift",
-    usage: "drift",
-    async run() {
-      const { runDriftLab } = await import("./drift.js");
-      const report = await runDriftLab();
-      process.stdout.write(`drift: ${report.mutations_detected}/${report.mutations_introduced} detected, ${report.mutations_missed} missed\n`);
-      process.stdout.write(`${report.conclusion}\n`);
     },
   },
   {

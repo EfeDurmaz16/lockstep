@@ -47,7 +47,7 @@ import { basename, dirname } from "node:path";
 import type { Node, Parser } from "web-tree-sitter";
 import type { LanguageId } from "../../lang.js";
 import type { CallGuard, ClassIR, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { sourceText, type SourceFile } from "../files.js";
+import { readText, type SourceFile } from "../files.js";
 import type { SkippedFile, SourceRef } from "../model.js";
 import { grammarSkipped, GRAMMAR_PINS, loadGrammar, type WasmPin } from "./grammars.js";
 import { CSHARP_MAP } from "./maps/csharp.js";
@@ -375,7 +375,7 @@ class Walker implements LowerCx {
     this.syntaxErrors = 0;
     let source: string;
     try {
-      source = sourceText(file);
+      source = readText(file);
     } catch (error) {
       this.facts.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${error instanceof Error ? error.message : String(error)}` });
       return;

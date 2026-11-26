@@ -5,8 +5,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { seededIds } from "./helpers/reference.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -106,11 +107,12 @@ describe("generated CLI behavior", () => {
       };
       const client = new Client({ baseUrl: server.url, token: server.token });
       const env = cliProcessEnv(generateSurfaces(ir).files, server.url, server.token);
-      const got = await client.customers.get("customer_1");
+      const [id] = await seededIds(server, "/v1/customers");
+      const got = await client.customers.get(id!);
       const listed = await client.customers.list();
-      const cliGet = await runCli(dir, ["customers", "get", "customer_1", "--json"], env);
+      const cliGet = await runCli(dir, ["customers", "get", id!, "--json"], env);
       const cliList = await runCli(dir, ["customers", "list", "--json"], env);
-      const again = await runCli(dir, ["customers", "get", "--id", "customer_1", "--json"], env);
+      const again = await runCli(dir, ["customers", "get", "--id", id!, "--json"], env);
       expect(cliGet.status).toBe(0);
       expect(cliGet.stderr).toBe("");
       expect(cliGet.stdout).toBe(`${JSON.stringify(got)}\n`);
@@ -150,7 +152,8 @@ describe("generated CLI behavior", () => {
     const dir = writeHarborCli();
     const server = await startReferenceServer(ir);
     try {
-      const result = await runCli(dir, ["customers", "get", "customer_1", "--json"], cliProcessEnv(generateSurfaces(ir).files, server.url, "wrong"));
+      const [id] = await seededIds(server, "/v1/customers");
+      const result = await runCli(dir, ["customers", "get", id!, "--json"], cliProcessEnv(generateSurfaces(ir).files, server.url, "wrong"));
       expect(result.status).toBe(4);
       expect(result.stdout).toBe("");
       expect(JSON.parse(result.stderr)).toMatchObject({ status: 401, reason: "unauthenticated", exit_code: 4 });

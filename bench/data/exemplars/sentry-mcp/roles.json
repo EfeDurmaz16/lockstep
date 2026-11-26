@@ -1,6 +1,6 @@
 {
   "schema": "bench.roles/v1",
-  "note": "@sentry/mcp-server 0.49.0 (stdio): Sentry API operations behind two of its tools, in Sentry's own shapes (paths under SENTRY_URL).",
+  "note": "@sentry/mcp-server 0.49.0 (stdio): Sentry API operations behind two of its tools, in Sentry's own shapes (paths under SENTRY_URL). The organization list pages the way the Sentry API does: a Link header with rel=\"next\", results=\"true\" and a cursor attribute (linkHeader), page size in per_page.",
   "roles": {
     "list": {
       "opKey": "GET /api/0/organizations/",
@@ -30,6 +30,23 @@
       },
       "error": {
         "detail": "$message"
+      },
+      "pagination": {
+        "style": "cursor",
+        "param": "cursor",
+        "limitParam": "per_page",
+        "itemsPath": "$",
+        "linkHeader": true
+      },
+      "envelope": [],
+      "item": {
+        "id": "1",
+        "slug": "$row",
+        "name": "Bench Org",
+        "links": {
+          "regionUrl": "http://127.0.0.1",
+          "organizationUrl": "http://127.0.0.1"
+        }
       }
     },
     "get": {

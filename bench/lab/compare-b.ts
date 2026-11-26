@@ -9,12 +9,12 @@ import { introspectNpm, mapOpsToExports, type AdaptMapping } from "../../src/ada
 import { generateWithOpenApiGenerator } from "./compare-generator.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
-import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
-import { cursorFromPage } from "../../src/paginate.js";
-import { clientClassName, generateSurfaces } from "../../src/generate.js";
+import { deriveCompareTasks, seatCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
+import { cursorFromPage } from "./page-cursor.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { clientClassName } from "../../src/legacy-emit/plan.js";
 import type { ApiIR } from "../../src/ir.js";
 import { BENCHMARK_PAIRS, sliceIr } from "./kit-benchmark.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 import { startReferenceServer, type ServeHandle } from "../../src/serve.js";
 import { writeGenerated } from "../../src/write.js";
@@ -733,8 +733,11 @@ async function runCell(
   }
   const skip = skipReason(opponent, specId, generator);
   if (skip) return { ...empty, skip };
-  const tasks = deriveCompareTasks(ir);
   const server = await startReferenceServer(ir);
+  const tasks = await seatCompareTasks(deriveCompareTasks(ir), ir, async (path) => {
+    const response = await fetch(`${server.url}${path}`, { headers: { authorization: `Bearer ${server.token}` } });
+    return response.ok ? ((await response.json()) as unknown) : undefined;
+  });
   const work = join(tmpdir(), `lockstep-compare-b-${opponent}-${specId}-${Date.now()}`);
   try {
     let methods: CompareMethod[] | string;

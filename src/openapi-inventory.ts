@@ -1,5 +1,6 @@
-import { parse as parseYaml } from "yaml";
 import { HTTP_METHODS } from "./ir.js";
+import { parseSpecText } from "./source/document.js";
+import { isRecord } from "./source/json.js";
 
 export const OPENAPI_INVENTORY_VERSION = 1;
 
@@ -30,17 +31,14 @@ export interface SpecInventory {
   content_types: string[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function parseDoc(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
-}
-
-/** Inventory structural OpenAPI features without adding timestamps or source paths. */
+/**
+ * Inventory structural OpenAPI features without adding timestamps or source paths.
+ * The document is counted as written: parsed by the loader's reader
+ * (parseSpecText), never bundled, so sibling-file and remote refs stay refs and
+ * are counted as such.
+ */
 export function inventorySpec(text: string): SpecInventory {
-  const doc = parseDoc(text);
+  const doc = parseSpecText(text);
   const root = isRecord(doc) ? doc : {};
   const paths = isRecord(root.paths) ? root.paths : {};
   const components = isRecord(root.components) ? root.components : {};

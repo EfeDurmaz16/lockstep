@@ -16,7 +16,7 @@ import { referenceBasePaths, referenceFromConsensus, referenceFromDocs, referenc
 import { loadSpecView, type SpecView } from "../read/spec-view.js";
 import { extractDocs } from "./docs.js";
 import { buildFleet, evidenceLocation, surfaceFromDocs, surfaceFromExtraction, type FleetReaderHooks, type FleetReport, type SurfaceInput } from "./fleet.js";
-import { fetchRelease, type ReleaseInfo } from "./registry.js";
+import { fetchRelease, fleetRegistryClient, type ReleaseInfo } from "./registry.js";
 import { renderHtml, renderMarkdown } from "./render.js";
 import { lastCommitDate } from "./extract.js";
 import type { FetchLike } from "./registry.js";
@@ -63,6 +63,8 @@ export interface ReadSourceOptions {
   siblings?: readonly SdkModel[];
   /** TEMPORARY landing B lever (ReadOptions.legacy), passed to the reader as given. */
   legacy?: "off" | "dual";
+  /** false: the rows of an answer key are not read (`routes` proves no absence; the model keeps the key's counts). */
+  answerKeys?: boolean;
 }
 
 /** One source read once: the model, the routes view of it, and the rows of the answer key it ships (if any). */
@@ -79,7 +81,7 @@ export interface SourceRead {
 export async function readSource<T = undefined>(source: string, options: ReadSourceOptions = {}, inspect?: (root: string, result: SourceRead) => T | Promise<T>): Promise<SourceRead & { inspected?: T }> {
   const resolved = await resolveSource(source, { ...(options.fetch ? { fetch: options.fetch } : {}), ...(options.runtime ? { runtime: options.runtime } : {}) });
   try {
-    const read = await readSdkIsolated(resolved.root, {
+    const reading = readSdkIsolated(resolved.root, {
       ...(options.label ? { label: options.label } : {}),
       ...(options.languages ? { languages: options.languages } : {}),
       ...(options.kind ? { kind: options.kind } : {}),
@@ -88,12 +90,14 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
       ...(options.siblings?.length ? { siblings: options.siblings } : {}),
       ...(options.legacy ? { legacy: options.legacy } : {}),
     });
+    // git runs here, in the caller, never inside the reader, and while the worker reads.
+    const committed = lastCommitDate(resolve(resolved.root), options.runtime?.spawn);
+    const read = await reading;
+    const commit = await committed;
     const model = read.model;
     model.source = source;
     const extraction = toRouteExtraction(model);
     extraction.source = source;
-    // git runs here, in the caller, never inside the reader.
-    const commit = await lastCommitDate(resolve(resolved.root), options.runtime?.spawn);
     if (commit) extraction.lastCommit = commit;
     // A source that names its package (npm:x, pypi:x) is more reliable than a manifest inside it.
     if (resolved.package) {
@@ -105,7 +109,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
     }
     // The model keeps an answer key's counts; an absence proof needs its rows.
     // Loaded here, not at the top: the worker reads the source, and the main thread needs these only for a key.
-    const { answerKeysOf, generatorOf } = model.answerKey ? await import("../read/inputs.js") : { answerKeysOf: undefined, generatorOf: undefined };
+    const { answerKeysOf, generatorOf } = model.answerKey && options.answerKeys !== false ? await import("../read/inputs.js") : { answerKeysOf: undefined, generatorOf: undefined };
     const answerKeys = answerKeysOf && generatorOf ? await answerKeysOf(resolved.root, await generatorOf(resolved.root)) : [];
     const result: SourceRead = { read, extraction, answerKeys };
     if (!inspect) return result;
@@ -117,7 +121,7 @@ export async function readSource<T = undefined>(source: string, options: ReadSou
 
 /** Resolve one source, scan it, and clean up anything that was fetched. */
 export async function routesFromSource(source: string, options: { languages?: LanguageId[]; label?: string; fetch?: FetchLike; runtime?: RuntimeContext } = {}): Promise<RouteExtraction> {
-  return (await readSource(source, options)).extraction;
+  return (await readSource(source, { ...options, answerKeys: false })).extraction;
 }
 
 function pad(text: string, width: number): string {
@@ -294,13 +298,14 @@ export async function fleetReport(args: FleetArgs): Promise<{ report: FleetRepor
   const docs = args.reader && args.docs ? await extractDocs(args.docs, args.fetch) : undefined;
   const given = view ? referenceFromSpec(view) : docs ? referenceFromDocs(docs) : undefined;
   let reference = given;
+  const registryClient = args.fetch ? undefined : fleetRegistryClient(args.runtime);
   const scanned = await Promise.all(
     args.sources.map(async (raw) => {
       const { label, source } = splitLabel(raw);
       const read = await readSource(source, { ...(label ? { label } : {}), ...(args.fetch ? { fetch: args.fetch } : {}), ...(args.runtime ? { runtime: args.runtime } : {}), ...(given ? { reference: given } : {}) });
       const extraction = read.extraction;
       let release: ReleaseInfo | undefined;
-      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch);
+      if (args.registry && extraction.package) release = await fetchRelease(extraction.package, args.fetch, registryClient);
       return { extraction, release, read };
     }),
   );

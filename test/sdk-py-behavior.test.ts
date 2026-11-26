@@ -4,8 +4,9 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { seededIds } from "./helpers/reference.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { startReferenceServer } from "../src/serve.js";
@@ -297,10 +298,11 @@ except sdk.TimeoutError as err:
   it("exposes last_response after a Harbor GET (PY-07)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
+    const [id] = await seededIds(server, "/v1/customers");
     try {
       const result = await runPy(dir, `
 client = Client(${JSON.stringify(server.url)}, ${JSON.stringify(server.token)})
-client.customers.get("customer_1")
+client.customers.get(${JSON.stringify(id)})
 print(json.dumps(client.last_response))
 `);
       expect(result.stderr, result.stderr).toBe("");
@@ -315,18 +317,19 @@ print(json.dumps(client.last_response))
   it("reads HARBOR_API_KEY when the constructor omits token (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
+    const [id] = await seededIds(server, "/v1/customers");
     try {
       const result = await runPy(
         dir,
         `
 client = Client(${JSON.stringify(server.url)})
-row = client.customers.get("customer_1")
+row = client.customers.get(${JSON.stringify(id)})
 print(json.dumps({"id": row.get("id")}))
 `,
         { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout).id).toBe("customer_1");
+      expect(JSON.parse(result.stdout).id).toBe(id);
     } finally {
       await server.close();
     }
@@ -566,6 +569,7 @@ asyncio.run(_main())
   it("exposes last_response after an async Harbor GET (PY-07)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
+    const [id] = await seededIds(server, "/v1/customers");
     try {
       const result = await runPy(
         dir,
@@ -574,7 +578,7 @@ import asyncio
 AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)}, ${JSON.stringify(server.token)})
-    await client.customers.get("customer_1")
+    await client.customers.get(${JSON.stringify(id)})
     print(json.dumps(client.last_response))
 asyncio.run(_main())
 `,
@@ -591,6 +595,7 @@ asyncio.run(_main())
   it("reads HARBOR_API_KEY on the async constructor (PY-08)", async () => {
     const dir = writeHarborPy();
     const server = await startReferenceServer(ir);
+    const [id] = await seededIds(server, "/v1/customers");
     try {
       const result = await runPy(
         dir,
@@ -599,14 +604,14 @@ import asyncio
 AsyncClient = sdk.Async${className}
 async def _main():
     client = AsyncClient(${JSON.stringify(server.url)})
-    row = await client.customers.get("customer_1")
+    row = await client.customers.get(${JSON.stringify(id)})
     print(json.dumps({"id": row.get("id")}))
 asyncio.run(_main())
 `,
         { HARBOR_API_KEY: server.token },
       );
       expect(result.stderr, result.stderr).toBe("");
-      expect(JSON.parse(result.stdout).id).toBe("customer_1");
+      expect(JSON.parse(result.stdout).id).toBe(id);
     } finally {
       await server.close();
     }

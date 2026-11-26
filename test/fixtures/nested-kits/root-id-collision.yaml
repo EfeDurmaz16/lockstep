@@ -1,0 +1,59 @@
+# Nested-default trap (fix-review, Bajaj Allianz shape): the operationId of POST /cripc/certificate is `cripc`,
+# and nesting puts a `cripc` namespace on the client for cripc.certificate. The client's operation-id member
+# must step aside, or the TypeScript client interface declares `cripc` twice and nothing compiles.
+openapi: 3.0.3
+info:
+  title: Certs API
+  version: "1.0.0"
+servers:
+  - url: https://api.certs.test
+paths:
+  /cripc/certificate:
+    post:
+      operationId: cripc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /cvipc/certificate:
+    post:
+      operationId: cvipc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /cyipc/certificate:
+    post:
+      operationId: cyipc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /hlipc/certificate:
+    post:
+      operationId: hlipc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /hmipc/certificate:
+    post:
+      operationId: hmipc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /tripc/certificate:
+    post:
+      operationId: tripc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }
+  /twipc/certificate:
+    post:
+      operationId: twipc
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { txnId: { type: string } } } } }
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { url: { type: string } } } } } }

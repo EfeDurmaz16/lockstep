@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 import { parseGraphql } from "../src/graphql.js";
 import { formatHelp } from "../src/help.js";
 
@@ -30,24 +30,31 @@ describe("shipped proof-scope documentation", () => {
     expect(allDocs).not.toMatch(/\bone direct handler per operation\b/i);
     expect(allDocs).not.toMatch(/\bcapped at 15 catalog results\b/i);
     expect(generate).not.toMatch(/\|\s*`mcp\.ts`\s*\|\s*MCP server\b/i);
-    expect(readme).toContain("four sampled checks");
-    expect(readme).toContain("up to `--limit` (default 20)");
-    expect(readme).toContain("regenerates fresh temporary surfaces");
-    expect(readme).toContain("does not read the files under `generate.out` or the existing `lockstep.lock`");
+    // The check before the evidence engine is deleted: its wording may not come back.
+    expect(allDocs).not.toMatch(/\bfour sampled checks\b/i);
+    expect(allDocs).not.toContain("up to `--limit` (default 20)");
+    expect(allDocs).not.toContain("check --legacy` runs");
+    expect(readme).toContain("judges a kit against the spec on real HTTP");
+    expect(readme).toContain("the working directory, or the folder at `generate.out`");
+    expect(readme).toContain("An operation is proven only when every subject of the run is proven for it");
+    expect(readme).toContain("That is not a published-client audit");
     expect(readme).toContain("copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
     expect(generate).toContain("no JSON-RPC transport or server entrypoint");
     expect(generate).toContain("two tool definitions, `search` and `execute`, over the full catalog");
     expect(generate).toContain("through shared `callTool`, and refuses more than 15 modeled operations");
-    expect(limitations).toContain("does not read `generate.out`, the existing `lockstep.lock`, `python.floor`, or generation style settings");
-    expect(limitations).toContain("GraphQL SDL is local input to `inspect`, `generate`, `serve`, and the sampled local check");
+    expect(limitations).toContain("GraphQL SDL is local input to `inspect` and `generate`");
+    expect(limitations).toContain("`lockstep check` and `lockstep serve` exit 2 on a GraphQL schema");
+    expect(limitations).toContain("does not run the README examples of a kit");
+    expect(limitations).toContain("a kit whose sources were edited and not rebuilt is judged as built");
     expect(limitations).toContain("preserves the SDL as `schema.graphql` and points the generated project at that copy");
-    expect(verification).toContain("selected temporary CLI=SDK calls");
-    expect(verification).toContain("generated reference server votes only");
-    expect(verification).toContain("every parameter-free GET");
-    expect(verification).toContain("every probe returns no HTTP status");
-    expect(verification).toContain("individual transport errors are gaps");
-    expect(verification).toContain("reachable oracle with zero covered operations is inconclusive");
-    expect(cli).toContain("the comparison is INCONCLUSIVE: no covered operation");
+    // check on the evidence engine: the scope the docs may claim is what the engine does.
+    expect(verification).toContain("An operation is `proven` only when every subject of the run is proven for it");
+    expect(verification).toContain("Read-only is the default: only GET and HEAD are sent");
+    expect(verification).toContain("No subject process holds it");
+    expect(verification).toContain("never fail a run");
+    expect(verification).toContain("Schema tag `lockstep.check/v3`");
+    expect(verification).not.toContain("generated reference server votes only");
+    expect(cli).toContain("nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set");
     expect(changeImpact).toContain("code-mode `mcp.ts` catalog entry or classic tool definition");
   });
 
@@ -69,9 +76,9 @@ describe("shipped proof-scope documentation", () => {
     expect(generatedReadme).not.toContain("both pass `lockstep check`");
     expect(generated["schema.graphql"]).toBe(source.endsWith("\n") ? source : `${source}\n`);
     expect(generated["openapi.yaml"]).toBeUndefined();
-    expect(checkHelp).toContain("probes every parameter-free GET");
-    expect(checkHelp).toContain("All candidates returning no HTTP status means");
-    expect(checkHelp).toContain("Reachable zero coverage");
+    expect(checkHelp).toContain("only GET and HEAD are sent");
+    expect(checkHelp).toContain("operations that could not be proven\nare listed, they do not fail it");
+    expect(checkHelp).toContain("the spec is GraphQL: REST judgments only");
     expect(generateHelp).toContain("source copy at openapi.yaml or schema.graphql");
     expect(generateHelp).toContain("15 modeled operations");
   });

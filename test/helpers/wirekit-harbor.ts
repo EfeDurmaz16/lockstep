@@ -1,8 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { generateSurfaces } from "../../src/generate.js";
-import { parseOpenApi } from "../../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
 import type { Script } from "../../src/wirekit/script.js";
 import { writeGenerated } from "../../src/write.js";
 

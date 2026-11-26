@@ -15,7 +15,7 @@
 // Ag2: the tool surface agrees with the SDK. The subject's MCP server starts from its entrypoint, the tool
 //   that runs the get (else list) operation is called on the same scripted response as the SDK method,
 //   and both must send the same request and return the same JSON.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineCriterion } from "../../core/criterion.js";
 import { writeFile } from "../../core/mutation.js";
@@ -32,10 +32,41 @@ const isObject = (value: unknown): value is Json => Boolean(value) && typeof val
 const APPROVAL = /accept|approv|--allow|major release|acknowledg|confirm|set [^\n]*version|bump/i;
 const PREREQUISITE = /found nothing|not installed|Fix: .*install/i;
 
+/** The CI workflows of a subject that ships its repository, and the scripts and task runners they call. */
+function repoGateFiles(root: string): Array<{ path: string; text: string }> {
+  const read = (path: string): string => {
+    try {
+      return readFileSync(path, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  const dir = join(root, ".github", "workflows");
+  if (!existsSync(dir)) return [];
+  const workflows = readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).map((name) => ({ path: `.github/workflows/${name}`, text: read(join(dir, name)) }));
+  const called = new Set<string>();
+  for (const { text } of workflows) for (const match of text.matchAll(/(?:^|[\s"'])\.?\/?(scripts?\/[\w.-]+)/gm)) called.add(match[1]!);
+  const scripts = [...called].filter((path) => existsSync(join(root, path))).map((path) => ({ path, text: read(join(root, path)) }));
+  const runners = ["justfile", "Justfile", "Makefile", "package.json"].filter((name) => existsSync(join(root, name))).map((name) => ({ path: name, text: read(join(root, name)) }));
+  return [...workflows, ...scripts, ...runners];
+}
+
+/** A step that compiles the previous revision's tests against the new SDK: it restores tests from a git base and type-checks. */
+const OLD_TESTS = (text: string): boolean => /git\s+(checkout|restore)\s+\S+\s+--\s+\S*test|git\s+show\s+\S+:\S*test|git\s+ls-tree\b[^\n]*\btests?\b/.test(text) && /\btsc\b|type-?check/.test(text);
+/** A step that diffs the public type surface with the last release. */
+const SURFACE_DIFF = /api-extractor|api[-_ ]?diff|dts[-_ ]?diff|public[-_ ]api[-_ ]report|semver-checks/i;
+/** An explicit approval of a breaking change: a label, an override input or a named acknowledgement. */
+const BREAK_APPROVAL = /breaking[-_ ]change[-_ ]?(approved|ok|accepted|allowed)|allow[-_ ]breaking|approve[-_ ]breaking|skip[-_ ]breaking/i;
+
+// v2: on a subject with no generator that ships its repository (a composite exemplar), the release gate
+// is read in the CI it ships, as go-sdk/V4 does: a workflow, script or task runner step that compiles
+// the previous revision's tests against the new SDK, one that diffs the public type surface, and an
+// explicit approval for a break. v1 said unknown on every exemplar ("a published package's release gate
+// lives in its repository") even when the repository was part of the subject.
 export const te3 = defineCriterion({
   id: "ts-sdk/Te3",
   area: "ts-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -48,7 +79,19 @@ export const te3 = defineCriterion({
     return ctx.role("get") || ctx.role("list") ? true : { na: "the API has no get or list operation whose response can change" };
   },
   async run(ctx) {
-    if (!ctx.subject.lockstepCli || !kitSpec(ctx.subject.root)) return ctx.unknown("the subject carries no generator and spec to make a release from (a published package's release gate lives in its repository)");
+    if (!ctx.subject.lockstepCli || !kitSpec(ctx.subject.root)) {
+      const files = repoGateFiles(ctx.subject.root);
+      if (!files.some((file) => file.path.startsWith(".github/"))) return ctx.unknown("the subject carries no generator and spec to make a release from, and no repository CI to read a release gate in");
+      const oldTests = files.find((file) => OLD_TESTS(file.text));
+      const surface = files.find((file) => SURFACE_DIFF.test(file.text));
+      const approval = files.find((file) => BREAK_APPROVAL.test(file.text));
+      const workflows = files.filter((file) => file.path.startsWith(".github/")).map((file) => file.path.split("/").pop()).join(", ");
+      const evidence: EvidenceRef[] = [{ kind: "file", summary: `no generator to release with; read ${files.length} CI, script and runner files (workflows: ${workflows}); previous tests compiled against the new SDK: ${oldTests?.path ?? "none"}; public type surface diff: ${surface?.path ?? "none"}; explicit approval of a break: ${approval?.path ?? "none"}` }];
+      const missing = [!oldTests ? "no step compiles the previous revision's tests against the new SDK" : "", !surface ? "no step diffs the public type surface with the last release" : "", !approval ? "no explicit approval step for a breaking change" : ""].filter(Boolean);
+      if (!oldTests && !surface) return ctx.fail(`the repository's CI (${workflows}) has no breaking-change gate: ${missing.join("; ")}`, evidence);
+      if (missing.length) return ctx.partial(`${oldTests ? `${oldTests.path} compiles the previous revision's tests against the new SDK` : `${surface!.path} diffs the public type surface`}; ${missing.join("; ")}`, evidence);
+      return ctx.pass(`${oldTests!.path} compiles the previous tests against the new SDK, ${surface!.path} diffs the public surface, and ${approval!.path} asks for an explicit approval of a break`, evidence);
+    }
     const role = (ctx.role("get") ?? ctx.role("list"))!;
     const previous = join(ctx.subject.root, "release-manifest.json");
     if (!existsSync(previous)) return ctx.unknown("the kit carries no record of its last release to compare a new release with");

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseGraphql } from "../src/graphql.js";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces } from "./helpers/compat.js";
 
 // Query.review and Mutation.review are legal SDL (separate root namespaces).
 // Every naming path must use the type-graph resource, or both ops collapse

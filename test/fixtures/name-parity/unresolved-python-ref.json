@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Unresolved Python Ref",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "UNRESOLVED_PYTHON_REF_API_KEY",
+      "baseUrl": "UNRESOLVED_PYTHON_REF_BASE_URL"
+    },
+    "python": {
+      "credential": "UNRESOLVED_PYTHON_REF_API_KEY",
+      "baseUrl": "UNRESOLVED_PYTHON_REF_BASE_URL"
+    },
+    "go": {
+      "credential": "UNRESOLVEDPYTHONREF_API_KEY",
+      "baseUrl": "UNRESOLVEDPYTHONREF_BASE_URL"
+    },
+    "cli": {
+      "credential": "UNRESOLVED_PYTHON_REF_API_KEY",
+      "baseUrl": "UNRESOLVED_PYTHON_REF_BASE_URL"
+    },
+    "mcp": {
+      "credential": "UNRESOLVED_PYTHON_REF_API_KEY",
+      "baseUrl": "UNRESOLVED_PYTHON_REF_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "unresolved-python-ref",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "UnresolvedPythonRefClient"
+    },
+    "python": {
+      "name": "unresolved-python-ref",
+      "importRoot": "src",
+      "module": "unresolved_python_ref",
+      "clientClass": "UnresolvedPythonRefClient",
+      "asyncClientClass": "AsyncUnresolvedPythonRefClient"
+    },
+    "go": {
+      "module": "example.com/unresolvedpythonref",
+      "dir": "go",
+      "pkg": "unresolvedpythonref",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "unresolved-python-ref",
+      "entry": "bin/unresolved-python-ref.mjs"
+    },
+    "mcp": {
+      "bin": "unresolved-python-ref-mcp",
+      "entry": "bin/unresolved-python-ref-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /payments",
+      "operationId": "listPayments",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "payments",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "payments",
+          "list"
+        ],
+        "asyncPath": [
+          "payments",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Payments",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "payments",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "unresolved_python_ref_payments_list"
+      },
+      "docs": {
+        "resource": "payments",
+        "method": "list"
+      }
+    }
+  ]
+}

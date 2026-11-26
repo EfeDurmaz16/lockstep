@@ -2,16 +2,17 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
-import { tsDocExamples, tsDocExamplesModule, VERBATIM_END, VERBATIM_START } from "../src/docs-run.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { VERBATIM_END, VERBATIM_START } from "../src/subjects/docs.js";
+import { tsDocExamples, tsDocExamplesModule } from "./helpers/ts-doc-examples.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
-import { buildSurfacePlan } from "../src/generate.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { buildDocCall, type DocCall } from "../src/doc-calls.js";
-import { exampleHintsFromText } from "../src/example-hints.js";
+import { viewExampleHints } from "../src/graph/legacy.js";
 import { validateExample } from "../src/example-synth.js";
-import { constraintViolations, fromPattern } from "../src/spec-constraints.js";
+import { constraintViolations, fromPattern } from "../src/graph/values.js";
 import type { ApiIR, Operation } from "../src/ir.js";
 import { referencePaths } from "../src/kit-docs.js";
 
@@ -19,7 +20,7 @@ const fixture = (name: string) => readFileSync(resolve("test/fixtures/docs-revie
 
 /** The documented call for every operation, the way the README and reference build it. */
 function docCalls(api: ApiIR, text: string): Array<{ op: Operation; call: DocCall }> {
-  const hints = exampleHintsFromText(text);
+  const hints = viewExampleHints(api, text);
   const plan = buildSurfacePlan(api, true);
   return api.resources.flatMap((resource) => resource.operations.map((op) => {
     const row = plan.operations.find((item) => item.operationId === op.id && item.method === op.method.toUpperCase() && item.path === op.path)!;
@@ -107,7 +108,7 @@ describe("a discriminator tag is the value the API accepts, not the schema name"
 
 /** Every violation of the spec's own schemas (IR types plus raw pattern, bounds, lengths, enums) by a documented call. */
 function specViolations(api: ApiIR, text: string): string[] {
-  const hints = exampleHintsFromText(text)!;
+  const hints = viewExampleHints(api, text)!;
   const spec = hints.constraints!;
   const out: string[] = [];
   for (const { op, call } of docCalls(api, text)) {

@@ -69,6 +69,23 @@ function scanYaml(text: string): SpecShape | undefined {
     if (section !== "paths") continue;
     childIndent ??= indent;
     if (indent === childIndent) {
+      // A YAML explicit key: "? /a/very/long/path" on one line and ": get:" on the next (openai-go writes its
+      // longest paths so). The value's first key sits on the ":" line, two columns in.
+      const explicit = /^\s*\?\s+(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|(\/\S*))\s*(#.*)?$/.exec(line);
+      if (explicit) {
+        currentPath = (explicit[1] ?? explicit[2]?.replace(/''/g, "'") ?? explicit[3])?.trim();
+        if (currentPath && !currentPath.startsWith("/")) currentPath = undefined;
+        methodIndent = undefined;
+        continue;
+      }
+      const value = /^(\s*):\s+["']?([A-Za-z]+)["']?\s*:/.exec(line);
+      if (value) {
+        methodIndent = value[1]!.length + 2;
+        const method = value[2]!.toLowerCase();
+        if (currentPath && OPENAPI_METHODS.has(method)) operations.push({ verb: method.toUpperCase(), path: currentPath, line: i + 1 });
+        continue;
+      }
+      if (/^\s*:\s*(#.*)?$/.test(line)) continue;
       const key = /^\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|(\/[^:#]*?))\s*:\s*(#.*)?$/.exec(line);
       currentPath = key ? (key[1] ?? key[2]?.replace(/''/g, "'") ?? key[3])?.trim() : undefined;
       if (currentPath && !currentPath.startsWith("/")) currentPath = undefined;

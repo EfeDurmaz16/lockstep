@@ -7,6 +7,7 @@
 // stay apart. No syntax tree, no recursion; the code-only text is built from chunks, never by
 // spreading characters.
 import type { LanguageId } from "../lang.js";
+import { readText, type SourceFile } from "./files.js";
 
 /** The quoting and comment rules a language follows. Internal: callers key everything by LanguageId. */
 type LexFamily = "c" | "python" | "ruby";
@@ -37,6 +38,21 @@ export interface LexedSource {
   /** `text` with comment and literal bodies blanked (newlines and each literal's opening quote kept), so brackets and calls read safely. */
   code: string;
   literals: SourceLiteral[];
+}
+
+const LEXED = new WeakMap<SourceFile, LexedSource>();
+
+/**
+ * lexSource of a listed file, once per listing: the witness, the route tables and delegation each scan every
+ * file. Nothing writes to a LexedSource. Keyed by the SourceFile object, like readText. Throws as readText does.
+ */
+export function lexFile(file: SourceFile): LexedSource {
+  let lexed = LEXED.get(file);
+  if (!lexed) {
+    lexed = lexSource(readText(file), file.language);
+    LEXED.set(file, lexed);
+  }
+  return lexed;
 }
 
 /**

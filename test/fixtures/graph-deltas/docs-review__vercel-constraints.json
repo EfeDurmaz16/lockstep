@@ -1,0 +1,18 @@
+{
+  "spec": "test/fixtures/docs-review/vercel-constraints.json",
+  "counts": {
+    "diagnostic-moved": 2,
+    "diagnostic-now-carried": 5,
+    "diagnostic-reworded": 1
+  },
+  "normalized": {
+    "inlinedV1": 0,
+    "inlinedGraph": 0,
+    "collapsedV1": 2,
+    "collapsedGraph": 2
+  },
+  "operations": {
+    "v1": 6,
+    "graph": 6
+  }
+}

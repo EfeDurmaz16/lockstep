@@ -11,45 +11,16 @@
  *           tool list does not grow with the operation count.
  * The static protocol, transport and safety code lives in `mcp-server-runtime.ts`.
  */
+import type { KitIdentity } from "./client/model.js";
 import type { ApiIR, Operation, Param, Schema } from "./ir.js";
 import { SAFE_METHODS } from "./ir.js";
-import type { McpOperationSeed } from "./generate.js";
-import { exampleBody, exampleValue } from "./serve.js";
+import type { McpOperationSeed } from "./legacy-emit/mcp-code.js";
+import { exampleBody, exampleValue } from "./legacy-emit/reference-values.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
+import { legacyOrigin } from "./graph/legacy.js";
 
-export type McpServerMode = "auto" | "tools" | "search";
-
-/** The `mcp:` block of lockstep.yaml. Every field is optional. */
-export interface McpServerConfig {
-  /** `auto` picks `search` above `searchThreshold` operations, `tools` otherwise. */
-  mode?: McpServerMode;
-  searchThreshold?: number;
-  /** Service slug: prefixes every tool name and names the server. Default: the API name. */
-  serverName?: string;
-  title?: string;
-  /** Prefix of every runtime environment variable. Default: the upper-cased slug. */
-  envPrefix?: string;
-  /** Environment variable that holds the API credential. Default: `<PREFIX>_API_KEY`. */
-  tokenEnv?: string;
-  websiteUrl?: string;
-  instructions?: string;
-  /** Destructive operations enabled by default. Selectors: `orders.delete`, `orders.*`, `DELETE /v1/orders/{id}`, `*`. */
-  allowDestructive?: string[];
-  /** Extra operations to treat as destructive, by the same selectors. */
-  destructive?: string[];
-  /** Curated tools that cover several operations each, chosen by an `action` argument. */
-  groups?: Record<string, { title?: string; description?: string; operations: string[] }>;
-  /** OAuth authorization servers for the HTTP transport (RFC 9728 metadata). */
-  authorization?: { servers: string[]; scopes?: string[] };
-  /** Token budget for one tool result. */
-  maxResultTokens?: number;
-  /**
-   * How to send the credential when the spec declares no security scheme:
-   * `bearer` (default, `Authorization: Bearer <token>`), `header:<Name>` (the raw
-   * token in that header) or `none` (send nothing).
-   */
-  auth?: string;
-}
+export { parseMcpServerConfig, type McpServerConfig, type McpServerMode } from "./mcp-server-config.js";
+import type { McpServerConfig } from "./mcp-server-config.js";
 
 export const MCP_SEARCH_THRESHOLD = 30;
 export const MCP_MAX_RESULT_TOKENS = 6000;
@@ -65,6 +36,8 @@ export interface McpOperationRow {
   method: string;
   path: string;
   resource: string;
+  /** The flat namespace (`agentsAutomations`), when the resource is a nested chain that spells it differently. */
+  namespace?: string;
   verb: string;
   kind: string;
   tool: string;
@@ -130,98 +103,12 @@ export interface McpServerPlan {
   calls: Array<{ id: string; call: string }>;
   /** What the operator should know at generate time: writes that run without an allow list, gaps in auth. */
   notices: string[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function stringList(value: unknown, where: string): string[] | undefined {
-  if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !item.trim())) {
-    throw new Error(`${where} must be a list of non-empty strings`);
-  }
-  return (value as string[]).map((item) => item.trim());
-}
-
-/** Parse and validate the `mcp:` block. Unknown keys are errors: a typo must not silently disable a safety setting. */
-export function parseMcpServerConfig(raw: unknown): McpServerConfig | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  if (!isRecord(raw)) throw new Error("mcp must be a mapping");
-  const known = new Set(["mode", "searchThreshold", "serverName", "title", "envPrefix", "tokenEnv", "websiteUrl", "instructions", "allowDestructive", "destructive", "groups", "authorization", "maxResultTokens", "auth"]);
-  for (const key of Object.keys(raw)) {
-    if (!known.has(key)) throw new Error(`mcp.${key} is not a known setting. Known: ${[...known].join(", ")}`);
-  }
-  const text = (key: string): string | undefined => {
-    const value = raw[key];
-    if (value === undefined) return undefined;
-    if (typeof value !== "string" || !value.trim()) throw new Error(`mcp.${key} must be a non-empty string`);
-    return value.trim();
-  };
-  const count = (key: string, min: number): number | undefined => {
-    const value = raw[key];
-    if (value === undefined) return undefined;
-    if (typeof value !== "number" || !Number.isInteger(value) || value < min) throw new Error(`mcp.${key} must be an integer of at least ${min}`);
-    return value;
-  };
-  const mode = text("mode");
-  if (mode !== undefined && mode !== "auto" && mode !== "tools" && mode !== "search") {
-    throw new Error(`mcp.mode must be auto, tools or search, got ${JSON.stringify(mode)}`);
-  }
-  const serverName = text("serverName");
-  if (serverName !== undefined && !/^[A-Za-z][A-Za-z0-9 _-]*$/.test(serverName)) throw new Error("mcp.serverName must start with a letter and hold letters, digits, spaces, _ or -");
-  const envPrefix = text("envPrefix");
-  if (envPrefix !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(envPrefix)) throw new Error("mcp.envPrefix must be upper case letters, digits and _");
-  const auth = text("auth");
-  if (auth !== undefined && auth !== "bearer" && auth !== "none" && !/^header:[A-Za-z0-9-]+$/.test(auth)) {
-    throw new Error(`mcp.auth must be bearer, none or header:<Name>, got ${JSON.stringify(auth)}`);
-  }
-  const tokenEnv = text("tokenEnv");
-  if (tokenEnv !== undefined && !/^[A-Z][A-Z0-9_]*$/.test(tokenEnv)) throw new Error("mcp.tokenEnv must be upper case letters, digits and _");
-  let groups: McpServerConfig["groups"];
-  if (raw.groups !== undefined) {
-    if (!isRecord(raw.groups)) throw new Error("mcp.groups must be a mapping of group name to settings");
-    groups = {};
-    for (const [name, value] of Object.entries(raw.groups)) {
-      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name)) throw new Error(`mcp.groups.${name}: a group name holds letters, digits, _ or -`);
-      const body = Array.isArray(value) ? { operations: value } : value;
-      if (!isRecord(body)) throw new Error(`mcp.groups.${name} must be a list of operations or a mapping`);
-      const operations = stringList(body.operations, `mcp.groups.${name}.operations`);
-      if (!operations?.length) throw new Error(`mcp.groups.${name}.operations must name at least one operation`);
-      groups[name] = {
-        operations,
-        ...(typeof body.title === "string" ? { title: body.title } : {}),
-        ...(typeof body.description === "string" ? { description: body.description } : {}),
-      };
-    }
-  }
-  let authorization: McpServerConfig["authorization"];
-  if (raw.authorization !== undefined) {
-    if (!isRecord(raw.authorization)) throw new Error("mcp.authorization must be a mapping");
-    const servers = stringList(raw.authorization.servers, "mcp.authorization.servers");
-    if (!servers?.length) throw new Error("mcp.authorization.servers must list at least one issuer URL");
-    for (const server of servers) {
-      if (!/^https:\/\//.test(server) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(server)) throw new Error(`mcp.authorization.servers: ${server} must be an https URL`);
-    }
-    authorization = { servers, scopes: stringList(raw.authorization.scopes, "mcp.authorization.scopes") ?? [] };
-  }
-  const config: McpServerConfig = {
-    mode: mode as McpServerMode | undefined,
-    searchThreshold: count("searchThreshold", 1),
-    serverName,
-    title: text("title"),
-    envPrefix,
-    tokenEnv,
-    websiteUrl: text("websiteUrl"),
-    instructions: text("instructions"),
-    allowDestructive: stringList(raw.allowDestructive, "mcp.allowDestructive"),
-    destructive: stringList(raw.destructive, "mcp.destructive"),
-    groups,
-    authorization,
-    maxResultTokens: count("maxResultTokens", 200),
-    auth,
-  };
-  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined)) as McpServerConfig;
+  /**
+   * Every component the tool schemas use, written once per mode (G4.9): `input` in the strict form, `output`
+   * in the relaxed one, keys sorted. The rows refer to them with `#/$defs/<key>` and carry no `$defs`; the
+   * server gives each tool schema the entries it reaches when it loads.
+   */
+  defs: { input: Record<string, Json>; output: Record<string, Json> };
 }
 
 /** `listItems` -> `list_items`, `Harbor API` -> `harbor_api`. Word boundaries survive. */
@@ -266,12 +153,15 @@ export function mcpServerIdentity(
   version: string,
   schemes: Array<{ name: string; kind: string }>,
   bin?: string,
+  kit?: Pick<KitIdentity, "envPrefix" | "credentialEnv" | "extraCredentialEnv">,
 ): McpServerIdentity {
   const slug = snakeName(config?.serverName ?? api.name.replace(/\s+api$/i, ""));
+  // The kit's env names when the kit identity is given: one credential name and one prefix for every surface
+  // (design-pr3 decision 3), so mcp.envPrefix and mcp.tokenEnv no longer give the server a name of its own.
   // A shell variable cannot start with a digit: "3Commas" gets API_3_COMMAS.
-  const envPrefix = config?.envPrefix ?? (/^[0-9]/.test(slug) ? `API_${slug.toUpperCase()}` : slug.toUpperCase());
+  const envPrefix = kit?.envPrefix ?? config?.envPrefix ?? (/^[0-9]/.test(slug) ? `API_${slug.toUpperCase()}` : slug.toUpperCase());
   // A project left on the generator's default token name gets a product name instead.
-  const tokenEnv = config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`;
+  const tokenEnv = kit?.credentialEnv ?? (config?.tokenEnv && !/^LOCKSTEP_/.test(config.tokenEnv) ? config.tokenEnv : `${envPrefix}_API_KEY`);
   const threshold = config?.searchThreshold ?? MCP_SEARCH_THRESHOLD;
   const declared = schemes.some((scheme) => scheme.kind !== "none");
   if (declared && config?.auth) throw new Error("mcp.auth applies only to a spec that declares no security scheme; this one declares " + schemes.map((scheme) => scheme.name).join(", "));
@@ -302,7 +192,11 @@ export function mcpServerIdentity(
       ...(fallback ? { fallback } : {}),
       schemes: schemes
         .filter((scheme) => scheme.name !== "$default" && scheme.kind !== "none")
+        // With the kit identity, only a scheme sent beside the primary one (an AND requirement) reads a name of its own.
+        .filter((scheme) => !kit || kit.extraCredentialEnv[scheme.name] !== undefined)
         .map((scheme) => {
+          const own = kit?.extraCredentialEnv[scheme.name];
+          if (own) return { name: scheme.name, env: own, kind: scheme.kind };
           const base = `${envPrefix}_AUTH_${snakeName(scheme.name).toUpperCase()}`;
           let env = base;
           for (let index = 2; used.has(env); index += 1) env = `${base}_${index}`;
@@ -320,10 +214,28 @@ const SCHEMA_DEPTH_MAX = 8;
  * JSON Schema 2020-12 for one IR schema. `strict` keeps `required` and
  * `additionalProperties: false` (inputs); the relaxed form drops both, because an
  * output may have been narrowed by `fields` or cut to fit the result budget and
- * must still conform. A named ref is inlined; a cycle or a very deep tree stops at `{}`.
+ * must still conform. A very deep inline tree stops at `{}`.
+ *
+ * Without `defs` a named ref is inlined and a cycle stops at `{}`. With `defs`
+ * (design-pr3 G4.9, decision 5) each object or union component the schema reaches
+ * is written once into `defs`, the plan's one table for this mode, and every use
+ * of it is `{ "$ref": "#/$defs/<key>" }`: the generated module is the size of the
+ * components, not of every path through them (Stripe's schemas were 189 MB
+ * expanded, DocuSign's inputs 70 MB). MCP 2026-07-28 reads tool schemas as JSON
+ * Schema 2020-12, where `$defs` and local `$ref` are core keywords; the server
+ * gives each tool schema the entries it reaches. A use of a component the legacy
+ * view expanded (a named object) is the ref when it says what the component
+ * says; an object that only shares the name (an inline schema's title) stays
+ * inline. A scalar component (an enum, a formatted string) is written where it is
+ * used. `inline` writes this node itself, never as a ref: a tool's body and its
+ * parameters keep their own fields at the top, where a reader looks for them.
  */
-export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, strict: boolean, seen: ReadonlySet<string> = new Set(), depth = 0): Json {
+export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, strict: boolean, seen: ReadonlySet<string> = new Set(), depth = 0, defs?: McpSchemaDefs, inline = false): Json {
   if (depth > SCHEMA_DEPTH_MAX) return {};
+  if (defs && !inline) {
+    const ref = definedRef(schema, schemas, defs, (part) => mcpJsonSchema(part, schemas, strict, new Set(), 0, defs));
+    if (ref) return ref;
+  }
   const nullable = "nullable" in schema && Boolean(schema.nullable);
   const typed = (kind: string, rest: Json = {}): Json => ({ type: nullable ? [kind, "null"] : kind, ...rest });
   switch (schema.kind) {
@@ -331,7 +243,8 @@ export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, s
       if (seen.has(schema.name)) return {};
       const target = schemas[schema.name];
       if (!target) return {};
-      const inner = mcpJsonSchema(target, schemas, strict, new Set([...seen, schema.name]), depth);
+      // Reached for a scalar component, or for an inline node: its children may still be refs.
+      const inner = mcpJsonSchema(target, schemas, strict, new Set([...seen, schema.name]), depth, defs, inline);
       if (schema.nullable && typeof inner.type === "string") return { ...inner, type: [inner.type, "null"] };
       return inner;
     }
@@ -347,11 +260,11 @@ export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, s
     case "boolean":
       return typed(schema.kind);
     case "array":
-      return typed("array", { items: mcpJsonSchema(schema.items, schemas, strict, seen, depth + 1) });
+      return typed("array", { items: mcpJsonSchema(schema.items, schemas, strict, seen, depth + 1, defs) });
     case "object":
       return typed("object", {
         properties: Object.fromEntries(
-          Object.entries(schema.properties).map(([name, property]) => [name, mcpJsonSchema(property, schemas, strict, seen, depth + 1)]),
+          Object.entries(schema.properties).map(([name, property]) => [name, mcpJsonSchema(property, schemas, strict, seen, depth + 1, defs)]),
         ),
         ...(strict && schema.required.length ? { required: schema.required } : {}),
         ...(strict && !schema.additional ? { additionalProperties: false } : {}),
@@ -359,11 +272,93 @@ export function mcpJsonSchema(schema: Schema, schemas: Record<string, Schema>, s
     case "union":
       return {
         anyOf: [
-          ...schema.variants.map((variant) => mcpJsonSchema(variant, schemas, strict, seen, depth + 1)),
+          ...schema.variants.map((variant) => mcpJsonSchema(variant, schemas, strict, seen, depth + 1, defs)),
           ...(nullable ? [{ type: "null" }] : []),
         ],
       };
   }
+}
+
+/**
+ * The `$defs` table of one plan in one mode while it is written: the entries by key, the key of each
+ * component (its name, with anything outside `[A-Za-z0-9._-]` made `_`, so the ref needs no escaping),
+ * and the components whose entry is being written (a use inside one is its ref). `components` are the
+ * component names no inline schema's title shares: a named object with one of them is that component.
+ */
+export interface McpSchemaDefs {
+  readonly table: Record<string, Json>;
+  readonly keys: Map<string, string>;
+  readonly defining: Set<string>;
+  readonly components?: ReadonlySet<string>;
+}
+
+/** An empty table for one plan and one mode. */
+export function mcpSchemaDefs(components?: ReadonlySet<string>): McpSchemaDefs {
+  return { table: {}, keys: new Map(), defining: new Set(), ...(components ? { components } : {}) };
+}
+
+/** The table with its keys sorted, so the module does not depend on which tool wrote an entry first. */
+export function sortedDefs(defs: McpSchemaDefs): Record<string, Json> {
+  return Object.fromEntries(Object.keys(defs.table).sort().map((key) => [key, defs.table[key]!]));
+}
+
+function defKey(defs: McpSchemaDefs, name: string): string {
+  const known = defs.keys.get(name);
+  if (known !== undefined) return known;
+  const base = name.replace(/[^A-Za-z0-9._-]/g, "_") || "_";
+  const used = new Set(defs.keys.values());
+  let key = base;
+  for (let index = 2; used.has(key); index += 1) key = `${base}_${index}`;
+  defs.keys.set(name, key);
+  return key;
+}
+
+/** A component that is a string, number, boolean or anything: cheap to write where it is used, and its enum stays visible there. */
+function scalarComponent(target: Schema, schemas: Record<string, Schema>): boolean {
+  const kind = resolve(target, schemas).kind;
+  return kind === "string" || kind === "number" || kind === "integer" || kind === "boolean" || kind === "any";
+}
+
+/** The component names of the graph behind a legacy view that no inline decl's title shares, for McpDefsShare. */
+export function unsharedComponentNames(api: ApiIR): ReadonlySet<string> | undefined {
+  const graph = legacyOrigin(api)?.graph;
+  if (!graph) return undefined;
+  const titles = new Set<string>();
+  const names = new Set<string>();
+  for (const decl of graph.types.values()) {
+    if (decl.origin === "component" && decl.hint.authored !== undefined) names.add(decl.hint.authored);
+    else if (decl.doc?.title) titles.add(decl.doc.title);
+  }
+  for (const title of titles) names.delete(title);
+  return names;
+}
+
+/**
+ * `{ "$ref": "#/$defs/<key>" }` (with `null` beside it for a nullable use) when `schema` is a use of an
+ * object or union component: a legacy ref, or a named object that says what the component's table entry
+ * says. Writes the entry into `defs` first, with `build` (the caller's schema writer, in its $defs mode).
+ * Undefined when the schema is not such a use, so the caller writes it inline.
+ */
+export function definedRef(schema: Schema, schemas: Record<string, Schema>, defs: McpSchemaDefs, build: (part: Schema) => Json): Json | undefined {
+  const name = schema.kind === "ref" || (schema.kind === "object" && schema.name) ? (schema as { name: string }).name : undefined;
+  const target = name !== undefined ? schemas[name] : undefined;
+  if (name === undefined || !target || scalarComponent(target, schemas)) return undefined;
+  const { table, defining } = defs;
+  const key = defKey(defs, name);
+  if (!(key in table) && !defining.has(name)) {
+    defining.add(name);
+    const body = build({ ...target, ...(target.kind === "object" ? { name: undefined } : {}) } as Schema);
+    defining.delete(name);
+    table[key] = body;
+  }
+  if (schema.kind === "object" && !defining.has(name) && !defs.components?.has(name)) {
+    // The legacy view expands a component at its first use; it is the component when it says the same.
+    const own = build({ ...schema, name: undefined, nullable: "nullable" in target ? Boolean(target.nullable) : false } as Schema);
+    if (JSON.stringify(own) !== JSON.stringify(table[key])) return undefined;
+  }
+  const ref: Json = { $ref: `#/$defs/${key}` };
+  const nullable = "nullable" in schema && Boolean(schema.nullable) && !("nullable" in target && target.nullable);
+  return nullable ? { anyOf: [ref, { type: "null" }] } : ref;
 }
 
 function resolve(schema: Schema, schemas: Record<string, Schema>, hops = 0): Schema {
@@ -454,10 +449,10 @@ function additiveWrite(verb: string, summary: string): boolean {
   return additive(verb) && (!wordsOf(summary).length || additive(summary));
 }
 
-function paramSchema(param: Param, schemas: Record<string, Schema>): Json {
+function paramSchema(param: Param, schemas: Record<string, Schema>, defs: McpSchemaDefs): Json {
   const description = oneLine(param.description, PARAM_DESCRIPTION_MAX);
   return {
-    ...mcpJsonSchema(param.schema, schemas, true),
+    ...mcpJsonSchema(param.schema, schemas, true, undefined, 0, defs, true),
     ...(description ? { description } : {}),
     ...(param.default !== undefined ? { default: param.default } : {}),
     ...(param.example !== undefined ? { examples: [param.example] } : {}),
@@ -501,6 +496,16 @@ function renamedCall(seed: McpOperationSeed, keys: Record<"path" | "query" | "he
   return `${seed.target}(${args})`;
 }
 
+/**
+ * The operation's MCP id: the TypeScript chain from the client joined with dots (`orders.items.list`), so an
+ * agent that knows the SDK knows the id. A seed without a chain spells it from its namespace and verb.
+ */
+function mcpIdOf(seed: McpOperationSeed): string {
+  const parts = seed.path?.length ? [...seed.path] : [seed.ns, seed.verb];
+  parts[parts.length - 1] = parts[parts.length - 1]!.replace(/_+$/, "") || parts[parts.length - 1]!;
+  return parts.join(".");
+}
+
 function unique(base: string, taken: Set<string>, max: number): string {
   const cut = base.slice(0, max);
   let name = cut;
@@ -519,22 +524,29 @@ function unique(base: string, taken: Set<string>, max: number): string {
 export function buildMcpServerPlan(
   api: ApiIR,
   seeds: readonly McpOperationSeed[],
-  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }>; bin?: string },
+  options: { config?: McpServerConfig; version: string; authSchemes: Array<{ name: string; kind: string }>; bin?: string; kit?: Pick<KitIdentity, "envPrefix" | "credentialEnv" | "extraCredentialEnv"> },
 ): McpServerPlan {
   const config = options.config;
-  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes, options.bin);
+  const identity = mcpServerIdentity(api, config, options.version, options.authSchemes, options.bin, options.kit);
   const takenTools = new Set<string>();
   const takenIds = new Set<string>();
   const takenTitles = new Set<string>();
   const operations: McpOperationRow[] = [];
+  // Schema components are written once for the whole plan, one table per mode, and shipped once (G4.9).
+  const components = unsharedComponentNames(api);
+  const inputDefs = mcpSchemaDefs(components);
+  const outputDefs = mcpSchemaDefs(components);
   const calls: Array<{ id: string; call: string }> = [];
 
   for (const seed of seeds) {
     const { op, resource } = seed;
     // The SDK escapes reserved words (`delete_`); an agent-facing name does not need the escape.
     const verb = seed.verb.replace(/_+$/, "") || seed.verb;
-    const id = unique(`${seed.ns}.${verb}`, takenIds, 200);
-    const tool = unique(`${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
+    const id = unique(mcpIdOf(seed), takenIds, 200);
+    // The namespace the id names, `orders.items` for `orders.items.list`: what `orders.items.*` and --toolsets select.
+    const resourceName = id.includes(".") ? id.slice(0, id.lastIndexOf(".")) : seed.ns;
+    // The client model's name when the seed carries it (a lock pins it); otherwise spelled from the namespace and verb.
+    const tool = unique(seed.tool ?? `${identity.slug}_${snakeName(seed.ns)}_${snakeName(verb)}`, takenTools, TOOL_NAME_MAX);
     const resourceWords = humanize(seed.ns);
     const singular = humanize(resource.singular || seed.ns);
     const fallbackTitle = `${humanize(verb).replace(/^./, (char) => char.toUpperCase())} ${resourceWords}`;
@@ -558,7 +570,7 @@ export function buildMcpServerPlan(
         renamed.push(`${param.name} (${location}) as ${key}`);
       }
       keys[location].set(param.name, key);
-      properties[key] = paramSchema(param, api.schemas);
+      properties[key] = paramSchema(param, api.schemas, inputDefs);
       if (always || param.required) required.push(key);
     };
     for (const param of op.pathParams) add(param, "path", true);
@@ -566,7 +578,7 @@ export function buildMcpServerPlan(
     for (const param of op.headerParams) add(param, "header", false);
     for (const param of op.cookieParams) add(param, "cookie", false);
     if (op.body) {
-      properties.body = { ...mcpJsonSchema(op.body, api.schemas, true), description: `The ${singular} fields to send.` };
+      properties.body = { ...mcpJsonSchema(op.body, api.schemas, true, undefined, 0, inputDefs, true), description: `The ${singular} fields to send.` };
       if (op.bodyRequired) required.push("body");
     }
     const fieldsControl = hasRows(op, api.schemas) && !("fields" in properties);
@@ -598,7 +610,7 @@ export function buildMcpServerPlan(
       throw new Error(`mcp: the example for ${op.method.toUpperCase()} ${op.path} does not match its input schema (unknown ${unknownKeys.join(", ") || "none"}, missing ${missingKeys.join(", ") || "none"})`);
     }
 
-    const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: seed.ns };
+    const preliminary = { id, tool, operationId: op.id, method: op.method.toUpperCase(), path: op.path, resource: resourceName };
     let access = accessOf(op, verb);
     if (access === "write" && (config?.destructive ?? []).some((selector) => selectorMatches(preliminary, selector))) access = "destructive";
 
@@ -631,7 +643,9 @@ export function buildMcpServerPlan(
       operationId: op.id,
       method: op.method.toUpperCase(),
       path: op.path,
-      resource: seed.ns,
+      resource: resourceName,
+      // A nested kit's docs and its flat deprecated aliases still name the flat namespace; --toolsets accepts both.
+      ...(resourceName !== seed.ns ? { namespace: seed.ns } : {}),
       verb,
       kind: op.kind,
       tool,
@@ -642,7 +656,7 @@ export function buildMcpServerPlan(
       outputSchema: {
         type: "object",
         properties: {
-          result: mcpJsonSchema(op.success, api.schemas, false),
+          result: mcpJsonSchema(op.success, api.schemas, false, undefined, 0, outputDefs),
           ...(cursorPaging ? {
             page: {
               type: "object",
@@ -675,7 +689,7 @@ export function buildMcpServerPlan(
           ...(plainPath(op.pagination.itemsPath) ? { itemsPath: plainPath(op.pagination.itemsPath) } : {}),
         },
       } : {}),
-      ...(listSibling ? { listOperation: `${listSibling.ns}.${listSibling.verb.replace(/_+$/, "") || listSibling.verb}` } : {}),
+      ...(listSibling ? { listOperation: mcpIdOf(listSibling) } : {}),
       ...(idempotencyArg ? { idempotencyArg } : {}),
       fieldsControl,
       ...(seed.binaryUpload ? { unsupported: `${id} uploads binary data, which JSON tool arguments cannot carry. Use the TypeScript or Python SDK for this call.` } : {}),
@@ -714,7 +728,7 @@ export function buildMcpServerPlan(
       operations: members.map((row) => row.id),
     });
   }
-  return { identity, operations, groups, calls, notices: mcpServerNotices(identity, operations) };
+  return { identity, operations, groups, calls, notices: mcpServerNotices(identity, operations), defs: { input: sortedDefs(inputDefs), output: sortedDefs(outputDefs) } };
 }
 
 /** Writes that run without an allow list but may change or lose existing data. The operator gates one with mcp.destructive. */
@@ -761,6 +775,10 @@ export const SERVER: ServerIdentity = ${JSON.stringify(plan.identity, null, 2)};
 // Parsed from text, not written as a literal: on a large API the compiler cannot
 // represent the type of a literal this size, and JSON.parse is faster to load.
 export const OPERATIONS = JSON.parse(${JSON.stringify(JSON.stringify(plan.operations))}) as OperationRow[];
+
+// Every schema component once, per mode. Each tool schema gets the entries it reaches as its $defs on load.
+const SCHEMA_DEFS = JSON.parse(${JSON.stringify(JSON.stringify(plan.defs))}) as SchemaDefs;
+withSchemaDefs(OPERATIONS, SCHEMA_DEFS);
 
 export const GROUPS = JSON.parse(${JSON.stringify(JSON.stringify(plan.groups))}) as GroupRow[];
 

@@ -4,15 +4,16 @@
 // binding. Nothing here names an operation; criteria pass roles and bindings.
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import { constants as osConstants } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import type { CallArgs, Exchange, OpBinding, Script, Step } from "../../../src/wirekit/index.js";
+import { startRecordingServer, type CallArgs, type Exchange, type OpBinding, type Script, type Step } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import type { RunContext } from "../../core/criterion.js";
 import { listFiles } from "../../core/paths.js";
 import { allowlistedEnv } from "../../core/proc.js";
 import { readIr, setPath, type IrOperation, type RoleBinding, type RoleName } from "../../core/roles.js";
-import { deref } from "../../core/spec.js";
+import { deref, specOperation, type SpecOperation } from "../../core/spec.js";
 import { parseOperationKey } from "../../../src/match/key.js";
 import type { Subject } from "../../core/types.js";
 
@@ -225,6 +226,34 @@ export function opFacts(ctx: Pick<RunContext, "subject" | "spec">, role: RoleBin
   };
 }
 
+/** The manifest operations that have a CLI command and an operation in the pinned spec, in manifest order. */
+export function boundSpecOps(ctx: Pick<RunContext, "subject" | "spec">): Array<{ key: string; binding: CliBinding; op: SpecOperation }> {
+  const model = ctx.spec();
+  if (!model) return [];
+  return (ctx.subject.manifest?.operations ?? []).flatMap((row) => {
+    const op = row.cli ? specOperation(model, row.key) : undefined;
+    return row.cli && op ? [{ key: row.key, binding: row.cli, op }] : [];
+  });
+}
+
+/** The properties and required names of an operation's JSON object body, refs resolved. */
+export function bodyShape(root: unknown, op: Pick<SpecOperation, "body">): { properties: Record<string, unknown>; required: string[] } | undefined {
+  const schema = asObject(deref(root, op.body?.schema));
+  const properties = asObject(schema?.properties);
+  if (!properties) return undefined;
+  return { properties, required: Array.isArray(schema?.required) ? schema.required.filter((name): name is string => typeof name === "string") : [] };
+}
+
+/** A schema that is "text or a number": a oneOf or anyOf whose alternatives are all scalars and include an unconstrained string. */
+export function isScalarUnion(root: unknown, schema: unknown): boolean {
+  const node = asObject(deref(root, schema));
+  const alternatives = (Array.isArray(node?.oneOf) ? node.oneOf : Array.isArray(node?.anyOf) ? node.anyOf : []).map((entry) => asObject(deref(root, entry)));
+  const kinds = alternatives.map((entry) => (typeof entry?.type === "string" ? entry.type : undefined));
+  // The text alternative must take any word: an enum, a pattern or a format may rightly refuse one.
+  const freeText = alternatives.some((entry) => entry?.type === "string" && entry.enum === undefined && entry.const === undefined && entry.pattern === undefined && entry.format === undefined);
+  return kinds.length >= 2 && kinds.every((kind) => kind === "string" || kind === "integer" || kind === "number" || kind === "boolean") && freeText;
+}
+
 export interface CliRunOptions {
   /** Run another build of the same CLI (a regenerated kit): the entry file, run like the subject's. */
   entry?: string;
@@ -259,7 +288,120 @@ export interface CliRun {
   line: string;
   /** ms from spawn to the first stdout byte, when there was one. */
   firstStdoutMs?: number;
+  /**
+   * The hosts of the requests that reached the recording server in absolute form, which is how a
+   * request arrives when the CLI was sent there by a proxy variable ("api.github.localhost"). Empty for
+   * a CLI that takes the server's URL as its base URL.
+   */
+  proxiedHosts: string[];
 }
+
+/** The hosts named by absolute-form request lines (see CliRun.proxiedHosts). */
+export function absoluteHosts(wire: readonly Exchange[]): string[] {
+  return [...new Set(wire.flatMap((exchange) => {
+    const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]*)/i.exec(exchange.request.path);
+    return match ? [match[1]!.toLowerCase()] : [];
+  }))];
+}
+
+export interface EgressLog {
+  /** The proxy URL to put in HTTPS_PROXY, ALL_PROXY (and HTTP_PROXY, when the CLI is not reached through it). */
+  url: string;
+  /** Every host:port a client asked this proxy for since start or clear, in order, repeats kept. */
+  hosts(): string[];
+  clear(): void;
+  close(): Promise<void>;
+  /**
+   * Whether an https request shows here. A client reaches an https host through a proxy with CONNECT
+   * host:port; the log sent itself one at start and looked for it. False means the recording server
+   * dropped it unrecorded, and then a criterion must not read an empty log as "no outside host".
+   */
+  seesConnect: boolean;
+}
+
+/**
+ * A proxy that connects nothing and writes down what it was asked for: the host and port of every
+ * CONNECT (an https request) and of every absolute-form request (plain http). It is a second wirekit
+ * recording server with an empty script (every request is answered 502), not a server of its own.
+ * Exemplar CLIs already run with every non-local request sent to a dead proxy; pointing the proxy
+ * variables here instead shows which hosts a native CLI tries to reach, which the Node connect hook
+ * cannot see. Only a CLI that honors the proxy variables is seen.
+ */
+export async function startEgressLog(): Promise<EgressLog> {
+  const server = await startRecordingServer();
+  server.load({ steps: [], fallback: { status: 502 } });
+  let from = 0;
+  const hosts = (): string[] =>
+    server
+      .exchanges()
+      .slice(from)
+      .flatMap((exchange) => {
+        if (exchange.request.method === "CONNECT") return [exchange.request.path.toLowerCase()];
+        const absolute = /^([a-z][a-z0-9+.-]*):\/\/([^/?#]*)/i.exec(exchange.request.path);
+        if (!absolute) return [];
+        const authority = absolute[2]!.toLowerCase();
+        return [/:\d+$/.test(authority) ? authority : `${authority}:${absolute[1]!.toLowerCase() === "https" ? 443 : 80}`];
+      });
+  // The log's own check: one CONNECT, sent by hand, must come back as a recorded request.
+  const probe = "bench-egress-probe.invalid:443";
+  await new Promise<void>((resolvePromise) => {
+    const socket = connect(server.port, "127.0.0.1", () => socket.write(`CONNECT ${probe} HTTP/1.1\r\nHost: ${probe}\r\n\r\n`));
+    const timer = setTimeout(() => socket.destroy(), 2_000);
+    socket.on("data", () => undefined);
+    socket.on("error", () => undefined);
+    socket.on("close", () => {
+      clearTimeout(timer);
+      resolvePromise();
+    });
+  });
+  const seesConnect = hosts().includes(probe);
+  from = server.exchanges().length;
+  return {
+    url: server.url,
+    hosts,
+    clear: () => {
+      from = server.exchanges().length;
+    },
+    close: () => server.close(),
+    seesConnect,
+  };
+}
+
+/** The proxy variables that send a CLI's https requests (and others it does not send to the base URL) to an egress log. */
+export function egressEnv(target: CliTarget, log: EgressLog): Record<string, string> {
+  const env: Record<string, string> = { HTTPS_PROXY: log.url, https_proxy: log.url, ALL_PROXY: log.url, all_proxy: log.url };
+  if (!target.baseUrlEnv || !/^http_proxy$/i.test(target.baseUrlEnv)) {
+    env.HTTP_PROXY = log.url;
+    env.http_proxy = log.url;
+  }
+  return env;
+}
+
+/**
+ * bash-completion's entry points, defined only where the shell has none. A completion script made by
+ * cobra (and others) calls _get_comp_words_by_ref, __ltrim_colon_completions and _filedir from the
+ * bash-completion package, which the script's own docs name as a prerequisite; macOS ships bash
+ * without it. These are the package's documented meanings in a few lines (current word, previous
+ * word, all words, the word index), so the script under test runs as it would on a machine that has
+ * the package. With the package present nothing here is defined.
+ */
+export const BASH_COMPLETION_ENTRY = `if ! declare -F _get_comp_words_by_ref >/dev/null 2>&1; then
+_get_comp_words_by_ref() {
+  while [ $# -gt 0 ]; do case "$1" in -n) shift 2 ;; -*) shift ;; *) break ;; esac; done
+  local __bench_name
+  for __bench_name in "$@"; do
+    case "$__bench_name" in
+      cur) cur="\${COMP_WORDS[COMP_CWORD]}" ;;
+      prev) prev="\${COMP_WORDS[COMP_CWORD-1]}" ;;
+      words) words=("\${COMP_WORDS[@]}") ;;
+      cword) cword=$COMP_CWORD ;;
+    esac
+  done
+}
+fi
+declare -F __ltrim_colon_completions >/dev/null 2>&1 || __ltrim_colon_completions() { :; }
+declare -F _filedir >/dev/null 2>&1 || _filedir() { :; }
+`;
 
 let homes = 0;
 
@@ -312,6 +454,20 @@ export function ttyRunner(): boolean {
   return ptyOk;
 }
 
+/** The environment a CLI run gets: a scratch HOME, the subject's fixed variables, the base URL and the credential. */
+export function cliEnv(target: CliTarget, serverUrl: string, home: string, options: Pick<CliRunOptions, "env" | "credential" | "baseUrl"> = {}): Record<string, string | undefined> {
+  return {
+    HOME: home,
+    XDG_CONFIG_HOME: join(home, ".config"),
+    APPDATA: join(home, "AppData"),
+    ...(target.noEgress ? NO_EGRESS_ENV : {}),
+    ...target.env,
+    ...(target.baseUrlEnv ? { [target.baseUrlEnv]: options.baseUrl === null ? undefined : (options.baseUrl ?? serverUrl) } : {}),
+    ...(target.credentialEnv ? { [target.credentialEnv]: options.credential === null ? undefined : (options.credential ?? CANARY) } : {}),
+    ...(options.env ?? {}),
+  };
+}
+
 let windows = 0;
 
 /** Run the CLI once against the recording server; every request it sends is in `wire`. */
@@ -322,16 +478,7 @@ export async function runCli(ctx: RunContext, argv: readonly string[], options: 
   server.load(options.script ?? { steps: [] });
   const home = options.home ?? freshHome(ctx);
   mkdirSync(join(home, ".config"), { recursive: true });
-  const env: Record<string, string | undefined> = {
-    HOME: home,
-    XDG_CONFIG_HOME: join(home, ".config"),
-    APPDATA: join(home, "AppData"),
-    ...(target.noEgress ? NO_EGRESS_ENV : {}),
-    ...target.env,
-    ...(target.baseUrlEnv ? { [target.baseUrlEnv]: options.baseUrl === null ? undefined : (options.baseUrl ?? server.url) } : {}),
-    ...(target.credentialEnv ? { [target.credentialEnv]: options.credential === null ? undefined : (options.credential ?? CANARY) } : {}),
-    ...(options.env ?? {}),
-  };
+  const env = cliEnv(target, server.url, home, options);
   const js = options.entry ? /\.(c|m)?js$/.test(options.entry) : false;
   let command = options.entry ? (js ? process.execPath : options.entry) : target.command;
   let args = [...(options.entry ? (js ? [options.entry] : []) : target.prefix), ...argv];
@@ -344,7 +491,7 @@ export async function runCli(ctx: RunContext, argv: readonly string[], options: 
   server.openWindow(id);
   const started = performance.now();
   let firstStdoutMs: number | undefined;
-  const result = await new Promise<Omit<CliRun, "wire" | "line">>((resolvePromise) => {
+  const result = await new Promise<Omit<CliRun, "wire" | "line" | "proxiedHosts">>((resolvePromise) => {
     const child = spawn(command, args, { cwd: home, env: allowlistedEnv(env), detached: true, stdio: ["pipe", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";
@@ -407,8 +554,59 @@ export async function runCli(ctx: RunContext, argv: readonly string[], options: 
       /* the runner itself failed; keep its exit */
     }
   }
-  const wire = originForm(await server.closeWindow({ maxWaitMs: 2_000 }));
-  return { ...result, wire, line: [target.bin, ...argv].join(" "), ...(firstStdoutMs !== undefined ? { firstStdoutMs } : {}) };
+  const raw = await server.closeWindow({ maxWaitMs: 2_000 });
+  return { ...result, wire: originForm(raw), proxiedHosts: absoluteHosts(raw), line: [target.bin, ...argv].join(" "), ...(firstStdoutMs !== undefined ? { firstStdoutMs } : {}) };
+}
+
+export interface ManyRuns {
+  runs: number;
+  /** Runs that did not exit 0. */
+  failed: number;
+  wire: Exchange[];
+  proxiedHosts: string[];
+}
+
+/**
+ * The same command line `count` times, a few at a time, each in its own scratch HOME, as one window
+ * of the recording server. For what only shows on some runs (a CLI that samples its telemetry).
+ */
+export async function runCliMany(ctx: RunContext, argv: readonly string[], count: number, options: Pick<CliRunOptions, "script" | "env" | "credential" | "baseUrl"> & { stopWhen?: () => boolean } = {}): Promise<ManyRuns> {
+  const target = cliTarget(ctx);
+  if (!target) throw new Error("the subject has no CLI load spec");
+  const server = await ctx.server();
+  server.load(options.script ?? { steps: [] });
+  const id = `cli-${(windows += 1)}`;
+  server.openWindow(id);
+  let started = 0;
+  let failed = 0;
+  const one = async (): Promise<void> => {
+    while (started < count && !options.stopWhen?.()) {
+      started += 1;
+      const home = freshHome(ctx);
+      const exit = await new Promise<number | null>((resolvePromise) => {
+        const child = spawn(target.command, [...target.prefix, ...argv], { cwd: home, env: allowlistedEnv(cliEnv(target, server.url, home, options)), detached: true, stdio: ["ignore", "ignore", "ignore"] });
+        const timer = setTimeout(() => {
+          try {
+            if (child.pid) process.kill(-child.pid, "SIGKILL");
+          } catch {
+            /* gone */
+          }
+        }, 30_000);
+        child.on("error", () => {
+          clearTimeout(timer);
+          resolvePromise(null);
+        });
+        child.on("close", (code) => {
+          clearTimeout(timer);
+          resolvePromise(code);
+        });
+      });
+      if (exit !== 0) failed += 1;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, one));
+  const raw = await server.closeWindow({ maxWaitMs: 2_000 });
+  return { runs: started, failed, wire: originForm(raw), proxiedHosts: absoluteHosts(raw) };
 }
 
 /**
@@ -653,9 +851,12 @@ export function cliReadme(ctx: RunContext): { file: string; text: string } | und
 }
 
 const SKIP_TREE = (rel: string) => /^(dist|build|vendor|\.venv|target)(\/|$)/.test(rel);
-const CI_FILE = /(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|ci\/[^/]+\.ya?ml|\.gitlab-ci\.ya?ml|\.circleci\/config\.ya?ml|azure-pipelines\.ya?ml|\.goreleaser\.ya?ml)$/;
-/** Test files: under a test dir, or *.test.* / *.spec.* / *_test.go / test_*.py, in a language a test is written in. */
-export const TEST_FILE = /((^|\/)(tests?|__tests__|spec|acceptance)\/[^/]+\.(m?[jt]s|cjs|py|sh|go|rs|rb|txtar)$|\.(test|spec)\.[cm]?[jt]s$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$)/;
+export const CI_FILE = /(^|\/)(\.github\/workflows\/[^/]+\.ya?ml|ci\/[^/]+\.ya?ml|\.gitlab-ci\.ya?ml|\.circleci\/config\.ya?ml|azure-pipelines\.ya?ml|\.goreleaser\.ya?ml)$/;
+/**
+ * Test files: under a test dir at any depth (gh keeps its testscript files in acceptance/testdata/<group>/),
+ * or *.test.* / *.spec.* / *_test.go / test_*.py, in a language a test is written in.
+ */
+export const TEST_FILE = /((^|\/)(tests?|__tests__|spec|acceptance)\/(?:[^/]+\/)*[^/]+\.(m?[jt]s|cjs|py|sh|go|rs|rb|txtar)$|\.(test|spec)\.[cm]?[jt]s$|_test\.(go|py)$|(^|\/)test_[^/]+\.py$)/;
 
 /** The subject's files (dist, build, vendor, node_modules and .git left out), relative to its root. */
 export function treeFiles(ctx: RunContext): string[] {
@@ -725,14 +926,23 @@ export async function checkLine(ctx: RunContext, words: readonly string[], state
 export function commandLines(text: string, bin: string): string[] {
   const lines = new Set<string>();
   const quoted = bin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  for (const match of text.matchAll(new RegExp(`\`(${quoted} [^\`\n]+)\``, "g"))) if (!/[<{[]/.test(match[1]!)) lines.add(match[1]!.trim());
+  for (const match of text.matchAll(new RegExp(`\`(${quoted} [^\`\n]+)\``, "g"))) if (!/[<{[]/.test(match[1]!) && !isTemplate(match[1]!)) lines.add(match[1]!.trim());
   for (const fence of text.matchAll(/```(?:sh|bash|shell|console|zsh)\n([\s\S]*?)```/g)) {
     for (const raw of fence[1]!.split("\n")) {
       const line = raw.trim().replace(/^\$\s+/, "");
-      if (line.startsWith(`${bin} `) && !/<[a-z]/i.test(line)) lines.add(line);
+      if (line.startsWith(`${bin} `) && !/<[a-z]/i.test(line) && !isTemplate(line)) lines.add(line);
     }
   }
   return [...lines];
+}
+
+/**
+ * A line that stands for several command lines, not one to copy: a word that is an ellipsis
+ * (`gh search ...`) or a list of alternatives with no spaces (`gh search issues|prs|code`). A real
+ * pipe has spaces around it.
+ */
+function isTemplate(line: string): boolean {
+  return line.split(/\s+/).some((word) => word === "..." || word === "\u2026" || /^[\w-]+(\|[\w-]+)+$/.test(word));
 }
 
 const SNAPSHOT_EXT = /\.(json|ya?ml|snap|golden|toml)$/i;
@@ -789,9 +999,9 @@ export function cliSnapshots(ctx: RunContext, commands: ReadonlyArray<readonly s
 }
 
 /** A Node --require hook that logs every outbound connection's host and port, one JSON line per connection. */
-export function netHook(dir: string): { path: string; log: string } {
-  const path = join(dir, "bench-nethook.cjs");
-  const log = join(dir, "bench-nethook.log");
+export function netHook(dir: string, name = "bench-nethook"): { path: string; log: string } {
+  const path = join(dir, `${name}.cjs`);
+  const log = join(dir, `${name}.log`);
   writeFileSync(
     path,
     `// bench: log outbound connections (TEL-1)

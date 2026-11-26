@@ -1,0 +1,339 @@
+{
+  "captured": "6f9db3e6",
+  "command": "lockstep surface-manifest <spec> --out <id>.json, and --mcp classic --out <id>.classic.json when classic accepts the spec (at most 15 operations); run from a scratch cwd with no lockstep.yaml",
+  "specs": {
+    "amadeus-required-inputs": {
+      "spec": "test/fixtures/amadeus-required-inputs.yaml",
+      "code": true,
+      "classic": true
+    },
+    "c10-scratch": {
+      "spec": "test/fixtures/c10-scratch.yaml",
+      "code": true,
+      "classic": true
+    },
+    "catalog-union": {
+      "spec": "test/fixtures/catalog-union.yaml",
+      "code": true,
+      "classic": true
+    },
+    "cli-path-order": {
+      "spec": "test/fixtures/cli-path-order.yaml",
+      "code": true,
+      "classic": true
+    },
+    "cli-two-scheme-auth": {
+      "spec": "test/fixtures/cli-two-scheme-auth.yaml",
+      "code": true,
+      "classic": true
+    },
+    "collision-widgets": {
+      "spec": "test/fixtures/collision-widgets.yaml",
+      "code": true,
+      "classic": true
+    },
+    "dotted-opid": {
+      "spec": "test/fixtures/dotted-opid.yaml",
+      "code": true,
+      "classic": true
+    },
+    "envelope-create": {
+      "spec": "test/fixtures/envelope-create.yaml",
+      "code": true,
+      "classic": true
+    },
+    "expandable": {
+      "spec": "test/fixtures/expandable.yaml",
+      "code": true,
+      "classic": true
+    },
+    "from-list-title": {
+      "spec": "test/fixtures/from-list-title.yaml",
+      "code": true,
+      "classic": true
+    },
+    "hyphen-opid": {
+      "spec": "test/fixtures/hyphen-opid.yaml",
+      "code": true,
+      "classic": true
+    },
+    "kind-guard": {
+      "spec": "test/fixtures/kind-guard.yaml",
+      "code": true,
+      "classic": true
+    },
+    "kit-cold": {
+      "spec": "test/fixtures/kit-cold.yaml",
+      "code": true,
+      "classic": true
+    },
+    "list-scalars": {
+      "spec": "test/fixtures/list-scalars.yaml",
+      "code": true,
+      "classic": true
+    },
+    "literal-angle-path": {
+      "spec": "test/fixtures/literal-angle-path.yaml",
+      "code": true,
+      "classic": true
+    },
+    "missing-4xx": {
+      "spec": "test/fixtures/missing-4xx.yaml",
+      "code": true,
+      "classic": true
+    },
+    "naming-resend": {
+      "spec": "test/fixtures/naming-resend.yaml",
+      "code": true,
+      "classic": false
+    },
+    "null-clear": {
+      "spec": "test/fixtures/null-clear.yaml",
+      "code": true,
+      "classic": true
+    },
+    "openrouter-management-auth": {
+      "spec": "test/fixtures/openrouter-management-auth.yaml",
+      "code": true,
+      "classic": true
+    },
+    "pagination-union": {
+      "spec": "test/fixtures/pagination-union.yaml",
+      "code": true,
+      "classic": true
+    },
+    "pokeapi-slice": {
+      "spec": "test/fixtures/pokeapi-slice.yaml",
+      "code": true,
+      "classic": true
+    },
+    "polar-organization": {
+      "spec": "test/fixtures/polar-organization.yaml",
+      "code": true,
+      "classic": true
+    },
+    "polar-product-update": {
+      "spec": "test/fixtures/polar-product-update.yaml",
+      "code": true,
+      "classic": true
+    },
+    "polar-slice": {
+      "spec": "test/fixtures/polar-slice.yaml",
+      "code": true,
+      "classic": true
+    },
+    "python-floor": {
+      "spec": "test/fixtures/python-floor.yaml",
+      "code": true,
+      "classic": true
+    },
+    "quote-symbol": {
+      "spec": "test/fixtures/quote-symbol.yaml",
+      "code": true,
+      "classic": true
+    },
+    "resource-op-collision": {
+      "spec": "test/fixtures/resource-op-collision.yaml",
+      "code": true,
+      "classic": true
+    },
+    "spec-wire": {
+      "spec": "test/fixtures/spec-wire.yaml",
+      "code": true,
+      "classic": true
+    },
+    "sse": {
+      "spec": "test/fixtures/sse.yaml",
+      "code": true,
+      "classic": true
+    },
+    "supermemory-container-tags": {
+      "spec": "test/fixtures/supermemory-container-tags.yaml",
+      "code": true,
+      "classic": true
+    },
+    "swagger2-notes": {
+      "spec": "test/fixtures/swagger2-notes.yaml",
+      "code": true,
+      "classic": true
+    },
+    "token-resource": {
+      "spec": "test/fixtures/token-resource.yaml",
+      "code": true,
+      "classic": true
+    },
+    "undeclared-path": {
+      "spec": "test/fixtures/undeclared-path.yaml",
+      "code": true,
+      "classic": true
+    },
+    "union-body": {
+      "spec": "test/fixtures/union-body.yaml",
+      "code": true,
+      "classic": true
+    },
+    "unresolved-python-ref": {
+      "spec": "test/fixtures/unresolved-python-ref.yaml",
+      "code": true,
+      "classic": true
+    },
+    "auth-authority": {
+      "spec": "test/fixtures/auth-authority.openapi.json",
+      "code": true,
+      "classic": true
+    },
+    "funtranslations-braille": {
+      "spec": "test/fixtures/funtranslations-braille.json",
+      "code": true,
+      "classic": true
+    },
+    "grain-commerce": {
+      "spec": "test/fixtures/grain-commerce.openapi.json",
+      "code": true,
+      "classic": true
+    },
+    "hetzner-actions": {
+      "spec": "test/fixtures/hetzner-actions.json",
+      "code": true,
+      "classic": true
+    },
+    "notion-comments": {
+      "spec": "test/fixtures/notion-comments.json",
+      "code": true,
+      "classic": true
+    },
+    "polar-oauth-token": {
+      "spec": "test/fixtures/polar-oauth-token.json",
+      "code": true,
+      "classic": true
+    },
+    "harbor": {
+      "spec": "examples/harbor/openapi.yaml",
+      "code": true,
+      "classic": true
+    },
+    "widget": {
+      "spec": "examples/widget/openapi.yaml",
+      "code": true,
+      "classic": true
+    },
+    "square": {
+      "corpus": "square",
+      "sha256": "8f65460732e19d7445f7a34d8a9df09163db45273df5176a1cc794890ef591fb",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "paypal-orders": {
+      "corpus": "paypal-orders",
+      "sha256": "14db0b9e0d7440e38595b823724599edc7ab8b7a2b41ac442463e81b7d477fd6",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": true
+    },
+    "deepgram": {
+      "corpus": "deepgram",
+      "sha256": "3a5eba59cf57e18bb39518dd1f51e4f5578f695bdcbb5ccd5ec0fe66552caad1",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "box": {
+      "corpus": "box",
+      "sha256": "91ac5bd5b044d0ac3a806b90953276fb71622e79c3bcfc6114933a88b0615403",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "resend": {
+      "corpus": "resend",
+      "sha256": "e706637116ab3cf6b3ca99854c4cab4933a193c607b2b18b9d79c0cb16c68dd8",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "sendgrid-mail": {
+      "corpus": "sendgrid-mail",
+      "sha256": "1bf9b256780b4c32a48e054eb9a8f93c03b586f9586d12b0ebbcdde9c170fac3",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": true
+    },
+    "pagerduty": {
+      "corpus": "pagerduty",
+      "sha256": "cbae7d77f588e8fb5b14118003c9b8a71f274c57719ddc39eb8e77a71994f6d8",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "harbor-registry": {
+      "corpus": "harbor-registry",
+      "sha256": "31b2704922bafe8eb95b840d2828661454ed1e3aa3cf7b4779249a18b6a54821",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "petstore-expanded": {
+      "corpus": "petstore-expanded",
+      "sha256": "65cfe2e8826c81db0eea34c51d18da3a305ae4840f1a778cd63b89d396efb687",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "jsonplaceholder": {
+      "corpus": "jsonplaceholder",
+      "sha256": "b4ddc377512d6656ca17f7c299779a8333b4ede55afeb551f6d547e70f16a0f3",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": true
+    },
+    "braze": {
+      "corpus": "braze",
+      "sha256": "0c56278f7e32d14bafabb3718f67c25b046ee3bf6f28403eaba7743e6f3399ac",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "postmark-server": {
+      "corpus": "postmark-server",
+      "sha256": "ba180bebb268f7144908cb0869e009151af5708d5ac29b4ca70b3e1ac62431c0",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "tvmaze": {
+      "corpus": "tvmaze",
+      "sha256": "d74e37b951a03b17ccd271777c0083053992f91b9c58e8681a51ca88af4eab62",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": false
+    },
+    "1password-connect": {
+      "corpus": "1password-connect",
+      "sha256": "0e14a654c095fe0763108359c8369a6e35e3ca2e8309d1009d4d867df4d12426",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": true
+    },
+    "ably": {
+      "corpus": "ably",
+      "sha256": "87a9a24552041b3a7cd6f175be52ecd36f95e357ccef44241a41d62e3bcf1ad4",
+      "manifest": "corpus/gate/manifest.json",
+      "code": true,
+      "classic": true
+    }
+  },
+  "classicRefused": {
+    "naming-resend": "classic MCP mode refuses 84 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "square": "classic MCP mode refuses 332 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "deepgram": "classic MCP mode refuses 50 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "box": "classic MCP mode refuses 294 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "resend": "classic MCP mode refuses 142 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "pagerduty": "classic MCP mode refuses 473 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "harbor-registry": "classic MCP mode refuses 207 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "petstore-expanded": "classic MCP mode refuses 18 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "braze": "classic MCP mode refuses 31 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "postmark-server": "classic MCP mode refuses 43 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size.",
+    "tvmaze": "classic MCP mode refuses 42 operations: the cap is 15 tools. Use code mode, which is the default, for an API this size."
+  }
+}

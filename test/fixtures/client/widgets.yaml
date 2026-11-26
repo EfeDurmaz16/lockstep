@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: Widget Shop API
+  version: 1.0.0
+servers:
+  - url: https://api.widget-shop.test
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: A page of widgets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Widget"
+                  next_cursor:
+                    type: string
+                    nullable: true
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WidgetInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+  /widgets/{id}:
+    get:
+      operationId: getWidget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: One widget
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+    delete:
+      operationId: deleteWidget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Deleted
+  /widgets/{id}/refund:
+    post:
+      operationId: refundWidget
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Refunded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Widget"
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          example: wid_42
+        name:
+          type: string
+        color:
+          type: string
+          enum: [red, blue]
+        created_at:
+          type: string
+          format: date-time
+    WidgetInput:
+      type: object
+      required: [name, color]
+      properties:
+        name:
+          type: string
+          example: Sprocket
+        color:
+          type: string
+          enum: [red, blue]
+        size:
+          type: integer
+          default: 3

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 // One stray "-" turns paths into a YAML list. Coercing it to {} used to produce
 // "0 operations, 0 omitted", which check then read as a spec that declares

@@ -8,9 +8,10 @@
  * A rate limit or a spent budget while listing ends discovery early: what was listed is ranked, and the
  * run says it is not complete.
  */
-import { RateLimited, type GitHubReader } from "./github.js";
+import type { GitHubReader } from "./github.js";
 import { OfflineMiss } from "./store.js";
-import { BudgetSpent, ORG_LANGUAGES, type ClassEvidence, type RepoListing, type RunLimits, type RunMeter, type Skipped } from "./types.js";
+import { isCodeFault, stopOf } from "./stops.js";
+import { ORG_LANGUAGES, type ClassEvidence, type RepoListing, type RunLimits, type RunMeter, type Skipped } from "./types.js";
 
 export interface DiscoveryBudget {
   /** Default 55 without a token, 600 with one. */
@@ -47,10 +48,23 @@ export interface Discovery {
   detail?: string;
 }
 
-const ROLE_TOKENS = new Set(["sdk", "client", "api", "cli", "mcp", "openapi", "spec"]);
-export const LANGUAGE_TOKENS: ReadonlySet<string> = new Set(["node", "js", "ts", "typescript", "python", "py", "go", "golang", "java", "ruby", "rb", "php", "dotnet", "net", "csharp", "rust", "swift", "kotlin"]);
-const DESCRIPTION_RE = /official|sdk|client library|api (client|wrapper|bindings)|command.line|model context protocol|openapi/i;
+const ROLE_TOKENS = new Set(["sdk", "sdks", "client", "clients", "api", "apis", "cli", "mcp", "openapi", "spec"]);
+/** Language words of a repository name; "javascript", "nodejs", "android" and "ios" name a library's platform as often as "js". */
+export const LANGUAGE_TOKENS: ReadonlySet<string> = new Set(["node", "nodejs", "js", "javascript", "ts", "typescript", "python", "py", "go", "golang", "java", "ruby", "rb", "php", "dotnet", "net", "csharp", "rust", "swift", "kotlin", "android", "ios"]);
+/** A description that calls the repository a library for an API: "wrapper for the PagerDuty API", "Developer kit for GetResponse API v3". */
+const DESCRIPTION_RE = /official|sdk|client library|api (client|wrapper|bindings|library)|(client|wrapper|library|bindings) for (the )?[\w.-]+ api\b|developer kit|command.line|model context protocol|openapi/i;
+/**
+ * Descriptions that count only when they also name the company: "The Datadog Python library", "An isomorphic
+ * Javascript client for Supabase", "A CLI for managing Grafana". Without the company's name "A Python library for
+ * parsing SSH certificates" is any library, and "ember-cli" is not a CLI.
+ */
+const COMPANY_DESCRIPTION_RE = /\b(python|ruby|go|golang|java|php|node(\.?js)?|javascript|typescript|\.net|c#|rust|swift|kotlin) (library|client|sdk|gem|package|module|wrapper|bindings)\b|(?<![\w-])cli(?![\w-])/i;
 const NOT_A_SURFACE_RE = /example|sample|demo|tutorial|workshop|starter|template|boilerplate|plugin|wordpress|zapier|terraform-provider|action$|\.github|website|blog|homebrew/i;
+/**
+ * The words of NOT_A_SURFACE_RE that say what a description is about rather than what the repository is: a crawler
+ * that converts "any website" (firecrawl-py) is not a website. In the name they still count.
+ */
+const NOT_A_SURFACE_DESCRIPTION_RE = /example|sample|demo|tutorial|workshop|starter|template|boilerplate|plugin|wordpress|zapier|terraform-provider|action$|\.github/i;
 const MONTH = 30.44 * 24 * 3_600_000;
 
 /** GitHub's language name as an ORG_LANGUAGES id, or "other". */
@@ -70,19 +84,38 @@ export function nameTokens(name: string): string[] {
     .filter(Boolean);
 }
 
+export interface ScoreOptions {
+  /** The company's name tokens (family.ts orgTokensOf), for COMPANY_DESCRIPTION_RE. */
+  orgTokens?: readonly string[];
+  /**
+   * True for a name made of the company's name, language words and role words only ("sentry-cli", "api-client-go",
+   * "supabase-js"; family.ts familyStem is ""): +2, so a budget is spent on the company's own surfaces first.
+   */
+  companyName?: (name: string) => boolean;
+}
+
 /** The listing-only score of design-pr2.md 5.5, with the reasons. */
-export function scoreListing(listing: RepoListing, now: Date): { score: number; hints: ClassEvidence[] } {
+export function scoreListing(listing: RepoListing, now: Date, options: ScoreOptions = {}): { score: number; hints: ClassEvidence[] } {
   const hints: ClassEvidence[] = [];
   let score = 0;
-  const tokens = new Set([...nameTokens(listing.name), ...listing.topics.flatMap((topic) => [topic.toLowerCase(), ...nameTokens(topic)])]);
+  // The name split on separators only, too: camel-case splitting reads "iOS-Developer-Kit" as "i", "os".
+  const plain = listing.name.toLowerCase().split(/[-_.\s/@]+/).filter(Boolean);
+  const tokens = new Set([...nameTokens(listing.name), ...plain, ...listing.topics.flatMap((topic) => [topic.toLowerCase(), ...nameTokens(topic)])]);
   const role = [...tokens].find((token) => ROLE_TOKENS.has(token) || LANGUAGE_TOKENS.has(token));
   if (role) {
     score += 3;
     hints.push({ rule: "listing:name-token", text: role });
   }
-  if (DESCRIPTION_RE.test(listing.description)) {
+  const company = new Set((options.orgTokens ?? []).map((token) => token.toLowerCase()));
+  const namesCompany = nameTokens(listing.description).some((token) => company.has(token));
+  const describedAsSurface = DESCRIPTION_RE.test(listing.description) || (namesCompany && COMPANY_DESCRIPTION_RE.test(listing.description));
+  if (describedAsSurface) {
     score += 2;
     hints.push({ rule: "listing:description", text: listing.description.slice(0, 160) });
+  }
+  if (options.companyName?.(listing.name)) {
+    score += 2;
+    hints.push({ rule: "listing:company-name", text: listing.name });
   }
   const language = orgLanguageOf(listing.language);
   if (language !== "other") {
@@ -94,7 +127,7 @@ export function scoreListing(listing: RepoListing, now: Date): { score: number; 
     score += 1;
     hints.push({ rule: "listing:pushed-within-24-months", text: listing.pushedAt });
   }
-  const negative = NOT_A_SURFACE_RE.exec(listing.name) ?? NOT_A_SURFACE_RE.exec(listing.description);
+  const negative = NOT_A_SURFACE_RE.exec(listing.name) ?? NOT_A_SURFACE_DESCRIPTION_RE.exec(listing.description);
   if (negative) {
     score -= 3;
     hints.push({ rule: "listing:not-a-surface-word", text: negative[0] });
@@ -102,21 +135,21 @@ export function scoreListing(listing: RepoListing, now: Date): { score: number; 
   return { score, hints };
 }
 
-function stopOf(error: unknown): { stoppedBy: "rate-limit" | "budget" | "network"; resetAt?: string; detail: string } {
-  if (error instanceof RateLimited) return { stoppedBy: "rate-limit", ...(error.resetAt ? { resetAt: error.resetAt } : {}), detail: error.message };
-  if (error instanceof BudgetSpent) return { stoppedBy: "budget", detail: error.message };
-  return { stoppedBy: "network", detail: error instanceof Error ? error.message : String(error) };
+/** A listing that failed: a rate limit or a budget, else a network error. A fault in the code is not caught. */
+function listingStop(error: unknown): { stoppedBy: "rate-limit" | "budget" | "network"; resetAt?: string; detail: string } {
+  if (isCodeFault(error)) throw error;
+  return stopOf(error) ?? { stoppedBy: "network", detail: error instanceof Error ? error.message : String(error) };
 }
 
 /**
  * Lists every login, drops forks, ranks the rest and returns the top maxCandidates plus everything left out
  * with its reason. OfflineMiss is not caught: an offline run that lacks a listing is not a partial run.
  */
-export async function discoverRepos(logins: readonly string[], github: GitHubReader, budget: DiscoveryBudget, options: { now?: Date } = {}): Promise<Discovery> {
+export async function discoverRepos(logins: readonly string[], github: GitHubReader, budget: DiscoveryBudget, options: { now?: Date } & ScoreOptions = {}): Promise<Discovery> {
   const now = options.now ?? new Date();
   const listed: RepoListing[] = [];
   const skipped: Skipped[] = [];
-  let stop: ReturnType<typeof stopOf> | undefined;
+  let stop: ReturnType<typeof listingStop> | undefined;
   for (const login of logins) {
     try {
       const repos = await github.listRepos(login);
@@ -130,7 +163,7 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
       listed.push(...repos.slice(0, budget.maxListed));
     } catch (error) {
       if (error instanceof OfflineMiss) throw error;
-      stop = stopOf(error);
+      stop = listingStop(error);
       break;
     }
   }
@@ -152,7 +185,7 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
       skipped.push({ repo: id, reason: "empty-repo" });
       continue;
     }
-    const { score, hints } = scoreListing(listing, now);
+    const { score, hints } = scoreListing(listing, now, options);
     if (score < 2) {
       skipped.push({ repo: id, reason: "not-a-surface", detail: `listing score ${score}${hints.length ? ` (${hints.map((hint) => hint.rule.replace(/^listing:/, "")).join(", ")})` : ""}` });
       continue;
@@ -166,8 +199,8 @@ export async function discoverRepos(logins: readonly string[], github: GitHubRea
 }
 
 /** RunLimits at the end of a run. `complete` is false whenever anything stopped the run early. */
-export function runLimits(input: { github: GitHubReader; meter: RunMeter; offline: boolean; wallMs: number; stoppedBy?: RunLimits["stoppedBy"] }): RunLimits {
-  const rest = input.github.limits();
+export function runLimits(input: { github: GitHubReader; meter: RunMeter; offline: boolean; wallMs: number; stoppedBy?: RunLimits["stoppedBy"]; networkErrors?: number; restResetAt?: string }): RunLimits {
+  const rest = { ...input.github.limits(), ...(input.restResetAt !== undefined ? { resetAt: input.restResetAt } : {}) };
   return {
     restCalls: rest.calls,
     ...(rest.remaining !== undefined ? { restRemaining: rest.remaining } : {}),
@@ -178,7 +211,8 @@ export function runLimits(input: { github: GitHubReader; meter: RunMeter; offlin
     clones: input.meter.clones,
     wallMs: input.wallMs,
     offline: input.offline,
-    complete: input.stoppedBy === undefined,
+    complete: input.stoppedBy === undefined && !input.networkErrors,
     ...(input.stoppedBy ? { stoppedBy: input.stoppedBy } : {}),
+    ...(input.networkErrors ? { networkErrors: input.networkErrors } : {}),
   };
 }

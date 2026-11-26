@@ -1,0 +1,427 @@
+openapi: 3.0.3
+info:
+  title: Cases fixture shop
+  version: 1.0.0
+servers:
+  - url: https://api.shop.test/v1
+security:
+  - bearer: []
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      parameters:
+        - name: filter
+          in: query
+          style: deepObject
+          explode: true
+          schema:
+            type: object
+            properties:
+              status:
+                type: string
+                enum: [open, paid]
+              min_total:
+                type: integer
+                minimum: 0
+            required: [status]
+        - name: tags
+          in: query
+          style: pipeDelimited
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: ids
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 3
+            items:
+              type: integer
+              minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: X-Request-Id
+          in: header
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: A page of orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, has_more]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Order"
+                  next_cursor:
+                    type: string
+                    nullable: true
+                  has_more:
+                    type: boolean
+    post:
+      operationId: createOrder
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+            minLength: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderCreate"
+      responses:
+        "201":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^ord_[a-z0-9]{6}$"
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    delete:
+      operationId: deleteOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Gone.
+  /labels/{colors}:
+    get:
+      operationId: getLabels
+      parameters:
+        - name: colors
+          in: path
+          required: true
+          style: label
+          explode: false
+          schema:
+            type: array
+            minItems: 2
+            items:
+              type: string
+              enum: [blue, black, brown]
+      responses:
+        "200":
+          description: Labels.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+  /points/{point}:
+    get:
+      operationId: getPoint
+      parameters:
+        - name: point
+          in: path
+          required: true
+          style: matrix
+          explode: true
+          schema:
+            type: object
+            required: [x, y]
+            properties:
+              x:
+                type: integer
+              y:
+                type: integer
+      responses:
+        "200":
+          description: The point.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  x:
+                    type: integer
+                  y:
+                    type: integer
+  /uploads:
+    post:
+      operationId: createUpload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, meta]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                meta:
+                  type: object
+                  required: [title]
+                  properties:
+                    title:
+                      type: string
+                      example: Invoice
+                note:
+                  type: string
+            encoding:
+              meta:
+                contentType: application/json
+      responses:
+        "201":
+          description: The upload.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id:
+                    type: string
+  /tokens:
+    post:
+      operationId: createToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [grant_type, scope]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [client_credentials]
+                scope:
+                  type: array
+                  items:
+                    type: string
+                    enum: [orders read, orders write]
+                audience:
+                  type: string
+      responses:
+        "200":
+          description: The token.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_token]
+                properties:
+                  access_token:
+                    type: string
+  /payments:
+    post:
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/CardPayment"
+                - $ref: "#/components/schemas/BankPayment"
+              discriminator:
+                propertyName: kind
+                mapping:
+                  card: "#/components/schemas/CardPayment"
+                  bank: "#/components/schemas/BankPayment"
+      responses:
+        "201":
+          description: The payment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, method]
+                properties:
+                  id:
+                    type: string
+                  method:
+                    oneOf:
+                      - $ref: "#/components/schemas/CardPayment"
+                      - $ref: "#/components/schemas/BankPayment"
+                    discriminator:
+                      propertyName: kind
+  /impossible:
+    post:
+      operationId: createImpossible
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  maxLength: 5
+      responses:
+        "204":
+          description: Never.
+  /events:
+    post:
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+            examples:
+              signup:
+                value:
+                  name: signup
+              broken:
+                value:
+                  name: 7
+      responses:
+        "202":
+          description: Accepted.
+  /search:
+    get:
+      operationId: search
+      parameters:
+        - name: flags
+          in: query
+          style: pipeDelimited
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: ["a|b"]
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Done.
+  /strict-search:
+    get:
+      operationId: strictSearch
+      parameters:
+        - name: flags
+          in: query
+          required: true
+          style: pipeDelimited
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+              enum: ["a|b"]
+      responses:
+        "204":
+          description: Done.
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  schemas:
+    Order:
+      type: object
+      required: [id, status, amount]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [open, paid]
+        amount:
+          type: integer
+          format: int64
+        note:
+          type: string
+    OrderCreate:
+      type: object
+      additionalProperties: false
+      required: [customer_id, amount, currency]
+      properties:
+        customer_id:
+          type: string
+          example: cus_123
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 5000
+        currency:
+          type: string
+          enum: [usd, eur]
+        note:
+          type: string
+          nullable: true
+          minLength: 2
+          maxLength: 20
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+    CardPayment:
+      type: object
+      required: [kind, number]
+      properties:
+        kind:
+          type: string
+          enum: [card]
+        number:
+          type: string
+          pattern: "^[0-9]{16}$"
+    BankPayment:
+      type: object
+      required: [kind, iban]
+      properties:
+        kind:
+          type: string
+          enum: [bank]
+        iban:
+          type: string
+          minLength: 15

@@ -13,11 +13,15 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type * as TS from "typescript";
+import { typescript } from "../../typescript-lazy.js";
+// The compiler on first use, not when the read worker starts: only a TypeScript or JavaScript package's
+// declarations need it. typescript() takes it through require, which skips the ESM export scan of the 9 MB
+// CommonJS file.
+const ts = new Proxy({} as typeof TS, { get: (_target, key) => Reflect.get(typescript(), key) });
 import type { LanguageId } from "../../lang.js";
 import type { ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
 import { isSkippedDir } from "../files.js";
 import { pythonPackageInit } from "../frontends/python.js";
-import { typescript } from "../frontends/ts.js";
 import type { EntryPlan } from "../model.js";
 
 type CtorArg = NonNullable<EntryPlan["ctor"]>[number];
@@ -65,30 +69,30 @@ function pascalToCamel(raw: string): string {
 }
 
 function isIdent(name: TS.PropertyName | TS.DeclarationName | undefined): name is TS.Identifier {
-  return Boolean(name && typescript().isIdentifier(name));
+  return Boolean(name && ts.isIdentifier(name));
 }
 
 function typeRefName(node: TS.TypeNode | undefined): string {
   if (!node) return "";
-  if (typescript().isTypeReferenceNode(node) && typescript().isIdentifier(node.typeName)) return node.typeName.text;
-  if (typescript().isTypeReferenceNode(node) && typescript().isQualifiedName(node.typeName)) return node.typeName.right.text;
+  if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) return node.typeName.text;
+  if (ts.isTypeReferenceNode(node) && ts.isQualifiedName(node.typeName)) return node.typeName.right.text;
   return "";
 }
 
 function hasCallSignature(node: TS.TypeNode | undefined): boolean {
   let current = node;
-  while (current && typescript().isParenthesizedTypeNode(current)) current = current.type;
+  while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
   if (!current) return false;
-  if (typescript().isFunctionTypeNode(current) || typescript().isConstructorTypeNode(current)) return true;
-  if (typescript().isTypeLiteralNode(current)) return current.members.some((member) => typescript().isCallSignatureDeclaration(member));
-  if (typescript().isUnionTypeNode(current) || typescript().isIntersectionTypeNode(current)) return current.types.some((item) => hasCallSignature(item));
+  if (ts.isFunctionTypeNode(current) || ts.isConstructorTypeNode(current)) return true;
+  if (ts.isTypeLiteralNode(current)) return current.members.some((member) => ts.isCallSignatureDeclaration(member));
+  if (ts.isUnionTypeNode(current) || ts.isIntersectionTypeNode(current)) return current.types.some((item) => hasCallSignature(item));
   return /Method|Callback|Handler|Endpoint/i.test(typeRefName(current));
 }
 
 function typeLiteral(node: TS.TypeNode | undefined): TS.TypeLiteralNode | undefined {
   let current = node;
-  while (current && typescript().isParenthesizedTypeNode(current)) current = current.type;
-  return current && typescript().isTypeLiteralNode(current) ? current : undefined;
+  while (current && ts.isParenthesizedTypeNode(current)) current = current.type;
+  return current && ts.isTypeLiteralNode(current) ? current : undefined;
 }
 
 export function fileNamespace(rel: string): string {
@@ -127,11 +131,11 @@ function walkTypeMembers(members: readonly TS.TypeElement[], prefix: string, out
     }
     const member = frame.members[frame.index]!;
     frame.index += 1;
-    if (typescript().isMethodSignature(member) && isIdent(member.name)) {
+    if (ts.isMethodSignature(member) && isIdent(member.name)) {
       pushPath(out, frame.prefix, member.name.text);
       continue;
     }
-    if (!typescript().isPropertySignature(member) || !isIdent(member.name)) continue;
+    if (!ts.isPropertySignature(member) || !isIdent(member.name)) continue;
     const name = member.name.text;
     if (hasCallSignature(member.type)) {
       pushPath(out, frame.prefix, name);
@@ -143,7 +147,7 @@ function walkTypeMembers(members: readonly TS.TypeElement[], prefix: string, out
 }
 
 export function declarationPathsFromText(text: string, fileName = "types.d.ts"): string[] {
-  const source = typescript().createSourceFile(fileName, text, typescript().ScriptTarget.Latest, true, typescript().ScriptKind.TS);
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const fileNs = fileNamespace(fileName);
   const useFileNs = !/methods\.d\.ts$|method-types\.d\.ts$/i.test(fileName.replace(/\\/g, "/"));
   const out: string[] = [];
@@ -151,24 +155,24 @@ export function declarationPathsFromText(text: string, fileName = "types.d.ts"):
   const stack: TS.Node[] = [source];
   while (stack.length > 0) {
     const node = stack.pop()!;
-    if (typescript().isClassDeclaration(node) && node.name) {
+    if (ts.isClassDeclaration(node) && node.name) {
       const classNs = useFileNs && fileNs ? fileNs : classNamespace(node.name.text);
       for (const member of node.members) {
-        if (typescript().isMethodDeclaration(member) && isIdent(member.name)) {
+        if (ts.isMethodDeclaration(member) && isIdent(member.name)) {
           pushPath(out, classNs, member.name.text);
-        } else if (typescript().isPropertyDeclaration(member) && isIdent(member.name)) {
+        } else if (ts.isPropertyDeclaration(member) && isIdent(member.name)) {
           const literal = typeLiteral(member.type);
           if (hasCallSignature(member.type)) pushPath(out, classNs, member.name.text);
           else if (literal) walkTypeMembers(literal.members, `${classNs}.${member.name.text}`, out);
         }
       }
-    } else if (typescript().isInterfaceDeclaration(node) || (typescript().isTypeAliasDeclaration(node) && typescript().isTypeLiteralNode(node.type))) {
-      const members = typescript().isInterfaceDeclaration(node) ? node.members : (node.type as TS.TypeLiteralNode).members;
+    } else if (ts.isInterfaceDeclaration(node) || (ts.isTypeAliasDeclaration(node) && ts.isTypeLiteralNode(node.type))) {
+      const members = ts.isInterfaceDeclaration(node) ? node.members : (node.type as TS.TypeLiteralNode).members;
       const skipFile = /Methods|RestEndpoint/i.test(node.name.text) || !useFileNs;
       walkTypeMembers(members, skipFile ? "" : fileNs, out);
     }
     const children: TS.Node[] = [];
-    typescript().forEachChild(node, (child) => {
+    ts.forEachChild(node, (child) => {
       children.push(child);
     });
     for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
@@ -274,16 +278,25 @@ function manifestTypeCandidates(value: unknown, out: string[]): void {
  * the lexical one. The source being read is untrusted: a package.json `types` of "../outside.d.ts",
  * an absolute path or a link out of the tree must never make the reader open a file outside it.
  */
-export function insideRoot(root: string, path: string, options: { links?: boolean; realRoot?: () => string | undefined } = {}): boolean {
+export function insideRoot(root: string, path: string, options: { links?: boolean; realRoots?: Map<string, string | null> } = {}): boolean {
   const rel = relative(resolve(root), resolve(path));
   if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return false;
-  let realRoot: string | undefined;
+  let realRoot: string | null | undefined = options.realRoots?.get(root);
   let real: string;
   try {
-    // `realRoot`: the root's real path as realpathSync gives it, worked out once by a caller that asks often.
-    realRoot = options.realRoot ? options.realRoot() : realpathSync(root);
-    if (realRoot === undefined) return false;
-    real = realpathSync(path);
+    // The native call: one realpath(3), where the JavaScript one lstats every component of the path (it was a
+    // third of reading a package's declarations: segmentio public-api-sdk-typescript, 770 files). A caller that
+    // asks about many paths under one root passes `realRoots`, so the root is resolved once.
+    if (realRoot === undefined) {
+      try {
+        realRoot = realpathSync.native(root);
+      } catch {
+        realRoot = null;
+      }
+      options.realRoots?.set(root, realRoot);
+    }
+    if (realRoot === null) return false;
+    real = realpathSync.native(path);
   } catch {
     return false;
   }
@@ -314,16 +327,17 @@ export function packageTypesEntry(pkgDir: string): string | undefined {
   return undefined;
 }
 
-/** Built on first use, so loading this module does not load the compiler (frontends/ts.ts typescript()). */
-let entryCompilerOptions: TS.CompilerOptions | undefined;
-function compilerOptions(): TS.CompilerOptions {
-  return (entryCompilerOptions ??= {
+let entryOptions: TS.CompilerOptions | undefined;
+
+/** Built on first use: the enum values come from the compiler, which loads only when declarations are read. */
+function entryCompilerOptions(): TS.CompilerOptions {
+  return (entryOptions ??= {
     noEmit: true,
     skipLibCheck: true,
     skipDefaultLibCheck: true,
-    target: typescript().ScriptTarget.ESNext,
-    moduleResolution: typescript().ModuleResolutionKind.Bundler,
-    module: typescript().ModuleKind.ESNext,
+    target: ts.ScriptTarget.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ts.ModuleKind.ESNext,
     types: [],
   });
 }
@@ -349,39 +363,24 @@ interface EntryRead {
  * inside it are allowed there).
  */
 function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): TS.CompilerHost {
-  const base = typescript().createCompilerHost(compilerOptions(), true);
-  const libDir = dirname(typescript().getDefaultLibFilePath(compilerOptions()));
+  const base = ts.createCompilerHost(entryCompilerOptions(), true);
+  const libDir = dirname(ts.getDefaultLibFilePath(entryCompilerOptions()));
   const cache = new Map<string, boolean>();
-  // Each root's real path once (undefined when it cannot be resolved), not once per file and folder asked about.
-  const realRoots = new Map<string, string | undefined>();
-  const realRootOf = (dir: string) => (): string | undefined => {
-    if (!realRoots.has(dir)) {
-      let real: string | undefined;
-      try {
-        real = realpathSync(dir);
-      } catch {
-        real = undefined;
-      }
-      realRoots.set(dir, real);
-    }
-    return realRoots.get(dir);
-  };
-  const inside = (root: { dir: string; links: boolean }, path: string): boolean => insideRoot(root.dir, path, { links: root.links, realRoot: realRootOf(root.dir) });
+  const dirCache = new Map<string, boolean>();
+  const realRoots = new Map<string, string | null>();
   const allowed = (fileName: string): boolean => {
     const path = resolve(fileName);
     const known = cache.get(path);
     if (known !== undefined) return known;
-    const ok = dirname(path) === libDir || roots.some((root) => inside(root, path));
+    const ok = dirname(path) === libDir || roots.some((root) => insideRoot(root.dir, path, { links: root.links, realRoots }));
     cache.set(path, ok);
     return ok;
   };
-  // Module resolution asks about the same folders again and again; each answer resolves links on disk.
-  const dirCache = new Map<string, boolean>();
   const allowedDir = (dir: string): boolean => {
     const path = resolve(dir);
     const known = dirCache.get(path);
     if (known !== undefined) return known;
-    const ok = path === libDir || roots.some((root) => path === resolve(root.dir) || inside(root, path));
+    const ok = path === libDir || roots.some((root) => path === resolve(root.dir) || insideRoot(root.dir, path, { links: root.links, realRoots }));
     dirCache.set(path, ok);
     return ok;
   };
@@ -399,7 +398,7 @@ function containedHost(roots: ReadonlyArray<{ dir: string; links: boolean }>): T
 
 /** Every export of the entry that constructs something, with its call paths, best first. */
 function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; links: boolean }>): EntryRead | undefined {
-  const program = typescript().createProgram({ rootNames: [entry], options: compilerOptions(), host: containedHost(allowedRoots) });
+  const program = ts.createProgram({ rootNames: [entry], options: entryCompilerOptions(), host: containedHost(allowedRoots) });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(entry);
   const moduleSymbol = source ? checker.getSymbolAtLocation(source) : undefined;
@@ -407,18 +406,18 @@ function readEntry(entry: string, allowedRoots: ReadonlyArray<{ dir: string; lin
 
   const shipped = (symbol: TS.Symbol): boolean => (symbol.declarations ?? []).some((decl) => !program.isSourceFileDefaultLibrary(decl.getSourceFile()));
   const instanceTypeOf = (symbol: TS.Symbol): TS.Type | undefined => {
-    if (symbol.flags & typescript().SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
+    if (symbol.flags & ts.SymbolFlags.Class) return checker.getDeclaredTypeOfSymbol(symbol);
     // `export = StripeConstructor` and other `new (): Client` factory shapes.
     const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
     if (!decl) return undefined;
-    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), typescript().SignatureKind.Construct);
+    const ctors = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
     return ctors[0]?.getReturnType();
   };
 
   const exported = checker.getExportsOfModule(moduleSymbol);
   const roots = new Map<TS.Symbol, RootSurface>();
   for (const item of exported) {
-    const symbol = item.flags & typescript().SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
+    const symbol = item.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(item) : item;
     if (roots.has(symbol) || !shipped(symbol)) continue;
     const instance = instanceTypeOf(symbol);
     if (!instance) continue;
@@ -452,11 +451,11 @@ function walkInstance(program: TS.Program, checker: TS.TypeChecker, instance: TS
     if (frame.depth === 0 && ROOT_PLUMBING.has(name.toLowerCase())) continue;
     const decl = prop.valueDeclaration ?? prop.declarations?.[0];
     if (!decl) continue;
-    if (typescript().getCombinedModifierFlags(decl) & (typescript().ModifierFlags.Private | typescript().ModifierFlags.Protected)) continue;
+    if (ts.getCombinedModifierFlags(decl) & (ts.ModifierFlags.Private | ts.ModifierFlags.Protected)) continue;
     if (program.isSourceFileDefaultLibrary(decl.getSourceFile())) continue;
     const propType = checker.getTypeOfSymbolAtLocation(prop, decl);
     const next = frame.prefix ? `${frame.prefix}.${name}` : name;
-    if (checker.getSignaturesOfType(propType, typescript().SignatureKind.Call).length > 0) {
+    if (checker.getSignaturesOfType(propType, ts.SignatureKind.Call).length > 0) {
       paths.push(next);
       continue;
     }
@@ -552,7 +551,7 @@ function optionKeys(checker: TS.TypeChecker, type: TS.Type): Set<string> {
   const keys = new Set<string>();
   const members = type.isUnion() ? type.types : [type];
   for (const member of members) {
-    if (member.flags & (typescript().TypeFlags.Undefined | typescript().TypeFlags.Null | typescript().TypeFlags.StringLike | typescript().TypeFlags.NumberLike | typescript().TypeFlags.BooleanLike)) continue;
+    if (member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike | ts.TypeFlags.BooleanLike)) continue;
     for (const prop of checker.getPropertiesOfType(member).slice(0, 200)) keys.add(prop.getName());
   }
   return keys;
@@ -562,7 +561,7 @@ function optionKeys(checker: TS.TypeChecker, type: TS.Type): Set<string> {
 function declaredCtor(checker: TS.TypeChecker, symbol: TS.Symbol): CtorArg[] | undefined {
   const decl = symbol.valueDeclaration ?? symbol.declarations?.[0];
   if (!decl) return undefined;
-  const signatures = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), typescript().SignatureKind.Construct);
+  const signatures = checker.getSignaturesOfType(checker.getTypeOfSymbolAtLocation(symbol, decl), ts.SignatureKind.Construct);
   if (signatures.length === 0) return undefined;
   const widest = signatures.reduce((best, signature) => (signature.parameters.length > best.parameters.length ? signature : best));
   return widest.parameters.map((parameter) => {

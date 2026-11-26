@@ -4,11 +4,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { clientClassName, generateSurfaces } from "../src/generate.js";
+import { seededIds } from "./helpers/reference.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
-import { runLocalCheck } from "../src/check.js";
 import { fatIr } from "../src/mcp-budget.js";
 import { loadProjectFile } from "../src/project.js";
 
@@ -88,10 +88,10 @@ describe("classic MCP mode", () => {
   it("agrees with the SDK on live HTTP (claim 3)", async () => {
     const dir = writeClassicKit();
     const server = await startReferenceServer(ir);
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    const previousToken = process.env.LOCKSTEP_TOKEN;
-    process.env.LOCKSTEP_BASE_URL = server.url;
-    process.env.LOCKSTEP_TOKEN = server.token;
+    const previousUrl = process.env.HARBOR_BASE_URL;
+    const previousToken = process.env.HARBOR_API_KEY;
+    process.env.HARBOR_BASE_URL = server.url;
+    process.env.HARBOR_API_KEY = server.token;
     try {
       const sdkMod = await import(pathToFileURL(join(dir, "sdk.js")).href);
       const mcpMod = (await import(pathToFileURL(join(dir, "mcp.js")).href)) as McpModule;
@@ -101,8 +101,9 @@ describe("classic MCP mode", () => {
       };
       const client = new Client({ baseUrl: server.url, token: server.token });
 
-      const got = await client.customers.get("customer_1");
-      const tool = await mcpMod.callTool("customers_get", { id: "customer_1" });
+      const [customerId] = await seededIds(server, "/v1/customers");
+      const got = await client.customers.get(customerId!);
+      const tool = await mcpMod.callTool("customers_get", { id: customerId });
       expect(tool.isError).toBeUndefined();
       expect(tool.content[0]?.text).toBe(JSON.stringify(got));
 
@@ -118,22 +119,12 @@ describe("classic MCP mode", () => {
       await expect(mcpMod.callTool("not_a_tool", {})).rejects.toThrow(/unknown tool/);
       await expect(mcpMod.callTool("customers_get", {})).rejects.toThrow(/id is required/);
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
-      if (previousToken === undefined) delete process.env.LOCKSTEP_TOKEN;
-      else process.env.LOCKSTEP_TOKEN = previousToken;
+      if (previousUrl === undefined) delete process.env.HARBOR_BASE_URL;
+      else process.env.HARBOR_BASE_URL = previousUrl;
+      if (previousToken === undefined) delete process.env.HARBOR_API_KEY;
+      else process.env.HARBOR_API_KEY = previousToken;
       await server.close();
     }
-  }, 30_000);
-
-  it("keeps claim 3 pointed at the surface the kit ships", async () => {
-    const stub = parseOpenApi("customer", readFileSync(resolve("examples/customer/openapi.yaml"), "utf8"));
-    const files = generateSurfaces(stub, { sanitizeIds: true, mcpMode: "classic" }).files;
-    const report = await runLocalCheck(stub, { limit: 4, files });
-    const claim = report.claims.find((row) => row.id === "3");
-    expect(claim?.title).toBe("selected direct mcp.ts tool calls match the SDK");
-    expect(claim?.ok, claim?.detail).toBe(true);
-    expect(claim?.detail).toContain("tool call");
   }, 30_000);
 
   it("refuses classic mode above the 15 tool cap", () => {

@@ -1,0 +1,2782 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Braze Endpoints",
+    "version": "1.0.0",
+    "baseUrl": "https://rest.iad-01.braze.com"
+  },
+  "env": {
+    "ts": {
+      "credential": "BRAZE_ENDPOINTS_API_KEY",
+      "baseUrl": "BRAZE_ENDPOINTS_BASE_URL"
+    },
+    "python": {
+      "credential": "BRAZE_ENDPOINTS_API_KEY",
+      "baseUrl": "BRAZE_ENDPOINTS_BASE_URL"
+    },
+    "go": {
+      "credential": "BRAZEENDPOINTS_API_KEY",
+      "baseUrl": "BRAZEENDPOINTS_BASE_URL"
+    },
+    "cli": {
+      "credential": "BRAZE_ENDPOINTS_API_KEY",
+      "baseUrl": "BRAZE_ENDPOINTS_BASE_URL"
+    },
+    "mcp": {
+      "credential": "BRAZE_ENDPOINTS_API_KEY",
+      "baseUrl": "BRAZE_ENDPOINTS_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "braze-endpoints",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "BrazeEndpointsClient"
+    },
+    "python": {
+      "name": "braze-endpoints",
+      "importRoot": "src",
+      "module": "braze_endpoints",
+      "clientClass": "BrazeEndpointsClient",
+      "asyncClientClass": "AsyncBrazeEndpointsClient"
+    },
+    "go": {
+      "module": "example.com/brazeendpoints",
+      "dir": "go",
+      "pkg": "brazeendpoints",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "braze-endpoints",
+      "entry": "bin/braze-endpoints.mjs"
+    },
+    "mcp": {
+      "bin": "braze-endpoints-mcp",
+      "entry": "bin/braze-endpoints-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /campaigns/list",
+      "operationId": "campaignList",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "campaigns",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "campaigns",
+          "list"
+        ],
+        "asyncPath": [
+          "campaigns",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "include_archived",
+              "name": "include_archived"
+            },
+            {
+              "wire": "sort_direction",
+              "name": "sort_direction"
+            },
+            {
+              "wire": "last_edit.time[gt]",
+              "name": "last_edit_time_gt"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "campaigns",
+            "paginate"
+          ],
+          "asyncPath": [
+            "campaigns",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Campaigns",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CampaignListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "campaigns",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "include_archived": "--include-archived",
+          "sort_direction": "--sort-direction",
+          "last_edit.time[gt]": "--last-edit-time-gt"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_campaigns_list"
+      },
+      "docs": {
+        "resource": "campaigns",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /canvas/list",
+      "operationId": "canvasList",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "canvas",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "canvas",
+          "list"
+        ],
+        "asyncPath": [
+          "canvas",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "include_archived",
+              "name": "include_archived"
+            },
+            {
+              "wire": "sort_direction",
+              "name": "sort_direction"
+            },
+            {
+              "wire": "last_edit.time[gt]",
+              "name": "last_edit_time_gt"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "canvas",
+            "paginate"
+          ],
+          "asyncPath": [
+            "canvas",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Canvas",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CanvasListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "canvas",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "include_archived": "--include-archived",
+          "sort_direction": "--sort-direction",
+          "last_edit.time[gt]": "--last-edit-time-gt"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_canvas_list"
+      },
+      "docs": {
+        "resource": "canvas",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /campaigns/data_series",
+      "operationId": "campaignAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "campaigns",
+          "listDataSeries"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "campaigns",
+          "list_data_series"
+        ],
+        "asyncPath": [
+          "campaigns",
+          "list_data_series"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "campaign_id",
+              "name": "campaign_id"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Campaigns",
+        "method": "GetDataSeries",
+        "pathArgs": [],
+        "params": {
+          "type": "CampaignAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "campaigns",
+          "list-data-series"
+        ],
+        "positionals": [],
+        "flags": {
+          "campaign_id": "--campaign-id",
+          "length": "--length",
+          "ending_at": "--ending-at"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_campaigns_list_data_series"
+      },
+      "docs": {
+        "resource": "campaigns",
+        "method": "listDataSeries"
+      }
+    },
+    {
+      "key": "GET /canvas/data_series",
+      "operationId": "canvasDataSeriesAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "canvas",
+          "listDataSeries"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "canvas",
+          "list_data_series"
+        ],
+        "asyncPath": [
+          "canvas",
+          "list_data_series"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "canvas_id",
+              "name": "canvas_id"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "starting_at",
+              "name": "starting_at"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "include_variant_breakdown",
+              "name": "include_variant_breakdown"
+            },
+            {
+              "wire": "include_step_breakdown",
+              "name": "include_step_breakdown"
+            },
+            {
+              "wire": "include_deleted_step_data",
+              "name": "include_deleted_step_data"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Canvas",
+        "method": "GetDataSeries",
+        "pathArgs": [],
+        "params": {
+          "type": "CanvasDataSeriesAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "canvas",
+          "list-data-series"
+        ],
+        "positionals": [],
+        "flags": {
+          "canvas_id": "--canvas-id",
+          "ending_at": "--ending-at",
+          "starting_at": "--starting-at",
+          "length": "--length",
+          "include_variant_breakdown": "--include-variant-breakdown",
+          "include_step_breakdown": "--include-step-breakdown",
+          "include_deleted_step_data": "--include-deleted-step-data"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_canvas_list_data_series"
+      },
+      "docs": {
+        "resource": "canvas",
+        "method": "listDataSeries"
+      }
+    },
+    {
+      "key": "GET /events/data_series",
+      "operationId": "customEventsAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "events",
+          "listDataSeries"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "events",
+          "list_data_series"
+        ],
+        "asyncPath": [
+          "events",
+          "list_data_series"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "event",
+              "name": "event"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "unit",
+              "name": "unit"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            },
+            {
+              "wire": "segment_id",
+              "name": "segment_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Events",
+        "method": "GetDataSeries",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomEventsAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "events",
+          "list-data-series"
+        ],
+        "positionals": [],
+        "flags": {
+          "event": "--event",
+          "length": "--length",
+          "unit": "--unit",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id",
+          "segment_id": "--segment-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_events_list_data_series"
+      },
+      "docs": {
+        "resource": "events",
+        "method": "listDataSeries"
+      }
+    },
+    {
+      "key": "GET /feed/data_series",
+      "operationId": "newsFeedCardAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "feed",
+          "listDataSeries"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "feed",
+          "list_data_series"
+        ],
+        "asyncPath": [
+          "feed",
+          "list_data_series"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "card_id",
+              "name": "card_id"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "unit",
+              "name": "unit"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Feed",
+        "method": "GetDataSeries",
+        "pathArgs": [],
+        "params": {
+          "type": "NewsFeedCardAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "feed",
+          "list-data-series"
+        ],
+        "positionals": [],
+        "flags": {
+          "card_id": "--card-id",
+          "length": "--length",
+          "unit": "--unit",
+          "ending_at": "--ending-at"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_feed_list_data_series"
+      },
+      "docs": {
+        "resource": "feed",
+        "method": "listDataSeries"
+      }
+    },
+    {
+      "key": "GET /kpi/dau/data_series",
+      "operationId": "dailyActiveUsersByDate",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "kpiDauDataSeries",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "kpi_dau_data_series",
+          "list"
+        ],
+        "asyncPath": [
+          "kpi_dau_data_series",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "KpiDauDataSeries",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "DailyActiveUsersByDateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "kpi-dau-data-series",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "length": "--length",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_kpi_dau_data_series_list"
+      },
+      "docs": {
+        "resource": "kpiDauDataSeries",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /kpi/mau/data_series",
+      "operationId": "monthlyActiveUsersForLast30Days",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "kpiMauDataSeries",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "kpi_mau_data_series",
+          "list"
+        ],
+        "asyncPath": [
+          "kpi_mau_data_series",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "KpiMauDataSeries",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "MonthlyActiveUsersForLast30DaysParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "kpi-mau-data-series",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "length": "--length",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_kpi_mau_data_series_list"
+      },
+      "docs": {
+        "resource": "kpiMauDataSeries",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /kpi/new_users/data_series",
+      "operationId": "dailyNewUsersByDate",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "kpiNewUsersDataSeries",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "kpi_new_users_data_series",
+          "list"
+        ],
+        "asyncPath": [
+          "kpi_new_users_data_series",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "KpiNewUsersDataSeries",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "DailyNewUsersByDateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "kpi-new-users-data-series",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "length": "--length",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_kpi_new_users_data_series_list"
+      },
+      "docs": {
+        "resource": "kpiNewUsersDataSeries",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /kpi/uninstalls/data_series",
+      "operationId": "kpIsForDailyAppUninstallsByDate",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "kpiUninstallsDataSeries",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "kpi_uninstalls_data_series",
+          "list"
+        ],
+        "asyncPath": [
+          "kpi_uninstalls_data_series",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "KpiUninstallsDataSeries",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "KpIsForDailyAppUninstallsByDateParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "kpi-uninstalls-data-series",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "length": "--length",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_kpi_uninstalls_data_series_list"
+      },
+      "docs": {
+        "resource": "kpiUninstallsDataSeries",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /segments/data_series",
+      "operationId": "segmentAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "segments",
+          "listDataSeries"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "segments",
+          "list_data_series"
+        ],
+        "asyncPath": [
+          "segments",
+          "list_data_series"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "segment_id",
+              "name": "segment_id"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Segments",
+        "method": "GetDataSeries",
+        "pathArgs": [],
+        "params": {
+          "type": "SegmentAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "segments",
+          "list-data-series"
+        ],
+        "positionals": [],
+        "flags": {
+          "segment_id": "--segment-id",
+          "length": "--length",
+          "ending_at": "--ending-at"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_segments_list_data_series"
+      },
+      "docs": {
+        "resource": "segments",
+        "method": "listDataSeries"
+      }
+    },
+    {
+      "key": "GET /sends/data_series",
+      "operationId": "sendAnalytics",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "sendsDataSeries",
+          "send"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "sends_data_series",
+          "send"
+        ],
+        "asyncPath": [
+          "sends_data_series",
+          "send"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "campaign_id",
+              "name": "campaign_id"
+            },
+            {
+              "wire": "send_id",
+              "name": "send_id"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "SendsDataSeries",
+        "method": "Send",
+        "pathArgs": [],
+        "params": {
+          "type": "SendAnalyticsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "sends-data-series",
+          "send"
+        ],
+        "positionals": [],
+        "flags": {
+          "campaign_id": "--campaign-id",
+          "send_id": "--send-id",
+          "length": "--length",
+          "ending_at": "--ending-at"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_sends_data_series_send"
+      },
+      "docs": {
+        "resource": "sendsDataSeries",
+        "method": "send"
+      }
+    },
+    {
+      "key": "GET /sessions/data_series",
+      "operationId": "appSessionsByTime",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "sessionsDataSeries",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "sessions_data_series",
+          "list"
+        ],
+        "asyncPath": [
+          "sessions_data_series",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "unit",
+              "name": "unit"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "app_id",
+              "name": "app_id"
+            },
+            {
+              "wire": "segment_id",
+              "name": "segment_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "SessionsDataSeries",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "AppSessionsByTimeParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "sessions-data-series",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "length": "--length",
+          "unit": "--unit",
+          "ending_at": "--ending-at",
+          "app_id": "--app-id",
+          "segment_id": "--segment-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_sessions_data_series_list"
+      },
+      "docs": {
+        "resource": "sessionsDataSeries",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /canvas/data_summary",
+      "operationId": "canvasDataAnalyticsSummary",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "canvas",
+          "listDataSummary"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "canvas",
+          "list_data_summary"
+        ],
+        "asyncPath": [
+          "canvas",
+          "list_data_summary"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "canvas_id",
+              "name": "canvas_id"
+            },
+            {
+              "wire": "ending_at",
+              "name": "ending_at"
+            },
+            {
+              "wire": "starting_at",
+              "name": "starting_at"
+            },
+            {
+              "wire": "length",
+              "name": "length"
+            },
+            {
+              "wire": "include_variant_breakdown",
+              "name": "include_variant_breakdown"
+            },
+            {
+              "wire": "include_step_breakdown",
+              "name": "include_step_breakdown"
+            },
+            {
+              "wire": "include_deleted_step_data",
+              "name": "include_deleted_step_data"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Canvas",
+        "method": "GetDataSummary",
+        "pathArgs": [],
+        "params": {
+          "type": "CanvasDataAnalyticsSummaryParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "canvas",
+          "list-data-summary"
+        ],
+        "positionals": [],
+        "flags": {
+          "canvas_id": "--canvas-id",
+          "ending_at": "--ending-at",
+          "starting_at": "--starting-at",
+          "length": "--length",
+          "include_variant_breakdown": "--include-variant-breakdown",
+          "include_step_breakdown": "--include-step-breakdown",
+          "include_deleted_step_data": "--include-deleted-step-data"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_canvas_list_data_summary"
+      },
+      "docs": {
+        "resource": "canvas",
+        "method": "listDataSummary"
+      }
+    },
+    {
+      "key": "GET /campaigns/details",
+      "operationId": "campaignDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "campaigns",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "campaigns",
+          "list_details"
+        ],
+        "asyncPath": [
+          "campaigns",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "campaign_id",
+              "name": "campaign_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Campaigns",
+        "method": "GetDetails",
+        "pathArgs": [],
+        "params": {
+          "type": "CampaignDetailsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "campaigns",
+          "list-details"
+        ],
+        "positionals": [],
+        "flags": {
+          "campaign_id": "--campaign-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_campaigns_list_details"
+      },
+      "docs": {
+        "resource": "campaigns",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "GET /canvas/details",
+      "operationId": "canvasDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "canvas",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "canvas",
+          "list_details"
+        ],
+        "asyncPath": [
+          "canvas",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "canvas_id",
+              "name": "canvas_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Canvas",
+        "method": "GetDetails",
+        "pathArgs": [],
+        "params": {
+          "type": "CanvasDetailsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "canvas",
+          "list-details"
+        ],
+        "positionals": [],
+        "flags": {
+          "canvas_id": "--canvas-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_canvas_list_details"
+      },
+      "docs": {
+        "resource": "canvas",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "GET /feed/details",
+      "operationId": "newsFeedCardsDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "feed",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "feed",
+          "list_details"
+        ],
+        "asyncPath": [
+          "feed",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "card_id",
+              "name": "card_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Feed",
+        "method": "GetDetails",
+        "pathArgs": [],
+        "params": {
+          "type": "NewsFeedCardsDetailsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "feed",
+          "list-details"
+        ],
+        "positionals": [],
+        "flags": {
+          "card_id": "--card-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_feed_list_details"
+      },
+      "docs": {
+        "resource": "feed",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "GET /segments/details",
+      "operationId": "segmentDetails",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "segments",
+          "listDetails"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "segments",
+          "list_details"
+        ],
+        "asyncPath": [
+          "segments",
+          "list_details"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "segment_id",
+              "name": "segment_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Segments",
+        "method": "GetDetails",
+        "pathArgs": [],
+        "params": {
+          "type": "SegmentDetailsParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "segments",
+          "list-details"
+        ],
+        "positionals": [],
+        "flags": {
+          "segment_id": "--segment-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_segments_list_details"
+      },
+      "docs": {
+        "resource": "segments",
+        "method": "listDetails"
+      }
+    },
+    {
+      "key": "GET /email/hard_bounces",
+      "operationId": "queryHardBouncedEmails",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emailHardBounces",
+          "query"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email_hard_bounces",
+          "query"
+        ],
+        "asyncPath": [
+          "email_hard_bounces",
+          "query"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "start_date",
+              "name": "start_date"
+            },
+            {
+              "wire": "end_date",
+              "name": "end_date"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "email",
+              "name": "email"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "email_hard_bounces",
+            "paginate"
+          ],
+          "asyncPath": [
+            "email_hard_bounces",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "EmailHardBounces",
+        "method": "Query",
+        "pathArgs": [],
+        "params": {
+          "type": "QueryHardBouncedEmailsParams",
+          "byValue": false
+        },
+        "pager": "QueryAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email-hard-bounces",
+          "query"
+        ],
+        "positionals": [],
+        "flags": {
+          "start_date": "--start-date",
+          "end_date": "--end-date",
+          "limit": "--page-size",
+          "offset": "--offset",
+          "email": "--email"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_email_hard_bounces_query"
+      },
+      "docs": {
+        "resource": "emailHardBounces",
+        "method": "query"
+      }
+    },
+    {
+      "key": "GET /email/unsubscribes",
+      "operationId": "queryListOfUnsubscribedEmailAddresses",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "emailUnsubscribes",
+          "query"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "email_unsubscribes",
+          "query"
+        ],
+        "asyncPath": [
+          "email_unsubscribes",
+          "query"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "start_date",
+              "name": "start_date"
+            },
+            {
+              "wire": "end_date",
+              "name": "end_date"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "sort_direction",
+              "name": "sort_direction"
+            },
+            {
+              "wire": "email",
+              "name": "email"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "email_unsubscribes",
+            "paginate"
+          ],
+          "asyncPath": [
+            "email_unsubscribes",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "EmailUnsubscribes",
+        "method": "Query",
+        "pathArgs": [],
+        "params": {
+          "type": "QueryListOfUnsubscribedEmailAddressesParams",
+          "byValue": false
+        },
+        "pager": "QueryAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "email-unsubscribes",
+          "query"
+        ],
+        "positionals": [],
+        "flags": {
+          "start_date": "--start-date",
+          "end_date": "--end-date",
+          "limit": "--page-size",
+          "offset": "--offset",
+          "sort_direction": "--sort-direction",
+          "email": "--email"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_email_unsubscribes_query"
+      },
+      "docs": {
+        "resource": "emailUnsubscribes",
+        "method": "query"
+      }
+    },
+    {
+      "key": "GET /events/list",
+      "operationId": "customEventsList",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "events",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "events",
+          "list"
+        ],
+        "asyncPath": [
+          "events",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "events",
+            "paginate"
+          ],
+          "asyncPath": [
+            "events",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Events",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomEventsListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "events",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_events_list"
+      },
+      "docs": {
+        "resource": "events",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /feed/list",
+      "operationId": "newsFeedCardsList",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "feed",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "feed",
+          "list"
+        ],
+        "asyncPath": [
+          "feed",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "include_archived",
+              "name": "include_archived"
+            },
+            {
+              "wire": "sort_direction",
+              "name": "sort_direction"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "feed",
+            "paginate"
+          ],
+          "asyncPath": [
+            "feed",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Feed",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "NewsFeedCardsListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "feed",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "include_archived": "--include-archived",
+          "sort_direction": "--sort-direction"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_feed_list"
+      },
+      "docs": {
+        "resource": "feed",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /canvas/trigger/schedule/create",
+      "operationId": "scheduleApiTriggeredCanvases",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "canvas",
+          "createTriggerSchedule"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "canvas",
+          "create_trigger_schedule"
+        ],
+        "asyncPath": [
+          "canvas",
+          "create_trigger_schedule"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "audience",
+                "name": "audience"
+              },
+              {
+                "wire": "broadcast",
+                "name": "broadcast"
+              },
+              {
+                "wire": "canvas_entry_properties",
+                "name": "canvas_entry_properties"
+              },
+              {
+                "wire": "canvas_id",
+                "name": "canvas_id"
+              },
+              {
+                "wire": "recipients",
+                "name": "recipients"
+              },
+              {
+                "wire": "schedule",
+                "name": "schedule"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Canvas",
+        "method": "CreateTriggerSchedule",
+        "pathArgs": [],
+        "body": {
+          "type": "*ScheduleAPITriggeredCanvasesBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "canvas",
+          "create-trigger-schedule"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_canvas_create_trigger_schedule"
+      },
+      "docs": {
+        "resource": "canvas",
+        "method": "createTriggerSchedule"
+      }
+    },
+    {
+      "key": "GET /messages/scheduled_broadcasts",
+      "operationId": "getUpcomingScheduledCampaignsAndCanvases",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "messagesScheduledBroadcasts",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "messages_scheduled_broadcasts",
+          "list"
+        ],
+        "asyncPath": [
+          "messages_scheduled_broadcasts",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "end_time",
+              "name": "end_time"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "MessagesScheduledBroadcasts",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "GetUpcomingScheduledCampaignsAndCanvasesParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "messages-scheduled-broadcasts",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "end_time": "--end-time"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_messages_scheduled_broadcasts_list"
+      },
+      "docs": {
+        "resource": "messagesScheduledBroadcasts",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /segments/list",
+      "operationId": "segmentList",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "segments",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "segments",
+          "list"
+        ],
+        "asyncPath": [
+          "segments",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "sort_direction",
+              "name": "sort_direction"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "segments",
+            "paginate"
+          ],
+          "asyncPath": [
+            "segments",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Segments",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "SegmentListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "segments",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "sort_direction": "--sort-direction"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_segments_list"
+      },
+      "docs": {
+        "resource": "segments",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /subscription/status/get",
+      "operationId": "listUser'sSubscriptionGroupStatusSms",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "subscriptionStatus",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "subscription_status",
+          "get"
+        ],
+        "asyncPath": [
+          "subscription_status",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "subscription_group_id",
+              "name": "subscription_group_id"
+            },
+            {
+              "wire": "external_id",
+              "name": "external_id"
+            },
+            {
+              "wire": "phone",
+              "name": "phone"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "SubscriptionStatus",
+        "method": "Get",
+        "pathArgs": [],
+        "params": {
+          "type": "ListUserSSubscriptionGroupStatusSMSParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "subscription-status",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {
+          "subscription_group_id": "--subscription-group-id",
+          "external_id": "--external-id",
+          "phone": "--phone"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_subscription_status_get"
+      },
+      "docs": {
+        "resource": "subscriptionStatus",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /subscription/user/status",
+      "operationId": "listUser'sSubscriptionGroupSms",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "subscriptionUserStatus",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "subscription_user_status",
+          "list"
+        ],
+        "asyncPath": [
+          "subscription_user_status",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "external_id",
+              "name": "external_id"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            },
+            {
+              "wire": "phone",
+              "name": "phone"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "subscription_user_status",
+            "paginate"
+          ],
+          "asyncPath": [
+            "subscription_user_status",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "SubscriptionUserStatus",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListUserSSubscriptionGroupSMSParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "subscription-user-status",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "external_id": "--external-id",
+          "limit": "--page-size",
+          "offset": "--offset",
+          "phone": "--phone"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_subscription_user_status_list"
+      },
+      "docs": {
+        "resource": "subscriptionUserStatus",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /content_blocks/info",
+      "operationId": "seeContentBlockInformation",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "contentBlocks",
+          "info"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "content_blocks",
+          "info"
+        ],
+        "asyncPath": [
+          "content_blocks",
+          "info"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "content_block_id",
+              "name": "content_block_id"
+            },
+            {
+              "wire": "include_inclusion_data",
+              "name": "include_inclusion_data"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContentBlocks",
+        "method": "Info",
+        "pathArgs": [],
+        "params": {
+          "type": "SeeContentBlockInformationParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "content-blocks",
+          "info"
+        ],
+        "positionals": [],
+        "flags": {
+          "content_block_id": "--content-block-id",
+          "include_inclusion_data": "--include-inclusion-data"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_content_blocks_info"
+      },
+      "docs": {
+        "resource": "contentBlocks",
+        "method": "info"
+      }
+    },
+    {
+      "key": "GET /content_blocks/list",
+      "operationId": "listAvailableContentBlocks",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "contentBlocks",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "content_blocks",
+          "list"
+        ],
+        "asyncPath": [
+          "content_blocks",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "modified_after",
+              "name": "modified_after"
+            },
+            {
+              "wire": "modified_before",
+              "name": "modified_before"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "content_blocks",
+            "paginate"
+          ],
+          "asyncPath": [
+            "content_blocks",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "ContentBlocks",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListAvailableContentBlocksParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "content-blocks",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "modified_after": "--modified-after",
+          "modified_before": "--modified-before",
+          "limit": "--page-size",
+          "offset": "--offset"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_content_blocks_list"
+      },
+      "docs": {
+        "resource": "contentBlocks",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /templates/email/info",
+      "operationId": "seeEmailTemplateInformation",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templatesEmail",
+          "info"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates_email",
+          "info"
+        ],
+        "asyncPath": [
+          "templates_email",
+          "info"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "email_template_id",
+              "name": "email_template_id"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TemplatesEmail",
+        "method": "Info",
+        "pathArgs": [],
+        "params": {
+          "type": "SeeEmailTemplateInformationParams",
+          "byValue": false
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates-email",
+          "info"
+        ],
+        "positionals": [],
+        "flags": {
+          "email_template_id": "--email-template-id"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_templates_email_info"
+      },
+      "docs": {
+        "resource": "templatesEmail",
+        "method": "info"
+      }
+    },
+    {
+      "key": "GET /templates/email/list",
+      "operationId": "listAvailableEmailTemplates",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "templatesEmail",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "templates_email",
+          "list"
+        ],
+        "asyncPath": [
+          "templates_email",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "modified_after",
+              "name": "modified_after"
+            },
+            {
+              "wire": "modified_before",
+              "name": "modified_before"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "offset",
+              "name": "offset"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "templates_email",
+            "paginate"
+          ],
+          "asyncPath": [
+            "templates_email",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "TemplatesEmail",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ListAvailableEmailTemplatesParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "templates-email",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "modified_after": "--modified-after",
+          "modified_before": "--modified-before",
+          "limit": "--page-size",
+          "offset": "--offset"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "braze_endpoints_templates_email_list"
+      },
+      "docs": {
+        "resource": "templatesEmail",
+        "method": "list"
+      }
+    }
+  ]
+}

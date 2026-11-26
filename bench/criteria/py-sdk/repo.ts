@@ -16,7 +16,7 @@ import { NO_EGRESS } from "./auth.js";
 import { fences, headings } from "./docs.js";
 import { sampleFiles } from "./docstrings.js";
 import { ref } from "./refs.js";
-import { NO_ARGS, pyBinding, pyPackage, pyprojectDir, pyWorker, rawParams, rawSpecOperation, rawSpecOperations, readText, runProbe, specDeref, WHEEL_ONLY, wheelOf, type PyBinding } from "./support.js";
+import { NO_ARGS, pyBinding, pyPackage, pyprojectDir, pyWorker, rawParams, rawSpecOperation, rawSpecOperations, readText, runProbe, specAnswerSteps, specDeref, WHEEL_ONLY, wheelOf, type PyBinding } from "./support.js";
 
 const NOTEBOOK = "file:bench/criteria/py-sdk/red/notebook.yaml";
 
@@ -53,7 +53,7 @@ function ciRun(ci: Array<{ file: string; text: string }>, sample: string): { lin
 export const x3 = defineCriterion({
   id: "py-sdk/X3",
   area: "py-sdk",
-  version: 1,
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -88,17 +88,35 @@ export const x3 = defineCriterion({
       const role = ctx.role(name);
       return role ? [{ match: role.match, respond: [role.ok()] }] : [];
     });
+    // v2: a sample bench did not write may call operations no role covers. A failed run whose requests
+    // met bench's empty fallback is run again with those operations answered in the spec's own response
+    // shape (events of the spec's text/event-stream schema when the request asks for a stream);
+    // v1 fed them an empty body and blamed the sample. A sample that still cannot be fed is reported as
+    // not measured, not as failing.
+    const fallback = { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } };
     const failed: string[] = [];
+    const unmeasured: string[] = [];
     for (const entry of runs.filter((item) => item.run).slice(0, 4)) {
       // A fresh interpreter of the host's environment runs the file with CI's arguments (an async sample
       // calls asyncio.run, which cannot run inside the host's own event loop).
       const probe = { kind: "script" as const, file: join(project, entry.sample), args: entry.run!.args, cwd: project, pythonPath: pkg.importRoot, env: environment, timeoutS: 90 };
       const worker = await pyWorker(ctx, { probes: { "probe:sample": probe } }, { env: NO_EGRESS, manifestBindings: false });
-      const ran = await runProbe(worker, "probe:sample", NO_ARGS, { script: { steps, fallback: { status: 200, headers: { "content-type": "application/json" }, body: { json: {} } } } });
-      const exit = ran.report?.exit as number | null | undefined;
+      let ran = await runProbe(worker, "probe:sample", NO_ARGS, { script: { steps, fallback } });
+      let exit = ran.report?.exit as number | null | undefined;
+      let fed = "";
+      if (exit !== 0 && ran.wire.some((exchange) => exchange.stepIndex === -1)) {
+        const answers = specAnswerSteps(ctx, ran.wire);
+        if (answers.steps.length) {
+          ran = await runProbe(worker, "probe:sample", NO_ARGS, { script: { steps: [...answers.steps, ...steps], fallback } });
+          exit = ran.report?.exit as number | null | undefined;
+          fed = " (its operations answered in the spec's response shape)";
+        }
+      }
       const tail = String(ran.report?.stderr ?? ran.report?.error ?? ran.failure ?? "").trim().split("\n").pop() ?? "";
-      evidence.push({ kind: "result", summary: `${entry.sample} ${entry.run!.args.join(" ")}: ${exit === 0 ? "exit 0" : `exit ${String(exit)}: ${tail.slice(0, 120)}`}` });
-      if (exit !== 0) failed.push(entry.sample);
+      evidence.push({ kind: "result", summary: `${entry.sample} ${entry.run!.args.join(" ")}${fed}: ${exit === 0 ? "exit 0" : `exit ${String(exit)}: ${tail.slice(0, 120)}`}` });
+      if (exit === 0) continue;
+      if (ran.wire.some((exchange) => exchange.stepIndex === -1)) unmeasured.push(entry.sample);
+      else failed.push(entry.sample);
     }
 
     const inCi = runs.filter((entry) => entry.run).length;
@@ -108,6 +126,7 @@ export const x3 = defineCriterion({
     if (readmeBlocks && !readmeInCi) gaps.push(`the README's ${readmeBlocks} Python blocks are not executed in CI`);
     if (!server) gaps.push("no server is started for them in CI");
     if (failed.length) gaps.push(`${failed.join(", ")} fail when run as CI runs them`);
+    if (unmeasured.length) gaps.push(`${unmeasured.join(", ")} call operations bench cannot answer (no role and no spec response), so whether they run was not measured`);
     if (gaps.length) return ctx.partial(`CI runs ${inCi} of ${samples.length} samples; ${gaps.join("; ")}`, evidence);
     return ctx.pass(`CI runs every sample and the README's code against a server, and the samples run here as CI runs them`, evidence);
   },

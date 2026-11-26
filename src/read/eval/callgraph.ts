@@ -9,7 +9,7 @@
 // callees first, the order summaries are computed in.
 import type { LanguageId } from "../../lang.js";
 import { isBareVerb, isDataReceiver, isRequestName, isServerReceiver, isTransportName, isTransportReceiver } from "../../routes/normalize.js";
-import type { Arg, ClassIR, Expr, FnIR, ProgramFacts } from "../facts.js";
+import type { Arg, ClassIR, Expr, FnIR, ProgramFacts, ImportIR } from "../facts.js";
 import type { SourceRef } from "../model.js";
 import type { SinkRow } from "../sinks/types.js";
 import { cachedRegex } from "../text.js";
@@ -509,6 +509,24 @@ function receiverCandidates(expr: Expr, fn: FnIR, index: ProgramIndex): string[]
   return [...out];
 }
 
+const importedMemo = new WeakMap<readonly ImportIR[], Map<string, boolean>>();
+
+/** True when one of a file's imports names the module a sink row requires. Asked per row for every call of the file. */
+function importsModule(imports: readonly ImportIR[], want: string): boolean {
+  if (imports.length === 0) return false;
+  let known = importedMemo.get(imports);
+  if (!known) {
+    known = new Map();
+    importedMemo.set(imports, known);
+  }
+  let answer = known.get(want);
+  if (answer === undefined) {
+    answer = imports.some((item) => fromMatches(item.from, want));
+    known.set(want, answer);
+  }
+  return answer;
+}
+
 function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: ProgramIndex): SinkRow | undefined {
   if (call.k !== "call") return undefined;
   const callee = call.callee;
@@ -519,6 +537,7 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
     for (const row of rows) {
       if (row.callee === undefined || row.callee.includes(".")) continue;
       if (row.requiresImport) {
+        if (!importsModule(imports, row.requiresImport)) continue;
         const imp = imports.find((item) => item.local === name && fromMatches(item.from, row.requiresImport!));
         if (!imp) continue;
         const names = new Set([name, imp.imported]);
@@ -545,7 +564,7 @@ function matchSink(fn: FnIR, call: CallExpr, rows: readonly SinkRow[], index: Pr
   let candidates: string[] | undefined;
   let ownMethod: boolean | undefined;
   for (const row of rows) {
-    if (row.requiresImport && !imports.some((item) => fromMatches(item.from, row.requiresImport!))) continue;
+    if (row.requiresImport && !importsModule(imports, row.requiresImport)) continue;
     if (row.callee !== undefined) {
       if (row.callee.includes(".") && text === row.callee) return row;
       continue;
@@ -598,6 +617,24 @@ function subclassMethod(cls: ClassIR, name: string, index: ProgramIndex, inherit
 
 /** A resolver shared by resolveCalls and the summaries: the same rules in the same order everywhere. */
 export function callResolver(facts: ProgramFacts, sinks: readonly SinkRow[]): CallResolver {
+  // One resolver per program and row list: the call graph and the summaries ask about the same calls, and the
+  // second to ask used to bind every one of them again.
+  let bySinks = resolvers.get(facts);
+  if (!bySinks) {
+    bySinks = new WeakMap();
+    resolvers.set(facts, bySinks);
+  }
+  let resolver = bySinks.get(sinks);
+  if (!resolver) {
+    resolver = newResolver(facts, sinks);
+    bySinks.set(sinks, resolver);
+  }
+  return resolver;
+}
+
+const resolvers = new WeakMap<ProgramFacts, WeakMap<readonly SinkRow[], CallResolver>>();
+
+function newResolver(facts: ProgramFacts, sinks: readonly SinkRow[]): CallResolver {
   const index = programIndex(facts);
   const rows = sinkRowsFor(facts.language, sinks);
   const resolve = resolverOf(facts, rows, index);

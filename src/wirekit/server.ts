@@ -143,6 +143,9 @@ function responderError(message: string): Respond {
   return { status: 500, headers: { "x-wirekit-responder-error": "1" }, body: { text: message } };
 }
 
+/** The keep-alive timeout the recording server announces (see where it is set). */
+export const KEEP_ALIVE_MS = 2000;
+
 export function startRecordingServer(options: RecordingServerOptions = {}): Promise<RecordingServer> {
   const host = options.host ?? "127.0.0.1";
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY;
@@ -428,9 +431,35 @@ export function startRecordingServer(options: RecordingServerOptions = {}): Prom
       }
     });
   });
+  // Node 26.7's fetch (undici 8.9) holds a request to an origin with an idle kept-alive socket until
+  // two seconds before the keep-alive timeout the server announced: with Node's default of 5 s a
+  // retry sent 1 s after a 429 reached this server 3 s after the first request, and every subject
+  // that runs on Node paid it. At 2 s there is nothing to hold for. A client on Node 22 is not affected.
+  server.keepAliveTimeout = KEEP_ALIVE_MS;
   server.on("connection", (socket: Socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
+  });
+  // A client that uses this server as an https proxy sends "CONNECT host:port". Node closes such a
+  // request unheard when nothing listens for it, so it left no exchange. It is recorded like any other
+  // request (method CONNECT, the authority as the path) and refused with 502: the server writes down
+  // where the client wanted to go and opens no tunnel.
+  server.on("connect", (req: IncomingMessage, socket: Socket) => {
+    const startedMs = now();
+    const exchange: Exchange = {
+      seq: nextSeq++,
+      ...(currentWindow !== undefined ? { window: currentWindow } : {}),
+      attempt: 0,
+      stepIndex: -1,
+      request: { method: "CONNECT", path: req.url ?? "", query: "", headers: lowerPairs(req.rawHeaders), bodyBase64: "", bodyBytes: 0, httpVersion: req.httpVersion },
+      response: { status: 502, headers: [["connection", "close"], ["content-length", "0"]], bodyBase64: "", bodyBytes: 0 },
+      clientAborted: false,
+      startedMs,
+      durationMs: 0,
+    };
+    lives.push({ exchange, ended: true, fallback: true, done: Promise.resolve(), finish: () => {}, ...(currentWindow !== undefined ? { windowGeneration } : {}) });
+    socket.on("error", () => undefined);
+    socket.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
   });
 
   return new Promise((resolve, reject) => {

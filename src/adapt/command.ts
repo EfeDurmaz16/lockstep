@@ -3,9 +3,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
-import ts from "typescript";
 import { installPublished, installedPackageVersion, refuseRemotePackage } from "../adapt.js";
 import { declarationPathsForPackage } from "../read/graph/entry.js";
+import { typescript } from "../typescript-lazy.js";
+import { AdaptUsageError, detectLocalLanguage, localTarget, parseAdaptLanguage, readKey, readTarget, type AdaptTarget, type EarlyReads } from "./targets.js";
+
+export { AdaptUsageError, parseAdaptLanguage, type AdaptTarget, type EarlyReads } from "./targets.js";
 import type { ApiIR } from "../ir.js";
 import { mapSurface } from "./map.js";
 import { clientEntry, clientId, ensureLockstepIgnore, projectRegistryPath, sdkInstallDir, upsertClientEntry, writeAdapter, writeRegistryEntry, writeReport } from "./project.js";
@@ -16,22 +19,7 @@ import { readSdkIsolated } from "../read/isolate.js";
 import { toSdkSurface } from "../read/legacy/adapt-view.js";
 import { coverageOf, formatCoverageMarkdown, formatCoverageText, judgmentText, type CoverageInput } from "./report.js";
 import { adapterClassName, emitPythonAdapter, emitTypescriptAdapter } from "./emit.js";
-import { ADAPT_LANGUAGES, type AdaptEcosystem, type AdaptLanguage, type AdaptRun, type SdkSurface } from "./types.js";
-
-export class AdaptUsageError extends Error {}
-
-export interface AdaptTarget {
-  language: AdaptLanguage;
-  ecosystem: AdaptEcosystem;
-  /** Package name for npm and PyPI, a label for a local folder. */
-  package: string;
-  /** Local folder or file to read instead of installing. */
-  fromDir?: string;
-  /** Came from a bare name that asks both registries: missing from one of them is not an error. */
-  bare?: boolean;
-  /** An exact version to install: resend@6.38.1, pypi:resend==2.51.0. */
-  version?: string;
-}
+import type { AdaptLanguage, AdaptRun, SdkSurface } from "./types.js";
 
 /** resend@6.38.1, @scope/sdk@2.0.0, resend==2.51.0: the name and the pinned version. */
 export function splitPin(raw: string): { name: string; version?: string } {
@@ -51,37 +39,13 @@ export function installSpec(pkg: string, language: AdaptLanguage, version?: stri
 /** Installs `pkg` into `dir`. The default is installPublished; tests pass a local copy. */
 export type Installer = (pkg: string, language: AdaptLanguage, dir: string) => void;
 
-const LANGUAGES: Record<string, AdaptLanguage> = { ts: "ts", typescript: "ts", js: "ts", javascript: "ts", py: "py", python: "py" };
-
-export function parseAdaptLanguage(flag: string | undefined): AdaptLanguage | undefined {
-  if (flag === undefined) return undefined;
-  const language = LANGUAGES[flag.toLowerCase()];
-  if (!language) throw new AdaptUsageError(`--language ${flag}: adapt reads ts, js and py SDKs. Go, Ruby, PHP and Java SDKs can be compared with lockstep fleet.`);
-  return language;
-}
-
-function detectLocalLanguage(dir: string): AdaptLanguage | undefined {
-  const absolute = resolve(dir);
-  if (statSync(absolute).isFile()) return /\.py$/.test(absolute) ? "py" : /\.[cm]?[jt]sx?$/.test(absolute) ? "ts" : undefined;
-  if (existsSync(join(absolute, "package.json"))) return "ts";
-  if (["pyproject.toml", "setup.py", "setup.cfg", "__init__.py"].some((name) => existsSync(join(absolute, name)))) return "py";
-  const names = readdirSync(absolute);
-  if (names.some((name) => name.endsWith(".py"))) return "py";
-  if (names.some((name) => /\.[cm]?[jt]s$/.test(name))) return "ts";
-  return undefined;
-}
-
 /**
  * Turn positionals into targets. `resend` means npm and PyPI both unless --language narrows it;
  * `npm:resend` and `pypi:resend` name one registry. A bare name is never sent to the wrong
  * registry by guessing from its spelling.
  */
 export function adaptTargets(positionals: string[], options: { language?: AdaptLanguage; fromDir?: string }): AdaptTarget[] {
-  if (options.fromDir) {
-    const language = options.language ?? detectLocalLanguage(options.fromDir);
-    if (!language) throw new AdaptUsageError(`${options.fromDir}: no TypeScript, JavaScript or Python source found. Pass --language.`);
-    return [{ language, ecosystem: "local", package: positionals[0] ?? basename(resolve(options.fromDir)), fromDir: options.fromDir }];
-  }
+  if (options.fromDir) return [localTarget(positionals, { ...(options.language ? { language: options.language } : {}), fromDir: options.fromDir })];
   if (!positionals.length) throw new AdaptUsageError("adapt needs a package: lockstep adapt resend, adapt npm:resend pypi:resend, or --from-dir ./sdk");
   const out: AdaptTarget[] = [];
   for (const raw of positionals) {
@@ -140,6 +104,7 @@ export function jsEntryFile(dir: string): string | undefined {
 function compiledLocalTs(projectRoot: string, id: string, file: string): string {
   const out = join(projectRoot, ".lockstep", "sdks", "local", id, `${basename(file, extname(file))}.mjs`);
   mkdirSync(dirname(out), { recursive: true });
+  const ts = typescript();
   const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }, fileName: file }).outputText;
   writeFileSync(out, js);
   return out;
@@ -215,15 +180,23 @@ function resolveRoot(target: AdaptTarget, projectRoot: string, options: { sandbo
   return { dir: found, installDir: sandbox, ...(version ? { version } : {}) };
 }
 
-async function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer }): Promise<Located> {
+async function locate(target: AdaptTarget, projectRoot: string, options: { sandbox?: string; exportName?: string; install?: Installer; reads?: EarlyReads }): Promise<Located> {
   const { dir, version, installDir } = resolveRoot(target, projectRoot, options);
-  const read = await readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : [ADAPT_LANGUAGES[target.language]] });
+  const read = await (options.reads?.get(readKey(target, dir)) ?? readTarget(target, dir));
   if (target.language === "ts") {
+    // A folder handed over with --from-dir has no install folder beside it, so its declarations are the ones
+    // the worker already read for the client's entry (ReadResult.declaredPaths): they are not read again here,
+    // and this thread never loads the TypeScript compiler for them. An installed package is read with its
+    // sandbox, which the worker does not see.
     let declared: string[] = [];
-    try {
-      declared = statSync(dir).isDirectory() ? declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir))) : [];
-    } catch {
-      declared = [];
+    if (target.fromDir && read.declaredPaths) {
+      declared = read.declaredPaths;
+    } else {
+      try {
+        declared = statSync(dir).isDirectory() ? declarationPathsForPackage(dir, target.fromDir ? undefined : dirname(dirname(dir))) : [];
+      } catch {
+        declared = [];
+      }
     }
     const notes: string[] = [];
     const entry = read.model.entry;
@@ -318,6 +291,8 @@ export interface AdaptArgs {
   json?: boolean;
   /** Test seam: install from somewhere other than the public registries. */
   install?: Installer;
+  /** Reads the command already started for these arguments (targets.ts startReads). */
+  reads?: EarlyReads;
 }
 
 export interface AdaptResult {
@@ -405,7 +380,7 @@ export async function runAdapt(args: AdaptArgs): Promise<AdaptResult> {
   for (const target of targets) {
     let located: Located;
     try {
-      located = await locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}) });
+      located = await locate(target, args.projectRoot, { ...(args.sandbox && single ? { sandbox: args.sandbox } : {}), ...(args.exportName ? { exportName: args.exportName } : {}), ...(args.install ? { install: args.install } : {}), ...(args.reads ? { reads: args.reads } : {}) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // `adapt resend` asks both registries; a package that is only on one is not an error.

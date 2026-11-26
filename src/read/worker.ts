@@ -24,7 +24,7 @@ async function answer(job: ReadJob, port: MessagePort): Promise<ReadReply> {
     const onChild = (pid: number, running: boolean): void => port.postMessage({ type: "child", id: job.id, pid, running } satisfies ReadReply);
     const options: ReadOptions = { ...rest, ...(reference ? { reference } : {}), onChild };
     const result = await readSdk(job.root, options);
-    return { type: "done", id: job.id, model: result.model, witness: witnessDataOf(result.witness) };
+    return { type: "done", id: job.id, model: result.model, witness: witnessDataOf(result.witness), ...(result.declaredPaths ? { declaredPaths: result.declaredPaths } : {}) };
   } catch (error) {
     return { type: "failed", id: job.id, message: error instanceof Error ? `the reader failed: ${error.message}` : `the reader failed: ${String(error)}` };
   }

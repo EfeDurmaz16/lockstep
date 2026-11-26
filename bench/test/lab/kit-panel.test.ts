@@ -2,8 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../../../src/parse.js";
-import { generateSurfaces } from "../../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import {
   K14_DROPS,
   K14_FROZEN,

@@ -285,6 +285,36 @@ describe("TypeScript frontend: robustness", () => {
     return { path: join(dir, rel), rel, language: rel.endsWith(".ts") ? "ts" : "js", bytes: text.length, built: false, generatedHeader: false };
   };
 
+  // The entry's names are resolved one by one through its `export *` files. A star that cannot export the
+  // name is no longer walked; what a name resolves to must not move: the last star that exports it wins, a
+  // renamed re-export is followed, and a name only a deep star has is still found.
+  it("resolves an entry's names through hundreds of starred files to the same declarations", () => {
+    const sub = mkdtempSync(join(tmpdir(), "lockstep-ts-stars-"));
+    try {
+      const write = (rel: string, text: string): SourceFile => {
+        writeFileSync(join(sub, rel), text);
+        return { path: join(sub, rel), rel, language: "ts", bytes: text.length, built: false, generatedHeader: false };
+      };
+      const models = Array.from({ length: 300 }, (_, at) => write(`model${at}.ts`, `export class Model${at} {}\n${at % 100 === 0 ? "export class Shared {}\n" : ""}`));
+      const files = [
+        write("index.ts", `${models.map((_, at) => `export * from "./model${at}";`).join("\n")}\nexport * from "./deep";\nexport { Renamed as Alias } from "./deep";\n`),
+        ...models,
+        write("deep.ts", 'export * from "./deeper";\n'),
+        write("deeper.ts", "export class Renamed {}\nexport class Buried {}\n"),
+      ];
+      const names = lowerTypeScript(files).entry.names;
+      expect(Object.keys(names)).toHaveLength(304);
+      expect(names.Model0).toBe("model0.ts#Model0");
+      expect(names.Model299).toBe("model299.ts#Model299");
+      // model0, model100 and model200 all export Shared: stars are walked last first.
+      expect(names.Shared).toBe("model200.ts#Shared");
+      expect(names.Alias).toBe("deeper.ts#Renamed");
+      expect(names.Buried).toBe("deeper.ts#Buried");
+    } finally {
+      rmSync(sub, { recursive: true, force: true });
+    }
+  });
+
   it("lowers a 20,000-term concatenation and a 1,000-arm else-if chain without a stack overflow", () => {
     const terms = Array.from({ length: 20_000 }, (_, index) => `"/s${index}"`).join(" + ");
     const arms = Array.from({ length: 1_000 }, (_, index) => `if (k === ${index}) { path = "/p${index}"; }`).join(" else ");

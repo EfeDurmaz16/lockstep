@@ -1,16 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../../../src/parse.js";
-import { generateSurfaces } from "../../../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "../../../test/helpers/compat.js";
 import {
   anonymizeExcerpt,
   excerptGenerated,
   formatBenchmark,
-  runPair,
   sliceIr,
 } from "../../lab/kit-benchmark.js";
-import { packageRoot } from "../../../src/project.js";
 
 const harbor = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
 
@@ -143,17 +140,4 @@ export class PolarClient {}
     expect(body).toContain("unauthorized-list");
   });
 
-  it("runs the four claims on a Polar slice generated from the public-shaped fixture", async () => {
-    const ran = await runPair(packageRoot(), {
-      id: "polar",
-      npm: "@polar-sh/sdk",
-      specUrl: "https://polar.sh/docs/openapi/2026-10.openapi.json",
-      localSpec: "test/fixtures/polar-slice.yaml",
-      prefer: ["customers", "products"],
-      vendorFiles: ["src/sdk/customers.ts", "src/lib/sdks.ts"],
-    });
-    expect(ran.result.claimsOk).toBe(true);
-    expect(ran.result.oursStandard).toBeGreaterThan(70);
-    expect(ran.oursExcerpt).not.toMatch(/Polar|Speakeasy|Lockstep/i);
-  }, 60_000);
 });

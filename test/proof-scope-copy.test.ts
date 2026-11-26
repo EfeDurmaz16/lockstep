@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces } from "../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { parseGraphql } from "../src/graphql.js";
-import { parseOpenApi } from "../src/parse.js";
 
 const USER_DOCS = [
   "README.md",
@@ -35,7 +34,10 @@ describe("generated-kit proof scope copy", () => {
     expect(text).not.toContain("pass those claims");
     expect(text).not.toContain("four-claim harness");
     expect(text).not.toContain("GraphQL SDL is local input to `inspect` and `serve` only");
-    expect(text).toContain("four sampled checks");
+    // The check before the evidence engine is deleted; the docs say what the engine does.
+    expect(text).not.toContain("four sampled checks");
+    expect(text).toContain("judges a kit against the spec on real HTTP");
+    expect(text).toContain("does not run the README examples of a kit");
     expect(text).toContain("`mcp.ts` dispatch module");
     expect(text).toContain("no JSON-RPC transport or server entrypoint");
     expect(text).toContain("`openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL");
@@ -50,7 +52,9 @@ describe("generated-kit proof scope copy", () => {
 
     expect(agents).not.toContain("stops before generation");
     expect(agents).not.toContain("must prove four claims");
-    expect(agents).toContain("four sampled checks");
+    expect(agents).not.toContain("four sampled checks");
+    expect(agents).toContain("runs on the evidence engine");
+    expect(agents).toContain("An operation is proven only when every subject is proven on it");
     expect(agents).toContain("preserves the SDL as `schema.graphql`");
   });
 

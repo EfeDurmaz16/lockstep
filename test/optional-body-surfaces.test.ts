@@ -6,8 +6,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnPython } from "../src/python-floor.js";
 import { strictTypeErrors } from "../src/typecheck.js";
 import { writeGenerated } from "../src/write.js";
@@ -115,8 +116,8 @@ describe("optional request bodies across generated surfaces", () => {
     const address = server.address();
     if (!address || typeof address === "string") throw new Error("server did not bind");
     const baseUrl = `http://127.0.0.1:${address.port}`;
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = baseUrl;
+    const previousUrl = process.env.OPTIONAL_BODY_BASE_URL;
+    process.env.OPTIONAL_BODY_BASE_URL = baseUrl;
     try {
       const sdk = await import(`${pathToFileURL(join(dir, "sdk.js")).href}?optional-body=${Date.now()}`);
       const Client = sdk[clientClassName(ir)] as new (options: { baseUrl: string }) => Record<string, unknown>;
@@ -167,8 +168,8 @@ describe("optional request bodies across generated surfaces", () => {
         { url: "/widgets/list?cursor=py", body: "" },
       ]);
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
+      if (previousUrl === undefined) delete process.env.OPTIONAL_BODY_BASE_URL;
+      else process.env.OPTIONAL_BODY_BASE_URL = previousUrl;
       await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     }
   }, 30_000);

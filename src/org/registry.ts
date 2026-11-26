@@ -15,6 +15,9 @@
 import { DEFAULT_ENDPOINTS, type Endpoints, type PolicyFetch, type RuntimeContext } from "../runtime/index.js";
 import type { FactStore, StoreKey } from "./store.js";
 import { recordOf, stringOf, type PackageRef, type PackageSystem, type RepoRef, type RunMeter } from "./types.js";
+import { isPrereleaseVersion } from "./versions.js";
+
+export { isPrereleaseVersion } from "./versions.js";
 
 export interface RegistryVersion {
   version: string;
@@ -56,14 +59,17 @@ export interface RegistryClient {
   /** Never throws, except OfflineMiss offline; a failure is status "unknown". */
   lookupPackage(ref: PackageRef): Promise<RegistryFact>;
   lookupVersion(ref: PackageRef, version: string): Promise<VersionFact | undefined>;
-  /** Packages whose source repository is this repo (deps.dev projects/<id>:packageversions). */
-  packagesOfRepo(repo: Pick<RepoRef, "host" | "owner" | "name">): Promise<PackageRef[]>;
+  /** Packages whose source repository is this repo (deps.dev projects/<id>:packageversions): [] when deps.dev answered
+   *  with none, undefined when it gave no answer. */
+  packagesOfRepo(repo: Pick<RepoRef, "host" | "owner" | "name">): Promise<PackageRef[] | undefined>;
 }
 
 /** One answer, read lazily: the FetchLike adapter can only give JSON through json(). */
 export interface TransportResponse {
   url: string;
   status: number;
+  /** The Last-Modified header, when the transport can read headers. */
+  lastModified?: string;
   text(): Promise<string>;
   json(): Promise<unknown>;
 }
@@ -76,7 +82,8 @@ const ACCEPT = "application/json, application/xml;q=0.9, text/plain;q=0.8, */*;q
 export function policyTransport(http: PolicyFetch): RegistryTransport {
   return async (url) => {
     const result = await http(url, { headers: { accept: ACCEPT }, policy: { maxBodyBytes: MAX_REGISTRY_BODY } });
-    return { url: result.url, status: result.status, text: async () => result.text(), json: async () => result.json() };
+    const lastModified = result.headers["last-modified"];
+    return { url: result.url, status: result.status, ...(lastModified ? { lastModified } : {}), text: async () => result.text(), json: async () => result.json() };
   };
 }
 
@@ -89,11 +96,6 @@ function isoInstant(value: unknown): string | undefined {
 /** Go module paths escape capitals as "!" plus the lowercase letter. */
 export function escapeGoModule(module: string): string {
   return module.replace(/[A-Z]/g, (letter) => `!${letter.toLowerCase()}`);
-}
-
-/** A prerelease by its version text: "-alpha", "-beta.2", "rc1", "1.0.0.dev3", "dev-master". */
-export function isPrereleaseVersion(version: string): boolean {
-  return /-|(^|[.\d])(a|b|rc|alpha|beta|pre|preview|dev)\d*$/i.test(version.replace(/^v/, "")) || /^dev-/.test(version);
 }
 
 /** The key name for the store and for deps.dev: NuGet and Packagist ids are case-insensitive, PyPI names normalize. */
@@ -180,7 +182,7 @@ export function githubRepoOf(url: string | undefined): { owner: string; name: st
   const trimmed = url.trim();
   const shorthand = /^(?:github:)?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?$/.exec(trimmed);
   if (shorthand && !trimmed.includes("://") && !trimmed.includes("@")) return { owner: shorthand[1]!.toLowerCase(), name: shorthand[2]!.toLowerCase() };
-  const match = /^(?:git\+)?(?:https?:\/\/|git:\/\/|ssh:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com[:/]([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?].*)?$/i.exec(trimmed);
+  const match = /^(?:git\+)?(?:https?:\/\/|git:\/\/|ssh:\/\/)?(?:[^@/]+@)?(?:www\.)?github\.com[:/]@?([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/#?].*)?$/i.exec(trimmed);
   if (!match) return undefined;
   return { owner: match[1]!.toLowerCase(), name: match[2]!.toLowerCase() };
 }
@@ -190,6 +192,7 @@ interface Answer {
   url: string;
   body?: unknown;
   text?: string;
+  lastModified?: string;
   error?: string;
 }
 
@@ -202,6 +205,45 @@ interface SourceView {
   deprecated: boolean;
   sourceRepo?: { url: string; provenance?: string };
   detail?: string;
+}
+
+function pathOf(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.pathname : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** NuGet's registration index, which says which versions are listed (the flat container lists unlisted ones too). */
+export function nugetRegistrationUrl(endpoints: Readonly<Endpoints>, ref: PackageRef): string {
+  return `${endpoints.nuget.replace(/\/+$/, "")}/v3/registration5-gz-semver2/${encodeURIComponent(ref.name.toLowerCase())}/index.json`;
+}
+
+/**
+ * Moves a NuGet default off an unlisted version: the newest listed stable version (the newest listed one when none is
+ * stable) becomes the default, with its publish time, and unlisted versions leave the list.
+ */
+function applyNugetListing(view: SourceView, listed: ReadonlyArray<{ version: string; publishedAt?: string }>): void {
+  const byVersion = new Map(listed.map((entry) => [entry.version.toLowerCase(), entry]));
+  const current = byVersion.get(view.defaultVersion!.toLowerCase());
+  const chosen = current ?? [...listed].reverse().find((entry) => !isPrereleaseVersion(entry.version)) ?? listed[listed.length - 1]!;
+  const kept = view.versions.filter((entry) => byVersion.has(entry.version.toLowerCase()));
+  for (const entry of listed) if (!kept.some((row) => row.version.toLowerCase() === entry.version.toLowerCase())) kept.push({ version: entry.version, isDefault: false, deprecated: false });
+  for (const entry of kept) {
+    entry.isDefault = entry.version.toLowerCase() === chosen.version.toLowerCase();
+    const publishedAt = byVersion.get(entry.version.toLowerCase())?.publishedAt;
+    if (publishedAt && !entry.publishedAt) entry.publishedAt = publishedAt;
+  }
+  view.versions = kept;
+  view.count = kept.length;
+  const chosenRow = kept.find((entry) => entry.isDefault);
+  view.defaultVersion = chosenRow?.version ?? chosen.version;
+  view.deprecated = chosenRow?.deprecated ?? false;
+  const publishedAt = chosenRow?.publishedAt ?? chosen.publishedAt;
+  if (publishedAt) view.defaultPublishedAt = publishedAt;
 }
 
 function latestOf(versions: readonly RegistryVersion[]): { version: string; publishedAt?: string } | undefined {
@@ -275,8 +317,9 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
     try {
       const response = await transport(url);
       if (response.status < 200 || response.status > 299) return { status: response.status, url };
-      if (as === "text") return { status: response.status, url, text: await response.text() };
-      return { status: response.status, url, body: await response.json() };
+      const modified = response.lastModified ? { lastModified: response.lastModified } : {};
+      if (as === "text") return { status: response.status, url, text: await response.text(), ...modified };
+      return { status: response.status, url, body: await response.json(), ...modified };
     } catch (error) {
       return { status: 0, url, error: error instanceof Error ? error.message : String(error) };
     }
@@ -410,7 +453,10 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         const pom = await ask(`${mavenBase(endpoints, ref.name)}/${encodeURIComponent(latest)}/${encodeURIComponent(coordinates.artifact)}-${encodeURIComponent(latest)}.pom`, "text");
         answers.push(pom);
         const repository = pom.text ? pomScmUrl(pom.text) : undefined;
-        return { answers, notFound: false, view: { versions, count: versions.length, defaultVersion: latest, ...(stamp ? { defaultPublishedAt: stamp } : {}), deprecated: false, ...(repository ? { sourceRepo: { url: repository } } : {}) } };
+        // The POM's Last-Modified is the release's publish time; lastUpdated is only a fallback.
+        const published = isoInstant(pom.lastModified) ?? stamp;
+        if (published) for (const entry of versions) if (entry.version === latest) entry.publishedAt = published;
+        return { answers, notFound: false, view: { versions, count: versions.length, defaultVersion: latest, ...(published ? { defaultPublishedAt: published } : {}), deprecated: false, ...(repository ? { sourceRepo: { url: repository } } : {}) } };
       }
       case "rubygems": {
         const answer = await ask(url, "json");
@@ -512,7 +558,37 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
     }
   };
 
-  return {
+  /** The listed versions of a NuGet package, oldest first, from its registration index (pages fetched when not inline). */
+  const nugetListedVersions = async (ref: PackageRef): Promise<{ answers: Answer[]; versions?: Array<{ version: string; publishedAt?: string }> }> => {
+    const answers: Answer[] = [];
+    const index = await ask(nugetRegistrationUrl(endpoints, ref), "json");
+    answers.push(index);
+    if (index.status !== 200) return { answers };
+    const versions: Array<{ version: string; publishedAt?: string }> = [];
+    for (const rawPage of Array.isArray(recordOf(index.body).items) ? (recordOf(index.body).items as unknown[]) : []) {
+      let leaves = recordOf(rawPage).items;
+      if (!Array.isArray(leaves)) {
+        // A page link names a host; only its path is read, from the configured NuGet endpoint, so registry data
+        // never sends a request elsewhere.
+        const pagePath = pathOf(stringOf(recordOf(rawPage)["@id"]));
+        if (!pagePath) return { answers };
+        const page = await ask(`${endpoints.nuget.replace(/\/+$/, "")}${pagePath}`, "json");
+        answers.push(page);
+        if (page.status !== 200) return { answers };
+        leaves = recordOf(page.body).items;
+      }
+      for (const leaf of Array.isArray(leaves) ? leaves : []) {
+        const entry = recordOf(recordOf(leaf).catalogEntry);
+        const version = stringOf(entry.version);
+        if (!version || entry.listed === false) continue;
+        const publishedAt = isoInstant(entry.published);
+        versions.push({ version, ...(publishedAt ? { publishedAt } : {}) });
+      }
+    }
+    return { answers, versions };
+  };
+
+  return singleFlight({
     async lookupPackage(ref) {
       const key: StoreKey = { kind: "pkg", system: ref.system, name: canonicalPackageName(ref) };
       const known = store.get<RegistryFact>(key);
@@ -529,8 +605,11 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         view = result.view;
       }
       let nativeGone = false;
+      // Every answer the native registry gave in this lookup, so the POM below is not asked for twice.
+      const nativeAnswers: Answer[] = [];
       if (!view) {
         const result = await fromNative(ref);
+        nativeAnswers.push(...result.answers);
         for (const answer of result.answers) {
           sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
           if (answer.error) errors.push(answer.error);
@@ -538,6 +617,41 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         nativeGone = result.notFound;
         view = result.view;
         if (!result.answers.length && ref.system === "maven") errors.push(`${ref.name} is not a group:artifact name`);
+      } else if (!view.sourceRepo && ref.system !== "go") {
+        // deps.dev often names no source repository for a gem or a Python package that states one: the registry's own
+        // metadata (homepage, source_code_uri, project_urls, repository, the POM's scm) is asked for that alone.
+        const result = await fromNative(ref);
+        nativeAnswers.push(...result.answers);
+        for (const answer of result.answers) sources.push({ name: sourceName(ref.system), url: answer.url, status: answer.status });
+        if (result.view?.sourceRepo) view.sourceRepo = result.view.sourceRepo;
+      }
+      // NuGet keeps unlisted versions in its flat container, and deps.dev can mark one as the default (Intuit's
+      // IppDotNetSdkForQuickBooksApiV3 default read 999.9.9.9, an unlisted placeholder, on 2026-11-22). An unlisted
+      // version carries no publish time, so only then is NuGet's registration index asked which versions are listed.
+      if (ref.system === "nuget" && view?.defaultVersion && !view.defaultPublishedAt) {
+        const listed = await nugetListedVersions(ref);
+        for (const answer of listed.answers) sources.push({ name: "nuget", url: answer.url, status: answer.status });
+        if (listed.versions?.length) applyNugetListing(view, listed.versions);
+      }
+      // Maven Central's own publish time is the Last-Modified of the release's POM on repo1; deps.dev's date can be a
+      // day later.
+      const pomUrl = ref.system === "maven" && view?.defaultVersion && mavenBase(endpoints, ref.name) ? `${mavenBase(endpoints, ref.name)}/${encodeURIComponent(view.defaultVersion)}/${encodeURIComponent(mavenCoordinates(ref.name)!.artifact)}-${encodeURIComponent(view.defaultVersion)}.pom` : undefined;
+      // The POM may already be in hand: the native lookup for a source repository reads it too (com.vonage:server-sdk
+      // kept deps.dev's day, one after the POM's, because the POM was skipped as already asked).
+      const askedPom = pomUrl ? nativeAnswers.find((answer) => answer.url === pomUrl) : undefined;
+      if (view && pomUrl) {
+        const pom = askedPom ?? (await ask(pomUrl, "text"));
+        if (!askedPom) sources.push({ name: "maven-repo1", url: pom.url, status: pom.status });
+        const published = isoInstant(pom.lastModified);
+        if (published) {
+          view.defaultPublishedAt = published;
+          const entry = view.versions.find((row) => row.version === view!.defaultVersion);
+          if (entry) entry.publishedAt = published;
+        }
+        if (!view.sourceRepo && pom.text) {
+          const scm = pomScmUrl(pom.text);
+          if (scm) view.sourceRepo = { url: scm };
+        }
       }
       const checkedAt = now().toISOString();
       let fact: RegistryFact;
@@ -562,8 +676,9 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         const detail = errors[0] ?? (sources.length ? `no source listed a version (${sources.map((source) => `${source.name} ${source.status}`).join(", ")})` : "no source was asked");
         fact = { ref, status: "unknown", sources, versions: 0, deprecated: false, checkedAt, detail };
       }
-      // A network failure is not kept: the next run asks again.
+      // A network failure is kept only for a replay: the next live run asks again.
       if (fact.status !== "unknown" || !errors.length) store.put(key, fact);
+      else store.putFailure(key, fact);
       return fact;
     },
 
@@ -597,7 +712,11 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
         }
       }
       if (!listed) {
-        if (sources.every((source) => source.status === 404 || source.status === 410)) store.put(key, { missing: true });
+        // Every source answered (a list without this version, or 404 or 410): that is the answer, kept like any
+        // other. A source that did not answer is kept only for a replay.
+        const answered = sources.length > 0 && sources.every((source) => source.status === 200 || source.status === 404 || source.status === 410);
+        if (answered) store.put(key, { missing: true });
+        else store.putFailure(key, { missing: true });
         return undefined;
       }
       if (sourceRepo) links.push({ label: "source", url: sourceRepo.url });
@@ -610,10 +729,13 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
       const id = `${repo.host}/${repo.owner}/${repo.name}`;
       const url = `${endpoints.depsDev.replace(/\/+$/, "")}/v3/projects/${encodeURIComponent(id)}:packageversions`;
       const key: StoreKey = { kind: "http", url: `${DEFAULT_ENDPOINTS.depsDev}/v3/projects/${encodeURIComponent(id)}:packageversions` };
-      const known = store.get<PackageRef[]>(key);
-      if (known && (known.fresh || store.offline)) return known.value;
+      const known = store.get<PackageRef[] | { noAnswer: true }>(key);
+      if (known && (known.fresh || store.offline)) return Array.isArray(known.value) ? known.value : undefined;
       const answer = await ask(url, "json");
-      if (answer.status !== 200 && answer.status !== 404) return [];
+      if (answer.status !== 200 && answer.status !== 404) {
+        store.putFailure(key, { noAnswer: true });
+        return undefined;
+      }
       const seen = new Map<string, PackageRef>();
       for (const raw of Array.isArray(recordOf(answer.body).versions) ? (recordOf(answer.body).versions as unknown[]) : []) {
         const versionKey = recordOf(recordOf(raw).versionKey);
@@ -627,6 +749,31 @@ export function registryClientOver(transport: RegistryTransport, options: { endp
       store.put(key, refs);
       return refs;
     },
+  });
+}
+
+/**
+ * One lookup per package, version or repository at a time. Surfaces are read six at a time, and two of them often
+ * name the same package: the second caller waits for the answer already on its way instead of asking again. Before,
+ * both asked, the later answer overwrote the stored one, and a replay gave the first surface a later checkedAt
+ * than the live run had.
+ */
+function singleFlight(client: RegistryClient): RegistryClient {
+  const flights = new Map<string, Promise<unknown>>();
+  const once = <T>(key: string, run: () => Promise<T>): Promise<T> => {
+    const known = flights.get(key) as Promise<T> | undefined;
+    if (known) return known;
+    const flight = run().finally(() => flights.delete(key));
+    flights.set(key, flight);
+    return flight;
+  };
+  return {
+    lookupPackage: async (ref) => ({ ...(await once(`pkg\0${ref.system}\0${canonicalPackageName(ref)}`, () => client.lookupPackage(ref))), ref }),
+    lookupVersion: async (ref, version) => {
+      const fact = await once(`version\0${ref.system}\0${canonicalPackageName(ref)}\0${version}`, () => client.lookupVersion(ref, version));
+      return fact ? { ...fact, ref } : undefined;
+    },
+    packagesOfRepo: (repo) => once(`repo\0${repo.host}/${repo.owner}/${repo.name}`, () => client.packagesOfRepo(repo)),
   };
 }
 

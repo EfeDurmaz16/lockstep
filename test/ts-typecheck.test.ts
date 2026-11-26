@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { runLocalCheck, strictTypeErrors } from "../src/check.js";
-import { generateSurfaces } from "../src/generate.js";
-import { parseOpenApi } from "../src/parse.js";
+import { strictTypeErrors } from "../src/typecheck.js";
+import { editKit, engineCheck } from "./helpers/engine-check.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
@@ -95,20 +95,16 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
   });
 
   it("turns the local check red when a generated surface does not typecheck", async () => {
-    const { ir, files } = kit("harbor", "examples/harbor/openapi.yaml");
-    const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };
-    const report = await runLocalCheck(ir, { limit: 4, claims: true, files: poisoned });
+    const report = await engineCheck("examples/harbor/openapi.yaml", { edit: (dir) => editKit(dir, "sdk.ts", (sdk) => `${sdk}${PLANTED}`) });
     expect(report.ok).toBe(false);
-    const cli = report.claims.find((row) => row.id === "2");
-    expect(cli?.ok).toBe(false);
-    expect(cli?.detail).toMatch(/does not typecheck/);
-  }, 60_000);
+    expect(report.failures.filter((line) => line.startsWith("LS-KIT-COMPILE "))).not.toEqual([]);
+    expect(report.gating.find((finding) => finding.code === "LS-KIT-COMPILE")?.claim).toMatch(/sdk\.ts/);
+  }, 180_000);
 
   it("keeps the local check green on a kit that typechecks", async () => {
-    const { ir } = kit("harbor", "examples/harbor/openapi.yaml");
-    const report = await runLocalCheck(ir, { limit: 4, claims: true });
-    expect(report.ok, report.claims.filter((row) => !row.ok).map((row) => `${row.id} ${row.detail}`).join("; ")).toBe(true);
-  }, 60_000);
+    const report = await engineCheck("examples/harbor/openapi.yaml");
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
+  }, 180_000);
 
   it("strict compiles every fixture and example kit except the known failures", () => {
     const red: string[] = [];

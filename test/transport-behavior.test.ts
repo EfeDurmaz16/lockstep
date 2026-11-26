@@ -5,9 +5,9 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { buildSurfacePlan, clientClassName, generateSurfaces } from "../src/generate.js";
-import { runHttp } from "../src/harness.js";
-import { parseOpenApi } from "../src/parse.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { clientClassName } from "../src/legacy-emit/plan.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
@@ -865,48 +865,6 @@ describe("generated TypeScript transport behavior", () => {
   });
 });
 
-describe("harness named credentials", () => {
-  it("sends distinct per-scheme credentials for AND requirements and keeps the token fallback", async () => {
-    const ir = parseOpenApi("auth-authority.openapi.json", JSON.stringify(authFixture));
-    const seen: Array<{ path: string; apiKey?: string; cookie?: string }> = [];
-    const server = await listen((request, response) => {
-      const url = new URL(request.url ?? "/", "http://local");
-      seen.push({
-        path: url.pathname + url.search,
-        apiKey: request.headers["x-api-key"] as string | undefined,
-        cookie: request.headers.cookie,
-        ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}),
-      });
-      json(response);
-    });
-    try {
-      const observations = await runHttp(ir, [
-        { name: "and", operationId: "getAnd", args: {} },
-        { name: "query", operationId: "getQuery", args: {} },
-        // security [{}, { BasicAuth: [] }]: the SDK sends a configured credential, so the baseline must too.
-        { name: "optional", operationId: "getOptional", args: {} },
-      ], {
-        baseUrl: server.url,
-        token: "legacy-token",
-        credentials: { CookieKey: "cookie-secret", HeaderKey: "header-secret" },
-      });
-      expect(seen).toEqual([
-        { path: "/and", apiKey: "header-secret", cookie: "session=cookie-secret" },
-        { path: "/query?api_key=legacy-token", apiKey: undefined, cookie: undefined },
-        { path: "/optional", apiKey: undefined, cookie: undefined, authorization: `Basic ${Buffer.from("legacy-token:").toString("base64")}` },
-      ]);
-      expect(observations.every((row) => row.status === 200)).toBe(true);
-      // Named credentials are secrets: none may survive into the recorded traces.
-      const trace = JSON.stringify(observations);
-      expect(trace).not.toContain("cookie-secret");
-      expect(trace).not.toContain("header-secret");
-      expect(trace).not.toContain("legacy-token");
-    } finally {
-      await server.close();
-    }
-  });
-});
-
 describe("declared scheme named kind", () => {
   it("treats a keyed auth map as a map, redacts every scheme, and documents each credential env", async () => {
     const spec = JSON.stringify({
@@ -932,10 +890,10 @@ describe("declared scheme named kind", () => {
     expect(files["sdk.ts"]).toContain('"x-kind"');
     expect(files["sdk.ts"]).toContain('"x-other"');
     expect(files["sdk.py"]).toContain('"x-other"');
-    // The code-mode skill (emitted for large APIs) sends every required scheme
-    // to its own env var instead of pointing every credential at LOCKSTEP_TOKEN.
-    // Kit docs carry no LOCKSTEP_ names, so the skill points at the AUTH_SCHEMES
-    // table in mcp.ts, and that table names one variable per scheme.
+    // The code-mode skill (emitted for large APIs) points at the AUTH_SCHEMES table in
+    // mcp.ts. Kit docs carry no LOCKSTEP_ names. The table names the kit's own variables
+    // (design-pr3 decision 3): the one credential name for the primary scheme, and an
+    // own name for the scheme sent beside it in the AND requirement.
     const wideSpec = JSON.parse(spec) as { paths: Record<string, unknown> };
     for (let index = 1; index <= 17; index += 1) {
       wideSpec.paths[`/res${index}`] = {
@@ -948,7 +906,7 @@ describe("declared scheme named kind", () => {
     expect(skill).not.toContain("LOCKSTEP_TOKEN");
     const table = /^const AUTH_SCHEMES: [^=]+= (\{.*\});$/m.exec(wideFiles["mcp.ts"] ?? "")?.[1] ?? "{}";
     const envs = Object.fromEntries(Object.entries(JSON.parse(table) as Record<string, { env: string }>).map(([name, row]) => [name, row.env]));
-    expect(envs).toEqual({ kind: "LOCKSTEP_AUTH_KIND", other: "LOCKSTEP_AUTH_OTHER" });
+    expect(envs).toEqual({ kind: "KIND_API_KEY", other: "KIND_OTHER" });
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-kind-"));
     writeGenerated(dir, files);

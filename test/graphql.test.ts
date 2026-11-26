@@ -14,7 +14,7 @@ import {
 } from "../src/graphql.js";
 import { asObject, resolveSchema } from "../src/schema.js";
 import { groupingKind } from "../src/shape.js";
-import { rootFieldOf, startReferenceServer } from "../src/serve.js";
+import { rootFieldOf } from "../src/legacy-emit/reference-values.js";
 
 const SLICE = resolve("examples/linear/schema.graphql");
 
@@ -310,115 +310,9 @@ describe("Relay pagination onto the existing Pagination type", () => {
   });
 });
 
-describe("the oracle: one POST endpoint over real HTTP", () => {
-  const post = async (url: string, body: unknown, token?: string) =>
-    fetch(`${url}/graphql`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        ...(token ? { authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-
-  it("answers every operation on one route, dispatching on the document", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const list = await post(server.url, { query: operation("issues").graphql!.document, variables: { first: 2 } }, server.token);
-      expect(list.status).toBe(200);
-      const page = (await list.json()) as { data: { issues: { nodes: { id: string }[]; pageInfo: { endCursor: string; hasNextPage: boolean } } } };
-      expect(page.data.issues.nodes).toHaveLength(2);
-      expect(page.data.issues.pageInfo.hasNextPage).toBe(true);
-
-      // The same route and the same verb reach a different operation, because the body changed.
-      const one = await post(
-        server.url,
-        { query: operation("issue").graphql!.document, variables: { id: page.data.issues.nodes[0]!.id } },
-        server.token,
-      );
-      const got = (await one.json()) as { data: { issue: { id: string; title: string } } };
-      expect(got.data.issue.id).toBe(page.data.issues.nodes[0]!.id);
-      expect(typeof got.data.issue.title).toBe("string");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("walks a connection by cursor and stops on hasNextPage", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const document = operation("issues").graphql!.document;
-      const seen: string[] = [];
-      let after: string | undefined;
-      let pages = 0;
-      for (; pages < 6; pages += 1) {
-        const response = await post(server.url, { query: document, variables: { first: 2, after } }, server.token);
-        const body = (await response.json()) as {
-          data: { issues: { nodes: { id: string }[]; pageInfo: { endCursor: string; hasNextPage: boolean } } };
-        };
-        seen.push(...body.data.issues.nodes.map((node) => node.id));
-        if (!body.data.issues.pageInfo.hasNextPage) break;
-        after = body.data.issues.pageInfo.endCursor;
-      }
-      expect(seen).toEqual([...new Set(seen)]);
-      expect(seen).toHaveLength(5);
-      expect(pages).toBe(2);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("round trips a mutation through the payload wrapper", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const created = await post(
-        server.url,
-        {
-          query: operation("issueCreate").graphql!.document,
-          variables: { input: { teamId: "team_1", title: "Compile GraphQL" } },
-        },
-        server.token,
-      );
-      const payload = (await created.json()) as { data: { issueCreate: { success: boolean; issue: { id: string } } } };
-      expect(payload.data.issueCreate.success).toBe(true);
-      const id = payload.data.issueCreate.issue.id;
-
-      const fetched = await post(server.url, { query: operation("issue").graphql!.document, variables: { id } }, server.token);
-      const body = (await fetched.json()) as { data: { issue: { id: string; title: string } } };
-      expect(body.data.issue.id).toBe(id);
-      expect(body.data.issue.title).toBe("Compile GraphQL");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("answers a bad request the way a GraphQL server does", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const unknown = await post(server.url, { query: "query { ghost { id } }" }, server.token);
-      expect(unknown.status).toBe(200);
-      expect((await unknown.json()) as { errors: { message: string }[] }).toEqual({
-        errors: [{ message: 'Cannot query field "ghost" on type "Query".' }],
-      });
-
-      const missing = await post(
-        server.url,
-        { query: operation("issue").graphql!.document, variables: { id: "issue_404" } },
-        server.token,
-      );
-      expect(missing.status).toBe(200);
-      const body = (await missing.json()) as { data: { issue: null }; errors: { message: string }[] };
-      expect(body.data.issue).toBeNull();
-      expect(body.errors[0]!.message).toContain("not found");
-
-      expect((await post(server.url, { query: operation("issue").graphql!.document })).status).toBe(401);
-      expect((await post(server.url, { notAQuery: true }, server.token)).status).toBe(400);
-      expect((await fetch(`${server.url}/graphql`, { headers: { authorization: `Bearer ${server.token}` } })).status).toBe(404);
-    } finally {
-      await server.close();
-    }
-  });
-
+// The four tests of the GraphQL reference server that stood here are gone with it (test/MIGRATION-pr5.md):
+// the reference server is the stand-in, which reads OpenAPI and Swagger 2 and serves no GraphQL endpoint.
+describe("the dispatch key of a GraphQL document", () => {
   it("reads the dispatch key out of a document the client reformatted", () => {
     expect(rootFieldOf("query issues($first: Int) { issues(first: $first) { nodes { id } } }")).toBe("issues");
     expect(rootFieldOf("{issue(id:\"x\"){id}}")).toBe("issue");
@@ -428,94 +322,55 @@ describe("the oracle: one POST endpoint over real HTTP", () => {
 });
 
 describe("the response rule: errors are the verdict, data or no data", () => {
-  const post = async (server: { url: string; token: string }, body: unknown) =>
-    (
-      await fetch(`${server.url}/graphql`, {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${server.token}` },
-        body: JSON.stringify(body),
-      })
-    ).json();
+  // The bodies are the ones a GraphQL server answers with for each case, written out. They used to be
+  // fetched from the GraphQL reference server, which the stand-in does not have.
+  const issue = { id: "issue_1", title: "Fix the flaky login test", state: "open", assignee: null };
 
-  it("fails a call whose data arrived, because a field under it complained", async () => {
-    const server = await startReferenceServer(ir);
+  it("fails a call whose data arrived, because a field under it complained", () => {
+    // A resolver failure on a nullable field: the entity still resolves, the field is null, `errors` names its path.
+    const body = { data: { issue: { ...issue, state: null } }, errors: [{ message: "resolver failed for state", path: ["issue", "state"] }] };
+
+    let error: GraphqlError | undefined;
     try {
-      server.armFieldError("issue", "state");
-      const body = await post(server, { query: operation("issue").graphql!.document, variables: { id: "issue_1" } });
-
-      // The shape that separates the candidates: usable data next to a complaint.
-      const shown = (body as { data: { issue: { id: string; title: string; state: null } } }).data.issue;
-      expect(shown.id).toBe("issue_1");
-      expect(typeof shown.title).toBe("string");
-      expect(shown.state).toBeNull();
-
-      let error: GraphqlError | undefined;
-      try {
-        readGraphqlResponse(body, "issue");
-      } catch (thrown) {
-        error = thrown as GraphqlError;
-      }
-      expect(error).toBeInstanceOf(GraphqlError);
-      expect(error!.errors[0]!.path).toEqual(["issue", "state"]);
-      // Nothing is discarded: the partial data rides on the failure.
-      expect((error!.data as { issue: { id: string } }).issue.id).toBe("issue_1");
-    } finally {
-      await server.close();
+      readGraphqlResponse(body, "issue");
+    } catch (thrown) {
+      error = thrown as GraphqlError;
     }
+    expect(error).toBeInstanceOf(GraphqlError);
+    expect(error!.errors[0]!.path).toEqual(["issue", "state"]);
+    // Nothing is discarded: the partial data rides on the failure.
+    expect((error!.data as { issue: { id: string } }).issue.id).toBe("issue_1");
   });
 
-  it("cannot tell a failed nullable field from an empty one by reading data", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const request = { query: operation("issue").graphql!.document, variables: { id: "issue_1" } };
-      const clean = (await post(server, request)) as { data: unknown; errors?: unknown };
-      server.armFieldError("issue", "assignee");
-      const failed = (await post(server, request)) as { data: unknown; errors?: unknown };
+  it("cannot tell a failed nullable field from an empty one by reading data", () => {
+    const clean: { data: unknown; errors?: unknown } = { data: { issue } };
+    const failed: { data: unknown; errors?: unknown } = { data: { issue }, errors: [{ message: "resolver failed for assignee", path: ["issue", "assignee"] }] };
 
-      // Byte for byte the same data. `assignee` reads null either way, so a rule that
-      // asks the data whether the call worked gets the same answer from both.
-      expect(failed.data).toEqual(clean.data);
-      expect(clean.errors).toBeUndefined();
-      expect(failed.errors).toBeDefined();
+    // Byte for byte the same data. `assignee` reads null either way, so a rule that
+    // asks the data whether the call worked gets the same answer from both.
+    expect(failed.data).toEqual(clean.data);
+    expect(clean.errors).toBeUndefined();
+    expect(failed.errors).toBeDefined();
 
-      expect(readGraphqlResponse(clean, "issue")).toBeTruthy();
-      expect(() => readGraphqlResponse(failed, "issue")).toThrow(GraphqlError);
-    } finally {
-      await server.close();
-    }
+    expect(readGraphqlResponse(clean, "issue")).toBeTruthy();
+    expect(() => readGraphqlResponse(failed, "issue")).toThrow(GraphqlError);
   });
 
-  it("fails a call the server refused to execute, which carries no data at all", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const body = await post(server, { query: "query { ghost { id } }" });
-      expect(body).not.toHaveProperty("data");
-      expect(() => readGraphqlResponse(body, "ghost")).toThrow(GraphqlError);
-    } finally {
-      await server.close();
-    }
+  it("fails a call the server refused to execute, which carries no data at all", () => {
+    const body = { errors: [{ message: 'Cannot query field "ghost" on type "Query".' }] };
+    expect(body).not.toHaveProperty("data");
+    expect(() => readGraphqlResponse(body, "ghost")).toThrow(GraphqlError);
   });
 
-  it("fails a call whose field came back null with an error beside it", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const body = await post(server, { query: operation("issue").graphql!.document, variables: { id: "issue_404" } });
-      expect(() => readGraphqlResponse(body, "issue")).toThrow(/not found/);
-    } finally {
-      await server.close();
-    }
+  it("fails a call whose field came back null with an error beside it", () => {
+    const body = { data: { issue: null }, errors: [{ message: "Entity not found: issue" }] };
+    expect(() => readGraphqlResponse(body, "issue")).toThrow(/not found/);
   });
 
-  it("unwraps the field when nothing complained", async () => {
-    const server = await startReferenceServer(ir);
-    try {
-      const body = await post(server, { query: operation("issue").graphql!.document, variables: { id: "issue_2" } });
-      const issue = readGraphqlResponse(body, "issue") as { id: string; title: string };
-      expect(issue.id).toBe("issue_2");
-      expect(typeof issue.title).toBe("string");
-    } finally {
-      await server.close();
-    }
+  it("unwraps the field when nothing complained", () => {
+    const read = readGraphqlResponse({ data: { issue: { ...issue, id: "issue_2" } } }, "issue") as { id: string; title: string };
+    expect(read.id).toBe("issue_2");
+    expect(typeof read.title).toBe("string");
   });
 
   it("returns a null field that nobody complained about, and fails a field that never arrived", () => {

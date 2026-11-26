@@ -10,7 +10,7 @@ import { closeSync, openSync, readSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import { asVerb, cleanPath, routeShape, unifyHoles, type HttpVerb } from "../../match/route.js";
 import { regionOf, type ProducerOutput } from "../assemble.js";
-import { globRegex, sourceText, type SourceFile } from "../files.js";
+import { globRegex, readText, type SourceFile } from "../files.js";
 import { holeNameOf } from "../lex.js";
 import { requestId, segmentsOf, type RequestFact, type SourceRef, type UnreadSite } from "../model.js";
 import { cachedRegex, SNIPPET_MAX } from "../text.js";
@@ -400,7 +400,7 @@ function forEachView(file: SourceFile, onView: (view: View) => void): void {
   }
   let text: string;
   try {
-    text = sourceText(file);
+    text = readText(file);
   } catch {
     return;
   }

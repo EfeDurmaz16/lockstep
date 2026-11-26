@@ -8,10 +8,11 @@ import { sec11 } from "./install-scripts.js";
 import { sec01 } from "./live-writes.js";
 import { sec02 } from "./mcp-module.js";
 import { sec05 } from "./private-urls.js";
+import { sec13 } from "./published-credential.js";
 import { sec04 } from "./redirect.js";
 import { sec08 } from "./supply.js";
 import { sec07 } from "./tokens.js";
 import { sec12 } from "./webhooks.js";
 import { sec06 } from "../ci-github/hygiene.js";
 
-export const criteria: Criterion[] = [sec01, sec02, sec03, sec04, sec05, sec06, sec07, sec08, sec09, sec10, sec11, sec12];
+export const criteria: Criterion[] = [sec01, sec02, sec03, sec04, sec05, sec06, sec07, sec08, sec09, sec10, sec11, sec12, sec13];

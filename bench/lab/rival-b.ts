@@ -4,7 +4,8 @@ import { join, resolve } from "node:path";
 import { introspectNpm, mapOpsToExports } from "../../src/adapt.js";
 import { loadK10Slice } from "./compare-b.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
-import { generateSurfaces, generatedMethodPaths } from "../../src/generate.js";
+import { generateSurfaces, parseOpenApi } from "./compat.js";
+import { generatedMethodPaths } from "../../src/legacy-emit/plan.js";
 import { jsIdent } from "../../src/ident.js";
 import type { ApiIR } from "../../src/ir.js";
 import { sliceIr, SLICE_MAX_OPS } from "./kit-benchmark.js";
@@ -14,7 +15,6 @@ import {
   excerptGeneratedResource,
   pickVendorFiles,
 } from "./kit-panel.js";
-import { parseOpenApi } from "../../src/parse.js";
 import { packageRoot } from "../../src/project.js";
 import type { RivalGenerator } from "./rival-roster.js";
 

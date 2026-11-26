@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Polar Organization 2026-04",
+    "version": "2026-04",
+    "baseUrl": "https://sandbox-api.polar.sh"
+  },
+  "env": {
+    "ts": {
+      "credential": "POLAR_ORGANIZATION_API_KEY",
+      "baseUrl": "POLAR_ORGANIZATION_BASE_URL"
+    },
+    "python": {
+      "credential": "POLAR_ORGANIZATION_2026_04_API_KEY",
+      "baseUrl": "POLAR_ORGANIZATION_2026_04_BASE_URL"
+    },
+    "go": {
+      "credential": "POLARORGANIZATION_API_KEY",
+      "baseUrl": "POLARORGANIZATION_BASE_URL"
+    },
+    "cli": {
+      "credential": "POLAR_ORGANIZATION_2026_04_API_KEY",
+      "baseUrl": "POLAR_ORGANIZATION_2026_04_BASE_URL"
+    },
+    "mcp": {
+      "credential": "POLAR_ORGANIZATION_2026_04_API_KEY",
+      "baseUrl": "POLAR_ORGANIZATION_2026_04_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "polar-organization-2026-04",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PolarOrganizationClient"
+    },
+    "python": {
+      "name": "polar-organization-2026-04",
+      "importRoot": "src",
+      "module": "polar_organization_2026_04",
+      "clientClass": "PolarOrganizationClient",
+      "asyncClientClass": "AsyncPolarOrganizationClient"
+    },
+    "go": {
+      "module": "example.com/polarorganization",
+      "dir": "go",
+      "pkg": "polarorganization",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "polar-organization-2026-04",
+      "entry": "bin/polar-organization-2026-04.mjs"
+    },
+    "mcp": {
+      "bin": "polar-organization-2026-04-mcp",
+      "entry": "bin/polar-organization-2026-04-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/organizations/",
+      "operationId": "organizations:list",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "organizations",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "organizations",
+          "list"
+        ],
+        "asyncPath": [
+          "organizations",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Organizations",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "organizations",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_organization_2026_04_organizations_list"
+      },
+      "docs": {
+        "resource": "organizations",
+        "method": "list"
+      }
+    }
+  ]
+}

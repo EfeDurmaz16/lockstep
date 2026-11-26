@@ -1,0 +1,129 @@
+{
+  "format": 1,
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "op:GET /users listUsers": {
+      "kind": "operation",
+      "key": "op:GET /users listUsers",
+      "sourceHash": "ec1dadc06e2e63fa5f6b878883b788372b4c896a0e3b1cd31c0fdf9c0e4cc8f2",
+      "resource": "users",
+      "method": "list",
+      "alias": {
+        "js": "list",
+        "py": "list"
+      },
+      "httpMethod": "GET",
+      "path": "/users",
+      "docs": {
+        "summary": "List users",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:POST /users createUser": {
+      "kind": "operation",
+      "key": "op:POST /users createUser",
+      "sourceHash": "bffa0ede1747f90a88d6a230cffc555c5c7c3da09a0b0bfd2d4d4f1f7d3324c3",
+      "resource": "users",
+      "method": "create",
+      "alias": {
+        "js": "create",
+        "py": "create"
+      },
+      "httpMethod": "POST",
+      "path": "/users",
+      "docs": {
+        "summary": "Create a user",
+        "params": {},
+        "returns": "created"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:GET /users/{id} getUser": {
+      "kind": "operation",
+      "key": "op:GET /users/{id} getUser",
+      "sourceHash": "8357426c29302417e81d7f4e2a73d4ff36b551a4e95b67920225a1ec56941842",
+      "resource": "users",
+      "method": "get",
+      "alias": {
+        "js": "get",
+        "py": "get"
+      },
+      "httpMethod": "GET",
+      "path": "/users/{id}",
+      "docs": {
+        "summary": "Fetch a user",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:PATCH /users/{id} updateUser": {
+      "kind": "operation",
+      "key": "op:PATCH /users/{id} updateUser",
+      "sourceHash": "e6d865ae72e027d07c69784c4541634a5349a2e1e1a4b4e0093be70e7a4d623e",
+      "resource": "users",
+      "method": "update",
+      "alias": {
+        "js": "update",
+        "py": "update"
+      },
+      "httpMethod": "PATCH",
+      "path": "/users/{id}",
+      "docs": {
+        "summary": "Update a user",
+        "params": {},
+        "returns": "ok"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:DELETE /users/{id} deleteUser": {
+      "kind": "operation",
+      "key": "op:DELETE /users/{id} deleteUser",
+      "sourceHash": "2d1b6871ac5bd86199f2e793fa50c7ba7894dcbe84e1b2d7382cf0e3a73f6ac7",
+      "resource": "users",
+      "method": "delete",
+      "alias": {
+        "js": "delete",
+        "py": "delete"
+      },
+      "httpMethod": "DELETE",
+      "path": "/users/{id}",
+      "docs": {
+        "summary": "Delete a user",
+        "params": {},
+        "returns": "gone"
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:NewUser": {
+      "kind": "type",
+      "key": "type:NewUser",
+      "sourceHash": "6cffd45efd47fe07ecd31e2f53350fe2b6e88bf0532c337300976274323303df",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:User": {
+      "kind": "type",
+      "key": "type:User",
+      "sourceHash": "c27d691ef7e349b8ba85d489851dc55f78f868ebde55d62c04ec07cf38843932",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

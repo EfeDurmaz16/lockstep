@@ -29,10 +29,14 @@ function ciFiles(root: string, moduleDir?: string): string[] {
   return out;
 }
 
+// v3: "depends on the standard library only" counts the modules the client package needs to build
+// (go list -deps on it). v2 counted every line of go list -m all, which also lists modules that only
+// the tests and test-helper packages require: stripe-go was charged 7 modules, of which its client
+// imports one (shopspring/decimal).
 export const v1 = defineCriterion({
   id: "go-sdk/V1",
   area: "go-sdk",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -58,8 +62,17 @@ export const v1 = defineCriterion({
     const modules = list.stdout.split("\n").filter(Boolean);
     const evidence: EvidenceRef[] = [{ kind: "exit", summary: `go list -m all: exit ${list.exit}, ${modules.length} modules: ${modules.slice(0, 4).join(", ")}` }];
     if (list.exit !== 0) return ctx.fail(`go list -m all fails offline: ${list.stderr.split("\n")[0]?.slice(0, 160)}`, evidence);
+    // What a consumer pulls in: the modules the client package (the one a consumer imports) needs to
+    // build. go list -m all also names what only the tests and the module's test-helper packages need
+    // (testify and its own requirements), which a consumer of the client never builds.
+    const pkgRel = relative(ready.mod.dir, ready.mod.pkgDir);
+    const pkg = pkgRel ? `./${pkgRel}` : ".";
+    const deps = await runGo(["list", "-deps", "-f", "{{with .Module}}{{.Path}}{{end}}", pkg], ready.mod.dir, { cacheDir: ctx.cacheDir });
+    if (deps.exit !== 0) return ctx.unknown(`go list -deps ${pkg} did not run: ${(offlineGap(deps.stderr) ?? deps.stderr.split("\n")[0] ?? "").slice(0, 160)}`, evidence);
+    const imported = [...new Set(deps.stdout.split("\n").filter(Boolean))].filter((path) => path !== ready.mod.module).sort();
+    evidence.push({ kind: "exit", summary: `go list -deps ${pkg}: the client package builds with ${imported.length} other modules${imported.length ? ` (${imported.slice(0, 4).join(", ")})` : ""}; ${modules.length - 1 - imported.length} more are needed only by tests or test-helper packages` });
     const problems: string[] = [];
-    if (modules.length > 1) problems.push(`the core module depends on ${modules.length - 1} other modules`);
+    if (imported.length) problems.push(`the client package depends on ${imported.length} other module${imported.length > 1 ? "s" : ""} (${imported.slice(0, 3).join(", ")})`);
     if (!sdkVersionConst(ready.scan)) problems.push("no semver Version constant");
     const changelog = [join(ready.mod.dir, "CHANGELOG.md"), join(ctx.subject.root, "CHANGELOG.md")].find(existsSync);
     if (!changelog) problems.push("no CHANGELOG");
@@ -304,10 +317,13 @@ function retypedSpec(model: SpecModel, key: string, scratch: string): { file: st
   return { why: `${key} has no string path parameter in the spec to retype` };
 }
 
+// v2: on a subject with no generator (an exemplar) the signature-break gate is looked for in the CI the
+// module ships (a public API diff step in its workflows, task runner or scripts). v1 said "cannot be
+// run" on every exemplar, whatever its CI held.
 export const v4 = defineCriterion({
   id: "go-sdk/V4",
   area: "go-sdk",
-  version: 1,
+  version: 2,
   owner: 8,
   mode: "machine",
   buyerFirst: false,
@@ -370,7 +386,29 @@ export const v4 = defineCriterion({
     // 3. A changed signature is reported as breaking. Only a subject with a generator and a spec can be
     // regenerated from an edited spec; an exemplar's break gate is release tooling in its repository.
     const model = ctx.spec();
-    if (!ctx.subject.lockstepCli || !ctx.subject.specFile || !model) parts.push({ state: "unknown", note: "the signature-break gate cannot be run: the subject ships no generator and spec to regenerate from (its break check, if any, is release tooling outside the module)" });
+    if (!ctx.subject.lockstepCli || !ctx.subject.specFile || !model) {
+      // No generator to regenerate with (an exemplar). Its gate, if it has one, is a step of the CI it
+      // ships: a public API diff (apidiff, gorelease, a breaking-change script). CI that is in the
+      // module and has no such step lets a changed signature through; no CI in the artifact is unknown.
+      const ci = ciFiles(ctx.subject.root, ready.mod.dir);
+      const runners = ["justfile", "Justfile", "Makefile", "makefile"].map((name) => join(ready.mod.dir, name)).filter(existsSync);
+      const scriptDir = ["script", "scripts"].map((name) => join(ready.mod.dir, name)).filter(existsSync);
+      const scripts = scriptDir.flatMap((dir) => readdirSync(dir).map((name) => join(dir, name))).filter((path) => /\.(sh|bash|go|py|mjs|js)$|\/[^.\/]+$/.test(path));
+      const DIFF = /apidiff|gorelease|go-apidiff|apicompat|api[-_ ]?diff|detect[-_]breaking|breaking[-_ ]changes?/i;
+      const read = (path: string): string => {
+        try {
+          return readFileSync(path, "utf8");
+        } catch {
+          return "";
+        }
+      };
+      const hit = [...ci, ...runners, ...scripts].find((path) => DIFF.test(read(path)));
+      const names = ci.map((path) => path.split("/").pop()).join(", ");
+      evidence.push({ kind: "file", summary: `no generator to regenerate with; CI shipped in the module: ${names || "none"}; ${runners.length + scripts.length} runner and script files; public API diff step: ${hit ? relative(ready.mod.dir, hit) : "none"}` });
+      if (ci.length === 0) parts.push({ state: "unknown", note: "the signature-break gate cannot be run: the subject ships no generator and spec to regenerate from, and no CI to read a public API diff step in" });
+      else if (hit) parts.push({ state: "unknown", note: `the subject's CI names a public API diff (${relative(ready.mod.dir, hit)}), which bench cannot run without its repository history` });
+      else parts.push({ state: "broken", note: `the CI the module ships (${names}) runs no public API diff, so a changed signature would not fail it` });
+    }
     else {
       const head = retypedSpec(model, target.key, ctx.scratch);
       if ("why" in head) parts.push({ state: "unknown", note: head.why });

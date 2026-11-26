@@ -1,0 +1,31 @@
+name: Harbor chain
+scenarios:
+  - id: customer-then-order
+    name: customer then order
+    steps:
+      - id: make-customer
+        operation: createCustomer
+        body: { email: ada@example.com, name: Ada }
+        capture: { customer_id: $.id }
+      - id: make-order
+        operation: POST /v1/orders
+        body: { customer_id: $customer_id, status: paid }
+        capture: { order_id: $.id }
+        expect: { status: 201 }
+      - id: read-order
+        operation: get /v1/orders/{id}
+        args: { id: $order_id }
+  - id: first-order-items
+    name: first order items
+    steps:
+      - id: list
+        operation: listOrders
+        query: { limit: 2 }
+        capture: { first: $.id, cursor: $.next_cursor }
+      - id: next-page
+        operation: listOrders
+        query: { limit: 2, cursor: $cursor }
+      - id: items
+        operation: listOrderItems
+        args: { id: $first }
+        walkPages: 3

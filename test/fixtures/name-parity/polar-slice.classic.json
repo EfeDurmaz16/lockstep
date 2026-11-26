@@ -1,0 +1,1085 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Polar Slice",
+    "version": "2026-10",
+    "baseUrl": "https://sandbox-api.polar.sh"
+  },
+  "env": {
+    "ts": {
+      "credential": "POLAR_SLICE_API_KEY",
+      "baseUrl": "POLAR_SLICE_BASE_URL"
+    },
+    "python": {
+      "credential": "POLAR_SLICE_API_KEY",
+      "baseUrl": "POLAR_SLICE_BASE_URL"
+    },
+    "go": {
+      "credential": "POLARSLICE_API_KEY",
+      "baseUrl": "POLARSLICE_BASE_URL"
+    },
+    "cli": {
+      "credential": "POLAR_SLICE_API_KEY",
+      "baseUrl": "POLAR_SLICE_BASE_URL"
+    },
+    "mcp": {
+      "credential": "POLAR_SLICE_API_KEY",
+      "baseUrl": "POLAR_SLICE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "polar-slice",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "PolarSliceClient"
+    },
+    "python": {
+      "name": "polar-slice",
+      "importRoot": "src",
+      "module": "polar_slice",
+      "clientClass": "PolarSliceClient",
+      "asyncClientClass": "AsyncPolarSliceClient"
+    },
+    "go": {
+      "module": "example.com/polarslice",
+      "dir": "go",
+      "pkg": "polarslice",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "polar-slice",
+      "entry": "bin/polar-slice.mjs"
+    },
+    "mcp": {
+      "bin": "polar-slice-mcp",
+      "entry": "bin/polar-slice-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /v1/checkouts/",
+      "operationId": "checkouts:list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkouts",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkouts",
+          "list"
+        ],
+        "asyncPath": [
+          "checkouts",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "checkouts",
+            "paginate"
+          ],
+          "asyncPath": [
+            "checkouts",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Checkouts",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CheckoutsListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkouts",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_checkouts_list"
+      },
+      "docs": {
+        "resource": "checkouts",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/checkouts/",
+      "operationId": "checkouts:create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "checkouts",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "checkouts",
+          "create"
+        ],
+        "asyncPath": [
+          "checkouts",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "product_id",
+                "name": "product_id"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Checkouts",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*CheckoutsCreateBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "checkouts",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_checkouts_create"
+      },
+      "docs": {
+        "resource": "checkouts",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/customers/",
+      "operationId": "customers:list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "list"
+        ],
+        "asyncPath": [
+          "customers",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            },
+            {
+              "wire": "email",
+              "name": "email"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "customers",
+            "paginate"
+          ],
+          "asyncPath": [
+            "customers",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "CustomersListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "limit": "--page-size",
+          "email": "--email"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_customers_list"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/customers/",
+      "operationId": "customers:create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "create"
+        ],
+        "asyncPath": [
+          "customers",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "email",
+                "name": "email"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*CustomersCreateBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_customers_create"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/customers/{id}",
+      "operationId": "customers:get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "get"
+        ],
+        "asyncPath": [
+          "customers",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_customers_get"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "get"
+      }
+    },
+    {
+      "key": "PATCH /v1/customers/{id}",
+      "operationId": "customers:update",
+      "kind": "update",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "update"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          },
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "update"
+        ],
+        "asyncPath": [
+          "customers",
+          "update"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Update",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ],
+        "body": {
+          "type": "*CustomersUpdateBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "update"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_customers_update"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "update"
+      }
+    },
+    {
+      "key": "DELETE /v1/customers/{id}",
+      "operationId": "customers:delete",
+      "kind": "delete",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "customers",
+          "delete"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "customers",
+          "delete"
+        ],
+        "asyncPath": [
+          "customers",
+          "delete"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Customers",
+        "method": "Delete",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "customers",
+          "delete"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_customers_delete"
+      },
+      "docs": {
+        "resource": "customers",
+        "method": "delete"
+      }
+    },
+    {
+      "key": "GET /v1/health",
+      "operationId": "health",
+      "kind": "action",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "health",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "health",
+          "get"
+        ],
+        "asyncPath": [
+          "health",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Health",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "health",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_health_get"
+      },
+      "docs": {
+        "resource": "health",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/orders/",
+      "operationId": "orders:list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "list"
+        ],
+        "asyncPath": [
+          "orders",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "orders",
+            "paginate"
+          ],
+          "asyncPath": [
+            "orders",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "OrdersListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_orders_list"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /v1/orders/{id}",
+      "operationId": "orders:get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "orders",
+          "get"
+        ],
+        "asyncPath": [
+          "orders",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Orders",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "orders",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_orders_get"
+      },
+      "docs": {
+        "resource": "orders",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /v1/products/",
+      "operationId": "products:list",
+      "kind": "list",
+      "pageable": true,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "list"
+        ],
+        "args": [
+          {
+            "slot": "query"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "list"
+        ],
+        "asyncPath": [
+          "products",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [
+            {
+              "wire": "page",
+              "name": "page"
+            },
+            {
+              "wire": "limit",
+              "name": "limit"
+            }
+          ],
+          "headers": [],
+          "cookies": []
+        },
+        "pager": {
+          "path": [
+            "products",
+            "paginate"
+          ],
+          "asyncPath": [
+            "products",
+            "paginate"
+          ],
+          "queryArg": "query"
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "List",
+        "pathArgs": [],
+        "params": {
+          "type": "ProductsListParams",
+          "byValue": false
+        },
+        "pager": "ListAutoPaging"
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {
+          "page": "--page",
+          "limit": "--page-size"
+        }
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_products_list"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/products/",
+      "operationId": "products:create",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "create"
+        ],
+        "asyncPath": [
+          "products",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "name",
+                "name": "name"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "*ProductsCreateBody",
+          "optional": true,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_products_create"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/products/{id}",
+      "operationId": "products:get",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "products",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "products",
+          "get"
+        ],
+        "asyncPath": [
+          "products",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Products",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "products",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "polar_slice_products_get"
+      },
+      "docs": {
+        "resource": "products",
+        "method": "get"
+      }
+    }
+  ]
+}

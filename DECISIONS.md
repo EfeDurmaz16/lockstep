@@ -1338,6 +1338,104 @@ Cost, measured on the adapt fixtures with the S1 reader: the Stainless and Fern 
 fixtures map as before but are not judged yet (the transport's own calls count as unread sites,
 3 of 5 and 3 of 6 read), so they exit 2 where they exited 0. A dialect pack or the TypeScript
 evaluator reads those sites.
+## The graph is the model, one planner names every surface, and the lock is format 2 (2026-11-22)
+
+`ApiIR` stops being the source of truth. Lockstep now loads a spec once into a graph
+(`ApiGraph`, `src/graph`): every `$ref` stays a reference, every fact keeps a JSON pointer, and
+paging, auth, errors, streams and retry are typed data with a source. One planner,
+`planClient` in `src/client`, reads the graph, `lockstep.yaml` and the lock, and decides every
+name, env name, package name and call shape. The client model it returns is the old surface
+plan grown up, not a second IR. `src/ir.ts` stays only as the legacy view the old emitters read;
+PR 6 and PR 7 replace them, PR 10 deletes it. Campaign 2 PR 3, founder defaults, as follows.
+
+1. Lock format 2 pins each operation, type and resource on all six targets (TypeScript,
+   Python, Go, CLI, MCP, docs). The first `generate` after an upgrade migrates a format 1 lock,
+   keeps every shipped name and polished doc, and prints what it did before it writes.
+2. Names and paging that other generators wrote into the spec (`x-fern-*`, `x-speakeasy-*`,
+   `x-stainless-*`, `x-codeSamples`) are read by default. They are the owner's own words in the
+   owner's own document. `hints: off` turns them off. Priority: lock, `names:`, `naming:`,
+   `x-lockstep-name`, owner hint, inference.
+3. A kit reads exactly one credential name, `<PREFIX>_API_KEY` or `api.tokenEnv`, and one base
+   URL name, `<PREFIX>_BASE_URL`, on every surface. No second name is accepted, because two names
+   that both reach the wire are what the `credential.env` check exists to catch. When the spec
+   declares no scheme, a client sends `Authorization: Bearer` only when the credential is set;
+   `auth.fallback: none` turns that off. This narrows "The generated CLI owns its names, its env
+   vars, and its output contract (2026-11-17)": the CLI's env names now come from the kit's
+   identity, like every other surface's.
+4. A new kit is nested (`client.inboxes.threads.list`). The flat spelling stays as a deprecated
+   alias for one major. A kit with a lock keeps the style its lock was written in, so an upgrade
+   of Lockstep renames nobody.
+5. MCP output schemas write each component once under `$defs`. Input schemas stay expanded,
+   because the generated server's validator does not follow `$ref` yet. `generate` on Stripe
+   still runs out of memory on the MCP server file, so AR-01 stays red until PR 7.
+6. Duplicate function names (AR-11) are held to a ratchet: no more than on main (206), and none
+   defined twice inside the files this PR created. The row's owner is to move to PR 7, in a
+   bench change not made yet.
+7. `irSha256` is now the graph digest, marked `irFormat: 2`. The release check accepts that
+   change once under the same version and says why, instead of forcing every kit to bump.
+8. Generated clients never make up an idempotency key by default. `idempotency.mint:
+   when-declared` is there for an owner who wants it.
+9. The default word list that classes an operation as `money` is accepted; `safety:` in
+   `lockstep.yaml` overrides it per operation.
+10. Kit bytes change once in this PR, and `test/fixtures/quality/golden.json` is re-captured
+    once. `quality-pass` grades the kit `generate` writes, with one exception: resources stay
+    flat there, because its public-surface check reads flat coordinates only.
+
+`release.json` is a format and a reader here; nothing writes it until PR 8. `generateKit` is
+pure, and `resolveInputs` is the one place that builds generation options.
+
+What would flip it: a customer whose shipped SDK depends on a second env name or on flat names
+gets an override (`api.tokenEnv`, `names.nesting: flat`), not a second default.
+
+## Two readers report loss until PR 9 (2026-11-23)
+
+PR 3 makes the graph the model, but the omitted and degraded lists that `inspect` text, the README fidelity
+section and `generate` print still come from v1's loss scan, moved to `src/graph/legacy-loss.ts`, which reads the
+spec document a second time. The graph's own rows go to `graph.ndjson` and to `inspect --json` under
+`model.diagnostics`. The two count different things: the scan names what the legacy emitters drop (Square:
+`schema.additionalPropertiesType`, because those emitters type extra keys as unknown), the graph names what
+lowering could not carry (the same Square graph carries the value type). Rebuilding v1's exact rows from graph
+facts is not possible, because unused component parameters, refused operations' content and v1's aggregated
+counts are not in the graph.
+
+So this is a second reader on purpose, with an end date. `inspect --json` names the reader of each list under
+`sources`. The kit README table that prints the capability ledger is PR 9's (design-pr3 cut C13); when it lands
+the README stops printing the scan's rows, and `legacy-loss.ts` goes with the legacy view, which PR 10 deletes.
+Until then no new reader of the scan's rows is added.
+
+What would flip it: a release in which the README fidelity section must agree with the ledger before PR 9; then
+the scan's rows are reworded once into ledger rows here.
+
+## MCP tool schemas share one `$defs` table, and the server's validator follows refs (2026-11-23)
+
+Design-pr3 decision 5 let PR 3 make the MCP schema writer emit `$defs` instead of expanding every ref, so
+that `generate` on Stripe fits in memory. Per-tool `$defs` were not enough: each tool carried its whole
+closure, Stripe's output schemas were still 147 MB and DocuSign's expanded inputs 70 MB, and generate ran
+out of memory writing `mcp-server.ts`. So the generated module now holds each object and union component
+once per mode (`SCHEMA_DEFS`, strict for inputs, relaxed for outputs), the rows refer to it with
+`#/$defs/<key>`, and the server gives every tool schema the entries it reaches when it loads, so a client
+still receives whole JSON Schema 2020-12. The server's argument validator follows those local refs, and a
+describe result cut to the budget writes them out. A body and its parameters keep their own fields at the
+top, and a scalar component (an enum) stays where it is used. DocuSign's `mcp-server.ts` is 2.2 MB, Stripe's
+4.2 MB.
+
+This is wider than the narrow edit decision 5 named: it touches `generateMcpServer` and the runtime in
+`src/mcp-server-runtime.ts`, both PR 7's. The classic `mcp.ts` module (`jsonSchemaOf`) is unchanged.
+
+What would flip it: an MCP client that cannot read `$defs`; then the tables are expanded for that client at
+`tools/list` time, never in the generated file.
+
+## A percent-escaped local `$ref` is decoded by the loader (2026-11-23)
+
+RFC 6901 section 6 says a JSON pointer in a URI fragment is percent-encoded. No reader here decoded one,
+so DigitalOcean's bundled spec (`#/paths/~1v2~1uptime~1checks~1%7Bcheck_id%7D/...`) read 613 refs as
+unresolved and lost request bodies and parameter names. `loadApi` now rewrites a local ref to its decoded
+pointer when that one resolves and the written one does not. A pointer that already resolves is left alone,
+so a key that holds a `%` keeps working. Every reader of the loaded document (the graph, the raw-spec
+oracle, the loss scan) sees the same refs.
+
+What would flip it: a spec that names a key with a literal `%xx` and also has another key equal to its
+decoded form; the written pointer wins there already.
 
 ## Lockstep runs with an allowlisted environment and a guarded network (2026-11-18)
 
@@ -1459,6 +1557,345 @@ In dual mode the evaluator's new facts are added: across the 429 non-held-out pi
 goes from 141 to 143 and the Jotform python column of FR-06 now equals its label.
 
 What would flip it: the lost 16 reading at least as much with the old reader off, measured the same way.
+## The org report states facts, not judgments (2026-11-18)
+
+`lockstep org` reports on a named company that did not ask for it. A wrong or loaded sentence about a named company costs more than no report, so the report states facts and nothing else.
+
+First, a fact is a statement a person checks by opening two links: two answer-key lines, a manifest and a registry page, a registry page and a 404, a probe answer and the docs line that lists the route. A fact without two https links is kept in the JSON and not shown. Every fact is a kernel finding with tool `org` and severity `info`; its fingerprint holds no version and no date, so it keeps its identity when the versions move.
+
+Second, no judgment words. Every sentence the report prints lives in `src/org/report/wording.ts`, and a test fails when one holds stale, broken, bug, wrong, outdated, neglected, abandoned, bad, poor or fail. A difference between two SDKs says what each file states, never which one is right. Text from outside (an error, a README line) is shown only when it passes the same check. The founder reads `wording.ts` and `REPORT_NOTES` once before any report is sent; agents never send one.
+
+Third, a comparison the rules will not make is a row under "What was not compared, and why", never a fact: two generators, answer keys that cover different parts of the API, different path prefixes, a package that was not matched, a registry that gave no clear answer, a run that stopped early.
+
+Hold-back rules added on 2026-11-22, after replays of the first 19 org snapshots showed facts a reader could not trust (Adyen, Algolia, Anthropic, Atlassian, Clerk). Each one holds a fact back in the JSON with `hiddenBecause`, or leaves the comparison out with a "not compared" row:
+- the registry names another GitHub repository as the source of the default version (the package is published from somewhere else): release lag, version mismatch and archived-still-installable are held back;
+- semantic-release runs the releases, or the manifest holds a `0.0.0` placeholder: a registry that is ahead of the repository is held back, because the version is never written back;
+- the registry's default version is a prerelease: no mismatch fact, because two prereleases do not order reliably and a prerelease-only default often belongs to another artifact;
+- the repository is ahead but holds a prerelease or `0.0.0`: kept, held back;
+- a surface whose own files state two different API versions or generator inputs in one scope is left out of that comparison;
+- generator inputs compare only inside one scope and only between values from one kind of file (a `gen.lock` checksum and a `workflow.lock` digest hash different things), and dates of a different number of parts (a month and a day) are different forms.
+
+Hold-back rules added on 2026-11-23, after the 200-fact hand check (bench/data/labels/wire/org/facts.json, 33 of 200 false). Each false fact was rebuilt as a test; the rule now holds it back, or states only what is true:
+- the registry names no source repository for the package (deps.dev, then the registry's own metadata), or one that is not on GitHub: release lag, version mismatch and archived-still-installable are held back, because a registry package that shares a manifest's name may be another project's (ssf, stagger, sprocket, liquid-spec, rest-api-description were);
+- a version that orders above the registry's default version was published after it: release lag is held back, because the default is then not the last release (a Go pseudo-version or a lower canary is not such a version);
+- the repository is ahead of the default version, but the registry lists the repository's version: held back;
+- PyPI versions compare by PEP 440; a Gradle version set in code is not read from gradle.properties;
+- a README line counts as the SDK's deprecation only when the SDK, library or project is its subject, or it is a deprecation heading; a quote is the line or the part of it that says so, never a word that is not there;
+- commits since a release are counted over the whole commit graph and stated as a lower bound when the walk stops at 200; a version-only tag in a repository of several packages is not taken as the release.
+A fact whose sentence these rules corrected keeps its fingerprint, so the frozen label of the old sentence still counts against G2-05 until a new hand check reads the new sentence.
+
+Rules added on 2026-11-25, after two adversarial reviews of PR 2 (a truth lens and a structure lens):
+- "not published" is a statement about the repository: it needs every registry source to answer not found for the manifest's name, no package under the repository's own name on that registry that names this repository as its source, no dev-tooling-only manifest and no manifest of a registry Lockstep does not read in the folder, and deps.dev to tie no package to the repository; otherwise unknown;
+- a Gradle group or version is read only where it sets the project (the top level, or an `allprojects` or `subprojects` block), never from a task block;
+- a pin fact is held back when the declared range admits the SDK's default version, and a release-lag fact when the default version is a Go pseudo-version;
+- G2-05 and G2-06 judge a fact by the sentence its label judged, not by fingerprint alone, and G2-05 cannot score when under 0.9 of the labels, or under 0.2 of the shown facts, still match a judged sentence.
+
+Discovery rules added on 2026-11-23, after the G2-01 replay listed the labeled surfaces the name alone did not find. There is still no hand-kept login table (design-pr2 decision 9):
+- an organization with two public repositories or fewer takes a second login only when two or more registries' packages named exactly like it lead there (after GitHub's redirect of a moved repository); one registry is not enough, because a package name is free to take. postmark gets ActiveCampaign; gitlab gets nothing, because npm and RubyGems lead to two community owners;
+- a repository named for the company (or an SDK word: server-sdk-kotlin) and a language and nothing else is an SDK sign, like a role word; a repository named only a language word needs its package to name the company; a name of language words only is not one;
+- a CLI the listing names (cli in the name or a topic, command line in the description, with the company named) that builds a bin or a Go main is a CLI without a README command;
+- in a monorepo with no published package at its root, every package is a part in its own folder (a root Gradle build that names no artifact, or a parent POM, is one SDK of modules, not a monorepo); a monorepo that is not itself a surface lists only the parts whose own name or folder says sdk, client or cli, or that depend on MCP;
+- a name that says it shows, teaches or documents something (demo, sample, cookbook, playground, course, docs) gets no listing rule and no MCP rule, and a package under an example, tutorial or test folder is not a part;
+- a name of the company's, language and role words only ranks first, so a run that spends its raw-read budget reads the company's own surfaces before the rest.
+Labeled held-out orgs (ably, cloudinary, greipio, huggingface, loops-so, messagebird) were among the misses these rules were written from; the G2-01 held-out line is therefore not an untuned number for this round.
+
+Fourth, the probe is opt-in. Only `--probe` sends requests to the company's API: GET only, no credential, no cookie, at most 25 requests one second apart, 10 s and 64 KiB each, same-origin redirects, the base URL's host only, a stop at the first 429 or block page. The user agent names Lockstep and the probe; `--probe-contact` adds the contact address the founder supplies (none yet). Only a deprecation answer becomes a fact.
+
+What would flip it: a buyer who asks for a ranked list or a score would get it as a separate, labeled view on top of the facts, never in place of them; a company that asks us not to probe its API gets a refusal list, not a quieter probe; a measured false fact on the 200-fact hand check (gate G2-05 below 98 percent) turns the failing rule off until it is fixed.
+
+## The org facts tier lists trees through blobless partial clones (2026-11-25). This reverses design-pr2 decision 4 ("the facts tier makes no clone"), pending the founder
+
+What is built: with no GitHub token, or with the REST budget spent, or with a tree GitHub truncates, every repository's tree is listed and its files are read through a blobless partial clone (`clone --filter=blob:none --depth 1`, src/org/repo-view.ts remoteRepoView). Tags, the commit walk since a release (src/runtime/workspace.ts commitsSince) and the dead-pointer check use git in every case. `--depth artifacts` adds only full clones of SDKs for the probe's routes, and is refused without `--probe`. The help page and docs/org.md say "no full clone"; until 2026-11-23 they said "no clone", which was not true of the code.
+
+Why: 60 unauthenticated REST calls an hour do not list the trees of even one large org, and raw.githubusercontent.com answers 429 under load, so the REST and raw path alone stopped most orgs before their surfaces were read. A blobless clone lists a tree in one fetch and needs no REST call.
+
+What it costs, as measured without a token: G2-10 p95 73.3 s against a 30 s gate (17 of 17 sampled runs cloned, 38 to 59 partial clones per org); FR-11 had 4 of 10 orgs over 60 s; git must be on PATH for the facts tier.
+
+Open for the founder, nothing decided here: accept partial clones and reword design 4.8, G2-10 and decision 4 to the measured cost (and measure G2-10 with a token, as the design asked), or bring back the REST and raw path for trees and keep git for tags and commit walks only.
+
+## src/org/packages.ts is the one package-manifest reader (2026-11-25)
+
+Two readers name packages today: src/org/packages.ts (manifestsIn, used by `lockstep org`) and src/routes/extract.ts packageIdentity (used by `lockstep fleet`). They read the same seven manifest kinds with different rules (module constants, Gradle version files, example folders, the not-published rule), so the two commands can name a different package and release state for one SDK; FR-08 v1 failed on exactly that.
+
+Rule: packages.ts is the reader. New manifest rules go there only. routes/extract.ts packageIdentity is deleted with fleet (PR 10), or delegates to manifestsIn over a localRepoView before then; it gets no new rule of its own.
+
+## The exemplar control proves the instrument, not an A (2026-11-23)
+
+Founder decision, final. The bench rubric asks more than the best public SDKs deliver. Measured at
+main 8759f219: none of the eight exemplar runs scores A (openai-node 66.7 percent on the TypeScript
+SDK rubric is the best; sentry-mcp 31.3 the lowest). The rubric stays that strict. A is still at
+least 85 percent of the applicable rows and 9 of 10 buyer-first rows, and `bench/data/policy.json`
+is unchanged.
+
+What changes is the gold-exemplar control. It used to require every exemplar to score A, which the
+rubric makes impossible. It now proves that the instrument reads a real SDK correctly. The control
+passes for an exemplar when both hold:
+
+1. Every row below pass (fail, partial or unknown) has a current written ruling. None without a
+   ruling, none stale (the ruling was written against another note), none open.
+2. Rows ruled `instrument-gap` (bench could not read that SDK on that row) are at most 10 percent of
+   that exemplar's applicable rows. The ceiling is the constant `INSTRUMENT_GAP_CEILING` in
+   `bench/calibrate/control.ts`.
+
+`bench exemplars` exits 0 only when every exemplar passes. An exemplar that cannot be loaded fails.
+
+The exemplar's score is kept and shown as a reference line next to Lockstep's grade for the same
+area: "best public SDK scores X on this rubric". `bench exemplars --write` stores it in
+`bench/data/exemplars/reference.json`; `bench grade`, the run JSON and the ledger run entry carry it.
+
+Rejected: lowering the A bar to what exemplars reach. The bar is what a buyer needs, not what exists.
+Rejected: dropping the control. Without it nothing shows that a failed row is the SDK's fault and
+not the instrument's. Rejected: tuning criteria until an exemplar passes. A criterion changes only
+when it is wrong about the rule, through a version bump and a ledger entry; if the exemplar really
+breaks the rule, the row stays failed and the ruling names the file and line.
+
+## `inspect --json` leaves the graph's size to `inspect --graph` (2026-11-25)
+
+Founder rule: no command is slower than it was before campaign 2 (`fa44b9b`) on any spec, in wall time or in
+CPU time. `inspect --json` was, on the three largest smoke specs (PagerDuty 1.35 times the wall time and 1.65
+times the CPU time), and a third of that was one number: `model.graphBytes`, the size `graph.ndjson` would
+have. Counting it means packing every record of the graph the way the file writes it, which on PagerDuty took
+longer than reading the spec. Nothing but the size gate reads the number.
+
+So the model block of `inspect --json` no longer has `graphBytes`. It keeps the digest, which hashes every
+node once and packs nothing. `inspect --graph` prints the model block alone with `graphBytes`, as the design
+said it would (design-pr3 3.15, G2.2), and the flag check now accepts it; before, the command read `--graph`
+but the check in front of it refused the flag, so no run reached it. The size gate is measured where it was:
+`test/graph-corpus.test.ts` counts the bytes the writer writes for every corpus spec, and a bench row that
+wants the number runs `inspect <spec> --graph` and reads `graphBytes`. No bench file read it from
+`inspect --json`, so no stick file changes with this.
+
+The same rule moved four other costs out of `inspect --json`, none of which changes a byte it prints: the
+legacy view is no longer built to print nine counts (`legacySummary` reads them from the graph); JSON text is
+parsed once, not once to name its format and once to load it; a JSON document that names no other file is no
+longer copied whole by the bundler; and a command that reads a spec no longer loads the generation inputs, the
+MCP server emitter or the `yaml` package before it needs them (`src/commands/spec-load.ts`,
+`test/startup-imports.test.ts`).
+
+`generate` had the same rule to meet against main, and its time is two gates: the kit's strict typecheck in
+this process and the Go toolchain in its own. They ran one after the other. The Go gate is now begun before the
+typecheck and read after it (`beginGoGate`): its four commands run in their old order on a worker thread, and
+its line prints where it always did. On petstore that is 0.76 times main's wall time (95% 0.74 to 0.78, nine
+paired rounds, run the way bench perf runs them). It is not free:
+the two gates share the machine's cores, and the run's CPU time rose from 1.03 to 1.05 times main's. A module
+with more than 1 MB of Go source (`CONCURRENT_GATE_BYTES`) is gated after the typecheck as before, because both
+hold gigabytes there. Setting that constant to 0 puts every run back to one gate after the other.
+
+What would flip it: a reader of `inspect --json` that needs the size on every run. It then asks with
+`--graph`, or the writer's packing is made cheap enough to print the size by default again.
+
+## A kit of a spec with no scheme sends the credential when set and still says it declares none (2026-11-25)
+
+Decision 3 of the 2026-11-22 entry said a client sends `Authorization: Bearer` only when the credential is set,
+when the spec declares no scheme. Until now only the MCP server did. The TypeScript, Python and Go SDKs, the CLI
+and the HTTP baseline of `check` sent nothing, so `credential.env` read `(none)` on those surfaces. They now send
+`<PREFIX>_API_KEY` (or `api.tokenEnv`) as a bearer, or in the `auth.fallback` header, when it is set, and call
+without it when it is not. `auth.fallback: none` still turns all of it off. The CLI's command table now records
+`auth: bearer` for such a kit, where it recorded `none`.
+
+What did not change is what the docs say about the API. Since 2026-08-24 a kit of a spec with no scheme has said
+"This API does not declare authentication", and the first version of the fix dropped that line and printed an
+Authentication section that read as if a key were required. README, AGENTS.md and MAINTAINING.md keep the line,
+and README and AGENTS.md add one sentence naming the optional credential and saying it is sent only when set.
+The docs tell this case apart from a declared scheme by the view's one scheme being the fallback (`$default`,
+which an OpenAPI component name cannot spell). Kits of specs that declare a scheme do not change.
+
+Kit bytes of no-scheme specs change, so `test/fixtures/quality/golden.json` is re-captured: four of the seven
+tracked kits (customer, jikan, widget, kit-cold) change in their SDKs, CLI and docs, with identity, operation IDs
+and surface check IDs unchanged.
+
+What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
+header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
+credential becomes opt in.
+
+## The reader's worker starts at the CLI entry, and the evaluator keeps results that used a summary (2026-11-25)
+
+Two things run differently in `routes`, `fleet`, `read` and `adapt`. Neither changes what is read:
+`routes --json` is byte-identical before and after on 501 pinned clones, timing fields aside.
+
+First, the CLI entry starts the reader's worker before it loads the runtime and the command (a command
+row says so with `readsSource`). The worker used to start when the command reached its read. It is now
+started before the environment is cut down to the allowlist, so it shares the main thread's environment
+(`SHARE_ENV`) instead of copying it at start: what it reads, and what a child it starts (python3)
+inherits, is the environment the main thread holds when the read is asked for. The reader writes to no
+environment variable. The python3 reader is started as soon as the files are listed, before the witness
+scan and the dialect packs, and collected where it was. What would flip it: a reader that must write to
+its environment; the worker then goes back to a copy and is started after the cut.
+
+Second, `memo` in `src/read/eval/summaries.ts` never kept a body result that used a summary or that the
+depth cap cut, so every caller of a helper that calls itself (a token getter and its refresh fallback)
+read the helper's bodies again: openai-node read 95,139 bodies for 1,825 functions, livekit 58,656. Such a
+result is now kept (`closed`) when reading the body again must give the same result, and reused only then:
+
+- every cycle it met closed at or below its own frame, on a summary that is settled or not there yet;
+- no function it reached is on the stack now, and no component it reached has been iterated since;
+- it read no class member or module constant that was still being computed;
+- a result the depth cap cut is reused at the depth it was read at only; another needs the cap to be as
+  far away as its reading went;
+- everything kept is dropped when a key read once with such a result enters `memo`, or when a member the
+  cap once cut is later read whole. A body being read while that happens is not kept.
+
+`auditReuse` is the test seam: with `again` every reusable result is read again and compared. Across
+the 501 clones that is millions of reuses with no difference. openai-node now reads 8,730 bodies and
+livekit 3,210. What would flip it: one audited difference on any source; the rule that let it through
+goes, not the audit.
+
+## A package's declarations are read once, in a thread beside the reader (2026-11-26)
+
+`adapt` existed before the campaign and was 1.76 times slower than pre-campaign main (`fa44b9b`) on the
+resend npm fixture: the reader's worker built a TypeScript program over the package's `.d.ts` files for the
+client's entry, the main thread built the same program again for adapt's declared call paths, and both
+threads loaded the TypeScript compiler. Three things changed, none of them what is read (adapt's output and
+written files are byte-identical on five fixtures, `routes --json` on the 12 smoke sources):
+
+- A read hands back `declaredPaths`, the call paths of the declared surface it read. `adapt --from-dir` uses
+  them and does not read the declarations again; `test/read-declared-paths.test.ts` holds the two lists equal.
+  An installed package is still read on the main thread, with its sandbox, which the worker does not see.
+- `adapt` starts the read of a `--from-dir` folder before it loads its own modules and the spec
+  (`src/adapt/targets.ts`), and loads the compiler only when it transpiles a single-file TypeScript entry.
+- The reader reads the declared surface in a thread of its own while it lowers and evaluates the source
+  (`declaredBeside` in `src/read/index.ts`), when the program is TypeScript or JavaScript and the package
+  ships declarations. If the thread fails, the same call runs on the reader's thread. Cost: a second copy of
+  the compiler in memory for such packages (peak RSS up about 50 MB on the fixture).
+
+What would flip it: a declared surface that needs facts the reader works out first; it then moves back
+onto the reader's thread.
+
+## The text-scanning producers run in a thread beside a large program (2026-11-26)
+
+The witness scan, the generator fingerprint and answer keys, the dialect packs, the route tables and
+delegation need no syntax tree and nothing the evaluator works out; the programs need only the generator
+from them. They are one function of plain data now (`src/read/lexical.ts`). Beside a program with a syntax
+frontend, from 300 KB of listed source, they run in a thread of their own while the frontend and the
+evaluator read the same files; the generator is posted first, the rest when it is done. Under that size, and
+for a source only the old extractors read, they run on the reader's thread as before: starting the thread
+costs more than it saves there (coinbase prime-sdk-java went from 1.13 to 1.35 of main with it). A thread
+that fails is answered by the same call on the reader's thread. `test/read-lexical-thread.test.ts` holds
+the model and the witness equal with the thread and without it. Cost: the files are read once per thread,
+and peak RSS rises (openai-node 420 to 496 MB). What would flip it: a text producer that needs the facts.
+
+## ajv is the one JSON Schema validator, imported by one file (2026-11-25)
+
+The check engine judges a request and a response by compiling the raw schema node of the spec, never the lowered shape, so a misread in the model cannot hide on both sides (design-pr5 decision 2). That needs a JSON Schema validator. Writing one is a second product; `ajv` is the accepted dependency (founder default for campaign 2), pinned to the exact version 8.20.0 with no caret.
+
+Rules:
+- `src/contract/validators.ts` is the only file that imports `ajv`. Every other file asks the contract for a `SchemaHandle`. A second importer is a review failure.
+- No `ajv-formats`. The formats the engine asserts (date, date-time, uuid, email, uri, ipv4, ipv6, int32, int64, byte) are hand-written functions registered on the instance; a format the engine does not know passes and is never a finding.
+- The validator never fetches: no `loadSchema`, no remote `$ref`. The document is already bundled by the loader.
+- `$data` stays off. The two security fixes in 8.18.0 (CVE-2025-69873, `pattern` with `$data`) and 8.19.0 (prototype pollution through `format` with `$data`) are both on that path, and a spec is input from outside.
+- No generated validator code is written to a kit. ajv runs inside Lockstep only; the generated kit still imports nothing new.
+
+What was read before pinning (2026-11-25): the ajv release notes through 8.20.0, `docs/json-schema.md` and the options page at that tag, and the published package manifest. 8.20.0 drops Node 16 and 21 and adds 22 and 24; Lockstep needs Node 22 or later. The package is CommonJS with no `exports` map and four small dependencies (fast-deep-equal, fast-uri, json-schema-traverse, require-from-string).
+
+What would flip it: a measured compile cost on the 612-operation Stripe spec that per-pointer lazy compilation cannot bring under the CE-10 memory and time limits would move the choice to a validator that interprets instead of compiling; a spec dialect ajv cannot be taught with one node rewrite (`dialectNode`) would add a second class behind the same file, not a second importer.
+
+## `lockstep check` runs on the evidence engine: exit codes, read-only by default, placeholder credentials, v3 JSON, removed flags (2026-11-25)
+
+What changed: `check` no longer compares generated clients with a reference server compiled from the same model. It calls every operation through each subject (the TypeScript, Python sync and async, and Go SDKs, the CLI, the MCP server, and a control sender that sends the request the spec itself describes), records every exchange on a real socket, and judges each one against the raw document (`src/engine`, `src/judge`, design-pr5). The engine before it stays reachable as `check --legacy` until its modules are deleted.
+
+Rules:
+- Exit codes. 0: no finding fails the run; operations that could not be proven are listed and do not fail it. 1: at least one finding blamed on an SDK, the CLI, the MCP server, the docs or the API, at certain or high confidence, with a gating code, not in the baseline. 2: cannot judge (a bad flag, no subject loads, the target does not answer, every answer is 401 or 403, the spec declares a credential and none is set, the spec is refused, more operations are omitted than `--max-omitted` allows, or the spec is GraphQL: REST judgments only). There is no INCONCLUSIVE exit 1 any more. A spec with omitted operations above the threshold was exit 1 and is now exit 2: nothing is generated or sent for it. A webhooks-only spec was exit 0 and is now exit 2: it has no call to judge.
+- A live target (`--base-url`, alias `--against`) is read-only by default. Every request passes one admission function: only GET and HEAD without a declared side effect, at most 500 requests, 2 per second, each tagged with the run and the subject. `--allow-writes <host>` opens writes to that host; deletes are sent only for resources the run created, from a ledger file that survives a crash (`check --teardown <run dir>`).
+- On a live target a case is sent only when it writes nothing and names no path value. An id the engine made up addresses nothing on a real API, and its 404 would be read as a finding. Flows reach those operations with ids the target returned.
+- No subject process holds the real credential. Subjects are configured with a placeholder (`lsph_` and 32 hex digits, new per run); the proxy swaps it for the secret only on requests it admits, only at the places the spec's security schemes name. `--trust-subjects` is the explicit opt-out for kit subjects. The run directory never holds the secret, and on a live run it holds shapes and salted hashes of bodies unless `--keep-values` is given.
+- `check --json` prints `lockstep.check/v3`: kernel findings, the fingerprints that fail the run, quarantined findings (blame `input`, `standin`, `lockstep`), and one row per operation with one cell per subject. An operation is `proven` only when every subject of the run is proven for it. `src/findings/legacy/check.ts` reads v3 and the recorded v2.
+- The verdict is made from what the run wrote (`judgeRun`), so `rejudge(runDir)` gives the same findings byte for byte. `--record` keeps the run directory, `--replay` answers from one.
+- A flag is never ignored. Removed, exit 2 with the replacement named: `--ir` and `--gen <dir>` (pass the spec and `--kit <dir>`), `--no-sweep` (use `--limit`), `--require-oracle` (always on), `--header` and `--mcp` (not read by the engine). Flags of later stages (`--self-test`, `--evolve`, `--report`, `--published`) exit 2 with "not available in this build". `--max-omitted` applies to every target, not only the local check.
+- `--scenarios <file>` runs the flows of that file and nothing else: no derived case and no planned flow is added to it. This is what keeps the flag from being ignored (bench CE-14 compares the operation table with and without it).
+- `--limit <n>` caps the cases and the flows; without it every derived case runs. The default of 20 sampled scenarios is gone.
+
+Choices taken in the build, each open to the founder:
+- The control is not one of the subjects an operation must be proven on, unless it is the only subject (`--subject control`). It is the reference the subjects are compared with.
+- Requests to a loopback target default to 100 per second (2 per second everywhere else): there is no one to be polite to on this machine, and the bench runs the live rows against loopback.
+- Planted faults (a 429 with Retry-After, a 503, a dropped answer) run on the list, get and create of the first resource only, not of every resource: a subject that retries waits about a second per planted answer, so every further resource adds about ten seconds per subject and tests the same retry code again.
+- The CLI subject's calls are split over four hosts on a stand-in run above 300 calls. The CLI host starts a process per call; on Whop that was 116 of 125 seconds, and is 44 seconds split. A live target and a replay are never split.
+- `src/corpus-check.ts` and `src/corpus-gate/run.ts` pass `--legacy`: they read the v2 verdict and are ported with the delete stage.
+
+What would flip it: a real pilot that needs writes on by default for a sandbox it owns (then a project-file setting, never a default); a credential scheme that most kits use and that a placeholder cannot serve (then `--trust-subjects` needs a per-scheme form); a finding class that only shows on later resources under faults (then the fault sample grows and the time cost is paid).
+
+## `check` judges the kit the project ships; audit and trust clients are engine subjects; a path id is compared with the input (2026-11-25)
+
+Decided while the self-test, audit, trust and the reference server were joined to the engine (PR 5, integration stage). Each rule came from a measured miss.
+
+- `lockstep check` in a project judges the kit at `generate.out` when one is there (`--kit`, then the working directory, then `generate.out`; `--gen` forces a fresh kit). Before this it generated a fresh kit and passed a project whose committed kit was wrong: bench row CE-02 killed 0 of 42 planted mutants. After: 32 of 42, and the 10 left are named in the stage report.
+- A kit generated from another revision of the spec is bound by operationId when its manifest names a route the spec no longer has. Before this the operation read as "no binding" and check exited 0 (bench CE-17 and CE-18 were red; both pass now).
+- New code `LS-REQ-PATH-VALUE` (gating, high): a path value that passes its schema and is not the value the call was given. Only scalars are compared, and only when the call names the operation. Before this a request to another record's id raised nothing (the self-test missed it on every subject). Measured for false reds: 0 findings on the 2,096 derived cases of the six regrade specs and on bench CE-01 (7 specs, six subjects).
+- The MCP surface of a Lockstep kit is read as returning the body it received (response map "identity"), like the other five surfaces. In code mode the one SDK call is made by the host's own program, so the value is the SDK's. Before this every lie in an MCP return value was held at medium and never failed a run (self-test 74% on mcp; 100% now). Measured for false reds on bench CE-01. A client whose mapping is unknown (a published SDK) keeps full confidence only for an empty result and for fewer rows than the pages held.
+- audit and trust hand their configured clients to `runCheck` as subjects (`CheckOptions.extra`). The second run loop that asked each client for the control's calls is gone, and with it the forced keeping of body values on a live audit (decision D10 holds again). A client that does not load is named in a note and is not a finding against it; when none loads the run cannot judge.
+- `lockstep audit` that passes with no client configured exits 2 ("no client is configured, so no client was compared"): an audit compares clients, and the API against the spec alone is `trust`.
+- The exported vitest is run from its own folder by file name: an absolute path through a symlink (a temp dir on macOS) made vitest find no test, so the exported test "failed" on a fixed kit.
+
+What would flip it: a kit whose MCP tools reshape answers (then the manifest must say so per surface and the map goes back to unknown for it); a spec where two operations swap operationIds between revisions (then binding by operationId names the wrong method and the rule needs the path shape too); a buyer who wants a no-client audit to be a pass.
+
+## The engine before the evidence engine is deleted; its harness stays as a test driver; what did not move (2026-11-25)
+
+Decided in the delete stage of PR 5 (campaign 2). The rule was: one check engine, so the old one goes in the same pull request that makes the new one the product.
+
+Deleted from `src`:
+- `check.ts`, `check-coverage.ts`, `raw-oracle.ts`, `oracle-check.ts`: the four sampled checks, the coverage table, the raw-spec oracle and the oracle mode. Replaced by `src/engine`, `src/judge`, `src/verdict`. The `--max-omitted` rule moved to `src/subjects/omitted.ts`.
+- `propose.ts`: replaced by `src/flows/plan.ts` and `src/commands/propose.ts`.
+- `docs-run.ts`: its fence reader is `src/subjects/docs.ts`. Check no longer runs README examples (the docs subject is not wired into a run).
+- `regression.ts`, `audit-explain.ts`, and the report shapes of the audit before the engine in `audit.ts`: the audit folder no longer writes regression candidates or a CI workflow, and `explain` reads the code table.
+- `format.ts` (`formatFailure`, `formatFailures`), `mutate.ts` (bench row DM-13 version 2 reads `check --self-test`).
+- `check --legacy` and `check --ir`. `--legacy` is refused by name with exit 2.
+- bench labs `drift`, `mcp-eval`, `ci-proof`, and the `docs-run` lab command.
+
+Moved out of the product, kept as a test driver under `test/helpers/legacy`: `harness.ts`, `go/harness.ts`, `py-wire.ts`, `audit-normalize.ts`, `audit-difference.ts` and the scenario runner of `scenario.ts`. About twenty test files prove emitter behavior (transport, pagination, form bodies, SSE, Python packaging, Go) by sending calls through this harness and comparing with plain HTTP. Porting each to `kitSubjects`, `startProxy` and `judgeCall` is real work that belongs with the emitter rewrites (PR 6 and PR 7); deleting them would have removed coverage of code that ships. The product build no longer contains the harness.
+
+Kept in `src`, with the importer that keeps it:
+- `scenario.ts`, cut down to the scenario file's shape and reader: `src/github/commands.ts` imports its `Scenario` type and `src/audit.ts` its reader.
+- `wire.ts`: `bench/lab/polar-live.ts`, `bench/lab/polar-official.ts`, and the test harness.
+- `paginate.ts`: `bench/lab/compare-b.ts`, and the test harness.
+- `spec-wire.ts`: `src/legacy-emit/reference-values.ts`, `bench/lab/polar-python.ts`.
+
+What this broke on purpose, and is not fixed:
+- `src/corpus-check.ts` and `src/corpus-gate/run.ts` spawn `check --legacy` and read the four-claim verdict. After the reference server became the stand-in the old check already failed Harbor (its README examples name seed ids the stand-in does not hold) while still passing the widget fixture; how many corpus documents it failed was not measured. `corpus-check` now gets exit 2 from its child and reports it. The corpus gate's check stage runs the engine (`src/corpus-gate/run.ts` drops `--legacy` and reads the `lockstep check: PASS` line). The corpus harness and its recorded evidence are built on four claims; moving them to `lockstep.check/v3` is its own change.
+- `bench/lab/kit-benchmark.ts` and `bench/lab/generation-lab.ts` report their sampled check as not run.
+
+What the tests showed when they were moved onto the engine, each still red and listed in `test/MIGRATION-pr5.md`: the stand-in pages an offset list with no total forever, so a correct offset pager is reported as throwing; a Go model that lacks a declared field passes because the value round-trips through `ExtraFields`; the Python SDK draws two request findings on a spec that declares `Content-Type` as a header parameter. Check also does not print the reduced-fidelity lines the old one printed beside its result.
+
+What would flip it: a decision that the corpus gate matters before PR 6 (then port it first and nothing else); the emitter rewrites landing (then the tests under `test/helpers/legacy` move onto engine subjects and the folder is deleted).
+
+## Review fixes of PR 5: what counts as a fault of the subject, and what was cut (2026-11-26)
+
+Two adversarial reviews measured the engine on the real regrade specs. Most failing findings there were false, three gates passed without measuring what they claimed, and a spec could inject a shell command into an exported file. What was decided while fixing it:
+
+- A request with no body is a finding only when the spec requires the body, or when the call was given content that never left. An optional body the call left empty is not a fault, and a missing body never also counts as a missing content type. Before: 27 of 34 failing findings on Clerk were this.
+- A deepObject array has no spelling in OpenAPI. The decoder reads `a[0]=x`, `a[]=x` and `a=x` as one value, in a query and in a form body, and the judge compares the decoded value. The kits should still settle on one spelling; that is the emitters' work (PR 6, PR 7). Before: 2,921 failing findings on a fresh Stripe kit. After: 766, which are other things (Python writes `True` in forms, an array of objects loses its index, Go sends zero values, the TypeScript, CLI and MCP surfaces send `[object Object]` for a deepObject object); none was triaged one by one.
+- An SDK error with no request on the wire, for an input the spec accepts, fails the run (`LS-REQ-NOT-SENT`). A usage refusal of the CLI or the MCP server is advisory (`LS-REQ-INPUT-REFUSED`), because the host builds the arguments and a surface may leave an input out by design. A subject that made calls, proved none and has no finding cannot be judged: exit 2, not a pass.
+- A pair of operation and subject with a finding that fails the run is `failed`, whatever its other calls proved.
+- The kit's own guards are off while it is a subject: the MCP server gets a result budget nothing reaches and its destructive tools enabled, the CLI gets `--yes`. The proxy's admission policy is the guard for a live API. Cost: the budget cut and the confirmation prompt are not exercised by `check`.
+- An offset walk is scripted with an empty page for any offset the script holds no page for. A pager that jumps by a size of its own is then judged for the rows it skips (the Go pager does: it adds 20 where the page held 2) instead of being fed page 1 until its cap of 5,000 requests.
+- The proxy drops a call's exchanges from the recording server once they are handed on. Before, every body of a run stayed in memory: Clerk peaked at 4.1 GB, now 0.7 GB.
+- The self-test plants only on a call the subject made and the judge proved, counts a kill only through a finding from that subject's own call, and says in its output that a request or result lie does not pass through the subject's code. It starts its subjects through the same function a check run does (`startRunSubjects`). A proxy hook that would send a request lie for real was not built.
+- Flow expectations: `status` (authored) and `gone-after-delete` are judged. `round-trip` and `visible-in-list` were planned and never judged; they are cut from the planner and the type, because an API that normalizes what it stores or pages its lists would fail them without being wrong.
+- `LS-SPEC-KEYWORD-NOT-JUDGED` is raised (set aside as the engine's own, and named in the run's notes). `LS-SPEC-EXAMPLE-INVALID` is reported as one count in the notes, not one finding per example: Whop alone has examples failing on 308 operations and the first audit must stay readable.
+- The docs subject runs with `--subject docs`, only when named, and no operation has to be proven on it.
+- One reader of the scenario format (`readScenarioFile` in `src/flows/authored.ts`); `src/scenario.ts` is its throwing face for audit and diff. `corpus-check` reads `lockstep.check/v3`; its four rows are now by blamed party (SDKs, CLI, MCP server, everything else).
+- A header name, a path or any other text from a spec is one quoted shell word in a repro command, and a comment line of an exported file cannot hold a line break.
+
+Not done, on purpose: the old harness stays under `test/helpers/legacy` as a test driver until the emitter rewrites land (porting about twenty emitter tests is PR 6 and PR 7 work, and deleting them now would lose their cover); `src/wire.ts`, `src/paginate.ts` and `src/spec-wire.ts` keep their bench lab importers; the kit generator's memory on Stripe (2.1 GB) is over the 2 GB budget by itself.
+
+What would flip it: an emitter that writes one deepObject array spelling (then the decoder can name the others as advisory); a proxy plant hook (then request lies are sent for real and the self-test's wording changes back); a founder decision that advisory `LS-REQ-INPUT-REFUSED` should fail a run.
+
+## PR 5 review fixes, second round: what is a spelling, the harness deleted, and the memory of a large check (2026-11-26)
+
+The first round left 766 failing findings on a fresh Stripe kit and the old harness under `test/helpers/legacy`. Decided:
+
+- A finding fails the run only when the wire shows a value that differs from what the spec defines. Where OpenAPI leaves the text open, the decoder reads the spelling and the judge compares the value: `True` for a boolean in a form or query (OAS 3.1.1 Appendix B leaves typed text to the implementation and recommends `true`), an array of objects written without its index, an object as bracket-named multipart parts (3.0 ignores `style` for multipart, 3.1 applies it), an array part, an empty object left out of a multipart body. Each is named once in the new advisory `LS-REQ-TEXT-SPELLING`. `[object Object]`, a zero value the caller did not give and a missing field still fail. Stripe on a fresh kit: 2,921 failing findings before the first round, 766 after it, 95 now, all read by class and real (TypeScript writes a deepObject object in the query as `[object Object]`, 83; Go sends zero values for fields not given, 12).
+- A declared input the SDK has no field or keyword for (the host says so) is `LS-KIT-CONSTRUCT-DROPPED`, advisory, blamed on the subject. Before, check passed with nothing said.
+- The legacy harness is deleted. Every test that drove an SDK through it runs subjects on recording servers and is judged by the engine (test/MIGRATION-pr5.md lists each file and the gaps). `src/wire.ts` and the cursor reader of `src/paginate.ts` moved to `bench/lab`, the only readers; the rest of `src/paginate.ts`, `src/sse.ts` and `src/severity.ts` are deleted.
+- A spec with 500 operations or more gets its check kit from a child process: the generator's heap (0.8 GB for the legacy view of Stripe) stays in the check process otherwise, because V8 keeps the pages. Below 500 the kit is generated in process, so small specs pay no process start. The Go host build gets a soft heap limit of 1536 MiB unless the environment sets one (Stripe: 2.5 GB to 1.8 GB, about 4 s slower). A Stripe check now peaks at 1.9 GB in its largest process.
+- CE-16 version 2 fails a self-test that could not measure a subject (`selfTest.unproven`).
+- The Go host returns the value a Go caller reads through the Go types: every `ExtraFields` map is cleared before it is encoded, so a declared field the struct lost is `LS-DEC-FIELD-DROPPED` instead of riding along in the catch-all. No gating finding moved on the six real specs.
+- CE-05 and CE-09 version 2 plant into the build as it is now (the model view in `subjects/kit.js`, the runtime in `legacy-emit/ts-runtime.js`); entries by founder-default.
+- The kit child builds the graph only and runs with a 1536 MB V8 heap ceiling, retried without it when the child runs out of memory; the Go host build runs two backend workers. Stripe's largest process: 1.7 GB.
+- One call per planted fault: the 429 on a read, the timeout on a list, the 503 on the create (a write, where a retry must carry its key), and on the stand-in the faults of each kit surface run on a second host beside its cases. Before, nine fault calls per subject ran after the cases in one lane, and each is a real wait: check on Harbor took 18 s against 7 s for the anchor fa44b9b, now 6.4 s. Cost: each retry path is exercised on one operation per subject, not three. The 3 s TypeScript retry after a 429 was the runtime, proven on the wire: the SDK called fetch 1,017 ms into the call and the bytes reached the recording server's socket 3,005 ms after the first request. A bare fetch does the same on Node 26.7.0 (undici 8.9.0) and not on Node 22.23.2: a request to an origin with an idle kept-alive socket is held until two seconds before the keep-alive timeout the server announced (Node's default 5 s). The recording server now announces 2 s, so nothing is held, and each surface plants its faults on a host of its own. Harbor and petstore end in about 4 s. Not a defect of the kit's retry code, so check reports nothing for it; a Node 26 caller of any fetch-based SDK against a server with a 5 s keep-alive pays it.
+
+Not done, on purpose: request and result lies of the self-test are still applied to the recorded exchange, not sent through a proxy hook; the output says so. The five test helpers the port added (`kit-rig`, `judged-call`, `kit-pager`, `kit-calls`, `subjects-on-sessions`) overlap and should become one.
+
+What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
+
 
 ## Landing B vendors four more tree-sitter grammars (2026-11-23). This extends "The source reader parses with tree-sitter (2026-11-18)"
 

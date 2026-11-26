@@ -1,0 +1,18 @@
+{
+  "spec": "s53-guru-spotify.com_sonallux",
+  "counts": {
+    "diagnostic-now-carried": 3,
+    "response-ref-now-typed": 296,
+    "sibling-ref-now-ref": 8
+  },
+  "normalized": {
+    "inlinedV1": 1,
+    "inlinedGraph": 2,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 88,
+    "graph": 88
+  }
+}

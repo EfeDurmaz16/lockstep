@@ -1,0 +1,20 @@
+{
+  "spec": "s53-jira",
+  "counts": {
+    "diagnostic-added": 249,
+    "diagnostic-moved": 6,
+    "diagnostic-now-carried": 3,
+    "diagnostic-refused-operation": 1,
+    "diagnostic-reworded": 1
+  },
+  "normalized": {
+    "inlinedV1": 24,
+    "inlinedGraph": 24,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 480,
+    "graph": 480
+  }
+}

@@ -117,7 +117,8 @@ describe("dispatch through the built CLI", () => {
   it("<command> --help prints that command's help and runs nothing", () => {
     const result = lockstep(["check", "--help"]);
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("four sampled checks");
+    expect(result.stdout).toContain("lockstep check [spec]");
+    expect(result.stdout).toContain("lockstep.check/v3");
   });
 
   // F1 kernel review: publish, artifact-proof, stats, ingest and the corpus-* commands had no help

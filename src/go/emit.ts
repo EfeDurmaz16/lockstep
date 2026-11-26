@@ -17,7 +17,7 @@ import type { ApiIR, Operation, Param, Schema } from "../ir.js";
 import { operationsOf, operationRouteRef } from "../ir.js";
 import { dispatchParams } from "../schema.js";
 import { GoModels, type GoScalar, type GoType } from "./model.js";
-import { GoNames, goDoc, goEnvPrefix, goExported, goLocal, goPackageName, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
+import { GoNames, goDoc, goExported, goLocal, goString, goTag, goTagName, sanitizeDoc } from "./names.js";
 import {
   GO_HEADER,
   GO_RUNTIME_NAMES,
@@ -32,6 +32,8 @@ import {
   type GoRuntimeContext,
 } from "./runtime.js";
 import { goDocsFiles } from "./docs.js";
+import type { EmittedSymbol, EmittedSymbols } from "../client/bind.js";
+import { adapterGo, adapterGoTypeStem, adapterPageable, legacyKeyOf, type LegacyNames } from "../legacy-emit/adapter.js";
 import { goFormat } from "./format.js";
 
 /** The oldest Go the module supports: range-over-func iterators (1.23) and the omitzero tag (1.24). */
@@ -45,16 +47,14 @@ export interface GoSurfaceRow {
 }
 
 export interface GoKitOptions {
-  /** The rows of the kit's surface plan, so Go names follow TypeScript and Python. */
-  surface: readonly GoSurfaceRow[];
+  /** The kit's client model and its lookups: the Go service and method of each operation, the page strategy, the package. */
+  planned: LegacyNames;
   /** SDK version, from the kit. */
   version: string;
   /** Display name, e.g. `Harbor`. */
   product: string;
-  /** Repository URL from `publish.repository`, used for the module path. */
+  /** Repository URL from `publish.repository`. The module path is the identity's, which already reads it. */
   repository?: string;
-  /** The generator's own answer to "does this operation get a pager". */
-  isPageable: (op: Operation) => boolean;
 }
 
 export type GoResultKind = "pointer" | "value" | "none" | "stream" | "download";
@@ -90,6 +90,9 @@ export interface GoKitPlan {
   module: string;
   pkg: string;
   envPrefix: string;
+  /** The env names NewClient reads: the kit's one credential name and its base URL name. */
+  tokenEnv: string;
+  baseUrlEnv: string;
   floor: string;
   operations: GoOperationPlan[];
   /** Go struct name to the JSON members its schema declares. The check harness
@@ -102,6 +105,8 @@ export interface GoKitPlan {
 export interface GoKit {
   files: Record<string, string>;
   plan: GoKitPlan;
+  /** What the emitter wrote, for bind: each service method and its AutoPaging iterator. */
+  emitted: EmittedSymbols;
 }
 
 /** `https://github.com/acme/harbor-sdk.git` -> `github.com/acme/harbor-sdk/go`; else a placeholder the README tells the owner to change. */
@@ -124,21 +129,21 @@ interface Built {
 }
 
 export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
-  const pkg = goPackageName(options.product || api.name);
-  const envPrefix = goEnvPrefix(pkg);
-  const module = goModulePath(pkg, options.repository, options.version);
+  const { planned } = options;
+  const model = planned.model;
+  const pkg = model.identity.packages.goPackage;
+  const { envPrefix, credentialEnv: tokenEnv, baseUrlEnv } = model.identity;
+  const module = model.identity.packages.goModule;
   const names = new GoNames([...GO_RUNTIME_NAMES, "Client"]);
   const ops = operationsOf(api);
   const graphql = ops.some((op) => op.graphql);
+  const opByKey = new Map(ops.map((op) => [legacyKeyOf(planned, op), op] as const));
+  // Service fields and method names are the model's (src/client/names/collisions.ts); this emitter only lays them out.
   const services = new Map<string, { field: string; type: string; methods: Set<string>; built: Built[] }>();
-  const serviceFieldNames = new Set(["Do"]);
-  for (const row of options.surface) {
-    const resource = row.semantic.ts.resource;
-    if (services.has(resource)) continue;
-    let field = goExported(resource, "API");
-    while (serviceFieldNames.has(field)) field = `${field}API`;
-    serviceFieldNames.add(field);
-    services.set(resource, { field, type: names.take(`${field}Service`), methods: new Set(), built: [] });
+  for (const key of model.operations.keys()) {
+    const go = adapterGo(model, key);
+    if (!go || services.has(go.service)) continue;
+    services.set(go.service, { field: go.service, type: names.take(`${go.service}Service`), methods: new Set(), built: [] });
   }
   const models = new GoModels(api, names);
   const authSchemes = compiledAuthSchemes(api);
@@ -153,16 +158,17 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
   let stream = false;
   let form = false;
   let multipart = false;
-  for (const row of options.surface) {
-    const index = ops.findIndex((op) => op.id === row.operationId && op.method.toUpperCase() === row.method && op.path === row.path);
-    const op = ops[index];
-    if (!op || op.graphql) continue;
-    const service = services.get(row.semantic.ts.resource)!;
-    const candidates = goMethodNames(row.semantic.ts.method, op, service.field, returnsRows(op, models, options.isPageable(op)));
-    let method = candidates.find((name) => !service.methods.has(name)) ?? candidates[candidates.length - 1]!;
-    while (service.methods.has(method)) method = `${method}Op`;
+  const emitted: EmittedSymbol[] = [];
+  for (const key of model.operations.keys()) {
+    const op = opByKey.get(key);
+    const go = adapterGo(model, key);
+    if (!op || op.graphql || !go) continue;
+    const index = ops.indexOf(op);
+    const service = services.get(go.service)!;
+    const method = go.method;
     service.methods.add(method);
-    const built = buildOperation(op, index, service, method, models, names, requirementsFor(op), options.isPageable(op));
+    const built = buildOperation(op, index, service, method, adapterGoTypeStem(model, key), models, names, requirementsFor(op), adapterPageable(model, key));
+    emitted.push({ key, path: [service.field, method], ...(built.plan.pager ? { pager: [service.field, built.plan.pager] } : {}) });
     if (built.plan.pager) {
       pagination = true;
       service.methods.add(built.plan.pager);
@@ -180,6 +186,8 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     pkg,
     product: options.product || pkg,
     envPrefix,
+    tokenEnv,
+    baseUrlEnv,
     baseUrl: api.baseUrl,
     version: options.version,
     apiVersion: api.version,
@@ -217,6 +225,8 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
     module,
     pkg,
     envPrefix,
+    tokenEnv,
+    baseUrlEnv,
     floor: GO_FLOOR,
     operations: [...services.values()].flatMap((service) => service.built.map((built) => built.plan)),
     declared: models.declaredMembers(),
@@ -226,35 +236,7 @@ export function generateGoKit(api: ApiIR, options: GoKitOptions): GoKit {
   for (const name of Object.keys(files)) {
     if (name.endsWith(".go")) files[name] = goFormat(files[name]!);
   }
-  return { files, plan };
-}
-
-/**
- * Go method names for a surface row, best first; the last is the name
- * TypeScript uses, the fallback when a shorter one is taken.
- *
- * - TypeScript falls back to the namespaced operationId when it cannot name an
- *   operation (GitHub's actions/list-x becomes actions_listX). The service
- *   already groups the call, so Go drops the namespace and a prefix that
- *   repeats the service: Orgs.ListX, not Orgs.ActionsListX or Orgs.OrgsListX.
- * - List promises rows. A read that answers one object, raw JSON or a file is
- *   a Get, and a server-sent event stream is a Stream.
- */
-export function goMethodNames(tsMethod: string, op: Pick<Operation, "id" | "stream">, serviceField: string, rows: boolean): string[] {
-  const full = goExported(tsMethod, "Call");
-  const namespaced = /^[A-Za-z][A-Za-z0-9]*_([a-z][A-Za-z0-9_]*)$/.exec(tsMethod);
-  let method = namespaced && op.id.includes("/") ? goExported(namespaced[1]!, "Call") : full;
-  if (method.length > serviceField.length && method.startsWith(serviceField) && /[A-Z]/.test(method.charAt(serviceField.length))) {
-    method = method.slice(serviceField.length);
-  }
-  if (!rows && /^List(?=[A-Z0-9]|$)/.test(method)) method = `${op.stream ? "Stream" : "Get"}${method.slice(4)}`;
-  return method === full ? [full] : [method, full];
-}
-
-/** True when the operation answers rows: a JSON list, or a page the pager walks. */
-function returnsRows(op: Operation, models: GoModels, pageable: boolean): boolean {
-  if (op.stream || (op.successMediaType && !/json/i.test(op.successMediaType))) return false;
-  return pageable || models.resolve(op.success).kind === "array";
+  return { files, plan, emitted: { target: "go", operations: emitted } };
 }
 
 function compiledAuthSchemes(api: ApiIR): Record<string, GoAuthSchemeSpec> {
@@ -294,12 +276,12 @@ function buildOperation(
   index: number,
   service: { field: string; type: string },
   method: string,
+  opName: string,
   models: GoModels,
   names: GoNames,
   auth: string[][],
   pageable: boolean,
 ): Built {
-  const opName = goExported(op.id, "Operation");
   const route = operationRouteRef(op);
   // Path arguments, positional after ctx.
   const usedLocals = new Set<string>();
@@ -497,7 +479,7 @@ function buildOperation(
   let pager: string | undefined;
   let pagerItem: string | undefined;
   if (pageable && op.pagination && resultType && !op.stream && resultKind !== "download" && resultKind !== "none") {
-    const item = pageItemType(models, op, resultType);
+    const item = pageItemType(models, op, opName, resultType);
     pager = `${method}AutoPaging`;
     pagerItem = item.expr;
     const p = op.pagination;
@@ -549,7 +531,7 @@ function canonicalHeader(name: string): string {
   return name.split("-").map((part) => part ? part[0]!.toUpperCase() + part.slice(1).toLowerCase() : part).join("-");
 }
 
-function pageItemType(models: GoModels, op: Operation, result: GoType): GoType {
+function pageItemType(models: GoModels, op: Operation, opName: string, result: GoType): GoType {
   const path = op.pagination?.itemsPath;
   if (!path || path === "$") return result.kind === "slice" && result.elem ? result.elem : { expr: "json.RawMessage", kind: "raw" };
   let schema: Schema = op.success;
@@ -562,7 +544,7 @@ function pageItemType(models: GoModels, op: Operation, result: GoType): GoType {
   if (resolved.kind !== "array") return { expr: "json.RawMessage", kind: "raw" };
   // The struct field type was already built when the response type was; asking
   // again with the same schema object returns the same Go type.
-  const arrayType = models.typeOf(schema, `${goExported(op.id)}Item`);
+  const arrayType = models.typeOf(schema, `${opName}Item`);
   return arrayType.elem ?? { expr: "json.RawMessage", kind: "raw" };
 }
 

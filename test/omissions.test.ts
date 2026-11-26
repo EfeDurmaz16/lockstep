@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 import { formatInspect } from "../src/adapter.js";
 import { operationsOf } from "../src/ir.js";
-import { UNMODELED, formatDegraded, omissionSeverity, scanUnmodeled } from "../src/omissions.js";
-import { parseOpenApi } from "../src/parse.js";
+import { DIAGNOSTIC_CODE_TABLE as UNMODELED, formatOmissionRows as formatDegraded, omissionSeverity } from "../src/graph/diagnostics.js";
+import { scanUnmodeled } from "../src/graph/legacy-loss.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 const fixture = (name: string): string => readFileSync(new URL(`./fixtures/parse-fidelity/${name}`, import.meta.url), "utf8");
 

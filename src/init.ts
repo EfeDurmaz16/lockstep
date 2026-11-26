@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseSpecText } from "./source/document.js";
 import { customerTemplateDir } from "./project.js";
 import { discoverSpec, isEmptySpec, relativeSpecPath, SPEC_DIRS, type SpecCandidate, type SpecDiscovery } from "./spec-discovery.js";
 import { unsupportedFormatMessage } from "./spec-format.js";
@@ -40,7 +40,7 @@ function specHints(specPath: string): { title?: string; server?: string; authReq
   if (!existsSync(specPath)) return { authRequired: false };
   try {
     const text = readFileSync(specPath, "utf8");
-    const raw = specPath.endsWith(".json") || text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
+    const raw = parseSpecText(text);
     if (!isRecord(raw)) return { authRequired: false };
     const info = isRecord(raw.info) ? raw.info : {};
     const title = typeof info.title === "string" && info.title.trim() ? info.title.trim() : undefined;
@@ -246,5 +246,14 @@ export function formatInit(result: InitResult, cwd = process.cwd()): string {
   lines.push("  lockstep generate");
   lines.push(result.stub ? "  lockstep check --allow-stub" : "  lockstep check");
   lines.push("Wire adapters/ to your published SDKs, then lockstep audit.");
+  if (result.stub) lines.push(...NO_SPEC_NEXT);
   return `${lines.join("\n")}\n`;
 }
+
+/** The no-spec path, printed wherever a run ends without a spec (init with nothing to read, run on a docs page). */
+export const NO_SPEC_NEXT: readonly string[] = [
+  "No spec yet? Start from what the API already ships:",
+  "  lockstep org <name>       facts about a company's SDKs, CLIs and MCP servers, from its GitHub org",
+  "  lockstep fleet <sdk>...   compare published SDKs with each other and with the docs",
+  "  lockstep recover          draft an OpenAPI file from SDKs, traffic or docs",
+];

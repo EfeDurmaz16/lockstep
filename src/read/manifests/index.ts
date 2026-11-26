@@ -3,10 +3,8 @@
  * repository, in reader order (the files that state a hash or a count first). A reader that throws is a
  * failure row, never a manifest: the facts stage writes it as "not compared", never as a fact.
  */
-import { RateLimited } from "../../org/github.js";
-import { OfflineMiss } from "../../org/store.js";
-import { BudgetSpent } from "../../org/types.js";
 import type { RepoView } from "../../org/repo-view.js";
+import { stopsTheRun } from "../../org/stops.js";
 import type { GeneratorFingerprint } from "../dialects/fingerprint.js";
 import { apimdReader } from "./apimd.js";
 import { embeddedSpecReader } from "./embedded-spec.js";
@@ -26,10 +24,6 @@ export const MAX_MANIFEST_FILES = 8;
 /** One reader may take at most this many of the 8, so a folder of 30 spec files does not crowd out the version headers. */
 const MAX_FILES_PER_READER = 4;
 
-/** Errors that mean the run itself must stop (a spent budget, a rate limit, an offline miss), not that one file is unreadable. */
-function stopsTheRun(error: unknown): boolean {
-  return error instanceof BudgetSpent || error instanceof RateLimited || error instanceof OfflineMiss;
-}
 
 export async function readManifests(view: RepoView, generator: GeneratorFingerprint, options: { maxFiles?: number } = {}): Promise<{ manifests: Manifest[]; failed: ManifestFailure[] }> {
   const maxFiles = options.maxFiles ?? MAX_MANIFEST_FILES;

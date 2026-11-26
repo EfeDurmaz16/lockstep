@@ -1,0 +1,479 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Envelope API",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "ENVELOPE_API_KEY",
+      "baseUrl": "ENVELOPE_BASE_URL"
+    },
+    "python": {
+      "credential": "ENVELOPE_API_API_KEY",
+      "baseUrl": "ENVELOPE_API_BASE_URL"
+    },
+    "go": {
+      "credential": "ENVELOPE_API_KEY",
+      "baseUrl": "ENVELOPE_BASE_URL"
+    },
+    "cli": {
+      "credential": "ENVELOPE_API_API_KEY",
+      "baseUrl": "ENVELOPE_API_BASE_URL"
+    },
+    "mcp": {
+      "credential": "ENVELOPE_API_KEY",
+      "baseUrl": "ENVELOPE_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "envelope-api",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "EnvelopeClient"
+    },
+    "python": {
+      "name": "envelope-api",
+      "importRoot": "src",
+      "module": "envelope_api",
+      "clientClass": "EnvelopeClient",
+      "asyncClientClass": "AsyncEnvelopeClient"
+    },
+    "go": {
+      "module": "example.com/envelope",
+      "dir": "go",
+      "pkg": "envelope",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "envelope-api",
+      "entry": "bin/envelope-api.mjs"
+    },
+    "mcp": {
+      "bin": "envelope-api-mcp",
+      "entry": "bin/envelope-api-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /accounts",
+      "operationId": "listAccounts",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "accounts",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "accounts",
+          "list"
+        ],
+        "asyncPath": [
+          "accounts",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Accounts",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "accounts",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_accounts_list"
+      },
+      "docs": {
+        "resource": "accounts",
+        "method": "list"
+      }
+    },
+    {
+      "key": "POST /v1/payment-links",
+      "operationId": "createPaymentLink",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "paymentLinks",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "payment_links",
+          "create"
+        ],
+        "asyncPath": [
+          "payment_links",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "amount",
+                "name": "amount"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "PaymentLinks",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewPaymentLink",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "payment-links",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_payment_links_create"
+      },
+      "docs": {
+        "resource": "paymentLinks",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/payment-links/{id}",
+      "operationId": "getPaymentLink",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "paymentLinks",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "payment_links",
+          "get"
+        ],
+        "asyncPath": [
+          "payment_links",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "PaymentLinks",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "payment-links",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_payment_links_get"
+      },
+      "docs": {
+        "resource": "paymentLinks",
+        "method": "get"
+      }
+    },
+    {
+      "key": "POST /v1/payments",
+      "operationId": "createPayment",
+      "kind": "create",
+      "pageable": false,
+      "streaming": false,
+      "safe": false,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "payments",
+          "create"
+        ],
+        "args": [
+          {
+            "slot": "body"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "payments",
+          "create"
+        ],
+        "asyncPath": [
+          "payments",
+          "create"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": [],
+          "body": {
+            "mode": "fields",
+            "fields": [
+              {
+                "wire": "source_id",
+                "name": "source_id"
+              },
+              {
+                "wire": "amount_money",
+                "name": "amount_money"
+              }
+            ]
+          }
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Payments",
+        "method": "Create",
+        "pathArgs": [],
+        "body": {
+          "type": "NewPayment",
+          "optional": false,
+          "encoding": "json"
+        }
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "payments",
+          "create"
+        ],
+        "positionals": [],
+        "flags": {},
+        "bodyFlag": "--data"
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_payments_create"
+      },
+      "docs": {
+        "resource": "payments",
+        "method": "create"
+      }
+    },
+    {
+      "key": "GET /v1/payments/{id}",
+      "operationId": "getPayment",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "payments",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "payments",
+          "get"
+        ],
+        "asyncPath": [
+          "payments",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Payments",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "payments",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_payments_get"
+      },
+      "docs": {
+        "resource": "payments",
+        "method": "get"
+      }
+    },
+    {
+      "key": "GET /user",
+      "operationId": "getUser",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "user",
+          "get"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "user",
+          "get"
+        ],
+        "asyncPath": [
+          "user",
+          "get"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "User",
+        "method": "Get",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "user",
+          "get"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "envelope_user_get"
+      },
+      "docs": {
+        "resource": "user",
+        "method": "get"
+      }
+    }
+  ]
+}

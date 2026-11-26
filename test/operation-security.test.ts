@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 describe("OpenAPI operation security", () => {
   it("keeps an operation override when root security is explicitly public", () => {

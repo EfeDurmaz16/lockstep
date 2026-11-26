@@ -1,7 +1,7 @@
 import { parse as parseYaml } from "yaml";
 import type { Omission } from "../src/ir.js";
-import { scanUnmodeled } from "../src/omissions.js";
-import { parseOpenApi } from "../src/parse.js";
+import { scanUnmodeled } from "../src/graph/legacy-loss.js";
+import { parseOpenApi } from "./helpers/compat.js";
 
 /**
  * The keyword-ablation oracle. It does not read the parser's code or the

@@ -6,16 +6,26 @@
 // - "the API sends webhooks" is the spec, read by bench: OpenAPI 3.1 webhooks or x-webhooks (v2; v1
 //   read the subject's ir.json). No spec pinned: unknown. The signature scheme is not part of OpenAPI:
 //   it is a hint from the subject's model (its webhooks.signature) used only to sign a delivery; a
-//   test signer the SDK ships is used when there is no hint.
-// - The TypeScript verifier is a module the package exports under a subpath that names webhooks; its
-//   exported functions are listed by importing it. A verifier is a function named verify*, construct*
-//   or unwrap*; a test signer is sign* or generate*(Test|Header|Signature)*; a typed error is an
-//   exported class whose name ends in Error and names verification, signature or webhook.
+//   test signer the SDK ships is used when there is no hint; with neither, bench signs the way the
+//   public Standard Webhooks spec does (webhook-id, webhook-timestamp, webhook-signature: "v1," and
+//   the base64 HMAC-SHA256 of "id.timestamp.body" under a whsec_ secret). A verifier that accepts none
+//   of these was not exercised: unknown, never red.
+// - The TypeScript verifier is found in two places (v3; v2 knew only the first, so an SDK whose
+//   verifier is a method of its client had "no verifier"):
+//   1. a module the package exports under a subpath that names webhooks; its exported functions are
+//      listed by importing it;
+//   2. a member of the constructed client whose name names webhooks; its methods are listed from the
+//      live object, through the same host every other row calls the SDK with.
+//   A verifier is a function named verify*, construct* or unwrap*; a test signer is sign* or
+//   generate*(Test|Header|Signature)*; a typed error is a class whose name ends in Error and names
+//   verification, signature or webhook.
 // - The Python verifier is a module under the import package whose file name names webhooks, with a
-//   def of the same name shapes (read as text; SEC-12 runs the Python verifier).
-// - The behavior check signs with the scheme the API declares (algorithm, headers, prefix and signed
-//   payload in the model), or with the SDK's own test signer, then verifies and tampers one byte.
-import { createHmac } from "node:crypto";
+//   def of the same name shapes (read as text; SEC-12 runs the Python verifier). It is asked for only
+//   when the subject ships a Python SDK (v3).
+// - The behavior check signs as above, then verifies and tampers one byte.
+// - Raw-body guidance is a doc that names webhooks and tells the reader to pass the body as it came:
+//   "raw body", "raw bytes", "raw JSON string", "do not parse it first" (v3 added the last two).
+import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,12 +36,15 @@ import { runProcess } from "../../core/proc.js";
 import { readIr } from "../../core/roles.js";
 import type { SpecModel } from "../../core/spec.js";
 import type { EvidenceRef } from "../../core/types.js";
+import type { OpBinding } from "../../../src/wirekit/index.js";
+import { tryWorker } from "./probe.js";
 import { ref } from "./refs.js";
+import { packageOf, tsPackage } from "./support.js";
 
 const WEBHOOK_SPEC = "file:bench/criteria/security/data/webhooks.yaml";
 const PROJECT = "bench/criteria/security/data/webhooks-project.yaml";
 const SECRET = "bench_docs_a2_secret";
-const RAW_BODY = /\braw (request )?body\b|\braw bytes\b|\bexact bytes\b|\bunparsed\b|re-?serializ|\bbytes that were signed\b/i;
+const RAW_BODY = /\braw (request )?body\b|\braw bytes\b|\bexact bytes\b|\bunparsed\b|re-?serializ|\bbytes that were signed\b|\braw (json )?(string|payload|text)\b|\b(do not|don't|never) parse (it|the body|the payload)\b/i;
 
 interface Signature {
   algorithm?: string;
@@ -64,16 +77,19 @@ function webhooksOf(ctx: { spec(): SpecModel | undefined; subject: { root: strin
   return { events: specEvents(model), ...(ir?.webhooks?.signature ? { signature: ir.webhooks.signature } : {}) };
 }
 
-/** Module files the TypeScript package exports under a subpath that names webhooks. */
-function tsWebhookModules(root: string): string[] {
-  const path = join(root, "package.json");
-  if (!existsSync(path)) return [];
-  const pkg = JSON.parse(readFileSync(path, "utf8")) as { exports?: Record<string, unknown> };
+/** Module files a TypeScript package (any of the given package roots) exports under a subpath that names webhooks. */
+function tsWebhookModules(roots: readonly string[]): string[] {
   const out: string[] = [];
-  for (const [key, value] of Object.entries(pkg.exports ?? {})) {
-    if (!/webhook/i.test(key)) continue;
-    const target = typeof value === "string" ? value : value && typeof value === "object" ? ((value as Record<string, unknown>).import ?? (value as Record<string, unknown>).default ?? (value as Record<string, unknown>).require) : undefined;
-    if (typeof target === "string" && existsSync(join(root, target))) out.push(join(root, target));
+  for (const root of new Set(roots)) {
+    const path = join(root, "package.json");
+    if (!existsSync(path)) continue;
+    const pkg = JSON.parse(readFileSync(path, "utf8")) as { exports?: Record<string, unknown> };
+    if (!pkg.exports || typeof pkg.exports !== "object") continue;
+    for (const [key, value] of Object.entries(pkg.exports)) {
+      if (!/webhook/i.test(key)) continue;
+      const target = typeof value === "string" ? value : value && typeof value === "object" ? ((value as Record<string, unknown>).import ?? (value as Record<string, unknown>).default ?? (value as Record<string, unknown>).require) : undefined;
+      if (typeof target === "string" && existsSync(join(root, target)) && !out.includes(join(root, target))) out.push(join(root, target));
+    }
   }
   return out;
 }
@@ -103,48 +119,140 @@ interface TsReport {
   tamperedError?: string;
   typedError?: boolean;
   signerDriven?: boolean;
+  /** How the accepted delivery was signed: the declared scheme, the SDK's test signer, or Standard Webhooks. */
+  scheme?: "declared" | "signer" | "standard-webhooks";
+  /** The verifier's answer to a Standard Webhooks delivery when that was the only way to sign and it was refused. */
+  standardError?: string;
+  /** Where the functions were found: a webhooks module, or a member of the client. */
+  where?: string;
   error?: string;
 }
 
-function tsDriver(modulePath: string, input: { body: string; tampered: string; headers?: Record<string, string>; secret: string; now: number }): string {
+interface ProbeInput {
+  body: string;
+  tampered: string;
+  /** Headers signed with the scheme the subject's model declares, when it declares one bench can compute. */
+  headers?: Record<string, string>;
+  secret: string;
+  now: number;
+  /** A Standard Webhooks delivery of the same body, with its own secret. */
+  standard: { headers: Record<string, string>; secret: string };
+}
+
+/**
+ * The probe both readers share (plain JavaScript, written into a driver file). `fns` is a list of
+ * [name, function, this]; `classes` maps a name to a class. It names the verifier and the signer,
+ * signs (declared scheme, else the SDK's signer, else Standard Webhooks), verifies, then tampers.
+ */
+const PROBE = String.raw`async function benchWebhookProbe(fns, classes, input) {
+  const out = { functions: fns.map(([name]) => name), classes: Object.keys(classes) };
+  const leaf = (name) => name.split(".").pop();
+  const verifier = fns.find(([name]) => /^(verify|construct|unwrap)/i.test(leaf(name)));
+  const signer = fns.find(([name]) => /^(sign|generate\w*(test|header|signature))/i.test(leaf(name)));
+  out.verifier = verifier && verifier[0]; out.signer = signer && signer[0];
+  const typed = out.classes.filter((name) => /error$/i.test(name) && /(verif|signature|webhook)/i.test(name));
+  const call = (entry, ...args) => entry[1].call(entry[2], ...args);
+  const shapes = (body, headers, secret) => [() => call(verifier, body, headers, { secret, nowSeconds: input.now }), () => call(verifier, body, headers, secret)];
+  let headers = input.headers;
+  let secret = input.secret;
+  let scheme = headers ? "declared" : undefined;
+  if (!headers && signer) {
+    for (const attempt of [() => call(signer, input.body, { secret: input.secret, timestamp: input.now }), () => call(signer, input.body, input.secret)]) {
+      try { const signed = await attempt(); if (signed && typeof signed === "object") { headers = signed; out.signerDriven = true; scheme = "signer"; break; } } catch {}
+    }
+  }
+  const accept = async (hdrs, sec) => {
+    let last;
+    for (const candidate of [0, 1]) {
+      try { await shapes(input.body, hdrs, sec)[candidate](); return { shape: candidate }; } catch (error) { last = String(error && error.message || error).slice(0, 160); }
+    }
+    return { error: last };
+  };
+  let shape;
+  if (verifier && headers) {
+    const result = await accept(headers, secret);
+    if (result.shape !== undefined) { shape = result.shape; out.good = "accepted"; } else { out.good = "rejected"; out.goodError = result.error; }
+  } else if (verifier && input.standard) {
+    const result = await accept(input.standard.headers, input.standard.secret);
+    if (result.shape !== undefined) { shape = result.shape; out.good = "accepted"; headers = input.standard.headers; secret = input.standard.secret; scheme = "standard-webhooks"; }
+    else out.standardError = result.error;
+  }
+  if (shape !== undefined) {
+    out.scheme = scheme;
+    try { await shapes(input.tampered, headers, secret)[shape](); out.tampered = "accepted"; }
+    catch (error) {
+      out.tampered = "rejected";
+      const name = error && error.constructor && error.constructor.name;
+      out.tamperedError = String(name || typeof error);
+      out.typedError = typed.some((cls) => error instanceof classes[cls]) || (Boolean(name) && !["Error", "TypeError", "SyntaxError", "RangeError"].includes(name) && /(verif|signature|webhook)/i.test(name));
+    }
+  }
+  return out;
+}
+`;
+
+function tsDriver(modulePath: string, input: ProbeInput): string {
   return `// bench docs/A2: list the webhook module's exports, then verify a good and a tampered delivery.
-const out = { functions: [], classes: [] };
+${PROBE}
+let out = { functions: [], classes: [] };
 try {
   const mod = await import(${JSON.stringify(pathToFileURL(modulePath).href)});
-  const input = ${JSON.stringify(input)};
+  const fns = [];
+  const classes = {};
   for (const [name, value] of Object.entries(mod)) {
     if (typeof value !== "function") continue;
-    if (/^class\\s/.test(Function.prototype.toString.call(value))) out.classes.push(name); else out.functions.push(name);
+    if (/^class\\s/.test(Function.prototype.toString.call(value))) classes[name] = value; else fns.push([name, value, undefined]);
   }
-  const verifier = out.functions.find((name) => /^(verify|construct|unwrap)/i.test(name));
-  const signer = out.functions.find((name) => /^(sign|generate\\w*(test|header|signature))/i.test(name));
-  out.verifier = verifier; out.signer = signer;
-  const typed = out.classes.filter((name) => /error$/i.test(name) && /(verif|signature|webhook)/i.test(name));
-  const shapes = (body, headers) => [() => mod[verifier](body, headers, { secret: input.secret, nowSeconds: input.now }), () => mod[verifier](body, headers, input.secret)];
-  let headers = input.headers;
-  if (!headers && signer) {
-    for (const attempt of [() => mod[signer](input.body, { secret: input.secret, timestamp: input.now }), () => mod[signer](input.body, input.secret)]) {
-      try { const signed = await attempt(); if (signed && typeof signed === "object") { headers = signed; out.signerDriven = true; break; } } catch {}
-    }
-  }
-  if (verifier && headers) {
-    let shape;
-    for (const candidate of [0, 1]) {
-      try { await shapes(input.body, headers)[candidate](); shape = candidate; out.good = "accepted"; break; } catch (error) { out.good = "rejected"; out.goodError = String(error && error.message || error).slice(0, 160); }
-    }
-    if (shape !== undefined) {
-      try { await shapes(input.tampered, headers)[shape](); out.tampered = "accepted"; }
-      catch (error) {
-        out.tampered = "rejected";
-        const name = error && error.constructor && error.constructor.name;
-        out.tamperedError = String(name || typeof error);
-        out.typedError = typed.some((cls) => error instanceof mod[cls]) || (Boolean(name) && !["Error", "TypeError", "SyntaxError", "RangeError"].includes(name) && /(verif|signature|webhook)/i.test(name));
-      }
-    }
-  }
+  out = await benchWebhookProbe(fns, classes, ${JSON.stringify(input)});
 } catch (error) { out.error = String(error && error.message || error).slice(0, 200); }
 process.stdout.write(JSON.stringify(out) + "\\n");
 `;
+}
+
+/**
+ * The adapter the host loads to read the live client: the methods of every member whose name names
+ * webhooks (own and inherited, the constructor left out), probed like a module's exports.
+ */
+function clientAdapter(input: ProbeInput): string {
+  return `// bench docs/A2 probe adapter (bench/criteria/docs/webhooks.ts): a verifier that is a method of the client.
+${PROBE}
+function methodsOf(owner, label) {
+  const out = [];
+  const seen = new Set();
+  for (let proto = owner; proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) {
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      if (name === "constructor" || name.startsWith("_") || seen.has(name)) continue;
+      seen.add(name);
+      let value;
+      try { value = owner[name]; } catch { continue; }
+      if (typeof value === "function") out.push([label + "." + name, value, owner]);
+    }
+  }
+  return out;
+}
+export async function invoke(ctx) {
+  const client = ctx.client;
+  const fns = [];
+  const keys = new Set();
+  for (let proto = client; proto && proto !== Object.prototype; proto = Object.getPrototypeOf(proto)) for (const name of Object.getOwnPropertyNames(proto)) keys.add(name);
+  for (const key of keys) {
+    if (!/webhook/i.test(key)) continue;
+    let member;
+    try { member = client[key]; } catch { continue; }
+    if (member && typeof member === "object") fns.push(...methodsOf(member, "client." + key));
+  }
+  if (!fns.length) return { functions: [], classes: [] };
+  return benchWebhookProbe(fns, {}, ${JSON.stringify(input)});
+}
+`;
+}
+
+/** A Standard Webhooks delivery of a body (standardwebhooks.com): the three webhook-* headers and a whsec_ secret. */
+function signStandard(body: string, now: number): { headers: Record<string, string>; secret: string } {
+  const raw = randomBytes(24);
+  const id = "msg_bench_docs_a2";
+  const signature = createHmac("sha256", raw).update(`${id}.${now}.${body}`, "utf8").digest("base64");
+  return { headers: { "webhook-id": id, "webhook-timestamp": String(now), "webhook-signature": `v1,${signature}` }, secret: `whsec_${raw.toString("base64")}` };
 }
 
 /** Headers for a body signed with the declared scheme, when bench can compute it (HMAC-SHA256 only). */
@@ -167,7 +275,7 @@ function rawBodyGuidance(root: string): string | undefined {
 export const a2 = defineCriterion({
   id: "docs/A2",
   area: "docs",
-  version: 2,
+  version: 3,
   owner: 9,
   mode: "machine",
   buyerFirst: false,
@@ -189,27 +297,47 @@ export const a2 = defineCriterion({
     const tampered = body.replace('"n":1', '"n":2');
     const declared = signDeclared(webhooks.signature, body, now);
 
-    const tsModules = tsWebhookModules(ctx.subject.root);
+    const input: ProbeInput = { body, tampered, ...(declared ? { headers: declared } : {}), secret: SECRET, now, standard: signStandard(body, now) };
+    const wantTs = ctx.has("ts");
+    const wantPython = ctx.has("python");
+    const entry = tsPackage(ctx.subject)?.entry;
+    const tsModules = wantTs ? tsWebhookModules([ctx.subject.root, ...(entry ? [packageOf(entry)?.dir ?? ctx.subject.root] : [])]) : [];
     let ts: TsReport | undefined;
     for (const modulePath of tsModules) {
       const driver = join(ctx.scratch, "a2-ts.mjs");
-      writeFileSync(driver, tsDriver(modulePath, { body, tampered, ...(declared ? { headers: declared } : {}), secret: SECRET, now }));
+      writeFileSync(driver, tsDriver(modulePath, input));
       const run = await runProcess(process.execPath, [driver], { cwd: ctx.scratch, timeoutMs: 60_000 });
       try {
         const report = JSON.parse(run.stdout.trim().split("\n").pop() ?? "") as TsReport;
+        report.where = "webhook module";
         if (report.verifier || !ts) ts = report;
         if (report.verifier) break;
       } catch {
         evidence.push({ kind: "exit", summary: `TypeScript driver exit ${run.exit}: ${run.stderr.trim().split("\n").pop()?.slice(0, 160) ?? ""}` });
       }
     }
-    if (ts) evidence.push({ kind: "result", summary: `TypeScript webhook module: functions ${ts.functions.join(", ") || "none"}; classes ${ts.classes.join(", ") || "none"}${ts.good ? `; good delivery ${ts.good}` : ""}${ts.tampered ? `; one byte flipped ${ts.tampered}${ts.tamperedError ? ` (${ts.tamperedError})` : ""}` : ""}${ts.error ? `; import error ${ts.error}` : ""}` });
+    // No verifier in a webhooks module: read the live client (a verifier that is a method of a client member).
+    if (wantTs && !ts?.verifier && entry) {
+      const adapter = join(ctx.scratch, "a2-client-adapter.mjs");
+      writeFileSync(adapter, clientAdapter(input));
+      const worker = await tryWorker(ctx, "ts", { adapter, bindings: { "probe:webhooks": { kind: "adapter" } as OpBinding } });
+      if ("error" in worker) evidence.push({ kind: "result", summary: `TypeScript client: the host did not start (${worker.error})` });
+      else {
+        const result = await worker.call("probe:webhooks", { path: {}, query: {}, headers: {}, cookies: {} }, "call");
+        if (result.outcome.kind === "value" && result.outcome.value && typeof result.outcome.value === "object") {
+          const report = result.outcome.value as TsReport;
+          report.where = "client member";
+          if (report.verifier || !ts) ts = report;
+        } else if (result.outcome.kind === "error") evidence.push({ kind: "result", summary: `TypeScript client probe failed: ${result.outcome.error.className}: ${result.outcome.error.message.slice(0, 160)}` });
+      }
+    }
+    if (ts) evidence.push({ kind: "result", summary: `TypeScript ${ts.where ?? "webhook module"}: functions ${ts.functions.join(", ") || "none"}; classes ${ts.classes.join(", ") || "none"}${ts.good ? `; good delivery ${ts.good}${ts.scheme ? ` (signed by ${ts.scheme})` : ""}` : ""}${ts.tampered ? `; one byte flipped ${ts.tampered}${ts.tamperedError ? ` (${ts.tamperedError})` : ""}` : ""}${ts.standardError ? `; a Standard Webhooks delivery was refused (${ts.standardError})` : ""}${ts.error ? `; import error ${ts.error}` : ""}` });
 
-    const pyModules = pyWebhookModules(ctx.subject.root);
+    const pyModules = wantPython ? pyWebhookModules(ctx.subject.root) : [];
     const pyText = pyModules.map((path) => readFileSync(path, "utf8")).join("\n");
     const pyVerifier = /^def (verify|construct|unwrap)\w*\(/m.exec(pyText)?.[0];
     const pySigner = /^def (sign|generate_\w*(test|header|signature))\w*\(/m.exec(pyText)?.[0];
-    evidence.push({ kind: "file", summary: `Python webhook modules: ${pyModules.length}; verifier ${pyVerifier ? pyVerifier.slice(4, -1) : "none"}; test signer ${pySigner ? pySigner.slice(4, -1) : "none"}` });
+    if (wantPython) evidence.push({ kind: "file", summary: `Python webhook modules: ${pyModules.length}; verifier ${pyVerifier ? pyVerifier.slice(4, -1) : "none"}; test signer ${pySigner ? pySigner.slice(4, -1) : "none"}` });
 
     if (!ts?.verifier && !pyVerifier) return ctx.fail(`the spec declares ${events} webhook event(s) and no SDK ships a signature verifier`, evidence);
 
@@ -223,15 +351,15 @@ export const a2 = defineCriterion({
         if (ts.tampered === "accepted") broken.push(`the TypeScript ${ts.verifier} accepts a delivery with one byte of the body changed`);
         else if (!ts.typedError) broken.push(`the TypeScript ${ts.verifier} rejects a tampered delivery with an untyped error (${ts.tamperedError ?? "?"})`);
       }
-    } else parts.push("the TypeScript SDK ships no verifier");
-    if (!pyVerifier) parts.push("the Python SDK ships no verifier");
+    } else if (wantTs) parts.push("the TypeScript SDK ships no verifier");
+    if (wantPython && !pyVerifier) parts.push("the Python SDK ships no verifier");
     if (!ts?.signer && !pySigner) parts.push("no SDK ships a test signer");
     else if (ts?.signer && !declared && !ts.signerDriven) parts.push(`the TypeScript test signer ${ts.signer} could not be driven`);
     const guidance = rawBodyGuidance(ctx.subject.root);
     if (guidance) evidence.push({ kind: "file", summary: `raw-body guidance in ${guidance}` });
     else parts.push("no doc tells the reader to verify the raw request body");
     if (broken.length) return ctx.fail(broken.join("; "), evidence);
-    if (!measured) return ctx.unknown(`a verifier ships, but bench could not sign a delivery for it (no declared HMAC scheme and no drivable test signer)${parts.length ? `; also: ${parts.join("; ")}` : ""}`, evidence);
+    if (!measured) return ctx.unknown(`a verifier ships, but bench could not sign a delivery for it (no declared HMAC scheme, no drivable test signer, and it accepts no Standard Webhooks delivery)${parts.length ? `; also: ${parts.join("; ")}` : ""}`, evidence);
     if (parts.length) return ctx.partial(`the TypeScript verifier accepts a signed delivery and rejects a one-byte change with a typed error; ${parts.join("; ")}`, evidence);
     return ctx.pass("a verifier and a test signer ship, a signed delivery verifies, a one-byte change raises a typed error, and the docs say to pass the raw body", evidence);
   },

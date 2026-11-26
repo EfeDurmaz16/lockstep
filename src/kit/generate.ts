@@ -1,0 +1,246 @@
+/**
+ * generateKit (design-pr3 3.12 and 4.18, M2.3): one pure generation. The
+ * model is planned once from the graph, the generation inputs and the lock;
+ * the lock this generation writes is lockFrom of that model; the emitter
+ * groups (src/legacy-emit/kit.ts) render each when first reached, in the
+ * kit's fixed order, and bind() checks the emitters wrote the planned names
+ * before the manifests are rendered.
+ *
+ * generateKit is pure: no file read or write, no environment, no clock, no
+ * module state. Everything it reads is in its arguments, which is why the
+ * caller hands it the legacy view it already loaded (the view keeps the
+ * loaded document the loss pass and the example projections read) and, for
+ * `--previous`, the previous spec's view. writeKit is the only writer.
+ *
+ * The kit-root lockstep.yaml is the user's file once it exists: it is output
+ * only when the inputs say the kit dir has none, and writeKit never writes over
+ * one. CHANGELOG.md is rendered from the release state the inputs carry
+ * (src/kit/release.ts); generateKit never reads the file.
+ */
+import { createHash } from "node:crypto";
+import { unlinkSync } from "node:fs";
+import { join } from "node:path";
+import { lockFrom, type LockV2 } from "../lock/v2.js";
+import { planClient } from "../client/plan.js";
+import type { ClientModel } from "../client/model.js";
+import { ledgerRowLine, strictFailures, type LedgerRow } from "../client/ledger.js";
+import { indexGraph } from "../graph/index.js";
+import { graphOfView, legacyOrigin, toLegacyIr } from "../graph/legacy.js";
+import type { ApiGraph } from "../graph/types.js";
+import type { ApiIR } from "../ir.js";
+import type { Digest } from "../source/document.js";
+import { atomicWriteGenerated, ensureSafeDirectory, readRegularFileWithin } from "../safe-write.js";
+import { parseArtifactManifest, type ArtifactManifest } from "../release-artifacts.js";
+import { legacyNamesOf } from "../legacy-emit/adapter.js";
+import type { PreviousKit } from "../legacy-emit/docs.js";
+import { kitGroups } from "../legacy-emit/kit.js";
+import type { GenerateOptions } from "../legacy-emit/plan.js";
+import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
+import { MCP_CLASSIC_MAX } from "./options.js";
+
+export interface KitFile {
+  readonly path: string;
+  text(): string;
+}
+
+export interface GeneratedKit {
+  readonly model: ClientModel;
+  readonly lock: LockV2;
+  readonly graphDigest: Digest;
+  /** Things the operator should know about the kit (the MCP server plan's notices). */
+  readonly notices: readonly string[];
+  /** The capability ledger: what each target keeps, degrades or omits (design-pr3 4.15). */
+  readonly ledger: readonly LedgerRow[];
+  /** Lazy, in a fixed order: source copy, graph, lock, SDKs, CLI, MCP, docs, manifests last. Each emitter group renders when first reached. */
+  files(): Iterable<KitFile>;
+}
+
+/** `generate --strict` on a kit in which a target omits something the spec declares. Nothing is written. */
+export class StrictError extends Error {
+  readonly rows: readonly LedgerRow[];
+  constructor(rows: readonly LedgerRow[]) {
+    super(`generate --strict: ${rows.length} ledger row${rows.length === 1 ? "" : "s"} omitted; nothing written\n${rows.map((row) => `  ${ledgerRowLine(row)}`).join("\n")}`);
+    this.name = "StrictError";
+    this.rows = rows;
+  }
+}
+
+/** What the caller already loaded: the legacy view of the spec, and of `--previous`. */
+export interface LoadedViews {
+  /**
+   * The legacy view the emitters read, built from `graph` (legacyApi or parseApiSource). When it holds the
+   * loaded document, the loss pass and the example projections read it and nothing is loaded again. Absent:
+   * toLegacyIr(graph) with no document.
+   */
+  readonly view?: ApiIR;
+  /** The view of inputs.previousSpec. Required when inputs.previousSpec is set. */
+  readonly previous?: ApiIR;
+}
+
+/** The emitters' settings, from the generation inputs. */
+function emitterOptions(inputs: GenerationInputs): GenerateOptions {
+  const identity = inputs.client.identity;
+  // An explicit version (a version flag, release.json) is the kit's version on every surface, the release
+  // workflow's included.
+  const publish = identity.version ? { ...identity.publish, version: identity.version } : identity.publish;
+  const errors = inputs.options.errorNames;
+  return {
+    ...(publish ? { publish } : {}),
+    pythonLie: inputs.options.pythonLie,
+    sanitizeIds: inputs.options.sanitizeIds,
+    pythonFloor: inputs.options.pythonFloor,
+    ...(inputs.spec.text ? { specText: inputs.spec.text } : {}),
+    ...(errors ? { naming: { errors: { ...errors } } } : {}),
+    style: inputs.options.style,
+    mcpMode: inputs.client.mcpMode,
+    ...(inputs.options.mcpServer ? { mcpServer: inputs.options.mcpServer } : {}),
+    registries: inputs.options.registries,
+    ...(inputs.pins.lockstepAction ? { lockstepAction: inputs.pins.lockstepAction } : {}),
+  };
+}
+
+/**
+ * Pure: no file read or write, no environment, no clock, no module state. Throws BindError (when the kit's
+ * files are read) and StrictError when inputs.options.strict and the ledger has omitted rows.
+ */
+export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: LoadedViews = {}): GeneratedKit {
+  const view = loaded.view ?? toLegacyIr(graph);
+  const origin = loaded.view ? legacyOrigin(loaded.view) : undefined;
+  if (origin && origin.graph !== graph) throw new Error("generateKit: the view was built from another graph");
+  const model = planClient(graph, inputs.client, inputs.lock);
+  if (inputs.options.strict) {
+    const omitted = strictFailures(model.ledger);
+    if (omitted.length) throw new StrictError(omitted);
+  }
+  const lock = lockFrom(model, indexGraph(graph), inputs.lock);
+  const sanitize = inputs.options.sanitizeIds;
+  const planned = legacyNamesOf(view, graph, model, sanitize);
+  if (inputs.previousSpec && !loaded.previous) throw new Error("generateKit: inputs.previousSpec needs its loaded view");
+  const previous = loaded.previous ? previousKit(loaded.previous, inputs) : undefined;
+  const { groups, notices } = kitGroups({
+    view,
+    graph,
+    planned,
+    lock,
+    options: emitterOptions(inputs),
+    mcpMode: inputs.client.mcpMode,
+    release: inputs.release,
+    ...(previous ? { previous } : {}),
+    writeProjectFile: inputs.options.writeProjectFile,
+    ...(inputs.options.projectFileText !== undefined ? { projectFileText: inputs.options.projectFileText } : {}),
+    generator: inputs.generator,
+  }, MCP_CLASSIC_MAX);
+  return {
+    model,
+    lock,
+    graphDigest: model.graph,
+    get notices() {
+      return notices();
+    },
+    ledger: model.ledger,
+    files: function* (): Iterable<KitFile> {
+      const seen = new Set<string>();
+      for (const emitter of groups) {
+        for (const [path, text] of Object.entries(emitter.files())) {
+          if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
+          seen.add(path);
+          yield { path, text: () => text };
+        }
+      }
+    },
+  };
+}
+
+/**
+ * The kit `--previous` names, planned with this generation's settings and the kit's lock, so an operation
+ * both specs hold has the name the kit shipped. Explicit per-operation names are left out: a key may name an
+ * operation only the new spec has.
+ */
+function previousKit(previousView: ApiIR, inputs: GenerationInputs): PreviousKit {
+  const graph = graphOfView(previousView);
+  const { names, naming: _naming, ...rest } = inputs.client;
+  const config = { ...rest, ...(names ? { names: { ...names, operations: undefined } } : {}) };
+  const model = planClient(graph, config, inputs.lock);
+  return {
+    api: previousView,
+    ...(inputs.previousSpec?.text ? { specText: inputs.previousSpec.text } : {}),
+    ...(inputs.previousSpec?.version ? { version: inputs.previousSpec.version } : {}),
+    planned: legacyNamesOf(previousView, graph, model, inputs.options.sanitizeIds),
+  };
+}
+
+/**
+ * The kit of a view the caller already holds, in memory, with the inputs of no kit folder and no project file
+ * (viewInputs): the in-memory regenerations of check, audit, the docs run and the other harnesses.
+ */
+export function viewKitFiles(view: ApiIR, invocation: Parameters<typeof viewInputs>[0] = {}): Record<string, string> {
+  return kitFiles(generateKit(graphOfView(view), viewInputs(invocation), { view }));
+}
+
+/** For callers that need the whole kit in memory (verify, tests). */
+export function kitFiles(kit: GeneratedKit): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const file of kit.files()) out[file.path] = file.text();
+  return out;
+}
+
+/** Files older kits wrote that graph.ndjson replaces (design-pr3 G4.8). */
+const RETIRED_FILES = ["ir.json", "ir.skipped.txt"] as const;
+
+/**
+ * Writes the kit. Every group renders first, bind and the manifests included, so a generation that fails (a
+ * BindError, a StrictError, an emitter that throws or runs out of memory) leaves the folder exactly as it was:
+ * no half-written kit, no migrated lock beside old SDK files. Then each file is compared with what the folder
+ * holds, and a file whose bytes are already there is not written again, so a second generate of an unchanged
+ * kit writes nothing. Never writes lockstep.yaml when it exists. A retired ir.json or ir.skipped.txt is removed
+ * when the folder's artifact-manifest.json says Lockstep wrote it with these exact bytes, so an upgraded kit
+ * does not keep a stale IR its manifest no longer lists. Returns the paths written, left and removed.
+ */
+export function writeKit(kit: GeneratedKit, outDir: string): { written: string[]; skipped: string[]; removed: string[] } {
+  const files = kitFiles(kit);
+  ensureSafeDirectory(outDir);
+  const retired = files["graph.ndjson"] !== undefined ? retiredFiles(outDir) : [];
+  const written: string[] = [];
+  const skipped: string[] = [];
+  for (const [path, text] of Object.entries(files)) {
+    let existing: Buffer | undefined;
+    try {
+      existing = readRegularFileWithin(outDir, path, "generated file");
+    } catch {
+      // Absent, or not a regular file: atomicWriteGenerated decides whether it may be replaced.
+      existing = undefined;
+    }
+    if (path === PROJECT_FILE && existing !== undefined) {
+      skipped.push(path);
+      continue;
+    }
+    if (existing !== undefined && existing.equals(Buffer.from(text, "utf8"))) {
+      skipped.push(path);
+      continue;
+    }
+    atomicWriteGenerated(outDir, path, text);
+    written.push(path);
+  }
+  for (const path of retired) unlinkSync(join(outDir, path));
+  return { written, skipped, removed: retired };
+}
+
+/** The retired files the folder's own artifact-manifest.json lists with the bytes they still have. */
+function retiredFiles(outDir: string): string[] {
+  let manifest: ArtifactManifest;
+  try {
+    manifest = parseArtifactManifest(JSON.parse(readRegularFileWithin(outDir, "artifact-manifest.json", "artifact manifest").toString("utf8")));
+  } catch {
+    return [];
+  }
+  return RETIRED_FILES.filter((path) => {
+    const entry = manifest.files.find((row) => row.path === path);
+    if (!entry) return false;
+    try {
+      const bytes = readRegularFileWithin(outDir, path, "retired file");
+      return bytes.length === entry.bytes && createHash("sha256").update(bytes).digest("hex") === entry.sha256;
+    } catch {
+      return false;
+    }
+  });
+}

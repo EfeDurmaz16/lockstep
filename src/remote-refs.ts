@@ -1,14 +1,14 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import { parse as parseYaml } from "yaml";
-import { rewriteRef } from "./overlay.js";
 import { ADDRESS_CLASS_WORDS, classifyAddress } from "./runtime/address.js";
 import { isLoopbackHost } from "./runtime/credentials.js";
+import { remoteTargets, withoutFragment } from "./source/bundle.js";
+import { parseSpecText as parseDocument } from "./source/document.js";
 
 /**
  * Fetches the documents a spec names with `$ref: https://...`, ahead of
- * parsing. `parseOpenApi` is synchronous and never touches the network; it is
- * handed the result as `ParseOptions.remoteDocs` and inlines from it.
+ * parsing. `loadApi` is synchronous and never touches the network; it is
+ * handed the result as `LoadOptions.remoteDocs` and inlines from it.
  *
  * The network is opt-in (`--fetch-refs`), because a spec is input, and a spec
  * that can make the compiler issue requests is a spec that can probe whatever
@@ -27,12 +27,6 @@ import { isLoopbackHost } from "./runtime/credentials.js";
  * The address check runs before the request, so a host that answers DNS with
  * a public address and then a private one (rebinding) is not covered.
  */
-
-type Json = Record<string, unknown>;
-
-function isRecord(value: unknown): value is Json {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export interface RemoteRefOptions {
   /** Injected in tests. Defaults to global fetch. */
@@ -142,39 +136,6 @@ async function readCapped(response: Response, maxBytes: number): Promise<string 
 }
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-
-function withoutFragment(url: URL): string {
-  const copy = new URL(url.href);
-  copy.hash = "";
-  return copy.href;
-}
-
-/** Every `$ref` in `node` that resolves to an http(s) URL, given the URL of the document it sits in. */
-function remoteTargets(node: unknown, baseUrl: string | undefined, refs: Record<string, string> | undefined, out: Set<string>): void {
-  if (Array.isArray(node)) {
-    for (const item of node) remoteTargets(item, baseUrl, refs, out);
-    return;
-  }
-  if (!isRecord(node)) return;
-  if (typeof node.$ref === "string" && !node.$ref.startsWith("#")) {
-    const ref = node.$ref;
-    const mapped = refs && Object.keys(refs).length ? rewriteRef(ref, refs) : ref;
-    // A prefix the overlay maps to a local folder is the customer saying "do not fetch this".
-    if (mapped === ref) {
-      try {
-        const url = /^https?:\/\//i.test(ref) ? new URL(ref) : baseUrl ? new URL(ref, baseUrl) : undefined;
-        if (url) out.add(withoutFragment(url));
-      } catch {
-        // Not a URL: parse names it as an unresolved file ref.
-      }
-    }
-  }
-  for (const value of Object.values(node)) remoteTargets(value, baseUrl, refs, out);
-}
-
-function parseDocument(text: string): unknown {
-  return text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text);
-}
 
 /**
  * Breadth-first over the remote documents reachable from `doc`. Never throws:

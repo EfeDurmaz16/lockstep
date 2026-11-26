@@ -1,0 +1,118 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "C10 Scratch",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "C10_SCRATCH_API_KEY",
+      "baseUrl": "C10_SCRATCH_BASE_URL"
+    },
+    "python": {
+      "credential": "C10_SCRATCH_API_KEY",
+      "baseUrl": "C10_SCRATCH_BASE_URL"
+    },
+    "go": {
+      "credential": "C10SCRATCH_API_KEY",
+      "baseUrl": "C10SCRATCH_BASE_URL"
+    },
+    "cli": {
+      "credential": "C10_SCRATCH_API_KEY",
+      "baseUrl": "C10_SCRATCH_BASE_URL"
+    },
+    "mcp": {
+      "credential": "C10_SCRATCH_API_KEY",
+      "baseUrl": "C10_SCRATCH_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "c10-scratch",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "C10ScratchClient"
+    },
+    "python": {
+      "name": "c10-scratch",
+      "importRoot": "src",
+      "module": "c10_scratch",
+      "clientClass": "C10ScratchClient",
+      "asyncClientClass": "AsyncC10ScratchClient"
+    },
+    "go": {
+      "module": "example.com/c10scratch",
+      "dir": "go",
+      "pkg": "c10scratch",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "c10-scratch",
+      "entry": "bin/c10-scratch.mjs"
+    },
+    "mcp": {
+      "bin": "c10-scratch-mcp",
+      "entry": "bin/c10-scratch-mcp.mjs",
+      "mode": "classic"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /c10/widgets",
+      "operationId": "listWidgets",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "c10Widgets",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "c10_widgets",
+          "list"
+        ],
+        "asyncPath": [
+          "c10_widgets",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "C10Widgets",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "c10-widgets",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "c10_scratch_c10_widgets_list"
+      },
+      "docs": {
+        "resource": "c10Widgets",
+        "method": "list"
+      }
+    }
+  ]
+}

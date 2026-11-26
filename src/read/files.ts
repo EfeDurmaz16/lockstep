@@ -5,7 +5,6 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync, type Dirent } from "node:fs";
 import { basename, join, posix, resolve } from "node:path";
 import { languageOfFile, otherLanguageOfFile, type LanguageId } from "../lang.js";
-import { lexSource, type LexedSource } from "./lex.js";
 import type { SkippedFile, SourceRef } from "./model.js";
 
 export interface SourceFile {
@@ -228,51 +227,6 @@ function selectFiles(files: SourceFile[]): SourceFile[] {
   return out.sort((a, b) => a.rel.localeCompare(b.rel));
 }
 
-/**
- * The text (and the lexed text) of the files one listing returned, kept while the listing lives: the witness
- * scan, the route tables, delegation, the dialect packs, the old extractors and the frontends each read every
- * file, and each read the disk again. At most TEXT_CACHE_CHARS characters are kept; past that a file is read as
- * before. A read that fails is not kept, so it fails again the same way.
- */
-interface TextCache {
-  texts: Map<string, string>;
-  lexed: Map<string, LexedSource>;
-  chars: number;
-}
-
-const TEXT_CACHE_CHARS = 32 * 1024 * 1024;
-const TEXT_CACHES = new WeakMap<SourceFile, TextCache>();
-
-/** The file's text, as readFileSync(path, "utf8") gives it (and throws). */
-export function sourceText(file: Pick<SourceFile, "path">): string {
-  const cache = TEXT_CACHES.get(file as SourceFile);
-  if (!cache) return readFileSync(file.path, "utf8");
-  const known = cache.texts.get(file.path);
-  if (known !== undefined) return known;
-  const text = readFileSync(file.path, "utf8");
-  if (cache.chars + text.length <= TEXT_CACHE_CHARS) {
-    cache.texts.set(file.path, text);
-    cache.chars += text.length;
-  }
-  return text;
-}
-
-/** lexSource of the file's text (from sourceText), once per listing. The result is shared: never change it. */
-export function lexedText(file: Pick<SourceFile, "path" | "language">, text: string): LexedSource {
-  const cache = TEXT_CACHES.get(file as SourceFile);
-  // Only the text the cache holds for the file: another text (a slice, a rewrite) is lexed on its own.
-  if (!cache || cache.texts.get(file.path) !== text) return lexSource(text, file.language);
-  const key = `${file.language}\u0000${file.path}`;
-  const known = cache.lexed.get(key);
-  if (known) return known;
-  const lexed = lexSource(text, file.language);
-  if (cache.chars + text.length <= TEXT_CACHE_CHARS) {
-    cache.lexed.set(key, lexed);
-    cache.chars += text.length;
-  }
-  return lexed;
-}
-
 function sourceFileOf(path: string, rel: string, language: LanguageId, bytes: number, built: boolean, skipped: SkippedFile[], maxFileBytes: number): SourceFile | undefined {
   if (bytes > maxFileBytes) {
     skipped.push({ file: rel, bytes, reason: "too-large" });
@@ -305,12 +259,10 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
   const otherLanguages: Record<string, number> = {};
   const artifacts: SourceArtifacts = { compiled: 0, minified: 0, declarations: 0, gitmodules: false };
 
-  const texts: TextCache = { texts: new Map(), lexed: new Map(), chars: 0 };
   const rootStat = statSync(absolute);
   if (rootStat.isFile()) {
     const language = languageOfFile(absolute);
     const file = language ? sourceFileOf(absolute, basename(absolute), language, rootStat.size, false, skipped, maxFileBytes) : undefined;
-    if (file) TEXT_CACHES.set(file, texts);
     return { files: file && (!wanted || wanted.has(file.language)) ? [file] : [], skipped, otherLanguages, artifacts };
   }
 
@@ -401,7 +353,6 @@ export function listSourceFiles(root: string, options: { languages?: LanguageId[
           continue;
         }
         const file = sourceFileOf(full, rel, language, bytes, built, skipped, maxFileBytes);
-        if (file) TEXT_CACHES.set(file, texts);
         if (file) files.push(file);
       }
     }
@@ -609,3 +560,20 @@ export function globRegex(patterns: readonly string[]): RegExp {
   }
   return re;
 }
+
+/**
+ * The text of a listed file, read from disk once per listing. The packs, the route tables, delegation, the
+ * witness, the frontends and the old extractors each read every file; without this a read opened each file
+ * five or six times (a third of a small Java SDK's read). Keyed by the SourceFile object, so the texts go
+ * when the listing does. Throws as readFileSync does.
+ */
+export function readText(file: SourceFile): string {
+  let text = TEXTS.get(file);
+  if (text === undefined) {
+    text = readFileSync(file.path, "utf8");
+    TEXTS.set(file, text);
+  }
+  return text;
+}
+
+const TEXTS = new WeakMap<SourceFile, string>();

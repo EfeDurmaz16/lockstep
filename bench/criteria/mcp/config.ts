@@ -12,7 +12,9 @@ import { helpText, launchInfo, modelVisible, resultJson, routeFor, valueKeys, wi
 
 const ENV_NAME = /\b([A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9])\b/g;
 /** Credentials are never flags (a flag shows in `ps`): they need no flag twin. */
-const SECRET = /(KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$|_AUTH_(BEARER|BASIC|TOKEN)/;
+// v2 of C1: a per-scheme credential named <PREFIX>_AUTH_<SCHEME> is a secret whatever the scheme is
+// called (ADYEN_CHECKOUT_AUTH_API_KEY_AUTH for a scheme named ApiKeyAuth), not only when it ends in KEY.
+const SECRET = /(KEY|TOKEN|SECRET|PASSWORD|CREDENTIALS?)$|_AUTH_(BEARER|BASIC|TOKEN)|_AUTH_[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|BEARER|BASIC)[A-Z0-9_]*$/;
 /** A line that defines a flag: the flag first, then a value, a bracket, a comma or the description column. */
 const OPTION_LINE = /^\s*(?:-[A-Za-z],?\s+)?\[?(--[a-z][a-z0-9-]*)(?=\]|\s+<[^>]*>|=\S|,|\s{2,}|\s*$)/;
 
@@ -72,7 +74,7 @@ const ENV_FIRST = /\b(env|environment)( variables?)?\b[^.\n]{0,40}\b(beats?|over
 export const c1 = defineCriterion({
   id: "mcp/C1",
   area: "mcp",
-  version: 1,
+  version: 2,
   owner: 7,
   mode: "machine",
   buyerFirst: false,

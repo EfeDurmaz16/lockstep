@@ -4,7 +4,7 @@
 import { formatHelp } from "../help.js";
 import { ALLOW_PRIVATE_SPEC_URL_FLAG } from "../spec-source.js";
 import { ALLOW_STUB_FLAG } from "../stub.js";
-import { GITHUB_BOOLEAN_FLAGS, GITHUB_VALUE_FLAGS } from "../github/commands.js";
+import { GITHUB_BOOLEAN_FLAGS, GITHUB_VALUE_FLAGS } from "../github/flags.js";
 import type { FlagSpec } from "./registry.js";
 
 export function usage(topic?: string): never {
@@ -132,6 +132,8 @@ export const BOOLEAN_FLAGS = new Set([
   "--skip-go-gate",
   "--no-registry",
   "--fail-on-auth", "--require-live",
+  // Hidden: `inspect --graph` prints the model block alone, with graphBytes.
+  "--graph",
   ...GITHUB_BOOLEAN_FLAGS,
 ]);
 

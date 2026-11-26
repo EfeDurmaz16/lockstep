@@ -1,0 +1,17 @@
+{
+  "spec": "test/fixtures/hints/polar-slice.json",
+  "counts": {
+    "diagnostic-added": 1,
+    "diagnostic-now-carried": 1
+  },
+  "normalized": {
+    "inlinedV1": 1,
+    "inlinedGraph": 1,
+    "collapsedV1": 0,
+    "collapsedGraph": 0
+  },
+  "operations": {
+    "v1": 7,
+    "graph": 7
+  }
+}

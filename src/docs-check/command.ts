@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { parseOpenApi } from "../parse.js";
+import { legacyApi } from "../graph/legacy.js";
 import { invocationCwd, resolveProject, resolveUserPath } from "../project.js";
 import { indexCommanderCli } from "./cli-source.js";
 import { runDocsCheck, type DocsCheckOptions } from "./index.js";
@@ -142,7 +142,7 @@ export async function docsCheckCommand(argv: string[]): Promise<void> {
   let spec: DocsCheckOptions["spec"];
   if (specRef) {
     const loaded = await loadSpec(specRef, cwd, invoked);
-    spec = { path: loaded.path, ir: inputOrExit(() => parseOpenApi(loaded.path, loaded.text, project?.overlay)), text: loaded.text };
+    spec = { path: loaded.path, ir: inputOrExit(() => legacyApi(loaded.path, { text: loaded.text, overlay: project?.overlay })), text: loaded.text };
   }
   const sdks = inputOrExit(() => loadSdks(args.sdks, cwd, invoked));
   if (!spec && !sdks.ts.length && !sdks.py.length && !args.cliSource) fail("docs-check needs something to check against: --spec, --sdk, or --cli-source (or api.spec in lockstep.yaml).");

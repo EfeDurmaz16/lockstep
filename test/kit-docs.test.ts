@@ -1,19 +1,20 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseOpenApi } from "../src/parse.js";
-import { buildSurfacePlan, generateSurfaces } from "../src/generate.js";
+import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { buildSurfacePlan } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
 import { buildDocCall, docCallViolations } from "../src/doc-calls.js";
 import {
   findPlaceholders,
   validateExample,
 } from "../src/example-synth.js";
-import { exampleHintsFromText } from "../src/example-hints.js";
+import { viewExampleHints } from "../src/graph/legacy.js";
 import { parseLlmsTxt, validateSkill } from "../src/llms-txt.js";
 import { mergeChangelog, nextVersion, semverBump } from "../src/kit-changelog.js";
 import { diffIr } from "../src/impact.js";
-import { shellWords, tsDocExamples } from "../src/docs-run.js";
+import { shellWords } from "../src/subjects/docs.js";
+import { tsDocExamples } from "./helpers/ts-doc-examples.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const harborText = readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8");
@@ -47,7 +48,7 @@ describe("generated docs examples", () => {
   it("validates every documented request against the spec, on every fixture", () => {
     let checked = 0;
     for (const { name, api, text } of fixtures) {
-      const hints = exampleHintsFromText(text);
+      const hints = viewExampleHints(api, text);
       const plan = buildSurfacePlan(api, true);
       for (const resource of api.resources) {
         for (const op of resource.operations) {

@@ -42,29 +42,16 @@
 //   lists the files `export *` reaches; `lazy` maps a getter export that requires a module to its file.
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { createRequire } from "node:module";
 import type * as TS from "typescript";
-// The compiler through require, not an ESM import: importing the 9 MB CommonJS file from ESM runs Node's export
-// scanner over all of it first, about 70 ms of every read worker's start. It is required on first use, so a read
-// of a source with no TypeScript or JavaScript (and every worker start) does not load it at all (about 25 ms).
-const requireCompiler = createRequire(import.meta.url);
-let compiler: typeof TS | undefined;
-
-/** The TypeScript compiler, loaded the first time a reader needs it. */
-export function typescript(): typeof TS {
-  return (compiler ??= requireCompiler("typescript") as typeof TS);
-}
-
-/** True once typescript() has loaded the compiler in this module instance. */
-export function typescriptLoaded(): boolean {
-  return compiler !== undefined;
-}
-
-/** Set by lowerTypeScript, the one entry of this frontend, before any helper below reads it. */
+import { typescript } from "../../typescript-lazy.js";
+// The compiler is loaded when a TypeScript or JavaScript program is lowered, not when the read worker starts:
+// a worker reading Go, Python, Java, PHP or Ruby never needs it (about 65 ms and 40 MB). typescript() takes it
+// through require, which skips the ESM export scan of the 9 MB CommonJS file. Every use below runs inside
+// lowerTypeScript, which sets it first.
 let ts: typeof TS;
 import type { LanguageId } from "../../lang.js";
 import type { Arg, CallGuard, ClassIR, EntryExports, EnumIR, Expr, FnIR, Frontend, ImportIR, ParamIR, ProgramFacts } from "../facts.js";
-import { sourceText, type SourceFile } from "../files.js";
+import { readText, type SourceFile } from "../files.js";
 import type { SourceRef } from "../model.js";
 import { clip } from "../text.js";
 
@@ -1443,24 +1430,79 @@ function entryFile(fileSet: ReadonlySet<string>, manifest: Record<string, unknow
   return fileSet.size === 1 ? [...fileSet][0] : undefined;
 }
 
-/** The id an export name of a file stands for, through re-exports and imports. Iterative. */
-function resolveExport(states: ReadonlyMap<string, FileState>, file: string, name: string): string | undefined {
+/** Keys one search may see before it stops looking further. */
+const EXPORT_SEARCH_CAP = 4000;
+
+/**
+ * The names a file can export under their own name: its own, and those of every file it re-exports with
+ * `export *`, however deep. One walk per file, kept: an entry file that stars 735 model files asks for each.
+ */
+function starNames(states: ReadonlyMap<string, FileState>, known: Map<string, Set<string>>, file: string): Set<string> {
+  let names = known.get(file);
+  if (names) return names;
+  names = new Set<string>();
+  const seen = new Set<string>([file]);
+  const queue = [file];
+  for (let at = 0; at < queue.length; at += 1) {
+    const state = states.get(queue[at]!);
+    if (!state) continue;
+    for (const name of state.exportsLocal.keys()) names.add(name);
+    for (const name of state.exportsFrom.keys()) names.add(name);
+    for (const star of state.stars) {
+      if (seen.has(star)) continue;
+      seen.add(star);
+      queue.push(star);
+    }
+  }
+  known.set(file, names);
+  return names;
+}
+
+/** What resolveExport may leave out: the names each file can export through its stars, and how many files a search can see. */
+interface StarIndex {
+  names: Map<string, Set<string>>;
+  files: number;
+}
+
+function starIndex(states: ReadonlyMap<string, FileState>): StarIndex {
+  const outside = new Set<string>();
+  for (const state of states.values()) for (const star of state.stars) if (!states.has(star)) outside.add(star);
+  return { names: new Map(), files: states.size + outside.size };
+}
+
+/**
+ * The id an export name of a file stands for, through re-exports and imports. Iterative. With `stars`, a star
+ * whose files cannot export the name is not walked: walking it finds nothing and only fills `seen`, and with
+ * 735 starred files the walk was the square of them (segmentio public-api-sdk-typescript, a fifth of its
+ * read). The search stops looking further after EXPORT_SEARCH_CAP keys; a search that could have reached
+ * that cap with every star walked (files times the names it went through) is run again with every star.
+ */
+function resolveExport(states: ReadonlyMap<string, FileState>, file: string, name: string, stars?: StarIndex): string | undefined {
   const stack = [{ file, name }];
   const seen = new Set<string>();
+  const names = new Set<string>([name]);
+  let found: string | undefined;
   while (stack.length > 0) {
     const current = stack.pop()!;
     const key = `${current.file}\0${current.name}`;
-    if (seen.has(key) || seen.size > 4000) continue;
+    if (seen.has(key) || seen.size > EXPORT_SEARCH_CAP) continue;
     seen.add(key);
     const state = states.get(current.file);
     if (!state) continue;
     const local = state.exportsLocal.get(current.name);
     if (local !== undefined) {
       const declared = state.decls.get(local);
-      if (declared) return declared;
+      if (declared) {
+        found = declared;
+        break;
+      }
       const imported = state.importsByLocal.get(local);
       if (imported && states.has(imported.from)) {
-        if (imported.imported === "*") return `${imported.from}#*`;
+        if (imported.imported === "*") {
+          found = `${imported.from}#*`;
+          break;
+        }
+        names.add(imported.imported);
         stack.push({ file: imported.from, name: imported.imported });
       }
       continue;
@@ -1468,53 +1510,18 @@ function resolveExport(states: ReadonlyMap<string, FileState>, file: string, nam
     const via = state.exportsFrom.get(current.name);
     if (via) {
       if (!states.has(via.from)) continue;
-      if (via.imported === "*") return `${via.from}#*`;
+      if (via.imported === "*") {
+        found = `${via.from}#*`;
+        break;
+      }
+      names.add(via.imported);
       stack.push({ file: via.from, name: via.imported });
       continue;
     }
-    if (current.name !== "default") for (const star of state.stars) stack.push({ file: star, name: current.name });
+    if (current.name !== "default") for (const star of state.stars) if (!stars || starNames(states, stars.names, star).has(current.name)) stack.push({ file: star, name: current.name });
   }
-  return undefined;
-}
-
-/**
- * resolveExport for every name of one entry, in the time of one walk. resolveExport walks the `export *` files
- * depth first from the entry for each name; until it meets a file that exports the name, that walk is the same
- * for every name. So the walk is made once (in resolveExport's order, with its visit cap), and a name whose first
- * file answers it at once (a declaration, or a `* as` module) takes that answer. Any other name (a re-export to
- * follow, "default") is walked by resolveExport itself, so every answer is the one it gives.
- */
-function exportResolver(states: ReadonlyMap<string, FileState>, entry: string): (name: string) => string | undefined {
-  const first = new Map<string, FileState>();
-  const stack = [entry];
-  const seen = new Set<string>();
-  while (stack.length > 0) {
-    const file = stack.pop()!;
-    if (seen.has(file) || seen.size > 4000) continue;
-    seen.add(file);
-    const state = states.get(file);
-    if (!state) continue;
-    for (const name of state.exportsLocal.keys()) if (!first.has(name)) first.set(name, state);
-    for (const name of state.exportsFrom.keys()) if (!first.has(name)) first.set(name, state);
-    for (const star of state.stars) stack.push(star);
-  }
-  return (name) => {
-    if (name === "default") return resolveExport(states, entry, name);
-    const state = first.get(name);
-    // No file on the walk exports the name: resolveExport would walk all of it and find nothing.
-    if (!state) return undefined;
-    const local = state.exportsLocal.get(name);
-    if (local !== undefined) {
-      const declared = state.decls.get(local);
-      if (declared) return declared;
-      const imported = state.importsByLocal.get(local);
-      if (imported && states.has(imported.from) && imported.imported === "*") return `${imported.from}#*`;
-      return resolveExport(states, entry, name);
-    }
-    const via = state.exportsFrom.get(name)!;
-    if (states.has(via.from) && via.imported === "*") return `${via.from}#*`;
-    return resolveExport(states, entry, name);
-  };
+  if (stars && stars.files * names.size > EXPORT_SEARCH_CAP) return resolveExport(states, file, name);
+  return found;
 }
 
 function entryExports(states: ReadonlyMap<string, FileState>, entry: string | undefined): EntryExports {
@@ -1536,9 +1543,9 @@ function entryExports(states: ReadonlyMap<string, FileState>, entry: string | un
       out.reexports.push(star);
     }
   }
-  const resolveName = exportResolver(states, entry);
+  const stars = starIndex(states);
   for (const name of [...names].sort()) {
-    const id = resolveName(name);
+    const id = resolveExport(states, entry, name, stars);
     if (id) out.names[name] = id;
   }
   return out;
@@ -1598,7 +1605,7 @@ function readManifest(root: string | undefined): Record<string, unknown> | undef
 
 /** Lowers every TypeScript and JavaScript file of `files` (others are ignored) into one ProgramFacts. */
 export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "js" = "ts"): ProgramFacts {
-  ts = typescript();
+  ts ??= typescript();
   const wanted = files.filter((file) => isTsFile(file.rel));
   const root = wanted[0] ? rootOf(wanted[0]) : undefined;
   const manifest = readManifest(root);
@@ -1618,7 +1625,7 @@ export function lowerTypeScript(files: readonly SourceFile[], language: "ts" | "
   for (const file of wanted) {
     let text: string;
     try {
-      text = sourceText(file);
+      text = readText(file);
     } catch (error) {
       p.errors.push({ file: file.rel, line: 0, reason: `unreadable: ${(error as Error).message}` });
       continue;

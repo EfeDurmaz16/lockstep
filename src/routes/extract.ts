@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { LANGUAGES, type LanguageId } from "../lang.js";
-import { goModuleOf, isSkippedDir, listSourceFiles, sourceText, type SourceFile } from "../read/files.js";
+import { goModuleOf, isSkippedDir, listSourceFiles, readText, type SourceFile } from "../read/files.js";
 import { readSdkIsolated } from "../read/isolate.js";
 import { toRouteExtraction } from "../read/legacy/routes-view.js";
 import type { Spawner } from "../runtime/spawn.js";
@@ -230,11 +230,7 @@ export function legacyPythonFiles(listed: readonly SourceFile[], languages?: rea
  * adapt until its readers move onto the SdkModel. `files` is the listing the reader already made; without it
  * the root is listed here.
  */
-export function extractLegacy(
-  root: string,
-  /** `python`: the python3 run over legacyPythonFiles, already made (startPythonFiles); it is not run again. */
-  options: ScanOptions & { files?: readonly SourceFile[]; python?: { result: PythonExtraction | undefined } } = {},
-): LegacyExtraction {
+export function extractLegacy(root: string, options: ScanOptions & { files?: readonly SourceFile[]; python?: PythonExtraction | null } = {}): LegacyExtraction {
   const absolute = resolve(root);
   const listed = options.files ?? listSourceFiles(absolute).files;
   let files = legacyFilesOf(listed, options.languages);
@@ -260,7 +256,8 @@ export function extractLegacy(
   const notRead: LanguageId[] = [];
   const python = files.filter((file) => file.language === "python");
   if (python.length) {
-    const result = options.python ? options.python.result : extractPythonFiles(python);
+    // `python` is the python3 reader's answer when the caller ran it already (null: python3 was not found).
+    const result = options.python !== undefined ? (options.python ?? undefined) : extractPythonFiles(python);
     if (result && !result.stopped) {
       push(candidates, result.candidates);
       push(errors, result.errors);
@@ -277,7 +274,7 @@ export function extractLegacy(
 
   for (const file of files) {
     if (file.language !== "go" && file.language !== "php" && file.language !== "ruby" && file.language !== "java") continue;
-    const result = extractLexicalFile(file.rel, sourceText(file), file.language);
+    const result = extractLexicalFile(file.rel, readText(file), file.language);
     push(candidates, result.candidates);
     push(errors, result.errors);
     push(methods, result.methods ?? []);

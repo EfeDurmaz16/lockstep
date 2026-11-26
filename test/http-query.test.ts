@@ -1,19 +1,7 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { formatInspect } from "../src/adapter.js";
-import { asyncClientClassName, clientClassName, generateSurfaces } from "../src/generate.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { operationsOf } from "../src/ir.js";
-import { parseOpenApi } from "../src/parse.js";
-import { startReferenceServer } from "../src/serve.js";
-import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
-import { cliProcessEnv, kebab } from "../src/cli-kit/model.js";
 
 const DROPPED_SPEC = `openapi: 3.1.0
 info: { title: Dropped, version: "1" }
@@ -63,13 +51,6 @@ paths:
                   count: { type: integer }
 `;
 
-interface CatalogEntry {
-  operationId: string;
-  resource: string;
-  verb: string;
-  method: string;
-}
-
 describe("methods the compiler does not model", () => {
   it("records every path item operation it refuses", () => {
     const ir = parseOpenApi("dropped", DROPPED_SPEC);
@@ -109,58 +90,4 @@ describe("HTTP QUERY", () => {
     expect(op?.body).toBeDefined();
   });
 
-  it("agrees across HTTP, TypeScript, both Python clients, the CLI, and MCP execute", async () => {
-    const ir = parseOpenApi("query", QUERY_SPEC);
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-query-"));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    writeGenerated(dir, files);
-    const server = await startReferenceServer(ir);
-    const body = { filter: "blue" };
-    const steps: Step[] = [{ name: "search widgets", operationId: "searchWidgets", args: {}, body }];
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = server.url;
-    try {
-      const http = await runHttp(ir, steps, server.url);
-      expect(http[0]?.error).toBeUndefined();
-      expect(http[0]?.request?.method).toBe("QUERY");
-      // The reference server echoes the request body into the success shape, so a
-      // dropped body would come back as the seeded value instead of "blue".
-      expect((http[0]?.value as { filter?: string }).filter).toBe("blue");
-
-      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
-      expect(ts[0]?.error).toBeUndefined();
-      expect(py[0]?.error).toBeUndefined();
-      expect(pyAsync[0]?.error).toBeUndefined();
-      expect(compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches).toEqual([]);
-      expect(ts[0]?.request?.headers["idempotency-key"]).toBeUndefined();
-
-      const mcp = (await import(pathToFileURL(join(dir, "mcp.ts")).href)) as {
-        catalog: readonly CatalogEntry[];
-        execute: (code: string) => Promise<unknown>;
-      };
-      const entry = mcp.catalog.find((item) => item.operationId === "searchWidgets");
-      if (!entry) throw new Error("QUERY operation missing from the MCP catalog");
-      expect(entry.method).toBe("QUERY");
-
-      // execFile, not spawnSync: the reference server shares this process's event loop.
-      const cli = await promisify(execFile)(
-        process.execPath,
-        [join(dir, "cli.ts"), kebab(entry.resource), kebab(entry.verb), "--data", JSON.stringify(body), "--json"],
-        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
-      );
-      expect(cli.stderr).toBe("");
-      expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);
-
-      const executed = await mcp.execute(
-        `async () => client.${entry.resource}.${entry.verb}(${JSON.stringify(body)})`,
-      );
-      expect(executed).toEqual(http[0]?.value);
-    } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
-      await server.close();
-    }
-  });
 });

@@ -69,6 +69,11 @@ the score is recall only.
 | `wire/fleet/release-state.json` | fleet | 11 SDKs | FR-08 |
 | `wire/fleet/known-drift.json` | fleet | 76 items with source links | FR-12 |
 | `wire/drift-matrix/plants.json` (+ `recorded/`) | several | 46 plants, 3 controls, 12 blame labels | DM-01 to DM-12, DM-14 |
+| `wire/org/README.md` | org | the kind and provenance definitions the org labels use (design-pr2.md 4.3) | the labeling procedure |
+| `wire/org/inventory.json` | org | 110 orgs, 485 sources: kind, language, provenance, family, package, generator | G2-01, G2-02, G2-03 |
+| `wire/org/registry.json` | org | 300 packages, truth from each registry's own endpoint | G2-04 |
+| `wire/org/jotform-probe.json` | org | 2 Jotform routes the live API answers as deprecated | G2-08 |
+| `wire/org/facts.json` | org | 200 shown facts sampled by kind and stratum (seed in the file), each ruled true or false against its own links with the link that settles it; 20 marked for the founder's check | G2-05, G2-06 |
 
 Every file starts with the same envelope: `schema` (`bench.labels/v1`), `id`, `level`, `tool`,
 `source` (the evidence it came from and the import script), `provenance`, `labeledBy`, `labeledAt`,

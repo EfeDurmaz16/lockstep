@@ -1,0 +1,42 @@
+# Trap (fix-review, Whop shape): GET /api_keys/{id} and GET /api_keys/permissions. The Go example stub answers
+# with the first route that matches, so the literal route must come first, or the permissions example is
+# answered with an API key and prints 0 rows.
+openapi: 3.0.3
+info:
+  title: Keyring API
+  version: "1.0.0"
+servers:
+  - url: https://api.keyring.test
+paths:
+  /api_keys:
+    get:
+      operationId: listApiKeys
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Key" } } } } } } }
+  /api_keys/{id}:
+    get:
+      operationId: retrieveApiKey
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Key" } } } }
+  /api_keys/permissions:
+    get:
+      operationId: listApiKeyPermissions
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { type: object, required: [name], properties: { name: { type: string } } } }
+components:
+  schemas:
+    Key:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        name: { type: string }

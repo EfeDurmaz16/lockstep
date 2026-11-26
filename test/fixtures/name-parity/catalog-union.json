@@ -1,0 +1,192 @@
+{
+  "schema": "lockstep.surface/v2",
+  "api": {
+    "name": "Catalog",
+    "version": "1",
+    "baseUrl": "http://127.0.0.1"
+  },
+  "env": {
+    "ts": {
+      "credential": "CATALOG_API_KEY",
+      "baseUrl": "CATALOG_BASE_URL"
+    },
+    "python": {
+      "credential": "CATALOG_API_KEY",
+      "baseUrl": "CATALOG_BASE_URL"
+    },
+    "go": {
+      "credential": "CATALOG_API_KEY",
+      "baseUrl": "CATALOG_BASE_URL"
+    },
+    "cli": {
+      "credential": "CATALOG_API_KEY",
+      "baseUrl": "CATALOG_BASE_URL"
+    },
+    "mcp": {
+      "credential": "CATALOG_API_KEY",
+      "baseUrl": "CATALOG_BASE_URL"
+    }
+  },
+  "packages": {
+    "ts": {
+      "name": "catalog",
+      "entry": "dist/sdk/index.mjs",
+      "clientExport": "CatalogClient"
+    },
+    "python": {
+      "name": "catalog",
+      "importRoot": "src",
+      "module": "catalog",
+      "clientClass": "CatalogClient",
+      "asyncClientClass": "AsyncCatalogClient"
+    },
+    "go": {
+      "module": "example.com/catalog",
+      "dir": "go",
+      "pkg": "catalog",
+      "constructor": "NewClient"
+    },
+    "cli": {
+      "bin": "catalog",
+      "entry": "bin/catalog.mjs"
+    },
+    "mcp": {
+      "bin": "catalog-mcp",
+      "entry": "bin/catalog-mcp.mjs",
+      "mode": "code"
+    }
+  },
+  "operations": [
+    {
+      "key": "GET /catalog",
+      "operationId": "listCatalog",
+      "kind": "list",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "catalog",
+          "list"
+        ],
+        "args": []
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "catalog",
+          "list"
+        ],
+        "asyncPath": [
+          "catalog",
+          "list"
+        ],
+        "kwargs": {
+          "path": [],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Catalog",
+        "method": "List",
+        "pathArgs": []
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "catalog",
+          "list"
+        ],
+        "positionals": [],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "catalog_catalog_list"
+      },
+      "docs": {
+        "resource": "catalog",
+        "method": "list"
+      }
+    },
+    {
+      "key": "GET /catalog/{id}",
+      "operationId": "getCatalog",
+      "kind": "get",
+      "pageable": false,
+      "streaming": false,
+      "safe": true,
+      "ts": {
+        "kind": "ts",
+        "path": [
+          "catalog",
+          "get"
+        ],
+        "args": [
+          {
+            "slot": "path",
+            "name": "id"
+          }
+        ]
+      },
+      "python": {
+        "kind": "python",
+        "path": [
+          "catalog",
+          "get"
+        ],
+        "asyncPath": [
+          "catalog",
+          "get"
+        ],
+        "kwargs": {
+          "path": [
+            {
+              "wire": "id",
+              "name": "id"
+            }
+          ],
+          "query": [],
+          "headers": [],
+          "cookies": []
+        }
+      },
+      "go": {
+        "kind": "go",
+        "service": "Catalog",
+        "method": "Get",
+        "pathArgs": [
+          {
+            "wire": "id",
+            "scalar": "string"
+          }
+        ]
+      },
+      "cli": {
+        "kind": "cli",
+        "argv": [
+          "catalog",
+          "get"
+        ],
+        "positionals": [
+          "id"
+        ],
+        "flags": {}
+      },
+      "mcp": {
+        "kind": "mcp",
+        "mode": "tool",
+        "tool": "catalog_catalog_get"
+      },
+      "docs": {
+        "resource": "catalog",
+        "method": "get"
+      }
+    }
+  ]
+}
