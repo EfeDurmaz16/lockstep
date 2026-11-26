@@ -12,10 +12,12 @@ import type { DocBlock } from "../../codegen/doc.js";
 const LIST_MARKER = /^(?:[-*+•]|\d+[.)])\s+/;
 const HEADING = /^#+\s*/;
 const LINK_DEFINITION = /^\[([^\]]+)\]:\s*/;
+/** gofmt rewrites a doubled backquote or apostrophe into a typographic quote, so prose keeps one. */
+const DOUBLED_QUOTE = /``+|''+/g;
 
 /** Prose as plain paragraphs separated by one blank line. */
 export function plainProse(text: string | undefined): string {
-  const lines = (text ?? "").split(/\r\n?|\n/).map((line) => line.trim().replace(HEADING, "").replace(LIST_MARKER, "").replace(LINK_DEFINITION, "$1: ").trimEnd());
+  const lines = (text ?? "").split(/\r\n?|\n/).map((line) => line.trim().replace(HEADING, "").replace(LIST_MARKER, "").replace(LINK_DEFINITION, "$1: ").replace(DOUBLED_QUOTE, (run) => run[0]!).trimEnd());
   const paragraphs: string[][] = [];
   let current: string[] = [];
   for (const line of lines) {
