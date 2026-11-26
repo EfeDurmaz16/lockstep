@@ -296,9 +296,8 @@ describe("scoring a read", () => {
     expect(table.cells.some((cell) => cell.kind === "not-judged")).toBe(false);
   });
 
-  // export.ts excludes only adapt's FACT_KINDS today; READ_FACT_KINDS joins them through the
-  // coreChangeRequest bench/truth/export.ts hunk of the S6 calibration stage.
-  it.skip("keeps a labeled not-judged row out of precision.json (skipped: export.ts does not read READ_FACT_KINDS until the S6 core change lands)", () => {
+  // export.ts leaves out adapt's FACT_KINDS and the reader's READ_FACT_KINDS: a not-judged row is a fact, never a cell.
+  it("keeps a labeled not-judged row out of precision.json", () => {
     const labeled: LabelFile = { ...file, cases: [{ ...file.cases[1]!, judged: [{ match: { kind: "not-judged" }, class: "defect", kind: "not-judged", evidenceClass: "inferred" }] }] };
     const score = scoreTool(labeled, new Map([["sub-client", { findings: readFindings(NOT_JUDGED) }]]));
     expect(score.byKind.map((cell) => cell.kind)).toEqual(["not-judged"]);
