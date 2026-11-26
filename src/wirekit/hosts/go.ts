@@ -824,6 +824,12 @@ func main() {
 }
 
 const GO_BUILD_ENV = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", GOFLAGS: "-mod=mod", CGO_ENABLED: "0" };
+/**
+ * A soft heap limit for the host build, unless the environment sets one. Building the host for
+ * Stripe's Go module peaked at 2.5 GB with the default collector, the largest process of a check;
+ * with 1536 MiB it peaks at 1.8 GB and takes about 4 s longer. A small module never reaches it.
+ */
+const GO_BUILD_MEMLIMIT = "1536MiB";
 
 /**
  * Run the Go toolchain without blocking the event loop: recording servers in this process keep
@@ -833,7 +839,7 @@ function goTool(args: string[], options: { cwd?: string; timeoutMs: number }): P
   return new Promise((done) => {
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn("go", args, { cwd: options.cwd, env: goToolEnv(GO_BUILD_ENV), stdio: ["ignore", "pipe", "pipe"] });
+      child = spawn("go", args, { cwd: options.cwd, env: { GOMEMLIMIT: GO_BUILD_MEMLIMIT, ...goToolEnv(GO_BUILD_ENV) }, stdio: ["ignore", "pipe", "pipe"] });
     } catch (error) {
       done({ status: null, stdout: "", stderr: "", error: error instanceof Error ? error.message : String(error) });
       return;
