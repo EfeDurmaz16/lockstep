@@ -969,6 +969,12 @@ export async function runTs(
             );
         // undefined is the TypeScript SDK's "no body". It is compared below, against the wire.
         if (!op.stream && returned !== undefined) validateValue(op.success, returned, step.name);
+        // A native stream method resolves to a Stream: the step records its events, the way the HTTP side does.
+        if (op.stream && returned !== null && typeof returned === "object" && Symbol.asyncIterator in returned) {
+          const events: unknown[] = [];
+          for await (const event of returned as AsyncIterable<unknown>) events.push(event);
+          return events;
+        }
         return returned;
       }, { secrets: requestSecrets(options), comparisonKey: WIRE_COMPARISON_KEY, pathTemplate: op.path });
       const recorded = client.lastRequest as RequestTrace | undefined;
@@ -1064,10 +1070,12 @@ export async function runPython(
   const routeMap = Object.fromEntries(
     routesFromIr(api).flatMap((route, index) => {
       const op = operations[index]!;
-      const entries: Array<[string, typeof route]> = [
-        [operationRef(api, op), route],
-        [operationRouteRef(op), route],
-        [op.id, route],
+      // A stream route's call is drained into its events, the way the HTTP side records them.
+      const routed = op.stream ? { ...route, stream: true } : route;
+      const entries: Array<[string, typeof routed]> = [
+        [operationRef(api, op), routed],
+        [operationRouteRef(op), routed],
+        [op.id, routed],
       ];
       return entries.filter(([ref]) => operationMatchesRef(api, op, ref));
     }),
@@ -1258,6 +1266,31 @@ def generated_semantic(route, step):
 async def _awaited(value):
     return await value
 
+async def _drain_async(value):
+    stream = await value if inspect.isawaitable(value) else value
+    events = []
+    try:
+        async for event in stream:
+            events.append(event)
+    finally:
+        closer = getattr(stream, "close", None)
+        if callable(closer):
+            closed = closer()
+            if inspect.isawaitable(closed):
+                await closed
+    return events
+
+def stream_events(value):
+    # A native stream method returns a Stream (sync) or a coroutine of an AsyncStream: the step records its events.
+    if inspect.iscoroutine(value) or hasattr(value, "__aiter__"):
+        return asyncio.run(_drain_async(value))
+    if value is None or isinstance(value, (dict, list, str, bytes)) or not hasattr(value, "__iter__"):
+        return value
+    if hasattr(value, "__enter__"):
+        with value as stream:
+            return list(stream)
+    return list(value)
+
 def first_page_value(value):
     # A native list returns a lazy paginator: the step compares its first page's body, what the API sent.
     first = getattr(value, "first_page", None)
@@ -1434,7 +1467,9 @@ for step in steps:
             if route.get("hasCookies"):
                 kwargs["cookies"] = step.get("cookies") or {}
             value = fn(*positional, **kwargs)
-        if inspect.iscoroutine(value):
+        if route.get("stream"):
+            value = stream_events(value)
+        elif inspect.iscoroutine(value):
             value = asyncio.run(value)
         traces = list(WIRE)
         WIRE.clear()
