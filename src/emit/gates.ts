@@ -8,17 +8,26 @@
  * MCP and MCP server modules, which call into the SDK (`kit-surfaces`).
  *
  * A missing toolchain is `skipped` with the reason; it is never reported as a
- * pass. Fast is what `generate` runs by default; full adds the packs' own test
- * runners, pyright and go test.
+ * pass. Three levels, each running what the one before it runs:
+ *
+ *   offline  no package is resolved or downloaded and no generated code runs. Python only: every import of
+ *            the package resolved against the files the kit wrote (src/python-links.ts) and every module
+ *            compiled by the floor interpreter, offline. TypeScript and Go run no toolchain.
+ *   fast     what `generate` runs by default, also `--gate=fast`: strict tsc over the SDK and its tests, the kit surfaces' strict compile, Python's
+ *            import of every module with the pinned httpx, pydantic and typing-extensions (uv may fetch them
+ *            on a cold cache), gofmt -l, go vet and go build (offline).
+ *   full     `--gate=full`: plus node --test, pyright, pytest and go test.
  */
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import type { KitIdentity } from "../client/model.js";
 import type { Spawner, SpawnOptions } from "../runtime/spawn.js";
+import { pythonLinkFindings } from "../python-links.js";
 import { SDK_TARGETS, type SdkTarget } from "./contract.js";
 import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
+import { PY_SRC } from "./python/layout.js";
 
 export interface GateOutcome {
   readonly id: string;
@@ -30,7 +39,14 @@ export interface GateOutcome {
   readonly output: string;
 }
 
-export type GateLevel = "fast" | "full";
+export type GateLevel = "offline" | "fast" | "full";
+
+const RANK: Readonly<Record<GateLevel, number>> = { offline: 0, fast: 1, full: 2 };
+
+/** True when a gate listed at `gate` runs at `level`. */
+export function runsAt(gate: GateLevel, level: GateLevel): boolean {
+  return RANK[gate] <= RANK[level];
+}
 
 export interface RunKitGatesOptions {
   readonly level: GateLevel;
@@ -79,8 +95,10 @@ export function kitGateCommands(kitDir: string, identity: KitIdentity, target: S
     // A pack resolves its tools when it lists them (pyright for Python); an install without one skips the language.
     return error instanceof Error ? error.message.split("\n")[0]! : String(error);
   }
-  const wanted = listed.filter((gate) => level === "full" || gate.level === "fast");
+  const wanted = listed.filter((gate) => runsAt(gate.level, level));
   if (target !== "ts") return wanted;
+  // The TypeScript gates are tsc runs: none is offline-level (the kit-surfaces compile below is fast too).
+  if (!runsAt("fast", level)) return wanted;
   const tools = typescriptTools();
   if (!tools) return "typescript or @types/node is not installed beside Lockstep";
   const node = process.execPath;
@@ -113,13 +131,31 @@ function missingFolder(kitDir: string, target: SdkTarget): string | undefined {
   return existsSync(join(kitDir, marker)) ? undefined : `no ${marker} in ${kitDir}`;
 }
 
+/** Python's offline import check: every import of the package names a module the kit wrote and a name it binds. */
+function pythonLinks(kitDir: string, identity: KitIdentity): GateOutcome {
+  const started = performance.now();
+  const importName = identity.packages.pyImport;
+  const top = importName.includes(".") ? importName.slice(0, importName.indexOf(".")) : importName;
+  const findings = pythonLinkFindings(join(kitDir, PY_SRC), top, { root: kitDir, files: ["sdk.py"] });
+  return { id: "py-links", target: "python", ok: findings.length === 0, ms: performance.now() - started, output: findings.join("\n") };
+}
+
 async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTarget, options: RunKitGatesOptions): Promise<GateOutcome[]> {
   const missing = missingFolder(kitDir, target);
-  const commands = missing ?? kitGateCommands(kitDir, identity, target, options.level);
+  if (missing) return [{ id: target, target, ok: true, skipped: missing, ms: 0, output: "" }];
+  const commands = kitGateCommands(kitDir, identity, target, options.level);
   if (typeof commands === "string") return [{ id: target, target, ok: true, skipped: commands, ms: 0, output: "" }];
-  const absent = [...new Set(commands.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
-  if (absent) return [{ id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
+  // A language with nothing at this level reports nothing (generate prints one line naming the other levels).
+  if (commands.length === 0 && target !== "python") return [];
   const outcomes: GateOutcome[] = [];
+  // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
+  if (target === "python") {
+    const links = pythonLinks(kitDir, identity);
+    outcomes.push(links);
+    if (!links.ok) return [...outcomes, ...commands.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
+  }
+  const absent = [...new Set(commands.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
+  if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
   let stopped: string | undefined;
   for (const gate of commands) {
     if (stopped) {
@@ -134,6 +170,11 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     };
     const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
     const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
+    if (result.exit !== 0 && gate.unavailable && output.includes(gate.unavailable)) {
+      outcomes.push({ id: gate.id, target, ok: true, skipped: firstLines(output, 1), ms: result.ms, output });
+      stopped = gate.id;
+      continue;
+    }
     // gofmt -l lists the files that are not formatted and still exits 0.
     const ok = result.exit === 0 && !result.timedOut && !(gate.id === "gofmt" && result.stdout.trim() !== "");
     outcomes.push({ id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output });
@@ -148,6 +189,13 @@ export async function runKitGates(kitDir: string, identity: KitIdentity, options
   const targets = options.targets ?? SDK_TARGETS;
   const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
   return runs.flat();
+}
+
+/** The level `generate` runs: `--gate=fast`, `--gate=full`, else offline (also spelled `--gate=offline`). */
+export function gateLevel(argv: readonly string[]): GateLevel {
+  if (argv.includes("--gate=full")) return "full";
+  if (argv.includes("--gate=fast")) return "fast";
+  return "offline";
 }
 
 /** True when a gate ran and failed. */
@@ -183,7 +231,9 @@ export function formatGates(outcomes: readonly GateOutcome[]): string {
     const ms = ran.reduce((total, outcome) => total + outcome.ms, 0);
     const failed = ran.filter((outcome) => !outcome.ok);
     if (failed.length === 0) {
-      lines.push(`${label} clean: ${ran.map((outcome) => outcome.id).join(", ")} (${seconds(ms)})`);
+      // A command that could not run is named, so a partial pass never reads as the whole gate.
+      const notRun = mine.filter((outcome) => outcome.skipped).map((outcome) => `; ${outcome.id === target ? "the rest" : outcome.id} skipped: ${outcome.skipped}`);
+      lines.push(`${label} clean: ${ran.map((outcome) => outcome.id).join(", ")} (${seconds(ms)})${notRun.join("")}`);
       continue;
     }
     lines.push(`${label} FAILED: ${failed.map((outcome) => outcome.id).join(", ")} (${seconds(ms)})`);
