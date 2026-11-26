@@ -22,6 +22,10 @@ All notable changes to the Lockstep package. Versions follow semver; 0.x minors 
 - GraphQL kits: each operation descriptor carries its document; TypeScript and Python send `{ query, variables }` and return `data.<field>`, raising `ApiError` when `errors` is not empty. Go omits GraphQL operations, as before (capability ledger).
 - A declared JSON answer with no schema is returned as unknown JSON (TypeScript `unknown`, Python `object`, Go `any`), where it was dropped.
 - A basic scheme on the kit's main variable takes `apiKey` (TypeScript), `api_key` (Python) or `WithAPIKey` (Go) as `user:pass`, or a bare value as the user name with an empty password, as the earlier kits did.
+- A kit's `ci/lockstep.yml` nightly job reads the kit's own variables (for example `HARBOR_API_KEY` and `HARBOR_BASE_URL`, from secrets of the same names), not `LOCKSTEP_TOKEN` and `LOCKSTEP_BASE_URL`. `lockstep trust` reads the token from the project's `api.tokenEnv` when `LOCKSTEP_TOKEN` is not set. Rename the repository secrets of a kit you already ship.
+- When a declared stream event has a member named `error`, the kit's stream dialect no longer treats that member as an in-stream error; an `error` event still raises `StreamError`.
+- A schema type never takes the name of a resource class or Go service type (Cloudflare's `workers_service` and the `Workers` resource), so such a type is spelled with the planner's next name.
+- `pyproject.toml` carries the license and repository the project declares, as `package.json` does.
 
 ### Environment, tokens and network (breaking)
 
