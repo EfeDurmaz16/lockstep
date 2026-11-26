@@ -7,10 +7,11 @@
  * wire, which the test asserts on.
  */
 import { code, join, type Part } from "../../codegen/file.js";
-import { isTypeRef, type Scalar, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
+import { isTypeRef, type Field, type Scalar, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import type { JsonValue } from "../../source/json.js";
 import { sampleJson } from "../examples.js";
 import type { EmitContext } from "../pack.js";
+import type { TypeVariant } from "../types.js";
 import { propertyKey, TS_KIT_WRITER } from "./layout.js";
 
 const writer = TS_KIT_WRITER;
@@ -54,15 +55,33 @@ function scalarValue(scalar: Scalar, example: JsonValue | undefined): Value {
   }
 }
 
-/** A value of `use` for a request (input variant) with `example` where it fits. */
-export function inputValue(ctx: EmitContext, use: Use, example?: JsonValue, depth = 0, seen: ReadonlySet<TypeId> = new Set()): Value {
-  if (!isTypeRef(use)) return scalarValue(use.scalar, example);
-  const decl = ctx.graph.types.get(use.id);
-  if (!decl || seen.has(use.id) || depth > MAX_DEPTH) return use.nullable ? json(null) : json("example");
-  return declValue(ctx, decl, example, depth, new Set([...seen, use.id]));
+/**
+ * A value of `use` for a request with `example` where it fits. The value
+ * follows the type the call is checked against: a named type is read in the
+ * variant the type plan emitted for it (an output-only type keeps its readOnly
+ * members), so the literal compiles. When no value of the type can be built
+ * inside the depth bound (a required member that only recurses), the result is
+ * the nullable `null`, or a fallback that cannot type-check is avoided by the
+ * caller: an array takes `[]`, a union tries its next variant.
+ */
+export function inputValue(ctx: EmitContext, use: Use, example?: JsonValue): Value {
+  return valueOf(ctx, use, example, 0, new Set(), "input") ?? json("example");
 }
 
-function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>): Value {
+function valueOf(ctx: EmitContext, use: Use, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant): Value | undefined {
+  if (!isTypeRef(use)) return scalarValue(use.scalar, example);
+  const decl = ctx.graph.types.get(use.id);
+  if (!decl || seen.has(use.id) || depth > MAX_DEPTH) return use.nullable ? json(null) : undefined;
+  const planned = ctx.types.types.get(`${use.id}|${variant}`) ?? ctx.types.types.get(`${use.id}|${variant === "input" ? "output" : "input"}`);
+  const built = declValue(ctx, decl, example, depth, new Set([...seen, use.id]), planned?.variant ?? variant);
+  return built ?? (use.nullable || decl.nullable ? json(null) : undefined);
+}
+
+function fieldKept(field: Field, variant: TypeVariant): boolean {
+  return variant === "input" ? field.access !== "readOnly" : field.access !== "writeOnly";
+}
+
+function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefined, depth: number, seen: ReadonlySet<TypeId>, variant: TypeVariant): Value | undefined {
   const shape = decl.shape;
   switch (shape.kind) {
     case "object": {
@@ -71,8 +90,9 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       let jsonOk = true;
       const given = example !== null && typeof example === "object" && !Array.isArray(example) ? example : undefined;
       for (const field of shape.fields) {
-        if (!field.required || field.access === "readOnly") continue;
-        const value = inputValue(ctx, field.type, given?.[field.wire] ?? field.examples?.[0], depth + 1, seen);
+        if (!field.required || !fieldKept(field, variant)) continue;
+        const value = valueOf(ctx, field.type, given?.[field.wire] ?? field.examples?.[0], depth + 1, seen, variant);
+        if (!value) return undefined;
         parts.push(code`${propertyKey(field.wire)}: ${value.code}`);
         if (value.json === undefined) jsonOk = false;
         else out[field.wire] = value.json;
@@ -81,24 +101,34 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
     }
     case "map": return json({});
     case "array": {
-      const item = inputValue(ctx, shape.items, Array.isArray(example) ? example[0] : undefined, depth + 1, seen);
+      const item = valueOf(ctx, shape.items, Array.isArray(example) ? example[0] : undefined, depth + 1, seen, variant);
+      if (!item) return json([]);
       return { code: code`[${item.code}]`, json: item.json === undefined ? undefined : [item.json] };
     }
     case "tuple": {
-      const items = shape.prefix.map((use) => inputValue(ctx, use, undefined, depth + 1, seen));
+      const items: Value[] = [];
+      for (const use of shape.prefix) {
+        const item = valueOf(ctx, use, undefined, depth + 1, seen, variant);
+        if (!item) return undefined;
+        items.push(item);
+      }
       const values = items.map((item) => item.json);
       return { code: code`[${join(items.map((item) => item.code), ", ")}]`, json: values.every((value) => value !== undefined) ? (values as JsonValue[]) : undefined };
     }
     case "enum": {
       const chosen = typeof example === "string" || typeof example === "number" ? shape.values.find((value) => value === example) : undefined;
-      return json(chosen ?? shape.values[0] ?? "example");
+      const value = chosen ?? shape.values[0];
+      return value === undefined ? undefined : json(value);
     }
     case "union": {
-      const first = shape.variants[0];
-      return first ? inputValue(ctx, first, example, depth + 1, seen) : json("example");
+      for (const item of shape.variants) {
+        const value = valueOf(ctx, item, example, depth + 1, seen, variant);
+        if (value) return value;
+      }
+      return undefined;
     }
     case "scalar": return scalarValue(shape.scalar, example ?? decl.examples?.[0]);
-    case "alias": return inputValue(ctx, shape.target, example, depth + 1, seen);
+    case "alias": return valueOf(ctx, shape.target, example, depth + 1, seen, variant);
   }
 }
 
