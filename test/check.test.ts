@@ -412,12 +412,13 @@ paths:
   it("keeps the wire trace when the client throws after the call", async () => {
     const ir = parseOpenApi("keyed", QUERY_KEY_SPEC);
     const files = generateSurfaces(ir).files;
-    // The lie: the list method drops every row's required label after the response arrived.
+    // The lie: the list method drops every row's required label after the response arrived. Planted on the call of
+    // the list descriptor, whatever the response type is named.
     plantLie(
       files,
       "sdk/resources/",
-      "return this.#client.call<ResponseSchema>(_OP_WIDGETS_LIST, {}, options);",
-      "return this.#client.call<ResponseSchema>(_OP_WIDGETS_LIST, {}, options).then((rows) => { const out = rows as { results?: Record<string, unknown>[] }; if (Array.isArray(out.results)) out.results = out.results.map(({ label, ...rest }) => rest); return out; }) as never;",
+      /(return this\.#client\.call<\w+>\(_OP_WIDGETS_LIST, \{\}, options\));/,
+      "$1.then((rows) => { const out = rows as { results?: Record<string, unknown>[] }; if (Array.isArray(out.results)) out.results = out.results.map(({ label, ...rest }) => rest); return out; }) as never;",
     );
     const report = await runLocalCheck(ir, { limit: 4, files });
     const claim1 = report.claims.find((row) => row.id === "1");
