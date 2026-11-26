@@ -1,14 +1,23 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { formatCheck, runLocalCheck } from "../src/check.js";
-import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
+import { plantLie } from "./helpers/plant.js";
+
+/** Writes a generated kit to a scratch folder and imports its TypeScript SDK entry (sdk/index.ts). */
+async function importKit(files: Record<string, string>): Promise<{ dir: string; mod: Record<string, unknown>; Client: new (options: Record<string, unknown>) => unknown }> {
+  const dir = mkdtempSync(join(tmpdir(), "lockstep-kit-"));
+  writeGenerated(dir, files);
+  const mod = (await import(pathToFileURL(join(dir, "sdk", "index.ts")).href)) as Record<string, unknown>;
+  const Client = Object.entries(mod).find(([name, value]) => name.endsWith("Client") && typeof value === "function")?.[1];
+  if (!Client) throw new Error(`the kit exports no client class: ${Object.keys(mod).join(", ")}`);
+  return { dir, mod, Client: Client as new (options: Record<string, unknown>) => unknown };
+}
 
 function loadSpec(id: string, path: string) {
   return parseOpenApi(id, readFileSync(resolve(path), "utf8"));
@@ -41,9 +50,10 @@ describe("local check", () => {
 
   it("generates surfaces and matches HTTP on the Polar slice reference server", async () => {
     const ir = loadSpec("polar-slice", "test/fixtures/polar-slice.yaml");
-    const sdk = generateSurfaces(ir).files["sdk.ts"] ?? "";
-    expect(sdk).toContain("class ApiError");
-    expect(sdk).toContain("this.customers =");
+    // The kit exports its error class and a client that holds the customers resource (design-pr6 6.8 class b).
+    const { mod, Client } = await importKit(generateSurfaces(ir).files);
+    expect(mod.ApiError).toBeTypeOf("function");
+    expect((new Client({ baseUrl: "http://127.0.0.1:9", apiKey: "k" }) as { customers?: unknown }).customers).toBeTypeOf("object");
     const report = await runLocalCheck(ir, 20);
     expect(report.ok).toBe(true);
     expect(report.scenarios).toBeGreaterThan(0);
@@ -297,22 +307,13 @@ paths:
 
   it("walks Harbor listAll across pages", async () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-listall-"));
-    writeGenerated(dir, generateSurfaces(ir).files);
-    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    const out = join(dir, ".sdk.js");
-    writeFileSync(out, js);
+    const { Client } = await importKit(generateSurfaces(ir).files);
     const server = await startReferenceServer(ir);
     try {
-      const mod = await import(pathToFileURL(out).href);
-      const Client = mod[clientClassName(ir)];
-      const client = new Client({ baseUrl: server.url, token: server.token });
+      const client = new Client({ baseUrl: server.url, apiKey: server.token }) as { orders: { paginate(params: object): AsyncIterable<unknown> } };
       const rows: unknown[] = [];
-      rows.push(...(await client.orders.listAll({ limit: 2 })));
+      // The native pager walks every page with for await (the old listAll).
+      for await (const row of client.orders.paginate({ limit: 2 })) rows.push(row);
       expect(rows.length).toBe(5);
     } finally {
       await server.close();
@@ -411,12 +412,13 @@ paths:
   it("keeps the wire trace when the client throws after the call", async () => {
     const ir = parseOpenApi("keyed", QUERY_KEY_SPEC);
     const files = generateSurfaces(ir).files;
-    const sdk = files["sdk.ts"] ?? "";
-    const lie = `        const rows = okData as { results?: Record<string, unknown>[] };
-        if (Array.isArray(rows.results)) rows.results = rows.results.map(({ label, ...rest }) => rest);
-        return finish(rows as T);`;
-    files["sdk.ts"] = sdk.replace("        return finish(okData as T);", lie);
-    expect(files["sdk.ts"]).not.toBe(sdk);
+    // The lie: the list method drops every row's required label after the response arrived.
+    plantLie(
+      files,
+      "sdk/resources/",
+      "return this.#client.call<ResponseSchema>(_OP_WIDGETS_LIST, {}, options);",
+      "return this.#client.call<ResponseSchema>(_OP_WIDGETS_LIST, {}, options).then((rows) => { const out = rows as { results?: Record<string, unknown>[] }; if (Array.isArray(out.results)) out.results = out.results.map(({ label, ...rest }) => rest); return out; }) as never;",
+    );
     const report = await runLocalCheck(ir, { limit: 4, files });
     const claim1 = report.claims.find((row) => row.id === "1");
     expect(claim1?.ok).toBe(false);
