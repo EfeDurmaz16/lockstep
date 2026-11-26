@@ -668,8 +668,11 @@ export async function runHttp(
       // the errors verdict and turn a 200 failure into success.
       const sse = !op.graphql && (op.stream || (response.headers.get("content-type") ?? "").includes("text/event-stream"));
       let responseBody: unknown;
+      const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
       if (sse) responseBody = parseSseEvents(text);
       else if (!text) responseBody = {};
+      // A body the server labels as text (text/plain, text/csv) is that text, as a typed client returns it.
+      else if (mediaType.startsWith("text/")) responseBody = text;
       else {
         try {
           responseBody = JSON.parse(text);

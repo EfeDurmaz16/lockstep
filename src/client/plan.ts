@@ -204,7 +204,8 @@ export function productPlannerSettings(project: ProjectConfig | undefined): Plan
  * --------------------------------------------------------------------- */
 
 /** The success media a client answers with (its kind decides the response shape): the picked media type, else the first JSON one, else the first typed one. */
-function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
+/** The media a success answers with: the chosen media type, else the JSON one, else the first that declares a type. */
+export function answerMedia(node: OperationNode, index: GraphIndex): MediaBody | undefined {
   if (!node.success || node.success.empty) return undefined;
   const content = index.response(node.success.response).content;
   return content.find((media) => media.mediaType === node.success?.mediaType)
