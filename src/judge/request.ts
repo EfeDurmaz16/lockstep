@@ -613,6 +613,15 @@ function diffJson(expected: unknown, observed: unknown, path: string, handle: Sc
   emit({ code: "LS-REQ-BODY-FIELD-CHANGED", kind: "body-field-changed", at: { in: "body", ...(name !== undefined ? { name } : {}), pointer: `/body${path}` }, ...pair(short(expected), short(observed)), wireEqualsInput: false });
 }
 
+/** Removes, at any depth, an empty object or list `sent` does not hold: bracket-named parts cannot spell one. */
+function dropUnsendable(wanted: Record<string, unknown>, sent: unknown): void {
+  for (const [name, item] of Object.entries(wanted)) {
+    const there = isRecord(sent) && Object.hasOwn(sent, name);
+    if (!there && ((isRecord(item) && Object.keys(item).length === 0) || (Array.isArray(item) && item.length === 0))) delete wanted[name];
+    else if (there && isRecord(item)) dropUnsendable(item, (sent as Record<string, unknown>)[name]);
+  }
+}
+
 function bodyIntent(expected: ExpectedBody, media: ContractMedia, value: unknown, request: WireRequest, ctx: JudgeContext, emit: Emit): void {
   const complete = ctx.subject.capabilities.bodyComplete;
   const count = { n: 0 };
@@ -675,7 +684,7 @@ function bodyIntent(expected: ExpectedBody, media: ContractMedia, value: unknown
       const sent = Object.fromEntries(Object.entries(fields).filter(([name]) => !files.has(name)));
       // An empty object or list has no bracket-named part: a subject that writes members as parts
       // can only leave it out, which says the same value.
-      for (const [name, item] of Object.entries(wanted)) if (!Object.hasOwn(sent, name) && ((isRecord(item) && Object.keys(item).length === 0) || (Array.isArray(item) && item.length === 0))) delete wanted[name];
+      dropUnsendable(wanted, sent);
       diffJson(wanted, sent, "", media.schema, media.schema?.node(), complete, emit, count);
       byBytes = expected.parts.filter((part) => !textParts.includes(part));
     }

@@ -93,7 +93,7 @@ describe("a multipart body", () => {
   });
 
   it("an empty object has no bracket-named part to send: leaving it out is not a dropped field (Stripe metadata {} on POST /v1/files)", async () => {
-    const withEmpty = { ...NONE, body: { file: "bytes", expand: ["e_1"], link: { create: true }, metadata: {} } };
+    const withEmpty = { ...NONE, body: { file: "bytes", expand: ["e_1"], link: { create: true, meta: {} }, metadata: {} } };
     const exchange = await server.record({ method: "POST", url: "/v1/files", headers: [BEARER, ["content-type", `multipart/form-data; boundary=${boundary}`]], body: `${file}${part("expand", "e_1")}${part("link[create]", "true")}--${boundary}--\r\n` }, json(200, {}));
     expect(gating(judgeExchange(exchange, forms, ctxOf(forms, { operationKey: "POST /files", input: withEmpty, case: caseFor("POST /files", withEmpty) })).issues)).toEqual([]);
   });

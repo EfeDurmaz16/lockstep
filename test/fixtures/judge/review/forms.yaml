@@ -64,6 +64,7 @@ paths:
                   additionalProperties: false
                   properties:
                     create: { type: boolean }
+                    meta: { type: object, additionalProperties: { type: string } }
                 metadata:
                   type: object
                   additionalProperties: { type: string }
