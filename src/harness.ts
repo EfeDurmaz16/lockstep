@@ -21,7 +21,7 @@ import { isPageable, nsPagerName, validateValue } from "./legacy-emit/shared.js"
 import type { SurfaceOperationPlan, SurfacePlan } from "./legacy-emit/plan.js";
 import { legacyNames } from "./legacy-emit/adapter.js";
 import { dispatchParams } from "./schema.js";
-import { appendMultipartBody, formBodyPairs } from "./formbody.js";
+import { appendMultipartBody, formBodyPairs, isMultipartUpload } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
 import { classifySeverity, type Severity } from "./severity.js";
@@ -423,6 +423,9 @@ function withFileParts(api: ApiIR, op: Operation, body: unknown): unknown {
     const value = out[name];
     if (field?.kind === "string" && field.format === "binary" && (typeof value === "string" || value instanceof Uint8Array)) {
       out[name] = new File([typeof value === "string" ? value : new Uint8Array(value)], name);
+    } else if (isMultipartUpload(value)) {
+      // A scenario upload keeps its own filename and content type, the way the HTTP oracle sends it.
+      out[name] = new File([value.data as never], value.filename, { type: value.contentType ?? "application/octet-stream" });
     }
   }
   return out;

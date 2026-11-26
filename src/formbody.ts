@@ -40,7 +40,7 @@ export class MultipartUpload implements MultipartUploadValue {
   ) {}
 }
 
-function isMultipartUpload(value: unknown): value is MultipartUploadValue {
+export function isMultipartUpload(value: unknown): value is MultipartUploadValue {
   if (!value || typeof value !== "object" || value instanceof Blob || Array.isArray(value)) return false;
   const rec = value as Record<string, unknown>;
   return rec[MULTIPART_UPLOAD_BRAND as unknown as keyof typeof rec] === true && typeof rec.filename === "string";
