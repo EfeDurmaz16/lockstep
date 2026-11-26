@@ -4,6 +4,7 @@ import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
@@ -431,10 +432,28 @@ paths:
     expect(files["sdk.py"]).not.toContain("LOCKSTEP_TOKEN");
   });
 
-  it("python lie nulls email on get", () => {
-    const files = generateSurfaces(ir, { pythonLie: true }).files;
-    expect(files["sdk.py"]).toContain('data["email"] = None');
-  });
+  it("python lie nulls email on get", async () => {
+    // Behavior through the kit (design-pr6 6.8 b), not the sdk.py text: the planted lie nulls the email the
+    // server sent on a get, and an honest kit returns it.
+    const user = { id: "u_1", email: "ada@example.com", name: "Ada" };
+    const server = await listen((_request, response) => sendJson(response, 200, user));
+    try {
+      const probe = (dir: string) => runPythonProbe(dir, `
+import sdk
+client = sdk.${clientClassName(ir)}(base_url=${JSON.stringify(server.url)}, api_key="t", max_retries=0)
+owner = [getattr(client, name) for name in dir(client) if not name.startswith("_") and type(getattr(client, name)).__name__.endswith("Resource")][0]
+print(json.dumps(owner.get("u_1").to_dict()))
+`);
+      const lying = await probe(writeNativeKit(ir, "lockstep-lie-", { pythonLie: true }).dir);
+      expect(lying.code, lying.stderr).toBe(0);
+      expect(JSON.parse(lying.stdout)).toEqual({ ...user, email: null });
+      const honest = await probe(writeNativeKit(ir, "lockstep-honest-").dir);
+      expect(honest.code, honest.stderr).toBe(0);
+      expect(JSON.parse(honest.stdout)).toEqual(user);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 
   it("dedupes path-item and operation parameters with the same name", () => {
     const spec = readFileSync(resolve("experiments/generation/fixtures/dup-path-params.yaml"), "utf8");
