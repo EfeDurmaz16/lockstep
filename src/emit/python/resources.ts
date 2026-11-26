@@ -246,15 +246,40 @@ function buildMethod(surface: PySurface, contract: OperationContract, opConst: S
     name,
     params: signature(flagField ? { type: "bool", required: false } : undefined),
     returns,
-    // One docstring line: the summary and the route (the api.md line says the same).
+    // The summary and the route (the api.md line says the same), then the described arguments, what the call
+    // returns and what it raises.
     doc: {
       summary: `${summary ? `${withStop(summary)} ` : ""}${contract.route.method.toUpperCase()} ${contract.route.path}`,
+      ...(argumentDocs(contract).length ? { params: argumentDocs(contract) } : {}),
+      returns: returnsDoc(contract),
+      throws: [{ name: "ApiError", text: "The API answered with an error status; status, code and body say which." }],
       ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
     },
     ...(overloads.length ? { overloads } : {}),
     body,
   };
   return { method, syncInAsync };
+}
+
+/** The arguments the spec describes, by their Python names, in signature order (path values first). */
+function argumentDocs(contract: OperationContract): { name: string; text: string }[] {
+  const fields = contract.fields.filter((field) => pyName(field) && field.doc?.trim());
+  const ordered = [
+    ...fields.filter((field) => field.in === "path"),
+    ...fields.filter((field) => field.in !== "path" && field.required),
+    ...fields.filter((field) => field.in !== "path" && !field.required),
+  ];
+  return ordered.map((field) => ({ name: pyName(field)!, text: field.doc!.trim() }));
+}
+
+/** What the call gives back: the spec's success description, else what the response kind means. */
+function returnsDoc(contract: OperationContract): string {
+  const declared = contract.prose.returns?.trim();
+  if (declared) return declared;
+  if (contract.page) return "A paginator: iterate it for every item across pages, or call it once for the first page.";
+  if (contract.response.kind === "sse") return "A stream of the server's events.";
+  if (contract.response.kind === "empty") return "None: the API sends no body.";
+  return "The decoded response body.";
 }
 
 function withStop(text: string): string {

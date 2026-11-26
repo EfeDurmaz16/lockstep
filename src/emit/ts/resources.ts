@@ -187,25 +187,45 @@ function memberOptional(target: string, name: string): string {
 }
 
 /**
- * The method's doc: one line (summary and route) when the operation has a one-line summary and no description,
- * else the writer's block with summary, description, route and deprecation.
+ * The method's doc: summary, description and route, then each argument, what the call resolves to and the error it
+ * rejects with. Field docs live on the params type's members; the method names the object.
  */
-function methodDoc(method: MethodPlan): Part {
+function methodDoc(method: MethodPlan, names: ReturnType<typeof locals>): Part {
   const contract = method.contract;
   const deprecated = contract.deprecation ? contract.deprecation.message ?? true : undefined;
-  const route = `\`${contract.route.method.toUpperCase()} ${contract.route.path}\``;
   const summary = contract.prose.summary?.trim();
   const description = contract.prose.description && contract.prose.description !== contract.prose.summary ? contract.prose.description : undefined;
-  if (!description && (!summary || !summary.includes("\n"))) {
-    const short = shortDoc(summary ? `${summary} ${route}` : route, deprecated);
-    if (typeof short === "string") return short;
-  }
+  const params = [
+    ...method.pathFields.map((field, index) => ({ name: names.path[index]!, text: field.doc?.trim() || `The \`${field.wire}\` path value.` })),
+    ...(method.params ? [{ name: names.params, text: paramsText(method) }] : []),
+    { name: names.options, text: "Per-call request options: headers, query, timeout, retries, idempotency key, abort signal." },
+  ];
   return writer.doc({
     ...(summary ? { summary } : {}),
     ...(description ? { description } : {}),
     route: { method: contract.route.method, path: contract.route.path },
+    params,
+    returns: returnsText(method),
+    throws: [{ name: "ApiError", text: "when the API answers with an error status; `status`, `code` and `body` say which." }],
     ...(deprecated !== undefined ? { deprecated } : {}),
   });
+}
+
+function paramsText(method: MethodPlan): string {
+  if (method.valueBody) return "The request body.";
+  const places = [...new Set(method.paramFields.map((field) => field.in))];
+  const words: Record<WireField["in"], string> = { path: "path", query: "query", header: "header", cookie: "cookie", body: "body" };
+  return `The ${places.map((place) => words[place]).join(", ")} fields of the request.`;
+}
+
+/** What the call resolves to: the spec's success description, else what the response kind means. */
+function returnsText(method: MethodPlan): string {
+  const declared = method.contract.prose.returns?.trim();
+  if (declared) return declared;
+  if (method.entry === "list") return "The first page; iterate it with `for await` for every item across pages.";
+  if (method.entry === "stream") return "A stream of the server's events.";
+  if (method.contract.response.kind === "empty") return "Nothing: the API sends no body.";
+  return "The decoded response body.";
 }
 
 /** The method, and its pager twin when the plan has one on the same node. */
@@ -215,7 +235,7 @@ function methodMember(ctx: EmitContext, method: MethodPlan, self: Self, name: st
   const { prelude, input } = callInput(method, names);
   const call = code`return ${self.runtime}.${method.entry}${typeArgs(ctx, method)}(${method.constName}, ${input}, ${names.options});`;
   return lines([
-    pagerOf ? shortDoc(`Every item of every page of \`${pagerOf}\`: iterate it with \`for await\`.`) : methodDoc(method),
+    pagerOf ? shortDoc(`Every item of every page of \`${pagerOf}\`: iterate it with \`for await\`.`) : methodDoc(method, names),
     ...head.overloads,
     code`${head.impl} {`,
     indent(lines([prelude, call])),
