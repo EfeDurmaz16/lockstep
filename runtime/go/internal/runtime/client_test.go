@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -466,6 +467,106 @@ func TestPageTokenRoundTrip(t *testing.T) {
 	next, err := List[map[string]any](context.Background(), c, listItems, Input{}, WithPageToken(page.NextPageToken()))
 	if err != nil || next.HasNextPage() || next.NextPageToken() != "" || !strings.Contains(s.Requests()[1].RawQuery, "cursor=c2") {
 		t.Fatalf("resume: %v", err)
+	}
+}
+
+func TestAPageThatRepeatsThePreviousItemsFailsClosed(t *testing.T) {
+	steps := []PageStep{
+		{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{"next_cursor"}},
+		{Kind: "page", Param: &Slot{In: "query", Name: "page"}, Start: 1},
+		{Kind: "offset", Param: &Slot{In: "query", Name: "offset"}},
+	}
+	for _, step := range steps {
+		// A fresh cursor on every page, so only the repeated items show the server made no progress.
+		s := server(t,
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c1"}`),
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c2"}`),
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c3"}`),
+		)
+		op := &Operation{ID: "items.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+			Fields: []Param{{Wire: step.Param.Name, In: "query"}}, Page: &PageSpec{Items: []any{"data"}, Step: step}}
+		c := client(t, testConstants(s.URL))
+		var err error
+		for _, e := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+			if e != nil {
+				err = e
+			}
+		}
+		if !IsDecodeError(err) || !strings.Contains(err.Error(), "pagination made no progress: repeated page") || len(s.Requests()) != 2 {
+			t.Fatalf("%s: err %v after %d requests", step.Kind, err, len(s.Requests()))
+		}
+	}
+}
+
+func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing.T) {
+	s := server(t,
+		json200(`{"data":[{"id":"first"}],"next":"items?cursor=B&snapshot=xyz&limit=1"}`),
+		json200(`{"data":[{"id":"second"}],"next":null}`),
+		json200(`{"data":[{"id":"away"}],"next":"/v1/elsewhere?cursor=B"}`),
+	)
+	op := &Operation{ID: "items.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "cursor", In: "query"}, {Wire: "limit", In: "query"}},
+		Page:   &PageSpec{Items: []any{"data"}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{}}}}
+	c := client(t, testConstants(s.URL))
+	walk := func(in Input) []string {
+		var ids []string
+		for item, err := range Paginate[map[string]any](context.Background(), c, op, in).All() {
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, item["id"].(string))
+		}
+		return ids
+	}
+	if ids := walk(Input{Query: map[string]any{"limit": 2}}); strings.Join(ids, ",") != "first,second" {
+		t.Fatalf("walked %v", ids)
+	}
+	if ids := walk(Input{}); strings.Join(ids, ",") != "away" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		query, _ := url.ParseQuery(r.RawQuery)
+		sent = append(sent, r.Path+"?"+query.Encode())
+	}
+	// The link's whole query replaces the query (Go encodes it in key order).
+	if strings.Join(sent, " ") != "/v1/items?limit=2 /v1/items?cursor=B&limit=1&snapshot=xyz /v1/items?" {
+		t.Fatalf("sent %v", sent)
+	}
+}
+
+func TestTheBodyOptionSendsTheWholeBodyAndANilBodyIsNoBody(t *testing.T) {
+	s := server(t, json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`))
+	op := &Operation{ID: "notes.create", Method: "post", Path: "/v1/notes", Response: "json", Retry: "never", Body: &Body{Encoding: "json", ContentType: "application/json"}}
+	c := client(t, testConstants(s.URL))
+	type note struct {
+		Note string `json:"note,omitempty"`
+	}
+	calls := []struct {
+		in   Input
+		opts []Option
+	}{
+		{Input{}, nil},
+		{Input{Body: (*note)(nil)}, nil},
+		{Input{}, []Option{WithBody(map[string]any{})}},
+		{Input{}, []Option{WithBody(JSONNull)}},
+		{Input{Body: &note{Note: "a"}}, nil},
+		// The option replaces the body fields: it is the whole body.
+		{Input{Body: &note{Note: "a"}}, []Option{WithBody(JSONNull)}},
+	}
+	for _, call := range calls {
+		var out map[string]any
+		if err := c.Call(context.Background(), op, call.in, &out, call.opts...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, string(r.Body)+"|"+r.Header.Get("Content-Type"))
+	}
+	want := `| | {}|application/json null|application/json {"note":"a"}|application/json null|application/json`
+	if strings.Join(sent, " ") != want {
+		t.Fatalf("sent %q", sent)
 	}
 }
 

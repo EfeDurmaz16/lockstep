@@ -191,6 +191,13 @@ export interface ClientOptions {
   credentials?: Readonly<Record<string, CredentialValue>> | undefined;
 }
 
+/**
+ * A request body that is JSON null. A body option of JSON_NULL sends the bytes `null` with the JSON content type, which
+ * an omitted body (no body, no content type) and `{}` do not. Symbol.for keeps two copies of the runtime in agreement.
+ */
+export const JSON_NULL: unique symbol = Symbol.for("lockstep.json-null");
+export type JsonNull = typeof JSON_NULL;
+
 export interface RequestOptions {
   idempotencyKey?: string | undefined;
   maxRetries?: number | undefined;
@@ -201,4 +208,6 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Resume a list from Page.nextPageToken(). */
   pageToken?: string | undefined;
+  /** The whole request body, sent as given in place of the method's body fields: `{}` sends `{}`, JSON_NULL sends `null`. */
+  body?: Readonly<Record<string, unknown>> | JsonNull | undefined;
 }

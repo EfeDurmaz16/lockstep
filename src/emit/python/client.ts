@@ -103,6 +103,11 @@ export function optionsTypeOf(layout: PyLayout): Sym {
   return sym(`${layout.pkg}/_types`, "RequestOptionsArgs", "type");
 }
 
+/** The per-call options of a method whose JSON body is passed field by field: RequestOptionsArgs and the whole body. */
+export function bodyOptionsTypeOf(layout: PyLayout): Sym {
+  return sym(`${layout.pkg}/_types`, "BodyRequestOptionsArgs", "type");
+}
+
 export function constantsText(ctx: EmitContext, layout: PyLayout): string {
   const module = `${layout.pkg}/_runtime/_constants`;
   const file = new SourceFile({ path: `src/${module}.py`, module, writer: pyWriter });
@@ -136,6 +141,14 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
       code`timeout: ${T.Union}[float, None, ${layout.rt("NotGiven", "type")}]`,
       code`max_retries: ${T.Union}[int, ${layout.rt("NotGiven", "type")}]`,
       code`idempotency_key: ${T.Optional}[str]`,
+    ])),
+  ]));
+  typesFile.declare(bodyOptionsTypeOf(layout), lines([
+    code`\n\n\nclass BodyRequestOptionsArgs(${optionsType}, total=False):`,
+    indent(lines([
+      `"""Per-call options of a method that takes its JSON body field by field, and \`body\`: the whole body, sent as given in place of the fields ({} sends {}, JSON_NULL sends null)."""`,
+      "",
+      code`body: ${T.Union}[${T.Mapping}[str, object], ${layout.rt("JsonNull", "type")}]`,
     ])),
   ]));
   files.push(kitFile(typesFile));
@@ -226,7 +239,7 @@ export function emitClient(ctx: EmitContext, layout: PyLayout, resources: PyReso
   const initModule = `${layout.pkg}/__init__`;
   const initFile = new SourceFile({ path: `src/${initModule}.py`, module: initModule, writer: pyWriter });
   const errors = errorNames(ctx).map((name) => layout.rt(name, "both"));
-  const eager: Sym[] = [sync, asyncCls, ...errors, layout.rt("NOT_GIVEN"), layout.rt("NotGiven", "type"), layout.rt("BaseModel", "type"),
+  const eager: Sym[] = [sync, asyncCls, ...errors, layout.rt("NOT_GIVEN"), layout.rt("NotGiven", "type"), layout.rt("JSON_NULL"), layout.rt("JsonNull", "type"), layout.rt("BaseModel", "type"),
     layout.rt("SyncPage", "type"), layout.rt("AsyncPage", "type"), layout.rt("SyncPaginator", "type"), layout.rt("AsyncPaginator", "type"),
     layout.rt("Stream", "type"), layout.rt("AsyncStream", "type"), layout.rt("Upload", "type"), layout.rt("verify_webhook")];
   const packageScope = new Scope(initModule, { reserved: ["__version__", "__all__"] });

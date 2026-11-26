@@ -30,6 +30,10 @@ var (
 	envelopeSkip     = map[string]bool{"errors": true, "error": true, "warnings": true, "messages": true, "pagination": true, "meta": true, "metadata": true, "links": true, "cursors": true, "cursor": true, "next_cursor": true, "success": true, "has_more": true, "result_info": true}
 )
 
+// noProgress is the error of a page that repeats the page just read: the
+// server ignored the continuation, so the walk fails closed instead of looping.
+const noProgress = "pagination made no progress: repeated page"
+
 // looseCursorParams are the query names a list without a page spec may take
 // its continuation in.
 var looseCursorParams = []string{"cursor", "page_token", "pageToken", "starting_after", "after", "next_cursor", "page_cursor"}
@@ -43,6 +47,7 @@ type Page[T any] struct {
 	RequestID string
 
 	raw     []byte
+	items   []byte
 	client  *Client
 	op      *Operation
 	in      Input
@@ -63,7 +68,15 @@ func (p *Page[T]) GetNextPage(ctx context.Context) (*Page[T], error) {
 	if p.next == nil {
 		return nil, errors.New("there is no next page")
 	}
-	return fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
+	next, err := fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
+	if err != nil {
+		return nil, err
+	}
+	// No progress: a full page equal to the one just read means the server ignored the continuation.
+	if next.items != nil && bytes.Equal(next.items, p.items) {
+		return nil, p.client.transportFailure(p.op, KindDecode, errors.New(noProgress))
+	}
+	return next, nil
 }
 
 // NextPageToken is an opaque token for the next page: pass it with
@@ -212,13 +225,18 @@ func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, o
 	}
 	if len(items) > 0 {
 		data, _ := json.Marshal(items)
+		page.items = data
 		if err := decodeInto(data, &page.Items); err != nil {
 			return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the page items did not decode: %w", err))
 		}
 	}
 	if listed {
 		// A page whose items are not a list ends the list.
-		page.next, page.nextErr = c.nextPage(op, in, edit, body, res.Header, items)
+		var sent *url.URL
+		if res.Request != nil {
+			sent = res.Request.URL
+		}
+		page.next, page.nextErr = c.nextPage(op, in, edit, body, res.Header, sent, items)
 	}
 	if page.next != nil && sameEdit(*page.next, edit) {
 		// The server answered with the request just sent: stop instead of looping.
@@ -371,7 +389,7 @@ func absent(value any) bool {
 // nextPage runs the stepper of the list: the edit that asks for the next
 // page, nil on the last page, or an error when the next page may not be
 // followed.
-func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, header http.Header, items []any) (*pageEdit, error) {
+func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, header http.Header, sent *url.URL, items []any) (*pageEdit, error) {
 	if op.Page == nil {
 		return c.loosePage(op, current, body, items), nil
 	}
@@ -382,6 +400,19 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 			if more, ok := valueAt(body, step.Done).(bool); ok && !more {
 				return nil, nil
 			}
+		}
+		if link := cursorLink(body, step.Next); link != "" && sent != nil {
+			// A link continues the list at that URL, its query replacing the query. It must stay on this list's route.
+			ref, err := url.Parse(link)
+			if err != nil {
+				return nil, nil
+			}
+			target := sent.ResolveReference(ref)
+			if !sameOrigin(sent, target) || target.EscapedPath() != sent.EscapedPath() {
+				c.warnOnce(context.Background(), &c.cfg, "link-route:"+op.ID, op.ID+": the next page link points to another origin or path; the list ends here")
+				return nil, nil
+			}
+			return &pageEdit{URL: target.String()}, nil
 		}
 		cursor := valueAt(body, step.Next)
 		if len(step.Next) == 0 {
@@ -536,6 +567,49 @@ func splitLinks(value string) []string {
 		}
 	}
 	return append(out, value[start:])
+}
+
+// isLinkReference reports whether a next value is a link and not an opaque
+// token (the check oracle's rule, src/paginate.ts nextLink): an absolute
+// http(s) URL, a path, a query or a dot path; a value with a "?" (a token
+// never carries one); a value with a "/" only when it is not the declared
+// cursor field (a third of base64 tokens carry one).
+func isLinkReference(value string, declaredCursor bool) bool {
+	lower := strings.ToLower(value)
+	if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+		return true
+	}
+	for _, prefix := range []string{"/", "?", "./", "../"} {
+		if strings.HasPrefix(value, prefix) {
+			return true
+		}
+	}
+	if strings.Contains(value, "?") {
+		return true
+	}
+	return strings.Contains(value, "/") && !declaredCursor
+}
+
+// cursorLink is the link a cursor page continues at: a top-level next that
+// is a link reference, or a cursor value that is an absolute URL. Empty when
+// the cursor is a token.
+func cursorLink(body any, next []any) string {
+	object, _ := body.(map[string]any)
+	declared := len(next) == 1 && fmt.Sprint(next[0]) == "next"
+	if top, ok := object["next"].(string); ok && top != "" && isLinkReference(top, declared) {
+		return top
+	}
+	cursor := valueAt(body, next)
+	if len(next) == 0 {
+		cursor = looseCursor(body)
+	}
+	if text, ok := cursor.(string); ok {
+		lower := strings.ToLower(text)
+		if strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://") {
+			return text
+		}
+	}
+	return ""
 }
 
 // looseItems finds the rows of a page body with no page spec: the body when

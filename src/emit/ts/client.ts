@@ -34,8 +34,8 @@ const HOOKS_MODULE = "sdk/lib/hooks";
 export const BASE_CLIENT_MEMBERS: readonly string[] = TS_RUNTIME_CLIENT_MEMBERS;
 
 /** Runtime exports the package entry re-exports by name (design 4.12). Error classes come from the contract. */
-const CORE_VALUE_EXPORTS = ["APIPromise", "Page", "PagePromise", "Stream", "toFile", "fileFromStream", "isUploadable", "verifyWebhook", "WebhookVerificationError"];
-const CORE_TYPE_EXPORTS = ["ClientOptions", "RequestOptions", "Uploadable", "FileStream", "Hooks", "HookContext", "Logger", "LogLevel", "TracerLike", "SpanLike", "WebhookVerifyInput", "WebhookScheme"];
+const CORE_VALUE_EXPORTS = ["APIPromise", "JSON_NULL", "Page", "PagePromise", "Stream", "toFile", "fileFromStream", "isUploadable", "verifyWebhook", "WebhookVerificationError"];
+const CORE_TYPE_EXPORTS = ["ClientOptions", "JsonNull", "RequestOptions", "Uploadable", "FileStream", "Hooks", "HookContext", "Logger", "LogLevel", "TracerLike", "SpanLike", "WebhookVerifyInput", "WebhookScheme"];
 
 /** A relative module specifier from one kit module to another, with the kit's `.ts` extension. */
 export function specifierOf(from: string, to: string): string {

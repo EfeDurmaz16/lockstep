@@ -350,7 +350,28 @@ function boundTsMethod(client: Record<string, unknown>, binding: TsBinding): { o
 /** The step's values in the binding's slots; a params slot is one object of query, header, cookie and body fields. */
 type BoundValues = Pick<Step, "args" | "body" | "query" | "headers" | "cookies">;
 
+/** The runtime's JSON null body (runtime/ts JSON_NULL is Symbol.for of this key, so any copy of the runtime agrees). */
+const TS_JSON_NULL = Symbol.for("lockstep.json-null");
+
+/**
+ * A body passed field by field cannot say "{}" or "null" through its fields: a step whose body is exactly `{}` or `null`
+ * sends it through the runtime's whole-body option (RequestOptions.body), so an omitted body stays omitted.
+ */
+function wholeBodyOption(binding: TsBinding, step: BoundValues): { body: Record<string, never> | typeof TS_JSON_NULL } | undefined {
+  const fields = binding.args.some((slot) => slot.slot === "params" && slot.body?.mode === "fields");
+  if (!fields || !("body" in step)) return undefined;
+  if (step.body === null) return { body: TS_JSON_NULL };
+  const empty = typeof step.body === "object" && !Array.isArray(step.body) && Object.keys(step.body as object).length === 0;
+  return empty ? { body: {} } : undefined;
+}
+
 function boundTsArgs(binding: TsBinding, step: BoundValues): unknown[] {
+  const args = boundTsSlots(binding, step);
+  const option = wholeBodyOption(binding, step);
+  return option ? [...args, option] : args;
+}
+
+function boundTsSlots(binding: TsBinding, step: BoundValues): unknown[] {
   return binding.args.map((slot) => {
     switch (slot.slot) {
       case "path":
@@ -396,7 +417,9 @@ export async function callTsBinding(client: Record<string, unknown>, binding: Ts
 
 /** The same call as JavaScript source on a variable named `client`, for code that runs the SDK elsewhere (mcp.ts execute). */
 export function tsBindingSource(binding: TsBinding, values: BoundValues): string {
-  const args = boundTsArgs(binding, values).map((value) => (value === undefined ? "undefined" : JSON.stringify(value)));
+  const option = wholeBodyOption(binding, values);
+  const slots = boundTsSlots(binding, values).map((value) => (value === undefined ? "undefined" : JSON.stringify(value)));
+  const args = option ? [...slots, option.body === TS_JSON_NULL ? `{ body: Symbol.for("lockstep.json-null") }` : "{ body: {} }"] : slots;
   const member = binding.path.map((part) => `[${JSON.stringify(part)}]`).join("");
   return `client${member}(${args.join(", ")}).then((value) => (value && typeof value.getNextPage === "function" && Array.isArray(value.items) ? value.body : value))`;
 }
@@ -1204,7 +1227,11 @@ def bound_invoke(binding, route, step):
         body.update(args)
         body.update({k: v for k, v in (step.get("query") or {}).items() if v is not None})
     body_plan = plan.get("body")
-    if body_plan and body_plan.get("mode") == "fields":
+    if body_plan and body_plan.get("mode") == "fields" and "body" in step and not route.get("graphql") and (body is None or body == {}):
+        # A body passed field by field cannot say {} or null through its fields: the runtime's whole-body option does,
+        # so an omitted body stays omitted.
+        kwargs["body"] = getattr(_mod, "JSON_NULL") if body is None else {}
+    elif body_plan and body_plan.get("mode") == "fields":
         body_obj = body if isinstance(body, dict) else {}
         declared = set()
         for field in body_plan["fields"]:

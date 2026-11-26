@@ -241,7 +241,7 @@ export const GENERATED_PY_RUNTIME_TYPES = [
   "Sleep", "AsyncSleep", "AuthProviderError", "UnprocessableEntityError",
 ];
 /** Module-level names besides the runtime types that a TypeScript schema type may not take (schemaAliases). */
-export const TS_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions"]);
+export const TS_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["Upload", "UploadValue", "RequestOptions", "JsonNull", "JSON_NULL"]);
 /** Module-level names besides the runtime types that a Python schema type may not take (pySchemaAliases). */
 export const PY_MODULE_TYPE_NAMES: readonly string[] = Object.freeze(["RawAPI", "AsyncRawAPI", "Upload", "_NotGiven", "NOT_GIVEN", "JsonNull", "JSON_NULL"]);
 /** Module-level names a resource class may not take, beside the schema types and the runtime types (surfaceResourceClassNames). */

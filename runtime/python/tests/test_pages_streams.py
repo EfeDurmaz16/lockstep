@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from lockstep_runtime import AsyncAPIClient, AuthenticationError, CallInput, RedirectRefusedError, StreamError, make_options
+from lockstep_runtime import AsyncAPIClient, AuthenticationError, CallInput, RedirectRefusedError, ResponseDecodeError, StreamError, make_options
 from lockstep_runtime._testing import Reply, ScriptedServer
 
 from .conftest import Both
@@ -72,6 +72,50 @@ def test_each_stepper_reaches_the_last_page(both: Both, step: Dict[str, Any], it
             await both.items(client.list(listing(step, items)))
             await both.close(client)
         assert [request.path for request in server.requests] == paths
+
+    both.run(scenario)
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"kind": "cursor", "param": {"in": "query", "name": "cursor"}, "next": ["next_cursor"]},
+        {"kind": "page", "param": {"in": "query", "name": "page"}, "start": 1},
+        {"kind": "offset", "param": {"in": "query", "name": "offset"}},
+    ],
+    ids=["cursor", "page", "offset"],
+)
+def test_a_page_that_repeats_the_previous_items_fails_closed(both: Both, step: Dict[str, Any]) -> None:
+    # A fresh cursor on every page, so only the repeated items show the server made no progress.
+    replies = [Reply(body={"data": [{"id": "same"}], "next_cursor": f"c{n}"}) for n in range(1, 5)]
+
+    async def scenario() -> None:
+        with ScriptedServer(replies) as server:
+            client = both.client(server.base_url)
+            with pytest.raises(ResponseDecodeError) as caught:
+                await both.wait(client.list(listing(step, ["data"])).to_list(limit=100))
+            assert str(caught.value) == "pagination made no progress: repeated page" and caught.value.kind == "decode"
+            await both.close(client)
+        assert len(server.requests) == 2
+
+    both.run(scenario)
+
+
+def test_a_cursor_whose_next_is_a_link_follows_the_link_query_and_another_path_ends(both: Both) -> None:
+    pages = listing({"kind": "cursor", "param": {"in": "query", "name": "cursor"}, "next": []}, ["data"])
+
+    async def scenario() -> None:
+        replies = [
+            Reply(body={"data": [{"id": "first"}], "next": "items?cursor=B&snapshot=xyz&limit=1"}),
+            Reply(body={"data": [{"id": "second"}], "next": None}),
+            Reply(body={"data": [{"id": "away"}], "next": "/v1/elsewhere?cursor=B"}),
+        ]
+        with ScriptedServer(replies) as server:
+            client = both.client(server.base_url)
+            assert [row["id"] for row in await both.items(client.list(pages, input=CallInput(query={"limit": 2})))] == ["first", "second"]
+            assert [row["id"] for row in await both.items(client.list(pages))] == ["away"]
+            await both.close(client)
+        assert [request.path for request in server.requests] == ["/v1/items?limit=2", "/v1/items?cursor=B&snapshot=xyz&limit=1", "/v1/items"]
 
     both.run(scenario)
 

@@ -1582,6 +1582,26 @@ this; the auth, options, request and oauth vector areas give the same results be
 What would flip it: a vector that says the credential wins over a caller's header. Then the held set goes away
 and the placement writes over every header.
 
+## An omitted request body, `{}` and JSON null are three requests, and the native lists fail closed on a replay (2026-11-26)
+
+A JSON body the SDK takes field by field is sent when it is required (as `{}` when no field is given) and, when
+it is optional, only when the caller gives one of its fields. `{}` and JSON null are sent on purpose through a
+whole-body option that every runtime has: TypeScript `RequestOptions.body` with `JSON_NULL`, Python `body=` with
+`JSON_NULL`, Go `WithBody` with `JSONNull`. This replaces the 2026-11-26 emitter fix (b7d67c64, finding F2.6)
+that sent `{}` for every optional body: Notion's check failures came from steps whose body is `{}`, which the
+native kit could not express, and `check` now passes such a step (and a `null` one) through the option. An
+omitted step sends no body, as the HTTP side does. A Go nil body is no body; it used to send `null`.
+
+Two list rules the legacy SDKs had come back in all three runtimes. A next page whose items equal the page just
+read raises a decode error, "pagination made no progress: repeated page", instead of walking until the server
+stops it. A cursor list whose top-level `next` is a link reference (the check oracle's `nextLink` rule in
+`src/paginate.ts`), or whose cursor is an absolute URL, continues at that link, with its query, on the same
+origin and path; elsewhere the list ends with a warning. Whether a value is a link is read from the value, so
+the planner and the frozen descriptor lock do not change.
+
+What would flip it: an API that answers an optional body left out with 415. Its owner passes `body: {}`; if
+that becomes common, an optional fields body defaults to `{}` again and omission becomes the option.
+
 ## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
 
 Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The

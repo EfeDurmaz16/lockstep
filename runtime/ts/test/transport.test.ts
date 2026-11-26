@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { BaseClient, type BaseClientExtras } from "../src/client.ts";
 import { CONSTANTS } from "../src/constants.ts";
-import type { ClientOptions, KitConstants, OperationDescriptor } from "../src/descriptor.ts";
-import { ApiConnectionError, ApiError, InternalServerError, LogicalError, MissingCredentialError, NotFoundError, RedirectRefusedError, RequestAbortedError, ValidationError } from "../src/errors.ts";
+import { JSON_NULL, type ClientOptions, type KitConstants, type OperationDescriptor } from "../src/descriptor.ts";
+import { ApiConnectionError, ApiError, InternalServerError, LogicalError, MissingCredentialError, NotFoundError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, ValidationError } from "../src/errors.ts";
 import type { Logger } from "../src/log.ts";
 import type { SpanLike, TracerLike } from "../src/otel.ts";
 import { type ScriptedResponse, type ScriptedServer, type RecordedRequest, startScriptedServer } from "../src/testing.ts";
@@ -335,6 +335,67 @@ test("lists: a next request equal to the one just sent ends the list (repeat gua
   const items = await new Client({ apiKey: "k" }).list<{ id: string }>(list).toArray({ limit: 100 });
   assert.deepEqual(items.map((item) => item.id), ["/v1/loop", "/v1/loop?cursor=loop"]);
   assert.equal(since(mark).length, 2);
+});
+
+test("lists: a page that repeats the previous page's items fails closed as a decode error, for cursor, page and offset lists", async () => {
+  let n = 0;
+  routes = (request) => {
+    if (!request.url.startsWith("/v1/replay")) return undefined;
+    n += 1;
+    // A fresh cursor on every page, so only the repeated items show the server made no progress.
+    return json({ data: [{ id: "same" }], next_cursor: `c${n}` });
+  };
+  const steps = [
+    { kind: "cursor", param: { in: "query", name: "cursor" }, next: ["next_cursor"] },
+    { kind: "page", param: { in: "query", name: "page" }, start: 1 },
+    { kind: "offset", param: { in: "query", name: "offset" } },
+  ] as const;
+  for (const step of steps) {
+    const list = op({ path: "/v1/replay", fields: [{ wire: step.param.name, in: "query" }], page: { items: ["data"], step } });
+    const mark = server.requests.length;
+    await assert.rejects(new Client({ apiKey: "k" }).list<{ id: string }>(list).toArray({ limit: 100 }), (error: unknown) => error instanceof ResponseDecodeError && error.kind === "decode" && error.message === "pagination made no progress: repeated page");
+    assert.equal(since(mark).length, 2, step.kind);
+  }
+  // Two pages with different items walk on.
+  routes = (request) => (request.url.startsWith("/v1/replay") ? json({ data: [{ id: request.url }], next_cursor: request.url.includes("cursor=c") ? null : "c1" }) : undefined);
+  const cursor = op({ path: "/v1/replay", fields: [{ wire: "cursor", in: "query" }], page: { items: ["data"], step: steps[0] } });
+  assert.equal((await new Client({ apiKey: "k" }).list<{ id: string }>(cursor).toArray({ limit: 100 })).length, 2);
+});
+
+test("lists: a cursor list whose next value is a link follows it with the link's whole query; another path ends the list", async () => {
+  routes = (request) => {
+    if (request.url.startsWith("/v1/linked?") && request.url.includes("cursor=B")) return json({ data: [{ id: "second" }], next: null });
+    if (request.url.startsWith("/v1/linked")) return json({ data: [{ id: "first" }], next: "linked?cursor=B&snapshot=xyz&limit=1" });
+    if (request.url.startsWith("/v1/away")) return json({ data: [{ id: "away" }], next: "/v1/elsewhere?cursor=B" });
+    return undefined;
+  };
+  const loose = (path: string) => op({ path, fields: [{ wire: "cursor", in: "query" }, { wire: "limit", in: "query" }], page: { items: ["data"], step: { kind: "cursor", param: { in: "query", name: "cursor" }, next: [] } } });
+  const warnings: string[] = [];
+  const client = new Client({ apiKey: "k", logger: { ...silent, warn: (line) => warnings.push(line) } });
+  let mark = server.requests.length;
+  const items = await client.list<{ id: string }>(loose("/v1/linked"), { params: { limit: 2 } }).toArray({ limit: 100 });
+  assert.deepEqual(items.map((item) => item.id), ["first", "second"]);
+  assert.deepEqual(since(mark).map((request) => request.url), ["/v1/linked?limit=2", "/v1/linked?cursor=B&snapshot=xyz&limit=1"]);
+  mark = server.requests.length;
+  assert.deepEqual((await client.list<{ id: string }>(loose("/v1/away")).toArray({ limit: 100 })).map((item) => item.id), ["away"]);
+  assert.equal(since(mark).length, 1);
+  assert.equal(warnings.some((line) => line.includes("another path")), true);
+});
+
+test("the body request option sends the whole body as given: an explicit {} or JSON null, distinct from an omitted body", async () => {
+  routes = (request) => (request.url === "/v1/items" ? json({ ok: true }) : undefined);
+  const optional = { ...create, retry: "never" } as const satisfies OperationDescriptor;
+  const client = new Client({ apiKey: "k" });
+  const mark = server.requests.length;
+  await client.call(optional);
+  await client.call(optional, {}, { body: {} });
+  await client.call(optional, {}, { body: JSON_NULL });
+  await client.call(optional, { params: { note: "a" } });
+  // The option replaces the fields: it is the whole body.
+  await client.call(optional, { params: { note: "a" } }, { body: JSON_NULL });
+  assert.deepEqual(since(mark).map((request) => [request.body, request.headers["content-type"]]), [
+    ["", undefined], ["{}", "application/json"], ["null", "application/json"], ['{"note":"a"}', "application/json"], ["null", "application/json"],
+  ]);
 });
 
 test("a GraphQL operation sends its document with the body fields as variables and answers data[field]", async () => {

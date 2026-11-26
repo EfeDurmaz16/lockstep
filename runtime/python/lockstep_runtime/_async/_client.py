@@ -22,7 +22,7 @@ import httpx
 from typing_extensions import Self
 
 from .._auth import BasicPair, Credentials, Placement, placed
-from .._descriptor import NOT_GIVEN, CallInput, KitConstants, NotGiven, OperationDescriptor, RequestOptions
+from .._descriptor import NOT_GIVEN, CallInput, JsonNull, KitConstants, NotGiven, OperationDescriptor, RequestOptions
 from .._errors import ApiConnectionError, ApiError, ApiTimeoutError, RedirectRefusedError, ResponseDecodeError
 from .._guards import is_dict, is_int
 from .._hooks import HookContext, Hooks
@@ -235,7 +235,7 @@ class AsyncAPIClient:
         merged = RequestOptions(
             extra_headers={**(options.extra_headers or {}), **(headers or {})},
             extra_query={**(query or {}), **(options.extra_query or {})},
-            extra_body=options.extra_body, timeout=options.timeout, max_retries=options.max_retries, idempotency_key=options.idempotency_key,
+            extra_body=options.extra_body, timeout=options.timeout, max_retries=options.max_retries, idempotency_key=options.idempotency_key, body=options.body,
         )
         return await self.call(op, input=CallInput(body=body), cast_to=cast_to, options=merged)
 
@@ -316,6 +316,9 @@ class AsyncAPIClient:
             # The value encoded as JavaScript's encodeURIComponent does, so the three runtimes and the oracle send the same bytes.
             headers["cookie"] = "; ".join(f"{name}={quote(value, safe=COOKIE_SAFE)}" for name, value in cookies)
         body: object = input.body
+        if not isinstance(options.body, NotGiven):
+            # The body option is the whole body: it replaces the body fields, and JSON_NULL is the JSON null value.
+            body = None if isinstance(options.body, JsonNull) else dict(options.body)
         if edit is not None:
             for name, value in _edit_part(edit, "query").items():
                 query = merge_pairs(query, serialize_param(name, value))

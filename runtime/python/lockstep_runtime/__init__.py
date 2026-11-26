@@ -13,12 +13,14 @@ from ._async._pagination import AsyncPage, AsyncPaginator
 from ._async._streaming import AsyncStream, AsyncStreamedResponse
 from ._constants import CONSTANTS
 from ._descriptor import (
+    JSON_NULL,
     NOT_GIVEN,
     ApiVersion,
     AuthFallback,
     AuthScheme,
     CallInput,
     ConstantsError,
+    JsonNull,
     KitConstants,
     NotGiven,
     OAuthSettings,
@@ -30,6 +32,7 @@ from ._descriptor import (
     descriptor_of,
     kit_constants,
     make_options,
+    optional_body,
     runtime_contract,
 )
 from ._errors import (
@@ -95,6 +98,8 @@ __all__ = [
     "HookContext",
     "Hooks",
     "InternalServerError",
+    "JSON_NULL",
+    "JsonNull",
     "KitConstants",
     "LogicalError",
     "MissingCredentialError",
@@ -130,6 +135,7 @@ __all__ = [
     "descriptor_of",
     "kit_constants",
     "make_options",
+    "optional_body",
     "runtime_contract",
     "sign_webhook",
     "to_raw_response_wrapper",

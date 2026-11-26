@@ -11,7 +11,7 @@ import base64
 import json
 import re
 from typing import Any, Callable, List, Mapping, Optional, Tuple
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from ._descriptor import DescriptorPage, DescriptorSlot
 from ._errors import RedirectRefusedError, ResponseDecodeError, ValidationError
@@ -31,6 +31,8 @@ LOOSE_ROW_KEYS = ("data", "items", "results")
 ENVELOPE_SKIP = ("errors", "error", "warnings", "messages", "pagination", "meta", "metadata", "links", "cursors", "cursor", "next_cursor", "success", "has_more", "result_info")
 
 HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested"
+# A server that ignores the continuation answers the page just read again; the walk fails closed instead of looping.
+NO_PROGRESS = "pagination made no progress: repeated page"
 
 _LINK = re.compile(r"<([^>]*)>\s*((?:;\s*[^;,]+)*)")
 
@@ -58,6 +60,38 @@ def loose_cursor(body: object) -> object:
             if nested is not None:
                 return nested
     return None
+
+
+def is_link_reference(value: str, declared_cursor: bool) -> bool:
+    """True when a next value is a link and not an opaque token (the check oracle's rule, src/paginate.ts nextLink).
+
+    An absolute http(s) URL, a path, a query or a dot path; a value with a "?" (a token never carries one); a value
+    with a "/" only when it is not the declared cursor field (a third of base64 tokens carry one).
+    """
+    lower = value.lower()
+    if lower.startswith(("http://", "https://")) or value.startswith(("/", "?", "./", "../")) or "?" in value:
+        return True
+    return "/" in value and not declared_cursor
+
+
+def cursor_link(body: object, next_path: List[Any]) -> Optional[str]:
+    """The link a cursor page continues at: a top-level `next` link reference, or a cursor that is an absolute URL."""
+    top = body.get("next") if is_dict(body) else None
+    if isinstance(top, str) and top and is_link_reference(top, list(next_path) == ["next"]):
+        return top
+    cursor = value_at(body, next_path) if next_path else loose_cursor(body)
+    if isinstance(cursor, str) and cursor.lower().startswith(("http://", "https://")):
+        return cursor
+    return None
+
+
+def same_items(left: List[object], right: List[object]) -> bool:
+    """True when two pages carry the same items (canonical JSON)."""
+
+    def canonical(items: List[object]) -> str:
+        return json.dumps(items, sort_keys=True, separators=(",", ":"), default=str)
+
+    return canonical(left) == canonical(right)
 
 
 def page_items(page: DescriptorPage, body: object) -> List[object]:
@@ -116,6 +150,15 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
     if step["kind"] == "cursor":
         if "done" in step and value_at(body, step["done"]) is False:
             return None
+        link = cursor_link(body, list(step["next"]))
+        if link is not None:
+            # A link continues the list at that URL, its query replacing the query. It must stay on this list's route.
+            absolute = urljoin(request_url, link)
+            if origin(absolute) != origin(request_url) or urlsplit(absolute).path != urlsplit(request_url).path:
+                where = f"origin ({origin(absolute)[1]})" if origin(absolute) != origin(request_url) else f"path ({urlsplit(absolute).path})"
+                warn(f"the next page link points at another {where}; the list stops here")
+                return None
+            return {"url": absolute}
         cursor = value_at(body, step["next"]) if step["next"] else loose_cursor(body)
         return _slot_edit(step["param"], cursor) if _continues(cursor) else None
     if step["kind"] == "afterId":

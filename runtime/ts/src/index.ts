@@ -1,5 +1,6 @@
 // Public exports of the runtime. A kit vendors this folder as sdk/core with its own constants.ts.
 export { CONSTANTS } from "./constants.ts";
+export { JSON_NULL, type JsonNull } from "./descriptor.ts";
 export type { AuthPlacement, BodyEncoding, CallInput, ClientOptions, CredentialValue, DescriptorField, DescriptorPage, DescriptorSlot, ErrorKind, Fetch, HttpMethod, KitConstants, OperationDescriptor, ParamStyleName, RequestOptions, ResponseSpec, RuntimeContract, SdkTarget, StatusKey, StreamDialect, ValuePath } from "./descriptor.ts";
 export { BaseClient, bindMethods, type BaseClientExtras } from "./client.ts";
 export { APIPromise, parseJson, type CallHandle, type WithResponse } from "./api-promise.ts";

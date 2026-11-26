@@ -97,6 +97,7 @@ function optionFuncs(name: (runtimeName: string) => Sym): readonly OptionFunc[] 
     { name: "WithHooks", params: code`hooks ${name("Hooks")}`, args: "hooks", doc: "WithHooks runs hooks around every attempt." },
     { name: "WithTracer", params: code`tracer ${name("Tracer")}`, args: "tracer", doc: "WithTracer opens one span per call through tracer." },
     { name: "WithPageToken", params: "token string", args: "token", doc: "WithPageToken resumes a list from the NextPageToken of an earlier page." },
+    { name: "WithBody", params: "body any", args: "body", doc: "WithBody sends body as the whole request body of one call, in place of the method's body: an empty map sends {}, JSONNull sends null." },
   ];
 }
 
@@ -155,6 +156,9 @@ export function emitOptions(kit: GoKit, root: GoRoot): SourceFile {
   if (root.name("Some").module === OPTION) add(code`// Some returns an Opt set to value.\nfunc Some[T any](value T) Opt[T] {\n\treturn ${rt("Some", "value")}(value)\n}`);
   if (root.name("Null").module === OPTION) add(code`// Null returns an Opt that sends JSON null.\nfunc Null[T any]() Opt[T] {\n\treturn ${rt("Null", "value")}[T]()\n}`);
   if (root.name("Ptr").module === OPTION) add(code`// Ptr returns a pointer to value, for optional request fields.\nfunc Ptr[T any](value T) *T {\n\treturn &value\n}`);
+  if (kit.scope.tryDeclare("JSONNull", OPTION, "value", "runtime alias")) {
+    add(code`// JSONNull is a request body that is JSON null, as a body or through WithBody. A nil body sends no body.\nvar JSONNull = ${rt("JSONNull", "value")}`);
+  }
   for (const fn of optionFuncs(root.name)) {
     if (fn.when && !fn.when(kit)) continue;
     if (!kit.scope.tryDeclare(fn.name, OPTION, "value", "option")) continue;

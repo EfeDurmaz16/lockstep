@@ -12,6 +12,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"reflect"
 	goruntime "runtime"
 	"strings"
 	"time"
@@ -222,7 +223,12 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 		header.Set(key, value)
 	}
 
-	body, err := c.encodeBody(op, in.Body, edit.Body, stream)
+	value := in.Body
+	if cfg.bodySet {
+		// The body option is the whole body: it replaces the body fields.
+		value = cfg.body
+	}
+	body, err := c.encodeBody(op, value, edit.Body, stream)
 	if err != nil {
 		return nil, c.transportFailure(op, KindValidation, err)
 	}
@@ -338,6 +344,10 @@ func (c *Client) encodeBody(op *Operation, body any, edits map[string]any, strea
 	if op.Response == "jsonOrSse" && stream && op.StreamFlag != nil && op.StreamFlag.In == "body" {
 		edits = withMember(edits, op.StreamFlag.Name, true)
 	}
+	if nilBody(body) && len(edits) == 0 {
+		// No body given (nil, or a nil pointer to an optional body) is no body at all; JSONNull is the JSON null.
+		return nil, nil
+	}
 	switch encoding {
 	case "form":
 		return encodeForm(body)
@@ -364,6 +374,18 @@ func (c *Client) encodeBody(op *Operation, body any, edits map[string]any, strea
 		return nil, err
 	}
 	return &payload{contentType: contentType, data: data}, nil
+}
+
+// nilBody reports whether body is nil or a nil pointer, map or slice.
+func nilBody(body any) bool {
+	if body == nil {
+		return true
+	}
+	switch v := reflect.ValueOf(body); v.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice, reflect.Interface:
+		return v.IsNil()
+	}
+	return false
 }
 
 func withMember(edits map[string]any, name string, value any) map[string]any {

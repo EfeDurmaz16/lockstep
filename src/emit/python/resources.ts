@@ -63,6 +63,8 @@ export interface PySurface {
   readonly layout: PyLayout;
   readonly typing: Typing;
   readonly optionsType: Sym;
+  /** The options of a method whose JSON body is passed field by field: optionsType and the whole `body`. */
+  readonly bodyOptionsType: Sym;
   readonly bases: { readonly sync: Sym; readonly async: Sym };
   /** Whether a decl is emitted as a model class (an object). */
   isModel(id: TypeId): boolean;
@@ -129,7 +131,9 @@ interface Built {
 function buildMethod(surface: PySurface, contract: OperationContract, opConst: Sym): Built {
   const { typing, layout } = surface;
   const name = contract.names.python!.name;
-  const scope = new Scope(`${contract.canonical.full} (python)`, { reserved: ["self", OPTIONS, ...OPTION_KEYS] });
+  // A JSON body passed field by field also takes the whole body as the `body` option (runtime make_options).
+  const fieldsBody = contract.body?.mode === "fields" && contract.body.encoding === "json";
+  const scope = new Scope(`${contract.canonical.full} (python)`, { reserved: ["self", OPTIONS, ...OPTION_KEYS, ...(fieldsBody ? ["body"] : [])] });
   const fields = contract.fields.filter((field) => pyName(field));
   const pathFields = fields.filter((field) => field.in === "path");
   const flag = contract.response.kind === "jsonOrSse" ? contract.response.flag : undefined;
@@ -158,7 +162,7 @@ function buildMethod(surface: PySurface, contract: OperationContract, opConst: S
     return out;
   };
   for (const field of keyword) scope.declare(pyName(field)!, "method", "value", field.id);
-  const tail = (kw: readonly PyParam[]): PyParam => ({ name: `**${OPTIONS}`, type: code`${T.Unpack}[${surface.optionsType}]`, keywordOnly: kw.length > 0 });
+  const tail = (kw: readonly PyParam[]): PyParam => ({ name: `**${OPTIONS}`, type: code`${T.Unpack}[${fieldsBody ? surface.bodyOptionsType : surface.optionsType}]`, keywordOnly: kw.length > 0 });
   const signature = (flagType?: { type: Part; required: boolean }): PyParam[] => {
     const kw = keywordParams(flagType);
     return [...params, ...kw, tail(kw)];
@@ -175,7 +179,11 @@ function buildMethod(surface: PySurface, contract: OperationContract, opConst: S
   if (contract.body?.mode === "value") {
     const whole = bodyFields.find((field) => field.id === "body") ?? bodyFields[0];
     if (whole) inputArgs.push(code`body=${pyName(whole)!}`);
-  } else if (bodyFields.length) inputArgs.push(code`body=${group(bodyFields)}`);
+  } else if (bodyFields.length) {
+    // An optional body is sent only when the caller gives one of its fields (or the whole body option); a required body
+    // is always sent, as {} when every field is left out.
+    inputArgs.push(contract.body?.required ? code`body=${group(bodyFields)}` : code`body=${layout.rt("optional_body")}(${group(bodyFields)})`);
+  }
   const input: Part = inputArgs.length ? code`input=${callPart(layout.rt("CallInput"), inputArgs)}` : undefined;
   const options = code`options=${layout.rt("make_options")}(**${OPTIONS})`;
 
