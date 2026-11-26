@@ -226,3 +226,32 @@ describe("input type names, OAuth and error codes", () => {
     });
   });
 });
+
+describe("stream errors in data", () => {
+  const streamSpec = (eventFields: string): string => `openapi: 3.1.0
+info: { title: Events, version: "1" }
+servers: [{ url: https://api.example.com }]
+paths:
+  /v1/events:
+    get:
+      operationId: listEvents
+      responses:
+        "200":
+          description: ok
+          content:
+            text/event-stream:
+              schema: { type: object, properties: { ${eventFields} } }
+`;
+
+  test("an event that declares an error member is data, so the dialect reads no in-data error", () => {
+    const graph = graphOf(streamSpec("type: { type: string }, error: { type: object, properties: { type: { type: string } } }"));
+    const identity = planClient(graph, config()).identity;
+    expect(transportPlan(graph, config(), identity).eventFieldsShadowingErrors).toEqual(["error"]);
+    expect(transportPlan(graph, config(parseSdkConfig({ streamDialect: "default" })), identity).eventFieldsShadowingErrors).toBeUndefined();
+  });
+
+  test("events without an error member keep the dialect's in-data error", () => {
+    const graph = graphOf(streamSpec("type: { type: string }, data: { type: string }"));
+    expect(transportPlan(graph, config(), planClient(graph, config()).identity).eventFieldsShadowingErrors).toBeUndefined();
+  });
+});

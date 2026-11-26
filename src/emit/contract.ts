@@ -277,7 +277,12 @@ export function kitConstants(model: ClientModel, contract: RuntimeContract, targ
     }
     if (!fallback && contractOp.auth.fallback) fallback = { placement: contractOp.auth.fallback.placement, env: contractOp.auth.fallback.env };
   }
-  const dialect = typeof transport.streamDialect === "string" ? contract.streamDialects[transport.streamDialect] : transport.streamDialect;
+  const named = typeof transport.streamDialect === "string" ? contract.streamDialects[transport.streamDialect] : transport.streamDialect;
+  // A declared event that carries the dialect's error field as data: no in-data error is read (the error event still is).
+  const shadowed = (path: readonly string[] | undefined): boolean => path !== undefined && (transport.eventFieldsShadowingErrors ?? []).includes(path[0]!);
+  const { errorCodePath, errorMessagePath, ...rest } = named;
+  const dialect: StreamDialect = shadowed(errorCodePath) ? rest : named;
+  void errorMessagePath;
   return {
     product: identity.product,
     slug: identity.slug,

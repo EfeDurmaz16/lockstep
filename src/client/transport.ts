@@ -48,6 +48,13 @@ export interface TransportPlan {
   readonly requestIdHeaders: readonly string[];
   readonly platformHeaders: boolean;
   readonly streamDialect: "default" | "openai" | "anthropic" | StreamDialect;
+  /**
+   * The top-level event field a stream dialect reads an in-data error from (`error` of error.type) that a declared
+   * stream event also carries as an ordinary member. Such an event is data, so the kit's dialect reads no error
+   * from it (OpenAI agent session events carry `error`). Absent when no event declares the field, or a dialect
+   * is configured.
+   */
+  readonly eventFieldsShadowingErrors?: readonly string[];
   readonly webhooks?: WebhookPlan;
   readonly oauth?: { readonly scheme: SchemeId; readonly tokenUrl: string; readonly scopes: readonly string[];
     readonly clientIdEnv: string; readonly clientSecretEnv: string };
@@ -231,6 +238,20 @@ export function defaultAuthOf(graph: ApiGraph): SchemeId[][] {
   return graph.auth.default.map((requirement) => requirement.schemes.map((entry) => entry.scheme));
 }
 
+/** Top-level member names of the declared stream events (unions followed one level). */
+function streamEventFields(graph: ApiGraph): Set<string> {
+  const out = new Set<string>();
+  const visit = (use: Use | undefined, depth: number): void => {
+    if (!use || depth > 3) return;
+    const decl = declOf(graph, use);
+    if (!decl) return;
+    if (decl.shape.kind === "object") for (const field of decl.shape.fields) out.add(field.wire);
+    else if (decl.shape.kind === "union") for (const variant of decl.shape.variants) visit(variant, depth + 1);
+  };
+  for (const operation of graph.operations.values()) visit(operation.stream?.event, 0);
+  return out;
+}
+
 /** Pure. Rules in design-pr6 section 5.12. */
 export function transportPlan(graph: ApiGraph, config: ClientConfig, identity: KitIdentity): TransportPlan {
   const apiVersion = apiVersionOf(graph, config);
@@ -243,6 +264,7 @@ export function transportPlan(graph: ApiGraph, config: ClientConfig, identity: K
     requestIdHeaders: requestIdHeadersOf(graph, config),
     platformHeaders: config.sdk?.platformHeaders ?? true,
     streamDialect: config.sdk?.streamDialect ?? "default",
+    ...(config.sdk?.streamDialect === undefined && streamEventFields(graph).has("error") ? { eventFieldsShadowingErrors: ["error"] } : {}),
     ...(webhooks ? { webhooks } : {}),
     ...(oauth ? { oauth } : {}),
     errorCodes: errorCodesOf(graph),
