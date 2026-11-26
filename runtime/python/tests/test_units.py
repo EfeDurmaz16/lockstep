@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import copy
 import pickle
-from typing import List, Optional, Union
+import sys
+import textwrap
+from pathlib import Path
+from typing import Any, List, Optional, Union
 
 import pytest
 from pydantic import Field
@@ -110,3 +113,50 @@ def test_the_log_level_comes_from_the_option_else_the_kit_variable() -> None:
     with pytest.raises(ValueError):
         kit_logger(kit, "loud", {})
     logging.getLogger(kit.slug).handlers.clear()
+
+
+def test_construct_type_resolves_a_type_cycle_across_lazy_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two type modules that import each other only for type checkers: a field crosses the cycle as a forward
+    reference, and construct_type still builds the nested model (the kit's types package exports every name)."""
+    root = tmp_path / "cyclekit" / "types"
+    root.mkdir(parents=True)
+    (tmp_path / "cyclekit" / "__init__.py").write_text("")
+    (root / "__init__.py").write_text(textwrap.dedent('''
+        import importlib
+        _TABLE = {"Parent": ".a", "Child": ".b"}
+        __all__ = list(_TABLE)
+        def __getattr__(name):
+            if name in _TABLE:
+                return getattr(importlib.import_module(_TABLE[name], __name__), name)
+            raise AttributeError(name)
+    '''))
+    (root / "a.py").write_text(textwrap.dedent('''
+        from __future__ import annotations
+        from typing import TYPE_CHECKING, Optional
+        from lockstep_runtime._models import BaseModel
+        if TYPE_CHECKING:
+            from .b import Child
+        class Parent(BaseModel):
+            child: Optional[Child] = None
+    '''))
+    (root / "b.py").write_text(textwrap.dedent('''
+        from __future__ import annotations
+        from typing import TYPE_CHECKING, Optional
+        from lockstep_runtime._models import BaseModel
+        if TYPE_CHECKING:
+            from .a import Parent
+        class Child(BaseModel):
+            name: str
+            parent: Optional[Parent] = None
+    '''))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    try:
+        from cyclekit.types.a import Parent  # type: ignore[import-not-found]
+
+        built: Any = construct_type({"child": {"name": "c", "parent": {"child": None}}}, Parent)
+        assert type(built.child).__name__ == "Child"
+        assert built.child.name == "c"
+        assert type(built.child.parent).__name__ == "Parent"
+    finally:
+        for name in [name for name in sys.modules if name.startswith("cyclekit")]:
+            del sys.modules[name]

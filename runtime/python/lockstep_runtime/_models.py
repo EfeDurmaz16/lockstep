@@ -8,7 +8,9 @@ fit its annotation is kept as it is, so a server that adds a field or an enum va
 
 from __future__ import annotations
 
+import importlib
 import json
+import sys
 from typing import Any, ClassVar, Dict, List, Optional, Union, cast, get_args, get_origin
 
 import pydantic
@@ -46,6 +48,49 @@ class BaseModel(pydantic.BaseModel):
         return text if len(text) <= _REPR_LIMIT else text[: _REPR_LIMIT - 3] + "..."
 
 
+_NAMESPACES: Dict[str, Dict[str, Any]] = {}
+
+
+def _namespace(module: str) -> Dict[str, Any]:
+    """Names a model's annotations may use: every name the enclosing packages export, then its module's globals.
+
+    A kit's type modules import one another for type checkers only when they form a cycle, so such an
+    annotation is a forward reference at run time. The kit's types package lists every type name (__all__)
+    and loads each lazily; the full table is built once per package, and only when a model needs it.
+    """
+    out: Dict[str, Any] = {}
+    parts = module.split(".")
+    for end in range(1, len(parts)):
+        name = ".".join(parts[:end])
+        table = _NAMESPACES.get(name)
+        if table is None:
+            table = {}
+            try:
+                package = importlib.import_module(name)
+                exported: object = getattr(package, "__all__", ())
+                names: List[str] = [item for item in cast(List[object], exported) if isinstance(item, str)] if isinstance(exported, (list, tuple)) else []
+                for item in names:
+                    try:
+                        table[item] = getattr(package, item)
+                    except AttributeError:
+                        continue
+            except ImportError:
+                pass
+            _NAMESPACES[name] = table
+        out.update(table)
+    own = sys.modules.get(module)
+    if own is not None:
+        out.update(vars(own))
+    return out
+
+
+def _complete(model: type[pydantic.BaseModel]) -> type[pydantic.BaseModel]:
+    """Resolve a model's forward references once, so its fields carry real types."""
+    if not model.__pydantic_complete__:
+        model.model_rebuild(_types_namespace=_namespace(model.__module__), raise_errors=False)
+    return model
+
+
 def _is_model(annotation: object) -> bool:
     return isinstance(annotation, type) and issubclass(annotation, pydantic.BaseModel)
 
@@ -57,7 +102,7 @@ def construct_type(value: object, annotation: object) -> object:
     if isinstance(annotation, type) and issubclass(annotation, pydantic.BaseModel):
         if not is_dict(value):
             return value
-        fields = annotation.model_fields
+        fields = _complete(annotation).model_fields
         by_wire = {(info.alias or name): name for name, info in fields.items()}
         built: Dict[str, object] = {}
         for key, item in value.items():
@@ -90,7 +135,7 @@ def construct_type(value: object, annotation: object) -> object:
 
 
 def _tag_matches(value: Dict[str, object], model: object) -> bool:
-    fields = cast(type[pydantic.BaseModel], model).model_fields
+    fields = _complete(cast(type[pydantic.BaseModel], model)).model_fields
     for name, info in fields.items():
         if get_origin(info.annotation) is Literal:
             wire = info.alias or name
@@ -103,6 +148,8 @@ def validate_type(value: object, annotation: object) -> object:
     """Validate `value` against `annotation` (strict mode). Raises ValidationError."""
     if annotation is object or annotation is Any:
         return value
+    if _is_model(annotation):
+        _complete(cast(type[pydantic.BaseModel], annotation))
     try:
         return pydantic.TypeAdapter(as_any(annotation)).validate_python(value)
     except pydantic.ValidationError as cause:

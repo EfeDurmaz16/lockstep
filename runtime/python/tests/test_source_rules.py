@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "lockstep_runtime"
 SOURCES = sorted(PACKAGE.rglob("*.py"))
 # The standard library modules the runtime may use. A new one is a reviewed change to this list.
-STDLIB = {"__future__", "asyncio", "base64", "binascii", "collections", "contextlib", "dataclasses", "email", "hashlib", "hmac", "http", "inspect", "json", "logging", "math", "os", "platform", "random", "re", "secrets", "socket", "sys", "threading", "time", "typing", "urllib", "uuid", "warnings"}
+STDLIB = {"__future__", "asyncio", "base64", "binascii", "collections", "contextlib", "dataclasses", "email", "hashlib", "hmac", "http", "importlib", "inspect", "json", "logging", "math", "os", "platform", "random", "re", "secrets", "socket", "sys", "threading", "time", "typing", "urllib", "uuid", "warnings"}
 THIRD_PARTY = {"httpx", "pydantic", "typing_extensions"}
 
 
