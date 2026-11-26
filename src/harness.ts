@@ -1127,6 +1127,9 @@ target = ${JSON.stringify(options.target ?? (nativePythonKit(sdkPath) ? "generat
 out = []
 
 def bound_call(binding, route, step):
+    return first_page_value(bound_invoke(binding, route, step))
+
+def bound_invoke(binding, route, step):
     owner = client
     for part in binding["path"][:-1]:
         owner = getattr(owner, part, None)
@@ -1163,7 +1166,7 @@ def bound_call(binding, route, step):
     for key, value in (step.get("headers") or {}).items():
         if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
             kwargs["idempotency_key"] = value
-    return first_page_value(fn(*positional, **kwargs))
+    return fn(*positional, **kwargs)
 
 def generated_semantic(route, step):
     binding = pybind.get(step["operationId"])
@@ -1225,7 +1228,7 @@ def generated_semantic(route, step):
     for key, value in (step.get("headers") or {}).items():
         if key.lower() == ${JSON.stringify(IDEMPOTENCY_HEADER.toLowerCase())}:
             kwargs["idempotency_key"] = value
-    return first_page_value(fn(*positional, **kwargs))
+    return fn(*positional, **kwargs)
 
 async def _awaited(value):
     return await value
@@ -1281,6 +1284,10 @@ def recorded_request(traces):
 
 def pager_for(route, step):
     if target == "generated-semantic":
+        binding = pybind.get(step["operationId"])
+        if binding is not None:
+            # A native list method is its own pager: it returns a lazy paginator over every item.
+            return lambda **_query: bound_invoke(binding, route, step)
         semantic = step["semantic"]["py"]
         ns = getattr(client, semantic["resource"], None)
         if ns is None:
