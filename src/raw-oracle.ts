@@ -668,11 +668,23 @@ export interface OracleOperationLog {
 
 /**
  * The user agents a generated kit sends. The kit names its own product, never the
- * generator, so check passes them in: `harbor/0.1.0` (TypeScript), `Harbor/Python`,
- * `harbor-cli/`, `harbor-mcp/`, `Harbor/Go`.
+ * generator, so check passes them in: `harbor-ts/0.1.0`, `harbor-python/0.1.0` and
+ * `harbor-go/0.1.0` from a native kit's runtime constants, `harbor-cli/`, `harbor-mcp/`.
  */
 export function kitUserAgents(files: Record<string, string>): string[] {
   const out: string[] = [];
+  // A native kit (design-pr6 1.3) states each SDK's agent in its one generated runtime constants file.
+  for (const [path, text] of Object.entries(files)) {
+    const native = path === "sdk/core/constants.ts"
+      ? /\buserAgent: "([^"]+)"/.exec(text)
+      : /^src\/[^/]+\/_runtime\/_constants\.py$/.test(path)
+        ? /"userAgent": "([^"]+)"/.exec(text)
+        : path === "go/internal/runtime/constants.go"
+          ? /\bUserAgent:\s+"([^"]+)"/.exec(text)
+          : null;
+    if (native?.[1]) out.push(native[1]);
+  }
+  // Earlier single-file kits.
   const ts = /const USER_AGENT = "([^"]+)";/.exec(files["sdk.ts"] ?? "")?.[1];
   if (ts) out.push(ts);
   const py = /_USER_AGENT = "([^"]+?)\/Python /.exec(files["sdk.py"] ?? "")?.[1];
