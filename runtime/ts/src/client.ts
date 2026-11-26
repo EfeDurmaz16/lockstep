@@ -210,8 +210,11 @@ export abstract class BaseClient {
     if (op.response.kind === "sse") return true;
     if (op.response.kind !== "jsonOrSse") return false;
     const flag = op.response.flag;
-    const from = flag.in === "body" ? input.body ?? input.params : input.params;
-    return from !== null && typeof from === "object" && (from as Record<string, unknown>)[flag.name] === true;
+    const has = (from: unknown): from is Record<string, unknown> => from !== null && typeof from === "object" && flag.name in from;
+    if (flag.in !== "body") return has(input.params) && input.params[flag.name] === true;
+    // The body is built from params' body fields and the body (splitInput, the body winning): the flag is read the same way.
+    if (has(input.body)) return input.body[flag.name] === true;
+    return has(input.params) && input.params[flag.name] === true;
   }
 
   private prepare(op: OperationDescriptor, input: CallInput): Prepared {
