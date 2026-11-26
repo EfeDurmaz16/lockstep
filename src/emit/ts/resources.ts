@@ -187,26 +187,40 @@ function memberOptional(target: string, name: string): string {
 }
 
 /**
- * The method's doc: summary, description and route, then each argument, what the call resolves to and the error it
- * rejects with. Field docs live on the params type's members; the method names the object.
+ * The method's doc: summary and route, the arguments the spec describes, what the call resolves to, and the error it
+ * rejects with when the spec declares error responses. One line when the operation has a one-line summary and no
+ * description (the G6-08 line budget), else the writer's block. Field docs live on the params type's members.
  */
 function methodDoc(method: MethodPlan, names: ReturnType<typeof locals>): Part {
   const contract = method.contract;
   const deprecated = contract.deprecation ? contract.deprecation.message ?? true : undefined;
+  const route = `\`${contract.route.method.toUpperCase()} ${contract.route.path}\``;
   const summary = contract.prose.summary?.trim();
   const description = contract.prose.description && contract.prose.description !== contract.prose.summary ? contract.prose.description : undefined;
+  const described = method.paramFields.some((field) => field.doc?.trim());
   const params = [
-    ...method.pathFields.map((field, index) => ({ name: names.path[index]!, text: field.doc?.trim() || `The \`${field.wire}\` path value.` })),
-    ...(method.params ? [{ name: names.params, text: paramsText(method) }] : []),
-    { name: names.options, text: "Per-call request options: headers, query, timeout, retries, idempotency key, abort signal." },
+    ...method.pathFields.flatMap((field, index) => field.doc?.trim() ? [{ name: names.path[index]!, text: field.doc.trim() }] : []),
+    ...(method.params && described ? [{ name: names.params, text: paramsText(method) }] : []),
   ];
+  const returns = returnsText(method);
+  const throws = contract.errors.length ? [{ name: "ApiError", text: "when the API answers with an error status." }] : [];
+  const oneLine = !description && !(summary ?? "").includes("\n") && params.every((param) => !param.text.includes("\n")) && !returns.includes("\n");
+  if (oneLine) {
+    const tags = [
+      ...params.map((param) => `@param ${param.name} ${param.text}`),
+      `@returns ${returns}`,
+      ...throws.map((item) => `@throws ${item.name} ${item.text}`),
+    ];
+    const short = shortDoc([summary ? `${summary} ${route}` : route, ...tags].join(" "), deprecated);
+    if (typeof short === "string") return short;
+  }
   return writer.doc({
     ...(summary ? { summary } : {}),
     ...(description ? { description } : {}),
     route: { method: contract.route.method, path: contract.route.path },
-    params,
-    returns: returnsText(method),
-    throws: [{ name: "ApiError", text: "when the API answers with an error status; `status`, `code` and `body` say which." }],
+    ...(params.length ? { params } : {}),
+    returns,
+    ...(throws.length ? { throws } : {}),
     ...(deprecated !== undefined ? { deprecated } : {}),
   });
 }
@@ -222,10 +236,10 @@ function paramsText(method: MethodPlan): string {
 function returnsText(method: MethodPlan): string {
   const declared = method.contract.prose.returns?.trim();
   if (declared) return declared;
-  if (method.entry === "list") return "The first page; iterate it with `for await` for every item across pages.";
-  if (method.entry === "stream") return "A stream of the server's events.";
-  if (method.contract.response.kind === "empty") return "Nothing: the API sends no body.";
-  return "The decoded response body.";
+  if (method.entry === "list") return "A page; `for await` walks every item.";
+  if (method.entry === "stream") return "A stream of events.";
+  if (method.contract.response.kind === "empty") return "Nothing: no body.";
+  return "The response body.";
 }
 
 /** The method, and its pager twin when the plan has one on the same node. */

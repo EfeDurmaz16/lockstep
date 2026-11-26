@@ -18,6 +18,7 @@
 import { code, indent, join, layout as measured, lines, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { Scope } from "../../codegen/scope.js";
 import { sym, type Sym } from "../../codegen/sym.js";
+import { proseLines } from "../../codegen/doc.js";
 import { pyMethod, pyString, pyWriter, type PyMethod, type PyParam } from "../../codegen/writers/py.js";
 import type { EmittedSymbol } from "../../client/bind.js";
 import type { OperationContract, ResourceNode, WireField } from "../../client/model.js";
@@ -85,7 +86,10 @@ export function resourceBases(layout: PyLayout): { file: SourceFile; sync: Sym; 
       code`@${T.cached_property}\ndef with_raw_response(self) -> ${layout.rt("WithRawResponse", "type")}:\n${indent(code`return ${layout.rt("WithRawResponse")}(self)`)}`,
       code`@${T.cached_property}\ndef with_streaming_response(self) -> ${layout.rt("WithStreamingResponse", "type")}:\n${indent(code`return ${layout.rt("WithStreamingResponse")}(self)`)}`,
     ];
-    const doc = `"""The base of every ${symbol === sync ? "" : "async "}resource: the client, and every method again as raw or streamed response."""`;
+    const doc = pyWriter.doc({
+      summary: `The base of every ${symbol === sync ? "" : "async "}resource: the client, and every method again as raw or streamed response.`,
+      throws: [{ name: "ApiError", text: "Every method raises it (a subclass per status) when the API answers with an error status." }],
+    });
     file.declare(symbol, code`${symbol === sync ? "" : "\n\n\n"}class ${symbol.name}:\n${indent(lines([doc, "", join(members, "\n\n")]))}`);
   }
   return { file, sync, async: asyncBase };
@@ -250,9 +254,13 @@ function buildMethod(surface: PySurface, contract: OperationContract, opConst: S
     // returns and what it raises.
     doc: {
       summary: `${summary ? `${withStop(summary)} ` : ""}${contract.route.method.toUpperCase()} ${contract.route.path}`,
-      ...(argumentDocs(contract).length ? { params: argumentDocs(contract) } : {}),
-      returns: returnsDoc(contract),
-      throws: [{ name: "ApiError", text: "The API answered with an error status; status, code and body say which." }],
+      ...(sectionsDoc(contract) ? { description: sectionsDoc(contract)! } : {}),
+      ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
+    },
+    // The async twin takes the same arguments: its docstring is the summary line and points at the sections above
+    // (the G6-08 line budget counts both classes).
+    asyncDoc: {
+      summary: `${summary ? `${withStop(summary)} ` : ""}${contract.route.method.toUpperCase()} ${contract.route.path} (arguments and result as the sync method)`,
       ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
     },
     ...(overloads.length ? { overloads } : {}),
@@ -272,14 +280,14 @@ function argumentDocs(contract: OperationContract): { name: string; text: string
   return ordered.map((field) => ({ name: pyName(field)!, text: field.doc!.trim() }));
 }
 
-/** What the call gives back: the spec's success description, else what the response kind means. */
-function returnsDoc(contract: OperationContract): string {
-  const declared = contract.prose.returns?.trim();
-  if (declared) return declared;
-  if (contract.page) return "A paginator: iterate it for every item across pages, or call it once for the first page.";
-  if (contract.response.kind === "sse") return "A stream of the server's events.";
-  if (contract.response.kind === "empty") return "None: the API sends no body.";
-  return "The decoded response body.";
+/**
+ * The Args section under the summary: the arguments the spec describes. The result is the method's return
+ * annotation, and the error every method raises is in the resource base class docstring (_resource.py), so the
+ * G6-08 line budget pays only for what the spec says about each argument.
+ */
+function sectionsDoc(contract: OperationContract): string | undefined {
+  const args = argumentDocs(contract);
+  return args.length ? ["Args:", ...args.map((arg) => `    ${arg.name}: ${proseLines(arg.text).map((line) => line.trim()).join(" ")}`)].join("\n") : undefined;
 }
 
 function withStop(text: string): string {
