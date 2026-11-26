@@ -1,7 +1,7 @@
 {
   "schema": "lockstep.precision/v1",
-  "corpusHash": "4022f34b30acbdf2e18c3503ccb7578b4854e04970ccccb731ba0b82f6dd3207",
-  "date": "2026-11-17",
+  "corpusHash": "158521c057b2d3e75a22faf827d5c70d04f5faa6e10031bf947e44169b04347e",
+  "date": "2026-11-26",
   "outputs": "recorded outputs of build 9338690 for all 20 tool sets; these numbers do not move with a newer build until truth runs live",
   "cells": [
     {
