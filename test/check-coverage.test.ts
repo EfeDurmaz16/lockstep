@@ -7,6 +7,7 @@ import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshol
 import { detachedIr, generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
 import { loadRawSpec } from "../src/raw-oracle.js";
+import { plantLie } from "./helpers/plant.js";
 
 const NOTES = resolve("test/fixtures/swagger2-notes.yaml");
 const HARBOR = resolve("examples/harbor/openapi.yaml");
@@ -253,12 +254,15 @@ describe("an operation a scenario reached only on an error path", () => {
   }, 120_000);
 
   it("fails a TypeScript SDK whose get-order decode is broken", async () => {
-    const base = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sdk = base["sdk.ts"] ?? "";
-    // The #85 get-order method: one execute call, which takes a .map over its value.
-    const broken = sdk.replace(/(\(\{ method: "GET", path: urlPath`\/v2\/checkout\/orders\/\$\{id\}`[^\n]*check: "orders\.get", opts \}\));/, "$1.map(() => ({ mangled: true }) as any);");
-    expect(broken).not.toBe(sdk);
-    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files: { ...base, "sdk.ts": broken } });
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    // The native get-order method: one runtime call whose decoded value is replaced after the response arrived.
+    plantLie(
+      files,
+      "sdk/resources/",
+      /(return this\.#client\.call<\w+>\(_OP_CHECKOUT_ORDERS_GET, [^\n]*, options\));/,
+      "$1.then(() => ({ mangled: true })) as never;",
+    );
+    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files });
     const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);
     expect(row?.status, formatCheck(report)).toBe("failed");
     expect(report.ok).toBe(false);
