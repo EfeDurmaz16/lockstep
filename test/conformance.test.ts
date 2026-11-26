@@ -9,7 +9,7 @@ import { clientClassName } from "../src/legacy-emit/plan.js";
 import { writeGenerated } from "../src/write.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { operationForRef, operationRef } from "../src/ir.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 

@@ -12,7 +12,7 @@ import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js
 import { operationsOf } from "../src/ir.js";
 import { startReferenceServer } from "../src/serve.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 import { cliProcessEnv, kebab } from "../src/cli-kit/model.js";
 
 const DROPPED_SPEC = `openapi: 3.1.0

@@ -11,7 +11,7 @@ import { parseGraphql } from "../src/graphql.js";
 import { compare, runHttp, runPython, runTs } from "../src/harness.js";
 import { executeScenario } from "../src/scenario.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 
 type APIResponse<T> = { data: T; response: Response; requestId?: string };
 type APIPromise<T = unknown> = Promise<T> & {

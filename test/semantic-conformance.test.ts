@@ -7,7 +7,7 @@ import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName, surfacePlanFromFiles } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
 import { writeGenerated } from "../src/write.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
+import { pythonEntryInDir } from "../src/emit/python/layout.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
 
 const SPEC = JSON.stringify({

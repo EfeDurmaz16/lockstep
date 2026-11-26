@@ -43,7 +43,7 @@ import { goToolchain } from "./go/gate.js";
 import { runDocsExamples, type DocsRunReport } from "./docs-run.js";
 import { redactString } from "./redact.js";
 import { strictTypeErrors, type KitTypeError } from "./typecheck.js";
-import { pythonEntryPath } from "./py-sdk/entry.js";
+import { pythonEntryPath } from "./emit/python/layout.js";
 
 export { strictTypeErrors, type KitTypeError } from "./typecheck.js";
 
