@@ -19,16 +19,20 @@
  *            typing-extensions (uv may fetch them on a cold cache).
  *   full     `--gate=full`: plus node --test, pyright, pytest and go test.
  */
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type { KitIdentity } from "../client/model.js";
+import { textAfterWrite, type RenderedKitFile, type WriteKitHooks } from "../kit/generate.js";
 import type { Spawner, SpawnOptions } from "../runtime/spawn.js";
 import { pythonLinkFindings } from "../python-links.js";
 import { SDK_TARGETS, type SdkTarget } from "./contract.js";
 import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
+import { GO_ROOT } from "./go/kit.js";
 import { PY_SRC } from "./python/layout.js";
+import type { GateLevel } from "./gate-flags.js";
 import { SURFACE_FILES, type TsChecks } from "./ts-check.js";
 
 export interface GateOutcome {
@@ -41,7 +45,7 @@ export interface GateOutcome {
   readonly output: string;
 }
 
-export type GateLevel = "offline" | "fast" | "full";
+export { gateLevel, gateTargets, type GateLevel } from "./gate-flags.js";
 
 const RANK: Readonly<Record<GateLevel, number>> = { offline: 0, fast: 1, full: 2 };
 
@@ -60,10 +64,15 @@ export interface RunKitGatesOptions {
    * start. When given, they run tsc-strict and kit-surfaces in place of the spawned tsc; run stops them.
    */
   readonly tsChecks?: TsChecks | string;
+  /** Stops the spawned commands (generation failed after they started). */
+  readonly signal?: AbortSignal;
 }
 
 /** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
 const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR", "UV_PYTHON", "UV_OFFLINE", "XDG_CACHE_HOME", "VIRTUAL_ENV"];
+
+/** Commands whose finding is reported while the commands after them still run. */
+const ADVISORY_GATES: ReadonlySet<string> = new Set(["gofmt", "go-vet"]);
 
 /** Fixed values for the Go toolchain: offline, the installed toolchain, no workspace. */
 const GO_ENV: Readonly<Record<string, string>> = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", CGO_ENABLED: "0", GOMEMLIMIT: "2GiB" };
@@ -158,58 +167,234 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     if (gatesFailed(outcomes)) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "the typecheck failed", ms: 0, output: "" }))];
     if (pending.length === 0) return outcomes;
   }
-  // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
-  if (target === "python") {
-    const links = pythonLinks(kitDir, identity);
-    outcomes.push(links);
-    if (!links.ok) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
-  }
   const absent = [...new Set(pending.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
-  if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
-  let stopped: string | undefined;
-  for (const gate of pending) {
-    if (stopped) {
-      outcomes.push({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" });
-      continue;
-    }
+  const runGate = async (gate: PackGate, signal = options.signal): Promise<GateOutcome> => {
     const spawnOptions: SpawnOptions = {
       cwd: gate.cwd,
       envAllow: TOOLCHAIN_ENV,
       ...(target === "go" ? { env: GO_ENV } : {}),
       timeoutMs: gate.timeoutMs,
+      ...(signal ? { signal } : {}),
     };
     const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
     const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
     if (result.exit !== 0 && gate.unavailable && output.includes(gate.unavailable)) {
-      outcomes.push({ id: gate.id, target, ok: true, skipped: firstLines(output, 1), ms: result.ms, output });
-      stopped = gate.id;
-      continue;
+      return { id: gate.id, target, ok: true, skipped: firstLines(output, 1), ms: result.ms, output };
     }
     // gofmt -l lists the files that are not formatted and still exits 0.
     const ok = result.exit === 0 && !result.timedOut && !(gate.id === "gofmt" && result.stdout.trim() !== "");
-    outcomes.push({ id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output });
-    // A formatting or vet finding is reported and the build still runs; a red compile or import ends the language.
-    if (!ok && gate.id !== "gofmt" && gate.id !== "go-vet") stopped = gate.id;
+    return { id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output };
+  };
+  // Started beside Python's import check, which runs in this process; its outcome counts only if that check is clean.
+  let started: { gate: PackGate; outcome: Promise<GateOutcome> } | undefined;
+  // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
+  if (target === "python") {
+    const first = pending[0];
+    const beside = new AbortController();
+    if (first && !absent) {
+      started = { gate: first, outcome: runGate(first, options.signal ? AbortSignal.any([options.signal, beside.signal]) : beside.signal) };
+      started.outcome.catch(() => undefined);
+    }
+    const links = pythonLinks(kitDir, identity);
+    outcomes.push(links);
+    if (!links.ok) {
+      beside.abort();
+      await started?.outcome.catch(() => undefined);
+      return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
+    }
   }
+  if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
+  // A formatting or vet finding is reported and the build still runs, so those commands start without waiting and
+  // run beside the next one; a command whose failure ends the language is waited for before anything after it.
+  const pendingOutcomes: Promise<GateOutcome>[] = [];
+  let stopped: string | undefined;
+  for (const gate of pending) {
+    if (stopped) {
+      pendingOutcomes.push(Promise.resolve({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" }));
+      continue;
+    }
+    const outcome = started?.gate === gate ? started.outcome : runGate(gate);
+    pendingOutcomes.push(outcome);
+    if (gate.unavailable === undefined && ADVISORY_GATES.has(gate.id)) {
+      // Awaited below with the rest; until then a spawn error must not count as an unhandled rejection.
+      outcome.catch(() => undefined);
+      continue;
+    }
+    const settled = await outcome;
+    // A tool that cannot run here, or a red compile or import, ends the language.
+    if (settled.skipped || !settled.ok) stopped = gate.id;
+  }
+  outcomes.push(...(await Promise.all(pendingOutcomes)));
   return outcomes;
 }
 
 /** Run the packs' gates for a written kit, the three languages concurrently. */
 export async function runKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): Promise<GateOutcome[]> {
-  const targets = options.targets ?? SDK_TARGETS;
-  try {
-    const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
-    return runs.flat();
-  } finally {
-    if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
-  }
+  return startKitGates(kitDir, identity, options).finish();
 }
 
-/** The level `generate` runs: `--gate=fast`, `--gate=full`, else offline (also spelled `--gate=offline`). */
-export function gateLevel(argv: readonly string[]): GateLevel {
-  if (argv.includes("--gate=full")) return "full";
-  if (argv.includes("--gate=fast")) return "fast";
-  return "offline";
+/** The kit gates of one generate: started while the kit renders (hooks), finished once it is written. */
+export interface KitGateRun {
+  /** For writeKit: starts the Go gate and the TypeScript checks on the files about to be written. */
+  readonly hooks: WriteKitHooks;
+  /** The kit is written: every gate's outcome, the three languages concurrently. */
+  finish(): Promise<GateOutcome[]>;
+  /** Generation failed: stop whatever started. Safe to call more than once. */
+  close(): void;
+}
+
+/** The emitter groups (src/legacy-emit/kit.ts) after which a language's files are all rendered. */
+const GO_RENDERED = "go";
+const TS_RENDERED = "packages";
+
+/**
+ * The files an early TypeScript check gets from memory: TypeScript sources and package.json files, not the
+ * compiled dist/ tree. A file it reads from disk instead is recorded like any other, so leaving one out costs a
+ * second check at most, never a wrong one.
+ */
+function typescriptReads(path: string): boolean {
+  if (path.startsWith("dist/")) return false;
+  return /\.(?:[cm]?ts|tsx)$/.test(path) || path === "package.json" || path.endsWith("/package.json");
+}
+
+/**
+ * Start the kit gates. Without the hooks, finish runs every gate on the written kit. With them (generate), the
+ * Go gate and the TypeScript checks start while the rest of the kit still renders, on the files as the folder
+ * will hold them: Go in a scratch copy of the go folder, TypeScript in the waiting checker processes
+ * (TsChecks.early). finish keeps an early result only where the written kit is what it checked (the go folder
+ * byte for byte; every file system answer the checkers got), and otherwise runs that gate on the written kit.
+ */
+export function startKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): KitGateRun {
+  const targets = SDK_TARGETS.filter((target) => (options.targets ?? SDK_TARGETS).includes(target));
+  const abort = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, abort.signal]) : abort.signal;
+  let goEarly: EarlyGo | undefined;
+  let closed = false;
+  const hooks: WriteKitHooks = {
+    afterGroup(group, rendered) {
+      if (closed) return;
+      try {
+        if (group === GO_RENDERED && targets.includes("go") && !goEarly) goEarly = startEarlyGo(kitDir, identity, rendered, { ...options, signal });
+        if (group === TS_RENDERED && targets.includes("ts") && options.tsChecks && typeof options.tsChecks !== "string") {
+          const overlay = new Map<string, string>();
+          for (const [path, file] of rendered) if (typescriptReads(path)) overlay.set(path, textAfterWrite(kitDir, path, file));
+          options.tsChecks.early(kitDir, overlay);
+        }
+      } catch {
+        // Starting early saves time only: the gate then runs on the written kit.
+      }
+    },
+  };
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    abort.abort();
+    goEarly?.discard();
+    if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
+  };
+  return {
+    hooks,
+    close,
+    async finish(): Promise<GateOutcome[]> {
+      try {
+        const runs = await Promise.all(targets.map(async (target) => {
+          if (target === "go" && goEarly) {
+            const kept = await goEarly.result(kitDir);
+            if (kept) return kept;
+          }
+          return runLanguage(kitDir, identity, target, { ...options, signal });
+        }));
+        return runs.flat();
+      } finally {
+        closed = true;
+        goEarly?.discard();
+        if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
+      }
+    },
+  };
+}
+
+interface EarlyGo {
+  /** The outcomes when the written go folder is the copy they checked, else undefined (the copy's run is stopped). */
+  result(kitDir: string): Promise<GateOutcome[] | undefined>;
+  /** Stop the run and remove the copy. */
+  discard(): void;
+}
+
+/** Every entry under `dir` (kit-relative `prefix`), or undefined when one is not a folder or a regular file. */
+function regularTree(dir: string, prefix: string, out = new Map<string, Buffer>()): Map<string, Buffer> | undefined {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir).sort()) {
+    const path = join(dir, name);
+    const stat = lstatSync(path);
+    if (stat.isDirectory()) {
+      if (!regularTree(path, `${prefix}/${name}`, out)) return undefined;
+    } else if (stat.isFile()) out.set(`${prefix}/${name}`, readFileSync(path));
+    else return undefined;
+  }
+  return out;
+}
+
+function sameTree(left: ReadonlyMap<string, Buffer>, right: ReadonlyMap<string, Buffer>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [path, bytes] of left) if (!right.get(path)?.equals(bytes)) return false;
+  return true;
+}
+
+/**
+ * The Go gate on a scratch copy of the go folder as writeKit will leave it: what the folder holds now, with every
+ * rendered go/ file laid over it. Undefined when the folder holds something that is not a regular file.
+ */
+function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyMap<string, RenderedKitFile>, options: RunKitGatesOptions): EarlyGo | undefined {
+  const expected = regularTree(join(kitDir, GO_ROOT), GO_ROOT);
+  if (!expected) return undefined;
+  for (const [path, file] of rendered) if (path.startsWith(`${GO_ROOT}/`)) expected.set(path, Buffer.from(textAfterWrite(kitDir, path, file), "utf8"));
+  if (!expected.has(`${GO_ROOT}/go.mod`)) return undefined;
+  const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-gate-"));
+  const stop = new AbortController();
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    rmSync(scratch, { recursive: true, force: true });
+  };
+  let running: Promise<GateOutcome[]>;
+  try {
+    for (const [path, bytes] of expected) {
+      mkdirSync(dirname(join(scratch, path)), { recursive: true });
+      writeFileSync(join(scratch, path), bytes);
+    }
+    running = runLanguage(scratch, identity, "go", { ...options, signal: options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal });
+  } catch (error) {
+    remove();
+    throw error;
+  }
+  // Settled before the copy goes: the commands must not run in a folder that is being removed.
+  const settled = running.then(() => undefined, () => undefined);
+  const discard = () => {
+    stop.abort();
+    void settled.then(remove);
+  };
+  return {
+    discard,
+    async result(dir: string) {
+      const written = regularTree(join(dir, GO_ROOT), GO_ROOT);
+      if (!written || !sameTree(written, expected)) {
+        discard();
+        await settled;
+        return undefined;
+      }
+      try {
+        const outcomes = await running;
+        // The commands ran in the copy: name the kit's folder where their output names the copy's.
+        const real = realpathSync(scratch);
+        const kit = resolve(dir);
+        return outcomes.map((outcome) => ({ ...outcome, output: outcome.output.replaceAll(real, kit).replaceAll(scratch, kit) }));
+      } finally {
+        remove();
+      }
+    },
+  };
 }
 
 /** True when a gate ran and failed. */
@@ -273,19 +458,4 @@ export function tscErrors(outcomes: readonly GateOutcome[]): TscError[] {
     }
   }
   return errors;
-}
-
-/** `--skip-gates` (every language), `--skip-gates=ts,go`, and `--skip-go-gate` (an alias of `--skip-gates=go`). */
-export function gateTargets(argv: readonly string[]): { targets: readonly SdkTarget[] } | { error: string } {
-  const skipped = new Set<SdkTarget>();
-  for (const value of argv) {
-    if (value === "--skip-go-gate") skipped.add("go");
-    if (value === "--skip-gates") for (const target of SDK_TARGETS) skipped.add(target);
-    if (!value.startsWith("--skip-gates=")) continue;
-    for (const name of value.slice("--skip-gates=".length).split(",")) {
-      if (!(SDK_TARGETS as readonly string[]).includes(name)) return { error: `--skip-gates takes ts, python or go, got ${JSON.stringify(name)}` };
-      skipped.add(name as SdkTarget);
-    }
-  }
-  return { targets: SDK_TARGETS.filter((target) => !skipped.has(target)) };
 }

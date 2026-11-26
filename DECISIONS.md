@@ -1733,6 +1733,24 @@ start-up overlaps generation. Not taken: turning the tsc and Go gates off by def
 `generate` is still slower than the anchor fa44b9b; the numbers and the open question are in the PR 6 perf report,
 for the founder.
 
+### D16 (2026-11-26). generate's gates start while the kit renders; nothing they check is cut
+
+Every gate D15 lists still runs at the default level. What changed is when the work happens and what is done
+twice. The vendored TypeScript runtime's dist output is copied from `src/data/runtime-ts-dist.json` (made by
+`scripts/pr6/runtime-ts-dist.mjs`, read by loadRuntimePacks, used only for a module's exact bytes and the same
+compiler version; `test/runtime-ts-dist.test.ts` fails while it is stale). The checker processes get their input
+in argv (a stdin only ends when the event loop runs, so they used to warm up after generation) and start before
+the generation modules load. writeKit reports each rendered group: after the go group the Go gate runs in a
+scratch copy of the go folder, after the packages group the checkers get the TypeScript files as the folder will
+hold them and record every file system answer they get. After the write an early result stands only when the go
+folder is the copy byte for byte and every recorded answer still holds; otherwise that gate runs on the written
+kit. gofmt and go vet run beside go build, and py-compile beside py-links. Paired, interleaved, 7 rounds, load
+under 8: default generate is 1.12x the anchor on petstore (0.687 s vs 0.616 s), 1.13x on Harbor, 1.01x on
+GitHub; user CPU is about 5x the anchor's on the small specs, because the three checker processes, the Go
+toolchain and the Python interpreter run beside generation. Not taken: a persistent V8 compile cache or startup
+snapshot for the checkers (it would speed every run after the first, but hides start-up cost instead of cutting
+work).
+
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from

@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { KitFile } from "../kit/generate.js";
+import { loadPrecompiledRuntime, type PrecompiledRuntime } from "../ts-sdk-modules.js";
 import { loadContract, loadRuntimeVersion, SDK_TARGETS, type RuntimeContract, type SdkTarget } from "./contract.js";
 
 export interface RuntimeFile {
@@ -33,6 +34,8 @@ export interface RuntimePack {
   readonly files: readonly RuntimeFile[];
   /** The path of the generated constants module inside the vendored tree. */
   readonly constantsPath: string;
+  /** TypeScript: the runtime modules' compiled output, made when Lockstep was built (src/emit/ts/runtime-dist.ts). */
+  readonly precompiled?: PrecompiledRuntime;
 }
 export interface RuntimePacks { readonly contract: RuntimeContract; readonly packs: Readonly<Record<SdkTarget, RuntimePack>> }
 
@@ -108,6 +111,8 @@ export function loadRuntimePacks(packageRootDir: string): RuntimePacks {
   const contract = loadContract(packageRootDir);
   const version = loadRuntimeVersion(packageRootDir);
   const packs = Object.fromEntries(SDK_TARGETS.map((target) => [target, runtimePackOf(packageRootDir, target, version)])) as Record<SdkTarget, RuntimePack>;
+  const precompiled = loadPrecompiledRuntime(packageRootDir);
+  if (precompiled) packs.ts = { ...packs.ts, precompiled };
   return { contract, packs };
 }
 

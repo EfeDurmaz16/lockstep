@@ -144,7 +144,7 @@ const ROOT_ENTRY: Readonly<Record<string, string>> = {
 export function emitPackage(ctx: EmitContext, sources: readonly KitFile[] = []): KitFile[] {
   let compiled: Readonly<Record<string, string>> | undefined;
   const compile = (): Readonly<Record<string, string>> =>
-    (compiled ??= compileTsSdkModules(Object.fromEntries(sources.filter((file) => file.path.startsWith("sdk/")).map((file) => [file.path, file.text()] as const))));
+    (compiled ??= compileTsSdkModules(Object.fromEntries(sources.filter((file) => file.path.startsWith("sdk/")).map((file) => [file.path, file.text()] as const)), ctx.runtime.precompiled));
   const sdkPaths = sources.filter((file) => file.path.startsWith("sdk/") && file.path.endsWith(".ts")).map((file) => file.path.slice(0, -3));
   return [
     { path: "package.json", text: () => json(packageJson(ctx)) },

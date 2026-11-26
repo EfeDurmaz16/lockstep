@@ -32,6 +32,7 @@
     "bin/lockstep.mjs",
     "dist/src",
     "src/data/precision.json",
+    "src/data/runtime-ts-dist.json",
     "runtime/contract.json",
     "runtime/VERSION",
     "runtime/ts/src",
