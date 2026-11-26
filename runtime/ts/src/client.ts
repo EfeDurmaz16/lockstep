@@ -228,6 +228,12 @@ export abstract class BaseClient {
     const { response, bytes } = sent;
     const kind = op.response.kind;
     if (streaming || kind === "sse") {
+      // A stream needs an event stream; any other answer is refused at open, as in Python and Go.
+      const media = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+      if (media !== "text/event-stream") {
+        sent.abort();
+        throw new ResponseDecodeError({ message: `${this.constants.product}: ${op.id}: expected text/event-stream, got ${media || "no content type"}`, status: response.status, requestId: sent.requestId, headers: response.headers });
+      }
       const reconnect = op.retry === "safe" || op.retry === "idempotent" ? (lastEventId: string) => this.reopen(op, sent, lastEventId) : undefined;
       return new Stream({ response, requestId: sent.requestId, dialect: this.constants.streamDialect, abort: sent.abort, signal: sent.signal, idleTimeoutMs: sent.timeout, reconnect, secrets: sent.placed.secrets }) as T;
     }
