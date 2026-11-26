@@ -62,7 +62,7 @@ describe("artifact delivery metadata", () => {
       name?: string;
       version?: string;
       type?: string;
-      exports?: { "."?: { import?: { types?: string; default?: string }; require?: { types?: string; default?: string } } };
+      exports?: { "."?: { types?: string; default?: string } };
       types?: string;
       files?: string[];
       sideEffects?: boolean;
@@ -72,9 +72,10 @@ describe("artifact delivery metadata", () => {
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
     expect(pkg.type).toBe("module");
-    // ESM resolves to the module tree's index, so the root and every subpath share one class graph.
-    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
-    expect(pkg.exports?.["."]?.require).toEqual({ types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" });
+    // The root resolves to the compiled module tree's index for import and require alike (the tree is ESM only and
+    // Node 22.12, the engines floor, loads it through require(esm)), so the root and every subpath share one class
+    // graph. The legacy package had a separate CJS build under a require condition.
+    expect(pkg.exports?.["."]).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
     expect(pkg.types).toBe("./dist/sdk/index.d.mts");
     expect(pkg.files).not.toContain("sdk.ts");
     expect(pkg.files).not.toContain("sdk.py");
@@ -83,10 +84,11 @@ describe("artifact delivery metadata", () => {
     expect(pkg.files).toContain("dist");
     expect(pkg.files).not.toContain("sdk");
     expect(pkg.devDependencies).toEqual({ "@types/node": "24.13.3", pyright: "1.1.411", typescript: ts.version });
-    expect(files["dist/sdk.mjs"]).toContain("export class");
-    expect(files["dist/sdk.cjs"]).toContain("exports.");
+    // The earlier kits' root entries stay as re-exports of the tree (design-pr6 decision 13); the classes are compiled
+    // once, in dist/sdk/**.
+    expect(files["dist/sdk/client.mjs"]).toContain("export class");
     expect(files["dist/sdk.d.mts"]).toBe(files["dist/sdk.d.cts"]);
-    expect(files["dist/sdk.d.mts"]).not.toContain("Symbol.species");
+    for (const [name, text] of Object.entries(files)) if (name.startsWith("dist/") && name.endsWith(".d.mts")) expect(text, name).not.toContain("Symbol.species");
     expect(files["dist/cli.mjs"]).toContain("export async function main");
     expect(Object.entries(files).find(([name]) => name.startsWith("bin/"))?.[1]).toMatch(/^#!\/usr\/bin\/env node/);
     expect(files["pyproject.toml"]).toContain('requires = ["hatchling==1.27.0"]');
@@ -94,10 +96,10 @@ describe("artifact delivery metadata", () => {
     const pythonImport = pythonImportOf(files);
     expect(files["py.typed"]).toBeUndefined();
     expect(files["sdk/__init__.py"]).toBeUndefined();
-    // The package is split into modules; sdk.py is the single-file build of the same code.
+    // The package is split into modules; sdk.py re-exports the package (design-pr6 decision 13).
     expect(files[`src/${pythonImport}/__init__.py`]).toContain("from ._client import");
     expect(files[`src/${pythonImport}/_client.py`]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
-    expect(files["sdk.py"]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
+    expect(files["sdk.py"]).toContain(`from ${pythonImport} import *`);
     expect(files[`src/${pythonImport}/py.typed`]).toBe("");
     expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
