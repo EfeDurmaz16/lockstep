@@ -1186,9 +1186,15 @@ def bound_invoke(binding, route, step):
     body_plan = plan.get("body")
     if body_plan and body_plan.get("mode") == "fields":
         body_obj = body if isinstance(body, dict) else {}
+        declared = set()
         for field in body_plan["fields"]:
+            declared.add(field["wire"])
             if field["wire"] in body_obj:
                 kwargs[field["name"]] = body_obj[field["wire"]]
+        # Members the schema does not declare (additionalProperties) go through the native extra_body option.
+        extra = {key: value for key, value in body_obj.items() if key not in declared}
+        if extra:
+            kwargs["extra_body"] = extra
     elif body_plan and body_plan.get("mode") == "value" and "body" in step:
         kwargs[body_plan["name"]] = body
     lowered_headers = {str(key).lower(): value for key, value in (step.get("headers") or {}).items()}
