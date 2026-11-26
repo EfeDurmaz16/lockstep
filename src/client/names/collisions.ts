@@ -862,12 +862,21 @@ function reservedTypeNames(target: MemberTarget, clientClasses: { readonly sync:
  * hint words; a shape that is `sameAs` another takes that one's name. The CLI,
  * MCP and docs emit no types. A pin wins its slot.
  */
-export function spellTypes(graph: ApiGraph, profile: TargetProfile, pins: ReadonlyMap<TypeId, string>, clientClasses: { readonly sync: string; readonly async: string }): Map<TypeId, TargetSymbol> {
+export function spellTypes(
+  graph: ApiGraph,
+  profile: TargetProfile,
+  pins: ReadonlyMap<TypeId, string>,
+  clientClasses: { readonly sync: string; readonly async: string },
+  resourceClasses: Iterable<string> = [],
+): Map<TypeId, TargetSymbol> {
   const out = new Map<TypeId, TargetSymbol>();
   if (profile.id !== "ts" && profile.id !== "python" && profile.id !== "go") return out;
   const used = profile.id === "go"
     ? new Set<string>([clientClasses.sync, "Client", ...(profile.runtimeNames.types ?? [])])
     : reservedTypeNames(profile.id, clientClasses);
+  // The resource classes (TypeScript and Python resource classes, Go service types) share the kit's export
+  // namespace with the models, so a type never takes a class name (Cloudflare's workers_service and Workers).
+  for (const name of resourceClasses) used.add(name);
   const decls = [...graph.types.values()];
   // A pin is one name per sameAs group: shapes that share a name pin it each, so a second member of the group
   // keeps the pin the first one took rather than losing it to the collision step.

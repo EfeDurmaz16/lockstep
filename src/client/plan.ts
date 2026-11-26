@@ -786,7 +786,19 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     }
     return out;
   };
-  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
+  const resourceClasses = (target: "ts" | "python" | "go"): string[] => {
+    const out: string[] = [];
+    const visit = (node: ResourceNode): void => {
+      if (node.path.length) {
+        if (target === "python") out.push(node.classes.python, node.classes.pythonAsync);
+        else out.push(node.classes[target]);
+      }
+      node.children.forEach(visit);
+    };
+    visit(tree);
+    return out;
+  };
+  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses, resourceClasses(target))])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
   const usage = typeUsage(graph);
   const types = new Map<TypeId, TypeSymbol>();
   for (const decl of graph.types.values()) {
