@@ -9,6 +9,13 @@ import { contractTypeNames, manifestOperations, pyProbe, recordingServer, tsProb
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
+/** The code-mode MCP catalog, parsed (its layout is the emitter's; the entries are what a model reads). */
+function mcpCatalog(files: Readonly<Record<string, string>>): Array<{ operationId?: string; resource?: string; verb?: string }> {
+  const match = (files["mcp.ts"] ?? "").match(/export const catalog = (\[[\s\S]*?\]) as const/);
+  if (!match) throw new Error("mcp.ts has no catalog export");
+  return JSON.parse(match[1]!) as Array<{ operationId?: string; resource?: string; verb?: string }>;
+}
+
 describe("parse widget OpenAPI", () => {
   const ir = parseOpenApi("examples/widget/openapi.yaml", spec);
 
@@ -121,8 +128,7 @@ print("null")
     expect(files["adapter.ts"]).toContain("listUsers");
     expect(files["mcp.ts"]).toContain('"name": "search"');
     expect(files["mcp.ts"]).toContain('"name": "execute"');
-    expect(files["mcp.ts"]).toContain("getUser");
-    expect(files["mcp.ts"]).toContain('"operationId": "getUser"');
+    expect(mcpCatalog(files).some((entry) => entry.operationId === "getUser")).toBe(true);
     expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["skills/widget-users/SKILL.md"]).toContain("users get");
     expect(files["skills/widget-users/SKILL.md"]).toMatch(/^---\nname: widget-users\ndescription: /);
@@ -493,9 +499,9 @@ print(json.dumps(found))
     expect(ts).toContain("orders.listItems");
     expect(ts).toContain("orders.addItem");
     expect(ts.some((path) => path?.startsWith("ordersItems."))).toBe(false);
-    expect(files["mcp.ts"]).toContain('"resource": "orders"');
-    expect(files["mcp.ts"]).toContain('"verb": "listItems"');
-    expect(files["mcp.ts"]).toContain('"verb": "addItem"');
+    const catalog = mcpCatalog(files);
+    expect(catalog.some((entry) => entry.resource === "orders")).toBe(true);
+    expect(catalog.map((entry) => entry.verb)).toEqual(expect.arrayContaining(["listItems", "addItem"]));
     // Short verbs, in CLI casing: the SDK's listItems is list-items, positional id first.
     expect(cli?.commands.filter((command) => command.resource === "orders").map((command) => command.name)).toEqual(["list", "create", "get", "list-items", "add-item"]);
     expect(cli?.commands.find((command) => command.key === "orders get")?.options[0]).toMatchObject({ flag: "id", positional: true, required: true });
@@ -503,7 +509,7 @@ print(json.dumps(found))
     expect(files["mcp.ts"]).toContain('"name": "execute"');
     expect(files["mcp.ts"]).toContain("isError: true");
     expect(files["mcp.ts"]).toContain("export async function callTool");
-    expect(files["mcp.ts"]).toContain('"operationId": "getCustomer"');
+    expect(catalog.some((entry) => entry.operationId === "getCustomer")).toBe(true);
     expect(files["mcp.ts"]).not.toContain("list_resources");
     expect(files["mcp.ts"]).not.toContain('"name": "getCustomer"');
     expect(files["AGENTS.md"]).toContain("lockstep check");
