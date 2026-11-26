@@ -7,6 +7,8 @@ import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { irSha256Of } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
@@ -270,10 +272,14 @@ describe("artifact delivery metadata", () => {
     both.authRequirements = [{ schemes: [{ name: "Basic", scopes: [] }, { name: "Key", scopes: [] }] }];
     for (const resource of both.resources) for (const operation of resource.operations) operation.authRequirements = both.authRequirements;
     const files = generateSurfaces(both).files;
-    expect(files["quickstart.mjs"]).toContain('"Basic":{"kind":"basic","username":"lockstep-check","password":""}');
-    expect(files["quickstart.mjs"]).toContain('"Key":{"kind":"apiKey","value":"lockstep-check"}');
-    expect(files["quickstart.py"]).toContain('"Basic": BasicAuth("lockstep-check")');
-    expect(files["quickstart.py"]).toContain('"Key": ApiKeyAuth("lockstep-check")');
+    // The native clients read every scheme from the kit's env names (design-pr6 5.3), so check mode puts fixed,
+    // non-secret structural values there: the primary variable carries Basic as user:pass, the AND scheme its own.
+    // The legacy quickstarts passed an auth table to the constructor instead.
+    const identity = kitIdentity(graphOfView(both));
+    const checkEnv = { [identity.credentialEnv]: "lockstep-check:", [identity.extraCredentialEnv.Key!]: "lockstep-check" };
+    expect(Object.keys(checkEnv)).toHaveLength(2);
+    expect(files["quickstart.mjs"]).toContain(JSON.stringify(checkEnv));
+    expect(files["quickstart.py"]).toContain(JSON.stringify(checkEnv));
     const result = runOwnedQuickstart(files);
     expect(result.status, String(result.stderr)).toBe(0);
   });
