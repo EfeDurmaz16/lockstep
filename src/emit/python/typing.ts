@@ -51,7 +51,8 @@ const MAX_DEPTH = 24;
 /** The plan's entry of a decl in one direction; the other direction when that one is missing (an alias planned one way). */
 function entryOf(ctx: EmitContext, id: TypeId, variant: TypeVariant): EmittedType | undefined {
   const first = ctx.types.types.get(`${id}|${variant}`) ?? ctx.types.types.get(`${id}|${variant === "output" ? "input" : "output"}`);
-  if (!first?.aliasOf) return first;
+  // A declared alias (its own name, declared beside its target) is referenced by that name.
+  if (!first?.aliasOf || first.declared) return first;
   return ctx.types.types.get(`${first.aliasOf}|${variant}`) ?? ctx.types.types.get(`${first.aliasOf}|${variant === "output" ? "input" : "output"}`) ?? first;
 }
 

@@ -153,7 +153,9 @@ export function emitModels(ctx: EmitContext): SourceFile[] {
       if (declared.has(key)) continue;
       declared.add(key);
       const decl = ctx.graph.types.get(emitted.id);
-      const part: Part = decl ? declaration(ctx, emitted, decl) : code`export type ${emitted.name} = unknown;`;
+      const target = emitted.declared ? ctx.types.ref(emitted.aliasOf!, emitted.variant) : undefined;
+      const part: Part = target ? code`export type ${emitted.name} = ${sym(target.module, target.name, "type")};`
+        : decl ? declaration(ctx, emitted, decl) : code`export type ${emitted.name} = unknown;`;
       file.declare(sym(module, emitted.name, "type"), lines([part, "", ""]));
     }
     files.push(file);

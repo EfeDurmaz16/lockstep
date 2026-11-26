@@ -6,6 +6,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import ts from "typescript";
 import { pythonArgv } from "../../src/python-floor.js";
 import { strictTypeErrors } from "../../src/typecheck.js";
 import { writeGenerated } from "../../src/write.js";
@@ -27,6 +28,26 @@ export function tsProbe(dir: string, source: string, name = "probe.ts"): string[
   const errors = strictTypeErrors(dir, [name]);
   if (!errors) throw new Error("node types must be installed for this suite");
   return errors.map((row) => `${row.file}:${row.line} ${row.message}`);
+}
+
+/**
+ * The doc comment a TypeScript editor shows for `member` of the exported type `typeName` (what quick info reads),
+ * through the compiler's checker over the kit's `sdk/index.ts`.
+ */
+export function tsMemberDoc(dir: string, typeName: string, member: string): string | undefined {
+  const program = ts.createProgram([join(dir, "sdk/index.ts")], {
+    allowImportingTsExtensions: true, module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    noEmit: true, strict: true, target: ts.ScriptTarget.ES2022, types: [],
+  });
+  const checker = program.getTypeChecker();
+  const entry = program.getSourceFile(join(dir, "sdk/index.ts"));
+  const module = entry && checker.getSymbolAtLocation(entry);
+  if (!module) return undefined;
+  const exported = checker.getExportsOfModule(module).find((symbol) => symbol.name === typeName);
+  if (!exported) return undefined;
+  const resolved = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
+  const property = checker.getDeclaredTypeOfSymbol(resolved).getProperty(member);
+  return property ? ts.displayPartsToString(property.getDocumentationComment(checker)) : undefined;
 }
 
 /**

@@ -40,14 +40,19 @@ export interface EmittedType {
   readonly name: string;
   /** Kit module that declares it (for an alias: the module of the type it is emitted as). */
   readonly module: string;
-  /** The decl this one is emitted as (TypeSymbol.sameAs): no declaration is written, references use the target's Sym. */
+  /** The decl this one is emitted as (TypeSymbol.sameAs): references use the target's Sym. */
   readonly aliasOf?: TypeId;
+  /**
+   * An alias with a name of its own: listed in its target's module and declared there as an alias of the target
+   * (TypeScript `type A = B`, Python `A = B`, Go `type A = B`). Without it the alias is not declared at all.
+   */
+  readonly declared?: true;
 }
 export interface TypePlan {
   readonly target: SdkTarget;
   /** Keyed `${TypeId}|${TypeVariant}`. A type with one shape has both keys pointing at one entry. */
   readonly types: ReadonlyMap<string, EmittedType>;
-  /** Module to the types it declares, in a stable order (graph order of first use). Aliases are not listed. */
+  /** Module to the types it declares, in a stable order (graph order of first use); declared aliases last, after their targets. */
   readonly modules: ReadonlyMap<string, readonly EmittedType[]>;
   /** Discriminator tags (discriminatorTags): decl id to tag property to the tag values that name the decl. */
   readonly tags: DiscriminatorTags;
@@ -234,11 +239,27 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
   }
   for (const alias of aliases) {
     let found = false;
+    const outputOf = types.get(key(alias.aliasOf!, "output"));
+    let declared: EmittedType | undefined;
     for (const variant of ["output", "input"] as const) {
       const of = types.get(key(alias.aliasOf!, variant));
       if (!of) continue;
-      types.set(key(alias.id, variant), { id: alias.id, variant, name: of.name, module: of.module, aliasOf: alias.aliasOf! });
       found = true;
+      // A member with a name of its own (an inline shape named by where it sits) is declared as an alias of the type
+      // it is emitted as, in that type's module, so its name exists whichever member represents the group. A split
+      // input type (its own inputNames) is referenced as the target's.
+      const own = alias.name !== of.name && !(variant === "input" && outputOf !== undefined && outputOf !== of);
+      if (!own) {
+        types.set(key(alias.id, variant), { id: alias.id, variant, name: of.name, module: of.module, aliasOf: alias.aliasOf! });
+        continue;
+      }
+      if (!declared) {
+        declared = { id: alias.id, variant: of.variant, name: alias.name, module: of.module, aliasOf: alias.aliasOf!, declared: true };
+        const rows = modules.get(of.module) ?? [];
+        rows.push(declared);
+        modules.set(of.module, rows);
+      }
+      types.set(key(alias.id, variant), declared);
     }
     // The type it is emitted as has no name in this target: the alias keeps its own name in the shared module.
     if (!found) types.set(key(alias.id, "output"), { ...alias, module: `${layout.modelsRoot}/${SHARED}` });
@@ -253,8 +274,8 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
     ref(id: TypeId, variant: TypeVariant): TypeSym {
       let emitted = types.get(key(id, variant));
       if (!emitted) throw new Error(`planTypes: ${id} has no ${variant} type in ${target}`);
-      // An alias is referenced through the type it is emitted as.
-      if (emitted.aliasOf) emitted = types.get(key(emitted.aliasOf, variant)) ?? emitted;
+      // An alias is referenced through the type it is emitted as, unless it is declared under a name of its own.
+      if (emitted.aliasOf && !emitted.declared) emitted = types.get(key(emitted.aliasOf, variant)) ?? emitted;
       return { id: `${emitted.module}#${emitted.name}`, name: emitted.name, module: emitted.module, kind: "type" };
     },
   };

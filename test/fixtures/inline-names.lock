@@ -1,0 +1,769 @@
+{
+  "format": 2,
+  "graph": "sha256:a4ad900d5202d0537b103931d27865908d8b5174d3781dcb2f1368f476de39ac",
+  "polishVersion": "",
+  "modelId": "",
+  "promptHash": "",
+  "units": {
+    "ns:audits": {
+      "kind": "namespace",
+      "key": "ns:audits",
+      "contract": "sha256:e841770c42c41fc244217d1041ed8d665884f8aaf54553dad2aa2f6cb715e071",
+      "symbols": {
+        "ts": {
+          "name": "audits",
+          "path": [
+            "audits"
+          ]
+        },
+        "python": {
+          "name": "audits",
+          "path": [
+            "audits"
+          ]
+        },
+        "go": {
+          "name": "Audits",
+          "path": [
+            "Audits"
+          ]
+        },
+        "cli": {
+          "name": "audits",
+          "path": [
+            "audits"
+          ]
+        },
+        "mcp": {
+          "name": "audits",
+          "path": [
+            "audits"
+          ]
+        },
+        "docs": {
+          "name": "audits",
+          "path": [
+            "audits"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "ns:cancels": {
+      "kind": "namespace",
+      "key": "ns:cancels",
+      "contract": "sha256:e4d7fb0adbb61665b63286aa115eebf1db7076ea9d24e84548c458430f0eb721",
+      "symbols": {
+        "ts": {
+          "name": "cancels",
+          "path": [
+            "cancels"
+          ]
+        },
+        "python": {
+          "name": "cancels",
+          "path": [
+            "cancels"
+          ]
+        },
+        "go": {
+          "name": "Cancels",
+          "path": [
+            "Cancels"
+          ]
+        },
+        "cli": {
+          "name": "cancels",
+          "path": [
+            "cancels"
+          ]
+        },
+        "mcp": {
+          "name": "cancels",
+          "path": [
+            "cancels"
+          ]
+        },
+        "docs": {
+          "name": "cancels",
+          "path": [
+            "cancels"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "ns:payments": {
+      "kind": "namespace",
+      "key": "ns:payments",
+      "contract": "sha256:2cb4161605fa97fb64d1d0fcd90483ea62b1daa9f594a59bad98a5a9a291a65e",
+      "symbols": {
+        "ts": {
+          "name": "payments",
+          "path": [
+            "payments"
+          ]
+        },
+        "python": {
+          "name": "payments",
+          "path": [
+            "payments"
+          ]
+        },
+        "go": {
+          "name": "Payments",
+          "path": [
+            "Payments"
+          ]
+        },
+        "cli": {
+          "name": "payments",
+          "path": [
+            "payments"
+          ]
+        },
+        "mcp": {
+          "name": "payments",
+          "path": [
+            "payments"
+          ]
+        },
+        "docs": {
+          "name": "payments",
+          "path": [
+            "payments"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "ns:refunds": {
+      "kind": "namespace",
+      "key": "ns:refunds",
+      "contract": "sha256:de0833e270b82889aed88f90145d723e16ecc898c27e1fb5a40ffd3671cffc7a",
+      "symbols": {
+        "ts": {
+          "name": "refunds",
+          "path": [
+            "refunds"
+          ]
+        },
+        "python": {
+          "name": "refunds",
+          "path": [
+            "refunds"
+          ]
+        },
+        "go": {
+          "name": "Refunds",
+          "path": [
+            "Refunds"
+          ]
+        },
+        "cli": {
+          "name": "refunds",
+          "path": [
+            "refunds"
+          ]
+        },
+        "mcp": {
+          "name": "refunds",
+          "path": [
+            "refunds"
+          ]
+        },
+        "docs": {
+          "name": "refunds",
+          "path": [
+            "refunds"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:id:cancelAuthorisation": {
+      "kind": "operation",
+      "key": "op:id:cancelAuthorisation",
+      "contract": "sha256:4da701b07c518e531433548f5259e2cb3cc5072a93d889493e5e27526ce9795e",
+      "canonical": {
+        "resourcePath": [
+          "cancels"
+        ],
+        "verb": [
+          "create"
+        ]
+      },
+      "symbols": {
+        "ts": {
+          "name": "create",
+          "path": [
+            "cancels",
+            "create"
+          ]
+        },
+        "python": {
+          "name": "create",
+          "path": [
+            "cancels",
+            "create"
+          ]
+        },
+        "go": {
+          "name": "Create",
+          "path": [
+            "Cancels",
+            "Create"
+          ]
+        },
+        "cli": {
+          "name": "create",
+          "path": [
+            "cancels",
+            "create"
+          ]
+        },
+        "mcp": {
+          "name": "inline_names_cancels_create",
+          "path": [
+            "inline_names_cancels_create"
+          ]
+        },
+        "docs": {
+          "name": "cancels-create",
+          "path": [
+            "cancels",
+            "create"
+          ]
+        }
+      },
+      "route": "POST /cancels",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:id:listAudits": {
+      "kind": "operation",
+      "key": "op:id:listAudits",
+      "contract": "sha256:d93d370027c68c6ceb8685e59c2ec958e73e3a89d122b6b2f231fe67cc5e0c48",
+      "canonical": {
+        "resourcePath": [
+          "audits"
+        ],
+        "verb": [
+          "list"
+        ]
+      },
+      "symbols": {
+        "ts": {
+          "name": "list",
+          "path": [
+            "audits",
+            "list"
+          ]
+        },
+        "python": {
+          "name": "list",
+          "path": [
+            "audits",
+            "list"
+          ]
+        },
+        "go": {
+          "name": "Get",
+          "path": [
+            "Audits",
+            "Get"
+          ]
+        },
+        "cli": {
+          "name": "list",
+          "path": [
+            "audits",
+            "list"
+          ]
+        },
+        "mcp": {
+          "name": "inline_names_audits_list",
+          "path": [
+            "inline_names_audits_list"
+          ]
+        },
+        "docs": {
+          "name": "audits-list",
+          "path": [
+            "audits",
+            "list"
+          ]
+        }
+      },
+      "route": "GET /audits",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:id:listPayments": {
+      "kind": "operation",
+      "key": "op:id:listPayments",
+      "contract": "sha256:c544b5876dee0d2a842ec711764f6bf5101283e3b65096cb61bd3f7afad2f0ab",
+      "canonical": {
+        "resourcePath": [
+          "payments"
+        ],
+        "verb": [
+          "list"
+        ]
+      },
+      "symbols": {
+        "ts": {
+          "name": "list",
+          "path": [
+            "payments",
+            "list"
+          ]
+        },
+        "python": {
+          "name": "list",
+          "path": [
+            "payments",
+            "list"
+          ]
+        },
+        "go": {
+          "name": "Get",
+          "path": [
+            "Payments",
+            "Get"
+          ]
+        },
+        "cli": {
+          "name": "list",
+          "path": [
+            "payments",
+            "list"
+          ]
+        },
+        "mcp": {
+          "name": "inline_names_payments_list",
+          "path": [
+            "inline_names_payments_list"
+          ]
+        },
+        "docs": {
+          "name": "payments-list",
+          "path": [
+            "payments",
+            "list"
+          ]
+        }
+      },
+      "route": "GET /payments",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "op:id:refundPayment": {
+      "kind": "operation",
+      "key": "op:id:refundPayment",
+      "contract": "sha256:e48761ec1f3c19a036d62bdae4fab99c257cb6ef2ed3c760301de5207f94bcdb",
+      "canonical": {
+        "resourcePath": [
+          "refunds"
+        ],
+        "verb": [
+          "create"
+        ]
+      },
+      "symbols": {
+        "ts": {
+          "name": "create",
+          "path": [
+            "refunds",
+            "create"
+          ]
+        },
+        "python": {
+          "name": "create",
+          "path": [
+            "refunds",
+            "create"
+          ]
+        },
+        "go": {
+          "name": "Create",
+          "path": [
+            "Refunds",
+            "Create"
+          ]
+        },
+        "cli": {
+          "name": "create",
+          "path": [
+            "refunds",
+            "create"
+          ]
+        },
+        "mcp": {
+          "name": "inline_names_refunds_create",
+          "path": [
+            "inline_names_refunds_create"
+          ]
+        },
+        "docs": {
+          "name": "refunds-create",
+          "path": [
+            "refunds",
+            "create"
+          ]
+        }
+      },
+      "route": "POST /refunds",
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /audits/res.200": {
+      "kind": "type",
+      "key": "type:i:GET /audits/res.200",
+      "contract": "sha256:ad963f6ea1c7c7055b89357fba211e7f4f12b8375f03550ebb25afd6d702efa1",
+      "symbols": {
+        "ts": {
+          "name": "ResponseSchema",
+          "path": [
+            "ResponseSchema"
+          ]
+        },
+        "python": {
+          "name": "ResponseType",
+          "path": [
+            "ResponseType"
+          ]
+        },
+        "go": {
+          "name": "Response",
+          "path": [
+            "Response"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /audits/res.200/p.entries": {
+      "kind": "type",
+      "key": "type:i:GET /audits/res.200/p.entries",
+      "contract": "sha256:605dbe81eb84596069f527eaefe18f189d4d62d74d0005aa3f6e7c5d72481480",
+      "symbols": {
+        "ts": {
+          "name": "EntriesResponse",
+          "path": [
+            "EntriesResponse"
+          ]
+        },
+        "python": {
+          "name": "EntriesResponseType",
+          "path": [
+            "EntriesResponseType"
+          ]
+        },
+        "go": {
+          "name": "EntriesResponse",
+          "path": [
+            "EntriesResponse"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /audits/res.200/p.entries/items": {
+      "kind": "type",
+      "key": "type:i:GET /audits/res.200/p.entries/items",
+      "contract": "sha256:7f425e4246f8a40156bbe975d74874abdcf822153ca8b2c88e5210bfc75a25b6",
+      "symbols": {
+        "ts": {
+          "name": "EntriesResponseSchema",
+          "path": [
+            "EntriesResponseSchema"
+          ]
+        },
+        "python": {
+          "name": "EntriesResponseTypeSchema",
+          "path": [
+            "EntriesResponseTypeSchema"
+          ]
+        },
+        "go": {
+          "name": "EntriesResponseSchema",
+          "path": [
+            "EntriesResponseSchema"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /payments/res.200": {
+      "kind": "type",
+      "key": "type:i:GET /payments/res.200",
+      "contract": "sha256:d41f5cd23483e0892546fa3c7ef0acaa4d5c8f3545bc8e388cd3a9d543bbb170",
+      "symbols": {
+        "ts": {
+          "name": "ResponseSchema2",
+          "path": [
+            "ResponseSchema2"
+          ]
+        },
+        "python": {
+          "name": "ResponseTypeSchema",
+          "path": [
+            "ResponseTypeSchema"
+          ]
+        },
+        "go": {
+          "name": "ResponseSchema",
+          "path": [
+            "ResponseSchema"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /payments/res.200/p.data": {
+      "kind": "type",
+      "key": "type:i:GET /payments/res.200/p.data",
+      "contract": "sha256:86ae0d78db4f240c11e0fdee2ca141c5f6dd8384a2c82324ad7648c96bc7699a",
+      "symbols": {
+        "ts": {
+          "name": "DataResponse",
+          "path": [
+            "DataResponse"
+          ]
+        },
+        "python": {
+          "name": "DataResponseType",
+          "path": [
+            "DataResponseType"
+          ]
+        },
+        "go": {
+          "name": "DataResponse",
+          "path": [
+            "DataResponse"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /payments/res.200/p.data/items": {
+      "kind": "type",
+      "key": "type:i:GET /payments/res.200/p.data/items",
+      "contract": "sha256:011a5c13f95d300f56b1c34a09ce6583a9e7b49fa6fef359518805253f9b3fe9",
+      "symbols": {
+        "ts": {
+          "name": "DataResponseSchema",
+          "path": [
+            "DataResponseSchema"
+          ]
+        },
+        "python": {
+          "name": "DataResponseTypeSchema",
+          "path": [
+            "DataResponseTypeSchema"
+          ]
+        },
+        "go": {
+          "name": "DataResponseSchema",
+          "path": [
+            "DataResponseSchema"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /payments/res.200/p.data/items/p.attributes": {
+      "kind": "type",
+      "key": "type:i:GET /payments/res.200/p.data/items/p.attributes",
+      "contract": "sha256:3f400555d5b842dfc9e5d0f76e97a0af6372df0fe08377a65701007d5561449a",
+      "symbols": {
+        "ts": {
+          "name": "DataAttributesResponse",
+          "path": [
+            "DataAttributesResponse"
+          ]
+        },
+        "python": {
+          "name": "DataAttributesResponseType",
+          "path": [
+            "DataAttributesResponseType"
+          ]
+        },
+        "go": {
+          "name": "DataAttributesResponse",
+          "path": [
+            "DataAttributesResponse"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:GET /payments/res.402": {
+      "kind": "type",
+      "key": "type:i:GET /payments/res.402",
+      "contract": "sha256:4ee9fe2b82bfab2df026a7e6f419be058057e3d660befea93b92dc8a933c9494",
+      "symbols": {
+        "ts": {
+          "name": "ErrorSchema",
+          "path": [
+            "ErrorSchema"
+          ]
+        },
+        "python": {
+          "name": "ErrorType",
+          "path": [
+            "ErrorType"
+          ]
+        },
+        "go": {
+          "name": "Error",
+          "path": [
+            "Error"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:POST /cancels/body": {
+      "kind": "type",
+      "key": "type:i:POST /cancels/body",
+      "contract": "sha256:3d36fd26fec4bd4885925a75ebe90bdc2b45d5864b16f50297d40e0b9688561c",
+      "symbols": {
+        "ts": {
+          "name": "RequestSchema",
+          "path": [
+            "RequestSchema"
+          ]
+        },
+        "python": {
+          "name": "RequestType",
+          "path": [
+            "RequestType"
+          ]
+        },
+        "go": {
+          "name": "Request",
+          "path": [
+            "Request"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:POST /cancels/res.200": {
+      "kind": "type",
+      "key": "type:i:POST /cancels/res.200",
+      "contract": "sha256:95a24dbcb963124afce0d81659e0cf44f2e2b1e7e97269279752378765d669ed",
+      "symbols": {
+        "ts": {
+          "name": "ResponseSchema3",
+          "path": [
+            "ResponseSchema3"
+          ]
+        },
+        "python": {
+          "name": "ResponseTypeSchema2",
+          "path": [
+            "ResponseTypeSchema2"
+          ]
+        },
+        "go": {
+          "name": "ResponseSchema2",
+          "path": [
+            "ResponseSchema2"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:POST /refunds/body": {
+      "kind": "type",
+      "key": "type:i:POST /refunds/body",
+      "contract": "sha256:79d6ba3ec499e59e233ce4f961822b6995391ebd08460506ecccbb732f195952",
+      "symbols": {
+        "ts": {
+          "name": "RequestSchema",
+          "path": [
+            "RequestSchema"
+          ]
+        },
+        "python": {
+          "name": "RequestType",
+          "path": [
+            "RequestType"
+          ]
+        },
+        "go": {
+          "name": "Request",
+          "path": [
+            "Request"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    },
+    "type:i:POST /refunds/res.200": {
+      "kind": "type",
+      "key": "type:i:POST /refunds/res.200",
+      "contract": "sha256:ffbee51a2c6d3da9732393a8d8d0f452f2f79c4a558db03cd47c998794abc11f",
+      "symbols": {
+        "ts": {
+          "name": "ResponseSchema3",
+          "path": [
+            "ResponseSchema3"
+          ]
+        },
+        "python": {
+          "name": "ResponseTypeSchema2",
+          "path": [
+            "ResponseTypeSchema2"
+          ]
+        },
+        "go": {
+          "name": "ResponseSchema2",
+          "path": [
+            "ResponseSchema2"
+          ]
+        }
+      },
+      "polishVersion": "",
+      "modelId": "",
+      "promptHash": ""
+    }
+  }
+}

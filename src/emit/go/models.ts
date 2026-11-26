@@ -67,7 +67,7 @@ export const MAX_FILE_LINES = 30_000;
 const EXTRA_FIELDS = "ExtraFields";
 const PROFILE = PROFILES.go;
 
-type Declared = "struct" | "enum" | "union" | "alias";
+type Declared = "struct" | "enum" | "union" | "alias" | "sameAs";
 interface Entry {
   readonly emitted: EmittedType;
   readonly decl: TypeDecl;
@@ -147,7 +147,9 @@ export class GoModels {
       for (const emitted of rows) {
         const decl = kit.ctx.graph.types.get(emitted.id);
         if (!decl) continue;
-        const as = this.declaredAs(decl);
+        // A sameAs member with a name of its own is a Go alias of the type it is emitted as, when that one is declared.
+        if (emitted.declared && !this.entries.has(`${emitted.aliasOf!}|${emitted.variant}`)) continue;
+        const as = emitted.declared ? "sameAs" : this.declaredAs(decl);
         if (!as) continue;
         const cost = estimate(decl);
         if (size && size + cost > MAX_FILE_LINES) {
@@ -165,7 +167,9 @@ export class GoModels {
       }
     }
     for (const [key, emitted] of plan.types) {
-      const own = this.entries.get(`${emitted.aliasOf ?? emitted.id}|${emitted.variant}`) ?? this.entries.get(`${emitted.id}|${emitted.variant}`);
+      // A declared alias is referenced by its own name; any other alias by the type it is emitted as.
+      const own = (emitted.declared ? this.entries.get(`${emitted.id}|${emitted.variant}`) : undefined)
+        ?? this.entries.get(`${emitted.aliasOf ?? emitted.id}|${emitted.variant}`) ?? this.entries.get(`${emitted.id}|${emitted.variant}`);
       if (own) this.byKey.set(key, own);
     }
   }
@@ -250,6 +254,10 @@ export class GoModels {
 
   private named(entry: Entry, variant: TypeVariant): GoType {
     const name = entry.sym.name;
+    if (entry.as === "sameAs") {
+      const target = this.entries.get(`${entry.emitted.aliasOf!}|${entry.emitted.variant}`)!;
+      return { ...this.named(target, variant), expr: entry.sym, text: name };
+    }
     if (entry.as === "struct") return { expr: entry.sym, text: name, kind: "struct", struct: this.structInfo(entry, variant) };
     if (entry.as === "union") return { expr: entry.sym, text: name, kind: "union" };
     if (entry.as === "enum") {
@@ -390,6 +398,10 @@ export class GoModels {
       case "struct": return this.structDecl(entry);
       case "enum": return this.enumDecl(entry);
       case "union": return this.unionDecl(entry);
+      case "sameAs": {
+        const target = this.entries.get(`${entry.emitted.aliasOf!}|${entry.emitted.variant}`)!;
+        return lines([this.kit.writer.doc({ summary: `${entry.sym.name} is the same type as ${target.sym.name}: the API description declares the same shape at both places.` }), code`type ${entry.sym.name} = ${target.sym}`]);
+      }
       case "alias": {
         const target = this.aliasTarget(entry, entry.emitted.variant);
         return lines([this.kit.writer.doc(this.typeDoc(entry, "a named spelling of " + target.text)), code`type ${entry.sym.name} = ${target.expr}`]);
