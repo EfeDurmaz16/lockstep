@@ -101,6 +101,21 @@ def test_the_body_option_sends_the_whole_body_as_given_and_keeps_an_omitted_body
     both.run(scenario)
 
 
+def test_the_request_escape_hatch_sends_json_null_as_the_body_or_the_body_option(both: Both) -> None:
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={}) for _ in range(4)]) as server:
+            client = both.client(server.base_url)
+            await both.wait(client.request("POST", "/v1/notes", body=JSON_NULL))
+            await both.wait(client.request("POST", "/v1/notes", options=make_options(body=JSON_NULL)))
+            await both.wait(client.request("POST", "/v1/notes", body={"note": "a"}))
+            await both.wait(client.request("POST", "/v1/notes"))
+            await both.close(client)
+        sent = [(request.body, request.headers.get("content-type")) for request in server.requests]
+        assert sent == [(b"null", "application/json"), (b"null", "application/json"), (b'{"note":"a"}', "application/json"), (b"", None)], sent
+
+    both.run(scenario)
+
+
 def test_a_caller_key_or_a_minted_key_makes_a_post_retryable_with_the_same_key(both: Both) -> None:
     declared = {"idempotency": {"header": "Idempotency-Key", "mint": True}, "body": {"encoding": "json", "contentType": "application/json"}}
 

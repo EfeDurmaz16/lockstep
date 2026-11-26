@@ -570,6 +570,34 @@ func TestTheBodyOptionSendsTheWholeBodyAndANilBodyIsNoBody(t *testing.T) {
 	}
 }
 
+func TestDoSendsJSONNullAsTheBodyOrThroughTheBodyOption(t *testing.T) {
+	s := server(t, json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`))
+	c := client(t, testConstants(s.URL))
+	calls := []struct {
+		in   Input
+		opts []Option
+	}{
+		{Input{Body: JSONNull}, nil},
+		{Input{}, []Option{WithBody(JSONNull)}},
+		{Input{Body: map[string]any{"note": "a"}}, nil},
+		{Input{}, nil},
+	}
+	for _, call := range calls {
+		var out map[string]any
+		if err := c.Do(context.Background(), "POST", "/v1/notes", call.in, &out, call.opts...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, string(r.Body)+"|"+r.Header.Get("Content-Type"))
+	}
+	want := `null|application/json null|application/json {"note":"a"}|application/json |`
+	if strings.Join(sent, " ") != want {
+		t.Fatalf("sent %q", sent)
+	}
+}
+
 func TestStreamDialect(t *testing.T) {
 	sse := http.Header{"Content-Type": {"text/event-stream"}}
 	s := server(t,

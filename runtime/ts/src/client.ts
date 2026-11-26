@@ -195,7 +195,8 @@ export abstract class BaseClient {
     for (const [name, value] of Object.entries(input.query ?? {})) query.push(...queryPairs(name, value));
     const headers: Record<string, string> = {};
     for (const [name, value] of Object.entries(input.headers ?? {})) headers[name.toLowerCase()] = value;
-    const prepared: Prepared = { pathValues: {}, query, headers, cookies: [], body: input.body, rawPath: path };
+    // JSON_NULL is the JSON null body here too, as in the body option.
+    const prepared: Prepared = { pathValues: {}, query, headers, cookies: [], body: input.body === JSON_NULL ? null : input.body, rawPath: path };
     return new APIPromise<T>(() => this.handle<T>(op, prepared, options, false));
   }
 
