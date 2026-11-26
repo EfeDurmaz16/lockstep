@@ -19,15 +19,18 @@
  *            typing-extensions (uv may fetch them on a cold cache).
  *   full     `--gate=full`: plus node --test, pyright, pytest and go test.
  */
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import type { KitIdentity } from "../client/model.js";
+import { textAfterWrite, type RenderedKitFile, type WriteKitHooks } from "../kit/generate.js";
 import type { Spawner, SpawnOptions } from "../runtime/spawn.js";
 import { pythonLinkFindings } from "../python-links.js";
 import { SDK_TARGETS, type SdkTarget } from "./contract.js";
 import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
+import { GO_ROOT } from "./go/kit.js";
 import { PY_SRC } from "./python/layout.js";
 import { SURFACE_FILES, type TsChecks } from "./ts-check.js";
 
@@ -60,6 +63,8 @@ export interface RunKitGatesOptions {
    * start. When given, they run tsc-strict and kit-surfaces in place of the spawned tsc; run stops them.
    */
   readonly tsChecks?: TsChecks | string;
+  /** Stops the spawned commands (generation failed after they started). */
+  readonly signal?: AbortSignal;
 }
 
 /** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
@@ -179,6 +184,7 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
       envAllow: TOOLCHAIN_ENV,
       ...(target === "go" ? { env: GO_ENV } : {}),
       timeoutMs: gate.timeoutMs,
+      ...(options.signal ? { signal: options.signal } : {}),
     };
     const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
     const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
@@ -211,13 +217,166 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
 
 /** Run the packs' gates for a written kit, the three languages concurrently. */
 export async function runKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): Promise<GateOutcome[]> {
-  const targets = options.targets ?? SDK_TARGETS;
-  try {
-    const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
-    return runs.flat();
-  } finally {
+  return startKitGates(kitDir, identity, options).finish();
+}
+
+/** The kit gates of one generate: started while the kit renders (hooks), finished once it is written. */
+export interface KitGateRun {
+  /** For writeKit: starts the Go gate and the TypeScript checks on the files about to be written. */
+  readonly hooks: WriteKitHooks;
+  /** The kit is written: every gate's outcome, the three languages concurrently. */
+  finish(): Promise<GateOutcome[]>;
+  /** Generation failed: stop whatever started. Safe to call more than once. */
+  close(): void;
+}
+
+/** The emitter groups (src/legacy-emit/kit.ts) after which a language's files are all rendered. */
+const GO_RENDERED = "go";
+const TS_RENDERED = "packages";
+
+/** Extensions and names of the files a TypeScript check may read. */
+function typescriptReads(path: string): boolean {
+  return /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/.test(path) || path === "package.json" || path.endsWith("/package.json");
+}
+
+/**
+ * Start the kit gates. Without the hooks, finish runs every gate on the written kit. With them (generate), the
+ * Go gate and the TypeScript checks start while the rest of the kit still renders, on the files as the folder
+ * will hold them: Go in a scratch copy of the go folder, TypeScript in the waiting checker processes
+ * (TsChecks.early). finish keeps an early result only where the written kit is what it checked (the go folder
+ * byte for byte; every file system answer the checkers got), and otherwise runs that gate on the written kit.
+ */
+export function startKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): KitGateRun {
+  const targets = SDK_TARGETS.filter((target) => (options.targets ?? SDK_TARGETS).includes(target));
+  const abort = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, abort.signal]) : abort.signal;
+  let goEarly: EarlyGo | undefined;
+  let closed = false;
+  const hooks: WriteKitHooks = {
+    afterGroup(group, rendered) {
+      if (closed) return;
+      try {
+        if (group === GO_RENDERED && targets.includes("go") && !goEarly) goEarly = startEarlyGo(kitDir, identity, rendered, { ...options, signal });
+        if (group === TS_RENDERED && targets.includes("ts") && options.tsChecks && typeof options.tsChecks !== "string") {
+          const overlay = new Map<string, string>();
+          for (const [path, file] of rendered) if (typescriptReads(path)) overlay.set(path, textAfterWrite(kitDir, path, file));
+          options.tsChecks.early(kitDir, overlay);
+        }
+      } catch {
+        // Starting early saves time only: the gate then runs on the written kit.
+      }
+    },
+  };
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    abort.abort();
+    goEarly?.discard();
     if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
+  };
+  return {
+    hooks,
+    close,
+    async finish(): Promise<GateOutcome[]> {
+      try {
+        const runs = await Promise.all(targets.map(async (target) => {
+          if (target === "go" && goEarly) {
+            const kept = await goEarly.result(kitDir);
+            if (kept) return kept;
+          }
+          return runLanguage(kitDir, identity, target, { ...options, signal });
+        }));
+        return runs.flat();
+      } finally {
+        closed = true;
+        goEarly?.discard();
+        if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
+      }
+    },
+  };
+}
+
+interface EarlyGo {
+  /** The outcomes when the written go folder is the copy they checked, else undefined (the copy's run is stopped). */
+  result(kitDir: string): Promise<GateOutcome[] | undefined>;
+  /** Stop the run and remove the copy. */
+  discard(): void;
+}
+
+/** Every entry under `dir` (kit-relative `prefix`), or undefined when one is not a folder or a regular file. */
+function regularTree(dir: string, prefix: string, out = new Map<string, Buffer>()): Map<string, Buffer> | undefined {
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir).sort()) {
+    const path = join(dir, name);
+    const stat = lstatSync(path);
+    if (stat.isDirectory()) {
+      if (!regularTree(path, `${prefix}/${name}`, out)) return undefined;
+    } else if (stat.isFile()) out.set(`${prefix}/${name}`, readFileSync(path));
+    else return undefined;
   }
+  return out;
+}
+
+function sameTree(left: ReadonlyMap<string, Buffer>, right: ReadonlyMap<string, Buffer>): boolean {
+  if (left.size !== right.size) return false;
+  for (const [path, bytes] of left) if (!right.get(path)?.equals(bytes)) return false;
+  return true;
+}
+
+/**
+ * The Go gate on a scratch copy of the go folder as writeKit will leave it: what the folder holds now, with every
+ * rendered go/ file laid over it. Undefined when the folder holds something that is not a regular file.
+ */
+function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyMap<string, RenderedKitFile>, options: RunKitGatesOptions): EarlyGo | undefined {
+  const expected = regularTree(join(kitDir, GO_ROOT), GO_ROOT);
+  if (!expected) return undefined;
+  for (const [path, file] of rendered) if (path.startsWith(`${GO_ROOT}/`)) expected.set(path, Buffer.from(textAfterWrite(kitDir, path, file), "utf8"));
+  if (!expected.has(`${GO_ROOT}/go.mod`)) return undefined;
+  const scratch = mkdtempSync(join(tmpdir(), "lockstep-go-gate-"));
+  const stop = new AbortController();
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    rmSync(scratch, { recursive: true, force: true });
+  };
+  let running: Promise<GateOutcome[]>;
+  try {
+    for (const [path, bytes] of expected) {
+      mkdirSync(dirname(join(scratch, path)), { recursive: true });
+      writeFileSync(join(scratch, path), bytes);
+    }
+    running = runLanguage(scratch, identity, "go", { ...options, signal: options.signal ? AbortSignal.any([options.signal, stop.signal]) : stop.signal });
+  } catch (error) {
+    remove();
+    throw error;
+  }
+  // Settled before the copy goes: the commands must not run in a folder that is being removed.
+  const settled = running.then(() => undefined, () => undefined);
+  const discard = () => {
+    stop.abort();
+    void settled.then(remove);
+  };
+  return {
+    discard,
+    async result(dir: string) {
+      const written = regularTree(join(dir, GO_ROOT), GO_ROOT);
+      if (!written || !sameTree(written, expected)) {
+        discard();
+        await settled;
+        return undefined;
+      }
+      try {
+        const outcomes = await running;
+        // The commands ran in the copy: name the kit's folder where their output names the copy's.
+        const real = realpathSync(scratch);
+        const kit = resolve(dir);
+        return outcomes.map((outcome) => ({ ...outcome, output: outcome.output.replaceAll(real, kit).replaceAll(scratch, kit) }));
+      } finally {
+        remove();
+      }
+    },
+  };
 }
 
 /** The level `generate` runs: `--gate=fast`, `--gate=full`, else offline (also spelled `--gate=offline`). */

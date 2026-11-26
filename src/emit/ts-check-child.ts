@@ -8,11 +8,17 @@
  * as is, and under the test runner the TypeScript source runs with its types stripped.
  *
  * Input (the first argument, JSON): { options, typeRoot, jobFile }. The job file (JSON) is
- * { kitDir, roots, unreported, reported? } (kit-relative paths), or { abort: true }.
+ * { kitDir, roots, unreported, reported?, overlay? } (kit-relative paths), or { abort: true }.
+ *
+ * An early job (src/emit/ts-check.ts TsChecks.early) comes before the kit is written: its overlay holds the files
+ * as the folder will hold them, and every other path is read from disk. The child then answers with every file
+ * system question it asked outside the standard library and node's types, with the answer it got, so the parent
+ * can tell whether the written kit gives the same answers (the compiler's result is a function of them).
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type * as TypeScript from "typescript";
 
 interface ChildInput {
@@ -27,7 +33,10 @@ interface Job {
   readonly roots: readonly string[];
   readonly unreported: readonly string[];
   readonly reported?: readonly string[];
+  readonly overlay?: Readonly<Record<string, string>>;
 }
+
+type Observation = readonly [kind: "file" | "read" | "dir" | "dirs" | "realpath", path: string, answer: string];
 
 /** A root that exists only in memory, for the warm-up program. */
 const WARM_ROOT = "/__lockstep_typecheck_warm__.ts";
@@ -75,8 +84,46 @@ async function main(): Promise<void> {
     }
     return file;
   };
+  // An early job's overlay and what the job asked the file system (both unset until an early job arrives).
+  let overlay: Map<string, string> | undefined;
+  let overlayDirs: Map<string, Set<string>> | undefined;
+  let observed: Map<string, Observation> | undefined;
+  const typeRoot = forward(input.typeRoot);
+  const fixed = (path: string) => path.startsWith(libraryDir) || path.startsWith(`${typeRoot}/`);
+  const note = (kind: Observation[0], path: string, answer: string): string => {
+    if (observed && !fixed(path)) observed.set(`${kind}\0${path}`, [kind, path, answer]);
+    return answer;
+  };
   const exists = host.fileExists.bind(host);
-  host.fileExists = (fileName) => fileName === WARM_ROOT || exists(fileName);
+  host.fileExists = (fileName) => {
+    if (fileName === WARM_ROOT) return true;
+    return note("file", fileName, String(overlay?.has(fileName) || exists(fileName))) === "true";
+  };
+  const readText = host.readFile.bind(host);
+  host.readFile = (fileName) => {
+    const text = overlay?.get(fileName) ?? readText(fileName);
+    note("read", fileName, text === undefined ? "" : `=${createHash("sha256").update(text).digest("hex")}`);
+    return text;
+  };
+  const directoryExists = host.directoryExists?.bind(host) ?? ts.sys.directoryExists;
+  host.directoryExists = (path) => note("dir", path, String(Boolean(overlayDirs?.has(path)) || directoryExists(path))) === "true";
+  const getDirectories = host.getDirectories?.bind(host) ?? ts.sys.getDirectories;
+  host.getDirectories = (path) => {
+    const found = [...new Set([...(directoryExists(path) ? getDirectories(path) : []), ...(overlayDirs?.get(path) ?? [])])].sort();
+    note("dirs", path, JSON.stringify(found));
+    return found;
+  };
+  const realpath = host.realpath?.bind(host);
+  host.realpath = (path) => {
+    let answer = realpath ? realpath(path) : path;
+    // A path only the overlay has: the real path of its nearest folder on disk, then the rest as written.
+    if (overlay && answer === path && !exists(path) && !directoryExists(path)) {
+      let base = path;
+      while (dirname(base) !== base && !directoryExists(base)) base = dirname(base);
+      if (realpath && directoryExists(base)) answer = forward(join(realpath(base), relative(base, path)));
+    }
+    return note("realpath", path, answer);
+  };
   // An empty module as the only root: the program loads the libraries and node's types, and the checker binds them.
   // (Checking Lockstep's runtime source here as well, to compile the checker's hot paths, made generate slower:
   // three processes doing it competed with generation for the cores.)
@@ -86,7 +133,19 @@ async function main(): Promise<void> {
   const job = await waitFor(input.jobFile);
   if (job.abort) return;
   const started = performance.now();
-  const at = (rel: string) => forward(join(job.kitDir, rel));
+  const at = (rel: string) => forward(join(resolve(job.kitDir), rel));
+  if (job.overlay) {
+    overlay = new Map(Object.entries(job.overlay).map(([rel, text]) => [at(rel), text] as const));
+    overlayDirs = new Map();
+    const kitRoot = forward(resolve(job.kitDir));
+    for (const path of overlay.keys()) {
+      for (let child = path, parent = dirname(path); child !== kitRoot && parent.length >= kitRoot.length; child = parent, parent = dirname(parent)) {
+        if (!overlayDirs.has(parent)) overlayDirs.set(parent, new Set());
+        if (child !== path) overlayDirs.get(parent)!.add(basename(child));
+      }
+    }
+    observed = new Map();
+  }
   const program = ts.createProgram({ rootNames: job.roots.map(at), options, host });
   const skip = new Set(job.unreported.map(at));
   const only = job.reported ? new Set(job.reported.map(at)) : undefined;
@@ -108,7 +167,7 @@ async function main(): Promise<void> {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, " "),
     };
   });
-  process.stdout.write(`${JSON.stringify({ diagnostics, files, ms: performance.now() - started, readyAt })}\n`);
+  process.stdout.write(`${JSON.stringify({ diagnostics, files, ms: performance.now() - started, readyAt, ...(observed ? { observed: [...observed.values()] } : {}) })}\n`);
 }
 
 main().catch((error: unknown) => {

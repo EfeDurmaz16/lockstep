@@ -3,8 +3,10 @@
  * start-up cost moved off the critical path. Before generation starts, generate starts one checker process
  * per share (src/emit/ts-check-child.ts) through the Spawner. Each one loads the compiler and parses and binds
  * the standard library and node's types while the kit is generated (processes, not worker threads: a worker's
- * heap adds to generate's peak memory, a child's does not). Once the kit is written, each share gets its
- * job:
+ * heap adds to generate's peak memory, a child's does not). Each share gets its job once the kit is written, or
+ * earlier, while the rest of the kit still renders (TsChecks.early, from startKitGates in src/emit/gates.ts),
+ * with the files as the folder will hold them; that answer is kept only when the written kit gives every file
+ * system answer the check got. The jobs:
  *
  *   tsc-strict     the kit's tsconfig.sdk.json settings (the strictest consumer: exactOptionalPropertyTypes,
  *                  noUncheckedIndexedAccess) over sdk/**, sdk.ts and tests/ts, the files `tsc -p
@@ -17,6 +19,7 @@
  * ts` checks that source in Lockstep's CI, with stricter settings. A vendored file whose bytes differ is
  * reported like any other file.
  */
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -24,6 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packageRoot } from "../package-root.js";
 import type { Spawner, SpawnResult } from "../runtime/spawn.js";
+import { typescript } from "../typescript-lazy.js";
 import { checkConfig } from "./ts/package.js";
 
 /** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
@@ -58,35 +62,78 @@ export interface TsCheckOutcome {
 }
 
 export interface TsChecks {
+  /**
+   * Give the processes their job before the kit is written: `overlay` holds kit-relative files as the folder will
+   * hold them once written (the rest is read from disk). Each process records every file and folder it asked
+   * about, with the answer; run keeps the result only when the written kit gives every one of those answers, and
+   * otherwise checks the written kit with new processes. Called at most once, before run.
+   */
+  early(kitDir: string, overlay: ReadonlyMap<string, string>): void;
   /** Check the written kit. Each process answers once; run stops them all. */
   run(kitDir: string): Promise<TsCheckOutcome[]>;
   /** Stops the processes without a job (generation failed). Safe to call more than once. */
   close(): void;
 }
 
+/** The kit folder as a check sees it: the disk, or the disk with the files about to be written laid over it. */
+interface KitView {
+  isFile(rel: string): boolean;
+  isDirectory(rel: string): boolean;
+  /** Entry names of a folder, sorted. */
+  list(rel: string): string[];
+  text(rel: string): string;
+}
+
+function diskView(kitDir: string): KitView {
+  const stat = (rel: string) => statSync(join(kitDir, rel), { throwIfNoEntry: false });
+  return {
+    isFile: (rel) => stat(rel)?.isFile() ?? false,
+    isDirectory: (rel) => stat(rel)?.isDirectory() ?? false,
+    list: (rel) => (stat(rel)?.isDirectory() ? readdirSync(join(kitDir, rel)).sort() : []),
+    text: (rel) => readFileSync(join(kitDir, rel), "utf8"),
+  };
+}
+
+function overlayView(kitDir: string, overlay: ReadonlyMap<string, string>): KitView {
+  const disk = diskView(kitDir);
+  const children = new Map<string, Set<string>>();
+  for (const path of overlay.keys()) {
+    const parts = path.split("/");
+    for (let index = 0; index < parts.length; index += 1) {
+      const parent = parts.slice(0, index).join("/");
+      if (!children.has(parent)) children.set(parent, new Set());
+      children.get(parent)!.add(parts[index]!);
+    }
+  }
+  return {
+    isFile: (rel) => overlay.has(rel) || disk.isFile(rel),
+    isDirectory: (rel) => (children.has(rel) && !overlay.has(rel)) || disk.isDirectory(rel),
+    list: (rel) => [...new Set([...disk.list(rel), ...(children.get(rel) ?? [])])].sort(),
+    text: (rel) => overlay.get(rel) ?? disk.text(rel),
+  };
+}
+
 interface Share {
   readonly id: TsCheckId;
   readonly options: Readonly<Record<string, unknown>>;
   /** Kit-relative roots, or undefined when the kit has none of them. */
-  roots(kitDir: string): string[] | undefined;
+  roots(view: KitView): string[] | undefined;
   /** Report only the roots (the surfaces); otherwise every file of the program but the vendored runtime. */
   readonly rootsOnly: boolean;
 }
 
-/** Kit-relative .ts files under `dir`, sorted. */
-function tsFiles(kitDir: string, dir: string, out: string[] = []): string[] {
-  const full = join(kitDir, dir);
-  if (!existsSync(full)) return out;
-  for (const name of readdirSync(full).sort()) {
+/** Kit-relative .ts files under `dir`, each folder's entries in sorted order. */
+function tsFiles(view: KitView, dir: string, out: string[] = []): string[] {
+  for (const name of view.list(dir)) {
     const rel = `${dir}/${name}`;
-    if (statSync(join(kitDir, rel)).isDirectory()) tsFiles(kitDir, rel, out);
+    if (view.isDirectory(rel)) tsFiles(view, rel, out);
     else if (name.endsWith(".ts") && !name.endsWith(".d.ts")) out.push(rel);
   }
   return out;
 }
 
-function present(kitDir: string, names: readonly string[]): string[] | undefined {
-  const found = names.filter((name) => existsSync(join(kitDir, name)));
+function present(view: KitView, names: readonly string[]): string[] | undefined {
+  const found = names.filter((name) => view.isFile(name) || view.isDirectory(name));
   return found.length ? found : undefined;
 }
 
@@ -96,14 +143,14 @@ function shares(): Share[] {
     {
       id: "tsc-strict",
       options: { ...sdk, skipLibCheck: true },
-      roots: (kitDir) => {
-        const files = [...tsFiles(kitDir, "sdk"), ...(existsSync(join(kitDir, "sdk.ts")) ? ["sdk.ts"] : []), ...tsFiles(kitDir, "tests/ts")];
+      roots: (view) => {
+        const files = [...tsFiles(view, "sdk"), ...(view.isFile("sdk.ts") || view.isDirectory("sdk.ts") ? ["sdk.ts"] : []), ...tsFiles(view, "tests/ts")];
         return files.length ? files : undefined;
       },
       rootsOnly: false,
     },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (kitDir) => present(kitDir, ["cli.ts"]), rootsOnly: true },
-    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (kitDir) => present(kitDir, SURFACE_FILES.filter((name) => name !== "cli.ts")), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, ["cli.ts"]), rootsOnly: true },
+    { id: "kit-surfaces", options: SURFACE_OPTIONS, roots: (view) => present(view, SURFACE_FILES.filter((name) => name !== "cli.ts")), rootsOnly: true },
   ];
 }
 
@@ -125,12 +172,53 @@ function nodeTypeRoot(): string | undefined {
 }
 
 /** The kit's vendored runtime files whose bytes are the runtime source Lockstep ships. */
-function vendoredRuntime(kitDir: string, files: readonly string[]): string[] {
+function vendoredRuntime(view: KitView, files: readonly string[]): string[] {
   const source = join(packageRoot(), RUNTIME_SOURCE);
   return files.filter((rel) => {
     if (!rel.startsWith(`${VENDORED_ROOT}/`)) return false;
     const own = join(source, rel.slice(VENDORED_ROOT.length + 1));
-    return existsSync(own) && readFileSync(own, "utf8") === readFileSync(join(kitDir, rel), "utf8");
+    return existsSync(own) && readFileSync(own, "utf8") === view.text(rel);
+  });
+}
+
+/** A job: the roots, what is not reported, and (for an early job) the files laid over the folder. */
+interface Job {
+  readonly kitDir: string;
+  readonly roots: readonly string[];
+  readonly unreported: readonly string[];
+  readonly reported?: readonly string[];
+  readonly overlay?: Readonly<Record<string, string>>;
+}
+
+function jobOf(share: Share, kitDir: string, view: KitView, unreported: readonly string[], overlay?: ReadonlyMap<string, string>): Job | undefined {
+  const roots = share.roots(view);
+  if (!roots) return undefined;
+  return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlay ? { overlay: Object.fromEntries(overlay) } : {}) };
+}
+
+/** An answer the early job's process got from the file system: [kind, absolute path, answer] (ts-check-child.ts). */
+type Observation = readonly [kind: "file" | "read" | "dir" | "dirs" | "realpath", path: string, answer: string];
+
+/** True when the folder now gives every answer the process got. Asked through the compiler's own file system calls. */
+function stillHolds(observed: readonly Observation[]): boolean {
+  const system = typescript().sys;
+  return observed.every(([kind, path, answer]) => {
+    switch (kind) {
+      case "file":
+        return String(system.fileExists(path)) === answer;
+      case "read": {
+        const text = system.readFile(path);
+        return (text === undefined ? "" : `=${createHash("sha256").update(text).digest("hex")}`) === answer;
+      }
+      case "dir":
+        return String(system.directoryExists(path)) === answer;
+      case "dirs":
+        return JSON.stringify(system.getDirectories(path)) === answer;
+      case "realpath":
+        return (system.realpath?.(path) ?? path) === answer;
+      default:
+        return false;
+    }
   });
 }
 
@@ -138,6 +226,8 @@ interface Answer {
   readonly diagnostics: readonly { file: string; line: number; column: number; code: number; message: string }[];
   readonly ms: number;
   readonly readyAt: number;
+  /** The early job's file system answers. */
+  readonly observed?: readonly Observation[];
 }
 
 function answerOf(result: SpawnResult): Answer | string {
@@ -178,6 +268,30 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
     done = true;
     rmSync(scratch, { recursive: true, force: true });
   };
+  let early: { kitDir: string; jobs: readonly (Job | undefined)[] } | undefined;
+  const outcomesOf = (kitDir: string, results: readonly { id: TsCheckId; ran: boolean; answer: Answer | string }[]): TsCheckOutcome[] => {
+    const ids: TsCheckId[] = ["tsc-strict", "kit-surfaces"];
+    return ids.map((id): TsCheckOutcome => {
+      const mine = results.filter((entry) => entry.id === id && entry.ran);
+      if (mine.length === 0) return { id, ok: true, skipped: `no ${id === "tsc-strict" ? "sdk/" : "CLI or MCP module"} in ${kitDir}`, ms: 0, output: "" };
+      const output: string[] = [];
+      let ms = 0;
+      let readyAt = 0;
+      for (const { answer } of mine) {
+        if (typeof answer === "string") output.push(`the typecheck process failed: ${answer}`);
+        else {
+          ms = Math.max(ms, answer.ms);
+          readyAt = Math.max(readyAt, answer.readyAt);
+          for (const entry of answer.diagnostics) output.push(`${entry.file || "tsconfig"}(${entry.line},${entry.column}): error TS${entry.code}: ${entry.message}`);
+        }
+      }
+      return { id, ok: output.length === 0, ms, ...(readyAt ? { readyAt } : {}), output: output.join("\n") };
+    });
+  };
+  const jobsFor = (kitDir: string, view: KitView, overlay?: ReadonlyMap<string, string>) => {
+    const unreported = vendoredRuntime(view, tsFiles(view, "sdk"));
+    return running.map(({ share }) => jobOf(share, kitDir, view, unreported, overlay));
+  };
   return {
     close() {
       if (done) return;
@@ -185,34 +299,35 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
       abort.abort();
       void Promise.allSettled(running.map((entry) => entry.result)).then(finish);
     },
+    early(kitDir: string, overlay: ReadonlyMap<string, string>): void {
+      if (early || done) return;
+      const jobs = jobsFor(kitDir, overlayView(kitDir, overlay), overlay);
+      early = { kitDir, jobs };
+      running.forEach((entry, index) => post(entry.jobFile, jobs[index] ?? { abort: true }));
+    },
     async run(kitDir: string): Promise<TsCheckOutcome[]> {
-      const unreported = vendoredRuntime(kitDir, tsFiles(kitDir, "sdk"));
+      const posted = early;
+      const jobs = posted ? posted.jobs : jobsFor(kitDir, diskView(kitDir));
+      if (!posted) running.forEach((entry, index) => post(entry.jobFile, jobs[index] ?? { abort: true }));
       const results = await Promise.all(
-        running.map(async ({ share, jobFile, result }) => {
-          const roots = share.roots(kitDir);
-          post(jobFile, roots ? { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}) } : { abort: true });
-          const answer = answerOf(await result);
-          return { id: share.id, ran: roots !== undefined, answer };
-        }),
+        running.map(async ({ share, result }, index) => ({ id: share.id, ran: jobs[index] !== undefined, answer: answerOf(await result) })),
       );
       finish();
-      const ids: TsCheckId[] = ["tsc-strict", "kit-surfaces"];
-      return ids.map((id): TsCheckOutcome => {
-        const mine = results.filter((entry) => entry.id === id && entry.ran);
-        if (mine.length === 0) return { id, ok: true, skipped: `no ${id === "tsc-strict" ? "sdk/" : "CLI or MCP module"} in ${kitDir}`, ms: 0, output: "" };
-        const output: string[] = [];
-        let ms = 0;
-        let readyAt = 0;
-        for (const { answer } of mine) {
-          if (typeof answer === "string") output.push(`the typecheck process failed: ${answer}`);
-          else {
-            ms = Math.max(ms, answer.ms);
-            readyAt = Math.max(readyAt, answer.readyAt);
-            for (const entry of answer.diagnostics) output.push(`${entry.file || "tsconfig"}(${entry.line},${entry.column}): error TS${entry.code}: ${entry.message}`);
-          }
-        }
-        return { id, ok: output.length === 0, ms, ...(readyAt ? { readyAt } : {}), output: output.join("\n") };
+      if (!posted) return outcomesOf(kitDir, results);
+      // The early job checked the files as they were about to be written. Its result stands when the written kit
+      // has the same roots and runtime files and gives every file system answer the processes got.
+      const now = jobsFor(kitDir, diskView(kitDir));
+      const same = posted.kitDir === kitDir && now.every((job, index) => {
+        const before = jobs[index];
+        if (!job || !before) return job === before;
+        const answer = results[index]!.answer;
+        return JSON.stringify([job.roots, job.unreported, job.reported]) === JSON.stringify([before.roots, before.unreported, before.reported])
+          && typeof answer !== "string" && answer.observed !== undefined && stillHolds(answer.observed);
       });
+      if (same) return outcomesOf(kitDir, results);
+      const again = startTsChecks(spawn);
+      if (typeof again === "string") return [{ id: "tsc-strict", ok: true, skipped: again, ms: 0, output: "" }, { id: "kit-surfaces", ok: true, skipped: again, ms: 0, output: "" }];
+      return again.run(kitDir);
     },
   };
 }

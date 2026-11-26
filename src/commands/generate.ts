@@ -4,10 +4,10 @@ import { fidelityLines } from "../fidelity.js";
 import { graphOfView } from "../graph/legacy.js";
 import { ledgerCounts } from "../client/ledger.js";
 import type { KitIdentity } from "../client/model.js";
-import { formatGates, gateLevel, gatesFailed, gateTargets, runKitGates, tscErrors, type GateOutcome } from "../emit/gates.js";
+import { formatGates, gateLevel, gatesFailed, gateTargets, startKitGates, tscErrors, type GateOutcome, type KitGateRun } from "../emit/gates.js";
 import { sdkNotices } from "../emit/registry.js";
 import { startTsChecks } from "../emit/ts-check.js";
-import { generateKit, StrictError, writeKit } from "../kit/generate.js";
+import { generateKit, StrictError, writeKit, type WriteKitHooks } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
 import { InvalidModelName } from "../emit/pack.js";
 import { CodegenCollision } from "../codegen/scope.js";
@@ -28,16 +28,24 @@ export async function run({ argv, runtime }: CommandContext): Promise<void> {
   }
   // The typecheck processes load the compiler and parse the standard library while the kit is generated.
   const tsChecks = targets.targets.includes("ts") ? startTsChecks(runtime.spawn) : undefined;
+  const out = generateOutOf(argv, projectOf(argv));
+  let gates: KitGateRun | undefined;
   let identity: KitIdentity | undefined;
   try {
-    identity = generateAndWrite(argv);
+    // The Go gate and the TypeScript checks start while the rest of the kit renders (startKitGates).
+    identity = generateAndWrite(argv, (planned) => {
+      gates = startKitGates(out, planned, { level: gateLevel(argv), spawn: runtime.spawn, targets: targets.targets, ...(tsChecks ? { tsChecks } : {}) });
+      return gates.hooks;
+    });
   } finally {
-    if (!identity && tsChecks && typeof tsChecks !== "string") tsChecks.close();
+    if (!identity) {
+      if (gates) gates.close();
+      else if (tsChecks && typeof tsChecks !== "string") tsChecks.close();
+    }
   }
-  if (!identity) return exitAfterOutput(1);
-  const out = generateOutOf(argv, projectOf(argv));
-  // The gates run after generation returned: the spec view and the kit are garbage by then.
-  const outcomes = await runKitGates(out, identity, { level: gateLevel(argv), spawn: runtime.spawn, targets: targets.targets, ...(tsChecks ? { tsChecks } : {}) });
+  if (!identity || !gates) return exitAfterOutput(1);
+  // The gates finish after generation returned: the spec view and the kit are garbage by then.
+  const outcomes = await gates.finish();
   reportGates(out, outcomes);
   warnIfStub(argv);
 }
@@ -71,7 +79,7 @@ function reportGates(out: string, outcomes: readonly GateOutcome[]): void {
 }
 
 /** Generate and write the kit, print what generation reports, and return its identity; undefined when --strict refused it. */
-function generateAndWrite(argv: string[]): KitIdentity | undefined {
+function generateAndWrite(argv: string[], gatesFor: (identity: KitIdentity) => WriteKitHooks): KitIdentity | undefined {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
@@ -96,7 +104,7 @@ function generateAndWrite(argv: string[]): KitIdentity | undefined {
     if (!(error instanceof StrictError)) process.stderr.write("lockstep wrote nothing: the model names something a generated SDK cannot declare. This is a Lockstep naming bug; please report it with the spec.\n");
     return undefined;
   }
-  const { written, skipped } = writeKit(kit, out);
+  const { written, skipped } = writeKit(kit, out, gatesFor(kit.model.identity));
   process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
