@@ -102,7 +102,8 @@ function renderShape(ctx: EmitContext, decl: TypeDecl, variant: TypeVariant, see
       if (!members.length) return nullable({ part: "Record<string, unknown>", union: false });
       return nullable({ part: code`{ ${join(members, " ")} }`, union: false });
     }
-    case "map": return nullable({ part: code`Record<string, ${tsTypeOf(ctx, shape.values, variant, seen)}>`, union: false });
+    // An index signature, not Record<>: Record is a mapped alias, so a recursive map (a JSON value) would circularly reference itself.
+    case "map": return nullable({ part: code`{ [key: string]: ${tsTypeOf(ctx, shape.values, variant, seen)} }`, union: false });
     case "array": return nullable({ part: code`Array<${tsTypeOf(ctx, shape.items, variant, seen)}>`, union: false });
     case "tuple": {
       const items: Part[] = shape.prefix.map((item) => tsTypeOf(ctx, item, variant, seen));
