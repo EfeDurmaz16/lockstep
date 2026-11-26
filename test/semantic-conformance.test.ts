@@ -9,6 +9,7 @@ import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryInDir } from "../src/emit/python/layout.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
+import { readMcpCatalog } from "./helpers/kit-source.js";
 
 const SPEC = JSON.stringify({
   openapi: "3.0.3",
@@ -271,7 +272,7 @@ describe("generated semantic conformance", () => {
     expect(generated.files["README.md"]).toContain("client.purchases.list");
     expect(generated.files["README.md"]).not.toContain("client.orders.list");
     expect(readCliSpec(generated.files["cli.ts"] ?? "")?.resources[0]?.name).toBe("purchases");
-    expect(generated.files["mcp.ts"]).toContain('"resource": "purchases"');
+    expect(readMcpCatalog(generated.files["mcp.ts"] ?? "").find((entry) => entry.operationId === "listOrders")?.resource).toBe("purchases");
     expect(generated.files["mcp.ts"]).toContain("client.purchases.list");
   });
 
