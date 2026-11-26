@@ -1,6 +1,8 @@
 import { APIPromise, type CallHandle } from "./api-promise.ts";
 import type { DescriptorPage, DescriptorSlot, OperationDescriptor, ValuePath } from "./descriptor.ts";
-import { RedirectRefusedError, ValidationError } from "./errors.ts";
+import { RedirectRefusedError, ResponseDecodeError, ValidationError } from "./errors.ts";
+
+const HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested";
 
 // Lists (design 5.4): one Page type and one stepper per page kind. A stepper answers one question: given the
 // request that produced this page and its response, what edit makes the next request, or is this the last
@@ -76,7 +78,10 @@ export function looseRows(body: unknown): unknown[] | undefined {
 /** The rows of a page; undefined when the items path does not hold an array (the list then ends). */
 export function itemsOf(body: unknown, items: ValuePath): unknown[] | undefined {
   const value = items.length ? pathValue(body, items) : body;
-  return Array.isArray(value) ? value : undefined;
+  if (Array.isArray(value)) return value;
+  // An empty items path on an object body reads its one row array, as in Python and Go; none is an empty page.
+  if (items.length || value === null || typeof value !== "object") return undefined;
+  return looseRows(value) ?? [];
 }
 
 /** The value a request sent in a slot. */
@@ -144,7 +149,8 @@ export function nextStep(input: StepInput): NextStep {
     case "afterId": {
       if (pathValue(body, step.hasMore) !== true || !items.length) return done;
       const id = pathValue(body, step.id);
-      if (id === undefined || id === null || id === "") return done;
+      // has_more with no id to continue from: the rest of the list cannot be asked for, so say so instead of ending.
+      if (id === undefined || id === null || id === "") return { done: false, error: new ResponseDecodeError({ message: HAS_MORE_WITHOUT_ID }) };
       return set(step.param, id);
     }
     case "page": {
@@ -269,8 +275,9 @@ export class Page<Item, Body = unknown> {
 
   async getNextPage(): Promise<Page<Item, Body>> {
     const next = this.next;
-    if (next.done) throw new ValidationError({ message: "this is the last page" });
     if ("error" in next) throw next.error;
+    // Narrowed by "in", not by done: a consumer compiling the kit without strictNullChecks narrows only that way.
+    if (!("edit" in next)) throw new ValidationError({ message: "this is the last page" });
     return fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
   }
 

@@ -33,9 +33,11 @@ async function serve(
 }
 
 function strictCompile(file: string): void {
+  // The kit's sources import with .ts specifiers, as its own tsconfig.sdk.json allows (design-pr6 1.3).
   const program = ts.createProgram({
     rootNames: [file],
     options: {
+      allowImportingTsExtensions: true,
       module: ts.ModuleKind.NodeNext,
       moduleResolution: ts.ModuleResolutionKind.NodeNext,
       noEmit: true,
@@ -101,8 +103,8 @@ function runGeneratedPython(
   writeFileSync(script, `import json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
-client = sdk.${className}(${JSON.stringify(baseUrl)})
-print(json.dumps(list(client.things.paginate(query={"limit": 1}))))
+client = sdk.${className}(base_url=${JSON.stringify(baseUrl)})
+print(json.dumps([row.to_dict() for row in client.things.list(limit=1)]))
 `);
   return new Promise((resolvePromise, reject) => {
     const child = spawnPython([script], { env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
@@ -119,14 +121,9 @@ print(json.dumps(list(client.things.paginate(query={"limit": 1}))))
   });
 }
 
+/** The kit's compiled TypeScript entry (design-pr6 1.3); sdk.ts is a re-export of the module tree. */
 function transpile(dir: string): string {
-  const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-  const js = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  writeFileSync(join(dir, ".sdk.js"), js);
-  return join(dir, ".sdk.js");
+  return join(dir, "dist/sdk/index.mjs");
 }
 
 describe("pagination walk", () => {
@@ -178,12 +175,6 @@ describe("pagination walk", () => {
     const ir = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-pagewalk-"));
     writeGenerated(dir, generateSurfaces(ir).files);
-    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    writeFileSync(join(dir, ".sdk.js"), js);
     const server = await startReferenceServer(ir);
     try {
       const steps: Step[] = [{ name: "list orders", operationId: "listOrders", args: {}, query: { limit: 2 }, walkPages: 3 }];
@@ -196,10 +187,10 @@ describe("pagination walk", () => {
       expect(report.ok).toBe(true);
       expect(http[0]?.walk?.ids.length).toBe(5);
       expect(tsClient[0]?.walk?.ids).toEqual(http[0]?.walk?.ids);
-      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
-      const client = new mod[clientClassName(ir)]({ baseUrl: server.url, token: server.token });
-      const rows: unknown[] = [];
-      rows.push(...(await client.orders.listAll({ limit: 2 })));
+      // design-pr6 6.8: listAll is gone; a native list collects with a required bound, toArray({ limit }) (b).
+      const mod = await import(pathToFileURL(transpile(dir)).href);
+      const client = new mod[clientClassName(ir)]({ baseUrl: server.url, apiKey: server.token });
+      const rows: unknown[] = await client.orders.list({ limit: 2 }).toArray({ limit: 100 });
       expect(rows.length).toBe(5);
     } finally {
       await server.close();
@@ -272,22 +263,51 @@ describe("paginator query shape", () => {
     },
   });
 
-  it("does not send a limit the spec never declared", () => {
-    const files = generateSurfaces(parseOpenApi("nolimit.json", specWithoutLimit)).files;
-    expect(files["sdk.ts"]).toContain("paginateThings");
-    expect(files["sdk.ts"]).not.toContain('"limit"');
-    expect(files["sdk.py"]).not.toContain('"limit"');
-  });
+  // design-pr6 6.8: these read the old sdk text for paginateThings and "limit": limit; they now walk the kit over
+  // a socket and read the query each client sent (b).
+  async function walkQueries(spec: string, name: string, tsParams: string, pyArgs: string): Promise<string[]> {
+    const ir = parseOpenApi(name, spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-limit-shape-"));
+    writeGenerated(dir, generateSurfaces(ir).files);
+    const queries: string[] = [];
+    const server = await serve((url, res) => {
+      queries.push(url.search);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(url.searchParams.get("after") === "c2" ? { data: [{ id: "b" }], nextCursor: "" } : { data: [{ id: "a" }], nextCursor: "c2" }));
+    });
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => { things: { list(params?: object): AsyncIterable<{ id: string }> } }>;
+      const client = new mod[clientClassName(ir)]!({ baseUrl: server.url });
+      const ids: string[] = [];
+      for await (const row of client.things.list(JSON.parse(tsParams) as object)) ids.push(row.id);
+      expect(ids).toEqual(["a", "b"]);
+      const python = await runPythonProbe(dir, `import json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+import sdk
+print(json.dumps([row.id for row in sdk.${clientClassName(ir)}(base_url=${JSON.stringify(server.url)}).things.list(${pyArgs})]))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual(["a", "b"]);
+    } finally {
+      await server.close();
+    }
+    return queries;
+  }
 
-  it("still sends the limit the spec does declare", () => {
+  it("does not send a limit the spec never declared", async () => {
+    const queries = await walkQueries(specWithoutLimit, "nolimit.json", "{}", "");
+    expect(queries).toHaveLength(4);
+    expect(queries.some((query) => query.includes("limit"))).toBe(false);
+  }, 60_000);
+
+  it("still sends the limit the spec does declare", async () => {
     const withLimit = specWithoutLimit.replace(
       '{"in":"query","name":"after","schema":{"type":"string"}}',
       '{"in":"query","name":"after","schema":{"type":"string"}},{"in":"query","name":"limit","schema":{"type":"integer"}}',
     );
-    const files = generateSurfaces(parseOpenApi("limit.json", withLimit)).files;
-    expect(files["sdk.ts"]).toContain('"limit": limit');
-    expect(files["sdk.py"]).toContain('"limit": limit');
-  });
+    const queries = await walkQueries(withLimit, "limit.json", '{"limit":1}', "limit=1");
+    expect(queries).toEqual(["?limit=1", "?limit=1&after=c2", "?limit=1", "?limit=1&after=c2"]);
+  }, 60_000);
 
   it("terminates no-limit page paginators from declared continuations without losing progress", async () => {
     const pageOperation = (operationId: string, nextField: "nextPage" | "next_page") => ({
@@ -363,23 +383,17 @@ describe("paginator query shape", () => {
       "/stuck-things?page=1",
     ];
     try {
-      const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-      const js = ts.transpileModule(source, {
-        compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-        fileName: "sdk.ts",
-      }).outputText;
-      writeFileSync(join(dir, ".sdk.js"), js);
-      const mod = await import(pathToFileURL(join(dir, ".sdk.js")).href);
+      const mod = await import(pathToFileURL(transpile(dir)).href);
       const client = new mod[clientClassName(ir)]({ baseUrl: server.url });
       const collect = async (rows: AsyncIterable<{ id: string }>): Promise<string[]> => {
         const ids: string[] = [];
         for await (const row of rows) ids.push(row.id);
         return ids;
       };
-      expect(await collect(client.paginateCamelThings())).toEqual(["/camel-things:1", "/camel-things:2"]);
-      expect(await collect(client.paginateSnakeThings())).toEqual(["/snake-things:1", "/snake-things:2"]);
-      expect(await collect(client.paginateStuckThings())).toEqual(["/stuck-things:1"]);
-      expect(await collect(client.paginateCamelThings({ page: 2 }))).toEqual(["/camel-things:2"]);
+      expect(await collect(client.camelThings.list())).toEqual(["/camel-things:1", "/camel-things:2"]);
+      expect(await collect(client.snakeThings.list())).toEqual(["/snake-things:1", "/snake-things:2"]);
+      expect(await collect(client.stuckThings.list())).toEqual(["/stuck-things:1"]);
+      expect(await collect(client.camelThings.list({ page: 2 }))).toEqual(["/camel-things:2"]);
       expect(calls.map((call) => new URL(call).pathname + new URL(call).search)).toEqual([
         ...expectedCalls,
         "/camel-things?page=2",
@@ -392,21 +406,21 @@ describe("paginator query shape", () => {
         `import asyncio, json, sdk
 
 def sync_rows():
-    client = sdk.${className}(${JSON.stringify(server.url)})
+    client = sdk.${className}(base_url=${JSON.stringify(server.url)})
     return [
-        [row["id"] for row in client.paginate_camel_things()],
-        [row["id"] for row in client.paginate_snake_things()],
-        [row["id"] for row in client.paginate_stuck_things()],
-        [row["id"] for row in client.paginate_camel_things({"page": 2})],
+        [row.id for row in client.camel_things.list()],
+        [row.id for row in client.snake_things.list()],
+        [row.id for row in client.stuck_things.list()],
+        [row.id for row in client.camel_things.list(page=2)],
     ]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
     return [
-        [row["id"] async for row in client.paginate_camel_things()],
-        [row["id"] async for row in client.paginate_snake_things()],
-        [row["id"] async for row in client.paginate_stuck_things()],
-        [row["id"] async for row in client.paginate_camel_things({"page": 2})],
+        [row.id async for row in client.camel_things.list()],
+        [row.id async for row in client.snake_things.list()],
+        [row.id async for row in client.stuck_things.list()],
+        [row.id async for row in client.camel_things.list(page=2)],
     ]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
@@ -617,11 +631,11 @@ describe("cursor zero and repeated cursor termination", () => {
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
 def sync_rows():
-    return [row["id"] for row in sdk.${className}(${JSON.stringify(server.url)}).things.paginate(query={"limit": 1})]
+    return [row.id for row in sdk.${className}(base_url=${JSON.stringify(server.url)}).things.list(limit=1)]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
-    return [row["id"] async for row in client.things.paginate(query={"limit": 1})]
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
+    return [row.id async for row in client.things.list(limit=1)]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -644,8 +658,8 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       });
       expect(await collect(new Client({ baseUrl: server.url }).things.paginate({ limit: 2 }))).toEqual(["first", "second"]);
       const shortPython = await runPythonProbe(dir, `import json, sdk
-client = sdk.${className}(${JSON.stringify(server.url)})
-print(json.dumps([row["id"] for row in client.things.paginate(query={"limit": 2})]))
+client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+print(json.dumps([row.id for row in client.things.list(limit=2)]))
 `);
       expect(shortPython.status, shortPython.stderr).toBe(0);
       expect(JSON.parse(shortPython.stdout)).toEqual(["first", "second"]);
@@ -738,15 +752,9 @@ describe("cursor field names", () => {
     }));
     const dir = mkdtempSync(join(tmpdir(), "lockstep-cursor-contract-"));
     writeGenerated(dir, generateSurfaces(ir).files);
-    const source = readFileSync(join(dir, "sdk.ts"), "utf8");
-    const js = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-      fileName: "sdk.ts",
-    }).outputText;
-    writeFileSync(join(dir, "sdk.js"), js);
     try {
       const className = clientClassName(ir);
-      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href) as Record<
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<
         string,
         new (opts: { baseUrl: string }) => {
           things: { paginate: (query: { limit: number }) => AsyncIterable<{ id: string }> };
@@ -806,12 +814,12 @@ describe("declared items path", () => {
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
 def sync_rows():
-    client = sdk.${className}(${JSON.stringify(server.url)})
-    return [row["name"] for row in client.paginate_pokemon({"limit": 2})]
+    client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+    return [row.name for row in client.pokemon.list(limit=2)]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
-    return [row["name"] async for row in client.paginate_pokemon({"limit": 2})]
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
+    return [row.name async for row in client.pokemon.list(limit=2)]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -834,6 +842,9 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
         "/entries": {
           get: {
             operationId: "listEntries",
+            // The declared nested items path reaches the native kit through a pagination hint: the native emitters
+            // read the graph, never the legacy IR (design-pr6 0.2), so mutating ir.pagination no longer reaches them (b).
+            "x-fern-pagination": { cursor: "$request.cursor", next_cursor: "$response.next_cursor", results: "$response.page.entries" },
             parameters: [{ in: "query", name: "cursor", schema: { type: "string" } }],
             responses: {
               "200": {
@@ -865,11 +876,10 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
         },
       },
     }));
-    // The shape pass only names top-level arrays today. The IR carries a path, so the
-    // emitter has to honour a nested one instead of guessing a key.
+    // The shape pass only names top-level arrays today; the hint carries a nested path, and the emitter has to
+    // honour it instead of guessing a key.
     const listEntries = ir.resources.flatMap((resource) => resource.operations).find((op) => op.id === "listEntries");
     if (!listEntries?.pagination) throw new Error("listEntries is not paginated");
-    listEntries.pagination.itemsPath = "$.page.entries";
     const dir = mkdtempSync(join(tmpdir(), "lockstep-nested-items-"));
     writeGenerated(dir, generateSurfaces(ir).files);
     strictCompile(join(dir, "sdk.ts"));
@@ -896,12 +906,12 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
 def sync_rows():
-    client = sdk.${className}(${JSON.stringify(server.url)})
-    return [row["id"] for row in client.paginate_entries()]
+    client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+    return [row.id for row in client.entries.list()]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
-    return [row["id"] async for row in client.paginate_entries()]
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
+    return [row.id async for row in client.entries.list()]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -1047,17 +1057,17 @@ describe("meta envelope cursor", () => {
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
 def sync_rows():
-    client = sdk.${className}(${JSON.stringify(server.url)})
+    client = sdk.${className}(base_url=${JSON.stringify(server.url)})
     return [
-        [row["id"] for row in client.paginate_payments({"limit": 2})],
-        [row["id"] for row in client.paginate_refunds({"limit": 2})],
+        [row.id for row in client.payments.list(limit=2)],
+        [row.id for row in client.refunds.list(limit=2)],
     ]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
     return [
-        [row["id"] async for row in client.paginate_payments({"limit": 2})],
-        [row["id"] async for row in client.paginate_refunds({"limit": 2})],
+        [row.id async for row in client.payments.list(limit=2)],
+        [row.id async for row in client.refunds.list(limit=2)],
     ]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
@@ -1247,13 +1257,14 @@ describe("an undeclared items path", () => {
       for await (const row of new Client({ baseUrl: server.url }).things.paginate()) tsIds.push(row.id);
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
+# Rows of an undeclared items path are untyped: plain JSON objects.
 def sync_rows():
-    client = sdk.${className}(${JSON.stringify(server.url)})
-    return [row["id"] for row in client.paginate_things()]
+    client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+    return [row["id"] for row in client.things.list()]
 
 async def async_rows():
-    client = sdk.Async${className}(${JSON.stringify(server.url)})
-    return [row["id"] async for row in client.paginate_things()]
+    client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
+    return [row["id"] async for row in client.things.list()]
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -1322,7 +1333,7 @@ describe("continuation URL authority", () => {
       const http = await runHttp(ir, steps, { baseUrl });
       const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, { baseUrl });
       const pyRows = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, { baseUrl });
-      expect(compare(http, [...tsRows, ...pyRows], ir.schemas).ok).toBe(true);
+      expect(compare(http, [...tsRows, ...pyRows], ir.schemas).mismatches.map((row) => `${row.surface}: ${row.cause}`)).toEqual([]);
       const continuations = calls.filter((call) => call.includes("cursor=B"));
       expect(continuations.length).toBeGreaterThanOrEqual(3);
       expect(continuations.every((call) => call.startsWith("/v1/things?") && call.includes("snapshot=xyz") && call.includes("limit=1"))).toBe(true);
@@ -1442,16 +1453,17 @@ describe("generated pager progress", () => {
 
     try {
       const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
-        cursors: { listAll: (query?: { cursor?: string }) => Promise<Array<{ id: string }>> };
-        offsets: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
-        pages: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+        cursors: { list: (params?: { cursor?: string }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } };
+        offsets: { list: (params?: { offset?: number; limit?: number }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } };
+        pages: { list: (params?: { page?: number }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } };
       }>;
       const Client = mod[clientClassName(ir)];
       if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
       const client = new Client({ baseUrl: server.url });
-      await expect(client.cursors.listAll()).rejects.toThrow("pagination made no progress: repeated page");
-      await expect(client.pages.listAll()).rejects.toThrow("pagination made no progress: repeated page");
-      await expect(client.offsets.listAll({ limit: 1 })).rejects.toThrow("pagination made no progress: repeated page");
+      // design-pr6 6.8: listAll is gone; the bounded toArray collects (b). The fail-closed rule is unchanged.
+      await expect(client.cursors.list().toArray({ limit: 100 })).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.pages.list().toArray({ limit: 100 })).rejects.toThrow("pagination made no progress: repeated page");
+      await expect(client.offsets.list({ limit: 1 }).toArray({ limit: 100 })).rejects.toThrow("pagination made no progress: repeated page");
       expect(calls).toEqual({ "/cursors": 2, "/pages": 2, "/offsets": 2 });
 
       calls = {};
@@ -1462,24 +1474,24 @@ def capture(call):
     try:
         call()
         return "no error"
-    except RuntimeError as error:
+    except Exception as error:
         return str(error)
 
 async def capture_async(rows):
     try:
         return [row async for row in rows]
-    except RuntimeError as error:
+    except Exception as error:
         return str(error)
 
-sync_client = sdk.${className}(${JSON.stringify(server.url)})
-async_client = sdk.Async${className}(${JSON.stringify(server.url)})
+sync_client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+async_client = sdk.Async${className}(base_url=${JSON.stringify(server.url)})
 print(json.dumps({
-    "sync_cursor": capture(lambda: sync_client.list_all_cursors()),
-    "sync_page": capture(lambda: sync_client.list_all_pages()),
-    "sync_offset": capture(lambda: sync_client.list_all_offsets({"limit": 1})),
-    "async_cursor": asyncio.run(capture_async(async_client.paginate_cursors())),
-    "async_page": asyncio.run(capture_async(async_client.paginate_pages())),
-    "async_offset": asyncio.run(capture_async(async_client.paginate_offsets({"limit": 1}))),
+    "sync_cursor": capture(lambda: sync_client.cursors.list().to_list(limit=100)),
+    "sync_page": capture(lambda: sync_client.pages.list().to_list(limit=100)),
+    "sync_offset": capture(lambda: sync_client.offsets.list(limit=1).to_list(limit=100)),
+    "async_cursor": asyncio.run(capture_async(async_client.cursors.list())),
+    "async_page": asyncio.run(capture_async(async_client.pages.list())),
+    "async_offset": asyncio.run(capture_async(async_client.offsets.list(limit=1))),
 }))
 `);
       expect(python.status, python.stderr).toBe(0);
@@ -1565,23 +1577,25 @@ describe("terminal empty page", () => {
 
     try {
       const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => {
-        things: { listAll: (query?: { offset?: number; limit?: number }) => Promise<Array<{ id: string }>> };
-        notes: { listAll: (query?: { page?: number }) => Promise<Array<{ id: string }>> };
+        things: { list: (params?: { offset?: number; limit?: number }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } };
+        notes: { list: (params?: { page?: number }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } };
       }>;
       const Client = mod[clientClassName(ir)];
       if (!Client) throw new Error(`missing ${clientClassName(ir)}`);
       const client = new Client({ baseUrl: server.url });
-      expect(await client.things.listAll({ limit: 2 })).toEqual([
+      // design-pr6 6.8: listAll is gone; the bounded toArray collects (b).
+      expect(await client.things.list({ limit: 2 }).toArray({ limit: 100 })).toEqual([
         { id: "t0" }, { id: "t1" }, { id: "t2" }, { id: "t3" },
       ]);
-      expect(await client.notes.listAll()).toEqual([{ id: "n1" }, { id: "n2" }]);
+      expect(await client.notes.list().toArray({ limit: 100 })).toEqual([{ id: "n1" }, { id: "n2" }]);
       // One request per page plus the empty terminator, and nothing after it.
       expect(calls).toEqual([
-        // The caller's own query leads on the first request; the pager owns the rest.
-        "/things?limit=2&offset=0",
-        "/things?offset=2&limit=2",
-        "/things?offset=4&limit=2",
-        "/notes?page=1",
+        // The first request carries the caller's own query only (design 5.4: offset 0 and page 1 when none
+        // was sent); the pager sets its slot after that.
+        "/things?limit=2",
+        "/things?limit=2&offset=2",
+        "/things?limit=2&offset=4",
+        "/notes",
         "/notes?page=2",
         "/notes?page=3",
       ]);
@@ -1590,17 +1604,17 @@ describe("terminal empty page", () => {
       const className = clientClassName(ir);
       const python = await runPythonProbe(dir, `import asyncio, json, sdk
 
-sync_client = sdk.${className}(${JSON.stringify("SERVER_URL")})
-async_client = sdk.Async${className}(${JSON.stringify("SERVER_URL")})
+sync_client = sdk.${className}(base_url=${JSON.stringify("SERVER_URL")})
+async_client = sdk.Async${className}(base_url=${JSON.stringify("SERVER_URL")})
 
 async def collect(rows):
-    return [row async for row in rows]
+    return [row.to_dict() async for row in rows]
 
 print(json.dumps({
-    "sync_things": sync_client.list_all_things({"limit": 2}),
-    "sync_notes": sync_client.list_all_notes(),
-    "async_things": asyncio.run(collect(async_client.paginate_things({"limit": 2}))),
-    "async_notes": asyncio.run(collect(async_client.paginate_notes())),
+    "sync_things": [row.to_dict() for row in sync_client.things.list(limit=2)],
+    "sync_notes": [row.to_dict() for row in sync_client.notes.list()],
+    "async_things": asyncio.run(collect(async_client.things.list(limit=2))),
+    "async_notes": asyncio.run(collect(async_client.notes.list())),
 }))
 `.split("SERVER_URL").join(server.url));
       expect(python.status, python.stderr).toBe(0);
@@ -1623,16 +1637,39 @@ import { generateSurfaces as _gs } from "./helpers/compat.js";
 import { parseOpenApi as _po } from "./helpers/compat.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
-describe("listAll returns an array", () => {
-  it("emits an array-returning listAll beside the streaming paginate", () => {
+describe("a bounded collect beside the streaming list", () => {
+  it("collects a list into an array with a required bound in TypeScript and Python", async () => {
+    // design-pr6 6.8: listAll() and list_all() are gone; the native page promise and paginator collect with a
+    // required bound (toArray({ limit }), to_list(limit=)), design 4.12 (b). Driven over a socket, not read as text.
     const spec = JSON.stringify({
       openapi: "3.0.3", info: { title: "P", version: "1" }, servers: [{ url: "https://p.example" }],
       paths: { "/rows": { get: { operationId: "listRows", parameters: [{ name: "cursor", in: "query", schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { type: "object", properties: { id: { type: "string" } } } }, next_cursor: { type: "string" } } } } } } } } } },
     });
-    const files = _gs(_po("p", spec), { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toMatch(/async listAll\w*\(query\?:[^)]*\): Promise<Array</);
-    expect(files["sdk.py"]).toMatch(/return list\(self\._paginate\w*\(query\)\)/);
-  });
+    const ir = _po("p", spec);
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-bounded-collect-"));
+    writeGenerated(dir, _gs(ir, { sanitizeIds: true }).files);
+    const server = await serve((url, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(url.searchParams.get("cursor") === "c2" ? { data: [{ id: "b" }, { id: "c" }] } : { data: [{ id: "a" }], next_cursor: "c2" }));
+    });
+    try {
+      const mod = await import(pathToFileURL(transpile(dir)).href) as Record<string, new (options: { baseUrl: string }) => { rows: { list(): { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } } }>;
+      const client = new mod[clientClassName(ir)]!({ baseUrl: server.url });
+      expect((await client.rows.list().toArray({ limit: 10 })).map((row) => row.id)).toEqual(["a", "b", "c"]);
+      expect((await client.rows.list().toArray({ limit: 2 })).map((row) => row.id)).toEqual(["a", "b"]);
+      const className = clientClassName(ir);
+      const python = await runPythonProbe(dir, `import json, sys
+sys.path.insert(0, ${JSON.stringify(dir)})
+import sdk
+client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+print(json.dumps([[row.id for row in client.rows.list().to_list(limit=10)], [row.id for row in client.rows.list().to_list(limit=2)]]))
+`);
+      expect(python.status, python.stderr).toBe(0);
+      expect(JSON.parse(python.stdout)).toEqual([["a", "b", "c"], ["a", "b"]]);
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
 });
 
 describe("has_more pagination with no declared cursor", () => {
@@ -1680,8 +1717,8 @@ describe("has_more pagination with no declared cursor", () => {
       const tsRows = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
       const pyRows = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
       expect(compare(http, [...tsRows, ...pyRows], ir.schemas).mismatches).toEqual([]);
-      const { MailClient } = await import(pathToFileURL(join(dir, "sdk.ts")).href) as { MailClient: new (options: { baseUrl: string }) => { domains: { listAll: (query: { limit: number }) => Promise<Array<{ id: string }>> } } };
-      expect((await new MailClient({ baseUrl: server.url }).domains.listAll({ limit: 2 })).map((row) => row.id)).toEqual(ids);
+      const { MailClient } = await import(pathToFileURL(transpile(dir)).href) as { MailClient: new (options: { baseUrl: string }) => { domains: { list: (params: { limit: number }) => { toArray(options: { limit: number }): Promise<Array<{ id: string }>> } } } };
+      expect((await new MailClient({ baseUrl: server.url }).domains.list({ limit: 2 }).toArray({ limit: 100 })).map((row) => row.id)).toEqual(ids);
       expect(calls.filter((search) => search.includes("after=d_5"))).toEqual([]);
     } finally {
       await server.close();

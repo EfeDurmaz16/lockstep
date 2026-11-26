@@ -14,7 +14,7 @@ from typing import Any, Callable, List, Mapping, Optional, Tuple
 from urllib.parse import urljoin
 
 from ._descriptor import DescriptorPage, DescriptorSlot
-from ._errors import RedirectRefusedError, ValidationError
+from ._errors import RedirectRefusedError, ResponseDecodeError, ValidationError
 from ._guards import is_dict, is_int, is_list, is_number, value_at
 from ._request import origin
 
@@ -29,6 +29,8 @@ CURSOR_ENVELOPES = ("", "meta", "data")
 # Rows of a page whose items path is empty and whose body is an object.
 LOOSE_ROW_KEYS = ("data", "items", "results")
 ENVELOPE_SKIP = ("errors", "error", "warnings", "messages", "pagination", "meta", "metadata", "links", "cursors", "cursor", "next_cursor", "success", "has_more", "result_info")
+
+HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested"
 
 _LINK = re.compile(r"<([^>]*)>\s*((?:;\s*[^;,]+)*)")
 
@@ -123,7 +125,10 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
         items_path = list(page["items"])
         tail = id_path[len(items_path) :] if id_path[: len(items_path)] == items_path else id_path
         last = value_at(items[-1], tail)
-        return _slot_edit(step["param"], last) if _continues(last) else None
+        if not _continues(last):
+            # has_more with no id to continue from: the rest of the list cannot be asked for, so say so instead of ending.
+            raise ResponseDecodeError(HAS_MORE_WITHOUT_ID)
+        return _slot_edit(step["param"], last)
     if step["kind"] == "page":
         slot = step["param"]
         number = _number(sent(slot["in"], slot["name"]), step["start"])

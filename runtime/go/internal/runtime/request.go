@@ -273,7 +273,7 @@ func (c *Client) fieldHeaders(op *Operation, in Input, header http.Header) error
 	var parts []string
 	for _, m := range cookies {
 		if text, ok := headerText(m.value); ok {
-			parts = append(parts, m.name+"="+text)
+			parts = append(parts, m.name+"="+componentEscape(text))
 		}
 	}
 	if len(parts) > 0 {
@@ -482,4 +482,23 @@ func (c *cancelOnClose) Close() error {
 	err := c.ReadCloser.Close()
 	c.cancel()
 	return err
+}
+
+// componentEscape encodes a cookie value as JavaScript's encodeURIComponent
+// does, so the three runtimes and the oracle send the same bytes: letters,
+// digits and -_.!~*'() stay, every other UTF-8 byte is %XX.
+func componentEscape(text string) string {
+	const hex = "0123456789ABCDEF"
+	var out strings.Builder
+	for i := 0; i < len(text); i++ {
+		c := text[i]
+		if ('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9') || strings.IndexByte("-_.!~*'()", c) >= 0 {
+			out.WriteByte(c)
+			continue
+		}
+		out.WriteByte('%')
+		out.WriteByte(hex[c>>4])
+		out.WriteByte(hex[c&15])
+	}
+	return out.String()
 }

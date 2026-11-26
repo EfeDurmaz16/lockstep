@@ -63,6 +63,8 @@ async function runGates(dir: string, ctx: EmitContext): Promise<void> {
 const KITS: readonly { name: string; spec: string }[] = [
   { name: "harbor", spec: join(ROOT, "examples/harbor/openapi.yaml") },
   { name: "resend", spec: join(ROOT, "test/fixtures/audit-corpus/resend.yaml") },
+  // A cursor list the spec names no cursor field for (LaunchDarkly, review F2.8): the mechanics test must not walk it.
+  { name: "loose-cursor", spec: join(ROOT, "test/fixtures/emit-py/loose-cursor.yaml") },
   ...(PINNED_RESEND && existsSync(PINNED_RESEND) ? [{ name: "resend-pinned", spec: PINNED_RESEND }] : []),
   ...readdirSync(SPECS).filter((file) => file.endsWith(".yaml")).sort()
     .map((file) => ({ name: `vectors-${file.slice(0, -".yaml".length)}`, spec: join(SPECS, file) })),

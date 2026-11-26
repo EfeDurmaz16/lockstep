@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Iterator, Generic, List, Optional, Type, TypeV
 import httpx
 
 from .._descriptor import CallInput, OperationDescriptor, RequestOptions, page_of
+from .._errors import ApiError
 from .._guards import is_dict
 from .._paging import Edit, decode_token, encode_token, next_edit, page_items
 
@@ -36,7 +37,13 @@ class SyncPage(Generic[_T]):
         self.request_id: Optional[str] = request_id
         raw = page_items(page_of(op), body)
         self.items: List[_T] = [self._cast(value) for value in raw]
-        following = next_edit(page_of(op), self._sent, body, response.headers, str(response.request.url), raw, client._logger.warning)  # pyright: ignore[reportPrivateUsage]
+        # A next page that may not be asked for raises from get_next_page, after this page's items, as in TypeScript and Go.
+        self._error: Optional[ApiError] = None
+        try:
+            following = next_edit(page_of(op), self._sent, body, response.headers, str(response.request.url), raw, client._logger.warning)  # pyright: ignore[reportPrivateUsage]
+        except ApiError as error:
+            following = None
+            self._error = error
         # A next request equal to the one just sent ends the list (repeat guard).
         self._next: Optional[Edit] = None if following is None or following == edit else following
 
@@ -54,13 +61,15 @@ class SyncPage(Generic[_T]):
         return self._input.body.get(name) if is_dict(self._input.body) else None
 
     def has_next_page(self) -> bool:
-        return self._next is not None
+        return self._next is not None or self._error is not None
 
     def next_page_token(self) -> Optional[str]:
         """Opaque. Pass it as `page_token` to the same list call to resume here. None on the last page."""
         return encode_token(self._next) if self._next is not None else None
 
     def get_next_page(self) -> SyncPage[_T]:
+        if self._error is not None:
+            raise self._error
         if self._next is None:
             raise RuntimeError("this is the last page: check has_next_page() first")
         return _fetch(self._client, self._op, self._input, self._item, self._options, self._next)

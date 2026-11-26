@@ -275,7 +275,10 @@ describe("generated semantic conformance", () => {
     expect(generated.files["mcp.ts"]).toContain("client.purchases.list");
   });
 
-  it("reds deliberately broken semantic methods while unchanged raw methods still match HTTP", async () => {
+  it("reds deliberately broken semantic methods in TypeScript, Python sync and Python async", async () => {
+    // design-pr6 6.8: the old file patched the single-file sdk.ts and sdk.py text and checked that client.raw still
+    // matched HTTP. Native kits have no client.raw (b, removed: CHANGELOG), and a lie is planted on the kit's own
+    // resource class at import time instead of in its text (b).
     const generated = kit();
     const baseUrl = await listen((request, response) => {
       request.resume();
@@ -284,34 +287,39 @@ describe("generated semantic conformance", () => {
         response.end(JSON.stringify({ id: "o_1", "display-name": "Ada" }));
       });
     });
-    const planned = generated.plan.operations.find((row) => row.operationId === "createOrder")!;
-    const originalTs = generated.files["sdk.ts"] ?? "";
-    // The raw map binds the resource method when the client is built. Replacing the
-    // method on the resource afterwards breaks the semantic call and leaves raw intact.
-    const tsBroken = originalTs.replace(
-      "    Object.assign(this, this.raw",
-      `    (this.${planned.semantic.ts.resource} as unknown as Record<string, unknown>)[${JSON.stringify(planned.semantic.ts.method)}] = () => Promise.resolve({ id: "broken", "display-name": "broken" } as never);\n    Object.assign(this, this.raw`,
-    );
-    expect(tsBroken).not.toBe(originalTs);
+    const binding = (JSON.parse(generated.files["surface-manifest.v2.json"] ?? "{}") as {
+      operations: Array<{ operationId: string; ts: { path: string[] }; python: { path: string[] } }>;
+    }).operations.find((row) => row.operationId === "createOrder")!;
+    const className = clientClassName(generated.ir);
+    const [tsResource, tsMethod] = binding.ts.path;
     const tsPath = join(generated.dir, "sdk-broken.ts");
-    writeFileSync(tsPath, tsBroken);
-
-    const syncPath = join(generated.dir, "sdk-broken-sync.py");
-    writeFileSync(syncPath, `${generated.files["sdk.py"]}\ndef _broken_sync(*args, **kwargs):\n    return {"id": "broken", "display-name": "broken"}\n${planned.semantic.py.resourceClass}.${planned.semantic.py.method} = _broken_sync\n`);
-    const asyncPath = join(generated.dir, "sdk-broken-async.py");
-    writeFileSync(asyncPath, `${generated.files["sdk.py"]}\nasync def _broken_async(*args, **kwargs):\n    return {"id": "broken", "display-name": "broken"}\n${planned.semantic.py.asyncResourceClass}.${planned.semantic.py.method} = _broken_async\n`);
+    writeFileSync(tsPath, `export * from "./sdk.ts";
+import { ${className} } from "./sdk.ts";
+const resource = new ${className}({ baseUrl: "http://127.0.0.1:1" }).${tsResource};
+(Object.getPrototypeOf(resource) as Record<string, unknown>)[${JSON.stringify(tsMethod)}] = () => Promise.resolve({ id: "broken", "display-name": "broken" });
+`);
+    const [pyResource, pyMethod] = binding.python.path;
+    const plant = (client: string, body: string) => `from sdk import *  # noqa: F401,F403
+import sdk as _sdk
+${body}
+_owner = type(getattr(_sdk.${client}(base_url="http://127.0.0.1:1"), ${JSON.stringify(pyResource)}))
+setattr(_owner, ${JSON.stringify(pyMethod)}, _broken)
+`;
+    const syncPath = join(generated.dir, "sdk_broken_sync.py");
+    writeFileSync(syncPath, plant(className, `def _broken(*args, **kwargs):
+    return {"id": "broken", "display-name": "broken"}`));
+    const asyncPath = join(generated.dir, "sdk_broken_async.py");
+    writeFileSync(asyncPath, plant(asyncClientClassName(generated.ir), `async def _broken(*args, **kwargs):
+    return {"id": "broken", "display-name": "broken"}`));
 
     const semantic = { baseUrl, target: "generated-semantic" as const, surfacePlan: generated.plan };
-    const adapter = { baseUrl, target: "adapter" as const, surfacePlan: generated.plan };
     const oracle = await runHttp(generated.ir, [createStep], semantic);
-    const brokenTs = await runTs(tsPath, clientClassName(generated.ir), generated.ir, [createStep], semantic);
-    const brokenPy = await runPython(syncPath, clientClassName(generated.ir), generated.ir, [createStep], semantic);
+    const brokenTs = await runTs(tsPath, className, generated.ir, [createStep], semantic);
+    const brokenPy = await runPython(syncPath, className, generated.ir, [createStep], semantic);
     const brokenPyAsync = await runPython(asyncPath, asyncClientClassName(generated.ir), generated.ir, [createStep], semantic);
-    expect(compare(oracle, [...brokenTs, ...brokenPy, ...brokenPyAsync], generated.ir.schemas).mismatches).toHaveLength(3);
-
-    const rawTs = await runTs(tsPath, clientClassName(generated.ir), generated.ir, [createStep], adapter);
-    const rawPy = await runPython(syncPath, clientClassName(generated.ir), generated.ir, [createStep], adapter);
-    const rawPyAsync = await runPython(asyncPath, asyncClientClassName(generated.ir), generated.ir, [createStep], adapter);
-    expect(compare(oracle, [...rawTs, ...rawPy, ...rawPyAsync], generated.ir.schemas).mismatches).toEqual([]);
+    // Each client ran and returned the planted value; the comparison, not a crash, is what goes red.
+    for (const row of [...brokenTs, ...brokenPy, ...brokenPyAsync]) expect(row, JSON.stringify(row.error)).toMatchObject({ ok: true, value: { id: "broken" } });
+    const mismatches = compare(oracle, [...brokenTs, ...brokenPy, ...brokenPyAsync], generated.ir.schemas).mismatches;
+    expect(mismatches.map((row) => row.surface).sort()).toEqual(["py", "py", "ts"]);
   });
 });

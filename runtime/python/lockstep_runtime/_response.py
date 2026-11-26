@@ -77,17 +77,27 @@ def decode_success(kind: str, response: httpx.Response, content: bytes, request_
 
 
 def graphql_data(field: str, value: object, response: httpx.Response, request_id: Optional[str]) -> object:
-    """A GraphQL answer: data[field], or an ApiError carrying the first message when errors is not empty."""
+    """A GraphQL answer: data[field], an ApiError carrying the first message when errors is not empty, or a
+    ResponseDecodeError when the answer carries neither (DECISIONS 2026-08-25: a field that never arrived fails)."""
+    if isinstance(value, str):
+        # A GraphQL envelope sent with a text content type is still the envelope.
+        try:
+            value = json.loads(value)
+        except ValueError:
+            pass
     body: object = value
     envelope: Mapping[str, object] = cast(Mapping[str, object], value) if isinstance(value, dict) else {}
+    suffix = f" (request id {request_id})" if request_id else ""
     errors = envelope.get("errors")
     if isinstance(errors, list) and errors:
         first = cast(List[object], errors)[0]
         message = cast(Mapping[str, object], first).get("message") if isinstance(first, dict) else None
         text = message if isinstance(message, str) else "the GraphQL answer carries errors"
-        raise ApiError(text + (f" (request id {request_id})" if request_id else ""), status=response.status_code, request_id=request_id, body=body, response=response)
+        raise ApiError(text + suffix, status=response.status_code, request_id=request_id, body=body, response=response)
     data = envelope.get("data")
-    return cast(Mapping[str, object], data).get(field) if isinstance(data, dict) else None
+    if not isinstance(data, dict) or field not in data:
+        raise ResponseDecodeError(f'the GraphQL answer carried neither data for "{field}" nor an error' + suffix, status=response.status_code, request_id=request_id, body=body, response=response)
+    return cast(Mapping[str, object], data)[field]
 
 
 def error_body(response: httpx.Response, content: bytes) -> object:
