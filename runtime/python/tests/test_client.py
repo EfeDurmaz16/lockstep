@@ -11,6 +11,8 @@ from typing import Any, Dict, List
 import pytest
 
 from lockstep_runtime import (
+    JSON_NULL,
+    NOT_GIVEN,
     ApiConnectionError,
     ApiError,
     ApiTimeoutError,
@@ -27,6 +29,7 @@ from lockstep_runtime import (
     Upload,
     ValidationError,
     make_options,
+    optional_body,
 )
 from lockstep_runtime._testing import Reply, ScriptedServer
 
@@ -71,6 +74,29 @@ def test_a_safe_call_retries_with_the_attempt_header_and_an_unkeyed_post_is_sent
             assert caught.value.retryable is True and caught.value.status == 503
             assert len(server.requests) == 4
             await both.close(client)
+
+    both.run(scenario)
+
+
+def test_the_body_option_sends_the_whole_body_as_given_and_keeps_an_omitted_body_distinct(both: Both) -> None:
+    post = op("post", body={"encoding": "json", "contentType": "application/json"})
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={}) for _ in range(6)]) as server:
+            client = both.client(server.base_url)
+            await both.wait(client.call(post))
+            await both.wait(client.call(post, options=make_options(body={})))
+            await both.wait(client.call(post, options=make_options(body=JSON_NULL)))
+            await both.wait(client.call(post, input=CallInput(body={"note": "a"})))
+            # The option replaces the body fields: it is the whole body.
+            await both.wait(client.call(post, input=CallInput(body={"note": "a"}), options=make_options(body=JSON_NULL)))
+            # Optional fields that are all NOT_GIVEN are no body at all.
+            await both.wait(client.call(post, input=CallInput(body=optional_body({"note": NOT_GIVEN}))))
+            await both.close(client)
+        sent = [(request.body, request.headers.get("content-type")) for request in server.requests]
+        assert sent == [(b"", None), (b"{}", "application/json"), (b"null", "application/json"), (b'{"note":"a"}', "application/json"), (b"null", "application/json"), (b"", None)], sent
+        with pytest.raises(TypeError):
+            make_options(body=None)  # type: ignore[arg-type]
 
     both.run(scenario)
 

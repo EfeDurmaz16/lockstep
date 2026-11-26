@@ -45,6 +45,8 @@ type config struct {
 	timeout        time.Duration
 	idempotencyKey string
 	pageToken      string
+	body           any
+	bodySet        bool
 	responseInto   **http.Response
 	requestIDInto  *string
 	logger         *slog.Logger
@@ -234,6 +236,23 @@ func WithTracer(tracer Tracer) Option {
 
 // WithPageToken resumes a list from [Page.NextPageToken] of an earlier page
 // of the same call.
+// JSONNullValue is the type of [JSONNull].
+type JSONNullValue struct{}
+
+// MarshalJSON writes JSON null.
+func (JSONNullValue) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
+
+// JSONNull is a request body that is JSON null: as a body, or through
+// [WithBody], it sends the bytes null with the JSON content type, which a nil
+// body (no body, no content type) and an empty object do not.
+var JSONNull = JSONNullValue{}
+
+// WithBody sends body as the whole request body of one call, in place of
+// the method's body: an empty map sends {}, [JSONNull] sends null.
+func WithBody(body any) Option {
+	return func(c *config) { c.body, c.bodySet = body, true }
+}
+
 func WithPageToken(token string) Option {
 	return func(c *config) { c.pageToken = token }
 }

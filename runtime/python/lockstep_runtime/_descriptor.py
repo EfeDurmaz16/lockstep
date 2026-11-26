@@ -8,6 +8,7 @@ computes once per operation) to the client with the caller's `CallInput` and `Re
 
 from __future__ import annotations
 
+from collections import abc
 from dataclasses import dataclass, field
 from typing import List, Mapping, Optional, Sequence, Tuple, Union, cast
 
@@ -30,6 +31,23 @@ class _NotGiven:
 
 NOT_GIVEN = _NotGiven()
 NotGiven = _NotGiven
+
+
+class JsonNull:
+    """Sentinel type for a request body that is JSON null: the body option JSON_NULL sends the bytes `null`."""
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "JSON_NULL"
+
+
+JSON_NULL = JsonNull()
+
+
+def optional_body(fields: Mapping[str, object]) -> object:
+    """The body of an optional body's fields: NOT_GIVEN, no body at all, when the caller gave none of them."""
+    return NOT_GIVEN if all(isinstance(value, NotGiven) for value in fields.values()) else fields
 
 
 class ConstantsError(ValueError):
@@ -508,6 +526,7 @@ class RequestOptions:
     max_retries: Union[int, NotGiven] = NOT_GIVEN
     idempotency_key: Optional[str] = None
     page_token: Optional[str] = None
+    body: Union[Mapping[str, object], JsonNull, NotGiven] = NOT_GIVEN
 
 
 def make_options(
@@ -519,11 +538,14 @@ def make_options(
     max_retries: Union[int, NotGiven] = NOT_GIVEN,
     idempotency_key: Optional[str] = None,
     page_token: Optional[str] = None,
+    body: Union[Mapping[str, object], JsonNull, NotGiven] = NOT_GIVEN,
 ) -> RequestOptions:
     """The keyword arguments every generated method takes, as one value. `timeout` is in seconds."""
     if not isinstance(max_retries, NotGiven) and (not is_int(max_retries) or max_retries < 0):
         raise ValueError("max_retries must be a non-negative integer")
     if not isinstance(timeout, NotGiven) and timeout is not None and (not is_number(timeout) or timeout <= 0):
         raise ValueError("timeout must be a positive number of seconds or None")
-    return RequestOptions(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout, max_retries=max_retries, idempotency_key=idempotency_key, page_token=page_token)
+    if not isinstance(body, (NotGiven, JsonNull, abc.Mapping)):  # pyright: ignore[reportUnnecessaryIsInstance]
+        raise TypeError("body must be a JSON object or JSON_NULL; JSON_NULL, not None, sends null")
+    return RequestOptions(extra_headers=extra_headers, extra_query=extra_query, extra_body=extra_body, timeout=timeout, max_retries=max_retries, idempotency_key=idempotency_key, page_token=page_token, body=body)
 

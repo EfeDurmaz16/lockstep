@@ -1,6 +1,6 @@
 import { APIPromise, parseJson, type CallHandle } from "./api-promise.ts";
 import { Credentials, type Placed } from "./auth.ts";
-import type { CallInput, ClientOptions, KitConstants, OperationDescriptor, RequestOptions } from "./descriptor.ts";
+import { JSON_NULL, type CallInput, type ClientOptions, type KitConstants, type OperationDescriptor, type RequestOptions } from "./descriptor.ts";
 import { ApiConnectionError, ApiError, LogicalError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, TimeoutError, ValidationError, errorOfResponse, requestIdOf, retryableStatus, transportError, type ApiErrorClass } from "./errors.ts";
 import type { HookContext } from "./hooks.ts";
 import { LevelLogger, consoleLogger, logLevelOf } from "./log.ts";
@@ -345,7 +345,9 @@ export abstract class BaseClient {
     const contract = this.constants.contract;
     const method = op.method.toUpperCase();
     const url = this.buildUrl(op, prepared, options);
-    const encoded = method === "GET" || method === "HEAD" ? undefined : encodeBody(op, prepared.body, boundary);
+    // The body option is the whole body: it replaces the body fields, and JSON_NULL is the JSON null value.
+    const payload = options.body === undefined ? prepared.body : options.body === JSON_NULL ? null : options.body;
+    const encoded = method === "GET" || method === "HEAD" ? undefined : encodeBody(op, payload, boundary);
     const base = this.baseHeaders(op, prepared, streaming, encoded);
     const keyHeader = op.idempotency?.header ?? IDEMPOTENCY_HEADER;
     const key = options.idempotencyKey ?? base.get(keyHeader) ?? (op.idempotency?.mint ? (this.options.idempotencyKey?.() ?? mintIdempotencyKey(contract)) : undefined);

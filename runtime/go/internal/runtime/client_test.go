@@ -508,6 +508,41 @@ func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing
 	}
 }
 
+func TestTheBodyOptionSendsTheWholeBodyAndANilBodyIsNoBody(t *testing.T) {
+	s := server(t, json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`), json200(`{}`))
+	op := &Operation{ID: "notes.create", Method: "post", Path: "/v1/notes", Response: "json", Retry: "never", Body: &Body{Encoding: "json", ContentType: "application/json"}}
+	c := client(t, testConstants(s.URL))
+	type note struct {
+		Note string `json:"note,omitempty"`
+	}
+	calls := []struct {
+		in   Input
+		opts []Option
+	}{
+		{Input{}, nil},
+		{Input{Body: (*note)(nil)}, nil},
+		{Input{}, []Option{WithBody(map[string]any{})}},
+		{Input{}, []Option{WithBody(JSONNull)}},
+		{Input{Body: &note{Note: "a"}}, nil},
+		// The option replaces the body fields: it is the whole body.
+		{Input{Body: &note{Note: "a"}}, []Option{WithBody(JSONNull)}},
+	}
+	for _, call := range calls {
+		var out map[string]any
+		if err := c.Call(context.Background(), op, call.in, &out, call.opts...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, string(r.Body)+"|"+r.Header.Get("Content-Type"))
+	}
+	want := `| | {}|application/json null|application/json {"note":"a"}|application/json null|application/json`
+	if strings.Join(sent, " ") != want {
+		t.Fatalf("sent %q", sent)
+	}
+}
+
 func TestStreamDialect(t *testing.T) {
 	sse := http.Header{"Content-Type": {"text/event-stream"}}
 	s := server(t,

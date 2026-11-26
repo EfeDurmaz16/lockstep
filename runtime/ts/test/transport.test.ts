@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { BaseClient, type BaseClientExtras } from "../src/client.ts";
 import { CONSTANTS } from "../src/constants.ts";
-import type { ClientOptions, KitConstants, OperationDescriptor } from "../src/descriptor.ts";
+import { JSON_NULL, type ClientOptions, type KitConstants, type OperationDescriptor } from "../src/descriptor.ts";
 import { ApiConnectionError, ApiError, InternalServerError, LogicalError, MissingCredentialError, NotFoundError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, ValidationError } from "../src/errors.ts";
 import type { Logger } from "../src/log.ts";
 import type { SpanLike, TracerLike } from "../src/otel.ts";
@@ -380,6 +380,22 @@ test("lists: a cursor list whose next value is a link follows it with the link's
   assert.deepEqual((await client.list<{ id: string }>(loose("/v1/away")).toArray({ limit: 100 })).map((item) => item.id), ["away"]);
   assert.equal(since(mark).length, 1);
   assert.equal(warnings.some((line) => line.includes("another path")), true);
+});
+
+test("the body request option sends the whole body as given: an explicit {} or JSON null, distinct from an omitted body", async () => {
+  routes = (request) => (request.url === "/v1/items" ? json({ ok: true }) : undefined);
+  const optional = { ...create, retry: "never" } as const satisfies OperationDescriptor;
+  const client = new Client({ apiKey: "k" });
+  const mark = server.requests.length;
+  await client.call(optional);
+  await client.call(optional, {}, { body: {} });
+  await client.call(optional, {}, { body: JSON_NULL });
+  await client.call(optional, { params: { note: "a" } });
+  // The option replaces the fields: it is the whole body.
+  await client.call(optional, { params: { note: "a" } }, { body: JSON_NULL });
+  assert.deepEqual(since(mark).map((request) => [request.body, request.headers["content-type"]]), [
+    ["", undefined], ["{}", "application/json"], ["null", "application/json"], ['{"note":"a"}', "application/json"], ["null", "application/json"],
+  ]);
 });
 
 test("a GraphQL operation sends its document with the body fields as variables and answers data[field]", async () => {
