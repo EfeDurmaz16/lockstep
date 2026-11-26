@@ -10,12 +10,13 @@
  * A missing toolchain is `skipped` with the reason; it is never reported as a
  * pass. Three levels, each running what the one before it runs:
  *
- *   offline  no package is resolved or downloaded and no generated code runs. Python only: every import of
- *            the package resolved against the files the kit wrote (src/python-links.ts) and every module
- *            compiled by the floor interpreter, offline. TypeScript and Go run no toolchain.
- *   fast     what `generate` runs by default, also `--gate=fast`: strict tsc over the SDK and its tests, the kit surfaces' strict compile, Python's
- *            import of every module with the pinned httpx, pydantic and typing-extensions (uv may fetch them
- *            on a cold cache), gofmt -l, go vet and go build (offline).
+ *   offline  what `generate` runs by default: no package is resolved or downloaded and no generated code
+ *            runs. TypeScript: strict tsc over the SDK and its tests, and the kit surfaces' strict compile.
+ *            Python: every import of the package resolved against the files the kit wrote
+ *            (src/python-links.ts) and every module compiled by the floor interpreter, offline. Go: gofmt -l,
+ *            go vet and go build (GOPROXY=off).
+ *   fast     `--gate=fast`: plus Python's import of every module with the pinned httpx, pydantic and
+ *            typing-extensions (uv may fetch them on a cold cache).
  *   full     `--gate=full`: plus node --test, pyright, pytest and go test.
  */
 import { existsSync } from "node:fs";
@@ -28,6 +29,7 @@ import { SDK_TARGETS, type SdkTarget } from "./contract.js";
 import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
 import { PY_SRC } from "./python/layout.js";
+
 
 export interface GateOutcome {
   readonly id: string;
@@ -97,8 +99,6 @@ export function kitGateCommands(kitDir: string, identity: KitIdentity, target: S
   }
   const wanted = listed.filter((gate) => runsAt(gate.level, level));
   if (target !== "ts") return wanted;
-  // The TypeScript gates are tsc runs: none is offline-level (the kit-surfaces compile below is fast too).
-  if (!runsAt("fast", level)) return wanted;
   const tools = typescriptTools();
   if (!tools) return "typescript or @types/node is not installed beside Lockstep";
   const node = process.execPath;
@@ -119,7 +119,7 @@ export function kitGateCommands(kitDir: string, identity: KitIdentity, target: S
       ],
       cwd: kitDir,
       timeoutMs: 600_000,
-      level: "fast",
+      level: "offline",
     });
   }
   return gates;
@@ -145,19 +145,18 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
   if (missing) return [{ id: target, target, ok: true, skipped: missing, ms: 0, output: "" }];
   const commands = kitGateCommands(kitDir, identity, target, options.level);
   if (typeof commands === "string") return [{ id: target, target, ok: true, skipped: commands, ms: 0, output: "" }];
-  // A language with nothing at this level reports nothing (generate prints one line naming the other levels).
-  if (commands.length === 0 && target !== "python") return [];
   const outcomes: GateOutcome[] = [];
+  const pending = commands;
   // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
   if (target === "python") {
     const links = pythonLinks(kitDir, identity);
     outcomes.push(links);
-    if (!links.ok) return [...outcomes, ...commands.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
+    if (!links.ok) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "py-links failed", ms: 0, output: "" }))];
   }
-  const absent = [...new Set(commands.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
+  const absent = [...new Set(pending.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
   if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
   let stopped: string | undefined;
-  for (const gate of commands) {
+  for (const gate of pending) {
     if (stopped) {
       outcomes.push({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" });
       continue;

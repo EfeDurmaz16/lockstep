@@ -1618,7 +1618,7 @@ it: raising the floor to 3.10, which allows the shorter style and drops a suppor
   stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
   `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
 
-### D13 (draft, 2026-11-26). generate may reach PyPI for the Python gate
+### D13 (draft, 2026-11-26, superseded by D15). generate may reach PyPI for the Python gate
 
 The fast Python gate imports every module of the written package through `uv`, with `httpx`, `pydantic` and
 `typing-extensions` pinned to the versions `runtime/python/uv.lock` tests against
@@ -1628,6 +1628,17 @@ cannot shadow an import and no bytecode lands in the user's tree. `UV_OFFLINE=1`
 fails on a cache miss, naming the package); `--skip-gates=python` skips it. Why: an import gate that cannot load
 pydantic proves nothing about a pydantic kit. What would flip it: a vendored wheel set, or making the Python gate
 opt-in.
+
+### D15 (2026-11-26). generate's default gates run offline and run no generated code
+
+Founder rule: the default `generate` reaches no network and runs no generated code. The default gate level is
+`offline` (`src/emit/gates.ts`): strict tsc and the kit-surfaces compile, Python's py-links (every import of the
+package resolved against the written files, in Node) and py-compile (the floor interpreter through
+`uv run --offline --no-project`, compile only), and Go's gofmt, vet and build (`GOPROXY=off`). The import of every
+Python module with pinned httpx, pydantic and typing-extensions, which may download them, is `--gate=fast`. Not taken: turning the tsc and Go gates off by default to meet the anchor time rule
+(ef526669, reverted in eb1640ef): it met the rule by checking less, and the anchor ran its typecheck. The default
+`generate` is still slower than the anchor fa44b9b; the numbers and the open question are in the PR 6 perf report,
+for the founder.
 
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 

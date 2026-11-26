@@ -108,7 +108,7 @@ export const tsPack: LanguagePack = {
   },
   gates(kitDir: string): readonly PackGate[] {
     return [
-      { id: "tsc-strict", command: "npx", args: ["--no-install", "tsc", "-p", CHECK_CONFIG], cwd: kitDir, timeoutMs: GATE_TIMEOUT_MS, level: "fast" },
+      { id: "tsc-strict", command: "npx", args: ["--no-install", "tsc", "-p", CHECK_CONFIG], cwd: kitDir, timeoutMs: GATE_TIMEOUT_MS, level: "offline" },
       { id: "node-test", command: "node", args: ["--experimental-strip-types", "--test", `${TESTS_ROOT}/**/*.test.ts`], cwd: kitDir, timeoutMs: GATE_TIMEOUT_MS, level: "full" },
     ];
   },

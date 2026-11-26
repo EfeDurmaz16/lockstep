@@ -4,7 +4,7 @@ import { fidelityLines } from "../fidelity.js";
 import { graphOfView } from "../graph/legacy.js";
 import { ledgerCounts } from "../client/ledger.js";
 import type { KitIdentity } from "../client/model.js";
-import { formatGates, gatesFailed, gateTargets, runKitGates, tscErrors, type GateOutcome } from "../emit/gates.js";
+import { formatGates, gateLevel, gatesFailed, gateTargets, runKitGates, tscErrors, type GateOutcome } from "../emit/gates.js";
 import { sdkNotices } from "../emit/registry.js";
 import { generateKit, StrictError, writeKit } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
@@ -29,7 +29,7 @@ export async function run({ argv, runtime }: CommandContext): Promise<void> {
   if (!identity) return exitAfterOutput(1);
   const out = generateOutOf(argv, projectOf(argv));
   // The gates run after generation returned: the spec view and the kit are garbage by then.
-  const outcomes = await runKitGates(out, identity, { level: argv.includes("--gate=full") ? "full" : "fast", spawn: runtime.spawn, targets: targets.targets });
+  const outcomes = await runKitGates(out, identity, { level: gateLevel(argv), spawn: runtime.spawn, targets: targets.targets });
   reportGates(out, outcomes);
   warnIfStub(argv);
 }

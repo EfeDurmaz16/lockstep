@@ -128,10 +128,11 @@ export const goPack: LanguagePack = {
   gates(kitDir) {
     const cwd = join(kitDir, GO_ROOT);
     return [
-      gate("gofmt", "gofmt", ["-l", "."], cwd, "fast", 120_000),
-      gate("go-vet", "go", ["vet", "./..."], cwd, "fast", 600_000),
-      gate("go-build", "go", ["build", "./..."], cwd, "fast", 600_000),
-      gate("go-test", "go", ["test", "./..."], cwd, "full", 900_000),
+      // Offline: GOPROXY=off, the local toolchain, standard library only; nothing generated runs.
+      gate("gofmt", "gofmt", ["-l", "."], cwd, "offline", 120_000),
+      gate("go-vet", "go", ["vet", "./..."], cwd, "offline", 600_000),
+      gate("go-build", "go", ["build", "./..."], cwd, "offline", 600_000),
+      gate("go-test", "go", ["test", "-count=1", "./..."], cwd, "full", 900_000),
     ];
   },
   vectors: {
