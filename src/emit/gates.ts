@@ -10,11 +10,10 @@
  * A missing toolchain is `skipped` with the reason; it is never reported as a
  * pass. Three levels, each running what the one before it runs:
  *
- *   offline  what `generate` runs by default (DECISIONS.md D-PR6-DEFAULT-GATES): no package is resolved or
- *            downloaded, no generated code runs, and generate stays within the anchor's time. Python only:
- *            every import of the package resolved against the files the kit wrote (src/python-links.ts) and
- *            every module compiled by the floor interpreter, offline. TypeScript and Go run no toolchain.
- *   fast     `--gate=fast`: strict tsc over the SDK and its tests, the kit surfaces' strict compile, Python's
+ *   offline  no package is resolved or downloaded and no generated code runs. Python only: every import of
+ *            the package resolved against the files the kit wrote (src/python-links.ts) and every module
+ *            compiled by the floor interpreter, offline. TypeScript and Go run no toolchain.
+ *   fast     what `generate` runs by default, also `--gate=fast`: strict tsc over the SDK and its tests, the kit surfaces' strict compile, Python's
  *            import of every module with the pinned httpx, pydantic and typing-extensions (uv may fetch them
  *            on a cold cache), gofmt -l, go vet and go build (offline).
  *   full     `--gate=full`: plus node --test, pyright, pytest and go test.

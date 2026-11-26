@@ -22,7 +22,7 @@ go/
 
 The runtime is standard library only. It does the work: auth, retries, timeouts, redirects, decode, pagination, streams, uploads, errors, logging, hooks and the tracer interface. Every kit vendors the same package; only `constants.go` differs per kit. `.lockstep/runtime.json` records the runtime version and the sha256 of every vendored file.
 
-Each method holds one operation descriptor (`var op<Name> = &runtime.Operation{...}`) and one call into the runtime. `generate --gate=fast` checks the module with `gofmt -l`, `go vet` and `go build`; `--gate=full` also runs `go test`. The default `generate` runs no Go toolchain.
+Each method holds one operation descriptor (`var op<Name> = &runtime.Operation{...}`) and one call into the runtime. `generate` checks the module with `gofmt -l`, `go vet` and `go build`; `--gate=full` also runs `go test`.
 
 ## Client and options
 

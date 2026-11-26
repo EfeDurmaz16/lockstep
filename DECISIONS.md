@@ -1618,7 +1618,7 @@ it: raising the floor to 3.10, which allows the shorter style and drops a suppor
   stats reader picks only `.stats.yml` and `.castiron.stats.yml`, so the pack's marker rule must name
   `.lockstep.stats.yml` itself. No `"lockstep"` `GeneratorId` was added.
 
-### D13 (draft, 2026-11-26, superseded by D15). generate may reach PyPI for the Python gate
+### D13 (draft, 2026-11-26). generate may reach PyPI for the Python gate
 
 The fast Python gate imports every module of the written package through `uv`, with `httpx`, `pydantic` and
 `typing-extensions` pinned to the versions `runtime/python/uv.lock` tests against
@@ -1628,27 +1628,6 @@ cannot shadow an import and no bytecode lands in the user's tree. `UV_OFFLINE=1`
 fails on a cache miss, naming the package); `--skip-gates=python` skips it. Why: an import gate that cannot load
 pydantic proves nothing about a pydantic kit. What would flip it: a vendored wheel set, or making the Python gate
 opt-in.
-
-### D15 (2026-11-26, awaits founder review). generate's default gates are offline and run no TypeScript or Go toolchain
-
-The founder's rules: no command may be slower than the anchor fa44b9b (`maxRatio` 1.15 in
-`bench/data/budgets.json`), and the default `generate` reaches no network and runs no generated code. Measured
-on petstore (load about 7): the anchor's whole `generate` is 0.65 s, its strict typecheck in process included;
-the head generates the larger kit in 0.50 s before any gate, so a gate has about 0.25 s. The spawned tsc gates
-cost 1.3 s, and an in-process strict typecheck on worker threads started before generation (one program for the
-SDK and its tests, the surfaces split over two more, the standard library parsed and bound while the kit is
-generated) still finished at 0.85 to 1.0 s against the anchor's 0.7 to 0.8 s in paired runs, at three times the
-anchor's peak memory: TypeScript's cold parse of the standard library and node's types and its cold checker cost
-more than the budget on their own. Go's gofmt, vet and build add 0.2 s on petstore and 3.7 s on GitHub, where the
-anchor wrote no Go at all.
-
-So `generate` with no flag runs the offline level (`src/emit/gates.ts`): Python's py-links (every import of the
-package resolved against the files the kit wrote, read in Node) and py-compile (the floor interpreter through
-`uv run --offline --no-project`, compile only, nothing installed or imported). TypeScript and Go run nothing, and
-`generate` prints one line saying `--gate=fast` runs strict tsc, Python's import of every module (which may fetch
-httpx and pydantic) and go vet and build, `--gate=full` adds the test runners, and `lockstep check` typechecks and
-runs each SDK. This follows the founder's anchor rule; it awaits founder review. What would flip it: generation
-cheap enough (or a typecheck fast enough) that strict tsc fits inside 1.15 times the anchor.
 
 ### D14 (draft, 2026-11-26). Design-pr6 parts not built in PR 6, each with an owner
 
