@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { withFetchTrace } from "../src/wire.js";
+import { withFetchTrace } from "../../lab/wire-trace.js";
 
 describe("wire intercept", () => {
   it("records method, url, body, and status around fetch", async () => {
@@ -170,6 +170,31 @@ describe("wire intercept", () => {
       expect(JSON.stringify(traces)).not.toContain("unbuffered-payload");
     } finally {
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    }
+  });
+});
+
+describe("wire intercept of a form body", () => {
+  it("records an encoded form body back as pairs", async () => {
+    const server = createServer((_req, res) => {
+      res.setHeader("content-type", "application/json");
+      res.end("{}");
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("bind failed");
+    const post = (body: string) =>
+      withFetchTrace(async () =>
+        fetch(`http://127.0.0.1:${address.port}/widgets`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body }),
+      );
+    try {
+      const filled = await post(new URLSearchParams({ name: "gizmo", color: "blue" }).toString());
+      expect(filled.traces[0]?.requestBody).toEqual({ name: "gizmo", color: "blue" });
+      // An empty form body is an empty object, not the empty string a JSON parse falls back to.
+      const empty = await post("");
+      expect(empty.traces[0]?.requestBody).toEqual({});
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   });
 });

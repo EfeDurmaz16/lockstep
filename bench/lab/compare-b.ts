@@ -10,7 +10,7 @@ import { generateWithOpenApiGenerator } from "./compare-generator.js";
 import { COMPARE_OPPONENTS, type CompareFamily, type CompareOpponentId } from "./compare-spec.js";
 import { writeCompareRaw } from "./compare-raw.js";
 import { deriveCompareTasks, type CompareTask, type CompareTaskKind } from "./compare-tasks.js";
-import { cursorFromPage } from "../../src/paginate.js";
+import { cursorFromPage } from "./page-cursor.js";
 import { generateSurfaces, parseOpenApi } from "./compat.js";
 import { clientClassName } from "../../src/legacy-emit/plan.js";
 import type { ApiIR } from "../../src/ir.js";

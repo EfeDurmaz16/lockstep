@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi } from "./helpers/compat.js";
 import { operationsOf } from "../src/ir.js";
-import { startReferenceServer } from "../src/serve.js";
-import { withFetchTrace } from "../src/wire.js";
 import { decodeFormText } from "../src/contract/params.js";
 import type { OperationKey } from "../src/match/key.js";
 import type { Subject, SubjectCall } from "../src/subjects/types.js";
@@ -160,28 +158,6 @@ describe("form-urlencoded request bodies", () => {
       await rig.close();
     }
   }, 240_000);
-
-  it("records an encoded form body back as pairs", async () => {
-    const ir = parseOpenApi("form", FORM_SPEC);
-    const server = await startReferenceServer(ir);
-    const post = (body: string) =>
-      withFetchTrace(async () =>
-        fetch(`${server.url}/widgets`, {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body,
-        }),
-      );
-    try {
-      const filled = await post(new URLSearchParams({ name: "gizmo", color: "blue" }).toString());
-      expect(filled.traces[0]?.requestBody).toEqual({ name: "gizmo", color: "blue" });
-      // An empty form body is an empty object, not the empty string a JSON parse falls back to.
-      const empty = await post("");
-      expect(empty.traces[0]?.requestBody).toEqual({});
-    } finally {
-      await server.close();
-    }
-  });
 });
 
 describe("multipart request bodies", () => {

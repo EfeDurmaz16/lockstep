@@ -199,13 +199,6 @@
       "why": "published-SDK lag and the page walker of trust and check (PR 5)"
     },
     {
-      "file": "src/paginate.ts",
-      "kind": "fetch",
-      "max": 1,
-      "ownerPr": 5,
-      "why": "published-SDK lag and the page walker of trust and check (PR 5)"
-    },
-    {
       "file": "src/project.ts",
       "kind": "process.env",
       "max": 1,

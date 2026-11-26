@@ -6,7 +6,6 @@ import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
-import { hasMoreContinuation, walkGetPages } from "../src/paginate.js";
 import { spawnPython } from "../src/python-floor.js";
 import { writeGenerated } from "../src/write.js";
 
@@ -158,22 +157,6 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
     expect(JSON.parse(run.stdout)).toEqual({ sync: EMAILS, async: EMAILS });
     expect(seen.filter((url) => url.includes("after=e4"))).toHaveLength(2);
   }, 60_000);
-
-  it("walks the same pages in the HTTP oracle the check compares against", async () => {
-    const ir = parseOpenApi("resend.json", resendSpec());
-    const op = ir.resources.flatMap((resource) => resource.operations).find((row) => row.id === "listEmails")!;
-    body = (url) => resendPage(url);
-    const walk = await walkGetPages(`${baseUrl}/emails?limit=2`, { maxPages: 5, itemsPath: op.pagination?.itemsPath, pagination: op.pagination });
-    expect(walk).toMatchObject({ ids: EMAILS, pages: 3 });
-  });
-
-  it("prefers the last row's id, then a last_id beside the rows, and only for an after-style parameter", () => {
-    expect(hasMoreContinuation({ has_more: true, data: [{ id: "a" }, { id: "b" }] }, "$.data", "after")).toBe("b");
-    expect(hasMoreContinuation({ has_more: true, last_id: "z", data: [{ name: "a" }] }, "$.data", "starting_after")).toBe("z");
-    expect(hasMoreContinuation({ hasMore: true, data: [{ id: 7 }] }, "$.data", "startingAfter")).toBe("7");
-    expect(hasMoreContinuation({ has_more: false, data: [{ id: "a" }] }, "$.data", "after")).toBeUndefined();
-    expect(hasMoreContinuation({ has_more: true, data: [{ id: "a" }] }, "$.data", "cursor")).toBeUndefined();
-  });
 });
 
 describe("a has_more page that nothing can continue", () => {
