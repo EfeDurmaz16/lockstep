@@ -70,7 +70,12 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
       [bins.cli]: `./bin/${bins.cli}.mjs`,
       [bins.mcp]: `./bin/${bins.mcp}.mjs`,
     },
-    files: ["dist", "bin", "README.md", "CHANGELOG.md"],
+    // What src/release-artifacts.ts npmFiles says the package holds: the docs of every surface, the runnable
+    // quickstart and smoke test, and the manifests the publish proof binds (every kit carries the MCP server).
+    files: [
+      "dist", "bin", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "CHANGELOG.md", "quickstart.mjs",
+      "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+    ],
     scripts: {
       build: `tsc -p ${BUILD_CONFIG}`,
       typecheck: `tsc -p ${CHECK_CONFIG}`,
