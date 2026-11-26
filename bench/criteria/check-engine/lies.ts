@@ -289,7 +289,9 @@ export const ce08 = defineCriterion({
 export const ce09 = defineCriterion({
   id: "check-engine/CE-09",
   area: "check-engine",
-  version: 1,
+  // v2: the TypeScript runtime the kit emits lives in legacy-emit/ts-runtime.js; v1 planted generate.js,
+  // where it was before PR 3 moved it.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: false,
