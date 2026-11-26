@@ -24,9 +24,6 @@ from typing_extensions import Self
 from .._auth import BasicPair, Credentials, Placement, placed
 from .._descriptor import NOT_GIVEN, CallInput, KitConstants, NotGiven, OperationDescriptor, RequestOptions
 from .._errors import ApiConnectionError, ApiError, ApiTimeoutError, RedirectRefusedError, ResponseDecodeError
-# unasync: async-only
-from .._errors import RequestAbortedError
-# unasync: end
 from .._guards import is_dict, is_int
 from .._hooks import HookContext, Hooks
 from .._log import kit_logger
@@ -492,10 +489,6 @@ class AsyncAPIClient:
                 except RedirectRefusedError as refused:
                     self._on_error(context, refused)
                     raise
-                # unasync: async-only
-                except asyncio.CancelledError as cause:
-                    raise RequestAbortedError(f"{op['id']} was cancelled") from cause
-                # unasync: end
                 except httpx.TimeoutException as cause:
                     error, candidate = ApiTimeoutError(f"{op['id']}: the attempt timed out after {timeout} s"), True
                     error.__cause__ = cause
@@ -546,10 +539,9 @@ class AsyncAPIClient:
         if seconds <= 0:
             return
         # unasync: async-only
-        try:
-            await asyncio.sleep(seconds)
-        except asyncio.CancelledError as cause:
-            raise RequestAbortedError("the call was cancelled during a retry wait") from cause
+        # A cancelled task stays cancelled: CancelledError propagates, so asyncio.wait_for, asyncio.timeout and
+        # task groups keep working (the streams already re-raise it).
+        await asyncio.sleep(seconds)
         # unasync: end
         # unasync: sync-only
         # time.sleep(seconds)
