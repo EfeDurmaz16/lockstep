@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../src/check.js";
 import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshold } from "../src/check-coverage.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { detachedIr, generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
 import { loadRawSpec } from "../src/raw-oracle.js";
 
@@ -18,7 +18,8 @@ const HARBOR = resolve("examples/harbor/openapi.yaml");
  * parser learns to read them, so this test keeps guarding the oracle.
  */
 function lossyNotes(): ApiIR {
-  const ir = parseOpenApi("notes", readFileSync(NOTES, "utf8"));
+  // Detached from its graph, so the native kits are generated from the stripped IR and are lossy too.
+  const ir = detachedIr(parseOpenApi("notes", readFileSync(NOTES, "utf8")));
   for (const op of ir.resources.flatMap((resource) => resource.operations)) {
     if (op.path === "/login" || op.path.endsWith("/attachments")) {
       delete op.body;
@@ -327,7 +328,8 @@ describe("a body the document leaves optional but whose fields it requires", () 
     expect(honest.oracle.violations, formatCheck(honest)).toEqual([]);
     expect(honest.ok, formatCheck(honest)).toBe(true);
 
-    const lossy = parseOpenApi("adyen", readFileSync(ADYEN, "utf8"));
+    // Detached from its graph, so the native kits are generated from the stripped IR and drop the bodies too.
+    const lossy = detachedIr(parseOpenApi("adyen", readFileSync(ADYEN, "utf8")));
     for (const op of lossy.resources.flatMap((resource) => resource.operations)) {
       if (op.method.toUpperCase() === "POST" && op.body) {
         delete op.body;
