@@ -198,11 +198,76 @@ func encode(value reflect.Value) any {
 	if (value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface || value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.IsNil() {
 		return nil
 	}
-	data, err := json.Marshal(value.Interface())
+	data, err := json.Marshal(typedView(value))
 	if err != nil {
 		return "unencodable value: " + err.Error()
 	}
 	return json.RawMessage(data)
+}
+
+// typedView is the value as a Go caller reads it through its types: a copy whose generated models
+// have no ExtraFields (the members their struct does not declare), so a declared field the struct
+// lost is missing from the returned value, as it is for the caller, instead of riding along in the
+// catch-all. Everything else, MarshalJSON included, encodes as it would.
+func typedView(value reflect.Value) any {
+	if !value.IsValid() {
+		return nil
+	}
+	return withoutExtra(value).Interface()
+}
+
+func withoutExtra(value reflect.Value) reflect.Value {
+	switch value.Kind() {
+	case reflect.Pointer:
+		if value.IsNil() {
+			return value
+		}
+		out := reflect.New(value.Type().Elem())
+		out.Elem().Set(withoutExtra(value.Elem()))
+		return out
+	case reflect.Interface:
+		if value.IsNil() {
+			return value
+		}
+		inner := withoutExtra(value.Elem())
+		out := reflect.New(value.Type()).Elem()
+		out.Set(inner)
+		return out
+	case reflect.Slice:
+		if value.IsNil() || value.Type().Elem().Kind() == reflect.Uint8 {
+			return value
+		}
+		out := reflect.MakeSlice(value.Type(), value.Len(), value.Len())
+		for i := 0; i < value.Len(); i++ {
+			out.Index(i).Set(withoutExtra(value.Index(i)))
+		}
+		return out
+	case reflect.Map:
+		if value.IsNil() {
+			return value
+		}
+		out := reflect.MakeMapWithSize(value.Type(), value.Len())
+		for _, key := range value.MapKeys() {
+			out.SetMapIndex(key, withoutExtra(value.MapIndex(key)))
+		}
+		return out
+	case reflect.Struct:
+		out := reflect.New(value.Type()).Elem()
+		out.Set(value)
+		for i := 0; i < out.NumField(); i++ {
+			field := value.Type().Field(i)
+			if !field.IsExported() {
+				continue
+			}
+			if field.Name == "ExtraFields" && field.Type == reflect.TypeOf(map[string]json.RawMessage{}) {
+				out.Field(i).Set(reflect.Zero(field.Type))
+				continue
+			}
+			out.Field(i).Set(withoutExtra(value.Field(i)))
+		}
+		return out
+	}
+	return value
 }
 
 func typeName(value any) string {
