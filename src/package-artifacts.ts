@@ -298,19 +298,24 @@ void main().then((code) => {
 });
 `;
 
-export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions): Record<string, string> {
+/**
+ * The package files. `parts.compiled: false` leaves out the compiled surfaces (compileTypeScriptArtifacts) where
+ * nothing else needs them, so a caller can render them on their own.
+ */
+export function packageArtifactFiles(api: ApiIR, sources: PackageArtifactSources, options: PackageArtifactOptions, parts: { compiled?: boolean } = {}): Record<string, string> {
   const names = options.names ?? packageNames(api, options.publish);
   const packageDir = `src/${names.pythonPath}`;
-  const compiled = compileTypeScriptArtifacts(sources);
+  const nativeTs = sources.native?.ts;
+  // A legacy single-file SDK bundles the compiled SDK and CLI into its bin.
+  const compiled = parts.compiled === false && nativeTs ? {} : compileTypeScriptArtifacts(sources);
   const packageParents: Record<string, string> = {};
   const segments = names.pythonPath.split("/");
   for (let index = 1; index < segments.length; index += 1) {
     packageParents[`src/${segments.slice(0, index).join("/")}/__init__.py`] = "";
   }
-  const nativeTs = sources.native?.ts;
   const nativePython = sources.native?.python;
   return {
-    ...compiled,
+    ...(parts.compiled === false ? {} : compiled),
     ...(nativeTs ? {} : sources.sdkModules ? compileTsSdkModules(sources.sdkModules) : {}),
     ...(nativeTs ? withWebhooksExport(nativeTs, Boolean(sources.webhooksTs)) : { "package.json": packageJson(api, names, options, Boolean(sources.webhooksTs), Boolean(sources.sdkModules), Boolean(sources.mcpServerTs)) }),
     ...(nativePython ? {} : { "pyproject.toml": pyproject(names, options) }),
