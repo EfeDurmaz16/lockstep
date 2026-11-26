@@ -689,7 +689,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
         const found = map.get(field.id);
         if (found) fieldSymbols[target] = found;
       }
-      return { ...field, symbols: fieldSymbols };
+      // A polished parameter doc in the lock (lockstep polish) wins over the spec's.
+      const polished = entry.unit?.docs?.params?.[field.wire];
+      return { ...field, ...(polished !== undefined ? { doc: polished } : {}), symbols: fieldSymbols };
     });
     const pageFact = entry.pageable ? entry.page : undefined;
     const item = pageFact ? (() => {
@@ -699,6 +701,8 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     })() : undefined;
     const cliSymbol = symbols.cli;
     const doc = node.doc;
+    // The polished prose the lock carries (lockstep polish) wins over the spec's, field by field.
+    const polished = entry.unit?.docs;
     // A body the legacy encodings cannot name (bytes, text) has no contract body; the ledger says what each target does with it.
     const bodyEncoding: BodyEncoding | undefined = node.body?.encoding ?? (entry.body && isBodyEncoding(entry.body.kind) ? entry.body.kind : undefined);
     return {
@@ -742,9 +746,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       docs: { anchor: symbols.docs?.name ?? "", page: name.resourcePath },
       examples: exampleValues(node, index),
       prose: {
-        ...(doc?.summary !== undefined ? { summary: doc.summary } : {}),
-        ...(doc?.description !== undefined ? { description: doc.description } : {}),
-        ...(node.successDescription !== undefined ? { returns: node.successDescription } : {}),
+        ...((polished?.summary ?? doc?.summary) !== undefined ? { summary: polished?.summary ?? doc?.summary } : {}),
+        ...((polished?.description ?? doc?.description) !== undefined ? { description: polished?.description ?? doc?.description } : {}),
+        ...((polished?.returns ?? node.successDescription) !== undefined ? { returns: polished?.returns ?? node.successDescription } : {}),
       },
       ...(node.variant ? { variant: node.variant } : {}),
       ...(node.graphql ? { graphql: node.graphql } : {}),
