@@ -131,7 +131,7 @@ pointer into the spec. The full list is in the IR (lockstep analyze --out).
 --fetch-refs reads remote $ref URLs first (https, or http on loopback; every redirect hop is checked and private addresses are refused).
 Uses api.spec in lockstep.yaml when the path is omitted.
 `,
-  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize] [--skip-gates[=ts,python,go]] [--gate=full]
+  generate: `lockstep generate [spec] [--out dir] [--previous old-spec] [--mcp code|classic] [--strict] [--python-lie] [--no-sanitize] [--gate=fast|full] [--skip-gates[=ts,python,go]]
 
 Write the kit folder: TypeScript, Python, Go, CLI, an mcp.ts dispatch module,
 docs, skills, ci/lockstep.yml, package.json, dist/, src/<import>/py.typed, and, when the spec
@@ -156,11 +156,15 @@ notes print once. Every surface reads one credential name, <PREFIX>_API_KEY
 (or api.tokenEnv), and one base URL name, <PREFIX>_BASE_URL.
 Prints kept, degraded and omitted counts per target. --strict exits 1 and
 writes nothing when a target omits something the spec declares.
-After writing, each SDK is checked by its language's own tools and generate
-exits 1 when one fails: TypeScript strict tsc (kit surfaces too), Python
-compile and import of every module (through uv, with pinned httpx, pydantic
-and typing-extensions; set UV_OFFLINE=1 to stay offline), Go gofmt, vet and
-build. --gate=full adds pyright, pytest, node --test and go test.
+After writing, generate checks the kit offline and exits 1 when a check
+fails: every import of the Python package must name a module the kit wrote
+and a name it defines, and every Python module must compile (uv --offline,
+nothing installed). No network, no generated code run, no tsc or go build.
+--gate=fast runs each SDK's own tools: TypeScript strict tsc (kit surfaces
+too), the import of every Python module through uv with pinned httpx,
+pydantic and typing-extensions (uv may download them; UV_OFFLINE=1 stays
+offline), Go gofmt, vet and build. --gate=full adds pyright, pytest,
+node --test and go test. lockstep check typechecks and runs each SDK too.
 --skip-gates skips them all, --skip-gates=ts,python,go the languages named
 (--skip-go-gate is --skip-gates=go). A model name a language cannot declare
 exits 1 and writes nothing.

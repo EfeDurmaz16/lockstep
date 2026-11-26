@@ -1,5 +1,5 @@
 // The native kit's layout (design-pr6 6.5 I.2, I.3), through the real CLI on Harbor: generate prints one gate line
-// per language; api.md holds the docs' route tables and one Stainless section per SDK, which the api.md reader
+// per language at --gate=fast (the default runs the offline checks only); api.md holds the docs' route tables and one Stainless section per SDK, which the api.md reader
 // parses back to every operation; .lockstep.stats.yml and .lockstep/runtime.json are written; the hook stubs are
 // the user's (a second generate writes no byte and leaves an edited hook as the user left it); sdk.ts and sdk.py
 // are re-exports that reach the client classes. A planted type error in a generated file makes the gates exit 1.
@@ -29,11 +29,11 @@ const hasUv = spawnSync("uv", ["--version"]).status === 0;
 const hasGo = spawnSync("go", ["version"]).status === 0;
 
 describe("the native Harbor kit", () => {
-  it("prints one gate line per language and writes the stats, the runtime stamp and api.md", async () => {
-    const first = await generate();
+  it("prints one gate line per language at --gate=fast and writes the stats, the runtime stamp and api.md", async () => {
+    const first = await generate("--gate=fast");
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toMatch(/^strict typecheck clean: tsc-strict, kit-surfaces/m);
-    expect(first.stdout).toMatch(hasUv ? /^python gate clean: py-compile, py-import/m : /^python gate skipped: /m);
+    expect(first.stdout).toMatch(hasUv ? /^python gate clean: py-links, py-compile, py-import/m : /^python gate clean: py-links \([^)]*\); the rest skipped: no uv on PATH/m);
     expect(first.stdout).toMatch(hasGo ? /^go gate clean: gofmt, go-vet, go-build/m : /^go gate skipped: /m);
     expect(readFileSync(join(kit, ".lockstep.stats.yml"), "utf8")).toMatch(/^configured_endpoints: 12$/m);
     const stamp = JSON.parse(readFileSync(join(kit, ".lockstep/runtime.json"), "utf8")) as { entries: { target: string; files: { path: string }[] }[]; userOwned?: string[] };
@@ -45,6 +45,14 @@ describe("the native Harbor kit", () => {
     const read = await apimdReader.read({ read: async () => api, link: () => "", list: async () => [] } as never, "api.md");
     // Go writes the pager beside its list method, so there are at least three lines per operation.
     expect(read?.operations?.length ?? 0).toBeGreaterThanOrEqual(operations * 3);
+  }, 300_000);
+
+  it("runs only the offline checks by default and names the other levels", async () => {
+    const run = await generate();
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toMatch(hasUv ? /^python gate clean: py-links, py-compile \(/m : /^python gate clean: py-links \(/m);
+    expect(run.stdout).not.toMatch(/^(strict typecheck|go gate)|py-import/m);
+    expect(run.stdout).toMatch(/^offline gates only .*--gate=fast.*--gate=full/m);
   }, 300_000);
 
   it("keeps the hooks the user's: a second generate writes no byte and leaves an edited hook alone", async () => {
