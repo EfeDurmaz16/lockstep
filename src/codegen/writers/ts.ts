@@ -60,7 +60,7 @@ function tsDoc(block: DocBlock): Code {
   const body: string[] = [];
   const paragraph = (text: readonly string[]): void => {
     if (!text.length) return;
-    if (body.length) body.push("");
+    if (body.length && !block.compact) body.push("");
     body.push(...text);
   };
   if (block.summary) paragraph(proseLines(block.summary));

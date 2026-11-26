@@ -13,6 +13,7 @@
  */
 import { code, indent, join, lines, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { Scope } from "../../codegen/scope.js";
+import { proseLines } from "../../codegen/doc.js";
 import { sym, type Sym } from "../../codegen/sym.js";
 import type { ResourceNode, WireField } from "../../client/model.js";
 import type { EmitContext } from "../pack.js";
@@ -188,27 +189,29 @@ function memberOptional(target: string, name: string): string {
 }
 
 /**
- * The method's doc: summary and route, the arguments the spec describes, what the call resolves to, and the error it
- * rejects with when the spec declares error responses, then the pack's example call (TS-16; none on a deprecated
- * method). One line when the operation has a one-line summary and no description (the G6-08 line budget), else the
- * writer's block. Field docs live on the params type's members.
+ * The method's doc: summary and route, the first sentence of the description, the arguments the spec describes, what
+ * the call resolves to, and the error it rejects with when the spec declares error responses, then the pack's example
+ * call (TS-16; none on a deprecated method). One line when the operation has a one-line summary and no description,
+ * else a compact block with one line per part (the G6-08 line budget). The full description is on the operation's
+ * reference page; field docs live on the params type's members.
  */
 function methodDoc(ctx: EmitContext, method: MethodPlan, names: ReturnType<typeof locals>): Part {
   const contract = method.contract;
   const deprecated = contract.deprecation ? contract.deprecation.message ?? true : undefined;
   const route = `\`${contract.route.method.toUpperCase()} ${contract.route.path}\``;
-  const summary = contract.prose.summary?.trim();
-  const description = contract.prose.description && contract.prose.description !== contract.prose.summary ? contract.prose.description : undefined;
+  const summary = contract.prose.summary ? oneLineOf(contract.prose.summary) : undefined;
+  const lead = contract.prose.description && contract.prose.description !== contract.prose.summary ? firstSentence(contract.prose.description) : undefined;
+  const description = lead && lead !== summary ? lead : undefined;
   const described = method.paramFields.some((field) => field.doc?.trim());
   const params = [
-    ...method.pathFields.flatMap((field, index) => field.doc?.trim() ? [{ name: names.path[index]!, text: field.doc.trim() }] : []),
+    ...method.pathFields.flatMap((field, index) => field.doc?.trim() ? [{ name: names.path[index]!, text: oneLineOf(field.doc) }] : []),
     ...(method.params && described ? [{ name: names.params, text: paramsText(method) }] : []),
   ];
-  const returns = returnsText(method);
+  const returns = oneLineOf(returnsText(method));
   const throws = contract.errors.length ? [{ name: "ApiError", text: "when the API answers with an error status." }] : [];
   const example = methodExample(ctx, method);
-  const oneLine = !description && !(summary ?? "").includes("\n") && params.every((param) => !param.text.includes("\n")) && !returns.includes("\n") && !example.includes("\n");
-  if (oneLine) {
+  const head = summary ? `${summary} ${route}` : route;
+  if (!description && !example.includes("\n")) {
     // @example is last: its text runs to the end of the comment.
     const tags = [
       ...params.map((param) => `@param ${param.name} ${param.text}`),
@@ -216,18 +219,42 @@ function methodDoc(ctx: EmitContext, method: MethodPlan, names: ReturnType<typeo
       ...throws.map((item) => `@throws ${item.name} ${item.text}`),
       ...(deprecated === undefined ? [`@example ${example}`] : []),
     ];
-    const short = shortDoc([summary ? `${summary} ${route}` : route, ...tags].join(" "), deprecated);
+    const short = shortDoc([head, ...tags].join(" "), deprecated);
     if (typeof short === "string") return short;
   }
   return writer.doc({
-    ...(summary ? { summary } : {}),
+    summary: head,
     ...(description ? { description } : {}),
-    route: { method: contract.route.method, path: contract.route.path },
     ...(params.length ? { params } : {}),
     returns,
     ...(throws.length ? { throws } : {}),
     ...(deprecated !== undefined ? { deprecated } : { example: { lang: "ts", code: example } }),
+    compact: true,
   });
+}
+
+/** Prose on one line: its lines joined by a space. */
+function oneLineOf(text: string): string {
+  return proseLines(text).map((line) => line.trim()).filter(Boolean).join(" ");
+}
+
+/**
+ * The first sentence of the description's first paragraph, on one line; nothing when that paragraph is not prose (a
+ * note, a table, a list, a code fence, a heading). A sentence ends at ".", "!" or "?" before a space and a capital.
+ */
+function firstSentence(text: string): string | undefined {
+  const paragraph: string[] = [];
+  for (const line of proseLines(text)) {
+    if (!line.trim()) {
+      if (paragraph.length) break;
+      continue;
+    }
+    paragraph.push(line.trim());
+  }
+  const joined = paragraph.join(" ");
+  if (!joined || /^[>|`#*\-<]/.test(joined)) return undefined;
+  const end = /[.!?](?=\s+[A-Z])/.exec(joined);
+  return end ? joined.slice(0, end.index + 1) : joined;
 }
 
 function paramsText(method: MethodPlan): string {

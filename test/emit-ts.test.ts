@@ -34,7 +34,7 @@ const SPECS_DIR = join(ROOT, "runtime/vectors/specs");
 const RESEND_SHA = "e706637116ab3cf6b3ca99854c4cab4933a193c607b2b18b9d79c0cb16c68dd8";
 const BENCH_CACHE = process.env.BENCH_CACHE ?? "/tmp/lockstep-c2/scratch-pr6/cache";
 const RESEND = join(BENCH_CACHE, "specs", `${RESEND_SHA}.yaml`);
-/** The pinned GitHub spec (G6-08 is measured on its kit). Reported here, not gated: the gate run is stage G's. */
+/** The pinned GitHub spec (G6-08 is measured on its kit). */
 const GITHUB = join(BENCH_CACHE, "specs", "f7a3de68869181d34b232d88840d31f8157ade45cad1746eaab90cd3c801b31c.json");
 const LINES_PER_OPERATION = 25;
 /** Real specs are measured as G6-08 measures (resource files over operations); a fixture of two or three operations by its methods' own lines. */
@@ -160,7 +160,7 @@ describe.each(kits)("the native TypeScript kit of %s", (name, spec) => {
 });
 
 describe("the TypeScript kit layout and surface", () => {
-  test.skipIf(!existsSync(GITHUB))("GitHub: lines per operation (G6-08, reported) and the largest file", () => {
+  test.skipIf(!existsSync(GITHUB))("GitHub: lines per operation (G6-08) and the largest file stay in budget", () => {
     // The planner spells some GitHub type names with "-" today (a change request in the stage report). For the
     // number only, this test maps such names to identifiers before the pack sees the model; the pack never does.
     const planned = contextOf(GITHUB);
@@ -178,6 +178,7 @@ describe("the TypeScript kit layout and surface", () => {
     const stats = result.stats;
     console.log(`github: ${stats.operations} operations, ${stats.resourceLines} resource lines, ${(stats.resourceLines / stats.operations).toFixed(2)} per operation; ${stats.files} files; largest ${stats.largestFile.path} ${stats.largestFile.lines} lines`);
     if (process.env.LOCKSTEP_KEEP_KITS) writeKit("github", result);
+    expect(stats.resourceLines / stats.operations).toBeLessThanOrEqual(LINES_PER_OPERATION);
     expect(stats.largestFile.lines).toBeLessThanOrEqual(MAX_FILE_LINES);
   }, 600_000);
 
