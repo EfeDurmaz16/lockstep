@@ -10,6 +10,7 @@ import { BaseClient } from "../src/client.ts";
 import type { CallInput, ClientOptions, KitConstants, OperationDescriptor, RequestOptions } from "../src/descriptor.ts";
 import { fileFromStream } from "../src/multipart.ts";
 import type { Stream } from "../src/streaming.ts";
+import { nativeCredentials, paramsObject } from "../../../src/wirekit/params.ts";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 interface Message { v: 1; id: number; type: string; [key: string]: unknown }
@@ -70,12 +71,16 @@ function load(message: Message): { operations: number; missing: string[] } {
     if (!mapped) throw new Error(`the runtime host does not know the client option ${name}`);
     options[mapped] = value;
   }
-  const credentials: Record<string, string> = {};
-  for (const [name, value] of Object.entries((message.credentials ?? {}) as Record<string, string>)) {
-    if (OWN_CREDENTIALS.has(name)) options[name] = value;
-    else credentials[name] = value;
-  }
-  if (Object.keys(credentials).length) options.credentials = credentials;
+  // The one credential rule (src/wirekit/params.ts): the runner's own option names, every other key a scheme id.
+  const given = (message.credentials ?? {}) as Record<string, string>;
+  const schemes = Object.fromEntries(Object.entries(given).filter(([name]) => !OWN_CREDENTIALS.has(name)));
+  Object.assign(options, nativeCredentials({
+    token: given.apiKey,
+    schemes,
+    basic: given.username !== undefined ? { username: given.username, password: given.password ?? "" } : undefined,
+    clientId: given.clientId,
+    clientSecret: given.clientSecret,
+  }));
   loaded = { constants: kit.constants, operations: kit.operations, options: options as ClientOptions, env: message.env as Record<string, string | null> | undefined };
   client = undefined;
   const bindings = Object.keys((message.bindings ?? {}) as Record<string, unknown>);
@@ -117,7 +122,8 @@ function fileInputs(value: unknown): unknown {
 
 function inputOf(op: OperationDescriptor, args: CallArgs): CallInput {
   const path = op.fields.filter((field) => field.in === "path").map((field) => args.path?.[field.wire]);
-  const params = { ...(args.query ?? {}), ...(args.headers ?? {}), ...(args.cookies ?? {}) };
+  // Keyed by wire name, through the one params rule: a wire name two locations supply is refused, not overwritten.
+  const params = paramsObject({ fields: [] }, { query: args.query, headers: args.headers, cookies: args.cookies });
   return { path, params, ...(args.body !== undefined ? { body: fileInputs(args.body) } : {}) };
 }
 

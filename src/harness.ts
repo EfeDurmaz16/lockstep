@@ -21,6 +21,7 @@ import { isPageable, nsPagerName, validateValue } from "./legacy-emit/shared.js"
 import type { SurfaceOperationPlan, SurfacePlan } from "./legacy-emit/plan.js";
 import { legacyNames } from "./legacy-emit/adapter.js";
 import { dispatchParams } from "./schema.js";
+import { nativeCredentials, paramsObject } from "./wirekit/params.js";
 import { appendMultipartBody, formBodyPairs } from "./formbody.js";
 import { formatSpecWireCause, specWireFindings } from "./spec-wire.js";
 import { envelopeUnwrapKey, jsonEqual, meaningfulBodyEncodingDiff, meaningfulHeaderDiff, meaningfulResponseHeaderDiff, meaningfulUrlDiff } from "./normalize.js";
@@ -362,25 +363,10 @@ function boundTsArgs(binding: TsBinding, step: BoundValues): unknown[] {
         return step.headers ?? {};
       case "cookies":
         return step.cookies ?? {};
-      case "params": {
-        const rename = new Map(slot.fields.map((field) => [field.wire, field.name] as const));
-        const out: Record<string, unknown> = {};
-        // The kernel TS host's rule (src/wirekit/hosts/ts.ts paramsObject): two locations that land on one name are
-        // refused, never overwritten.
-        const put = (wire: string, value: unknown): void => {
-          if (value === undefined) return;
-          const name = rename.get(wire) ?? wire;
-          if (name in out) throw new Error(`generated TypeScript takes ${name} once in the params of ${binding.path.join(".")}; two locations supply it`);
-          out[name] = value;
-        };
-        for (const fields of [step.query, step.headers, step.cookies]) for (const [wire, value] of Object.entries(fields ?? {})) put(wire, value);
-        if (slot.body && step.body !== undefined) {
-          if (slot.body.mode === "value") put(slot.body.name, step.body);
-          else if (typeof step.body === "object" && step.body !== null && !Array.isArray(step.body)) for (const [wire, value] of Object.entries(step.body)) put(wire, value);
-          else throw new Error(`generated TypeScript takes the body of ${binding.path.join(".")} as fields; the step body is not an object`);
-        }
-        return out;
-      }
+      case "params":
+        // The one params rule (src/wirekit/params.ts), the kernel TS host's and the generated code's: two locations
+        // that land on one name are refused, never overwritten.
+        return paramsObject(slot, { query: step.query, headers: step.headers, cookies: step.cookies, body: step.body });
     }
   });
 }
@@ -541,29 +527,29 @@ function namedAuthConfig(api: ApiIR, options: RunOptions): Record<string, unknow
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
-/** The native TypeScript client's credential options: the token as apiKey, one per scheme id, basic as username and password. */
+/**
+ * The native TypeScript client's credential options, through the one credential rule (src/wirekit/params.ts):
+ * the token as the API key, a named scheme's own credential by scheme id, and a basic scheme's user:pass, which
+ * the reference token stands for when the caller gave the scheme no credential of its own, as the HTTP side
+ * (authHeaders) builds its Basic header from it.
+ */
 function nativeTsCredentials(api: ApiIR, options: RunOptions): Record<string, unknown> {
-  const credentials: Record<string, string> = {};
-  // A native kit sends the token as a fallback bearer for a spec that declares no scheme (design-pr6 D9), and the
-  // HTTP baseline sends the same bearer (authSchemesForOperation), so the kit gets the key either way.
-  const out: Record<string, unknown> = { ...(options.token ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
-  const basic = (value: string): void => {
+  const schemes: Record<string, string> = {};
+  let basic: { username: string; password: string } | undefined;
+  const split = (value: string): { username: string; password: string } => {
     const cut = value.indexOf(":");
-    out.username = cut < 0 ? value : value.slice(0, cut);
-    out.password = cut < 0 ? "" : value.slice(cut + 1);
+    return { username: cut < 0 ? value : value.slice(0, cut), password: cut < 0 ? "" : value.slice(cut + 1) };
   };
-  // The reference token stands for every declared scheme the caller gave no own credential, as the HTTP side
-  // (authHeaders) uses it: a basic scheme takes it as user:pass, the way the oracle builds its Basic header.
   for (const [name, scheme] of Object.entries(api.authSchemes ?? {})) {
-    if (scheme.kind === "basic" && options.token && !options.credentials?.[name]) basic(options.token);
+    if (scheme.kind === "basic" && options.token && !options.credentials?.[name]) basic = split(options.token);
   }
   for (const [name, value] of Object.entries(options.credentials ?? {})) {
     const scheme = api.authSchemes?.[name];
     if (!scheme || scheme.kind === "none") continue;
-    if (scheme.kind === "basic") basic(value);
-    else credentials[name] = value;
+    if (scheme.kind === "basic") basic = split(value);
+    else schemes[name] = value;
   }
-  return Object.keys(credentials).length ? { ...out, credentials } : out;
+  return { ...nativeCredentials({ token: options.token, schemes, basic, headers: options.headers }) };
 }
 
 /**

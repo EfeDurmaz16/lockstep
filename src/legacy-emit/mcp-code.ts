@@ -5,6 +5,7 @@ import { schemaContainsBinary } from "./shared.js";
 import { authOf } from "./shared.js";
 import type { KitIdentity } from "../client/model.js";
 import { tsCallExpression, type TsCallSources } from "../emit/ts/calls.js";
+import { paramsObjectDeclaration } from "../wirekit/params.js";
 import type { CliOperationInput } from "../cli-kit/model.js";
 import { nativeTsOf } from "./cli.js";
 import { adapterClassicTool, adapterMcpTool, legacyKeyOf, legacyMember, legacyNames, legacyPageable, legacyRawId, type LegacyNames } from "./adapter.js";
@@ -611,8 +612,10 @@ ${row.unsupported ? `    throw new Error(${JSON.stringify(row.unsupported)});\n`
   }`,
   );
 
+  // A native call with a params slot builds its params object through the one params rule, declared once here.
+  const usesParams = rows.some((row) => row.call.includes("paramsObject("));
   return `import { ${className} } from "./sdk.ts";
-
+${usesParams ? `\n${paramsObjectDeclaration()}\n` : ""}
 export const tools = ${JSON.stringify(rows.map((row) => row.tool), null, 2)} as const;
 
 export function listTools() {

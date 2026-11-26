@@ -46,13 +46,19 @@ export type ArgSlot =
    * One object holding the query, header and cookie fields (and the body), keyed by the SDK's own names: the
    * wire name of each field is renamed through `fields`; a wire name not listed keeps its spelling. body
    * "fields" spreads the body's top-level fields into the object; "value" puts the whole body under `name`.
-   * Without `body` the body is not part of the object.
+   * Without `body` the body is not part of the object. Two locations that land on one name are refused
+   * (ArgShapeError). The rule is paramsObject in src/wirekit/params.ts.
    */
-  | { slot: "params"; fields: KwField[]; body?: { mode: "fields" } | { mode: "value"; name: string } };
+  | { slot: "params"; fields: ParamsField[]; body?: { mode: "fields" } | { mode: "value"; name: string } };
 
 export interface KwField {
   wire: string;
   name: string;
+}
+
+/** A params-slot rename. `in` limits it to one location, for a wire name more than one location uses (Spotify's `ids`). */
+export interface ParamsField extends KwField {
+  in?: "query" | "headers" | "cookies" | "body";
 }
 
 /** How one operation is reached on one surface. The manifest fills it for Lockstep kits; a bindings file for exemplars. */

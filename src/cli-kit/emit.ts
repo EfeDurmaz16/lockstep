@@ -8,6 +8,7 @@
 import { buildCliModel, pathParamsInPathOrder, shellWord, type CliCommand, type CliModel, type CliModelInput, type CliOperationInput } from "./model.js";
 import { CLI_RUNTIME } from "./runtime.js";
 import { nativeNewClient, tsCallExpression, type TsCallSources } from "../emit/ts/calls.js";
+import { paramsObjectDeclaration } from "../wirekit/params.js";
 
 export interface CliEmitInput extends CliModelInput {
   /** The generated SDK client class. */
@@ -131,6 +132,8 @@ export function emitCli(input: CliEmitInput): CliEmitResult {
     .filter(({ row, command }) => (row.ts ? row.ts.entry === "stream" || row.ts.entry === "callOrStream" : row.stream) && command.output === "stream")
     .map(({ row, command }) => `  ${JSON.stringify(command.key)}: (client, input) => ${streamExpression(row)},`)
     .join("\n");
+  // A native call with a params slot builds its params object through the one params rule, declared once here.
+  const usesParams = rows.some(({ row }) => row.ts?.binding.args.some((slot) => slot.slot === "params"));
   const cliTs = `#!/usr/bin/env node
 // ${model.title} CLI, generated from ${input.source}. Do not edit by hand: change the spec and regenerate.
 // SPEC is the command table: parsing, validation, help, completion, and the schema dump all read it.
@@ -145,6 +148,7 @@ ${specDeclaration(model)}
 ${input.native ? nativeNewClient(input.className, "ClientInit") : `function newClient(init: ClientInit): ${input.className} {
   return new ${input.className}(init);
 }`}
+${usesParams ? `\n${paramsObjectDeclaration()}\n` : ""}
 
 /** One SDK call per command. buildInput checked every value against SPEC first, so the casts only bridge types. */
 const CALLS: Record<string, (client: ${input.className}, input: CallInput) => Promise<unknown>> = {

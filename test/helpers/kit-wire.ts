@@ -68,7 +68,7 @@ export interface ManifestOp {
   key: string;
   operationId?: string;
   pageable: boolean;
-  ts: { path: string[] };
+  ts: { kind: "ts"; path: string[]; args: import("../../src/wirekit/protocol.js").ArgSlot[] };
   python: { path: string[] };
   go?: { service: string; method: string };
 }

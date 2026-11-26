@@ -16,6 +16,7 @@ import type { ApiIR, Operation, Param, Schema } from "./ir.js";
 import { SAFE_METHODS } from "./ir.js";
 import { nativeCall, type McpOperationSeed } from "./legacy-emit/mcp-code.js";
 import { nativeNewClient } from "./emit/ts/calls.js";
+import { paramsObjectDeclaration } from "./wirekit/params.js";
 import { exampleBody, exampleValue } from "./serve.js";
 import { MCP_SERVER_RUNTIME } from "./mcp-server-runtime.js";
 import { legacyOrigin } from "./graph/legacy.js";
@@ -779,7 +780,7 @@ type ApiClient = ${className};
 type ClientSettings = { baseUrl: string; headers: Record<string, string>; token?: string; auth?: Record<string, unknown> };
 
 ${nativeNewClient(className, "ClientSettings")}
-
+${plan.calls.some(({ call }) => call.includes("paramsObject(")) ? `\n${paramsObjectDeclaration()}\n` : ""}
 export const SERVER: ServerIdentity = ${JSON.stringify(plan.identity, null, 2)};
 
 // Parsed from text, not written as a literal: on a large API the compiler cannot

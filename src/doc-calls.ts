@@ -12,6 +12,7 @@ import { docsAuthScheme } from "./legacy-emit/shared.js";
 import { seedId } from "./serve.js";
 import { declaredArg, resolveSchema, scalarKind } from "./schema.js";
 import { conformValue, constraintViolations, type RouteConstraints, type SpecConstraints } from "./graph/values.js";
+import { paramsObject } from "./wirekit/params.js";
 import {
   containsFile,
   ExampleFile,
@@ -329,16 +330,11 @@ export function nativeTsCall(binding: TsBinding, args: ExampleArgs, idempotency:
   for (const slot of binding.args) {
     if (slot.slot === "path") out.push(JSON.stringify(pathValues.get(slot.name)));
     else if (slot.slot === "params") {
-      const nameOf = (wire: string) => slot.fields.find((field) => field.wire === wire)?.name ?? wire;
-      const entries: string[] = [];
-      for (const bag of [args.query, args.headers, args.cookies]) {
-        for (const [wire, value] of Object.entries(bag)) entries.push(`${propertyKey(nameOf(wire))}: ${tsLiteral(value)}`);
-      }
-      if (idempotency) entries.push(`${propertyKey(nameOf(idempotency.header))}: ${idempotency.value}`);
-      if (args.body !== undefined && slot.body?.mode === "value") entries.push(`${propertyKey(slot.body.name)}: ${tsLiteral(args.body)}`);
-      else if (args.body !== undefined && slot.body?.mode === "fields" && args.body && typeof args.body === "object" && !Array.isArray(args.body)) {
-        for (const [wire, value] of Object.entries(args.body as Record<string, unknown>)) entries.push(`${propertyKey(nameOf(wire))}: ${tsLiteral(value)}`);
-      }
+      // The literal is built by the one params rule (src/wirekit/params.ts), as the SDK, the CLI and check build it.
+      const key = Symbol("idempotency key");
+      const headers: Record<string, unknown> = { ...args.headers, ...(idempotency ? { [idempotency.header]: key } : {}) };
+      const params = paramsObject(slot, { query: args.query, headers, cookies: args.cookies, body: args.body });
+      const entries = Object.entries(params).map(([name, value]) => `${propertyKey(name)}: ${value === key ? idempotency!.value : tsLiteral(value)}`);
       if (entries.length || tsOptions) out.push(entries.length ? `{ ${entries.join(", ")} }` : "{}");
     }
   }
