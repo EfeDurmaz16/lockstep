@@ -50,7 +50,8 @@ function specText(root: string): string {
 export const n5 = defineCriterion({
   id: "ts-sdk/N5",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -121,7 +122,7 @@ export const n5 = defineCriterion({
       describe: "the SDK sends the generator's user agent",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/options.mjs", /export const USER_AGENT = "[^"]*";/, 'export const USER_AGENT = "lockstep-generated/0.1";', "send the generator's user agent"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/constants.mjs", /userAgent: "[^"]*",/, 'userAgent: "lockstep-generated/0.1",', "send the generator's user agent"));
       },
     },
   ],

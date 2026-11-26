@@ -27,7 +27,8 @@ function withHeaders(respond: Respond, headers: Record<string, string>): Respond
 export const r1 = defineCriterion({
   id: "ts-sdk/R1",
   area: "ts-sdk",
-  version: 3,
+  // v4: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -111,7 +112,7 @@ export const r1 = defineCriterion({
       describe: "the default retry budget is 0",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", '(retry || (unsafe && baseHeaders["idempotency-key"] !== undefined) ? 2 : 0)', "0", "no retries by default"));
+        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "const maxRetries = options.maxRetries ?? this.options.maxRetries ?? contract.retry.maxRetries;", "const maxRetries = options.maxRetries ?? this.options.maxRetries ?? 0;", "no retries by default"));
       },
     },
   ],
@@ -120,7 +121,8 @@ export const r1 = defineCriterion({
 export const r2 = defineCriterion({
   id: "ts-sdk/R2",
   area: "ts-sdk",
-  version: 2,
+  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 3,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -186,8 +188,11 @@ export const r2 = defineCriterion({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFile("dist/sdk/core/client.mjs", 'const verdict = (responseHeaders["x-should-retry"] ?? "").toLowerCase();', 'const verdict = "";', "ignore x-should-retry"),
-          replaceInFile("dist/sdk/core/client.mjs", "const retryAfter = parseRetryAfter(responseHeaders);", "const retryAfter = undefined;", "ignore Retry-After"),
+          replaceInFile("dist/sdk/core/errors.mjs", "const advice = headers.get(constants.contract.retry.headers.shouldRetry)?.toLowerCase();", "const advice = undefined;", "ignore x-should-retry"),
+          // Ignoring every Retry-After form leaves the SDK's own waits; a fixed 1 s step keeps them clear of
+          // the 250 to 450 ms window the retry-after-ms check reads, which the contract's jittered first
+          // backoff (375 to 500 ms) overlaps.
+          replaceInFile("dist/sdk/core/retry.mjs", "const asked = headers ? retryAfterMs(contract, headers, nowMs) : undefined;\n    return asked ?? backoffDelay(contract, attempt, random);", "return 1000 * (attempt + 1);", "ignore Retry-After"),
         );
       },
     },
@@ -208,7 +213,8 @@ function attemptHeader(wire: Array<{ request: { headers: Array<[string, string]>
 export const r4 = defineCriterion({
   id: "ts-sdk/R4",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -253,10 +259,15 @@ export const r4 = defineCriterion({
   redFixtures: [
     {
       id: "silent-retries",
-      describe: "retries carry no attempt header",
+      describe: "retries carry no attempt header, write no log line and meet no client-wide budget",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", 'headers["x-retry-count"] = String(attempt);', "void attempt;", "no attempt counter header"));
+        return fx.mutate(
+          base,
+          replaceInFile("dist/sdk/core/client.mjs", "                headers.set(this.constants.contract.retry.attemptHeader, String(attempt));", "                void attempt;", "no attempt counter header"),
+          replaceInFile("dist/sdk/core/client.mjs", 'this.logger.log("info", `${op.id}: retrying after', 'void ("info", `${op.id}: retrying after', "no retry log line"),
+          replaceInFile("dist/sdk/core/client.mjs", "&& slept + delay <= contract.retry.maxTotalDelayMs && this.shared.budget.take();", "&& slept + delay <= contract.retry.maxTotalDelayMs;", "no client-wide retry budget"),
+        );
       },
     },
   ],

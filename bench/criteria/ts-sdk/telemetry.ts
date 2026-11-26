@@ -90,7 +90,8 @@ export async function invoke(ctx) {
 export const o2 = defineCriterion({
   id: "ts-sdk/O2",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -147,8 +148,8 @@ export const o2 = defineCriterion({
           base,
           replaceInFile(
             "dist/sdk/core/client.mjs",
-            'const request = new Request(current, { ...currentInit, redirect: "manual" });',
-            'const request = new Request(current, { ...currentInit, redirect: "manual" });\n            console.debug("bench request", request.method, request.url, JSON.stringify(Object.fromEntries(request.headers)));',
+            "            const replaced = await this.options.hooks?.beforeRequest?.(context, request);",
+            '            console.debug("bench request", request.method, request.url, JSON.stringify(Object.fromEntries(request.headers)));\n            const replaced = await this.options.hooks?.beforeRequest?.(context, request);',
             "requests are logged with their credential",
           ),
         );
@@ -180,7 +181,8 @@ export async function invoke(ctx) {
 export const o3 = defineCriterion({
   id: "ts-sdk/O3",
   area: "ts-sdk",
-  version: 1,
+  // v2: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
+  version: 2,
   owner: 6,
   mode: "machine",
   buyerFirst: false,
@@ -240,8 +242,8 @@ export const o3 = defineCriterion({
           base,
           replaceInFile(
             "dist/sdk/core/client.mjs",
-            "const response = await this.settleOnAbort(this.options.transport\n                ? this.options.transport.send(request, { attempt })\n                : (this.options.fetch ?? globalThis.fetch)(request), currentInit.signal);",
-            "const response = await this.settleOnAbort(globalThis.fetch(request), currentInit.signal);",
+            "const fetcher = this.options.fetch ?? ((value) => globalThis.fetch(value));",
+            "const fetcher = (value) => globalThis.fetch(value);",
             "fetch and transport options are ignored",
           ),
         );
