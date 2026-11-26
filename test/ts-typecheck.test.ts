@@ -28,6 +28,15 @@ function transpileErrors(source: string, fileName: string): number {
   return [...scans, ...(result.diagnostics ?? [])].filter((row) => row.category === ts.DiagnosticCategory.Error).length;
 }
 
+/**
+ * The kit with PLANTED appended to its first resource module. Since PR 6 sdk.ts is a re-export of the sdk/
+ * module tree, so the plant goes where a type bug would live: a module the entry files reach by import.
+ */
+function plant(files: Record<string, string>): { poisoned: Record<string, string>; module: string } {
+  const module = Object.keys(files).filter((path) => /^sdk\/resources\/[^/]+\.ts$/.test(path)).sort()[0]!;
+  return { poisoned: { ...files, [module]: `${files[module] ?? ""}${PLANTED}` }, module };
+}
+
 function kit(id: string, path: string): { ir: ReturnType<typeof parseOpenApi>; files: Record<string, string> } {
   const ir = parseOpenApi(id, readFileSync(resolve(path), "utf8"));
   return { ir, files: generateSurfaces(ir, { sanitizeIds: true }).files };
@@ -78,13 +87,15 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
 
   it("catches a type error that the transpiler emits without complaint", () => {
     const { files } = kit("widget", "examples/widget/openapi.yaml");
-    const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };
+    const { poisoned, module } = plant(files);
 
-    expect(transpileErrors(poisoned["sdk.ts"] ?? "", "sdk.ts")).toBe(0);
+    expect(transpileErrors(poisoned[module] ?? "", module)).toBe(0);
 
     const errors = strictTypeErrors(written(poisoned), SURFACES);
     expect(errors, "node types must be installed for this suite").toBeDefined();
-    expect(errors?.map((row) => row.file)).toContain("sdk.ts");
+    // The error names the module by its path in the kit: sdk/resources/x.ts, not a bare x.ts that
+    // sdk/models/x.ts also answers to.
+    expect(errors?.map((row) => row.file)).toContain(module);
     expect(errors?.map((row) => row.message).join("\n")).toMatch(/TS2322|TS2339/);
   });
 
@@ -95,7 +106,7 @@ describe("generated TypeScript is typechecked, not transpiled", () => {
 
   it("turns the local check red when a generated surface does not typecheck", async () => {
     const { ir, files } = kit("harbor", "examples/harbor/openapi.yaml");
-    const poisoned = { ...files, "sdk.ts": `${files["sdk.ts"] ?? ""}${PLANTED}` };
+    const { poisoned } = plant(files);
     const report = await runLocalCheck(ir, { limit: 4, claims: true, files: poisoned });
     expect(report.ok).toBe(false);
     const cli = report.claims.find((row) => row.id === "2");

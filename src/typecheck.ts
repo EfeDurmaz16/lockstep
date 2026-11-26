@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { collectGarbage } from "./memory.js";
 import { typescript } from "./typescript-lazy.js";
 
@@ -27,6 +27,12 @@ function nodeTypeRoot(): string | undefined {
  * unverified rather than as clean: a strict program without them cannot tell a real error
  * from a missing global.
  */
+/** A diagnostic's file as the kit names it (sdk/resources/orders.ts, not orders.ts, which sdk/models/orders.ts shares); a file outside the kit by its base name. */
+function kitPath(dir: string, fileName: string): string {
+  const rel = relative(dir, fileName).split("\\").join("/");
+  return rel === "" || rel.startsWith("..") || isAbsolute(rel) ? basename(fileName) : rel;
+}
+
 export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] | undefined {
   const typeRoot = nodeTypeRoot();
   if (!typeRoot) return undefined;
@@ -48,7 +54,7 @@ export function strictTypeErrors(dir: string, names: string[]): KitTypeError[] |
     },
   );
   return ts.getPreEmitDiagnostics(program).map((diagnostic) => ({
-    file: diagnostic.file ? basename(diagnostic.file.fileName) : "",
+    file: diagnostic.file ? kitPath(dir, diagnostic.file.fileName) : "",
     line: diagnostic.file && diagnostic.start !== undefined ? diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1 : 0,
     message: `TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, " ")}`,
   }));
