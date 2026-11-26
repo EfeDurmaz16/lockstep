@@ -29,11 +29,14 @@ import importlib
 import importlib.util
 import inspect
 import json
+import logging
 import os
 import platform
 import sys
+import threading
 import time
 import uuid
+import warnings
 
 _PROTO = sys.__stdout__
 # print() from SDK code goes to stderr; only a raw write to fd 1 can reach the protocol stream.
@@ -47,7 +50,23 @@ MAX_ITEMS = 10000
 _START_ENV = dict(os.environ)
 _LOOP = asyncio.new_event_loop()
 asyncio.set_event_loop(_LOOP)
-_STATE = {"loaded": False, "client": None, "aclient": None, "adapter": None, "bindings": {}, "missing": set(), "loads": 0}
+_STATE = {"loaded": False, "client": None, "aclient": None, "dclient": None, "adclient": None, "construct_error": None, "adapter": None, "bindings": {}, "missing": set(), "loads": 0}
+
+
+class _WarningLines(logging.Handler):
+    """Every warning a call logs through the logging module, for that call's outcome."""
+
+    def __init__(self):
+        logging.Handler.__init__(self, logging.WARNING)
+        self.lines = None
+
+    def emit(self, record):
+        if self.lines is not None:
+            self.lines.append(record.getMessage())
+
+
+_WARNINGS = _WarningLines()
+logging.getLogger().addHandler(_WARNINGS)
 
 
 class HostArgError(Exception):
@@ -257,32 +276,48 @@ def load(message):
     options.pop("pythonFloor", None)
     credentials = message.get("credentials") or {}
     base_url = message["baseUrl"]
-    if adapter is not None and callable(safe_attr(adapter, "construct")):
-        client = adapter.construct(module, base_url, credentials, options)
-        aconstruct = safe_attr(adapter, "aconstruct")
-        aclient = run(aconstruct(module, base_url, credentials, options)) if callable(aconstruct) else None
-    else:
-        sync_class = pick_class(module, spec.get("export"))
-        client = sync_class(base_url=base_url, **credentials, **options)
-        async_class = pick_async_class(module, spec.get("asyncExport"), sync_class)
-        aclient = None
-        if async_class is not None:
-            async def make():
-                return async_class(base_url=base_url, **credentials, **options)
-            aclient = run(make())
+    client = None
+    aclient = None
+    construct_error = None
+    by_adapter = adapter is not None and callable(safe_attr(adapter, "construct"))
+    sync_class = None if by_adapter else pick_class(module, spec.get("export"))
+    async_class = None if by_adapter else pick_async_class(module, spec.get("asyncExport"), sync_class)
+    try:
+        if by_adapter:
+            client = adapter.construct(module, base_url, credentials, options)
+            aconstruct = safe_attr(adapter, "aconstruct")
+            aclient = run(aconstruct(module, base_url, credentials, options)) if callable(aconstruct) else None
+        else:
+            client = sync_class(base_url=base_url, **credentials, **options)
+            if async_class is not None:
+                async def make():
+                    return async_class(base_url=base_url, **credentials, **options)
+                aclient = run(make())
+    except Exception as error:
+        # The SDK refused to build the client (a missing credential): its answer to every call of this load.
+        construct_error = typed_error(error, True)
+        construct_error["at"] = "construct"
+    derive = spec.get("derive")
+    dclient = None
+    adclient = None
+    if isinstance(derive, dict) and construct_error is None:
+        if not callable(safe_attr(client, "with_options")):
+            raise TypeError("load.client.derive given, but the client has no with_options()")
+        dclient = client.with_options(**derive)
+        adclient = aclient.with_options(**derive) if aclient is not None and callable(safe_attr(aclient, "with_options")) else None
     bindings = message.get("bindings") or {}
     missing = set()
     for key, binding in bindings.items():
         kind = binding.get("kind")
         if kind == "python":
-            if walk(client, binding.get("path") or []) is None:
+            if construct_error is None and walk(client, binding.get("path") or []) is None:
                 missing.add(key)
         elif kind == "adapter":
             if adapter is None or not callable(safe_attr(adapter, "invoke")):
                 missing.add(key)
         else:
             missing.add(key)
-    _STATE.update({"loaded": True, "client": client, "aclient": aclient, "adapter": adapter, "bindings": bindings, "missing": missing})
+    _STATE.update({"loaded": True, "client": client, "aclient": aclient, "dclient": dclient, "adclient": adclient, "construct_error": construct_error, "adapter": adapter, "bindings": bindings, "missing": missing})
     return {"operations": len(bindings) - len(missing), "missing": sorted(missing)}
 
 
@@ -332,6 +367,8 @@ def option_kwargs(fn, options):
         wanted["timeout"] = options["timeoutMs"] / 1000.0
     if "headers" in options:
         wanted["extra_headers"] = options["headers"]
+    if "query" in options:
+        wanted["extra_query"] = options["query"]
     if not wanted:
         return {}
     try:
@@ -409,20 +446,53 @@ def raw_value(result):
 
 
 def call(message):
+    _WARNINGS.lines = []
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            outcome, problem = call_once(message)
+        # A ResourceWarning is the interpreter's note about an unclosed socket, not a warning the SDK gave.
+        lines = [str(item.message) for item in caught if not issubclass(item.category, ResourceWarning)] + _WARNINGS.lines
+    finally:
+        _WARNINGS.lines = None
+    if outcome is not None and lines:
+        outcome["warnings"] = lines
+    return outcome, problem
+
+
+def request_id_of(value):
+    found = safe_attr(value, "_request_id")
+    return found if isinstance(found, str) else None
+
+
+def call_once(message):
     key = message["opKey"]
     binding = _STATE["bindings"].get(key)
     if binding is None or key in _STATE["missing"]:
         return None, ("unknown-op", "no resolved binding for " + key)
+    if _STATE["construct_error"] is not None:
+        return {"kind": "error", "error": dict(_STATE["construct_error"])}, None
     mode = message["mode"]
     variant = message.get("variant") or "sync"
     args = message["args"]
     options = message.get("options") or {}
     limit = message.get("limit")
-    target = _STATE["aclient"] if variant == "async" else _STATE["client"]
+    via = message.get("via") or "client"
+    if via == "derived":
+        target = _STATE["adclient"] if variant == "async" else _STATE["dclient"]
+        if target is None:
+            return host_failure("call via derived, but no " + variant + " client was derived (load.client.derive)"), None
+    else:
+        target = _STATE["aclient"] if variant == "async" else _STATE["client"]
     if target is None:
         return host_failure("no " + variant + " client was constructed"), None
+    if message.get("abortAfterMs") is not None:
+        return host_failure("the Python host has no caller abort to call (abortAfterMs)", "HostArgError"), None
+    copies = max(1, int(message.get("concurrent") or 1))
     adapter = _STATE["adapter"]
     if binding.get("kind") == "adapter":
+        if via == "alias" or copies > 1:
+            return host_failure("an adapter binding cannot call via alias or concurrently", "HostArgError"), None
         name = "ainvoke" if variant == "async" else "invoke"
         fn = safe_attr(adapter, name)
         if not callable(fn):
@@ -431,36 +501,86 @@ def call(message):
             produced = fn(target, key, args, mode, limit, options)
         except Exception as error:
             return {"kind": "error", "error": typed_error(error, True)}, None
+        return finish(produced, mode, limit)
+    pager = binding.get("pager") if mode == "iterate" else None
+    if via == "alias":
+        path = message.get("alias") or []
+        if not path:
+            return host_failure("call via alias, but the runner named no alias path"), None
+        if mode != "call":
+            return host_failure("a call via alias runs in mode call only", "HostArgError"), None
+        fn = walk(target, path)
+        if fn is None:
+            return host_failure(".".join(path) + " does not resolve on the " + variant + " client"), None
+    elif mode == "raw":
+        path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
+        fn = walk(target, ["with_raw_response"] + list(path)) or walk(target, list(path[:-1]) + ["with_raw_response", path[-1]])
+        if fn is None:
+            return None, ("unsupported-mode", "no with_raw_response form for " + ".".join(path))
+    elif pager is not None:
+        path = pager.get("asyncPath") if variant == "async" and pager.get("asyncPath") else pager["path"]
+        fn = walk(target, path)
+        if fn is None:
+            return host_failure("pager " + ".".join(path) + " does not resolve"), None
     else:
-        pager = binding.get("pager") if mode == "iterate" else None
-        if mode == "raw":
-            path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
-            fn = walk(target, ["with_raw_response"] + list(path)) or walk(target, list(path[:-1]) + ["with_raw_response", path[-1]])
-            if fn is None:
-                return None, ("unsupported-mode", "no with_raw_response form for " + ".".join(path))
-        elif pager is not None:
-            path = pager.get("asyncPath") if variant == "async" and pager.get("asyncPath") else pager["path"]
-            fn = walk(target, path)
-            if fn is None:
-                return host_failure("pager " + ".".join(path) + " does not resolve"), None
-        else:
-            path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
-            fn = walk(target, path)
-            if fn is None:
-                return host_failure(".".join(path) + " does not resolve on the " + variant + " client"), None
-        try:
-            kwargs = build_kwargs(binding, args, pager)
-            kwargs.update(option_kwargs(fn, options))
-        except HostArgError as error:
-            return host_failure(str(error), "HostArgError"), None
+        path = binding.get("asyncPath") if variant == "async" and binding.get("asyncPath") else binding["path"]
+        fn = walk(target, path)
+        if fn is None:
+            return host_failure(".".join(path) + " does not resolve on the " + variant + " client"), None
+    try:
+        kwargs = build_kwargs(binding, args, pager)
+        kwargs.update(option_kwargs(fn, options))
+    except HostArgError as error:
+        return host_failure(str(error), "HostArgError"), None
+    if copies == 1:
         try:
             produced = fn(**kwargs)
         except Exception as error:
             return {"kind": "error", "error": typed_error(error, True)}, None
+        return finish(produced, mode, limit)
+    if mode != "call":
+        return host_failure("concurrent copies run in mode call only", "HostArgError"), None
+    if variant == "async":
+        async def one():
+            try:
+                return ("value", await fn(**kwargs))
+            except Exception as error:
+                return ("error", error)
+
+        async def many():
+            return await asyncio.gather(*[one() for _ in range(copies)])
+
+        answers = run(many())
+    else:
+        answers = [None] * copies
+
+        def sync_one(index):
+            try:
+                answers[index] = ("value", fn(**kwargs))
+            except Exception as error:
+                answers[index] = ("error", error)
+
+        threads = [threading.Thread(target=sync_one, args=(index,)) for index in range(copies)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    for kind, item in answers:
+        if kind == "error":
+            return {"kind": "error", "error": typed_error(item, True)}, None
+    ids = [request_id_of(item) for _, item in answers]
+    return {"kind": "value", "value": [jsonable(item) for _, item in answers], "requestIds": [found for found in ids if found is not None]}, None
+
+
+def finish(produced, mode, limit):
     try:
         if mode == "call":
             value = run(produced) if inspect.isawaitable(produced) else produced
-            return {"kind": "value", "value": jsonable(value)}, None
+            outcome = {"kind": "value", "value": jsonable(value)}
+            found = request_id_of(value)
+            if found is not None:
+                outcome["requestId"] = found
+            return outcome, None
         if mode == "raw":
             value = run(produced) if inspect.isawaitable(produced) else produced
             return {"kind": "value", "value": raw_value(value)}, None
