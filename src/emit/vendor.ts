@@ -160,6 +160,22 @@ export function vendorRuntime(
 }
 
 /** The text of .lockstep/runtime.json: one entry per language, in target order, two-space JSON with a final newline. */
+/**
+ * The user-owned kit files a runtime stamp lists, trusted only when the stamp's own sha256 is `recordedSha256`
+ * (its row in artifact-manifest.json): a stamp edited after generate vouches for nothing. A user-owned file is
+ * written once and then belongs to the user, so it is not an artifact row.
+ */
+export function userOwnedOfStamp(stampText: string | undefined, recordedSha256: string | undefined): ReadonlySet<string> {
+  if (stampText === undefined || recordedSha256 === undefined) return new Set();
+  if (createHash("sha256").update(stampText).digest("hex") !== recordedSha256) return new Set();
+  try {
+    const stamp = JSON.parse(stampText) as { userOwned?: unknown };
+    return new Set(Array.isArray(stamp.userOwned) ? stamp.userOwned.filter((entry): entry is string => typeof entry === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
 export function formatRuntimeStamp(entries: readonly RuntimeStampEntry[], userOwned: readonly string[] = []): string {
   const order = (entry: RuntimeStampEntry): number => SDK_TARGETS.indexOf(entry.target);
   const stamp: RuntimeStamp = {

@@ -1,4 +1,4 @@
-import { RUNTIME_STAMP_FILE } from "./emit/vendor.js";
+import { RUNTIME_STAMP_FILE, userOwnedOfStamp } from "./emit/vendor.js";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -207,16 +207,7 @@ export function pythonPackageDrift(dir: string, packageRoot: string): string[] {
  */
 function userOwnedFiles(dir: string, recorded: ReadonlyMap<string, string>): ReadonlySet<string> {
   const path = join(dir, RUNTIME_STAMP_FILE);
-  const want = recorded.get(RUNTIME_STAMP_FILE);
-  if (!want || !existsSync(path)) return new Set();
-  const bytes = readFileSync(path);
-  if (createHash("sha256").update(bytes).digest("hex") !== want) return new Set();
-  try {
-    const stamp = JSON.parse(bytes.toString("utf8")) as { userOwned?: unknown };
-    return new Set(Array.isArray(stamp.userOwned) ? stamp.userOwned.filter((entry): entry is string => typeof entry === "string") : []);
-  } catch {
-    return new Set();
-  }
+  return userOwnedOfStamp(existsSync(path) ? readFileSync(path, "utf8") : undefined, recorded.get(RUNTIME_STAMP_FILE));
 }
 
 export function pythonPackageByteDrift(dir: string, packageRoot: string): string[] {
