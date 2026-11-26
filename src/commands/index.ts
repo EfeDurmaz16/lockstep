@@ -22,6 +22,8 @@ const VECTORS_FLAGS: readonly FlagSpec[] = [
   { name: "--id", kind: "value", summary: "only this vector id" },
   { name: "--cache-dir", kind: "value", summary: "where generated kits and host builds are kept (default .vector-cache)" },
   { name: "--descriptors", kind: "value", summary: "export: write descriptors.lock.json to this file" },
+  { name: "--kit", kind: "value", summary: "descriptors: the generated kit to read" },
+  { name: "--config", kind: "value", summary: "descriptors: lockstep.yaml to read, as generate takes it" },
   { name: "--json", kind: "boolean", summary: "print lockstep.vectors/v1 JSON" },
   { name: "--pure", kind: "boolean", summary: "also run the pure cases through each runtime's own tests" },
 ];
