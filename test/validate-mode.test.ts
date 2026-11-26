@@ -1,17 +1,55 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
+import { importTsKit, listen, runPythonProbe, sendJson, writeNativeKit } from "./helpers/native-kit.js";
 import { writeGenerated } from "../src/write.js";
 import { startReferenceServer } from "../src/serve.js";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { spawnSyncPython } from "../src/python-floor.js";
 import ts from "typescript";
 
-// Opt-in response validation: off, the client hands back whatever the server
-// said; on, a retyped value or missing required field throws ValidationError
-// naming the path. The typed surface is a promise; validate makes it a check.
+function compileKit(dir: string, name: string): void {
+  const source = ts.transpileModule(String(require("node:fs").readFileSync(join(dir, name))), {
+    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
+  }).outputText.replace(/from "\.\/sdk\.ts"/g, 'from "./sdk.js"');
+  writeFileSync(join(dir, name.replace(/\.ts$/, ".js")), source);
+}
+
+/** Strict tsc diagnostics of a probe file typed against the kit's own module tree (design-pr6 6.8: real tools). */
+function typecheck(dir: string, probe: string): string[] {
+  const file = join(dir, "probe.ts");
+  writeFileSync(file, probe);
+  const config = ts.readConfigFile(join(dir, "tsconfig.sdk.json"), ts.sys.readFile).config as object;
+  const parsed = ts.parseJsonConfigFileContent(config, ts.sys, dir);
+  const program = ts.createProgram([file], { ...parsed.options, noEmit: true });
+  return ts.getPreEmitDiagnostics(program)
+    .filter((diagnostic) => diagnostic.file?.fileName === file)
+    .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+}
+
+/** A server that answers every request with the current body. */
+async function bodyServer(): Promise<{ url: string; serve(body: unknown): void; close(): Promise<void> }> {
+  let current: unknown = {};
+  const server = await listen((_request, response) => sendJson(response, 200, current));
+  return { url: server.url, serve: (body) => { current = body; }, close: server.close };
+}
+
+/*
+ * design-pr6 6.8: these tests pinned `validate: true` / `validate=True`, a client-side schema walker that
+ * the native kits removed (CHANGELOG: "validate: true response validation ... gone"). Classes:
+ *   TypeScript validate:true rejecting a retyped field or a missing required one (b, removed by design; the
+ *     TypeScript client returns what the server said, asserted below)
+ *   Python validate=True with ValidationError.path (b, rewritten: strict_responses=True raises the kit's
+ *     ValidationError through pydantic, and the cause names the field)
+ *   Python strict_response_validation=True raising the kit's type (b, folded into strict_responses)
+ *   a coercible "3" rejected under validate=True (b, removed with validate: strict_responses is pydantic
+ *     validation, which reads "3" as 3; lenient mode still hands "3" back untouched, asserted below)
+ *   nullable refs and site nullability through the TypeScript walker (b, rewritten: the TypeScript types
+ *     are checked with tsc, the runtime acceptance with Python strict_responses)
+ */
+// Lenient by default: the client hands back whatever the server said. Strict on request (Python
+// strict_responses): a retyped value or a missing required field raises the kit's ValidationError.
 const SPEC = JSON.stringify({
   openapi: "3.0.3", info: { title: "V", version: "1.0.0" }, servers: [{ url: "https://v.example" }],
   paths: { "/things/{id}": { get: {
@@ -21,86 +59,60 @@ const SPEC = JSON.stringify({
   } } },
 });
 
-function compileKit(dir: string, name: string): void {
-  const source = ts.transpileModule(String(require("node:fs").readFileSync(join(dir, name))), {
-    compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
-  }).outputText.replace(/from "\.\/sdk\.ts"/g, 'from "./sdk.js"');
-  writeFileSync(join(dir, name.replace(/\.ts$/, ".js")), source);
-}
-
 describe("opt-in response validation", () => {
-  it("throws a pathed ValidationError only when validate is on", async () => {
+  it("hands the server's value back untouched in TypeScript", async () => {
     const ir = parseOpenApi("v", SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const dir = mkdtempSync(join(tmpdir(), "val-"));
-    writeGenerated(dir, files);
-    compileKit(dir, "sdk.ts");
-    const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-    const Client = mod.VClient ?? mod[Object.keys(mod).find((key) => key.endsWith("Client") && !key.startsWith("Async")) ?? ""];
-    const lie = { id: "thing_1", count: "three" };
-    const original = globalThis.fetch;
-    globalThis.fetch = (async () => new Response(JSON.stringify(lie), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const { dir } = writeNativeKit(ir, "val-");
+    const mod = await importTsKit(dir);
+    const Client = mod.VClient as new (options: object) => { things: { get(id: string): Promise<unknown> } };
+    const server = await bodyServer();
     try {
-      const loose = new Client({ baseUrl: "http://stub" });
-      await expect(loose.things.get("thing_1")).resolves.toEqual(lie);
-      const strict = new Client({ baseUrl: "http://stub", validate: true });
-      await expect(strict.things.get("thing_1")).rejects.toMatchObject({ name: "ValidationError", path: "$.count" });
-      globalThis.fetch = (async () => new Response(JSON.stringify({ count: 3 }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
-      await expect(strict.things.get("thing_1")).rejects.toMatchObject({ name: "ValidationError", path: "$.id" });
+      const lie = { id: "thing_1", count: "three" };
+      server.serve(lie);
+      await expect(new Client({ baseUrl: server.url, maxRetries: 0 }).things.get("thing_1")).resolves.toEqual(lie);
     } finally {
-      globalThis.fetch = original;
+      await server.close();
     }
   }, 60000);
 
-  it("raises the same ValidationError from the Python client", () => {
+  it("raises the kit's ValidationError from the Python client under strict_responses", async () => {
     const ir = parseOpenApi("v", SPEC);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const dir = mkdtempSync(join(tmpdir(), "valpy-"));
-    writeGenerated(dir, files);
-    const probe = `
-import httpx, json, sys
-sys.path.insert(0, ${JSON.stringify(dir)})
+    const { dir } = writeNativeKit(ir, "valpy-");
+    const bodies = [{ id: "thing_1", count: "three" }, { id: "thing_1", count: "three" }, { id: "thing_1", count: "3" }, { count: 3 }];
+    let served = 0;
+    const server = await listen((_request, response) => sendJson(response, 200, bodies[Math.min(served++, bodies.length - 1)]));
+    try {
+      const run = await runPythonProbe(dir, `
 import sdk
-
-def respond(request):
-    return httpx.Response(200, json=BODY, request=request)
-
-BODY = {"id": "thing_1", "count": "three"}
-with httpx.Client(transport=httpx.MockTransport(respond)) as http:
-    loose = sdk.VClient("http://stub", http_client=http)
-    assert loose.things.get("thing_1")["count"] == "three"
-    assert loose.raw.getThing("thing_1")["count"] == "three"
-    strict = sdk.VClient("http://stub", validate=True, http_client=http)
-    try:
-        strict.things.get("thing_1")
-        print("NO_RAISE")
-    except sdk.ValidationError as error:
-        print("RAISED", error.path)
-    pydantic_strict = sdk.VClient("http://stub", strict_response_validation=True, http_client=http)
-    try:
-        pydantic_strict.things.get("thing_1")
-        print("STRICT_NO_RAISE")
-    except sdk.ValidationError:
-        print("STRICT_RAISED_KIT_TYPE")
-    # A coercible lie: the default surface hands back "3" untouched like TypeScript,
-    # and validate=True rejects it instead of quietly turning it into 3.
-    BODY = {"id": "thing_1", "count": "3"}
-    print("LOOSE", json.dumps(loose.things.get("thing_1")["count"]))
-    try:
-        strict.things.get("thing_1")
-        print("COERCED")
-    except sdk.ValidationError as error:
-        print("RAISED", error.path)
-`;
-    const run = spawnSyncPython(["-c", probe], { encoding: "utf8", env: { ...process.env, UV_CACHE_DIR: "/tmp/lockstep-uv-cache" } });
-    expect(run.status, String(run.stderr)).toBe(0);
-    expect(String(run.stdout).trim()).toBe('RAISED $.count\nSTRICT_RAISED_KIT_TYPE\nLOOSE "3"\nRAISED $.count');
+url = ${JSON.stringify(server.url)}
+loose = sdk.VClient(base_url=url, max_retries=0)
+strict = sdk.VClient(base_url=url, max_retries=0, strict_responses=True)
+out = []
+out.append(["loose", loose.things.get("thing_1").count])
+try:
+    strict.things.get("thing_1")
+    out.append(["strict", "no raise"])
+except sdk.ValidationError as error:
+    out.append(["strict", "count" in str(error.__cause__)])
+out.append(["loose", loose.things.get("thing_1").count])
+try:
+    strict.things.get("thing_1")
+    out.append(["missing", "no raise"])
+except sdk.ValidationError as error:
+    out.append(["missing", "id" in str(error.__cause__)])
+print(json.dumps(out))
+`);
+      expect(run.code, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toEqual([["loose", "three"], ["strict", true], ["loose", "3"], ["missing", true]]);
+    } finally {
+      await server.close();
+    }
   }, 60000);
 });
 
 // Review F1: the OpenAPI 3.0 nullable-ref idiom (nullable: true beside
 // allOf: [$ref]) must keep its nullability through the IR, the typed surface,
-// and the runtime walker: a legitimate null is not a validation failure.
+// and strict decoding: a legitimate null is not a validation failure.
 const NULLABLE_REF = JSON.stringify({
   openapi: "3.0.3", info: { title: "N", version: "1.0.0" }, servers: [{ url: "https://n.example" }],
   paths: { "/items/{id}": { get: {
@@ -112,24 +124,25 @@ const NULLABLE_REF = JSON.stringify({
 });
 
 describe("nullable refs survive the allOf collapse", () => {
-  it("types the field nullable and accepts a null under validate", async () => {
+  it("types the field nullable and accepts a null under strict decoding", async () => {
     const ir = parseOpenApi("n", NULLABLE_REF);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toMatch(/loose: [A-Za-z]+ \| null/);
-    const dir = mkdtempSync(join(tmpdir(), "nref-"));
-    writeGenerated(dir, files);
-    compileKit(dir, "sdk.ts");
-    const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-    const Client = mod.NClient;
-    const original = globalThis.fetch;
-    globalThis.fetch = (async () => new Response(JSON.stringify({ id: "x", loose: null }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const { dir } = writeNativeKit(ir, "nref-");
+    expect(typecheck(dir, `import type { NClient } from "./sdk/index.ts";
+type Got = Awaited<ReturnType<NClient["items"]["get"]>>;
+export const accepted: Got["loose"] = null;
+`)).toEqual([]);
+    const server = await bodyServer();
+    server.serve({ id: "x", loose: null });
     try {
-      const strict = new Client({ baseUrl: "http://stub", validate: true });
-      await expect(strict.items.get("x")).resolves.toEqual({ id: "x", loose: null });
-      globalThis.fetch = (async () => new Response(JSON.stringify({ id: "x", loose: { name: 1 } }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
-      await expect(strict.items.get("x")).rejects.toMatchObject({ name: "ValidationError", path: "$.loose.name" });
+      const run = await runPythonProbe(dir, `
+import sdk
+client = sdk.NClient(base_url=${JSON.stringify(server.url)}, max_retries=0, strict_responses=True)
+print(json.dumps(client.items.get("x").loose))
+`);
+      expect(run.code, run.stderr).toBe(0);
+      expect(JSON.parse(run.stdout)).toBeNull();
     } finally {
-      globalThis.fetch = original;
+      await server.close();
     }
   }, 60000);
 });
@@ -152,23 +165,30 @@ describe("site nullability is independent of walk order", () => {
   for (const nullableFirst of [false, true]) {
     it(`holds when the ${nullableFirst ? "nullable" : "strict"} site is walked first`, async () => {
       const ir = parseOpenApi("o", ORDER_SPEC(nullableFirst));
-      const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-      const dir = mkdtempSync(join(tmpdir(), "ord-"));
-      writeGenerated(dir, files);
-      compileKit(dir, "sdk.ts");
-      const mod = await import(pathToFileURL(join(dir, "sdk.js")).href);
-      const strict = new mod.OClient({ baseUrl: "http://stub", validate: true });
-      const original = globalThis.fetch;
-      const serve = (body: unknown) => {
-        globalThis.fetch = (async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
-      };
+      const { dir } = writeNativeKit(ir, "ord-");
+      expect(typecheck(dir, `import type { OClient } from "./sdk/index.ts";
+export const loose: Awaited<ReturnType<OClient["loose"]["get"]>>["w"] = null;
+// @ts-expect-error the strict site is not nullable
+export const strict: Awaited<ReturnType<OClient["strict"]["get"]>>["w"] = null;
+`)).toEqual([]);
+      const server = await bodyServer();
+      server.serve({ w: null });
       try {
-        serve({ w: null });
-        await expect(strict.loose.get()).resolves.toEqual({ w: null });
-        serve({ w: null });
-        await expect(strict.strict.get()).rejects.toMatchObject({ name: "ValidationError" });
+        const run = await runPythonProbe(dir, `
+import sdk
+client = sdk.OClient(base_url=${JSON.stringify(server.url)}, max_retries=0, strict_responses=True)
+out = {"loose": client.loose.get().w}
+try:
+    client.strict.get()
+    out["strict"] = "accepted"
+except sdk.ValidationError:
+    out["strict"] = "ValidationError"
+print(json.dumps(out))
+`);
+        expect(run.code, run.stderr).toBe(0);
+        expect(JSON.parse(run.stdout)).toEqual({ loose: null, strict: "ValidationError" });
       } finally {
-        globalThis.fetch = original;
+        await server.close();
       }
     }, 60000);
   }
