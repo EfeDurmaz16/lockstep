@@ -398,25 +398,29 @@ export const ce04 = defineCriterion({
 // reads Order.total as a string. The raw document is unchanged.
 // ------------------------------------------------------------------------------------------------
 
-const MODEL_HOOK = "    const report = await runLocalCheck(ir, {";
+// The engine generates the check kit in subjects/kit.js from the graph and its legacy view; a plant
+// edits a copy of that view (it is frozen) before the kit is written, so the kit's model is wrong
+// while the stand-in still answers from the spec. Version 1 planted runLocalCheck of the deleted engine.
+const MODEL_HOOK = "    const kit = generateKit(contract.graph, inputs, { view: toLegacyIr(contract.graph, { doc: contract.doc }) });";
+const MODEL_EDIT = "const benchEdit = (ir, name, edit) => { const has = (p, k) => (p instanceof Map ? p.has(k) : Boolean(p) && k in p); const one = (s) => { if (!s || s.name !== name) return s; const c = { ...s, properties: s.properties instanceof Map ? new Map(s.properties) : { ...s.properties }, ...(Array.isArray(s.required) ? { required: [...s.required] } : {}) }; edit(c, has); return c; }; const v = ir.schemas; const schemas = v instanceof Map ? new Map([...v].map(([k, s]) => [k, one(s)])) : Array.isArray(v) ? v.map(one) : Object.fromEntries(Object.entries(v ?? {}).map(([k, s]) => [k, one(s)])); if (![...(schemas instanceof Map ? schemas.values() : Object.values(schemas))].some((s) => s && s.__benchEdited)) throw new Error(`bench plant: no ${name} in the model`); return { ...ir, schemas }; };";
 function modelPlant(code: string, describe: string): Plant {
-  return { file: "commands/check.js", find: MODEL_HOOK, replace: `    { ${code} }\n${MODEL_HOOK}`, describe };
+  return { file: "subjects/kit.js", find: MODEL_HOOK, replace: `    let ir = toLegacyIr(contract.graph, { doc: contract.doc }); ${MODEL_EDIT} ${code}\n    const kit = generateKit(contract.graph, inputs, { view: ir });`, describe };
 }
-/** Code run inside the planted check command: find a schema by name whatever container the model uses. */
-const FIND_SCHEMA = 'const benchList = (v) => (v instanceof Map ? [...v.values()] : Array.isArray(v) ? v : Object.values(v ?? {})); const benchHas = (p, k) => (p instanceof Map ? p.has(k) : Boolean(p) && k in p);';
 const N2 = modelPlant(
-  `${FIND_SCHEMA} const s = benchList(ir.schemas).find((x) => x && x.name === "Customer"); if (!s || !benchHas(s.properties, "email")) throw new Error("bench plant: no Customer.email in the model"); if (s.properties instanceof Map) s.properties.delete("email"); else delete s.properties.email; if (Array.isArray(s.required)) s.required = s.required.filter((n) => n !== "email");`,
+  'ir = benchEdit(ir, "Customer", (s, has) => { if (!has(s.properties, "email")) throw new Error("bench plant: no Customer.email in the model"); if (s.properties instanceof Map) s.properties.delete("email"); else delete s.properties.email; if (Array.isArray(s.required)) s.required = s.required.filter((n) => n !== "email"); s.__benchEdited = true; });',
   "the model drops Customer.email (a response field)",
 );
 const N2B = modelPlant(
-  `${FIND_SCHEMA} const s = benchList(ir.schemas).find((x) => x && x.name === "Order"); if (!s || !benchHas(s.properties, "total")) throw new Error("bench plant: no Order.total in the model"); const t = { kind: "string", nullable: false }; if (s.properties instanceof Map) s.properties.set("total", t); else s.properties.total = t;`,
+  'ir = benchEdit(ir, "Order", (s, has) => { if (!has(s.properties, "total")) throw new Error("bench plant: no Order.total in the model"); const t = { kind: "string", nullable: false }; if (s.properties instanceof Map) s.properties.set("total", t); else s.properties.total = t; s.__benchEdited = true; });',
   "the model reads Order.total (integer) as a string",
 );
 
 export const ce05 = defineCriterion({
   id: "check-engine/CE-05",
   area: "check-engine",
-  version: 1,
+  // v2: the plants edit the model the engine's kit is generated from (subjects/kit.js); v1's plant
+  // point, runLocalCheck in commands/check.js, went with the engine before this one.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: false,
