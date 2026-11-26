@@ -31,6 +31,8 @@ LOOSE_ROW_KEYS = ("data", "items", "results")
 ENVELOPE_SKIP = ("errors", "error", "warnings", "messages", "pagination", "meta", "metadata", "links", "cursors", "cursor", "next_cursor", "success", "has_more", "result_info")
 
 HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested"
+# A server that ignores the continuation answers the page just read again; the walk fails closed instead of looping.
+NO_PROGRESS = "pagination made no progress: repeated page"
 
 _LINK = re.compile(r"<([^>]*)>\s*((?:;\s*[^;,]+)*)")
 
@@ -58,6 +60,15 @@ def loose_cursor(body: object) -> object:
             if nested is not None:
                 return nested
     return None
+
+
+def same_items(left: List[object], right: List[object]) -> bool:
+    """True when two pages carry the same items (canonical JSON)."""
+
+    def canonical(items: List[object]) -> str:
+        return json.dumps(items, sort_keys=True, separators=(",", ":"), default=str)
+
+    return canonical(left) == canonical(right)
 
 
 def page_items(page: DescriptorPage, body: object) -> List[object]:

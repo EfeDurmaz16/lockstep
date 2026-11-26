@@ -442,6 +442,34 @@ func TestPageTokenRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAPageThatRepeatsThePreviousItemsFailsClosed(t *testing.T) {
+	steps := []PageStep{
+		{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{"next_cursor"}},
+		{Kind: "page", Param: &Slot{In: "query", Name: "page"}, Start: 1},
+		{Kind: "offset", Param: &Slot{In: "query", Name: "offset"}},
+	}
+	for _, step := range steps {
+		// A fresh cursor on every page, so only the repeated items show the server made no progress.
+		s := server(t,
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c1"}`),
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c2"}`),
+			json200(`{"data":[{"id":"same"}],"next_cursor":"c3"}`),
+		)
+		op := &Operation{ID: "items.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+			Fields: []Param{{Wire: step.Param.Name, In: "query"}}, Page: &PageSpec{Items: []any{"data"}, Step: step}}
+		c := client(t, testConstants(s.URL))
+		var err error
+		for _, e := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+			if e != nil {
+				err = e
+			}
+		}
+		if !IsDecodeError(err) || !strings.Contains(err.Error(), "pagination made no progress: repeated page") || len(s.Requests()) != 2 {
+			t.Fatalf("%s: err %v after %d requests", step.Kind, err, len(s.Requests()))
+		}
+	}
+}
+
 func TestStreamDialect(t *testing.T) {
 	sse := http.Header{"Content-Type": {"text/event-stream"}}
 	s := server(t,

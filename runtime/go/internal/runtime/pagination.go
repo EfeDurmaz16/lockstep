@@ -30,6 +30,10 @@ var (
 	envelopeSkip     = map[string]bool{"errors": true, "error": true, "warnings": true, "messages": true, "pagination": true, "meta": true, "metadata": true, "links": true, "cursors": true, "cursor": true, "next_cursor": true, "success": true, "has_more": true, "result_info": true}
 )
 
+// noProgress is the error of a page that repeats the page just read: the
+// server ignored the continuation, so the walk fails closed instead of looping.
+const noProgress = "pagination made no progress: repeated page"
+
 // looseCursorParams are the query names a list without a page spec may take
 // its continuation in.
 var looseCursorParams = []string{"cursor", "page_token", "pageToken", "starting_after", "after", "next_cursor", "page_cursor"}
@@ -43,6 +47,7 @@ type Page[T any] struct {
 	RequestID string
 
 	raw     []byte
+	items   []byte
 	client  *Client
 	op      *Operation
 	in      Input
@@ -63,7 +68,15 @@ func (p *Page[T]) GetNextPage(ctx context.Context) (*Page[T], error) {
 	if p.next == nil {
 		return nil, errors.New("there is no next page")
 	}
-	return fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
+	next, err := fetchPage[T](ctx, p.client, p.op, p.in, p.opts, *p.next)
+	if err != nil {
+		return nil, err
+	}
+	// No progress: a full page equal to the one just read means the server ignored the continuation.
+	if next.items != nil && bytes.Equal(next.items, p.items) {
+		return nil, p.client.transportFailure(p.op, KindDecode, errors.New(noProgress))
+	}
+	return next, nil
 }
 
 // NextPageToken is an opaque token for the next page: pass it with
@@ -212,6 +225,7 @@ func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, o
 	}
 	if len(items) > 0 {
 		data, _ := json.Marshal(items)
+		page.items = data
 		if err := decodeInto(data, &page.Items); err != nil {
 			return nil, c.transportFailure(op, KindDecode, fmt.Errorf("the page items did not decode: %w", err))
 		}

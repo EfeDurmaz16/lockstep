@@ -3,6 +3,8 @@ import type { DescriptorPage, DescriptorSlot, OperationDescriptor, ValuePath } f
 import { RedirectRefusedError, ResponseDecodeError, ValidationError } from "./errors.ts";
 
 const HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested";
+/** A server that ignores the continuation answers the page just read again; the walk fails closed instead of looping. */
+export const NO_PROGRESS = "pagination made no progress: repeated page";
 
 // Lists (design 5.4): one Page type and one stepper per page kind. A stepper answers one question: given the
 // request that produced this page and its response, what edit makes the next request, or is this the last
@@ -278,7 +280,10 @@ export class Page<Item, Body = unknown> {
     if ("error" in next) throw next.error;
     // Narrowed by "in", not by done: a consumer compiling the kit without strictNullChecks narrows only that way.
     if (!("edit" in next)) throw new ValidationError({ message: "this is the last page" });
-    return fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
+    const page = await fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
+    // No progress: a full page equal to the one just read means the server ignored the continuation.
+    if (page.items.length && canonical(page.items) === canonical(this.items)) throw new ResponseDecodeError({ message: NO_PROGRESS });
+    return page;
   }
 
   async *iterPages(): AsyncGenerator<Page<Item, Body>> {

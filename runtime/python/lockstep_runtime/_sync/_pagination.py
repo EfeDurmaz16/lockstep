@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Iterator, Generic, List, Optional, Type, TypeV
 import httpx
 
 from .._descriptor import CallInput, OperationDescriptor, RequestOptions, page_of
-from .._errors import ApiError
+from .._errors import ApiError, ResponseDecodeError
 from .._guards import is_dict
-from .._paging import Edit, decode_token, encode_token, next_edit, page_items
+from .._paging import NO_PROGRESS, Edit, decode_token, encode_token, next_edit, page_items, same_items
 
 if TYPE_CHECKING:
     from ._client import SyncAPIClient
@@ -36,6 +36,7 @@ class SyncPage(Generic[_T]):
         self.response: httpx.Response = response
         self.request_id: Optional[str] = request_id
         raw = page_items(page_of(op), body)
+        self._raw: List[object] = raw
         self.items: List[_T] = [self._cast(value) for value in raw]
         # A next page that may not be asked for raises from get_next_page, after this page's items, as in TypeScript and Go.
         self._error: Optional[ApiError] = None
@@ -72,7 +73,11 @@ class SyncPage(Generic[_T]):
             raise self._error
         if self._next is None:
             raise RuntimeError("this is the last page: check has_next_page() first")
-        return _fetch(self._client, self._op, self._input, self._item, self._options, self._next)
+        page = _fetch(self._client, self._op, self._input, self._item, self._options, self._next)
+        # No progress: a full page equal to the one just read means the server ignored the continuation.
+        if page._raw and same_items(page._raw, self._raw):
+            raise ResponseDecodeError(NO_PROGRESS)
+        return page
 
     def iter_pages(self) -> Iterator[SyncPage[_T]]:
         page: SyncPage[_T] = self
