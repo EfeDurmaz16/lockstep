@@ -26,6 +26,8 @@ function list(values: readonly string[]): string {
 
 export function emitPackage(ctx: EmitContext, layout: PyLayout): KitFile[] {
   const identity = ctx.model.identity;
+  // Only a declared license and repository, as package.json: the publish proof reads both manifests back.
+  const publish = ctx.inputs.client.identity.publish;
   const floor = parsePythonFloor(ctx.inputs.options.pythonFloor);
   const top = layout.pkg.includes("/") ? layout.pkg.slice(0, layout.pkg.indexOf("/")) : layout.pkg;
   const description = ctx.graph.api.description?.trim() ? firstSentence(ctx.graph.api.description) : `Python SDK for ${identity.product}.`;
@@ -42,8 +44,10 @@ export function emitPackage(ctx: EmitContext, layout: PyLayout): KitFile[] {
     `description = ${toml(description)}`,
     `readme = "README.md"`,
     `requires-python = ">=${floor.text}"`,
+    ...(publish?.license ? [`license = ${toml(publish.license)}`] : []),
     `classifiers = [\n${classifiers.map((row) => `  ${toml(row)},`).join("\n")}\n]`,
     `dependencies = [\n${PY_DEPENDENCIES.map((row) => `  ${toml(row)},`).join("\n")}\n]`,
+    ...(publish?.repository ? ["", "[project.urls]", `Repository = ${toml(publish.repository)}`] : []),
     "",
     "[dependency-groups]",
     `dev = ${list(PY_DEV)}`,
