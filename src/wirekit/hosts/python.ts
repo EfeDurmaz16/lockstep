@@ -28,6 +28,7 @@ import enum
 import importlib
 import importlib.util
 import inspect
+import io
 import json
 import logging
 import os
@@ -47,6 +48,8 @@ except Exception:
     pass
 
 MAX_ITEMS = 10000
+# The runner reads JSON in JavaScript: an integer outside the safe range goes as its exact digits.
+SAFE_INTEGER = 2**53 - 1
 _START_ENV = dict(os.environ)
 _LOOP = asyncio.new_event_loop()
 asyncio.set_event_loop(_LOOP)
@@ -100,8 +103,10 @@ def _is_pydantic_iter(value):
 def jsonable(value, depth=0):
     if depth > 64:
         return "[too deep]"
-    if value is None or isinstance(value, (bool, int, str)):
+    if value is None or isinstance(value, (bool, str)):
         return value
+    if isinstance(value, int):
+        return str(value) if abs(value) > SAFE_INTEGER else value
     if isinstance(value, float):
         return value if value == value and value not in (float("inf"), float("-inf")) else str(value)
     if isinstance(value, enum.Enum):
@@ -116,10 +121,18 @@ def jsonable(value, depth=0):
         return {str(k): jsonable(v, depth + 1) for k, v in value.items()}
     if isinstance(value, (list, tuple, set, frozenset)):
         return [jsonable(v, depth + 1) for v in value]
+    content = safe_attr(value, "content")
+    if isinstance(content, (bytes, bytearray)) and safe_attr(value, "response") is not None:
+        # A binary response object (a Lockstep BinaryResponse): its bytes.
+        return {"base64": base64.b64encode(bytes(content)).decode("ascii")}
+    if callable(safe_attr(value, "has_next_page")) and safe_attr(value, "body") is not None:
+        # A first page: the body it decoded.
+        return jsonable(value.body, depth + 1)
     dump = safe_attr(value, "model_dump")
     if callable(dump):
+        # Wire names (aliases): a field the SDK renamed (type_) is compared under the name the server sent.
         try:
-            return jsonable(dump(mode="json"), depth + 1)
+            return jsonable(dump(mode="json", by_alias=True), depth + 1)
         except TypeError:
             return jsonable(dump(), depth + 1)
     to_dict = safe_attr(value, "to_dict")
@@ -317,7 +330,7 @@ def load(message):
                 missing.add(key)
         else:
             missing.add(key)
-    _STATE.update({"loaded": True, "client": client, "aclient": aclient, "dclient": dclient, "adclient": adclient, "construct_error": construct_error, "adapter": adapter, "bindings": bindings, "missing": missing})
+    _STATE.update({"loaded": True, "module": module, "client": client, "aclient": aclient, "dclient": dclient, "adclient": adclient, "construct_error": construct_error, "adapter": adapter, "bindings": bindings, "missing": missing})
     return {"operations": len(bindings) - len(missing), "missing": sorted(missing)}
 
 
@@ -330,6 +343,36 @@ def bind_group(out, fields, values, group, lower=False):
         if lookup not in names:
             raise HostArgError(group + " parameter " + key + " has no keyword in the binding")
         out[names[lookup]] = value
+
+
+def file_input(spec):
+    """The vector file convention { "$file": { base64, filename?, contentType?, as } } as a Python file input."""
+    data = base64.b64decode(spec.get("base64", ""))
+    name = spec.get("filename")
+    kind = spec.get("as", "bytes")
+    if kind == "bytes":
+        return data
+    if kind == "stream":
+        handle = io.BytesIO(data)
+        if name:
+            handle.name = name
+        return handle
+    content_type = spec.get("contentType") or "application/octet-stream"
+    # The SDK's own Upload type when it exports one (a Lockstep kit), else the (name, content, type) tuple.
+    upload = safe_attr(_STATE.get("module"), "Upload")
+    if isinstance(upload, type):
+        return upload(data, name or "upload", content_type)
+    return (name or "upload", data, content_type)
+
+
+def with_files(value):
+    if isinstance(value, dict):
+        if set(value) == {"$file"} and isinstance(value["$file"], dict):
+            return file_input(value["$file"])
+        return {key: with_files(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [with_files(item) for item in value]
+    return value
 
 
 def build_kwargs(binding, args, pager=None):
@@ -345,7 +388,7 @@ def build_kwargs(binding, args, pager=None):
     bind_group(out, kwargs.get("cookies") or [], args.get("cookies"), "cookie")
     body_plan = kwargs.get("body")
     if "body" in args:
-        body = args["body"]
+        body = with_files(args["body"])
         if body_plan is None:
             raise HostArgError("the call has a body and the binding names no body keyword")
         if body_plan.get("mode") == "fields":
@@ -576,6 +619,12 @@ def finish(produced, mode, limit):
     try:
         if mode == "call":
             value = run(produced) if inspect.isawaitable(produced) else produced
+            first_page = safe_attr(value, "first_page")
+            if callable(first_page) and not callable(safe_attr(value, "has_next_page")):
+                # A sync paginator: calling the list without iterating is its first page.
+                value = first_page()
+                if inspect.isawaitable(value):
+                    value = run(value)
             outcome = {"kind": "value", "value": jsonable(value)}
             found = request_id_of(value)
             if found is not None:

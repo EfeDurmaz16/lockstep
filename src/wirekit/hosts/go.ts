@@ -90,7 +90,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	sdk ${JSON.stringify(options.module)}
 )
@@ -227,7 +226,42 @@ func encode(value reflect.Value) any {
 	if err != nil {
 		return "unencodable value: " + err.Error()
 	}
-	return json.RawMessage(data)
+	var decoded any
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.UseNumber()
+	if dec.Decode(&decoded) != nil {
+		return json.RawMessage(data)
+	}
+	return safeNumbers(decoded)
+}
+
+// maxSafeInteger is the largest integer a float64 (the runner's JSON reader) holds exactly.
+const maxSafeInteger = 1<<53 - 1
+
+// safeNumbers turns an integer outside the range a float64 holds exactly into its decimal string, so no digit is lost.
+func safeNumbers(value any) any {
+	switch v := value.(type) {
+	case json.Number:
+		text := v.String()
+		if !strings.ContainsAny(text, ".eE") {
+			n, err := strconv.ParseInt(text, 10, 64)
+			if err != nil || n > maxSafeInteger || n < -maxSafeInteger {
+				return text
+			}
+		}
+		return v
+	case map[string]any:
+		for key, item := range v {
+			v[key] = safeNumbers(item)
+		}
+		return v
+	case []any:
+		for i, item := range v {
+			v[i] = safeNumbers(item)
+		}
+		return v
+	}
+	return value
 }
 
 func typeName(value any) string {
@@ -631,6 +665,88 @@ func (w *warnLines) Handle(_ context.Context, record slog.Record) error {
 func (w *warnLines) WithAttrs([]slog.Attr) slog.Handler { return w }
 func (w *warnLines) WithGroup(string) slog.Handler      { return w }
 
+// fileSpec is the vectors' { "$file": { base64, filename?, contentType?, as } } convention.
+type fileSpec struct {
+	Base64      string \`json:"base64"\`
+	Filename    string \`json:"filename"\`
+	ContentType string \`json:"contentType"\`
+	As          string \`json:"as"\`
+}
+
+// splitFiles takes the top-level "$file" members out of a JSON object body: the rest is unmarshaled as it is.
+func splitFiles(raw json.RawMessage) (json.RawMessage, map[string]fileSpec, error) {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(raw, &object) != nil {
+		return raw, nil, nil
+	}
+	files := map[string]fileSpec{}
+	for key, value := range object {
+		var wrapper map[string]json.RawMessage
+		if json.Unmarshal(value, &wrapper) != nil || len(wrapper) != 1 || wrapper["$file"] == nil {
+			continue
+		}
+		var spec fileSpec
+		if err := json.Unmarshal(wrapper["$file"], &spec); err != nil {
+			return nil, nil, fmt.Errorf("%s.$file: %v", key, err)
+		}
+		files[key] = spec
+		delete(object, key)
+	}
+	if len(files) == 0 {
+		return raw, nil, nil
+	}
+	rest, err := json.Marshal(object)
+	return rest, files, err
+}
+
+// setFiles puts each file into the struct field its json tag names: a []byte field gets the bytes, a file
+// struct (Reader, Name, ContentType, the runtime's File) gets a reader over them.
+func setFiles(target reflect.Value, files map[string]fileSpec) error {
+	for key, spec := range files {
+		data, err := base64.StdEncoding.DecodeString(spec.Base64)
+		if err != nil {
+			return fmt.Errorf("%s.$file.base64: %v", key, err)
+		}
+		index := -1
+		for i := 0; i < target.NumField(); i++ {
+			if jsonTag(target.Type().Field(i)) == key {
+				index = i
+			}
+		}
+		if index < 0 {
+			return fmt.Errorf("the body struct %s has no field for %s", target.Type().Name(), key)
+		}
+		field := target.Field(index)
+		holder := field
+		if field.Kind() == reflect.Pointer {
+			holder = reflect.New(field.Type().Elem()).Elem()
+		}
+		switch {
+		case holder.Kind() == reflect.Slice && holder.Type().Elem().Kind() == reflect.Uint8:
+			holder.SetBytes(data)
+		case holder.Kind() == reflect.Struct && holder.FieldByName("Reader").IsValid():
+			var reader io.Reader = strings.NewReader(string(data))
+			if spec.As == "stream" {
+				// A reader that is not in memory: the SDK must stream it.
+				reader = io.MultiReader(reader)
+			}
+			holder.FieldByName("Reader").Set(reflect.ValueOf(reader))
+			if name := holder.FieldByName("Name"); name.IsValid() && name.Kind() == reflect.String {
+				name.SetString(spec.Filename)
+			}
+			if kind := holder.FieldByName("ContentType"); kind.IsValid() && kind.Kind() == reflect.String {
+				kind.SetString(spec.ContentType)
+			}
+		default:
+			return fmt.Errorf("the body field for %s is %s, not bytes or a file", key, field.Type())
+		}
+		if field.Kind() == reflect.Pointer {
+			field.Set(holder.Addr())
+		}
+	}
+	return nil
+}
+
 func buildIn(method reflect.Value, b binding, args *callArgs, withBody bool) ([]reflect.Value, error) {
 	t := method.Type()
 	in := []reflect.Value{reflect.ValueOf(context.Background())}
@@ -662,18 +778,27 @@ func buildIn(method reflect.Value, b binding, args *callArgs, withBody bool) ([]
 		index++
 		if !hasBody {
 			in = append(in, reflect.Zero(target))
-		} else if target.Kind() == reflect.Pointer {
-			holder := reflect.New(target.Elem())
-			if err := json.Unmarshal(args.Body, holder.Interface()); err != nil {
-				return nil, fmt.Errorf("body: %v", err)
-			}
-			in = append(in, holder)
 		} else {
-			holder := reflect.New(target)
-			if err := json.Unmarshal(args.Body, holder.Interface()); err != nil {
+			elem := target
+			if target.Kind() == reflect.Pointer {
+				elem = target.Elem()
+			}
+			holder := reflect.New(elem)
+			body, files, err := splitFiles(args.Body)
+			if err != nil {
 				return nil, fmt.Errorf("body: %v", err)
 			}
-			in = append(in, holder.Elem())
+			if err := json.Unmarshal(body, holder.Interface()); err != nil {
+				return nil, fmt.Errorf("body: %v", err)
+			}
+			if err := setFiles(holder.Elem(), files); err != nil {
+				return nil, fmt.Errorf("body: %v", err)
+			}
+			if target.Kind() == reflect.Pointer {
+				in = append(in, holder)
+			} else {
+				in = append(in, holder.Elem())
+			}
 		}
 	} else if hasBody && withBody {
 		return nil, errors.New("the call has a body and the binding names no body")
@@ -842,9 +967,7 @@ func readAll(value reflect.Value) any {
 	if closer, ok := value.Interface().(io.Closer); ok {
 		closer.Close()
 	}
-	if utf8.Valid(data) {
-		return string(data)
-	}
+	// A reader is a binary answer: its bytes, whatever they spell.
 	return map[string]any{"base64": base64.StdEncoding.EncodeToString(data)}
 }
 

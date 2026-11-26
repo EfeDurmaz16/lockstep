@@ -27,6 +27,8 @@ let derived: unknown;
 /** What the client constructor threw: every call of this load answers it, marked at "construct". */
 let constructError: TypedError | undefined;
 let adapter: Adapter | undefined;
+/** The SDK module's own stream-to-file helper (a Lockstep kit's fileFromStream), for "$file" inputs read as a stream. */
+let fileFromStream: ((stream: ReadableStream<Uint8Array>, name: string, options?: { type?: string }) => unknown) | undefined;
 
 // An SDK's default logger is the console. Warnings a call logs are recorded for its outcome and still reach stderr.
 let warnings: string[] | undefined;
@@ -71,15 +73,56 @@ function resolvePath(root: unknown, path: string[]): Fn | undefined {
   return typeof current === "function" ? (current as Fn).bind(owner) : undefined;
 }
 
+/**
+ * The vector file convention { $file: { base64, filename?, contentType?, as } } as the SDK's own file inputs: bytes,
+ * a File, or a stream through the module's fileFromStream (a plain ReadableStream when it has none).
+ */
+function fileInputs(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(fileInputs);
+  if (value === null || typeof value !== "object") return value;
+  const record = value as Record<string, unknown>;
+  const spec = record.$file as { base64?: unknown; filename?: string; contentType?: string; as?: string } | undefined;
+  if (Object.keys(record).length === 1 && spec && typeof spec === "object" && typeof spec.base64 === "string") {
+    const bytes = new Uint8Array(Buffer.from(spec.base64, "base64"));
+    const type = spec.contentType ?? "application/octet-stream";
+    if (spec.as === "bytes") return bytes;
+    if (spec.as === "stream") {
+      let offset = 0;
+      const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          if (offset >= bytes.length) controller.close();
+          else {
+            controller.enqueue(bytes.slice(offset, offset + 65_536));
+            offset += 65_536;
+          }
+        },
+      });
+      return fileFromStream ? fileFromStream(stream, spec.filename ?? "blob", { type }) : stream;
+    }
+    return new File([bytes], spec.filename ?? "blob", { type });
+  }
+  return Object.fromEntries(Object.entries(record).map(([key, item]) => [key, fileInputs(item)]));
+}
+
+/** What a call returned, for the runner: a binary answer as { base64 }, a first page as the body it decoded. */
+async function resultValue(value: unknown): Promise<unknown> {
+  if (value instanceof Response) return { base64: Buffer.from(await value.arrayBuffer()).toString("base64") };
+  if (value instanceof Blob) return { base64: Buffer.from(await value.arrayBuffer()).toString("base64") };
+  if (value instanceof ArrayBuffer) return { base64: Buffer.from(value).toString("base64") };
+  const page = value as { body?: unknown; hasNextPage?: unknown } | null;
+  if (page && typeof page === "object" && typeof page.hasNextPage === "function" && "body" in page) return jsonSafe(page.body);
+  return jsonSafe(value);
+}
+
 function slotValues(slots: ArgSlot[], args: CallArgs): unknown[] {
   return slots.map((slot) => {
     switch (slot.slot) {
       case "params":
-        return paramsObject(slot, args);
+        return paramsObject(slot, args.body === undefined ? args : { ...args, body: fileInputs(args.body) });
       case "path":
         return args.path[slot.name];
       case "body":
-        return args.body;
+        return fileInputs(args.body);
       case "query":
         return args.query;
       case "headers":
@@ -105,6 +148,7 @@ async function load(request: LoadRequest): Promise<{ operations: number; missing
   applyEnv(request.env);
   const base = dirname(resolve(request.entry));
   const entry = (await import(moduleUrl(request.entry))) as Record<string, unknown>;
+  fileFromStream = typeof entry.fileFromStream === "function" ? (entry.fileFromStream as typeof fileFromStream) : undefined;
   const classModule = request.client?.module ? ((await import(moduleUrl(request.client.module, base))) as Record<string, unknown>) : entry;
   adapter = request.adapter ? ((await import(moduleUrl(request.adapter))) as Adapter) : undefined;
   client = undefined;
@@ -219,9 +263,9 @@ async function one(request: CallRequest, binding: OpBinding, target: unknown): P
         if (hasWithResponse(started)) {
           const answer = await started.withResponse();
           const id = typeof answer.requestId === "string" ? answer.requestId : typeof answer.request_id === "string" ? answer.request_id : undefined;
-          return { outcome: { kind: "value", value: jsonSafe(answer.data), ...(id !== undefined ? { requestId: id } : {}) } };
+          return { outcome: { kind: "value", value: await resultValue(answer.data), ...(id !== undefined ? { requestId: id } : {}) } };
         }
-        return { outcome: { kind: "value", value: jsonSafe(await started) } };
+        return { outcome: { kind: "value", value: await resultValue(await started) } };
       }
       case "iterate": {
         const items = await collect(started, request.limit);
