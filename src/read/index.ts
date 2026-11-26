@@ -655,8 +655,9 @@ export async function readSdk(root: string, options: ReadOptions = {}): Promise<
   const model: SdkModel = {
     ...assembled,
     notes: [...notes, ...(legacy?.notes ?? []), ...assembled.notes],
-    // The languages only the old extractors read keep their coverage and wrappers in the routes view.
-    ...(legacy && legacyLanguages.some((language) => !hasSyntaxFrontend(language))
+    // The old extractors' coverage and wrappers, whenever they read a language: the routes view takes the coverage
+    // where no client graph exists, and names their transport wrappers either way.
+    ...(legacy && legacyLanguages.some((language) => !notRead.has(language))
       ? { legacyView: { wrappers: [...legacy.wrappers], coverage: { publicMethods: legacy.coverage.publicMethods, reached: legacy.coverage.reached, unreached: [...legacy.coverage.unreached], silentFiles: [...legacy.coverage.silentFiles] } } }
       : {}),
     stats: { ...assembled.stats, ms: Math.round(performance.now() - started) },

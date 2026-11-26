@@ -304,6 +304,8 @@ class Walk {
         if (seen.has(fn.name)) continue;
         seen.add(fn.name);
         if (fn.visibility !== "public" || !isPublicName(fn.name) || getters.has(fn.name)) continue;
+        // Ruby's initialize is the constructor, private whatever the class body says: Formo.new calls it, never a caller.
+        if (this.facts.language === "ruby" && fn.name === "initialize") continue;
         if (statics && !fn.isStatic) continue;
         out.push(fn);
       }

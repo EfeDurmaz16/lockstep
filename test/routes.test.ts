@@ -344,14 +344,18 @@ describe("lockstep routes command", () => {
 });
 
 describe("routes view for a language the old extractors read next to its frontend", () => {
-  // OLD while only the old extractors read Ruby, the view kept their coverage (8 public methods, 8 reached) and their
-  // two transport wrappers. NEW Ruby has the tree-sitter frontend (src/lang.ts), so the client graph counts the
-  // public methods (10, the two wrappers included) and the view names no wrapper.
-  it("takes Ruby's public-method coverage from the client graph", async () => {
+  // The view zeroed coverage and dropped the wrappers for Java, PHP and Ruby although extractLegacy still computes
+  // them, so `routes` no longer printed "Transport wrappers recognized". Ruby now has the tree-sitter frontend next
+  // to the old extractor: the client graph counts the public methods and the old extractor still names its wrappers.
+  it("takes Ruby's public-method coverage from the client graph and keeps the old extractor's transport wrappers", async () => {
     const { readSdk } = await import("../src/read/index.js");
     const { toRouteExtraction } = await import("../src/read/legacy/routes-view.js");
     const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"))).model);
-    expect(view.coverage).toMatchObject({ publicMethods: 10, reached: 9, ratio: 0.9 });
-    expect(view.wrappers).toEqual([]);
+    // OLD 8 of 8 from the old extractor, whose lexer sees no call in getHistory (`_executeGetRequest "user/history"`
+    // has no parentheses), so that method was not counted. NEW the nine API methods of formo.rb, every one reached
+    // (deleteForm through its name-guessed unread site); initialize is the constructor and the three _execute*
+    // wrappers start with "_", so none of them counts.
+    expect(view.coverage).toMatchObject({ publicMethods: 9, reached: 9, ratio: 1 });
+    expect(view.wrappers).toEqual(["Formo._executeGetRequest", "Formo._executePostRequest"]);
   });
 });

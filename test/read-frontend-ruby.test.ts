@@ -540,9 +540,10 @@ describe("Ruby frontend: the Ruby cases of the routes tests, on the new path", (
     ]);
   });
 
-  it("OLD the routes view kept the old extractor's coverage (8 public methods, 8 reached) and its two wrappers; NEW the client graph counts the public methods and names no wrapper", async () => {
+  it("OLD the routes view kept the old extractor's coverage (8 public methods, 8 reached) and its two wrappers; NEW with the old extractor off the client graph counts the nine API methods and no wrapper is named", async () => {
     const view = toRouteExtraction((await readSdk(resolve("test/fixtures/fleet/ruby"), { languages: ["ruby"], legacy: "off" })).model);
-    expect(view.coverage).toMatchObject({ publicMethods: 10 });
+    // initialize is Ruby's constructor, never a public method (src/read/graph/client-graph.ts).
+    expect(view.coverage).toMatchObject({ publicMethods: 9, reached: 9, ratio: 1 });
     expect(view.wrappers).toEqual([]);
   });
 
