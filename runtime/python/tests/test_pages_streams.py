@@ -101,6 +101,25 @@ def test_a_page_that_repeats_the_previous_items_fails_closed(both: Both, step: D
     both.run(scenario)
 
 
+def test_a_cursor_whose_next_is_a_link_follows_the_link_query_and_another_path_ends(both: Both) -> None:
+    pages = listing({"kind": "cursor", "param": {"in": "query", "name": "cursor"}, "next": []}, ["data"])
+
+    async def scenario() -> None:
+        replies = [
+            Reply(body={"data": [{"id": "first"}], "next": "items?cursor=B&snapshot=xyz&limit=1"}),
+            Reply(body={"data": [{"id": "second"}], "next": None}),
+            Reply(body={"data": [{"id": "away"}], "next": "/v1/elsewhere?cursor=B"}),
+        ]
+        with ScriptedServer(replies) as server:
+            client = both.client(server.base_url)
+            assert [row["id"] for row in await both.items(client.list(pages, input=CallInput(query={"limit": 2})))] == ["first", "second"]
+            assert [row["id"] for row in await both.items(client.list(pages))] == ["away"]
+            await both.close(client)
+        assert [request.path for request in server.requests] == ["/v1/items?limit=2", "/v1/items?cursor=B&snapshot=xyz&limit=1", "/v1/items"]
+
+    both.run(scenario)
+
+
 def test_link_header_pages_and_another_origin_ends_or_is_refused(both: Both) -> None:
     async def scenario() -> None:
         with ScriptedServer() as other, ScriptedServer() as server:

@@ -9,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"sync"
@@ -467,6 +468,43 @@ func TestAPageThatRepeatsThePreviousItemsFailsClosed(t *testing.T) {
 		if !IsDecodeError(err) || !strings.Contains(err.Error(), "pagination made no progress: repeated page") || len(s.Requests()) != 2 {
 			t.Fatalf("%s: err %v after %d requests", step.Kind, err, len(s.Requests()))
 		}
+	}
+}
+
+func TestACursorWhoseNextIsALinkFollowsTheLinkQueryAndAnotherPathEnds(t *testing.T) {
+	s := server(t,
+		json200(`{"data":[{"id":"first"}],"next":"items?cursor=B&snapshot=xyz&limit=1"}`),
+		json200(`{"data":[{"id":"second"}],"next":null}`),
+		json200(`{"data":[{"id":"away"}],"next":"/v1/elsewhere?cursor=B"}`),
+	)
+	op := &Operation{ID: "items.list", Method: "get", Path: "/v1/items", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "cursor", In: "query"}, {Wire: "limit", In: "query"}},
+		Page:   &PageSpec{Items: []any{"data"}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{}}}}
+	c := client(t, testConstants(s.URL))
+	walk := func(in Input) []string {
+		var ids []string
+		for item, err := range Paginate[map[string]any](context.Background(), c, op, in).All() {
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, item["id"].(string))
+		}
+		return ids
+	}
+	if ids := walk(Input{Query: map[string]any{"limit": 2}}); strings.Join(ids, ",") != "first,second" {
+		t.Fatalf("walked %v", ids)
+	}
+	if ids := walk(Input{}); strings.Join(ids, ",") != "away" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		query, _ := url.ParseQuery(r.RawQuery)
+		sent = append(sent, r.Path+"?"+query.Encode())
+	}
+	// The link's whole query replaces the query (Go encodes it in key order).
+	if strings.Join(sent, " ") != "/v1/items?limit=2 /v1/items?cursor=B&limit=1&snapshot=xyz /v1/items?" {
+		t.Fatalf("sent %v", sent)
 	}
 }
 

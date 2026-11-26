@@ -362,6 +362,26 @@ test("lists: a page that repeats the previous page's items fails closed as a dec
   assert.equal((await new Client({ apiKey: "k" }).list<{ id: string }>(cursor).toArray({ limit: 100 })).length, 2);
 });
 
+test("lists: a cursor list whose next value is a link follows it with the link's whole query; another path ends the list", async () => {
+  routes = (request) => {
+    if (request.url.startsWith("/v1/linked?") && request.url.includes("cursor=B")) return json({ data: [{ id: "second" }], next: null });
+    if (request.url.startsWith("/v1/linked")) return json({ data: [{ id: "first" }], next: "linked?cursor=B&snapshot=xyz&limit=1" });
+    if (request.url.startsWith("/v1/away")) return json({ data: [{ id: "away" }], next: "/v1/elsewhere?cursor=B" });
+    return undefined;
+  };
+  const loose = (path: string) => op({ path, fields: [{ wire: "cursor", in: "query" }, { wire: "limit", in: "query" }], page: { items: ["data"], step: { kind: "cursor", param: { in: "query", name: "cursor" }, next: [] } } });
+  const warnings: string[] = [];
+  const client = new Client({ apiKey: "k", logger: { ...silent, warn: (line) => warnings.push(line) } });
+  let mark = server.requests.length;
+  const items = await client.list<{ id: string }>(loose("/v1/linked"), { params: { limit: 2 } }).toArray({ limit: 100 });
+  assert.deepEqual(items.map((item) => item.id), ["first", "second"]);
+  assert.deepEqual(since(mark).map((request) => request.url), ["/v1/linked?limit=2", "/v1/linked?cursor=B&snapshot=xyz&limit=1"]);
+  mark = server.requests.length;
+  assert.deepEqual((await client.list<{ id: string }>(loose("/v1/away")).toArray({ limit: 100 })).map((item) => item.id), ["away"]);
+  assert.equal(since(mark).length, 1);
+  assert.equal(warnings.some((line) => line.includes("another path")), true);
+});
+
 test("a GraphQL operation sends its document with the body fields as variables and answers data[field]", async () => {
   const query = op({ id: "issues.issue", key: "POST /graphql#issue", method: "post", path: "/graphql", body: { encoding: "json", contentType: "application/json" }, graphql: { document: "query issue($id: String!) { issue(id: $id) { id } }", field: "issue" } });
   routes = (request) => (request.url === "/graphql" ? json({ data: { issue: { id: "i_1" } } }) : undefined);

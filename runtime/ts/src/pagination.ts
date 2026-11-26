@@ -116,6 +116,29 @@ export function linkNext(header: string | null): string | undefined {
   return undefined;
 }
 
+/**
+ * True when a next value is a link reference and not an opaque token (the check oracle's rule, src/paginate.ts
+ * nextLink): an absolute http(s) URL, a path, a query, or a dot path; a value with a "?" (a token never carries
+ * one); a value with a "/" only when it is not the declared cursor field (a third of base64 tokens carry one).
+ */
+export function isLinkReference(value: string, declaredCursor: boolean): boolean {
+  const lower = value.toLowerCase();
+  if (lower.startsWith("http://") || lower.startsWith("https://")) return true;
+  if (value.startsWith("/") || value.startsWith("?") || value.startsWith("./") || value.startsWith("../") || value.includes("?")) return true;
+  return value.includes("/") && !declaredCursor;
+}
+
+/**
+ * The link a cursor page continues at, when its continuation is a link and not a token: a top-level `next` that is a
+ * link reference, or a cursor value that is an absolute URL. Undefined when the cursor is a token.
+ */
+export function cursorLink(body: unknown, next: ValuePath): string | undefined {
+  const top = record(body).next;
+  if (typeof top === "string" && top && isLinkReference(top, next.length === 1 && next[0] === "next")) return top;
+  const cursor = next.length ? pathValue(body, next) : looseCursor(body);
+  return typeof cursor === "string" && /^https?:\/\//i.test(cursor) ? cursor : undefined;
+}
+
 /** A done flag at the cursor's done path: has_more and its kin end the list when not true; anything else when true. */
 function cursorDone(body: unknown, path: ValuePath): boolean {
   const value = pathValue(body, path);
@@ -144,6 +167,16 @@ export function nextStep(input: StepInput): NextStep {
   switch (step.kind) {
     case "cursor": {
       if (step.done && cursorDone(body, step.done)) return done;
+      const link = cursorLink(body, step.next);
+      if (link !== undefined) {
+        // A link continues the list at that URL, its query replacing the query. It must stay on this list's route.
+        const next = new URL(link, url);
+        if (next.origin !== url.origin || next.pathname !== url.pathname) {
+          input.warn(`the next page link points at another ${next.origin !== url.origin ? `origin (${next.origin})` : `path (${next.pathname})`}; the list stops here`);
+          return done;
+        }
+        return { done: false, edit: { kind: "url", url: next.toString() } };
+      }
       const cursor = step.next.length ? pathValue(body, step.next) : looseCursor(body);
       if (cursor === undefined || cursor === null || cursor === "") return done;
       return set(step.param, cursor);
