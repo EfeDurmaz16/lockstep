@@ -184,6 +184,8 @@ export function plantCopy(lockstepCli: string, scratch: string, plants: readonly
   cpSync(distSrc, join(dir, "dist", "src"), { recursive: true });
   if (existsSync(join(repo, "package.json"))) cpSync(join(repo, "package.json"), join(dir, "package.json"));
   if (existsSync(join(repo, "src", "data"))) cpSync(join(repo, "src", "data"), join(dir, "src", "data"), { recursive: true });
+  // generate vendors each kit's runtime from <package root>/runtime (PR 6), so a build without it cannot write a kit.
+  if (existsSync(join(repo, "runtime"))) cpSync(join(repo, "runtime"), join(dir, "runtime"), { recursive: true });
   if (existsSync(join(repo, "node_modules"))) symlinkSync(join(repo, "node_modules"), join(dir, "node_modules"), "dir");
   for (const plant of plants) {
     const path = join(dir, "dist", "src", plant.file);
