@@ -756,26 +756,23 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
         // language with sessions of their own: each planted answer is a real wait (Retry-After, the
         // SDK's backoff), and in the same lane those waits came on top of the cases.
         if (faults.length > 0 && plan.kit && plan.target.kind === "stand-in") {
-          for (const [host, lane] of [...lanes]) {
+          await Promise.all([...lanes].map(async ([host, lane]) => {
             const kitIds = lane.filter((work) => work.faults && !extraIds.includes(work.sender.spec.id)).map((work) => work.sender.spec.id as KitSubjectId);
-            if (kitIds.length === 0) continue;
-            const faultSessions = new Map<string, ProxySession>();
-            for (const id of kitIds) {
-              const session = await startProxy({ target, contract, subject: id, ledger, budget, runtime, placeholder });
-              closers.unshift(() => session.close());
-              faultSessions.set(id, session);
-            }
-            const second = await kitSubjects(plan.kit.dir, plan.kit.source, kitIds, (id) => ({ ...depsOf(id), session: faultSessions.get(id)! }));
-            const moved: Work[] = [];
-            for (const subject of second) {
-              closers.unshift(() => subject.close());
-              const work = lane.find((one) => one.sender.spec.id === subject.spec.id);
-              if (!work || subject.loadFailure() !== undefined) continue;
-              work.faults = false;
-              moved.push({ sender: { subject, spec: work.sender.spec, session: faultSessions.get(subject.spec.id)! }, cases: [], flows: [], faults: true });
-            }
-            if (moved.length > 0) lanes.set(`${host}#faults`, moved);
-          }
+            // One host per surface: Python sync and async would otherwise wait on each other's retries.
+            await Promise.all(
+              kitIds.map(async (id) => {
+                const session = await startProxy({ target, contract, subject: id, ledger, budget, runtime, placeholder });
+                closers.unshift(() => session.close());
+                const [subject] = await kitSubjects(plan.kit!.dir, plan.kit!.source, [id], () => ({ ...depsOf(id), session }));
+                if (!subject) return;
+                closers.unshift(() => subject.close());
+                const work = lane.find((one) => one.sender.spec.id === id);
+                if (!work || subject.loadFailure() !== undefined) return;
+                work.faults = false;
+                lanes.set(`${host}#faults:${id}`, [{ sender: { subject, spec: work.sender.spec, session }, cases: [], flows: [], faults: true }]);
+              }),
+            );
+          }));
         }
         await Promise.all(
           [...lanes.values()].map(async (lane) => {
