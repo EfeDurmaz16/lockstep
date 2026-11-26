@@ -199,14 +199,14 @@ describe("a has_more page that nothing can continue", () => {
 def sync_error():
     try:
         list(sdk.${noIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2))
-    except RuntimeError as error:
+    except sdk.ResponseDecodeError as error:
         return str(error)
     return "no error"
 
 async def async_error():
     try:
         [row async for row in sdk.Async${noIds.className}(base_url=${JSON.stringify(baseUrl)}, api_key="k").emails.paginate(limit=2)]
-    except RuntimeError as error:
+    except sdk.ResponseDecodeError as error:
         return str(error)
     return "no error"
 
