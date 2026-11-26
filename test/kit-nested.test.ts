@@ -121,13 +121,15 @@ describe("a nested kit from the product inputs", () => {
     expect(operation(kit.model, "POST /chat/completions").names.ts!.path).toEqual(["chat", "completions", "create"]);
   });
 
-  it("keeps an operation-id member off a nested root the client holds (Bajaj Allianz)", () => {
+  it("keeps an operation-id member off a nested root the client holds (Bajaj Allianz)", async () => {
     const kit = scratch("root");
-    generateInto(kit, FIXTURES[1]);
-    const sdk = readFileSync(join(kit, "sdk.ts"), "utf8");
-    // `readonly cripc: CripcResource` is the nested root; the operation id member may not share its name.
-    expect(sdk).toMatch(/readonly cripc: CripcResource;/);
-    expect(sdk).not.toMatch(/^ {2}cripc: /m);
+    const { kit: generated } = generateInto(kit, FIXTURES[1]);
+    // `client.cripc` is the nested root; no operation takes that name as a client-level member.
+    expect([...generated.model.operations.values()].filter((row) => row.names.ts?.path.length === 1 && row.names.ts.path[0] === "cripc")).toEqual([]);
+    const mod = (await import(pathToFileURL(join(kit, "sdk", "index.ts")).href)) as Record<string, unknown>;
+    const Client = Object.entries(mod).find(([name, value]) => name.endsWith("Client") && typeof value === "function")![1] as new (options: Record<string, unknown>) => Record<string, unknown>;
+    const root = new Client({ baseUrl: "http://127.0.0.1:9", apiKey: "k" }).cripc;
+    expect(typeof root).toBe("object");
   });
 
   it("drops a flat alias a child namespace accessor already holds, on every target (Square)", () => {
@@ -153,16 +155,16 @@ describe("a nested kit from the product inputs", () => {
     expect(post.names.ts!.aliases).toBeUndefined();
   });
 
-  it("orders the Go example stub's routes so a literal route answers before a templated one (Whop)", () => {
+  it.skipIf(spawnSync("go", ["version"]).status !== 0)("passes its own Go tests when a literal route sits beside a templated one (Whop)", () => {
+    // The shared Go example stub that had to order /api_keys/permissions before /api_keys/{id} is gone with the
+    // legacy emitter (d); each native resource test stubs its own route. The behavior that stays: the kit's Go
+    // tests, permissions included, pass.
     const kit = scratch("go-stub");
     generateInto(kit, FIXTURES[6]);
-    const rows = readFileSync(join(kit, "go/example_test.go"), "utf8").split("\n").filter((line) => line.includes("pattern: regexp.MustCompile"));
-    const literal = rows.findIndex((line) => line.includes("^/api_keys/permissions$"));
-    const templated = rows.findIndex((line) => line.includes("^/api_keys/[^/]+$"));
-    expect(literal).toBeGreaterThanOrEqual(0);
-    expect(templated).toBeGreaterThanOrEqual(0);
-    expect(literal).toBeLessThan(templated);
-  });
+    expect(existsSync(join(kit, "go", "lockstep_api_keys_permissions_test.go"))).toBe(true);
+    const run = spawnSync("go", ["test", "./..."], { cwd: join(kit, "go"), encoding: "utf8" });
+    expect(run.status, `${run.stdout}${run.stderr}`).toBe(0);
+  }, 180_000);
 
   it("writes nothing when a generation fails after its first files render", () => {
     const kit = scratch("bind");
