@@ -677,8 +677,9 @@ export async function runHttp(
       const mediaType = (response.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
       if (sse) responseBody = parseSseEvents(text);
       else if (!text) responseBody = {};
-      // A body the server labels as text (text/plain, text/csv) is that text, as a typed client returns it.
-      else if (mediaType.startsWith("text/")) responseBody = text;
+      // A body the server labels as text (text/plain, text/csv) is that text, as a typed client returns it. A GraphQL
+      // answer is an envelope whatever its label, so it is always read as JSON (the errors verdict needs it).
+      else if (!op.graphql && mediaType.startsWith("text/")) responseBody = text;
       else {
         try {
           responseBody = JSON.parse(text);
