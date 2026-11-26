@@ -344,8 +344,9 @@ function mechanics(ctx: EmitContext, layout: PyLayout, items: readonly Testable[
   if (paged) {
     const scheme = paged.contract.page!.scheme;
     const param = scheme.kind === "cursor" ? scheme.in : undefined;
+    // The two pages hold different rows: the runtime fails closed on a page that repeats the one before it.
     test("list_walks_two_pages", "Iterating a list follows the cursor to the second page and stops.", [
-      code`server.push(Reply(body=${literal(pageBody(paged.contract, [{}], "c2"))}), Reply(body=${literal(pageBody(paged.contract, [{}], undefined))}))`,
+      code`server.push(Reply(body=${literal(pageBody(paged.contract, [{ lockstep_row: 1 }], "c2"))}), Reply(body=${literal(pageBody(paged.contract, [{ lockstep_row: 2 }], undefined))}))`,
       code`items = ${call(paged)}.to_list(limit=10)`,
       "assert len(items) == 2",
       "assert len(server.requests) == 2",
