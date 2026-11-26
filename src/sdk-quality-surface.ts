@@ -6,6 +6,7 @@ import { join, posix } from "node:path";
 import ts from "typescript";
 import { clientClassName, type SurfaceOperationPlan, type SurfacePlan } from "./legacy-emit/plan.js";
 import {
+  operationAnswersNothing,
   operationRef,
   operationsOf,
   type ApiIR,
@@ -1420,17 +1421,10 @@ function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
   return !op.stream && (op.successStatus === 204 || schemaContainsFreeForm(api, op.success));
 }
 
-/**
- * The contract for a response the spec promises has no body: a 204 or 205, or a write whose success entry declares
- * no content. The call resolves to nothing in both languages (TypeScript void, Python None), so its return type
- * carries no kind. Kept here, not imported from the emitters, so the gate stays independent.
- */
-function returnsNothing(op: Operation): boolean {
-  return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
-}
-
 function expectedReturnTypeKinds(api: ApiIR, op: Operation, _language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
-  if (!op.stream && returnsNothing(op)) return new Set();
+  // A response the spec promises has no body (operationAnswersNothing, the IR rule, not the emitters' code) resolves
+  // to nothing in both languages (TypeScript void, Python None), so its return type carries no kind.
+  if (!op.stream && operationAnswersNothing(op)) return new Set();
   return schemaTypeKinds(api, op.success);
 }
 

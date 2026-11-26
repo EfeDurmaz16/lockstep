@@ -16,7 +16,7 @@
  * `when-declared` (DECISIONS 2026-08-25). A spec that declares no auth scheme
  * gets a bearer fallback unless the config says `none` (decision 3).
  */
-import { IDEMPOTENCY_HEADER, type BodyEncoding } from "../ir.js";
+import { IDEMPOTENCY_HEADER, successAnswersNothing, type BodyEncoding } from "../ir.js";
 import type { McpMode } from "../kit/options.js";
 import type { OperationKey } from "../match/key.js";
 import type { ProjectConfig, PublishConfig } from "../project.js";
@@ -400,11 +400,11 @@ function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Fie
     return { kind: "sse", ...(event ? { event } : {}) };
   }
   if (!media) {
-    // A GET whose success declares no content is a read whose body the spec did not describe: it decodes as unknown
-    // (an empty body is still undefined), never as nothing. A 204, a 205 or a write with no content is empty.
+    // No declared content: empty when the success answers nothing (successAnswersNothing), else a read whose body
+    // the spec did not describe, decoded as unknown (an empty body is still undefined).
     const status = node.success?.status;
-    const read = node.route.method === "get" && status !== undefined && status !== 204 && status !== 205;
-    return read ? { kind: "json", type: unknownUse(node.pointer) } : { kind: "empty" };
+    const empty = status === undefined || successAnswersNothing(node.route.method, status, true);
+    return empty ? { kind: "empty" } : { kind: "json", type: unknownUse(node.pointer) };
   }
   if (media.kind === "text") return { kind: "text" };
   if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
