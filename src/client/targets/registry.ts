@@ -193,21 +193,19 @@ export const TS_RUNTIME_CLIENT_MEMBERS: readonly string[] = Object.freeze([
   "buildUrl", "baseHeaders", "send", "noticeDeprecation", "attempt", "follow",
 ]);
 export const JS_CLIENT_MEMBERS = new Set(["request", "requestResult", "send", "raw", "lastRequest", "lastResponse", "lastEventId", "options", "constructor", "close", "call", "execute", "withOptions", "checkResponse", "responseValidator", ...TS_RUNTIME_CLIENT_MEMBERS]);
-/**
- * Instance members the emitted Python client owns (the request method is `_request`, so it is safe).
- * A resource named like one takes a suffix: an instance attribute would shadow the method.
- * Moved from src/legacy-emit/shared.ts.
- */
 /** Members the native Python runtime client declares itself (runtime/python/lockstep_runtime/_async/_client.py). */
 export const PY_RUNTIME_OWN_MEMBERS: readonly string[] = Object.freeze(["constants", "call", "list", "stream", "request", "warn_renamed", "error_classes"]);
-export const PY_CLIENT_MEMBERS = new Set(["raw", "last_request", "last_response", "with_raw_response", "with_options", "copy", "close", "aclose", "base_url", "max_retries", "timeout", "last_event_id", ...PY_RUNTIME_OWN_MEMBERS]);
 /**
- * The client members the PR 6 runtimes own (design-pr6 A7), beside what the legacy emitters own: the Python
- * runtime adds `with_streaming_response` and `request`, the Go runtime `WithOptions`. The TypeScript runtime's
- * `withOptions`, `request` and `close` are already in JS_CLIENT_MEMBERS. PY_CLIENT_MEMBERS stays as the legacy
- * emitter reads it, so legacy kits keep their bytes.
+ * Every public member of the native Python client (AsyncAPIClient and its generated SyncAPIClient twin in
+ * runtime/python/lockstep_runtime): a resource named like one takes a suffix, since the instance attribute would
+ * shadow it. Exactly the runtime's members and nothing more: a resource named `copy` or `timeout` keeps its name,
+ * because the native client has no such member. The request method is `request`; the rest are private.
  */
-export const PY_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set([...PY_CLIENT_MEMBERS, "with_streaming_response", "request"])) as ReadonlySet<string>;
+export const PY_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set([
+  "base_url", "with_options", "with_raw_response", "with_streaming_response", "close", ...PY_RUNTIME_OWN_MEMBERS,
+])) as ReadonlySet<string>;
+/** The client members the PR 6 Python runtime owns (design-pr6 A7); one set with PY_CLIENT_MEMBERS. */
+export const PY_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = PY_CLIENT_MEMBERS;
 export const GO_RUNTIME_CLIENT_MEMBERS: ReadonlySet<string> = Object.freeze(new Set(["WithOptions"])) as ReadonlySet<string>;
 /** Parameter names a generated TypeScript method owns. Moved from src/legacy-emit/shared.ts. */
 export const TS_OPERATION_CONTROL_NAMES = new Set(["body", "query", "headers", "cookies", "opts", "urlPath"]);
