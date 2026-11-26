@@ -796,7 +796,10 @@ function wrapList(
       if (value !== undefined) page.pagination.next = value;
     }
     if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
-    if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
+    // The last page number: a page-number pager stops on it, so it is the real count of pages when the list knows it.
+    if (paginationShape?.properties.max_page) {
+      page.pagination.max_page = paginationMeta ? Math.max(1, Math.ceil(paginationMeta.totalItems / paginationMeta.limit)) : next ? 2 : 1;
+    }
     if (paginationMeta) {
       if (paginationShape?.properties.currentPage) page.pagination.currentPage = paginationMeta.currentPage;
       if (paginationShape?.properties.current_page) page.pagination.current_page = paginationMeta.currentPage;
