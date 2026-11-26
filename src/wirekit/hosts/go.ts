@@ -997,7 +997,8 @@ export async function goHost(spec: { entry: string; client?: { export?: string }
       writeFileSync(join(work, "go.mod"), `module wirekitgohost\n\ngo ${floor}\n\nrequire ${module} ${requireVersion(module)}\n\nreplace ${module} => ${moduleDir}\n`);
       writeFileSync(join(work, "main.go"), source);
       const output = join(work, process.platform === "win32" ? "wirekit-go-host.exe" : "wirekit-go-host");
-      const build = await goTool(["build", "-o", output, "."], { cwd: work, timeoutMs: 240_000 });
+      // Two backend workers per package instead of four: Stripe's module peaked at 1.74 GB, now 1.65 GB, about 3 s slower; a small module does not notice.
+      const build = await goTool(["build", "-gcflags=all=-c=2", "-o", output, "."], { cwd: work, timeoutMs: 240_000 });
       if (build.status !== 0) {
         const detail = `${build.stdout}\n${build.stderr}\n${build.error ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6).join("; ");
         if (cacheDir) rmSync(work, { recursive: true, force: true });
