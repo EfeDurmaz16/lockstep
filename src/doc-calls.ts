@@ -46,6 +46,8 @@ export interface DocCallNames {
   readonly py?: {
     readonly resource: string;
     readonly method: string;
+    /** The native method's accessor chain from the client, the method name last, when the SDK nests it. */
+    readonly chain?: readonly string[];
     readonly inputs: {
       readonly body?:
         | { readonly kind: "fields"; readonly fields: ReadonlyArray<{ readonly wire: string; readonly name: string }>; readonly extraBody?: string }
@@ -372,7 +374,7 @@ export function buildDocCall(api: ApiIR, resource: Resource, op: Operation, name
     ? nativeTsCall(names.ts.binding, args, idempotent && options.idempotencyKey ? { header: idempotent, value: options.idempotencyKey } : undefined, options.tsOptions)
     : `${tsTarget}(${tsArgs.join(", ")})`;
   const py = names.py
-    ? `client.${names.py.resource}.${names.py.method}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
+    ? `${names.py.chain && names.py.chain.length > 1 ? ["client", ...names.py.chain].join(".") : `client.${names.py.resource}.${names.py.method}`}(${[...pyArgsFor(op, args, names.py, options.idempotencyKey), ...(options.pyExtra ?? [])].join(", ")})`
     : undefined;
   const cli = names.cli ? cliArgsFor(args, names.cli) : undefined;
   return {
