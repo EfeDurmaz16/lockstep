@@ -179,6 +179,14 @@ function catalogNameOf(planned: LegacyNames, op: Operation): { resource: string;
   return { resource: member.namespace, verb: member.method, operation: legacyRawId(planned, op, "ts") };
 }
 
+/**
+ * The catalog as a literal with one entry per line (G6-09: pretty-printing every key on its own line made
+ * Cloudflare's mcp.ts 71,926 lines long).
+ */
+function catalogLiteral(entries: readonly unknown[]): string {
+  return entries.length ? `[\n${entries.map((entry) => `  ${JSON.stringify(entry)}`).join(",\n")}\n]` : "[]";
+}
+
 export function generateMcp(api: ApiIR, planned: LegacyNames): string {
   const className = planned.model.identity.clientClass.ts;
   const catalog = api.resources.flatMap((resource) =>
@@ -205,7 +213,7 @@ export function generateMcp(api: ApiIR, planned: LegacyNames): string {
 
   return `import { Worker } from "node:worker_threads";
 
-export const catalog = ${JSON.stringify(catalog, null, 2)} as const;
+export const catalog = ${catalogLiteral(catalog)} as const;
 
 export const spec = catalog;
 
