@@ -1650,8 +1650,12 @@ for the founder.
   (`src/legacy-emit/webhooks.ts`, frozen SEC-12 calls it synchronously and pins its text) beside the runtime's
   WebCrypto verifier. Owner: the I.6 follow-up, after a SEC-12 relabel or a synchronous runtime verifier.
 - G6-17: no descriptor dump command, so the gate cannot run. Owner: PR 6 follow-up.
-- 6.7 deletions still open: `src/py-sdk/names.ts` (test import), `src/py-sdk/entry.ts` (check.ts and tests),
-  `src/go/gate.ts` (`bench/lab/campaign.ts` imports `runGoGate`; bench is PR 1's), `src/legacy-emit/webhooks.ts`
-  (I.6). Owner: whoever moves those importers.
+- 6.7 deletions still open: `src/py-sdk/names.ts` (test import) and `src/legacy-emit/webhooks.ts` (I.6: the
+  runtime verifiers in the three languages are HMAC-SHA256 without a signature prefix, while kits declare
+  hmac-sha512 and prefixes such as `v1=`, and the frozen SEC-12 calls the TypeScript verifier synchronously and
+  mutates its emitted text; kits keep the generated verifier until the runtimes match). `src/py-sdk/entry.ts` moved
+  into `src/emit/python/layout.ts`; `src/go/gate.ts` is gone (generate's Go commands are in `src/emit/gates.ts`,
+  which `bench/lab/campaign.ts` and the Go tests now run; the check harness keeps `goEnv` and `goToolchain` in
+  `src/go/harness.ts`). Owner: whoever moves those importers.
 - Go GraphQL: the capability ledger still omits GraphQL operations on Go. The Go runtime and writer carry the
   document (`Operation.GraphQL`), so the follow-up is the Go pack's methods. Owner: PR 6 follow-up.

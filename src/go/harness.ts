@@ -18,7 +18,7 @@
  *     ExtraFields (the round trip would write it back to a match).
  */
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -29,7 +29,36 @@ import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
 import type { GoKitPlan, GoOperationPlan } from "../emit/go/harness-plan.js";
 import { goString } from "../codegen/writers/go.js";
-import { goEnv, goToolchain } from "./gate.js";
+
+/**
+ * Environment for the Go commands the check harness runs: offline, local toolchain, no workspace. (Moved from
+ * src/go/gate.ts, deleted by design-pr6 6.7; generate's Go gate commands live in src/emit/gates.ts.)
+ */
+export function goEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  return {
+    // A soft heap limit for the toolchain, unless the caller's environment sets one: compiling Stripe's Go
+    // module peaks at 2.8 GB with the default collector and at 2.1 GB with this, about 5 s slower.
+    GOMEMLIMIT: "2GiB",
+    ...process.env,
+    GOTOOLCHAIN: "local",
+    GOPROXY: "off",
+    GOWORK: "off",
+    GOSUMDB: "off",
+    GOFLAGS: "-mod=mod",
+    CGO_ENABLED: "0",
+    ...extra,
+  };
+}
+
+let toolchain: { version: string } | null | undefined;
+
+/** `go version` once per process; null when Go is not installed. */
+export function goToolchain(): { version: string } | null {
+  if (toolchain !== undefined) return toolchain;
+  const probe = spawnSync("go", ["version"], { env: goEnv(), encoding: "utf8" });
+  toolchain = probe.status === 0 ? { version: (/go\d+(?:\.\d+)*/.exec(probe.stdout)?.[0] ?? probe.stdout.trim()) } : null;
+  return toolchain;
+}
 
 export { goPlanFor } from "../emit/go/harness-plan.js";
 export type { GoKitPlan } from "../emit/go/harness-plan.js";

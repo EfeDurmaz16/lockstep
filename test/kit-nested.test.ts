@@ -17,7 +17,8 @@ import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { BindError } from "../src/client/bind.js";
 import type { ClientModel } from "../src/client/model.js";
-import { checkKitCompiles } from "../src/commands/shared.js";
+import { runKitGates, tscErrors } from "../src/emit/gates.js";
+import { createRuntimeContext } from "../src/runtime/index.js";
 import { graphOfView, legacyApi } from "../src/graph/legacy.js";
 import { generateKit, writeKit, type GeneratedKit } from "../src/kit/generate.js";
 import { resolveInputs } from "../src/kit/inputs.js";
@@ -80,14 +81,15 @@ function operation(model: ClientModel, key: string) {
 
 describe("a nested kit from the product inputs", () => {
   for (const spec of FIXTURES) {
-    it(`${spec}: strict-compiles, regenerates unchanged and verifies`, () => {
+    it(`${spec}: strict-compiles, regenerates unchanged and verifies`, async () => {
       const kit = scratch("fixture");
       const first = generateInto(kit, spec);
       // The nesting traps must nest; the pager trap is too small to (the planner's flat fallback).
       if (/nested-kits\/(stream|root|alias)|nested-resources/.test(spec)) expect(first.kit.model.style.nesting).toBe("nested");
-      const compile = checkKitCompiles(kit);
-      expect(compile.status === "errors" ? compile.errors.map((error) => error.message) : []).toEqual([]);
-      expect(compile.status).toBe("clean");
+      // generate's TypeScript gate: the kit's own strict tsc and the kit surfaces' compile.
+      const compile = await runKitGates(kit, first.kit.model.identity, { level: "offline", spawn: createRuntimeContext().spawn, targets: ["ts"] });
+      expect(tscErrors(compile).map((error) => `${error.file}: ${error.message}`)).toEqual([]);
+      expect(compile.map((outcome) => [outcome.id, outcome.ok, outcome.skipped])).toEqual([["tsc-strict", true, undefined], ["kit-surfaces", true, undefined]]);
       const before = tree(kit);
       const second = generateInto(kit, spec);
       expect(second.written).toEqual([]);
