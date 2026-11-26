@@ -153,7 +153,17 @@ function loadText(root: string): Record<string, string> {
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
   }
-  if (out["sdk.ts"]) return out;
+  if (out["sdk.ts"]) {
+    // A native kit (design-pr6 1.3): sdk.ts and sdk.py re-export the module trees under sdk/ and src/, which hold
+    // the classes and methods the rules read. The vendored runtimes are read too (user agent, retries, errors).
+    for (const tree of ["sdk", "src"]) {
+      if (!existsSync(join(root, tree))) continue;
+      for (const rel of walkFiles(root, tree)) {
+        if (tree === "sdk" ? rel.endsWith(".ts") : rel.endsWith(".py")) readIf(root, rel, out, budget);
+      }
+    }
+    return out;
+  }
 
   const pkg = readJson(join(root, "package.json"));
   if (typeof pkg?.types === "string") readIf(root, pkg.types.replace(/^\.\//, ""), out, budget);
