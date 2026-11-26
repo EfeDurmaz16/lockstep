@@ -121,6 +121,17 @@ describe("a subject that raises an error and sends nothing (PASS with 0 of 12 pr
     expect(judged.stages.route).toBe("fail");
   });
 
+  it("a host that cannot hand over a declared parameter because the SDK has no field for it is shown, blamed on the SDK, not gating (Go params struct without limit: check passed with nothing said)", () => {
+    const ctx = ctxOf(things, { operationKey: "GET /things/{id}", input });
+    const noField = { kind: "error" as const, error: { className: "HostArgError", isSdkError: false, message: "the Go params struct GetThingParams has no field for query parameter limit" } };
+    const judged = judgeCall([], noField, ctx);
+    expect(judged.findings).toMatchObject([{ code: "LS-KIT-CONSTRUCT-DROPPED", blame: "sdk", subject: "sdk:typescript" }]);
+    expect(judged.findings[0]!.evidence.some((item) => String(item.excerpt).includes("has no field for query parameter limit"))).toBe(true);
+    expect(judged.proven).toBe(false);
+    const python = { kind: "error" as const, error: { className: "HostArgError", isSdkError: false, message: "query parameter limit has no keyword in the binding" } };
+    expect(judgeCall([], python, ctx).findings.map((finding) => finding.code)).toEqual(["LS-KIT-CONSTRUCT-DROPPED"]);
+  });
+
   it("is not raised for a host that failed, a call sent without a credential on purpose, a planted input, or the control", () => {
     const ctx = ctxOf(things, { operationKey: "GET /things/{id}", input });
     expect(judgeCall([], { kind: "error", error: { ...thrown.error, isSdkError: false } }, ctx).findings).toEqual([]);

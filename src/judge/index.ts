@@ -109,6 +109,9 @@ const worse = (a: StageState, b: StageState): StageState => (RANK[b] > RANK[a] ?
  *
  * A docs call names a fence, not an operation: the operation the first request routes to is used.
  */
+/** What a host says when the subject has no field or keyword for a declared input (src/wirekit/hosts/go.ts, python.ts). */
+const UNBINDABLE = /has no field for \w+ parameter|parameter \S+ has no keyword in the binding/;
+
 export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome | undefined, ctx: JudgeContext): JudgedCall {
   const ordered = [...records].sort((a, b) => a.exchange.seq - b.exchange.seq);
   const exchanges = ordered.map((record) => record.exchange);
@@ -192,6 +195,15 @@ export function judgeCall(records: readonly EvidenceRecord[], outcome: Outcome |
       expected: "one request on the wire", observed: `${outcome.error.className}: ${short(outcome.error.message, 160)} (no request sent)`,
     };
     stages = { ...stages, route: "fail" };
+  } else if (ordered.length === 0 && outcome?.kind === "error" && !outcome.error.isSdkError && outcome.error.className === "HostArgError" && UNBINDABLE.test(outcome.error.message) && ctx.subject.target !== "control" && ctx.subject.target !== "docs" && !plantedInput) {
+    // The host could not hand the input over because the subject has no field or keyword for a declared
+    // input (a Go params struct without the field). The subject cannot send it: shown, blamed on the
+    // subject, not gating, like any input construct the kit lowers away.
+    notSent = {
+      code: "LS-KIT-CONSTRUCT-DROPPED", kind: "construct-dropped", stage: "route", side: "request", operationKey: ctx.call.operationKey,
+      at: { in: "route" }, wireEqualsInput: false,
+      expected: "an argument for every input the spec declares", observed: `${short(outcome.error.message, 200)} (no request sent)`,
+    };
   }
 
   const returned: Evidence[] =
