@@ -406,16 +406,40 @@ function pageBody(returned: unknown): unknown {
   return typeof page.getNextPage === "function" && Array.isArray(page.items) && "body" in page ? page.body : returned;
 }
 
+/**
+ * A scenario writes a multipart file field as text, the bytes it holds. A native SDK types such a field as a
+ * file and refuses text, so the harness hands it the same bytes as a File: the wire carries the field's bytes
+ * under its name either way.
+ */
+function withFileParts(api: ApiIR, op: Operation, body: unknown): unknown {
+  if (!op.body || typeof body !== "object" || body === null || Array.isArray(body)) return body;
+  let schema: Schema | undefined = op.body;
+  for (let hops = 0; schema?.kind === "ref" && hops < 8; hops += 1) schema = api.schemas[schema.name];
+  if (schema?.kind !== "object") return body;
+  const out: Record<string, unknown> = { ...(body as Record<string, unknown>) };
+  for (const [name, property] of Object.entries(schema.properties)) {
+    let field: Schema | undefined = property;
+    for (let hops = 0; field?.kind === "ref" && hops < 8; hops += 1) field = api.schemas[field.name];
+    const value = out[name];
+    if (field?.kind === "string" && field.format === "binary" && (typeof value === "string" || value instanceof Uint8Array)) {
+      out[name] = new File([typeof value === "string" ? value : new Uint8Array(value)], name);
+    }
+  }
+  return out;
+}
+
 async function invokeGeneratedTs(
   client: Record<string, unknown>,
   planned: SurfaceOperationPlan,
   op: Operation,
   step: Step,
   binding?: TsBinding,
+  api?: ApiIR,
 ): Promise<unknown> {
   if (binding) {
     // A GraphQL operation's variables are its body fields; a scenario writes them as args and query too.
-    return callTsBinding(client, binding, op.graphql ? { ...step, args: {}, query: {}, body: graphqlVariablesOf(step) } : step);
+    if (op.graphql) return callTsBinding(client, binding, { ...step, args: {}, query: {}, body: graphqlVariablesOf(step) });
+    return callTsBinding(client, binding, op.bodyEncoding === "multipart" && api ? { ...step, body: withFileParts(api, op, step.body) } : step);
   }
   const resource = client[planned.semantic.ts.resource];
   if (!resource || typeof resource !== "object") {
@@ -599,7 +623,8 @@ export async function runHttp(
     // pagination query values are variables.
     const gqlQueryVars = Object.fromEntries(Object.entries(step.query ?? {}).filter(([, value]) => value !== undefined));
     const gqlVariables = { ...(typeof step.body === "object" && step.body !== null ? step.body : {}), ...step.args, ...gqlQueryVars };
-    const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : step.body;
+    // A declared binary multipart field goes out as a file part, as the generated SDKs send it.
+    const wireBody = op.graphql ? { query: op.graphql.document, variables: gqlVariables } : op.bodyEncoding === "multipart" ? withFileParts(api, op, step.body) : step.body;
     const headers = authHeaders(api, op, options, wireBody !== undefined, url, op.bodyEncoding);
     for (const [key, value] of Object.entries(step.headers ?? {})) headers[key.toLowerCase()] = value;
     if (op.cookieParams.length) {
@@ -932,7 +957,7 @@ export async function runTs(
       const { value: returnedValue, traces } = await withFetchTrace(async () => {
         const binding = tsBindingOf(bindings, op);
         const returned = options.target === "generated-semantic" || binding
-          ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step, binding)
+          ? await invokeGeneratedTs(client, surfaceOperation(surfacePlan, op), op, step, binding, api)
           : route
           ? await invoke(client, route, { args: step.args, body: step.body, query: step.query, headers: step.headers, cookies: step.cookies }, options.callStyle ?? "lockstep")
           : await (client as Record<string, (...callArgs: unknown[]) => unknown>)[surfaceOperation(surfacePlan, op).raw.ts]!(
