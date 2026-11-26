@@ -29,7 +29,7 @@ import { SDK_TARGETS, type SdkTarget } from "./contract.js";
 import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
 import { PY_SRC } from "./python/layout.js";
-
+import { SURFACE_FILES, type TsChecks } from "./ts-check.js";
 
 export interface GateOutcome {
   readonly id: string;
@@ -55,6 +55,11 @@ export interface RunKitGatesOptions {
   readonly spawn: Spawner;
   /** Default: every language. `--skip-gates=go` leaves go out. */
   readonly targets?: readonly SdkTarget[];
+  /**
+   * The checker processes generate started before it generated the kit (startTsChecks), or why they could not
+   * start. When given, they run tsc-strict and kit-surfaces in place of the spawned tsc; run stops them.
+   */
+  readonly tsChecks?: TsChecks | string;
 }
 
 /** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
@@ -62,9 +67,6 @@ const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODC
 
 /** Fixed values for the Go toolchain: offline, the installed toolchain, no workspace. */
 const GO_ENV: Readonly<Record<string, string>> = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", CGO_ENABLED: "0", GOMEMLIMIT: "2GiB" };
-
-/** The TypeScript files the CLI and MCP emitters write; each imports the SDK. */
-const SURFACE_FILES = ["sdk.ts", "cli.ts", "mcp.ts", "mcp-server.ts"] as const;
 
 const requireHere = createRequire(import.meta.url);
 
@@ -146,7 +148,16 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
   const commands = kitGateCommands(kitDir, identity, target, options.level);
   if (typeof commands === "string") return [{ id: target, target, ok: true, skipped: commands, ms: 0, output: "" }];
   const outcomes: GateOutcome[] = [];
-  const pending = commands;
+  let pending = commands;
+  if (target === "ts" && options.tsChecks !== undefined) {
+    // The checker processes started before generation stand in for the two tsc runs.
+    const checks = options.tsChecks;
+    if (typeof checks === "string") outcomes.push({ id: "ts", target, ok: true, skipped: checks, ms: 0, output: "" });
+    else for (const outcome of await checks.run(kitDir)) outcomes.push({ ...outcome, target });
+    pending = commands.filter((gate) => gate.id !== "tsc-strict" && gate.id !== "kit-surfaces");
+    if (gatesFailed(outcomes)) return [...outcomes, ...pending.map((gate) => ({ id: gate.id, target, ok: true, skipped: "the typecheck failed", ms: 0, output: "" }))];
+    if (pending.length === 0) return outcomes;
+  }
   // Python's import check reads files only: it runs where uv is missing too, and a red one ends the language.
   if (target === "python") {
     const links = pythonLinks(kitDir, identity);
@@ -186,8 +197,12 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
 /** Run the packs' gates for a written kit, the three languages concurrently. */
 export async function runKitGates(kitDir: string, identity: KitIdentity, options: RunKitGatesOptions): Promise<GateOutcome[]> {
   const targets = options.targets ?? SDK_TARGETS;
-  const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
-  return runs.flat();
+  try {
+    const runs = await Promise.all(SDK_TARGETS.filter((target) => targets.includes(target)).map((target) => runLanguage(kitDir, identity, target, options)));
+    return runs.flat();
+  } finally {
+    if (options.tsChecks && typeof options.tsChecks !== "string") options.tsChecks.close();
+  }
 }
 
 /** The level `generate` runs: `--gate=fast`, `--gate=full`, else offline (also spelled `--gate=offline`). */

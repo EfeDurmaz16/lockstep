@@ -6,6 +6,7 @@ import { ledgerCounts } from "../client/ledger.js";
 import type { KitIdentity } from "../client/model.js";
 import { formatGates, gateLevel, gatesFailed, gateTargets, runKitGates, tscErrors, type GateOutcome } from "../emit/gates.js";
 import { sdkNotices } from "../emit/registry.js";
+import { startTsChecks } from "../emit/ts-check.js";
 import { generateKit, StrictError, writeKit } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
 import { InvalidModelName } from "../emit/pack.js";
@@ -25,11 +26,18 @@ export async function run({ argv, runtime }: CommandContext): Promise<void> {
     process.stderr.write(`${targets.error}\n`);
     return exitAfterOutput(2);
   }
-  const identity = generateAndWrite(argv);
+  // The typecheck processes load the compiler and parse the standard library while the kit is generated.
+  const tsChecks = targets.targets.includes("ts") ? startTsChecks(runtime.spawn) : undefined;
+  let identity: KitIdentity | undefined;
+  try {
+    identity = generateAndWrite(argv);
+  } finally {
+    if (!identity && tsChecks && typeof tsChecks !== "string") tsChecks.close();
+  }
   if (!identity) return exitAfterOutput(1);
   const out = generateOutOf(argv, projectOf(argv));
   // The gates run after generation returned: the spec view and the kit are garbage by then.
-  const outcomes = await runKitGates(out, identity, { level: gateLevel(argv), spawn: runtime.spawn, targets: targets.targets });
+  const outcomes = await runKitGates(out, identity, { level: gateLevel(argv), spawn: runtime.spawn, targets: targets.targets, ...(tsChecks ? { tsChecks } : {}) });
   reportGates(out, outcomes);
   warnIfStub(argv);
 }

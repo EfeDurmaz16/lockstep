@@ -1635,7 +1635,9 @@ Founder rule: the default `generate` reaches no network and runs no generated co
 `offline` (`src/emit/gates.ts`): strict tsc and the kit-surfaces compile, Python's py-links (every import of the
 package resolved against the written files, in Node) and py-compile (the floor interpreter through
 `uv run --offline --no-project`, compile only), and Go's gofmt, vet and build (`GOPROXY=off`). The import of every
-Python module with pinned httpx, pydantic and typing-extensions, which may download them, is `--gate=fast`. Not taken: turning the tsc and Go gates off by default to meet the anchor time rule
+Python module with pinned httpx, pydantic and typing-extensions, which may download them, is `--gate=fast`. The
+two tsc runs happen in checker processes started before generation (`src/emit/ts-check.ts`), so the compiler's
+start-up overlaps generation. Not taken: turning the tsc and Go gates off by default to meet the anchor time rule
 (ef526669, reverted in eb1640ef): it met the rule by checking less, and the anchor ran its typecheck. The default
 `generate` is still slower than the anchor fa44b9b; the numbers and the open question are in the PR 6 perf report,
 for the founder.
