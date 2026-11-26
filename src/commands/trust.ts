@@ -19,7 +19,9 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const out = resolve(arg("--out", argv) ?? "lockstep-trust");
   const limitRaw = arg("--limit", argv);
   const limit = limitRaw === undefined ? undefined : Number(limitRaw);
-  const token = process.env.LOCKSTEP_TOKEN;
+  // LOCKSTEP_TOKEN, else the variable the project names (api.tokenEnv): a kit's nightly job sets only its own.
+  const named = project?.tokenEnv && project.tokenEnv !== "LOCKSTEP_TOKEN" ? process.env[project.tokenEnv] : undefined;
+  const token = process.env.LOCKSTEP_TOKEN || named;
   const report = await runTrust(ir, {
     baseUrl,
     token,

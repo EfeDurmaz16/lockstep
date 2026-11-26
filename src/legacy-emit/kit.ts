@@ -391,6 +391,8 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       source: kitSourceName(api),
       lockstepAction: options.lockstepAction,
       auth: authOf(api).kind !== "none",
+      credentialEnv: identity.credentialEnv,
+      baseUrlEnv: identity.baseUrlEnv,
     }),
     "ci/canonicalize-npm.mjs": renderCanonicalNpmScript(),
     ...(projectText !== undefined ? { "lockstep.yaml": projectText } : {}),
