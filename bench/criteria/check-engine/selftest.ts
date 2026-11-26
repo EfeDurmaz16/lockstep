@@ -29,6 +29,8 @@ export interface SelfTest {
   byClass?: Record<string, Tally>;
   /** Lies whose planted run was the same as the clean run: the lie changed nothing. Must be reported, and empty. */
   noops?: unknown[] | number;
+  /** Subjects no lie was planted on because no sampled call of theirs was proven with nothing planted. */
+  unproven?: unknown[];
 }
 
 const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
@@ -54,6 +56,9 @@ export function selfTestProblems(report: SelfTest): string[] {
     const namedMisses = Array.isArray(tally.missed) ? tally.missed.length : -1;
     if (namedMisses !== planted - killed && killed <= planted) problems.push(`${subject}: ${planted - killed} lies missed, ${namedMisses < 0 ? "none" : namedMisses} named`);
   }
+  // A subject the self-test could not measure (no sampled call proven with nothing planted) has no
+  // kill rate at all; leaving it out of the tally would pass a self-test that measured nothing on it.
+  for (const subject of Array.isArray(report.unproven) ? report.unproven : []) problems.push(`${String(subject)}: not measured (no sampled call of the subject was proven, so no lie was planted on it)`);
   if (report.noops === undefined) problems.push("the report does not say how many lies applied as a no-op (selfTest.noops)");
   else if ((Array.isArray(report.noops) ? report.noops.length : count(report.noops)) > 0) problems.push(`${Array.isArray(report.noops) ? report.noops.length : report.noops} lie(s) applied as a no-op`);
   return problems;
@@ -62,7 +67,10 @@ export function selfTestProblems(report: SelfTest): string[] {
 export const ce16 = defineCriterion({
   id: "check-engine/CE-16",
   area: "check-engine",
-  version: 1,
+  // v2: a subject in selfTest.unproven is a problem. v1 tallied only subjects with lies planted, so a
+  // subject that sent nothing (review of 2026-11-26: a TypeScript SDK that throws before sending) left
+  // the tally and the row could pass on the others.
+  version: 2,
   owner: 5,
   mode: "machine",
   buyerFirst: false,
@@ -88,6 +96,28 @@ export const ce16 = defineCriterion({
     return ctx.pass(`${count(report.killed)} of ${count(report.planted)} planted lies killed, at least ${MIN_RATE * 100}% on each of ${Object.keys(report.bySubject ?? {}).length} subjects, every miss named, 0 no-ops`, evidence);
   },
   redFixtures: [
+    {
+      id: "a-subject-not-measured",
+      describe: "every lie planted is killed, but the TypeScript subject proved no call and got no lie",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "tool/check.json": canned(
+            1,
+            JSON.stringify({
+              schema: "lockstep.check/v3",
+              ok: false,
+              selfTest: {
+                planted: 30,
+                killed: 30,
+                bySubject: { python: { planted: 10, killed: 10, missed: [] }, go: { planted: 10, killed: 10, missed: [] }, cli: { planted: 10, killed: 10, missed: [] } },
+                byClass: { "wrong-id": { planted: 6, killed: 6 }, "double-send": { planted: 6, killed: 6 }, "dropped-amount": { planted: 6, killed: 6 }, "response-null": { planted: 6, killed: 6 }, "dropped-rows": { planted: 6, killed: 6 } },
+                noops: [],
+                unproven: ["ts"],
+              },
+            }),
+          ),
+        }),
+    },
     {
       id: "half-the-lies-survive",
       describe: "the self-test kills 5 of 10 lies on the CLI subject and still reports",
