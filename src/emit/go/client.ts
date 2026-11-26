@@ -15,6 +15,7 @@ import { code, join, lines, SourceFile, type Code, type Part } from "../../codeg
 import { goConstBlock, goStruct, goWriterFor } from "../../codegen/writers/go.js";
 import { external, type Sym } from "../../codegen/sym.js";
 import type { KitFile } from "../../kit/generate.js";
+import type { WebhookPlan } from "../../client/transport.js";
 import { ERROR_KINDS, type ErrorKind } from "../contract.js";
 import { PROFILES } from "../../client/targets/registry.js";
 import { words } from "../../client/names/words.js";
@@ -203,11 +204,35 @@ export function emitErrors(kit: GoKit, root: GoRoot): SourceFile {
   if (codes.length) {
     parts.push(code`// Error codes the API description documents. Compare them with APIError.Code.\n${goConstBlock("", codes)}`);
   }
-  if (kit.ctx.model.transport.webhooks && kit.scope.tryDeclare("VerifyWebhook", ERRORS, "value", "webhook verifier")) {
-    parts.push(code`// VerifyWebhook checks a Standard Webhooks signature in constant time and the\n// timestamp within tolerance (zero means the contract's default).\nfunc VerifyWebhook(payload []byte, header ${STD.header}, secret string, tolerance ${STD.duration}) error {\n\treturn ${rt("VerifyWebhook", "value")}(payload, header, secret, tolerance)\n}`);
-  }
+  const webhooks = kit.ctx.model.transport.webhooks;
+  if (webhooks && kit.scope.tryDeclare("VerifyWebhook", ERRORS, "value", "webhook verifier")) parts.push(goVerifyWebhook(kit, webhooks));
   file.add(join(parts, "\n\n"));
   return file;
+}
+
+/**
+ * VerifyWebhook over the vendored runtime, configured with the scheme the model planned: Standard Webhooks, or the
+ * HMAC scheme lockstep.yaml declares (algorithm, headers, prefix, signed content, tolerance). The runtime does every
+ * check; the kit's code only names the scheme.
+ */
+function goVerifyWebhook(kit: GoKit, plan: WebhookPlan): Code {
+  const signature = (header: Part, tolerance: Part, body: Part): Code => code`func VerifyWebhook(payload []byte, header ${header}, secret string, tolerance ${tolerance}) error {\n${body}\n}`;
+  if (plan.scheme === "standard-webhooks") {
+    return code`// VerifyWebhook checks a Standard Webhooks signature in constant time and the\n// timestamp within tolerance (zero means the contract's default).\n${signature(STD.header, STD.duration, code`\treturn ${rt("VerifyWebhook", "value")}(payload, header, secret, tolerance)`)}`;
+  }
+  const str = (value: string) => kit.writer.string(value);
+  const fields: Part[] = [
+    code`Algorithm: ${str(plan.scheme)}`,
+    code`SignatureHeader: ${str(plan.signatureHeader ?? "")}`,
+    ...(plan.timestampHeader ? [code`TimestampHeader: ${str(plan.timestampHeader)}`] : []),
+    ...(plan.prefix ? [code`Prefix: ${str(plan.prefix)}`] : []),
+    code`Encoding: ${str(plan.encoding ?? "hex")}`,
+    code`SignedContent: ${str(plan.payload)}`,
+  ];
+  const toleranceS = plan.toleranceS ?? 300;
+  const doc = `// VerifyWebhook checks a delivery signed with the scheme lockstep.yaml declares\n// (${plan.scheme} in ${plan.signatureHeader ?? ""}), in constant time, and the timestamp\n// within tolerance (zero means the declared ${toleranceS} seconds).`;
+  const body = code`\tif tolerance <= 0 {\n\t\ttolerance = ${toleranceS} * ${external("time", "Second", "value")}\n\t}\n\treturn ${rt("VerifyHMACWebhook", "value")}(payload, header, secret, ${rt("HMACWebhook", "type")}{${join(fields, ", ")}}, tolerance)`;
+  return code`${doc}\n${signature(STD.header, STD.duration, body)}`;
 }
 
 /** client.go: the package doc, Version, the Client with its services, NewClient and the helpers the services call. */

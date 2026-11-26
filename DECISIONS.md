@@ -1755,14 +1755,16 @@ work).
 
 - I.4: docs examples come from the pack binding (`tsBindingOf`, the Python and Go call builders), not from
   `LanguagePack.example`, because the README calls need the reference store's seeded values. Owner: PR 9 (docs).
-- I.6: webhook verifiers are not thin wrappers. Kits ship the generated synchronous verifier
-  (`src/legacy-emit/webhooks.ts`, frozen SEC-12 calls it synchronously and pins its text) beside the runtime's
-  WebCrypto verifier. Owner: the I.6 follow-up, after a SEC-12 relabel or a synchronous runtime verifier.
+- I.6: done in round 4. `src/legacy-emit/webhooks.ts` is gone. The kit's `webhooks.ts`, `src/<pkg>/webhooks.py`
+  and Go `VerifyWebhook` are generated event types plus a thin wrapper that hands the scheme the model planned
+  (`TransportPlan.webhooks`, now carrying hmac-sha512, the prefix and the tolerance) to the vendored runtime
+  (`src/legacy-emit/webhook-events.ts`). The runtimes cover every scheme `webhooks.signature` can declare;
+  `runtime/testdata/webhook-schemes.json` runs in all three. TypeScript gained `verifyWebhookSync`, which takes
+  node:crypto from the host at call time, because SEC-12 calls the kit's verifier synchronously; `verifyWebhook`
+  stays on WebCrypto. The kit-root `webhooks.py` is now a re-export of the package module, as `sdk.py` is. Still
+  open: the SEC-12 red fixture mutates `dist/webhooks.mjs`, which no longer holds the window check (a stick change).
 - G6-17: no descriptor dump command, so the gate cannot run. Owner: PR 6 follow-up.
-- 6.7 deletions still open: `src/py-sdk/names.ts` (test import) and `src/legacy-emit/webhooks.ts` (I.6: the
-  runtime verifiers in the three languages are HMAC-SHA256 without a signature prefix, while kits declare
-  hmac-sha512 and prefixes such as `v1=`, and the frozen SEC-12 calls the TypeScript verifier synchronously and
-  mutates its emitted text; kits keep the generated verifier until the runtimes match). `src/py-sdk/entry.ts` moved
+- 6.7 deletions still open: `src/py-sdk/names.ts` (test import). `src/legacy-emit/webhooks.ts` is gone (I.6). `src/py-sdk/entry.ts` moved
   into `src/emit/python/layout.ts`; `src/go/gate.ts` is gone (generate's Go commands are in `src/emit/gates.ts`,
   which `bench/lab/campaign.ts` and the Go tests now run; the check harness keeps `goEnv` and `goToolchain` in
   `src/go/harness.ts`). Owner: whoever moves those importers.

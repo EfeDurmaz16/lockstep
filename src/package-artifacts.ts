@@ -27,6 +27,7 @@ export interface PackageArtifactSources {
   /** The Python package, file paths relative to the package root. Without it the single file becomes `__init__.py`. */
   pyModules?: Record<string, string>;
   webhooksTs?: string;
+  /** src/<package>/webhooks.py, which imports the package's types and vendored runtime. */
   webhooksPy?: string;
   /** The SDK module tree under `sdk/`. When present it is compiled per module so the package tree-shakes. */
   sdkModules?: Record<string, string>;
@@ -73,7 +74,8 @@ export function declaredPythonPackages(pyproject: string): { packages: string[];
 }
 
 function rewriteLocalTsImports(source: string): string {
-  return source.replaceAll('"./sdk.ts"', '"./sdk.mjs"').replaceAll("'./sdk.ts'", "'./sdk.mjs'");
+  return source.replaceAll('"./sdk.ts"', '"./sdk.mjs"').replaceAll("'./sdk.ts'", "'./sdk.mjs'")
+    .replaceAll('"./sdk/core/index.ts"', '"./sdk/core/index.mjs"');
 }
 
 const compiledCache = new Map<string, Readonly<Record<string, string>>>();
@@ -339,11 +341,9 @@ function withWebhooksExport(files: Readonly<Record<string, string>>, webhooks: b
   return { ...files, "package.json": `${JSON.stringify(manifest, null, 2)}\n` };
 }
 
-/** src/<package>/webhooks.py: the webhook event types and verifier, importing the payload types from the package. */
+/** src/<package>/webhooks.py: the webhook event types and the thin verifier over the package's vendored runtime. */
 function webhooksModule(sources: PackageArtifactSources, packageDir: string): Record<string, string> {
-  return sources.webhooksPy
-    ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy.replaceAll("from sdk import ", sources.pyModules || sources.native?.python ? "from .types import " : "from . import ") }
-    : {};
+  return sources.webhooksPy ? { [`${packageDir}/webhooks.py`]: sources.webhooksPy } : {};
 }
 
 /** The Python package under src/ when the legacy emitter wrote the SDK. */

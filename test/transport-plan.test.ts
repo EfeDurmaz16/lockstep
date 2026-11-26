@@ -107,7 +107,15 @@ describe("transportPlan", () => {
     const hmac = graphOf(WEBHOOKS, {
       webhookSignature: { algorithm: "hmac-sha256", header: "X-Signature", timestampHeader: "X-Timestamp", prefix: "sha256=", signedPayload: "{timestamp}.{body}", toleranceSeconds: 300, secretEnv: "HOOKS_SECRET" },
     });
-    expect(transportPlan(hmac, config(), identity).webhooks).toMatchObject({ scheme: "hmac-sha256", signatureHeader: "X-Signature", timestampHeader: "X-Timestamp" });
+    expect(transportPlan(hmac, config(), identity).webhooks).toMatchObject({ scheme: "hmac-sha256", signatureHeader: "X-Signature", timestampHeader: "X-Timestamp", prefix: "sha256=", toleranceS: 300 });
+    // hmac-sha512 with its own prefix and tolerance is planned, not dropped: the kit's verifier is configured from it.
+    const sha512 = graphOf(WEBHOOKS, {
+      webhookSignature: { algorithm: "hmac-sha512", header: "X-Signature", timestampHeader: "X-Timestamp", prefix: "v1=", signedPayload: "{timestamp}.{body}", toleranceSeconds: 60, secretEnv: "HOOKS_SECRET" },
+    });
+    expect(transportPlan(sha512, config(), identity).webhooks).toEqual({
+      scheme: "hmac-sha512", signatureHeader: "X-Signature", timestampHeader: "X-Timestamp", encoding: "hex", prefix: "v1=", toleranceS: 60,
+      payload: "{timestamp}.{body}", secretEnv: "HOOKS_SECRET", source: "config",
+    });
   });
 
   test("a spec with none of these gets the defaults and no lifted header", () => {

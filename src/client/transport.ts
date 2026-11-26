@@ -19,9 +19,10 @@ import { words } from "./names/words.js";
 import { PROFILES, type TargetId } from "./targets/registry.js";
 
 export interface WebhookPlan {
-  readonly scheme: "standard-webhooks" | "hmac-sha256";
-  /** hmac-sha256 only. */
+  readonly scheme: "standard-webhooks" | "hmac-sha256" | "hmac-sha512";
+  /** The HMAC schemes only, as lockstep.yaml declares them (webhooks.signature). */
   readonly signatureHeader?: string; readonly timestampHeader?: string; readonly encoding?: "hex" | "base64";
+  readonly prefix?: string; readonly toleranceS?: number;
   /** What is signed: "{id}.{timestamp}.{body}" for standard-webhooks. */
   readonly payload: string;
   /** "<PREFIX>_WEBHOOK_SECRET". */
@@ -133,13 +134,14 @@ function webhooksOf(graph: ApiGraph, identity: KitIdentity): WebhookPlan | undef
   if (signature) {
     const header = signature.header.toLowerCase();
     const standard = signature.signedPayload.includes("{id}") && STANDARD_WEBHOOK_HEADERS.some((set) => set[2] === header);
-    if (standard) return { scheme: "standard-webhooks", payload: signature.signedPayload, secretEnv: signature.secretEnv, source: "config" };
-    if (signature.algorithm !== "hmac-sha256") return undefined;
+    if (standard) return { scheme: "standard-webhooks", payload: signature.signedPayload, secretEnv: signature.secretEnv, toleranceS: signature.toleranceSeconds, source: "config" };
     return {
-      scheme: "hmac-sha256",
+      scheme: signature.algorithm,
       signatureHeader: signature.header,
       timestampHeader: signature.timestampHeader,
       encoding: "hex",
+      ...(signature.prefix ? { prefix: signature.prefix } : {}),
+      toleranceS: signature.toleranceSeconds,
       payload: signature.signedPayload,
       secretEnv: signature.secretEnv,
       source: "config",
