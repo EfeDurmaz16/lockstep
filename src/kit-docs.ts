@@ -252,8 +252,9 @@ export function docExample(
   const filter = query && Object.keys(query).length ? query : undefined;
   // The reference server answers reads from its seeded store and creates by
   // shaping the sent body, so those are the calls whose output can be printed.
-  // A create whose body is not an object has nothing to shape.
-  const predictable = !op.stream && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
+  // A create whose body is not an object has nothing to shape, and a success the spec
+  // declares without content (successEmpty) prints nothing: the typed clients return nothing.
+  const predictable = !op.stream && !op.successEmpty && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
   const expected = !predictable
     ? undefined
     : op.kind === "create"

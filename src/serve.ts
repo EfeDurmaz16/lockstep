@@ -1083,12 +1083,16 @@ export async function startReferenceServer(
   const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    // The matched operation declares a success response with no content (Operation.successEmpty).
+    let emptySuccess = false;
     const send = (status: number, body?: unknown) => {
       res.statusCode = status;
       // 204 and 205 are null-body statuses: fetch hands the caller a null body,
       // so a JSON payload sent with one would only make the client throw. Guard
-      // it here, where every success path already routes through.
-      if (body === undefined || status === 204 || status === 205) {
+      // it here, where every success path already routes through. A success the
+      // spec declares without content carries none either: the reference server
+      // answers what the spec says, and a typed client returns nothing for it.
+      if (body === undefined || status === 204 || status === 205 || (emptySuccess && status >= 200 && status < 300)) {
         res.end();
         return;
       }
@@ -1108,6 +1112,7 @@ export async function startReferenceServer(
       const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
       if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
+      emptySuccess = op.successEmpty === true;
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (!probe && !authorized(req, url, ir, op, token)) {
         return send(401, { error: "unauthorized" });
