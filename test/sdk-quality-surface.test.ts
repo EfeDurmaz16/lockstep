@@ -329,7 +329,8 @@ describe("public SDK quality surface", () => {
       expect.objectContaining({ name: "id", wireNames: ["id"], location: "path", required: true, type: "string" }),
     ]));
     expect(tsGet.primary.returnType).toContain("Customer");
-    expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: "Fetch a customer" });
+    // The one-line doc carries the route after the summary, as api.md does.
+    expect(tsGet.primary.documentation).toMatchObject({ present: true, summary: expect.stringMatching(/^Fetch a customer\b/), returns: true });
 
     const tsCustomers = ts.operations.find((operation) => operation.operationRef === "listCustomers")!;
     expect(tsCustomers.capabilities.pagination).toEqual({ present: false, coordinates: [] });

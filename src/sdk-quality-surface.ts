@@ -285,9 +285,14 @@ function fieldLocation(field: NativeField): PublicSurfaceParameterLocation {
  * The TypeScript call shape (design-pr6 4.12): path values positional in URL order, then one params object for the
  * query, header, cookie and body fields, then the runtime's RequestOptions.
  */
+/** The fields a language spells: one the plan gives no name there (a header the runtime sets from an option) is not an argument. */
+function spelled(row: SurfaceRow, language: "ts" | "python"): NativeField[] {
+  return row.native.fields.filter((field) => field[language] !== undefined);
+}
+
 function typescriptExpectedParameters(row: SurfaceRow): ExpectedParameter[] {
-  const paths = row.native.fields.filter((field) => field.in === "path");
-  const rest = row.native.fields.filter((field) => field.in !== "path");
+  const paths = spelled(row, "ts").filter((field) => field.in === "path");
+  const rest = spelled(row, "ts").filter((field) => field.in !== "path");
   return [
     ...paths.map((field): ExpectedParameter => ({ name: field.ts ?? field.wire, wireNames: [field.wire], location: "path", required: true })),
     ...(rest.length ? [{
@@ -302,7 +307,7 @@ function typescriptExpectedParameters(row: SurfaceRow): ExpectedParameter[] {
 
 /** The TypeScript names the params object must declare, one per non-path field. */
 function typescriptRequestMembers(row: SurfaceRow): string[] {
-  return sortedUnique(row.native.fields.filter((field) => field.in !== "path").map((field) => field.ts ?? field.wire));
+  return sortedUnique(spelled(row, "ts").filter((field) => field.in !== "path").map((field) => field.ts ?? field.wire));
 }
 
 /**
@@ -310,9 +315,9 @@ function typescriptRequestMembers(row: SurfaceRow): string[] {
  * sees what a call must pass), then the request options.
  */
 function pythonExpectedParameters(row: SurfaceRow): ExpectedParameter[] {
-  const keyword = row.native.fields.filter((field) => field.in !== "path");
+  const keyword = spelled(row, "python").filter((field) => field.in !== "path");
   return [
-    ...row.native.fields.filter((field) => field.in === "path").map((field): ExpectedParameter => ({
+    ...spelled(row, "python").filter((field) => field.in === "path").map((field): ExpectedParameter => ({
       name: field.python ?? field.wire,
       wireNames: [field.wire],
       location: "path",
@@ -912,6 +917,9 @@ interface PythonAstClass {
   bases?: string[];
   /** The methods the class itself declares, without the ones it inherits. */
   own?: string[];
+  doc?: string;
+  /** Whether the class or a package base class documents a Raises section for every method. */
+  raises?: boolean;
 }
 
 interface PythonAstManifest {
@@ -1061,7 +1069,7 @@ for node in module.body:
                     methods[target.id] = dict(methods[child.value.id], aliasOf=child.value.id)
     attributes = assigned_attributes(next((child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"), None))
     attributes.update(accessors)
-    classes[node.name] = {"methods": methods, "attributes": attributes, "own": sorted(methods), "bases": [base.id for base in node.bases if isinstance(base, ast.Name)]}
+    classes[node.name] = {"methods": methods, "attributes": attributes, "own": sorted(methods), "doc": ast.get_docstring(node, clean=True) or "", "bases": [base.id for base in node.bases if isinstance(base, ast.Name)]}
 aliases = {}
 for top in module.body:
     if isinstance(top, ast.AnnAssign) and isinstance(top.target, ast.Name) and top.value is not None and annotation(top.annotation).split(".")[-1] == "TypeAlias":
@@ -1108,7 +1116,8 @@ function pythonPackageAst(sources: readonly string[]): PythonAstManifest {
     // Earlier bases win over later ones, the class itself over all of them.
     const methods = Object.assign({}, ...[...bases].reverse().map((base) => base.methods), own.methods) as PythonAstClass["methods"];
     const attributes = Object.assign({}, ...[...bases].reverse().map((base) => base.attributes), own.attributes) as PythonAstClass["attributes"];
-    resolved[name] = { ...own, methods, attributes };
+    const raises = [own, ...bases].some((item) => (item.doc ?? "").split("\n").some((line) => line.trim().startsWith("Raises:")) || item.raises === true);
+    resolved[name] = { ...own, methods, attributes, raises };
     return resolved[name];
   };
   for (const name of Object.keys(declared)) resolve(name, new Set());
@@ -1186,8 +1195,11 @@ function inspectPythonMethod(ast: PythonAstManifest, className: string, methodNa
       present: Boolean(method.doc),
       summary,
       parameters: sortedUnique(documentedParameters),
-      returns: method.doc.split("\n").some((line) => line.trim().startsWith("Returns:")),
-      throws: method.doc.split("\n").some((line) => line.trim().startsWith("Raises:")),
+      // A typed return annotation documents the result (the docstring stays inside the G6-08 line budget); a
+      // Returns section does too. Raises comes from the method or, for every method at once, its class.
+      returns: method.doc.split("\n").some((line) => line.trim().startsWith("Returns:"))
+        || Boolean(method.returns),
+      throws: method.doc.split("\n").some((line) => line.trim().startsWith("Raises:")) || ast.classes[className]?.raises === true,
     },
     typeEscapes: sortedEscapes([...parameters.flatMap((parameter) => parameter.typeEscapes), ...method.returnEscapes]),
   };
