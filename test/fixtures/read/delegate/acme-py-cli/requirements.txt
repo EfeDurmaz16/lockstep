@@ -1,0 +1,4 @@
+# Synthetic requirements for a Python CLI.
+click>=8.1
+acme-sdk[cli]>=2.0 ; python_version >= "3.9"
+-r requirements-dev.txt

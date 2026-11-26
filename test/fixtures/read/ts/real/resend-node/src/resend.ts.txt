@@ -1,0 +1,21 @@
+// Trimmed from resend/resend-node ebbf51acba963b06a7028f0f636d427d790fea82 (MIT), src/resend.ts.
+const baseUrl = 'https://api.resend.com';
+
+export class Resend {
+  private readonly headers: Headers = new Headers();
+  readonly baseUrl = baseUrl;
+
+  async fetchRequest<T>(path: string, options = {}) {
+    const response = await fetch(`${this.baseUrl}${path}`, options);
+    return response.json() as T;
+  }
+
+  async get<T>(path: string, options: GetOptions = {}) {
+    const requestOptions = {
+      method: 'GET',
+      ...options,
+      headers: this.headers,
+    };
+    return this.fetchRequest<T>(path, requestOptions);
+  }
+}

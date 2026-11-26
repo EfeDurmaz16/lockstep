@@ -14,6 +14,18 @@ const SURFACE_MANIFEST_FLAGS: readonly FlagSpec[] = [
   { name: "--allow-private-spec-url", kind: "boolean" },
 ];
 
+const READ_FLAGS: readonly FlagSpec[] = [
+  { name: "--spec", kind: "value", summary: "the reference: an OpenAPI file (repeat for an API split over several files)" },
+  { name: "--docs", kind: "value", summary: "the reference: a docs URL or folder, instead of --spec" },
+  { name: "--claims", kind: "boolean", summary: "print claims and findings against the reference" },
+  { name: "--lang", kind: "value", summary: "read only this language (repeat for more): ts, js, py, go, php, rb, java" },
+  { name: "--kind", kind: "value", summary: "sdk, cli or mcp (default sdk)" },
+  { name: "--sibling", kind: "value", summary: "an SDK of the same company (path, npm:pkg, pypi:pkg, github:org/repo), read first; a call the CLI or MCP source makes on it gets its request (repeat for more; needs --kind cli or mcp)" },
+  { name: "--deadline", kind: "value", summary: "seconds before the read stops and the source is not judged (default 60)" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.read/v1 JSON" },
+  { name: "--out", kind: "value", summary: "also write the JSON to this file" },
+];
+
 /** Every flag `check` takes. The registry refuses anything else before the command loads. */
 export const CHECK_FLAGS: readonly FlagSpec[] = [
   // subjects
@@ -105,18 +117,19 @@ export const COMMANDS: readonly Command[] = [
   { name: "bump", group: "provider", summary: "semver bump and changelog from the diff", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "sync", group: "provider", summary: "fix pull request per SDK repo; dry run unless --write", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "audit", group: "provider", summary: "published clients vs live HTTP", flags: legacy, load: lazy(() => import("./audit.js")) },
-  { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, load: lazy(() => import("./adapt.js")) },
+  { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, readsSource: true, load: lazy(() => import("./adapt.js")) },
   { name: "docs-check", group: "provider", summary: "docs examples vs spec, SDKs and CLI", flags: "own", load: lazy(() => import("./docs-check.js")) },
   { name: "run", group: "provider", summary: "generate into lockstep-out", flags: legacy, load: lazy(() => import("./run.js")) },
   // No spec yet
-  { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, load: lazy(() => import("./routes.js")) },
-  { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, load: lazy(() => import("./routes.js")) },
+  { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
+  { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
   { name: "org", group: "no-spec", summary: "facts about a company's SDKs, CLIs and MCP servers, two links each", flags: "own", load: lazy(() => import("./org.js")) },
   { name: "recover", group: "no-spec", summary: "draft OpenAPI with provenance", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "import", group: "no-spec", summary: "OpenAPI 3.1 from traffic or a collection", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "record", group: "no-spec", summary: "record your tests to HAR", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   // Integrator
   { name: "trust", group: "integrator", summary: "spec vs live GET, plus published-SDK lag", flags: legacy, load: lazy(() => import("./trust.js")) },
+  { name: "read", group: "integrator", summary: "Read the requests an SDK, CLI or MCP source sends", flags: READ_FLAGS, readsSource: true, load: lazy(() => import("./read.js")) },
   // Also
   { name: "analyze", group: "also", summary: "spec summary, optionally the IR to a file", flags: legacy, load: lazy(() => import("./analyze.js")) },
   { name: "init", group: "also", summary: "write lockstep.yaml, adapters and a scenario file", flags: legacy, load: lazy(() => import("./init.js")) },

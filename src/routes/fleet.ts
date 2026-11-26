@@ -6,7 +6,8 @@
 import type { DocsExtraction } from "./docs.js";
 import { paramKey, pathShape } from "../match/route.js";
 import type { ReleaseInfo } from "./registry.js";
-import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction, RouteLanguage } from "./types.js";
+import type { LanguageId } from "../lang.js";
+import type { ExtractionConfidence, HttpVerb, PackageIdentity, RouteExtraction } from "./types.js";
 
 export interface Evidence {
   surface: string;
@@ -32,7 +33,7 @@ export interface Surface {
   kind: "sdk" | "docs" | "spec";
   label: string;
   source: string;
-  languages: RouteLanguage[];
+  languages: LanguageId[];
   operations: number;
   /** Prefix shared by this surface's routes that was removed before comparing, for example /v1. */
   basePath?: string;
@@ -135,7 +136,7 @@ export interface SurfaceInput {
   kind: "sdk" | "docs" | "spec";
   label: string;
   source: string;
-  languages?: RouteLanguage[];
+  languages?: LanguageId[];
   routes: SurfaceRoute[];
   package?: PackageIdentity;
   release?: ReleaseInfo;
@@ -229,6 +230,15 @@ function dateOnly(iso: string | undefined): string {
   return iso ? new Date(iso).toISOString().slice(0, 10) : "unknown";
 }
 
+/** The reader's answers, asked by buildFleet when given (design section 6). Without them the older rules apply. */
+export interface FleetReaderHooks {
+  judged(surfaceId: string): { judged: true } | { judged: false; reason: string };
+  /** Asked for each (judged SDK surface, operation shape) the matrix would report as missing. */
+  absent(surfaceId: string, shape: string): "proven" | "unproven";
+  /** False when the docs or consensus reference is too thin for `undocumented` and `sdk-only` findings. */
+  referenceCovers(): boolean;
+}
+
 export interface FleetOptions {
   title?: string;
   /** Report date; injectable so tests and reruns are reproducible. */
@@ -236,6 +246,7 @@ export interface FleetOptions {
   /** A release this many days behind the newest one in the fleet is reported. Default 365. */
   staleDays?: number;
   notes?: string[];
+  reader?: FleetReaderHooks;
 }
 
 const SEVERITY_WEIGHT: Record<Severity, number> = { high: 3000, medium: 2000, low: 1000, info: 0 };
@@ -333,11 +344,14 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
   //     a handful of operations from it; comparing that column would turn every gap into drift.
   const sdkCounts = surfaces.filter((surface) => surface.kind === "sdk").map((surface) => surface.operations).sort((a, b) => a - b);
   const median = sdkCounts.length ? (sdkCounts.length % 2 ? sdkCounts[(sdkCounts.length - 1) / 2]! : (sdkCounts[sdkCounts.length / 2 - 1]! + sdkCounts[sdkCounts.length / 2]!) / 2) : 0;
+  const reader = options.reader;
   for (const surface of surfaces) {
-    if (surface.operations === 0) surface.notJudged = "no routes could be read from it";
-    else if (surface.kind === "sdk" && surface.confidence?.level === "low") {
+    const verdict = reader && surface.kind === "sdk" ? reader.judged(surface.id) : undefined;
+    if (verdict && !verdict.judged) surface.notJudged = `not judged: ${verdict.reason}`;
+    else if (surface.operations === 0) surface.notJudged = "no routes could be read from it";
+    else if (!reader && surface.kind === "sdk" && surface.confidence?.level === "low") {
       surface.notJudged = `extraction confidence is low: ${surface.confidence.basis ?? `${surface.confidence.unparsed} call site(s) could not be read`}`;
-    } else if (surface.kind === "sdk" && sdkCounts.length >= 2 && surface.operations < THIN_SURFACE_SHARE * median) {
+    } else if (!reader && surface.kind === "sdk" && sdkCounts.length >= 2 && surface.operations < THIN_SURFACE_SHARE * median) {
       surface.notJudged = `it reads ${surface.operations} operation(s) against a fleet median of ${median}, which is more likely a call style the reader misses than a smaller SDK`;
     }
     surface.judged = surface.notJudged === undefined;
@@ -474,7 +488,16 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
   // 4c. Presence: grouped by resource and by the set of surfaces that lack the routes.
   interface Bucket { kind: FindingKind; severity: Severity; rows: MatrixRow[]; surfaces: string[]; resource: string; }
   const buckets = new Map<string, Bucket>();
-  const put = (kind: FindingKind, severity: Severity, row: MatrixRow, ids: string[]): void => {
+  // With the reader, an SDK lacks a route only when its absence is proven; the rest are counted per surface.
+  const unproven = new Map<string, string[]>();
+  const proven = (id: string, row: MatrixRow): boolean => {
+    if (reader!.absent(id, row.shape) === "proven") return true;
+    unproven.set(id, [...(unproven.get(id) ?? []), row.shape]);
+    return false;
+  };
+  const put = (kind: FindingKind, severity: Severity, row: MatrixRow, all: string[]): void => {
+    const ids = kind === "missing-in-sdk" && reader ? all.filter((id) => proven(id, row)) : all;
+    if (ids.length === 0 || (reader && (kind === "undocumented" || kind === "sdk-only") && !reader.referenceCovers())) return;
     const resource = resourceOf(row.shape);
     const key = `${kind}|${severity}|${ids.join(",")}|${resource}`;
     const bucket = buckets.get(key) ?? { kind, severity, rows: [], surfaces: ids, resource };
@@ -606,7 +629,18 @@ export function buildFleet(inputs: SurfaceInput[], options: FleetOptions = {}): 
         evidence: [{ surface: sdk.id, file: release.url, line: 0 }],
       });
     }
-    if (sdk.judged && sdk.confidence && sdk.confidence.level !== "high" && sdk.confidence.extracted > 0) {
+    const notConfirmed = unproven.get(sdk.id) ?? [];
+    if (reader && notConfirmed.length) {
+      findings.push({
+        kind: "low-confidence",
+        severity: "info",
+        title: `${notConfirmed.length} operation(s) not confirmed absent in ${sdk.label}`,
+        detail: `No request for ${notConfirmed.length === 1 ? "this operation" : "these operations"} was read from ${sdk.label}, but the absence is not proven: a string in the source names the route, or code that could hold it was not read. They are not reported as missing; run lockstep read ${sdk.source} to see what was read.`,
+        operations: notConfirmed,
+        surfaces: [sdk.id],
+        evidence: [],
+      });
+    } else if (!reader && sdk.judged && sdk.confidence && sdk.confidence.level !== "high" && sdk.confidence.extracted > 0) {
       findings.push({
         kind: "low-confidence",
         severity: "info",

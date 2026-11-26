@@ -1,0 +1,1 @@
+{"a":{"m":"GET","p":"/notes"},"b":{"m":"GET","p":"/notes/:id"},"c":{"m":"POST","p":"/notes"}}

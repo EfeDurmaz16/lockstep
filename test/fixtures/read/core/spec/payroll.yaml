@@ -1,0 +1,16 @@
+# Synthetic. The second file of the same API; GET /Invoices/{InvoiceID} collides with accounting.yaml.
+openapi: 3.0.3
+info: { title: Ledger Payroll, version: "1.0" }
+servers:
+  - url: https://api.ledger.test/payroll.xro/1.0
+paths:
+  /Employees:
+    get:
+      operationId: listEmployees
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: array, items: { type: object } } } } } }
+  /Invoices/{InvoiceID}:
+    get:
+      operationId: getPayrollInvoice
+      parameters:
+        - { name: InvoiceID, in: path, required: true, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }

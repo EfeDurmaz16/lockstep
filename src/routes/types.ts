@@ -4,11 +4,10 @@
 // and a path template. Nothing here is executed or imported; every field is read
 // from source text and carries the file and line it was read from.
 
+import type { LanguageId } from "../lang.js";
 import type { HttpVerb } from "../match/route.js";
 
 export { HTTP_VERBS, type HttpVerb } from "../match/route.js";
-
-export type RouteLanguage = "ts" | "js" | "python" | "go" | "php" | "ruby" | "java";
 
 /** How a parameter name list was read. Ordered from strongest to weakest. */
 export type ParamEvidence =
@@ -27,6 +26,14 @@ export type Confidence = "high" | "medium" | "low";
 
 export interface CallSite {
   verb: HttpVerb;
+  /**
+   * Where the verb came from. "literal": written at the call, as a string, a constant or a method:
+   * property, or as the whole callee name (`client.get`, `requests.post`). "wrapper": the callee is this
+   * package's own pass-through wrapper and its body sends the path with a verb written there
+   * (`executeGetRequest(path)` calls `executeHttpRequest(path, "GET")`). "name": read from the words of a
+   * longer identifier (`getAPIList`, `get_resource_url`) and nothing else, which is a guess.
+   */
+  verbFrom: "literal" | "wrapper" | "name";
   /** Path template with named holes and a leading slash, for example /form/{formID}/webhooks. */
   path: string;
   /** Verb plus path with holes anonymized, for example "GET /form/{}/webhooks". The join key. */
@@ -47,7 +54,7 @@ export interface CallSite {
   /** The transport function called at this site: client.postForm, executeGetRequest. */
   callee: string;
   confidence: Confidence;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 export type UnparsedReason =
@@ -68,7 +75,7 @@ export interface UnparsedSite {
   reason: UnparsedReason;
   /** The source text of the argument or call that could not be read, trimmed. */
   snippet: string;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 /** One unique verb and path shape, with every call site that produces it. */
@@ -95,7 +102,7 @@ export interface RouteExtraction {
   source: string;
   /** Display label for reports. */
   label: string;
-  languages: RouteLanguage[];
+  languages: LanguageId[];
   filesScanned: number;
   package?: PackageIdentity;
   /** ISO date of the last commit when the source is a git checkout. */
@@ -140,7 +147,7 @@ export interface MethodDecl {
   selfCalls: string[];
   /** False when the body makes no call at all (a getter, a setter, a stub). */
   hasCall: boolean;
-  language: RouteLanguage;
+  language: LanguageId;
 }
 
 export interface MethodCoverage {
@@ -164,7 +171,7 @@ export interface MethodCoverage {
 export interface Candidate {
   file: string;
   line: number;
-  language: RouteLanguage;
+  language: LanguageId;
   /** Name of the called function or method: get, postForm, executeGetRequest. */
   callee: string;
   /** Last name of the receiver expression, if any: client for this.client.get. */

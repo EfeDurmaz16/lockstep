@@ -20,6 +20,9 @@ importers:
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
+      web-tree-sitter:
+        specifier: 0.27.2
+        version: 0.27.2
       yaml:
         specifier: ^2.8.1
         version: 2.9.0
@@ -639,6 +642,9 @@ packages:
       jsdom:
         optional: true
 
+  web-tree-sitter@0.27.2:
+    resolution: {integrity: sha512-ZRo86GKI4aOSBAqOrPmCtriExI3xIzu1sNw/V6v3b4QGxrEmO19FGwbMNdyhw3MJLAZIw0xAV0oSpqX361eAyQ==}
+
   why-is-node-running@2.3.0:
     resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
     engines: {node: '>=8'}
@@ -1118,6 +1124,8 @@ snapshots:
       - terser
       - tsx
       - yaml
+
+  web-tree-sitter@0.27.2: {}
 
   why-is-node-running@2.3.0:
     dependencies:

@@ -32,6 +32,7 @@
     "bin/lockstep.mjs",
     "dist/src",
     "src/data/precision.json",
+    "vendor/tree-sitter",
     "LICENSE",
     "CHANGELOG.md",
     "dist/examples/widget/server.js",
@@ -117,6 +118,7 @@
     "ajv": "8.20.0",
     "pyright": "1.1.411",
     "typescript": "^5.9.2",
+    "web-tree-sitter": "0.27.2",
     "yaml": "^2.8.1"
   },
   "devDependencies": {

@@ -6,11 +6,19 @@
 // over the tokens of each call's arguments. Anything the expression reader does
 // not understand comes back as "not a template", which the shared rules turn
 // into an unparsed report instead of a guess.
+import type { LanguageId } from "../lang.js";
 import { asVerb } from "../match/route.js";
 import { holeFromChain } from "./normalize.js";
 import type { Candidate, FileExtraction, MethodDecl, ParamEvidence } from "./types.js";
 
-export type LexLanguage = "go" | "php" | "ruby" | "java";
+/** The languages this tokenizer reads: a name for a subset of LanguageId, which stays the one exported id type (AR-08). */
+type LexLanguage = Extract<LanguageId, "go" | "php" | "ruby" | "java">;
+
+/** A string literal holding a media type ("application/json", 'multipart/form-data; boundary=x'): never a path. */
+const MIME_STRING = /^(['"`])(?:application|text|image|audio|video|multipart|font|model|message)\/[A-Za-z0-9.+-]+(?:\s*;[^'"`]*)?\1$/;
+
+/** A PHP string literal holding a namespaced class name ('\Foo\Bar', 'Foo\Bar', "\\Foo\\Bar", '\Foo\Bar[]'): no path has a backslash. */
+const PHP_CLASS_STRING = /^(['"])(?:\\{1,2}[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)*|[A-Za-z_]\w*(?:\\{1,2}[A-Za-z_]\w*)+)(?:\[\])?\1$/;
 
 type TokenKind = "id" | "str" | "sym" | "num" | "punct";
 
@@ -604,6 +612,12 @@ export function extractLexicalFile(file: string, text: string, language: LexLang
     for (let index = 0; index < args.length; index += 1) {
       const [from, to] = args[index]!;
       if (isVerbArg(from, to)) continue;
+      // A PHP string naming a class ('\DocuSign\eSign\Model\NewAccountSummary', the response type Swagger Codegen
+      // passes to callApi after the path) is never the path, though it reads as one word once its backslashes go.
+      if (language === "php" && to - from === 1 && tokens[from]!.kind === "str" && PHP_CLASS_STRING.test(sourceOf(from, to))) continue;
+      // A content type handed next to the path (checkout-sdk-go buildRequest(ctx, verb, path, auth, "application/json",
+      // body)) is never the path: it read GET /application/json in a judged source.
+      if (to - from === 1 && tokens[from]!.kind === "str" && MIME_STRING.test(sourceOf(from, to))) continue;
       const resolved = template(from, to, fn, calleeIndex);
       if (resolved !== undefined) {
         rawPath = resolved;

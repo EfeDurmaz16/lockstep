@@ -92,6 +92,8 @@ Generated kit Python targets `python.floor` (default `3.9`). Sync is the default
 
 `lockstep trust` is the integrator command. It GETs the live API, judges response schemas and declared auth classes against the wire, and names published-SDK surface lag from the adapter registry. It defaults to eight GETs; `--limit` can lower or raise coverage, and every report names what was not probed. It writes a folder a stranger can read. No accounts.
 
+`lockstep read <path|npm:pkg|pypi:pkg|github:org/repo>` reads an SDK, CLI or MCP server a company already ships, without running it: every request it sends, how each verb and path was read, and whether the source is judged. A source the reader cannot judge says why and exits 2; it is never a pass. `--claims --spec openapi.yaml` names what the source sends differently, and calls an operation absent only with a proof. `lockstep routes` and `lockstep fleet` compare several SDKs and the docs with the same reader. See `docs/cli.md` and `docs/fleet.md`.
+
 `lockstep diff` is predicted. It exits 0. `lockstep diff --observe` is executed. Live `--base-url` exits 1 only when a predicted removal is gone on the wire.
 
 See `docs/getting-started.md`, `docs/config.md`, `docs/generate.md`, `docs/verification.md`, `docs/ci.md`, `docs/security.md`, and `docs/limitations.md`. `docs/corpus.md` explains the nightly acceptance gate over 100 public specs and where its dated tables live.

@@ -47,6 +47,7 @@ pnpm lockstep help --all
 | `explain <code>` | What a finding code means, how to confirm it by hand, and the usual fix. Exit 2 for an unknown code |
 | `replay <case> [--subject <id>] [--run <dir>]` | Send one case again through one subject, on the stand-in or on a recorded run, and print the expected request, the observed request and the findings. A finding's `repro.command` is this line |
 | `adapt` | Draft a published-SDK adapter from a sandbox install |
+| `read` | The requests one SDK, CLI or MCP source sends, how each field was read, and whether the source is judged. `--claims` compares it with `--spec` or `--docs`. See [The read command](#the-read-command) |
 | `docs-check` | Docs examples (curl, HTTP, TS, JS, Python, CLI, JSON samples) vs the spec, SDK sources and CLI source. See `docs/docs-check.md` |
 | `run` | Generate a kit into `lockstep-out` from one OpenAPI path or URL. A docs page is refused with the no-spec commands named |
 | `org <name\|domain\|npm:pkg\|docs url>` | Facts about a company's SDKs, CLIs and MCP servers from public data, two links per fact. `--out <dir>` writes `facts.json`, `facts.html`, `inventory.json`; `--json` prints the report; `--probe` sends at most 25 GET requests without credentials. See [org.md](org.md) |
@@ -92,9 +93,81 @@ A run with no evidence is never a pass. Each of these exits 2 and prints `lockst
 | `check --base-url`, `check --emulate` | nothing answers at the URL, every answer is 401 or 403, or the spec declares a credential and none is set |
 | `audit` | more operations are omitted than the engine accepts, the config names a token variable and no token is set, the scenarios file is missing or unreadable, nothing answers at the URL, no configured client loads, or the run passes with no client configured (nothing was compared) |
 | `trust` | more operations are omitted than the engine accepts, `--limit 0`, no token when the spec declares a credential, nothing answers at the URL, or every answer is 401 or 403 |
-| `adapt` | the package mapped 0 operations; no registry entry is written |
+| `adapt` | the package mapped 0 operations (no registry entry is written), or the reader did not judge the SDK it mapped: nothing is called missing |
+| `read` | the source is not judged (the reason is printed as `not judged: <reason>`), or cannot be resolved |
+| `routes` | no call site was read (a source that is not judged says why), or the source cannot be resolved |
+| `fleet` | fewer than two surfaces can be compared, a surface is not judged and the judged ones agree, or a source cannot be resolved |
 
 Operations Lockstep cannot model are never called, so no command can judge them. `check` lists them as omitted in its coverage and exits 2 when they exceed `--max-omitted` (default 10% of declared operations): nothing is generated or sent then. `audit` and `trust` judge the live API and refuse to start on such a spec, so they exit 2 as well, with the omissions named in the message. `diff` stays 0 for predicted impact. `inspect` and `generate` run on the placeholder and print a warning.
+
+## The read command
+
+```
+lockstep read <path | npm:pkg | pypi:pkg | github:org/repo>
+  [--spec <file>]... | [--docs <url or dir>]     the reference; without one the model alone is printed
+  [--claims]                                     print claims and findings (needs a reference)
+  [--lang <id>]... [--kind sdk|cli|mcp] [--sibling <sdk source>]...
+  [--deadline <seconds>] [--json] [--out <file>]
+```
+
+`read` prints the reader's model of one source. Each request has its verb, path
+template, the function that sends it, the file and line, and how each field was
+read: `literal`, `local`, `constant`, `summary` (through a helper),
+`dialect` (a generator pack), `manifest` (the generator's own spec or endpoint
+table), or `name-guess`. A field guessed from the words of a name is kept and
+marked; it is never matched and never reaches a finding. Sites that look like
+requests and could not be read are listed with the reason, never guessed.
+
+The source is **judged** when at least 80% of its request sites were read, or
+when the answer key it ships is read at 90% or more. Otherwise it is **not
+judged**, with a typed reason (`graphql`, `generic-client`, `dynamic-dispatch`,
+`binary-distribution`, `no-source-in-repo`, `build-time-generated`,
+`unsupported-language`, `call-style-unread`, `no-http-sites`, `timeout`,
+`reader-failed`). Not judged is cannot judge: nothing is claimed about the
+source and the exit code is 2. Each source is read in a worker with a deadline
+(`--deadline`, default 60 s) and a 1 GB heap; a reader that hangs or fails ends
+as `timeout` or `reader-failed`, never a crash. `--lang` takes `ts`, `js`, `py`,
+`go`, `php`, `rb` or `java` (`ts` and `js` read each other). How each language
+is read is in [docs/fleet.md](fleet.md).
+
+With `--claims`, each reference operation is one of: sent; differs (verb, path,
+or parameter names the source sends and the reference does not declare);
+undocumented (only when the docs or consensus reference covers at least 80% of
+what the source sends); absent, only with a proof (the region that would hold
+it is fully read, no string literal in the source names its path segments other
+than the path of a request read for another route, and the answer key, if any,
+omits it); or not confirmed absent, which is never drift. A deprecated reference operation the source does not send is skipped.
+Each claim other than `sends` is a finding in the kernel shape (code, kind,
+blame, evidence with file, line and the source line, evidence class, severity,
+confidence, fingerprint).
+
+With `--kind cli` or `--kind mcp`, the source's commands and tools are listed
+as methods named the way a user types them (`accounts list`, `create_issue`):
+from route tables (`OperationData{Use, HTTPMethod, Path}` under the resource
+command that holds it, `command: ["a", "b"]`, an MCP tool's name) and from the
+command tree (`cli.Command{Name, Action}`, `NewResourceCmd(parent, "name")`,
+`AddCommand`). `--sibling <path | npm:pkg | pypi:pkg | github:org/repo>`
+(repeat it for more) reads the company's own SDK first; a call the source makes
+on that SDK (`client.Accounts.Get(...)`) is matched to the SDK's method and
+gets the SDK's request, with the call site first in its `via` chain and the
+SDK's provenance. A call on the SDK that matches no method it read stays an
+unread site, listed as unresolved, never guessed. `--sibling` needs `--kind cli`
+or `--kind mcp`.
+
+`--json` prints `lockstep.read/v1`:
+
+```jsonc
+{
+  "schema": "lockstep.read/v1",
+  "model": { "schema": "lockstep.sdk-model/v1", "requests": [], "unread": [], "graphShare": 0.94 },  // plus "abstain": { "code", "detail", "evidence" } when not judged
+  "claims": { "surface": "...", "judged": true, "claims": [], "unproven": [], "skipped": [] },   // with --claims
+  "findings": []                                                                                  // with --claims
+}
+```
+
+Exit 0 when the source was read (and, with `--claims`, no finding is high or
+medium), 1 when such a finding exists, 2 when the source is not judged or
+cannot be resolved.
 
 ## Spec input
 

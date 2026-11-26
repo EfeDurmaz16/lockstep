@@ -1,0 +1,40 @@
+// Snippet of Modern-Treasury/modern-treasury-node packages/mcp-server/src/methods.ts at
+// a2b06ff433335d188eb2136dd6c182619123b18d (Apache-2.0, Copyright 2025 Modern Treasury): lines 1-36 and the closing
+// bracket. The code-mode server lists SDK methods, not tools, so no row is a tool name.
+// File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
+
+import { McpOptions } from './options';
+
+export type SdkMethod = {
+  clientCallName: string;
+  fullyQualifiedName: string;
+  httpMethod?: 'get' | 'post' | 'put' | 'patch' | 'delete' | 'query';
+  httpPath?: string;
+};
+
+export const sdkMethods: SdkMethod[] = [
+  {
+    clientCallName: 'client.ping',
+    fullyQualifiedName: 'ping',
+    httpMethod: 'get',
+    httpPath: '/api/ping',
+  },
+  {
+    clientCallName: 'client.connections.list',
+    fullyQualifiedName: 'connections.list',
+    httpMethod: 'get',
+    httpPath: '/api/connections',
+  },
+  {
+    clientCallName: 'client.counterparties.collectAccount',
+    fullyQualifiedName: 'counterparties.collectAccount',
+    httpMethod: 'post',
+    httpPath: '/api/counterparties/{id}/collect_account',
+  },
+  {
+    clientCallName: 'client.counterparties.list',
+    fullyQualifiedName: 'counterparties.list',
+    httpMethod: 'get',
+    httpPath: '/api/counterparties',
+  },
+];

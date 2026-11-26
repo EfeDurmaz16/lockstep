@@ -2,16 +2,18 @@
 // Each case is a few lines written in the style quoted by the adversarial review
 // (file and line in the comment); no third-party source is vendored.
 import { describe, expect, it } from "vitest";
-import { extractJsFile } from "../src/routes/extract-js.js";
-import { extractLexicalFile, type LexLanguage } from "../src/routes/extract-lexical.js";
+import type { LanguageId } from "../src/lang.js";
+import { judgedRequests, type SdkModel } from "../src/read/model.js";
+import { extractLexicalFile } from "../src/routes/extract-lexical.js";
 import { extractPythonFiles } from "../src/routes/extract-python.js";
 import { finalizeCandidates } from "../src/routes/finalize.js";
 import { cleanPath } from "../src/match/route.js";
-import { extractRoutes } from "../src/routes/extract.js";
+import { extractLegacy, extractRoutes } from "../src/routes/extract.js";
 import { runRoutes } from "../src/routes/command.js";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { readSnippetModel, readSnippetRoutes } from "./helpers/read.js";
 
 const FIXTURES = resolve("test/fixtures/fleet");
 
@@ -19,11 +21,15 @@ function shapes(result: ReturnType<typeof finalizeCandidates>): string[] {
   return result.callSites.map((site) => `${site.verb} ${site.path} ${site.confidence}`);
 }
 
-function js(source: string, file = "x.js"): ReturnType<typeof finalizeCandidates> {
-  return finalizeCandidates(extractJsFile(file, source, file.endsWith(".ts") ? "ts" : "js").candidates);
-}
+// TypeScript and JavaScript cases read through readSnippet (the compiler frontend and the evaluator; the old
+// extractor is gone). A verb that is only the name of a method called on an untyped object is no request: such a
+// case expects an unread site with reason name-guess-only and says OLD and NEW in its title.
+const read = (files: Record<string, string>): Promise<SdkModel> => readSnippetModel(["ts", "js"], files);
+const facts = (model: SdkModel): string[] => judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate} ${fact.impl}`);
+const unread = (model: SdkModel): string[] => model.unread.map((site) => `${site.reason} ${site.pathPrefix ?? "-"} ${site.impl}`);
+const filesOf = (model: SdkModel): string[] => [...new Set([...judgedRequests(model).map((fact) => fact.via[0]?.at.file ?? fact.site.file), ...model.unread.map((site) => site.site.file)])].sort();
 
-function lex(language: LexLanguage, source: string): ReturnType<typeof finalizeCandidates> {
+function lex(language: Extract<LanguageId, "go" | "php" | "ruby" | "java">, source: string): ReturnType<typeof finalizeCandidates> {
   return finalizeCandidates(extractLexicalFile(`x.${language}`, source, language).candidates);
 }
 
@@ -63,31 +69,51 @@ describe("routes: lookups that look like verb calls are not routes", () => {
     expect(shapes(py('def validate(self, request_body):\n    contents = request_body.get("content", list())\n    return contents\n'))).toEqual([]);
   });
 
-  it("matches receiver words whole: apiCache, request_options and req.session are not transports", () => {
-    const result = js(
-      'class A { a() { return this.apiCache.get("users/all"); } b() { return request_options.get("stripe_version"); } c(req) { return req.session.get("user"); } d() { return this.requestBody.get("items/0"); } }',
-    );
-    expect(shapes(result)).toEqual([]);
+  it("does not make a key lookup a pass-through wrapper whose callers send GET (openapi-generator configuration.py)", async () => {
+    // Synthetic, in the shape openapi-generator Python configuration files use. OLD: self.api_key.get(identifier)
+    // read as a GET wrapper on an "api" receiver, so auth_settings sent GET /clientId as a fact read one level
+    // down. NEW: no wrapper; the verb of get_api_key_with_prefix('clientId') is only its name, so it is no request.
+    const source = [
+      "class Configuration:",
+      "    def get_api_key_with_prefix(self, identifier, alias=None):",
+      "        return self.api_key.get(identifier)",
+      "",
+      "    def auth_settings(self):",
+      "        return {'clientId': {'in': 'header', 'value': self.get_api_key_with_prefix('clientId')}}",
+      "",
+    ].join("\n");
+    const result = py(source);
+    expect(result.wrappers).toEqual([]);
+    expect(result.callSites.map((site) => `${site.verb} ${site.path} ${site.verbFrom}`)).toEqual(["GET /clientId name"]);
+    const model = await readSnippetModel("python", { "configuration.py": source }, { legacy: "dual" });
+    expect(facts(model)).toEqual([]);
   });
 
-  it("does not read a server route registration as a client call", () => {
-    const result = js('app.get("/health", (req, res) => res.send("ok")); router.post("/hooks", handler); fastify.delete("/x/:id", async () => null);');
-    expect(shapes(result)).toEqual([]);
+  it("matches receiver words whole: apiCache, request_options and req.session are not transports", async () => {
+    const model = await read({
+      "x.js": 'class A { a() { return this.apiCache.get("users/all"); } b() { return request_options.get("stripe_version"); } c(req) { return req.session.get("user"); } d() { return this.requestBody.get("items/0"); } }',
+    });
+    expect(facts(model)).toEqual([]);
+    expect(model.unread).toEqual([]);
+  });
+
+  it("does not read a server route registration as a client call", async () => {
+    const model = await read({ "x.js": 'app.get("/health", (req, res) => res.send("ok")); router.post("/hooks", handler); fastify.delete("/x/:id", async () => null);' });
+    expect(facts(model)).toEqual([]);
+    expect(model.unread).toEqual([]);
     expect(shapes(lex("ruby", 'app.routes.append do\n  post "/rails/action_mailbox/resend/inbound_emails",\n       to: "action_mailbox/ingresses/resend/inbound_emails#create",\n       as: :rails_resend_inbound_emails\nend\nget "/status" do\n  "ok"\nend\n'))).toEqual([]);
     expect(shapes(lex("go", 'func routes(r *chi.Mux) {\n\tr.Get("/health", func(w http.ResponseWriter, req *http.Request) {})\n}\n'))).toEqual([]);
   });
 
-  it("still reads a callback-style client call on a transport receiver", () => {
-    expect(shapes(js('class A { list(cb) { return this.client.get("/users", function (err, body) { cb(err, body); }); } }'))).toEqual(["GET /users high"]);
+  it("OLD a callback-style call on this.client read as GET /users; NEW a name-guess-only site on the untyped client, and GET /users on a typed one, the callback ignored", async () => {
+    expect(unread(await read({ "x.js": 'class A { list(cb) { return this.client.get("/users", function (err, body) { cb(err, body); }); } }' }))).toEqual(["name-guess-only /users A.list"]);
+    expect(facts(await read({ "x.js": 'const axios = require("axios");\nclass A { list(cb) { return axios.get("/users", function (err, body) { cb(err, body); }); } }' }))).toEqual(["GET /users A.list"]);
   });
 
-  it("takes a one-segment relative path on a bare verb only when the same transport reached a full path", () => {
-    expect(shapes(js('class A { a() { return this.http.get("notes"); } }'))).toEqual([]);
-    expect(shapes(js('class A { a() { return this.http.get("notes"); } b(id) { return this.http.get(`/notes/${id}`); } }'))).toEqual([
-      "GET /notes high",
-      "GET /notes/{id} high",
-    ]);
-    expect(shapes(js('class A { a() { return this.http.get("notes/all"); } }'))).toEqual(["GET /notes/all high"]);
+  it("OLD a one-segment relative path taken only next to a full path of the same transport; NEW never a request, and a path with a slash is a name-guess-only site on the untyped transport", async () => {
+    expect((await read({ "x.js": 'class A { a() { return this.http.get("notes"); } }' })).unread).toEqual([]);
+    expect(unread(await read({ "x.js": 'class A { a() { return this.http.get("notes"); } b(id) { return this.http.get(`/notes/${id}`); } }' }))).toEqual(["name-guess-only /notes A.b"]);
+    expect(unread(await read({ "x.js": 'class A { a() { return this.http.get("notes/all"); } }' }))).toEqual(["name-guess-only /notes/all A.a"]);
   });
 });
 
@@ -162,28 +188,92 @@ describe("routes: call styles of a second vendor per language", () => {
     expect(result.unparsed.map((site) => `${site.reason} ${site.snippet}`)).toEqual(["dynamic-path self._get_url_for_list()"]);
   });
 
-  it("does not trust a lowercase verb string on a callee that is not a transport", () => {
-    expect(shapes(js('class A { a() { return this.emitter.emit("delete", "/notes/all"); } }'))).toEqual([]);
+  it("does not trust a lowercase verb string on a callee that is not a transport", async () => {
+    const model = await read({ "x.js": 'class A { a() { return this.emitter.emit("delete", "/notes/all"); } }' });
+    expect(facts(model)).toEqual([]);
+    expect(model.unread).toEqual([]);
   });
 
-  it("reads one route per branch of a conditional path instead of keeping the last", () => {
-    const result = js('class C { i(k) { return this.client.get(k === "a" ? "/alpha" : "/beta"); } }');
-    expect(shapes(result)).toEqual(["GET /alpha high", "GET /beta high"]);
-    const half = js('class C { i(k, p) { return this.client.get(k ? "/alpha" : p.path()); } }');
-    expect(shapes(half)).toEqual([]);
-    expect(half.unparsed.map((site) => site.reason)).toEqual(["dynamic-path"]);
+  it("reads one route per branch of a conditional path instead of keeping the last (OLD on an untyped this.client; NEW a typed transport, the untyped one is a name-guess-only site)", async () => {
+    expect(facts(await read({ "x.js": 'const axios = require("axios");\nclass C { i(k) { return axios.get(k === "a" ? "/alpha" : "/beta"); } }' }))).toEqual(["GET /alpha C.i", "GET /beta C.i"]);
+    // OLD the call with one unreadable branch was one dynamic-path unparsed site and no route. NEW the readable
+    // branch is read and the fact says the path had two alternatives; the unreadable one is not listed as unread
+    // (a gap in eval/summaries.ts, reported to the integrator).
+    const half = await read({ "x.js": 'const axios = require("axios");\nclass C { i(k, p) { return axios.get(k ? "/alpha" : p.path()); } }' });
+    expect(facts(half)).toEqual(["GET /alpha C.i"]);
+    expect(judgedRequests(half)[0]!.alternatives).toBe(2);
+    expect(unread(await read({ "x.js": 'class C { i(k) { return this.client.get(k === "a" ? "/alpha" : "/beta"); } }' }))).toEqual(["name-guess-only /alpha C.i"]);
   });
 
-  it("reads fetch with no method as GET, and a fetch whose method it cannot see as unparsed", () => {
-    const result = js('class C { a() { return fetch("/things"); } b() { return fetch("/users", { headers: { accept: "x" } }); } c(o) { return fetch("/dyn", o); } d(m) { return fetch("/spread", { ...m }); } }');
-    expect(shapes(result)).toEqual(["GET /things high", "GET /users high"]);
-    expect(result.unparsed.map((site) => `${site.reason} ${site.snippet}`)).toEqual(['verb-unknown "/dyn"', 'verb-unknown "/spread"']);
+  it("fetch with no method reads GET, the fetch row's declared default; with the caller's options (o, { ...m }) the verb is the caller's, so /dyn and /spread are verb-unknown, never GET", async () => {
+    const model = await read({ "x.js": 'class C { a() { return fetch("/things"); } b() { return fetch("/users", { headers: { accept: "x" } }); } c(o) { return fetch("/dyn", o); } d(m) { return fetch("/spread", { ...m }); } }' });
+    expect(facts(model)).toEqual(["GET /things C.a", "GET /users C.b"]);
+    expect(judgedRequests(model).every((fact) => fact.provenance.verb === "constant")).toBe(true);
+    expect(unread(model)).toEqual(["verb-unknown /dyn C.c", "verb-unknown /spread C.d"]);
   });
 
-  it("reports a verb held in a variable even when that transport never reached a route", () => {
-    const result = js('class C { e(m) { return this.request(m, "/dyn"); } }');
-    expect(result.callSites).toEqual([]);
-    expect(result.unparsed.map((site) => `${site.reason} ${site.callee}`)).toEqual(["verb-unknown this.request"]);
+  it("a private fetch helper handed the caller's options settles on what each public method passes, and on GET where a method passes none", async () => {
+    const model = await read({
+      "x.js": 'class C { req(path, o) { return fetch(path, o); } create() { return this.req("/things", { method: "POST" }); } list() { return this.req("/things", {}); } plain() { return this.req("/ping"); } }',
+    });
+    expect(facts(model)).toEqual(["POST /things C.create", "GET /things C.list", "GET /ping C.plain"]);
+    expect(model.unread).toEqual([]);
+  });
+
+  it("OLD a verb held in a variable on this.request reported verb-unknown; NEW unresolved-callee: C defines no request method to follow", async () => {
+    const routes = await readSnippetRoutes("js", { "x.js": 'class C { e(m) { return this.request(m, "/dyn"); } }' });
+    expect(routes.callSites).toEqual([]);
+    expect(routes.unparsed.map((site) => `${site.reason} ${site.callee}`)).toEqual(["dynamic-path this.request"]);
+    expect(unread(await read({ "x.js": 'class C { e(m) { return this.request(m, "/dyn"); } }' }))).toEqual(["unresolved-callee /dyn C.e"]);
+  });
+
+  it("does not take the response class name Swagger Codegen passes to callApi for the path (docusign-esign-php-client AccountsApi.php:2167)", () => {
+    const result = lex(
+      "php",
+      [
+        "<?php",
+        "class AccountsApi {",
+        "  public function createWithHttpInfo($body = null) {",
+        '    $resourcePath = "/v2.1/accounts";',
+        '    $resourcePath = str_replace("{format}", "json", $resourcePath);',
+        "    list($response, $statusCode, $httpHeader) = $this->apiClient->callApi(",
+        "      $resourcePath,",
+        "      'POST',",
+        "      $queryParams,",
+        "      $httpBody,",
+        "      $headerParams,",
+        "      '\\DocuSign\\eSign\\Model\\NewAccountSummary',",
+        "      '/v2.1/accounts'",
+        "    );",
+        "  }",
+        "}",
+      ].join("\n"),
+    );
+    // OLD the class name read as POST /DocuSigneSignModelNewAccountSummary, one of 274 PA-15 phantoms on DocuSign PHP.
+    expect(shapes(result)).toEqual(["POST /v2.1/accounts high"]);
+  });
+
+  it("never takes a content type for the path (checkout/checkout-sdk-go client/client.go:71)", () => {
+    const result = lex(
+      "go",
+      [
+        "package client",
+        "",
+        'import "net/http"',
+        "",
+        "func (a *ApiClient) GetWithContext(ctx context.Context, path string) error {",
+        '	req, err := a.buildRequest(ctx, http.MethodGet, path, nil, "application/json", nil, nil)',
+        "	return err",
+        "}",
+        "",
+        "func (a *ApiClient) PostForm(ctx context.Context, path string) error {",
+        '	req, err := a.buildRequest(ctx, http.MethodPost, path, nil, "application/x-www-form-urlencoded", nil, nil)',
+        "	return err",
+        "}",
+      ].join("\n"),
+    );
+    // OLD GET /application/json and POST /application/x-www-form-urlencoded with literal provenance, in a judged source.
+    expect(shapes(result).filter((shape) => shape.includes("application"))).toEqual([]);
   });
 
   it("reports a request object handed to a transport (resend-php Email.php)", () => {
@@ -225,8 +315,8 @@ describe("routes: call styles of a second vendor per language", () => {
   });
 });
 
-describe("routes: confidence is measured against public methods, not only against what was read", () => {
-  it("rates an SDK low when most public methods use a call style the reader does not know", () => {
+describe("routes: the judgment, not the public-method ratio, sets the confidence", () => {
+  it("counts public methods that use a call style the reader does not know, without letting them set the level", async () => {
     const dir = mkdtempSync(join(tmpdir(), "routes-cov-"));
     try {
       // Five public methods send through an opaque helper the reader cannot read; one uses a plain verb call.
@@ -247,132 +337,154 @@ describe("routes: confidence is measured against public methods, not only agains
           "end",
         ].join("\n"),
       );
-      const result = extractRoutes(dir);
+      const result = await extractRoutes(dir);
       expect(result.callSites.map((site) => site.shape)).toEqual(["GET /ping"]);
       expect(result.confidence.readRatio).toBe(1);
-      expect(result.coverage).toMatchObject({ publicMethods: 6, reached: 1 });
-      expect(result.confidence.level).toBe("low");
-      expect(result.confidence.basis).toContain("1 of 6 public methods");
+      // The public-method count is still computed by the old extractors; it no longer sets the level.
+      expect(extractLegacy(dir).coverage).toMatchObject({ publicMethods: 6, reached: 1 });
+      // The judgment sees one request read and nothing unread or witnessed: an opaque call style that
+      // leaves no path literal is not caught before the client graph exists (design 4.1, stage s4).
+      expect(result.confidence.level).toBe("high");
+      expect(result.confidence.basis).toBe("Judged: 1 of 1 sites read.");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("names the files that declare public methods and hold no call site", async () => {
+  it("OLD the old extractor's public-method count named b.js as silent (B.list, B.more unreached); NEW the client graph counts the public methods and the routes line says how many reach nothing", async () => {
     const dir = mkdtempSync(join(tmpdir(), "routes-silent-"));
     try {
-      writeFileSync(join(dir, "a.js"), "export class A { list() { return this.http.get('/a'); } }");
-      writeFileSync(join(dir, "b.js"), "export class B { list() { return magic.invoke(['b']); } more() { return magic.invoke(['b', 'more']); } }");
-      const result = extractRoutes(dir);
-      expect(result.coverage.silentFiles).toEqual(["b.js"]);
-      expect(result.coverage.unreached.map((entry) => entry.method)).toEqual(["B.list", "B.more"]);
+      writeFileSync(join(dir, "package.json"), '{"name":"x","main":"index.js"}');
+      writeFileSync(join(dir, "index.js"), 'const { A } = require("./a");\nconst { B } = require("./b");\nclass Client { constructor() { this.a = new A(); this.b = new B(); } }\nmodule.exports = { Client };');
+      writeFileSync(join(dir, "a.js"), "const axios = require('axios');\nclass A { list() { return axios.get('/a'); } }\nmodule.exports = { A };");
+      writeFileSync(join(dir, "b.js"), "class B { list() { return magic.invoke(['b']); } more() { return magic.invoke(['b', 'more']); } }\nmodule.exports = { B };");
+      const result = await extractRoutes(dir);
+      expect(result.callSites.map((site) => `${site.shape} ${site.method}`)).toEqual(["GET /a A.list"]);
+      expect(result.coverage).toMatchObject({ publicMethods: 3, reached: 1 });
+      // routes prints the judgment, not the public-method ratio.
       const text = (await runRoutes({ source: dir, json: false })).stdout;
-      expect(text).toContain("1 of 3 public method(s) reach a call site");
-      expect(text).toContain("1 file(s) declare public methods but hold no call site: b.js");
+      expect(text).toContain("Judged: 1 of 1 sites read.");
+      expect(text).toContain("1 of 3 public method(s) reach a call site or an unparsed site (33%).");
+      // The coverage line counts the client graph's public methods (design 2.13); the confidence is the judgment.
+      expect(text).not.toMatch(/Extraction confidence/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("does not count getters, private methods, the transport or delegating overloads against the reader", () => {
-    const result = extractRoutes(join(FIXTURES, "go"));
-    expect(result.coverage.publicMethods).toBeGreaterThan(0);
-    expect(result.coverage.ratio).toBeGreaterThanOrEqual(0.9);
-    expect(result.confidence.level).toBe("high");
+  it("does not count getters, private methods, the transport or delegating overloads against the reader", async () => {
+    const legacy = extractLegacy(join(FIXTURES, "go"));
+    expect(legacy.coverage.publicMethods).toBeGreaterThan(0);
+    expect(legacy.coverage.ratio).toBeGreaterThanOrEqual(0.9);
+    expect((await extractRoutes(join(FIXTURES, "go"))).confidence.level).toBe("high");
   });
 });
 
 describe("routes: one module shipped in several builds is read once", () => {
-  const withFiles = (files: Record<string, string>, run: (dir: string) => void): void => {
+  const withFiles = async (files: Record<string, string>, run: (dir: string) => Promise<void>): Promise<void> => {
     const dir = mkdtempSync(join(tmpdir(), "routes-builds-"));
     try {
       for (const [name, text] of Object.entries(files)) {
         mkdirSync(join(dir, name, ".."), { recursive: true });
         writeFileSync(join(dir, name), text);
       }
-      run(dir);
+      await run(dir);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   };
-  const client = "class LoopsClient { findContact(email) { return this.http.get(`/v1/contacts/find?email=${email}`); } deleteContact(id) { return this.http.post('/v1/contacts/delete', { id }); } }";
+  // The transport is typed (axios), so each case reads requests; an untyped this.http would leave name-guess-only sites.
+  const client =
+    "const axios = require('axios');\nclass LoopsClient { findContact(email) { return axios.get(`/v1/contacts/find?email=${email}`); } deleteContact(id) { return axios.post('/v1/contacts/delete', { id }); } }\nmodule.exports = { LoopsClient };";
 
-  it("reads dist/index.esm.js or dist/index.cjs, not both (npm:loops)", () => {
-    withFiles({ "package.json": '{"name":"loops","main":"./dist/index.cjs","module":"./dist/index.esm.js"}', "dist/index.cjs": client, "dist/index.esm.js": client }, (dir) => {
-      expect([...new Set(extractRoutes(dir).callSites.map((site) => site.file))]).toEqual(["dist/index.esm.js"]);
+  it("reads dist/index.esm.js or dist/index.cjs, not both (npm:loops)", async () => {
+    await withFiles({ "package.json": '{"name":"loops","main":"./dist/index.cjs","module":"./dist/index.esm.js"}', "dist/index.cjs": client, "dist/index.esm.js": client }, async (dir) => {
+      expect([...new Set((await extractRoutes(dir)).callSites.map((site) => site.file))]).toEqual(["dist/index.esm.js"]);
     });
   });
 
-  it("reads src/*.ts and not the compiled copy mirrored outside src (npm:openai)", () => {
-    withFiles({ "src/resources/files.ts": client, "resources/files.mjs": client, "resources/files.js": client }, (dir) => {
-      expect(extractRoutes(dir).callSites.map((site) => site.file)).toEqual(["src/resources/files.ts", "src/resources/files.ts"]);
+  it("reads src/*.ts and not the compiled copy mirrored outside src (npm:openai)", async () => {
+    await withFiles({ "src/resources/files.ts": client, "resources/files.mjs": client, "resources/files.js": client }, async (dir) => {
+      expect((await extractRoutes(dir)).callSites.map((site) => site.file)).toEqual(["src/resources/files.ts", "src/resources/files.ts"]);
     });
   });
 
-  it("drops a file whose calls repeat another file's exactly, and says so", () => {
-    withFiles({ "bundle/a.js": client, "vendor-copy/b.js": client }, (dir) => {
-      const result = extractRoutes(dir);
+  it("does not count a file whose content repeats another file's exactly, and says so (OLD: whose calls repeat; the old extractor's public-method count of 2 is the client graph's now)", async () => {
+    await withFiles({ "bundle/a.js": client, "vendor-copy/b.js": client }, async (dir) => {
+      const result = await extractRoutes(dir);
       expect(result.callSites.map((site) => site.file)).toEqual(["bundle/a.js", "bundle/a.js"]);
       expect(result.coverage.publicMethods).toBe(2);
       expect(result.notes.join(" ")).toContain("vendor-copy/b.js");
     });
   });
 
-  it("reads src/lib/*.ts and not the compiled lib/*.mjs next to it (npm:openai helpers)", () => {
-    const helper = "export class Poller { poll(id) { return this._client.get(`/vector_stores/${id}/files`); } }";
-    withFiles({ "src/lib/polling.ts": helper, "lib/polling.mjs": helper, "lib/polling.js": helper, "src/resources/files.ts": client }, (dir) => {
-      const result = extractRoutes(dir);
+  it("reads src/lib/*.ts and not the compiled lib/*.mjs next to it (npm:openai helpers)", async () => {
+    const helper = "import axios from 'axios';\nexport class Poller { poll(id) { return axios.get(`/vector_stores/${id}/files`); } }";
+    await withFiles({ "src/lib/polling.ts": helper, "lib/polling.mjs": helper, "lib/polling.js": helper, "src/resources/files.ts": client }, async (dir) => {
+      const result = await extractRoutes(dir);
       expect([...new Set(result.callSites.map((site) => site.file))]).toEqual(["src/lib/polling.ts", "src/resources/files.ts"]);
       expect(result.notes.join(" ")).not.toContain("lib/polling.mjs");
     });
   });
 
-  it("keeps a published package's dist/ when the only file outside it is an entry stub", () => {
-    withFiles({ "index.js": "module.exports = require('./dist/client');", "dist/client.js": "class C { list() { return this.client.get('/things'); } }" }, (dir) => {
-      expect(extractRoutes(dir).callSites.map((site) => `${site.file} ${site.shape}`)).toEqual(["dist/client.js GET /things"]);
+  it("keeps a published package's dist/ when the only file outside it is an entry stub", async () => {
+    await withFiles({ "index.js": "module.exports = require('./dist/client');", "dist/client.js": "const axios = require('axios');\nclass C { list() { return axios.get('/things'); } }" }, async (dir) => {
+      expect((await extractRoutes(dir)).callSites.map((site) => `${site.file} ${site.shape}`)).toEqual(["dist/client.js GET /things"]);
     });
   });
 
-  it("keeps two different modules that share a file name", () => {
-    withFiles({ "src/index.ts": "export class A { a() { return this.http.get('/a/1'); } }", "src/lib/index.ts": "export class B { b() { return this.http.get('/b/1'); } }" }, (dir) => {
-      expect(extractRoutes(dir).callSites.map((site) => site.path)).toEqual(["/a/1", "/b/1"]);
+  it("keeps two different modules that share a file name", async () => {
+    await withFiles({ "src/index.ts": "import axios from 'axios';\nexport class A { a() { return axios.get('/a/1'); } }", "src/lib/index.ts": "import axios from 'axios';\nexport class B { b() { return axios.get('/b/1'); } }" }, async (dir) => {
+      expect((await extractRoutes(dir)).callSites.map((site) => site.path)).toEqual(["/a/1", "/b/1"]);
     });
+  });
+
+  it("OLD the same file choices read from an untyped this.http; NEW they hold for the unread sites too: only dist/index.esm.js is read, as name-guess-only sites", async () => {
+    const untyped = "class LoopsClient { findContact(email) { return this.http.get(`/v1/contacts/find?email=${email}`); } deleteContact(id) { return this.http.post('/v1/contacts/delete', { id }); } }";
+    const model = await read({ "package.json": '{"name":"loops","main":"./dist/index.cjs","module":"./dist/index.esm.js"}', "dist/index.cjs": untyped, "dist/index.esm.js": untyped });
+    expect(filesOf(model)).toEqual(["dist/index.esm.js"]);
+    expect(unread(model)).toEqual(["name-guess-only /v1/contacts/find LoopsClient.findContact", "name-guess-only /v1/contacts/delete LoopsClient.deleteContact"]);
   });
 });
 
 describe("routes: Stainless path helpers", () => {
-  it("reads a path tagged template as the path (npm:openai files.ts, CommonJS build too)", () => {
-    const result = js(
-      "class Files { retrieve(fileID, options) { return this._client.get(path`/files/${fileID}`, options); } content(fileID) { return this._client.get((0, path_1.path)`/files/${fileID}/content`, { __binaryResponse: true }); } }",
-      "files.ts",
-    );
-    expect(shapes(result)).toEqual(["GET /files/{fileID} high", "GET /files/{fileID}/content high"]);
-    expect(result.unparsed).toEqual([]);
+  // The Stainless runtime rows apply once the generator is known; .stats.yml is the file Stainless ships.
+  const STATS = { ".stats.yml": "configured_endpoints: 2\n" };
+
+  it("reads a path tagged template as the path (npm:openai files.ts, CommonJS build too)", async () => {
+    const source = "class Files { retrieve(fileID, options) { return this._client.get(path`/files/${fileID}`, options); } content(fileID) { return this._client.get((0, path_1.path)`/files/${fileID}/content`, { __binaryResponse: true }); } }";
+    const model = await read({ ...STATS, "files.ts": source });
+    expect(facts(model)).toEqual(["GET /files/{fileID} Files.retrieve", "GET /files/{fileID}/content Files.content"]);
+    expect(model.unread).toEqual([]);
+    // OLD read with no generator known; NEW without .stats.yml the verb is only the method's name.
+    expect(unread(await read({ "files.ts": source }))).toEqual(["name-guess-only /files Files.retrieve", "name-guess-only /files Files.content"]);
   });
 
-  it("does not report a plain function called with a word-like string as an HTTP call (npm:openai lib/*.mjs)", () => {
-    const result = js(
-      [
+  it("does not report a plain function called with a word-like string as an HTTP call (npm:openai lib/*.mjs)", async () => {
+    const model = await read({
+      ...STATS,
+      "files.ts": [
         "class Files { list() { return this._client.getAPIList(path`/files`, CursorPage); } }",
         "class Stream {",
         "  get current() { return __classPrivateFieldGet.call(this, 'snapshot'); }",
         "  freeze(value) { return captureStructuredJSONSnapshot('value', value); }",
         "}",
       ].join("\n"),
-      "files.ts",
-    );
-    expect(shapes(result)).toEqual(["GET /files high"]);
-    expect(result.unparsed).toEqual([]);
+    });
+    expect(facts(model)).toEqual(["GET /files Files.list"]);
+    expect(model.unread).toEqual([]);
   });
 
-  it("does not count methods under internal/ or _private/ folders as the public surface (Stainless src/internal, Go internal)", () => {
+  it("does not count methods under internal/ or _private/ folders as the public surface (Stainless src/internal, Go internal)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "routes-internal-"));
     try {
       mkdirSync(join(dir, "src", "internal"), { recursive: true });
       mkdirSync(join(dir, "src", "resources"), { recursive: true });
+      writeFileSync(join(dir, ".stats.yml"), "configured_endpoints: 1\n");
       writeFileSync(join(dir, "src", "resources", "files.ts"), "export class Files { list() { return this._client.get('/files'); } }");
       writeFileSync(join(dir, "src", "internal", "utils.ts"), "export function a(x) { return x.trim(); }\nexport function b(x) { return x.toLowerCase(); }\nexport function c(x) { return x + 1; }");
-      const result = extractRoutes(dir);
+      // OLD counted by the old extractor's declarations; NEW the client graph's public methods (computeCoverage is gone for TypeScript).
+      const result = await extractRoutes(dir);
       expect(result.coverage).toMatchObject({ publicMethods: 1, reached: 1 });
       expect(result.confidence.level).toBe("high");
     } finally {

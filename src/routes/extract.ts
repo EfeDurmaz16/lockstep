@@ -1,130 +1,41 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, join, relative, resolve, sep } from "node:path";
-import { collectTypeIndex, extractJsFile } from "./extract-js.js";
-import { extractLexicalFile, type LexLanguage } from "./extract-lexical.js";
-import { extractPythonFiles } from "./extract-python.js";
-import { computeCoverage, confidenceOf } from "./coverage.js";
+import { basename, join, relative, resolve, sep } from "node:path";
+import { LANGUAGES, type LanguageId } from "../lang.js";
+import { goModuleOf, isSkippedDir, listSourceFiles, readText, type SourceFile } from "../read/files.js";
+import { readSdkIsolated } from "../read/isolate.js";
+import { toRouteExtraction } from "../read/legacy/routes-view.js";
+import { extractLexicalFile } from "./extract-lexical.js";
+import { extractPythonFiles, PYTHON_READER_TIMEOUT_MS, type PythonExtraction } from "./extract-python.js";
+import { computeCoverage, legacyConfidence } from "./coverage.js";
 import { finalizeCandidates, groupOperations } from "./finalize.js";
-import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, RouteLanguage, UnparsedSite } from "./types.js";
+import type { Candidate, MethodDecl, PackageIdentity, RouteExtraction, UnparsedSite } from "./types.js";
 
-const EXTENSIONS: Record<string, RouteLanguage> = {
-  ".ts": "ts", ".mts": "ts", ".cts": "ts", ".tsx": "ts",
-  ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "js",
-  ".py": "python",
-  ".go": "go",
-  ".php": "php",
-  ".rb": "ruby",
-  ".java": "java",
-};
-
-const SKIP_DIRS = new Set([
-  "node_modules", "vendor", ".git", "test", "tests", "__tests__", "spec", "specs", "testdata", "example", "examples",
-  "sample", "samples", "docs", "doc", "coverage", ".github", "fixtures", "__pycache__", ".venv", "venv", "site-packages",
-  "target", ".gradle", "e2e", "benchmarks", "scripts", "__mocks__", "mocks",
-]);
-
-const BUILD_DIRS = new Set(["dist", "build", "out", "lib-cjs", "esm", "cjs", "umd"]);
-
-function isTestFile(name: string): boolean {
-  return /(\.|_)(test|spec)\.[a-z]+$/i.test(name) || /_test\.(go|py|rb)$/.test(name) || /Test\.(java|php)$/.test(name) || /^test_.*\.py$/.test(name) || /\.d\.[cm]?ts$/.test(name) || /\.min\.js$/.test(name) || /^(setup|conftest)\.py$/.test(name) || /\.(config|conf)\.[cm]?[jt]s$/.test(name);
-}
+/**
+ * The languages the old extractors still read: the rows of LANGUAGES that say legacy. TypeScript and
+ * JavaScript are read by the TypeScript compiler frontend only (src/read/frontends/ts.ts); asking for them
+ * here reads nothing.
+ */
+const LEGACY_LANGUAGES = new Set<LanguageId>(LANGUAGES.filter((info) => info.legacy).map((info) => info.id));
 
 export interface ScanOptions {
   /** Restrict the scan to these languages. */
-  languages?: RouteLanguage[];
+  languages?: LanguageId[];
   /** Label for reports; defaults to the package name or the folder name. */
   label?: string;
   /** The source string the user typed, recorded verbatim in the output. */
   source?: string;
 }
 
-interface Listed {
-  path: string;
-  rel: string;
-  language: RouteLanguage;
-  built: boolean;
-}
-
-function listFiles(root: string): Listed[] {
-  const out: Listed[] = [];
-  const stat = statSync(root);
-  if (stat.isFile()) {
-    const language = EXTENSIONS[extname(root)];
-    return language ? [{ path: root, rel: basename(root), language, built: false }] : [];
-  }
-  const walk = (dir: string, built: boolean): void => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      if (entry.name.startsWith(".") && entry.name !== ".") continue;
-      const full = join(dir, entry.name);
-      if (entry.isSymbolicLink()) continue;
-      if (entry.isDirectory()) {
-        // A Java or Go source tree may legitimately contain a package named "example"; only the
-        // conventional top-level noise is skipped by name everywhere.
-        if (SKIP_DIRS.has(entry.name.toLowerCase())) continue;
-        walk(full, built || BUILD_DIRS.has(entry.name));
-        continue;
-      }
-      if (!entry.isFile() || isTestFile(entry.name)) continue;
-      // Old Java SDKs ship a copy of a JSON library in their source tree; it is not the SDK's surface.
-      if (/(^|\/)(org\/json|com\/google\/gson|org\/apache\/commons)\//.test(relative(root, full).split(sep).join("/"))) continue;
-      const language = EXTENSIONS[extname(entry.name)];
-      if (!language) continue;
-      if (statSync(full).size > 8 * 1024 * 1024) continue;
-      out.push({ path: full, rel: relative(root, full).split(sep).join("/"), language, built });
-    }
-  };
-  walk(root, false);
-  return out;
-}
-
-/** Folder names that hold a build of the same source in some module format. */
-const FORMAT_DIRS = new Set(["dist", "build", "out", "lib-cjs", "lib-esm", "esm", "cjs", "umd", "es", "es6", "module", "commonjs", "mjs"]);
-
-/**
- * The path a JS or TS file would have in its source tree: build folders, a top-level src/, the
- * extension and format infixes removed. src/resources/files.ts, resources/files.mjs,
- * dist/esm/resources/files.js and dist/index.esm.js all reduce to the same stem as their twins.
- */
-function sourceStem(rel: string, sourceRoot: string | undefined): string {
-  const parts = rel.split("/");
-  let start = 0;
-  while (start < parts.length - 1 && FORMAT_DIRS.has(parts[start]!)) start += 1;
-  // One top-level folder (src/, else lib/) holds the tree the builds mirror. Only that one is
-  // removed: npm:openai ships src/lib/polling.ts and its build lib/polling.mjs, which must meet.
-  if (start === 0 && parts.length > 1 && parts[0] === sourceRoot) start = 1;
-  return parts.slice(start).join("/").replace(/\.(d\.)?[cm]?[jt]sx?$/, "").replace(/\.(esm|cjs|umd|min|es|es5|es6|module|browser|node|mjs|development|production)$/i, "");
-}
-
-/**
- * Pick the files that are the SDK's own source. When hand-written source and build output are both
- * present the build output is dropped, and when a package ships the same module in several
- * formats or folders (index.mjs and index.cjs, dist/index.esm.js and dist/index.cjs, src/x.ts and
- * a compiled x.mjs next to it) only one copy is read, so every call site is counted once.
- */
-function selectFiles(files: Listed[]): Listed[] {
-  const jsLike = (file: Listed): boolean => file.language === "js" || file.language === "ts";
-  // A small file at the package root (index.js: module.exports = require('./dist/client')) is an
-  // entry stub, not a source tree; it must not discard the build that holds the implementation.
-  const isEntryStub = (file: Listed): boolean => !file.rel.includes("/") && statSync(file.path).size < 1024;
-  const hasSource = files.some((file) => jsLike(file) && !file.built && !isEntryStub(file));
-  const sourceRoot = files.some((file) => jsLike(file) && file.rel.startsWith("src/")) ? "src" : files.some((file) => jsLike(file) && file.rel.startsWith("lib/")) ? "lib" : undefined;
-  const kept = files.filter((file) => !jsLike(file) || !file.built || !hasSource);
-  // TypeScript first, then .mjs/esm, then .js, then .cjs; source before build; shorter paths first.
-  const rank = (file: Listed): number =>
-    (file.language === "ts" ? 0 : file.rel.endsWith(".mjs") || /\.esm\./.test(file.rel) ? 10 : file.rel.endsWith(".cjs") ? 30 : 20) + (file.built ? 5 : 0) + (file.rel.startsWith("src/") ? 0 : 1);
-  const byStem = new Map<string, Listed>();
-  const others: Listed[] = [];
-  for (const file of kept) {
-    if (!jsLike(file)) {
-      others.push(file);
-      continue;
-    }
-    const stem = sourceStem(file.rel, sourceRoot);
-    const current = byStem.get(stem);
-    if (!current || rank(file) < rank(current) || (rank(file) === rank(current) && file.rel.length < current.rel.length)) byStem.set(stem, file);
-  }
-  return [...others, ...byStem.values()].sort((a, b) => a.rel.localeCompare(b.rel));
+/** What the old extractors read, plus what the reader needs from them and RouteExtraction has no field for. */
+export interface LegacyExtraction extends RouteExtraction {
+  /** Every pass-through wrapper with its forwarding call (finalize.ts). */
+  passThrough: Array<{ file: string; line: number; method: string }>;
+  /**
+   * Languages asked for whose old reader did not run (python3 missing, or killed at its timeout). They add no
+   * unread site here: the reader then reads them with their frontend alone, which says what it could not read.
+   */
+  notRead: LanguageId[];
 }
 
 /**
@@ -210,10 +121,14 @@ export function detectPackage(root: string): PackageIdentity | undefined {
       /* not JSON */
     }
   }
-  const goMod = [join(dir, "go.mod"), ...safeDirs(dir).map((child) => join(dir, child, "go.mod"))].map((path) => ({ path, text: readIfExists(path) })).filter((entry) => entry.text);
+  const rootMod = readIfExists(join(dir, "go.mod"));
+  // With a root go.mod, a child module counts only as a major-version folder (v2/go.mod): otel/go.mod or
+  // examples/go.mod is another module next to the package (google/go-github ships github.com/google/go-github/otel/v92).
+  const children = safeDirs(dir).filter((child) => !rootMod || /^v\d+$/.test(child));
+  const goMod = [join(dir, "go.mod"), ...children.map((child) => join(dir, child, "go.mod"))].map((path) => ({ path, text: readIfExists(path) })).filter((entry) => entry.text);
   if (goMod.length) {
     // The deepest module path wins: a v2 folder is the current major version.
-    const best = goMod.map((entry) => ({ path: entry.path, module: /^module\s+(\S+)/m.exec(entry.text!)?.[1] })).filter((entry) => entry.module).sort((a, b) => b.module!.length - a.module!.length)[0];
+    const best = goMod.map((entry) => ({ path: entry.path, module: goModuleOf(entry.text!) })).filter((entry) => entry.module).sort((a, b) => b.module!.length - a.module!.length)[0];
     if (best?.module) return { registry: "go", name: best.module, manifest: relative(dir, best.path).split(sep).join("/") };
   }
   const gemspec = safeFiles(dir).find((name) => name.endsWith(".gemspec"));
@@ -236,7 +151,7 @@ export function detectPackage(root: string): PackageIdentity | undefined {
 
 function safeDirs(dir: string): string[] {
   try {
-    return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !SKIP_DIRS.has(entry.name)).map((entry) => entry.name);
+    return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && !isSkippedDir(entry.name)).map((entry) => entry.name);
   } catch {
     return [];
   }
@@ -262,17 +177,47 @@ export function lastCommitDate(root: string): string | undefined {
   }
 }
 
-/** The source files extractRoutes reads under `root`, with paths relative to it. */
-export function sourceFiles(root: string, languages?: RouteLanguage[]): { path: string; rel: string; language: RouteLanguage }[] {
-  const wanted = languages ? new Set(languages) : undefined;
-  return selectFiles(listFiles(resolve(root))).filter((file) => !wanted || wanted.has(file.language)).map(({ path, rel, language }) => ({ path, rel, language }));
+/** The source files the extractors read under `root`, with paths relative to it. */
+export function sourceFiles(root: string, languages?: LanguageId[]): { path: string; rel: string; language: LanguageId }[] {
+  return listSourceFiles(root, languages ? { languages } : {}).files.map(({ path, rel, language }) => ({ path, rel, language }));
 }
 
-/** Extract every HTTP call site from the SDK source at `root` (a folder or one file). */
-export function extractRoutes(root: string, options: ScanOptions = {}): RouteExtraction {
+/**
+ * Every HTTP call site of the SDK source at `root` (a folder or one file), read by src/read inside a
+ * worker with a deadline, as the routes view of the SdkModel. A name-guessed verb is an unparsed site,
+ * not a call site, and the confidence is the reader's judgment.
+ */
+export async function extractRoutes(root: string, options: ScanOptions & { deadlineMs?: number; maxHeapMb?: number } = {}): Promise<RouteExtraction> {
+  const read = await readSdkIsolated(root, {
+    ...(options.label ? { label: options.label } : {}),
+    ...(options.languages ? { languages: options.languages } : {}),
+    ...(options.deadlineMs !== undefined ? { deadlineMs: options.deadlineMs } : {}),
+    ...(options.maxHeapMb !== undefined ? { maxHeapMb: options.maxHeapMb } : {}),
+  });
+  const extraction = toRouteExtraction(read.model);
+  extraction.source = options.source ?? root;
+  // git runs here, in the caller, never inside the reader.
+  const commit = lastCommitDate(resolve(root));
+  if (commit) extraction.lastCommit = commit;
+  return extraction;
+}
+
+/** The Python files extractLegacy hands python3 for this listing and these languages. */
+export function legacyPythonFiles(files: readonly SourceFile[], languages?: readonly LanguageId[]): SourceFile[] {
+  return files.filter((file) => file.language === "python" && LEGACY_LANGUAGES.has(file.language) && (!languages || languages.includes(file.language)));
+}
+
+/**
+ * The old extractors that are left: the python3 reader and the tokenizer for Go, PHP, Ruby and Java, for
+ * the languages whose LANGUAGES row still says legacy. Read by src/read/legacy/from-extraction.ts, and by
+ * adapt until its readers move onto the SdkModel. `files` is the listing the reader already made; without it
+ * the root is listed here.
+ */
+export function extractLegacy(root: string, options: ScanOptions & { files?: readonly SourceFile[]; python?: PythonExtraction | null } = {}): LegacyExtraction {
   const absolute = resolve(root);
   const wanted = options.languages ? new Set(options.languages) : undefined;
-  let files = selectFiles(listFiles(absolute)).filter((file) => !wanted || wanted.has(file.language));
+  const listed = options.files ?? listSourceFiles(absolute).files;
+  let files = listed.filter((file) => LEGACY_LANGUAGES.has(file.language) && (!wanted || wanted.has(file.language)));
   const candidates: Candidate[] = [];
   const errors: UnparsedSite[] = [];
   const methods: MethodDecl[] = [];
@@ -288,49 +233,51 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     if (dropped) notes.push(`Go: read the ${newest}/ module only; ${dropped} file(s) of older major versions were skipped.`);
   }
 
-  const scripts = files.filter((file) => file.language === "ts" || file.language === "js").map((file) => ({ ...file, text: readFileSync(file.path, "utf8") }));
-  const types = collectTypeIndex(scripts.map((file) => ({ file: file.rel, text: file.text })));
-  for (const file of scripts) {
-    const result = extractJsFile(file.rel, file.text, file.language, types);
-    candidates.push(...result.candidates);
-    errors.push(...result.errors);
-    methods.push(...(result.methods ?? []));
-  }
+  const push = <T>(into: T[], items: readonly T[]): void => {
+    for (const item of items) into.push(item);
+  };
 
+  const notRead: LanguageId[] = [];
   const python = files.filter((file) => file.language === "python");
   if (python.length) {
-    const result = extractPythonFiles(python);
-    if (result) {
-      candidates.push(...result.candidates);
-      errors.push(...result.errors);
-      methods.push(...(result.methods ?? []));
+    // `python` is the python3 reader's answer when the caller ran it already (null: python3 was not found).
+    const result = options.python !== undefined ? (options.python ?? undefined) : extractPythonFiles(python);
+    if (result && !result.stopped) {
+      push(candidates, result.candidates);
+      push(errors, result.errors);
+      push(methods, result.methods ?? []);
     } else {
-      notes.push("python3 was not found, so Python files were not read. Install Python 3.9 or newer and run again.");
-      for (const file of python) errors.push({ file: file.rel, line: 1, callee: "", method: "", reason: "parse-error", snippet: "python3 not available", language: "python" });
+      notRead.push("python");
+      notes.push(
+        result
+          ? `The old python3 reader stopped after ${PYTHON_READER_TIMEOUT_MS / 1000} s and read no Python file; the Python frontend reads them alone.`
+          : "python3 was not found, so the old Python reader did not run; the Python frontend reads the files alone. adapt maps a Python SDK through the old reader: install Python 3.9 or newer for it.",
+      );
     }
   }
 
   for (const file of files) {
     if (file.language !== "go" && file.language !== "php" && file.language !== "ruby" && file.language !== "java") continue;
-    const result = extractLexicalFile(file.rel, readFileSync(file.path, "utf8"), file.language as LexLanguage);
-    candidates.push(...result.candidates);
-    errors.push(...result.errors);
-    methods.push(...(result.methods ?? []));
+    const result = extractLexicalFile(file.rel, readText(file), file.language);
+    push(candidates, result.candidates);
+    push(errors, result.errors);
+    push(methods, result.methods ?? []);
   }
 
   const duplicates = dropDuplicateFiles(candidates);
+  let kept = candidates;
+  let keptMethods = methods;
   if (duplicates.dropped.length) {
     notes.push(`${duplicates.dropped.length} file(s) repeat another file's calls exactly (a second build of the same module) and were not counted: ${duplicates.dropped.slice(0, 5).join(", ")}${duplicates.dropped.length > 5 ? ", ..." : ""}.`);
     const droppedSet = new Set(duplicates.dropped);
-    candidates.splice(0, candidates.length, ...candidates.filter((candidate) => !droppedSet.has(candidate.file)));
-    methods.splice(0, methods.length, ...methods.filter((method) => !droppedSet.has(method.file)));
+    kept = candidates.filter((candidate) => !droppedSet.has(candidate.file));
+    keptMethods = methods.filter((method) => !droppedSet.has(method.file));
   }
-  const { callSites, unparsed, wrappers, transportMethods, transportNames } = finalizeCandidates(candidates);
+  const { callSites, unparsed, wrappers, transportMethods, transportNames, passThrough } = finalizeCandidates(kept);
   const allUnparsed = [...errors, ...unparsed];
-  const coverage = computeCoverage({ methods, callSites, unparsed: allUnparsed, transportMethods, transportNames });
+  const coverage = computeCoverage({ methods: keptMethods, callSites, unparsed: allUnparsed, transportMethods, transportNames });
   const languages = [...new Set(callSites.map((site) => site.language))].sort();
   const pkg = detectPackage(absolute);
-  const commit = lastCommitDate(absolute);
   if (files.length === 0) notes.push("No source files in a supported language were found.");
   if (callSites.some((site) => site.language === "go" || site.language === "php" || site.language === "ruby" || site.language === "java")) {
     notes.push("Go, PHP, Ruby and Java are read with a tokenizer, not a full parser. Builder-style requests (OkHttp Request.Builder, Guzzle options arrays built far from the call) are reported as unparsed or not seen.");
@@ -342,13 +289,14 @@ export function extractRoutes(root: string, options: ScanOptions = {}): RouteExt
     languages,
     filesScanned: files.length,
     ...(pkg ? { package: pkg } : {}),
-    ...(commit ? { lastCommit: commit } : {}),
     callSites,
     operations: groupOperations(callSites),
     unparsed: allUnparsed,
     wrappers,
     coverage,
-    confidence: confidenceOf(callSites.length, allUnparsed.length, coverage),
+    confidence: legacyConfidence(callSites.length, allUnparsed.length),
     notes,
+    passThrough,
+    notRead,
   };
 }

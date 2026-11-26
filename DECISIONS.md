@@ -1241,6 +1241,103 @@ What would flip it: a buyer whose existing hand-written CLI already ships differ
 can override them once an overlay field exists; the derivation stays the default.
 
 
+## The source reader parses with tree-sitter (2026-11-18). This amends "No parser dependency"
+
+"No parser dependency" kept `graphql-js` out because one grammar is small enough to hand-write. That
+still holds for GraphQL. It does not hold for the source reader (`src/read`), which reads SDKs, CLIs
+and MCP servers written in seven languages. The old readers are five hand tokenizers and a `python3`
+subprocess; none of them can represent an assignment, so a verb kept in a local, an enum member or a
+helper in another file is lost, and a Python SDK can hang the reader. One walker over real syntax
+trees replaces them, language by language (PR 4 landing A: Python and Go; landing B: Java, PHP, Ruby,
+C#). TypeScript keeps the TypeScript compiler, already a dependency.
+
+Added, exact-pinned in `dependencies`:
+
+| Package | Version | Unpacked | License | What is used |
+| --- | --- | --- | --- | --- |
+| `web-tree-sitter` | 0.27.2 | 4.7 MB | MIT | the runtime and `web-tree-sitter.wasm` |
+
+Vendored, copied byte for byte from the npm packages into `vendor/tree-sitter/` with each package's
+license (amended 2026-11-22):
+
+| From package | Version | License | File |
+| --- | --- | --- | --- |
+| `tree-sitter-python` | 0.25.0 | MIT | `tree-sitter-python.wasm` (458 KB) |
+| `tree-sitter-go` | 0.25.0 | MIT | `tree-sitter-go.wasm` (217 KB) |
+
+The first build installed the two grammar packages as dependencies. They declare a native install
+script (`node-gyp-build`, with `node-addon-api`) for an addon Lockstep never loads. This repository
+denied it in `pnpm-workspace.yaml`, but a consumer's project has no such row, and pnpm 11 stops the
+install with `ERR_PNPM_IGNORED_BUILDS`, so the packed tarball could not be installed
+(`test/install.test.ts`). The reader only ever needed the two `.wasm` files (675 KB of 11 MB of
+packages), so Lockstep ships them itself and both packages and their two dependencies are gone. The
+grammar bytes and their sha256 pins did not change. Everything runs in process as WebAssembly: no
+child process, no native build, the same on every OS.
+
+`src/read/frontends/grammars.ts` reads the runtime's `.wasm` from `node_modules` and each grammar's
+from `vendor/tree-sitter`, checks its sha256 against the value pinned in that file, and only then
+loads it; the runtime is handed the checked bytes and never locates its own file. A grammar that is
+missing, whose file changed, or whose ABI the runtime refuses is a typed result, not a throw: the
+files of that language are listed as skipped with reason `grammar-missing` and the language abstains
+`unsupported-language`. Other languages are read as before. Raising a grammar version means
+installing the new package in a scratch folder, copying its `.wasm` and license into
+`vendor/tree-sitter`, and updating the pin and its sha256 in the same commit. Checked on Node 26.7.0
+and Node 22.23.2 by `test/read-grammars.test.ts`.
+
+Considered: `@vscode/tree-sitter-wasm` 0.3.1 (22.1 MB, every grammar in one package). Not chosen:
+it is larger than the runtime and the grammar packages together, and one package means the grammars
+cannot be pinned or raised one at a time. What would flip vendoring: a grammar package that ships its
+`.wasm` file without an install script.
+
+## The fleet report asks the reader, in one bounded seam (2026-11-18, founder default D4)
+
+`src/routes/fleet.ts` belongs to PR 10, but the gate PR 4 must remove lives inside it: rule 2b
+judged a surface by its confidence level and by 30% of the fleet's median operation count, and
+`missing-in-sdk` came from set logic. Both turned reader gaps into drift (Postmark 11 of 15
+drift findings false, Resend 4 of 5) and refused accurately read small SDKs.
+
+`FleetOptions.reader` takes three hooks: `judged(surface)` replaces the confidence level and the
+median; `absent(surface, shape)` decides whether a gap is reported as `missing-in-sdk` (a proven
+absence) or counted in one `low-confidence` line per SDK ("N operation(s) not confirmed absent");
+`referenceCovers()` withholds `undocumented` and `sdk-only` when the docs (or SDK consensus) list
+fewer than 80% as many operations as the judged SDKs send distinct requests. The edit is 42
+changed lines, removes no type, and without the option `buildFleet` behaves exactly as before
+(`test/fleet.test.ts` is unchanged). `render.ts` is untouched. The CLI passes the hooks, built
+from one read of each source (`readSdkIsolated`) in `routes/command.ts`.
+
+What would flip it: PR 10 rebuilding the fleet report on claims with measured precision per
+finding, which replaces the seam.
+
+## A verb read from a name never yields a call site (2026-11-18, founder default D5)
+
+A reviewed sink row (`axios.get` sends GET, a callee that is exactly a verb, `HttpGet`) is a
+source of the verb. A word list applied to any identifier (`getAPIList`, `get_resource_url`) is
+a guess: it made 478 phantom sites on xero-python and 7 wrong verbs on openai npm. A request whose
+verb or path was guessed that way is kept in the model with provenance `name-guess`, counted as an
+unread site with reason `name-guess-only`, and is never a call site, never matched against a
+reference and never part of a finding. A verb read one level down, in the body of the package's
+own pass-through wrapper, is provenance `summary`, not a guess.
+
+Cost: `routes` shows fewer call sites on some SDKs (openai npm's `getAPIList` list methods move to
+unread until the TypeScript evaluator reads the options object), and an operation sent only
+through such a method is "not confirmed absent", never missing.
+
+## Not judged is cannot judge (2026-11-18, founder default D6)
+
+`adapt` decided "could not read this SDK" from the share of the chosen client's public methods
+with a readable route (`READABLE_FLOOR`, 0.5) and exited 1. A client sub-graph that reads well can
+sit in a package that does not: stripe on PyPI mapped 16 of 612 with verdict "read" and called
+538 operations missing. The verdict is now the reader's judgment of the whole package (`src/read`,
+the same rule `routes`, `fleet` and `read` use), an operation is missing only with an absence
+proof, the others are "not confirmed absent" (`coverage.unproven`), and an SDK the reader does not
+judge exits 2 (cannot judge) instead of 1 or 0, with `not judged: <reason>`. `routes` and `fleet`
+print the judgment ("Judged: 412 of 430 sites read." or "not judged: <reason>") where they printed
+a confidence percentage.
+
+Cost, measured on the adapt fixtures with the S1 reader: the Stainless and Fern TypeScript
+fixtures map as before but are not judged yet (the transport's own calls count as unread sites,
+3 of 5 and 3 of 6 read), so they exit 2 where they exited 0. A dialect pack or the TypeScript
+evaluator reads those sites.
 ## The graph is the model, one planner names every surface, and the lock is format 2 (2026-11-22)
 
 `ApiIR` stops being the source of truth. Lockstep now loads a spec once into a graph
@@ -1360,6 +1457,106 @@ Fourteenth, the kernel additions: `Tool` gains `"org"`, and `CommandContext` gai
 
 Not done here: legacy children get the scrubbed environment but no timeout or output cap; `adapt` installs still run through `spawnSync` with five names (moving them to the async spawner reaches `src/adapt/command.ts` and `restore.ts`, which other PRs own); `src/env.ts` stays only because `bench/cli.ts` imports `loadEnv`.
 
+## TypeScript and JavaScript are read by the compiler frontend alone (2026-11-22)
+
+`src/routes/extract-js.ts` (594 lines) and `src/adapt/read-js.ts` (1,212 lines) are deleted. The
+`LANGUAGES` rows for `ts` and `js` say `legacy: false`, so the old extractors no longer read them;
+`lockstep routes`, `fleet`, `read` and `adapt` read TypeScript and JavaScript through
+`src/read/frontends/ts.ts`, the evaluator and the client graph. `adapt` maps the client graph's
+methods through `src/read/legacy/adapt-view.ts`, and its surface and its judgment come from one read.
+
+Measured in process on the 71 pinned, non-held-out clones: the frontend reads every verb and path
+shape the old extractor read on each TypeScript and JavaScript clone, except three old-extractor
+phantoms (livekit `GET /regions`, stripe-node `GET /path/123` and `POST /api.stripe.com`) and
+together-ts `GET /v3/whoami`, which is now an unresolved-callee unread site. The judged count stayed
+47 of 71, and 0 of 43 operations shown missing on six sources with a reference are labeled false,
+before and after.
+
+Once the client graph exists for a program read by the frontend alone (TypeScript and JavaScript
+today), the graph share counts only the facts a public method reaches (design 4.1). A fact only an
+example, a script or an unused helper sends stays in `requests` and is named in a note. It counts
+only when the graph's entry reaches at least one request, and a fact another producer also read
+still counts.
+
+Python and Go stay dual: with the old extractors off, resend-python and jotform-api-python read
+nothing and stripe-go reads 0 of 222 shapes. `src/routes/extract-python.ts` and
+`src/adapt/read-py.ts` stay until they do, and `ReadOptions.legacy` stays as the measurement lever.
+
+Cost. Query and body names the old extractor read from TypeScript interface types are not read yet
+(those lists come back open, so no false param drift follows; the fleet param-drift line no longer
+names `direction` for the node fixture). `adapt` on the npm tarballs of openai 7.57.0 and stripe
+23.1.0 maps nothing: the openai read passes the 60 s deadline and no generator is detected on the
+tarball, and stripe's compiled JavaScript sends through an untyped `this._stripe._requestSender`.
+PA-04 recall, measured in process, fell from passing to 138 of 1,076 until those are read. What would flip it: none
+expected for the deletion; the gaps are reader work, not a reason to keep a second TypeScript reader.
+
+## PR 4 is stacked on PR 2 (2026-11-22)
+
+The reader needs three things PR 2 owns: the runtime that fetches and clones `npm:`, `pypi:` and
+`github:` sources into a capped workspace (`src/runtime`), the generator fingerprint
+(`src/read/dialects/fingerprint.ts`) and the manifest readers (`src/read/manifests/`). This branch
+merged PR 2 at `8a1f8d2c` with a normal merge (`24bcd801`) instead of copying them. Those files are
+not edited here. `src/read/inputs.ts` is the one file of the reader outside `manifests/` that
+imports the fingerprint or the manifests, so a change to their shapes lands in that file only.
+
+The merge needed two changes outside the reader. The `src/github/fake.ts` row of
+`src/runtime/ambient-allowlist.json` is removed: PR 1 moved that fake onto the wirekit recording
+server, its count is 0, and PR 2's lint calls such a row stale. The four `bench/data/labels/wire/org`
+files PR 2 added got lock rows, because `pnpm bench truth --verify` refuses every label file while one
+has none. PR 2's branch has since made both changes too.
+
+PR 2 merges into main first. PR 4 merges after it and takes PR 2's later commits through main. What
+would flip it: PR 2 being dropped; the reader would then need its own fetch path and no answer keys.
+
+## Reader rules are reviewed .ts data, and the Kiota and APIMatic packs had to earn a place (2026-11-22, design cuts C1 and C5)
+
+Dialect packs (`src/read/dialects/*.ts`), table rules (`TABLE_RULES` in `src/read/tables.ts`) and
+sink rows (`src/read/sinks/*.ts`) are TypeScript data modules, not the `sinks/<lang>.yaml` files the
+campaign plan named. A YAML file would add a second YAML reader in `src` (PR 3's gate allows `yaml`
+only in `src/source`), and `tsc` copies no assets into `dist`. Each row is written and reviewed by
+hand and proven by a pinned fixture of at most 60 lines; none is drafted by a model.
+
+Thirteen packs ship: Speakeasy, Fern, Stainless, Castiron, openapi-generator, swagger-codegen,
+Kiota, Hey API, ogen, go-swagger, oapi-codegen, AutoRest and Stone. Kiota and APIMatic had no
+measured idiom when the design was written, so each would ship only if its fixture reached the bar.
+Kiota did: its Go pack reads hashicorp/go-tfe at `55fa4350`, 515 of 515 sends. APIMatic is not
+shipped: there is no pinned APIMatic SDK fixture yet. An SDK from a generator with no pack is read by
+the frontends like a hand-written one, and is judged or not by the same rule. What would flip it: a
+pinned APIMatic SDK in the gate set that the frontends do not read.
+
+## ReadOptions.legacy is a measurement lever, kept while Python and Go are dual (2026-11-22)
+
+`ReadOptions.legacy` (`"dual"` by default, or `"off"`) was added to measure the new frontends
+against the old readers on the same sources. No command sets it; `lockstep read`, `routes`, `fleet`
+and `adapt` always read with the default. TypeScript and JavaScript are off in both modes. The
+option is kept because Python and Go still run the old readers next to their frontends (see the
+entry above on the compiler frontend), and the tests that prove a reading rule run with `"off"`
+(`readSnippet` in `test/helpers/read.ts`), so a rule is never credited to an old reader. It is
+removed when Python and Go leave the old readers; `readSnippet` then calls `readSdk` with its
+defaults. What would flip it: none expected; it is temporary.
+
+## Python stays on the old reader after the request-object work (2026-11-23)
+
+The evaluator now reads the Python styles that kept resend-python and jotform-api-python at zero with
+the old reader off: request objects built by a package constructor and sent by their own method, module
+constants through `import pkg`, environment defaults, dict lookups, tuple unpacking, `**params` at an HTTP
+call, urllib `Request` objects, and assignments in arms a caller's verb rules out. With the old reader off,
+resend-python reads 143 shapes (dual read 137 and missed `GET /segments/{segment_id}/contacts`),
+jotform-api-python reads its 47 with the right verbs, and Vonage, together-python and mailish read where
+they read nothing.
+
+It is not enough to delete `src/routes/extract-python.ts` and `src/adapt/read-py.ts`. Measured on the 108
+pinned, non-held-out clones that hold Python, with the old reader off 32 of the 46 judged sources stay
+judged (2 more become judged), and 3,487 shapes the dual read had are lost. The 16 lost are each their own
+style: postmark-python, python-asana and okta (openapi-generator and request executors several calls
+deep), pydo (AutoRest with no generator detected), ramp-python, stytch-python, descope, HubSpot, livekit,
+pinecone, replicate, OneSignal, firecrawl, webscraping-ai and ramp_mcp (unread sites the old reader did
+not count). Deleting the old reader now would turn those sources not judged and move FR-03, FR-14 and the
+Python share of PA-13 and PA-14 backwards, so Python stays dual and `ReadOptions.legacy` stays with it.
+In dual mode the evaluator's new facts are added: across the 429 non-held-out pins the judged count
+goes from 141 to 143 and the Jotform python column of FR-06 now equals its label.
+
+What would flip it: the lost 16 reading at least as much with the old reader off, measured the same way.
 ## The org report states facts, not judgments (2026-11-18)
 
 `lockstep org` reports on a named company that did not ask for it. A wrong or loaded sentence about a named company costs more than no report, so the report states facts and nothing else.
@@ -1510,6 +1707,72 @@ and surface check IDs unchanged.
 What would flip it: a no-scheme API whose server rejects a request that carries an unexpected `Authorization`
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
+
+## The reader's worker starts at the CLI entry, and the evaluator keeps results that used a summary (2026-11-25)
+
+Two things run differently in `routes`, `fleet`, `read` and `adapt`. Neither changes what is read:
+`routes --json` is byte-identical before and after on 501 pinned clones, timing fields aside.
+
+First, the CLI entry starts the reader's worker before it loads the runtime and the command (a command
+row says so with `readsSource`). The worker used to start when the command reached its read. It is now
+started before the environment is cut down to the allowlist, so it shares the main thread's environment
+(`SHARE_ENV`) instead of copying it at start: what it reads, and what a child it starts (python3)
+inherits, is the environment the main thread holds when the read is asked for. The reader writes to no
+environment variable. The python3 reader is started as soon as the files are listed, before the witness
+scan and the dialect packs, and collected where it was. What would flip it: a reader that must write to
+its environment; the worker then goes back to a copy and is started after the cut.
+
+Second, `memo` in `src/read/eval/summaries.ts` never kept a body result that used a summary or that the
+depth cap cut, so every caller of a helper that calls itself (a token getter and its refresh fallback)
+read the helper's bodies again: openai-node read 95,139 bodies for 1,825 functions, livekit 58,656. Such a
+result is now kept (`closed`) when reading the body again must give the same result, and reused only then:
+
+- every cycle it met closed at or below its own frame, on a summary that is settled or not there yet;
+- no function it reached is on the stack now, and no component it reached has been iterated since;
+- it read no class member or module constant that was still being computed;
+- a result the depth cap cut is reused at the depth it was read at only; another needs the cap to be as
+  far away as its reading went;
+- everything kept is dropped when a key read once with such a result enters `memo`, or when a member the
+  cap once cut is later read whole. A body being read while that happens is not kept.
+
+`auditReuse` is the test seam: with `again` every reusable result is read again and compared. Across
+the 501 clones that is millions of reuses with no difference. openai-node now reads 8,730 bodies and
+livekit 3,210. What would flip it: one audited difference on any source; the rule that let it through
+goes, not the audit.
+
+## A package's declarations are read once, in a thread beside the reader (2026-11-26)
+
+`adapt` existed before the campaign and was 1.76 times slower than pre-campaign main (`fa44b9b`) on the
+resend npm fixture: the reader's worker built a TypeScript program over the package's `.d.ts` files for the
+client's entry, the main thread built the same program again for adapt's declared call paths, and both
+threads loaded the TypeScript compiler. Three things changed, none of them what is read (adapt's output and
+written files are byte-identical on five fixtures, `routes --json` on the 12 smoke sources):
+
+- A read hands back `declaredPaths`, the call paths of the declared surface it read. `adapt --from-dir` uses
+  them and does not read the declarations again; `test/read-declared-paths.test.ts` holds the two lists equal.
+  An installed package is still read on the main thread, with its sandbox, which the worker does not see.
+- `adapt` starts the read of a `--from-dir` folder before it loads its own modules and the spec
+  (`src/adapt/targets.ts`), and loads the compiler only when it transpiles a single-file TypeScript entry.
+- The reader reads the declared surface in a thread of its own while it lowers and evaluates the source
+  (`declaredBeside` in `src/read/index.ts`), when the program is TypeScript or JavaScript and the package
+  ships declarations. If the thread fails, the same call runs on the reader's thread. Cost: a second copy of
+  the compiler in memory for such packages (peak RSS up about 50 MB on the fixture).
+
+What would flip it: a declared surface that needs facts the reader works out first; it then moves back
+onto the reader's thread.
+
+## The text-scanning producers run in a thread beside a large program (2026-11-26)
+
+The witness scan, the generator fingerprint and answer keys, the dialect packs, the route tables and
+delegation need no syntax tree and nothing the evaluator works out; the programs need only the generator
+from them. They are one function of plain data now (`src/read/lexical.ts`). Beside a program with a syntax
+frontend, from 300 KB of listed source, they run in a thread of their own while the frontend and the
+evaluator read the same files; the generator is posted first, the rest when it is done. Under that size, and
+for a source only the old extractors read, they run on the reader's thread as before: starting the thread
+costs more than it saves there (coinbase prime-sdk-java went from 1.13 to 1.35 of main with it). A thread
+that fails is answered by the same call on the reader's thread. `test/read-lexical-thread.test.ts` holds
+the model and the witness equal with the thread and without it. Cost: the files are read once per thread,
+and peak RSS rises (openai-node 420 to 496 MB). What would flip it: a text producer that needs the facts.
 
 ## ajv is the one JSON Schema validator, imported by one file (2026-11-25)
 

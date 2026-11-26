@@ -1,0 +1,50 @@
+// Trimmed from segmentio/public-api-sdk-typescript 8d3829306f624b85d99f78587d3fd930738eeeaa (MIT),
+// api/catalogApi.ts (openapi-generator typescript-node): the `request` package called inside a Promise
+// executor inside a .then() callback, with the options object built in the enclosing method.
+import localVarRequest from 'request';
+import http from 'http';
+
+let defaultBasePath = 'https://api.segmentapis.com';
+
+export class CatalogApi {
+    protected _basePath = defaultBasePath;
+    protected interceptors: Interceptor[] = [];
+
+    get basePath() {
+        return this._basePath;
+    }
+
+    public async getDestinationMetadata(destinationMetadataId: string, options: { headers: { [name: string]: string } } = { headers: {} }) {
+        const localVarPath =
+            this.basePath +
+            '/catalog/destinations/{destinationMetadataId}'.replace(
+                '{' + 'destinationMetadataId' + '}',
+                encodeURIComponent(String(destinationMetadataId))
+            );
+        let localVarQueryParameters: any = {};
+        let localVarRequestOptions: localVarRequest.Options = {
+            method: 'GET',
+            qs: localVarQueryParameters,
+            headers: {},
+            uri: localVarPath,
+            json: true,
+        };
+
+        let interceptorPromise = Promise.resolve();
+        for (const interceptor of this.interceptors) {
+            interceptorPromise = interceptorPromise.then(() => interceptor(localVarRequestOptions));
+        }
+
+        return interceptorPromise.then(() => {
+            return new Promise<{ response: http.IncomingMessage; body: any }>((resolve, reject) => {
+                localVarRequest(localVarRequestOptions, (error, response, body) => {
+                    if (error) {
+                        reject(error);
+                    } else {
+                        resolve({ response: response, body: body });
+                    }
+                });
+            });
+        });
+    }
+}

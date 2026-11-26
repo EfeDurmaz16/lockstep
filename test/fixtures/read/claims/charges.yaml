@@ -1,0 +1,27 @@
+# Synthetic spec for the hand-built models of test/read-claims.test.ts.
+openapi: 3.0.3
+info: { title: Charges, version: 1.0.0 }
+servers: [{ url: https://api.charges.test/v1 }]
+paths:
+  /charges:
+    get:
+      operationId: listCharges
+      parameters:
+        - { name: limit, in: query, schema: { type: integer } }
+        - { name: starting_after, in: query, schema: { type: string } }
+      responses: { "200": { description: ok } }
+    post:
+      operationId: createCharge
+      requestBody:
+        content:
+          application/json:
+            schema: { type: object, properties: { amount: { type: integer }, currency: { type: string } } }
+      responses: { "200": { description: ok } }
+  /charges/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get: { operationId: getCharge, responses: { "200": { description: ok } } }
+    post: { operationId: updateCharge, responses: { "200": { description: ok } } }
+  /refunds:
+    get: { operationId: listRefunds, responses: { "200": { description: ok } } }
+  /payouts:
+    get: { operationId: listPayouts, responses: { "200": { description: ok } } }

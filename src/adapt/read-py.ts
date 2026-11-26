@@ -3,11 +3,27 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { extractRoutes, sourceFiles } from "../routes/extract.js";
-import { pathShape } from "../match/route.js";
+import { extractLegacy, sourceFiles } from "../routes/extract.js";
+import { PYTHON_READER_TIMEOUT_MS } from "../routes/extract-python.js";
+import { cleanPath, pathShape } from "../match/route.js";
 import type { RouteExtraction } from "../routes/types.js";
 import type { BodySource, CtorArg, MethodParam, ParamRef, RouteBinding, SdkEntry, SdkMethod, SdkRoute, UnreadSite } from "./types.js";
-import { holesFromPieces } from "./read-js.js";
+
+type Piece = string | { ref?: ParamRef };
+
+/** Render pieces with numbered holes, clean them like the route reader, and return refs in path order. */
+function holesFromPieces(pieces: Piece[], expectedShape: string): (ParamRef | undefined)[] | undefined {
+  const refs: (ParamRef | undefined)[] = [];
+  const raw = pieces.map((piece) => {
+    if (typeof piece === "string") return piece;
+    refs.push(piece.ref);
+    return `{h${refs.length - 1}}`;
+  }).join("");
+  const cleaned = cleanPath(raw);
+  if (!cleaned) return undefined;
+  if (pathShape(cleaned.path) !== expectedShape) return undefined;
+  return [...cleaned.path.matchAll(/\{h(\d+)\}/g)].map((match) => refs[Number(match[1])]);
+}
 
 const READER = String.raw`
 import ast, json, sys
@@ -562,13 +578,13 @@ function ctorArgs(params: MethodParam[]): { args: CtorArg[]; keywords: { token?:
 
 /** Read a Python SDK folder (a wheel install, an sdist, or a checkout) into callable methods. */
 export function readPySurface(root: string, options: { exportName?: string } = {}): PySurfaceRead {
-  const extraction = extractRoutes(root, { languages: ["python"] });
+  const extraction = extractLegacy(root, { languages: ["python"] });
   const files = sourceFiles(root, ["python"]);
   const absolute = resolve(root);
   const sites = extraction.callSites.map((site, id) => ({ id, file: site.file, line: site.line, method: site.method, verb: site.verb, shape: site.shape, callee: site.callee }));
   // The package's own __init__.py names what `import pkg` exposes; a sub-package's does not.
   const top = existsSync(join(absolute, "__init__.py")) ? "__init__.py" : undefined;
-  const result = spawnSync("python3", ["-I", "-c", READER], { input: JSON.stringify({ files, sites, top }), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  const result = spawnSync("python3", ["-I", "-c", READER], { input: JSON.stringify({ files, sites, top }), encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: PYTHON_READER_TIMEOUT_MS, killSignal: "SIGKILL" });
   const notes: string[] = [];
   if (result.status !== 0) {
     notes.push(`python3 could not read the SDK: ${String(result.stderr).trim().split("\n").pop() ?? "unknown error"}`);
