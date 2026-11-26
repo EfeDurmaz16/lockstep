@@ -291,10 +291,7 @@ These tests were moved onto the engine as written and fail. Each one shows somet
 | --- | --- | --- |
 | `test/check-robustness.test.ts` | reports a throwing SDK call as red | an SDK method that throws before it sends anything is "not provable": check prints PASS, 0 of 1 proven, exit 0. The old check failed the run |
 | `test/pager-coverage.test.ts` | fails check when the generated pager stops after page one; fails check loudly when the pager throws | the clean kit of an offset list with no total fails first: the stand-in answers `offset=8` with rows again, the SDK's pager stops with "pagination made no progress", and the engine blames the SDK (`LS-DEC-THREW-ON-SUCCESS`). The sabotage cannot be told from that |
-| `test/go-sdk.test.ts` | goes red when a Go model is missing a declared field | the value round-trips through `ExtraFields`, so the returned value equals the response and nothing is raised. The old check read the Go types |
 | `test/customer-findings.test.ts` | sends one content-type when the spec declares the header with its own casing | two gating findings on `sdk:python` for `POST /keys` (`LS-REQ-BODY-MISSING`, `LS-REQ-HEADER-MISSING` for content-type). Not triaged: either the Python SDK drops an optional body, or the judge reads a declared `Content-Type` header parameter as required |
-| `bench/test/lab/compare-tasks.test.ts` | runs Harbor lockstep and raw-fetch | red since the shim: the lab builds its tasks from the old seed ids |
-| `bench/test/lab/mcp-bakeoff.test.ts` | completes 10 tasks on the second spec | red before PR 5 (PR 3 side) |
 | `test/release-artifacts.test.ts` | two tests | this machine is offline for PyPI and the uv cache lacks `packaging==26.4` |
 
 ### Kept on the test driver
@@ -359,3 +356,7 @@ Of the tests listed as red after the delete stage, still red after this stage: `
 | `test/sse.test.ts` | deleted with `src/sse.ts` | nothing in the product read the old SSE comparer |
 
 Moved with it: `src/wire.ts` to `bench/lab/wire-trace.ts` (the polar labs record fetch with it), `src/paginate.ts` cut to `bench/lab/page-cursor.ts` (compare-b reads a cursor with it). Deleted: `src/severity.ts`, `src/sse.ts`. Gaps the port found, each a question for later: header and cookie values are judged for presence and schema, not against the input unless a case fixes them; a Go or Python host that cannot bind an input reports a host failure, not an SDK fault, so check passes a Go SDK whose params struct lacks a declared query field; no engine judge for duplicated rows across overlapping pages on a live API.
+
+## The three reds that were regressions (2026-11-26)
+
+On origin/main 15bac5f0 these were green, so they were this PR's: `test/go-sdk.test.ts` "goes red when a Go model is missing a declared field" (the Go host now returns the value without `ExtraFields`), `bench/test/lab/compare-tasks.test.ts` "runs Harbor lockstep and raw-fetch" and `bench/test/lab/mcp-bakeoff.test.ts` "completes 10 tasks on the second spec" (both labs asked for the ids the reference server before the stand-in seeded; they now read the first record's id off the list). All three are green.
