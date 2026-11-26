@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { describe, expect, test } from "vitest";
 import { SDK_TARGETS } from "../src/emit/contract.js";
 import { emitContextOf, packOf, packRegistry, PACKS, sdkGroups } from "../src/emit/registry.js";
@@ -86,6 +88,32 @@ describe("sdkGroups", () => {
     expect(run.emitted).toHaveLength(1);
     expect(run.stamp?.target).toBe("ts");
     expect(() => sdkGroups(kit.model, graph, indexGraph(graph), inputs, { registry: packRegistry([]) })[0]!.run()).toThrow(/no pack is registered/);
+  });
+
+  test("a run keeps the pack's texts and account, not what its file closures hold", async () => {
+    const { inputs, graph, kit } = harbor();
+    // What a pack's emitter state looks like to the group: reachable only through a file's text closure.
+    let state: WeakRef<object> | undefined;
+    const fake: LanguagePack = {
+      ...stubPack,
+      id: "ts",
+      emit(ctx) {
+        const result = stubPack.emit(ctx);
+        const held = { plan: new Array(1024).fill("plan") };
+        state = new WeakRef(held);
+        return { ...result, apiMd: "## ts\n", files: [...result.files, { path: "sdk/held.ts", text: () => `${held.plan.length}\n` }] };
+      },
+    };
+    const others = PACKS.filter((pack) => pack.id !== "ts");
+    const run = sdkGroups(kit.model, graph, indexGraph(graph), inputs, { registry: packRegistry([fake, ...others]) })[0]!.run();
+    expect(run.files["sdk/held.ts"]).toBe("1024\n");
+    // A WeakRef keeps its target alive until the current job ends.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    setFlagsFromString("--expose-gc");
+    (runInNewContext("gc") as () => void)();
+    expect(state?.deref(), "the emitter state outlives its group").toBeUndefined();
+    expect(run.apiMd).toBe("## ts\n");
+    expect(run.stamp.target).toBe("ts");
   });
 
   test("emitContextOf: constants, descriptors and the type plan of one target, from the inputs' runtime packs", () => {

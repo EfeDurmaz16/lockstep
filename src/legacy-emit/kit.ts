@@ -291,7 +291,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
     const runs = (["ts", "python", "go"] as const).map((target) => sdkOf(target));
     return {
       [RUNTIME_STAMP_FILE]: formatRuntimeStamp(runs.map((run) => run.stamp), runs.flatMap((run) => run.userOwned)),
-      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs.map((run) => run.result), projectText)),
+      [STATS_FILE]: formatStats(kitStats(planned.model, build.inputs, runs, projectText)),
     };
   });
   const cli = group("cli", () => {
@@ -371,7 +371,7 @@ export function kitGroups(build: KitBuild, classicCap: number): KitGroups {
       ...kitDocFiles(sent, { planned, mode, names: resolvedNames, version, pythonFloor, release: build.release, ...(build.previous ? { previous: build.previous } : {}), options: hints ? { ...options, exampleHints: hints } : options }, emitted),
     };
     // api.md: the docs' route tables, then one section per native SDK in the line form the api.md reader parses.
-    const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).result?.apiMd).filter((section): section is string => section !== undefined);
+    const sections = (["ts", "python", "go"] as const).map((target) => sdkOf(target).apiMd).filter((section): section is string => section !== undefined);
     if (files["api.md"] !== undefined && sections.length > 0) files["api.md"] = `${files["api.md"].trimEnd()}\n\n${sections.join("\n")}`;
     return files;
   });
