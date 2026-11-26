@@ -397,6 +397,12 @@ def raw_value(result):
     if isinstance(text, str):
         out["body"] = text
     data = safe_attr(result, "data")
+    parse = safe_attr(result, "parse")
+    if data is None and callable(parse):
+        # A Lockstep runtime ApiResponse: parse() returns what the method would have returned.
+        data = parse()
+        if inspect.isawaitable(data):
+            data = run(data)
     if data is not None and data is not result:
         out["data"] = jsonable(data)
     return out
