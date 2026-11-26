@@ -11,6 +11,8 @@ import {
 import type { Scenario, ScenarioDoc, ScenarioStep } from "./scenario.js";
 import { asObject, carriesIdentity, createdIdPath, declaredArg, itemIdPath, listItemsPath, resolveSchema, schemaRisk } from "./schema.js";
 import { requiredExampleValue } from "./serve.js";
+import { graphOfView, legacyOperationKey } from "./graph/legacy.js";
+import { isTypeRef } from "./graph/types.js";
 import { specWireFindings } from "./spec-wire.js";
 import { stringifyYaml } from "./source/yaml.js";
 
@@ -287,6 +289,44 @@ function mergeBodySeed(seed: unknown, current: unknown): unknown {
   return out;
 }
 
+/**
+ * The body's "at least one of" groups (`anyOf: [{ required: [name] }, { required: [from_name] }]`), which the graph
+ * keeps on the object shape (requiredOneOf) and the legacy IR drops: Resend's inbox updates.
+ */
+const GRAPHS = new WeakMap<ApiIR, ReturnType<typeof graphOfView>>();
+
+function requiredGroupsOf(ir: ApiIR, op: Operation): readonly (readonly string[])[] | undefined {
+  const key = legacyOperationKey(op);
+  if (!key) return undefined;
+  let graph = GRAPHS.get(ir);
+  if (!graph) GRAPHS.set(ir, (graph = graphOfView(ir)));
+  const body = graph.operations.get(key)?.body;
+  const use = body?.chosen !== undefined ? body.media[body.chosen]?.type : undefined;
+  let decl = use && isTypeRef(use) ? graph.types.get(use.id) : undefined;
+  for (let hops = 0; decl?.shape.kind === "alias" && hops < 8; hops += 1) {
+    const target = decl.shape.target;
+    decl = isTypeRef(target) ? graph.types.get(target.id) : undefined;
+  }
+  return decl?.shape.kind === "object" ? decl.shape.requiredOneOf : undefined;
+}
+
+/**
+ * A synthesized object body that satisfies none of its "at least one of" groups gets the first group the body can
+ * spell, with example values: otherwise every surface sends a body the spec refuses, and the raw-spec oracle fails
+ * the run over a request check built itself (cold start CS-01, Resend).
+ */
+function withRequiredGroup(ir: ApiIR, op: Operation, body: unknown): unknown {
+  if (!inputRecord(body) || !op.body) return body;
+  const groups = requiredGroupsOf(ir, op)?.filter((group) => group.length);
+  if (!groups?.length || groups.some((group) => group.every((name) => body[name] !== undefined))) return body;
+  const object = asObject(op.body, ir.schemas);
+  const group = groups.find((names) => names.every((name) => object?.properties[name]));
+  if (!group || !object) return body;
+  const out: Record<string, unknown> = { ...body };
+  for (const name of group) if (out[name] === undefined) out[name] = requiredExampleValue(object.properties[name]!, name, 1, ir.schemas);
+  return out;
+}
+
 function completeBody(
   schema: Schema,
   current: unknown,
@@ -363,7 +403,7 @@ function completeCandidate(ir: ApiIR, item: ProposedScenario): ProposedScenario 
     // one": a synthesized scenario exercises the body whenever the op models one.
     if (op.body) {
       const completed = completeBody(op.body, step.body, ir.schemas);
-      next.body = completed.value;
+      next.body = withRequiredGroup(ir, op, completed.value);
       for (const need of completed.needs) generatedNeeds.add(need);
     }
     for (const [binding, path] of Object.entries(step.capture ?? {})) {

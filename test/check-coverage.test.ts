@@ -449,3 +449,37 @@ describe("a real spec with one operation the compiler omits", () => {
     expect(formatCheck(strict)).toContain("above --max-omitted 0");
   }, 240_000);
 });
+
+describe("a body that requires at least one of its fields", () => {
+  // Resend's inbox update: `anyOf: [{ required: [name] }, { required: [from_name] }]` beside the properties. The
+  // proposer synthesized `{}`, which every surface sent and the raw-spec oracle refused (cold start CS-01).
+  const doc = {
+    openapi: "3.1.0",
+    info: { title: "inboxes", version: "1" },
+    paths: {
+      "/inboxes/{inbox_id}": {
+        get: { operationId: "getInbox", parameters: [{ name: "inbox_id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Inbox" } } } } } },
+        patch: {
+          operationId: "updateInbox",
+          parameters: [{ name: "inbox_id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateInbox" } } } },
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Inbox" } } } } },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        Inbox: { type: "object", required: ["id"], properties: { id: { type: "string" }, name: { type: "string" }, from_name: { type: "string" } } },
+        UpdateInbox: { type: "object", anyOf: [{ required: ["name"] }, { required: ["from_name"] }], properties: { name: { type: "string" }, from_name: { type: "string" } } },
+      },
+    },
+  };
+
+  it("synthesizes a body that satisfies one group, so the oracle has nothing to refuse", async () => {
+    const ir = parseOpenApi("inboxes", JSON.stringify(doc));
+    const report = await runLocalCheck(ir, { limit: 4, claims: false, rawSpec: doc });
+    expect(report.oracle.violations, formatCheck(report)).toEqual([]);
+    expect(report.operationCoverage.find((row) => row.operation === "PATCH /inboxes/{inbox_id}")?.status, formatCheck(report)).not.toBe("failed");
+    expect(report.ok, formatCheck(report)).toBe(true);
+  }, 120_000);
+});
