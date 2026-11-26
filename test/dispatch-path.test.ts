@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
 import { runLocalCheck } from "../src/check.js";
+import { manifestOps, pyKit, recorder, tsKit } from "./helpers/kit-wire.js";
 
 // apis.guru AWS class: colliding ops keyed as /#Action=Name or /#X-Amz-Target=Svc.Op.
 // A fragment never reaches the wire, so the op routes on the stripped path and the
@@ -62,8 +63,24 @@ describe("fragment-keyed dispatch specs", () => {
     // not in the documented call: nothing the caller writes carries it.
     expect(JSON.stringify(calls)).not.toContain("Action");
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    expect(files["sdk.ts"]).toContain('"Action":');
-    expect(files["sdk.py"]).toContain('"Action":');
+    // The SDKs send the dispatch constant themselves: a call with no input carries ?Action=<op> on the wire.
+    const lists = manifestOps(files).filter((op) => op.key.startsWith("GET "));
+    const server = await recorder(() => ({ type: "application/json", body: JSON.stringify({ widgets: [], gadgets: [] }) }));
+    try {
+      const Client = await tsKit(files);
+      const client = new Client({ baseUrl: server.url, apiKey: "k-1", maxRetries: 0 });
+      for (const op of lists) {
+        const [resource, method] = [op.ts.path.slice(0, -1), op.ts.path.at(-1)!];
+        const owner = resource.reduce<Record<string, unknown>>((at, part) => at[part] as Record<string, unknown>, client as unknown as Record<string, unknown>);
+        await (owner[method] as () => Promise<unknown>).call(owner);
+      }
+      const run = await pyKit(files, server.url, lists.map((op) => `client.${op.python.path.join(".")}()`));
+      expect(run.status, run.output).toBe(0);
+      const actions = lists.map((op) => `Action=${op.operationId}`);
+      expect(server.seen.map((row) => row.query)).toEqual([...actions, ...actions]);
+    } finally {
+      await server.close();
+    }
     const report = await runLocalCheck(ir, { limit: 8, files });
     expect(report.claims.map((claim) => [claim.id, claim.ok])).toEqual([["1", true], ["2", true], ["3", true], ["4", true]]);
   }, 120000);
