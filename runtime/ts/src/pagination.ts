@@ -78,7 +78,10 @@ export function looseRows(body: unknown): unknown[] | undefined {
 /** The rows of a page; undefined when the items path does not hold an array (the list then ends). */
 export function itemsOf(body: unknown, items: ValuePath): unknown[] | undefined {
   const value = items.length ? pathValue(body, items) : body;
-  return Array.isArray(value) ? value : undefined;
+  if (Array.isArray(value)) return value;
+  // An empty items path on an object body reads its one row array, as in Python and Go; none is an empty page.
+  if (items.length || value === null || typeof value !== "object") return undefined;
+  return looseRows(value) ?? [];
 }
 
 /** The value a request sent in a slot. */

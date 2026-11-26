@@ -198,7 +198,14 @@ func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, o
 	}
 	var items []any
 	listed := true
-	if op.Page != nil {
+	if op.Page != nil && len(op.Page.Items) == 0 {
+		// An empty items path is the body itself, or, for an object body, its one row array (as in Python and TypeScript).
+		if _, ok := body.(map[string]any); ok {
+			items = looseItems(body)
+		} else {
+			items, listed = body.([]any)
+		}
+	} else if op.Page != nil {
 		items, listed = valueAt(body, op.Page.Items).([]any)
 	} else {
 		items = looseItems(body)
@@ -377,6 +384,10 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 			}
 		}
 		cursor := valueAt(body, step.Next)
+		if len(step.Next) == 0 {
+			// The spec names no cursor field: read it by key, as the TypeScript and Python runtimes do.
+			cursor = looseCursor(body)
+		}
 		if absent(cursor) || step.Param == nil {
 			return nil, nil
 		}
@@ -558,6 +569,44 @@ func looseItems(body any) []any {
 	}
 	if count == 1 {
 		return found
+	}
+	return nil
+}
+
+// looseCursor is the next cursor of a body read by key, for a cursor the spec
+// does not name: a top-level cursor key, else a cursor in a pagination block
+// at the top or under meta or data. Nil when there is none.
+func looseCursor(body any) any {
+	object, ok := body.(map[string]any)
+	if !ok {
+		return nil
+	}
+	pick := func(holder map[string]any, keys []string) any {
+		for _, key := range keys {
+			switch value := holder[key].(type) {
+			case string:
+				if value != "" {
+					return value
+				}
+			case float64, json.Number:
+				return value
+			}
+		}
+		return nil
+	}
+	if top := pick(object, cursorKeys); top != nil {
+		return top
+	}
+	for _, envelope := range cursorEnvelopes {
+		holder := object
+		if envelope != "" {
+			holder, _ = object[envelope].(map[string]any)
+		}
+		if block, ok := holder["pagination"].(map[string]any); ok {
+			if nested := pick(block, nestedCursorKeys); nested != nil {
+				return nested
+			}
+		}
 	}
 	return nil
 }

@@ -789,3 +789,51 @@ func TestBasicOnTheMainVariableTakesAPIKeyAndAnEmptyPassword(t *testing.T) {
 		}
 	}
 }
+
+// A list whose spec names neither the cursor field nor the items path (next: [], items: []) reads both by key,
+// as the TypeScript and Python runtimes do: the rows of an object envelope, the cursor under a known name.
+func TestLooseCursorAndEnvelopeRows(t *testing.T) {
+	s := server(t,
+		json200(`{"responseCode":0,"content":[{"id":"a"}],"next_cursor":"c2"}`),
+		json200(`{"responseCode":0,"content":[{"id":"b"}]}`),
+	)
+	c := client(t, testConstants(s.URL))
+	loose := &Operation{
+		ID: "things.list", Method: "get", Path: "/v1/things", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "after", In: "query"}},
+		Page:   &PageSpec{Items: []any{}, Step: PageStep{Kind: "cursor", Param: &Slot{In: "query", Name: "after"}, Next: []any{}}},
+	}
+	var ids []string
+	for item, err := range Paginate[map[string]any](context.Background(), c, loose, Input{}).All() {
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, item["id"].(string))
+	}
+	if strings.Join(ids, ",") != "a,b" || len(s.Requests()) != 2 || !strings.Contains(s.Requests()[1].RawQuery, "after=c2") {
+		t.Fatalf("walked %v over %d requests", ids, len(s.Requests()))
+	}
+}
+
+// has_more: true with no id on the last item cannot be continued: the walk fails after the page's own items.
+func TestAfterIDWithoutAnIDFails(t *testing.T) {
+	s := server(t, json200(`{"has_more":true,"data":[{"subject":"s1"}]}`))
+	c := client(t, testConstants(s.URL))
+	op := &Operation{
+		ID: "emails.list", Method: "get", Path: "/v1/emails", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "after", In: "query"}},
+		Page:   &PageSpec{Items: []any{"data"}, Step: PageStep{Kind: "afterId", Param: &Slot{In: "query", Name: "after"}, ID: []any{"data", "id"}, HasMore: []any{"has_more"}}},
+	}
+	var seen int
+	var failure error
+	for _, err := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+		if err != nil {
+			failure = err
+			break
+		}
+		seen++
+	}
+	if seen != 1 || failure == nil || !IsDecodeError(failure) || len(s.Requests()) != 1 {
+		t.Fatalf("seen %d, err %v, requests %d", seen, failure, len(s.Requests()))
+	}
+}
