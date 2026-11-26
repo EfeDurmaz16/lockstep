@@ -9,6 +9,21 @@ export const SAFE_METHODS = ["GET", "QUERY"] as const;
 /** The one wire spelling a generated transport writes the key under, whatever casing the caller used. */
 export const IDEMPOTENCY_HEADER = "idempotency-key";
 
+/**
+ * The one rule for a success answer that carries no body: a 204 or a 205, or a write whose success declares no
+ * content. A GET whose success declares no content is a read the spec did not describe, so it carries a body of
+ * unknown type. The planner, the reference server, the docs and the surface gate all read this rule.
+ */
+export function successAnswersNothing(method: string, status: number | undefined, declaresNoContent: boolean): boolean {
+  if (status === 204 || status === 205) return true;
+  return declaresNoContent && method.toLowerCase() !== "get";
+}
+
+/** `successAnswersNothing` for an IR operation. */
+export function operationAnswersNothing(op: Pick<Operation, "method" | "successStatus" | "successEmpty">): boolean {
+  return successAnswersNothing(op.method, op.successStatus, op.successEmpty === true);
+}
+
 /** How a request body is serialized on the wire. `json` is the default; `form` is application/x-www-form-urlencoded; `multipart` is multipart/form-data. */
 export type BodyEncoding = "json" | "form" | "multipart";
 

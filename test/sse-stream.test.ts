@@ -4,6 +4,7 @@ import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
 import { importTsKit, runPythonProbe, writeNativeKit } from "./helpers/native-kit.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
+import { readMcpCatalog } from "./helpers/kit-source.js";
 import type { ApiIR } from "../src/ir.js";
 
 /*
@@ -90,7 +91,7 @@ it("keeps a declared nested SSE route on its established namespace across every 
   expect(readCliSpec(files["cli.ts"] ?? "")?.commands.find((command) => command.key === "ticks-stream list")?.output).toBe("stream");
   // The CLI shows the namespace in kebab-case; the camelCase spelling still runs (#84).
   expect(readCliSpec(files["cli.ts"] ?? "")?.resources.find((resource) => resource.name === "ticks-stream")?.aliases).toEqual(["ticksStream"]);
-  expect(files["mcp.ts"]).toContain('"resource": "ticksStream"');
+  expect(readMcpCatalog(files["mcp.ts"] ?? "").find((entry) => entry.operationId === "streamTicks")).toMatchObject({ resource: "ticksStream", verb: "list" });
   // The README quickstart only shows a safe, runnable non-stream call, so the
   // stream namespace is pinned through its row in the API reference index instead.
   expect(files["api.md"]).toContain("| [`list`](reference/ticks-stream.md#list) | `GET /ticks/stream` |");

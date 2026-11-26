@@ -8,6 +8,7 @@ import {
   type Operation,
   type Resource,
   type Schema,
+  operationAnswersNothing,
 } from "./ir.js";
 import { asObject, carriesIdentity, declaredArg, ENVELOPE_SKIP, envelopeItemKey, isAfterParam, LIST_ITEM_KEYS, listItemsPath, resolveSchema, scalarKind, schemaName, dispatchParams, unionArraySchema } from "./schema.js";
 import { compileRoutes, matchAll, type RouteTable } from "./match/route.js";
@@ -1105,7 +1106,7 @@ export async function startReferenceServer(
   const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
-    // The matched operation declares a success response with no content (Operation.successEmpty).
+    // The matched operation's success answers nothing (operationAnswersNothing).
     let emptySuccess = false;
     // The text media type the matched operation's success declares (text/plain, text/csv), if any.
     let textAnswer: string | undefined;
@@ -1142,7 +1143,7 @@ export async function startReferenceServer(
       const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
       if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
-      emptySuccess = op.successEmpty === true;
+      emptySuccess = operationAnswersNothing(op);
       textAnswer = textAnswers.get(`${op.method.toUpperCase()} ${op.path}`);
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (!probe && !authorized(req, url, ir, op, token)) {

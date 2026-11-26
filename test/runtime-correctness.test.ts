@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { readMcpCatalog } from "./helpers/kit-source.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { compare, runHttp, runTs, type Step } from "../src/harness.js";
 import { MultipartUpload } from "../src/formbody.js";
@@ -241,7 +242,7 @@ except sdk.AuthenticationError as error:
     });
     try {
       expect(kit.files["cli.ts"]).toContain("binary multipart uploads are not accepted as JSON");
-      expect(kit.files["mcp.ts"]).toContain('"binaryUpload": true');
+      expect(readMcpCatalog(kit.files["mcp.ts"] ?? "").map((entry) => [entry.operationId, entry.binaryUpload])).toEqual([["createFile", true]]);
       expect(kit.files["mcp.ts"]).toContain("the worker bridge forwards their bytes unchanged");
       // A binary upload has no output claim 4 can predict, so both fences carry the label.
       expect(kit.files["README.md"]).toContain("```ts\n// unrunnable\n");

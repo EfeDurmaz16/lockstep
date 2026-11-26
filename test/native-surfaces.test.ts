@@ -1,4 +1,4 @@
-import { pySdkSource } from "./helpers/kit-source.js";
+import { pySdkSource, readMcpCatalog } from "./helpers/kit-source.js";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -117,7 +117,7 @@ describe("one native surface plan", () => {
     const promise = (mod.APIPromise as { prototype: Record<string, unknown> }).prototype;
     expect([typeof promise.asResponse, typeof promise.withResponse]).toEqual(["function", "function"]);
     expect(readCliSpec(first["cli.ts"] ?? "")?.commands.map((command) => command.key)).toContain(`${row.cli.resource} ${row.cli.command}`);
-    expect(first["mcp.ts"]).toContain(`"verb": ${JSON.stringify(row.mcp.verb)}`);
+    expect(readMcpCatalog(first["mcp.ts"] ?? "").find((entry) => entry.operationId === "getUser")).toMatchObject({ resource: row.mcp.resource, verb: row.mcp.verb });
     expect(first["README.md"]).toContain(row.docs.method);
   });
 
