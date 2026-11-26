@@ -51,6 +51,8 @@ export interface TsCheckOutcome {
   readonly ok: boolean;
   readonly skipped?: string;
   readonly ms: number;
+  /** When the slowest of its checker processes had loaded the compiler and the libraries (ms since the epoch). */
+  readonly readyAt?: number;
   /** `file(line,col): error TS1234: message` lines, the shape tsc prints and tscErrors reads. */
   readonly output: string;
 }
@@ -135,6 +137,7 @@ function vendoredRuntime(kitDir: string, files: readonly string[]): string[] {
 interface Answer {
   readonly diagnostics: readonly { file: string; line: number; column: number; code: number; message: string }[];
   readonly ms: number;
+  readonly readyAt: number;
 }
 
 function answerOf(result: SpawnResult): Answer | string {
@@ -159,8 +162,10 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
   const abort = new AbortController();
   const running = shares().map((share, index) => {
     const jobFile = join(scratch, `job-${index}.json`);
-    const stdin = JSON.stringify({ options: share.options, typeRoot, jobFile });
-    const result = spawn.run(process.execPath, [child], { cwd: scratch, timeoutMs: CHECK_TIMEOUT_MS, stdin, signal: abort.signal });
+    // The input goes on the command line, not stdin: generation keeps this thread busy, and a stdin ends only when
+    // the event loop runs, so a child reading it would start its warm-up after generation instead of during it.
+    const input = JSON.stringify({ options: share.options, typeRoot, jobFile });
+    const result = spawn.run(process.execPath, [child, input], { cwd: scratch, timeoutMs: CHECK_TIMEOUT_MS, signal: abort.signal });
     return { share, jobFile, result };
   });
   const post = (jobFile: string, job: unknown) => {
@@ -197,14 +202,16 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
         if (mine.length === 0) return { id, ok: true, skipped: `no ${id === "tsc-strict" ? "sdk/" : "CLI or MCP module"} in ${kitDir}`, ms: 0, output: "" };
         const output: string[] = [];
         let ms = 0;
+        let readyAt = 0;
         for (const { answer } of mine) {
           if (typeof answer === "string") output.push(`the typecheck process failed: ${answer}`);
           else {
             ms = Math.max(ms, answer.ms);
+            readyAt = Math.max(readyAt, answer.readyAt);
             for (const entry of answer.diagnostics) output.push(`${entry.file || "tsconfig"}(${entry.line},${entry.column}): error TS${entry.code}: ${entry.message}`);
           }
         }
-        return { id, ok: output.length === 0, ms, output: output.join("\n") };
+        return { id, ok: output.length === 0, ms, ...(readyAt ? { readyAt } : {}), output: output.join("\n") };
       });
     },
   };

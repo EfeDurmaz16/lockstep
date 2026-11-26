@@ -30,6 +30,20 @@ describe("the default TypeScript gate", () => {
     expect(outcomes.map((outcome) => [outcome.id, outcome.ok, outcome.output])).toEqual([["tsc-strict", true, ""], ["kit-surfaces", true, ""]]);
   }, 300_000);
 
+  it("loads the compiler while the caller's thread is busy generating", async () => {
+    // generate renders and writes the kit synchronously after it starts the checker processes: their warm-up has to
+    // run in that time, so it must not wait on the parent's event loop (a stdin that only ends when the loop runs).
+    const checks = startTsChecks(createRuntimeContext().spawn);
+    if (typeof checks === "string") throw new Error(checks);
+    const busyUntil = Date.now() + 4_000;
+    while (Date.now() < busyUntil) {
+      // The synchronous generation stands in here.
+    }
+    const outcomes = await checks.run(kit);
+    expect(outcomes.map((outcome) => outcome.ok)).toEqual([true, true]);
+    for (const outcome of outcomes) expect(outcome.readyAt, outcome.id).toBeLessThan(busyUntil);
+  }, 300_000);
+
   it("names a planted error in an SDK module, the CLI module and an edited runtime file", async () => {
     appendFileSync(join(kit, "sdk/resources/orders.ts"), "\nexport const plantedSdk: number = \"not a number\";\n");
     appendFileSync(join(kit, "cli.ts"), "\nexport const plantedCli: number = \"not a number\";\n");

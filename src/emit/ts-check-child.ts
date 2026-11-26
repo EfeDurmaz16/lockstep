@@ -7,7 +7,7 @@
  * Self-contained on purpose: it imports only node built-ins and the compiler, so the compiled dist/ module runs
  * as is, and under the test runner the TypeScript source runs with its types stripped.
  *
- * Input (stdin, JSON): { options, typeRoot, jobFile }. The job file (JSON) is
+ * Input (the first argument, JSON): { options, typeRoot, jobFile }. The job file (JSON) is
  * { kitDir, roots, unreported, reported? } (kit-relative paths), or { abort: true }.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -36,10 +36,6 @@ function forward(path: string): string {
   return sep === "/" ? path : Array.from(path, (char) => (char === "\\" ? "/" : char)).join("");
 }
 
-function readStdin(): string {
-  return readFileSync(0, "utf8");
-}
-
 function waitFor(path: string): Promise<Job> {
   return new Promise((resolve) => {
     const poll = () => {
@@ -58,7 +54,7 @@ function waitFor(path: string): Promise<Job> {
 }
 
 async function main(): Promise<void> {
-  const input = JSON.parse(readStdin()) as ChildInput;
+  const input = JSON.parse(process.argv[2] ?? "") as ChildInput;
   const ts = createRequire(import.meta.url)("typescript") as typeof TypeScript;
   const converted = ts.convertCompilerOptionsFromJson({ ...input.options, typeRoots: [input.typeRoot], noEmit: true }, "/");
   if (converted.errors.length) throw new Error(converted.errors.map((error) => ts.flattenDiagnosticMessageText(error.messageText, " ")).join("; "));
@@ -85,6 +81,7 @@ async function main(): Promise<void> {
   // (Checking Lockstep's runtime source here as well, to compile the checker's hot paths, made generate slower:
   // three processes doing it competed with generation for the cores.)
   ts.createProgram({ rootNames: [WARM_ROOT], options, host }).getGlobalDiagnostics();
+  const readyAt = Date.now();
 
   const job = await waitFor(input.jobFile);
   if (job.abort) return;
@@ -111,7 +108,7 @@ async function main(): Promise<void> {
       message: ts.flattenDiagnosticMessageText(diagnostic.messageText, " "),
     };
   });
-  process.stdout.write(`${JSON.stringify({ diagnostics, files, ms: performance.now() - started })}\n`);
+  process.stdout.write(`${JSON.stringify({ diagnostics, files, ms: performance.now() - started, readyAt })}\n`);
 }
 
 main().catch((error: unknown) => {
