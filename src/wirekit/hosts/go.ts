@@ -1028,7 +1028,16 @@ func call(m *message) (map[string]any, string, string) {
 		}
 	case "stream":
 		if method.Type().NumOut() == 0 || !hasMethods(method.Type().Out(0), "Next", "Current") {
-			return nil, "unsupported-mode", b.Method + " does not return a stream"
+			// A json-or-stream operation has two methods: <Method> answers JSON, <Method>Streaming opens the
+			// stream (src/emit/go/resources.ts). The binding names the first.
+			streaming := svc.MethodByName(b.Method + "Streaming")
+			if !streaming.IsValid() || streaming.Type().NumOut() == 0 || !hasMethods(streaming.Type().Out(0), "Next", "Current") {
+				return nil, "unsupported-mode", b.Method + " does not return a stream"
+			}
+			if err := checkSignature(streaming, b, true); err != nil {
+				return hostFailure(b.Method+"Streaming "+err.Error(), "HostError"), "", ""
+			}
+			method = streaming
 		}
 	}
 	in, err := buildIn(method, b, args, withBody)
