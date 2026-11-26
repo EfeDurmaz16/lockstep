@@ -401,6 +401,7 @@ function goDescriptor(name: string, data: OperationDescriptorData, type: Sym | u
       { key: "Field", value: goString(data.graphql.field) },
     ]));
   }
+  if (data.logicalError) row("LogicalError", goString(data.logicalError));
   return code`var ${name} = ${goKeyed(code`&${type}`, rows)}`;
 }
 

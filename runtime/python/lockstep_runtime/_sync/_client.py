@@ -24,7 +24,7 @@ from .._paging import Edit
 from .._raw import RAW_MARKER, ApiResponse, WithRawResponse, WithStreamingResponse, raw_mode
 from .._redact import Redactor, scrub
 from .._request import Pairs, accept_for, header_value, encode_body, encode_path, field_pairs, join_url, mapping_pairs, merge_pairs, origin, platform_headers, serialize_param
-from .._response import decode_success, error_for_status, graphql_data, request_id_of
+from .._response import check_logical, decode_success, error_for_status, graphql_data, request_id_of
 from .._retry import DEFAULT_IDEMPOTENCY_HEADER, RetryBudget, mint_key, replayable, retry_delay_ms, status_retryable
 from ._oauth import TokenSource
 from ._pagination import SyncPaginator
@@ -185,6 +185,8 @@ class SyncAPIClient:
             graphql = op.get("graphql")
             if graphql is not None:
                 value = graphql_data(graphql["field"], value, response, request_id)
+            else:
+                value = check_logical(op.get("logicalError"), value, response, request_id)
             return cast(_T, self._cast(value, cast_to, request_id))
 
         if mode == "raw":

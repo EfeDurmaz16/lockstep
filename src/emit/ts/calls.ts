@@ -8,7 +8,10 @@
  * binding, so a method signature change moves every caller together.
  */
 import type { OperationContract, WireField } from "../../client/model.js";
-import type { ArgSlot, KwField, OpBinding } from "../../wirekit/protocol.js";
+import { nativeCredentialsDeclaration } from "../../wirekit/params.js";
+import type { ArgSlot, OpBinding, ParamsField } from "../../wirekit/protocol.js";
+
+const PARAMS_LOCATION = { query: "query", header: "headers", cookie: "cookies", body: "body" } as const;
 
 export type TsBinding = Extract<OpBinding, { kind: "ts" }>;
 
@@ -31,9 +34,11 @@ export function tsBindingOf(contract: OperationContract, path: readonly string[]
   const paramFields = contract.fields.filter((field) => field.in !== "path");
   if (paramFields.length) {
     const valueBody = valueBodyOf(contract);
-    const fields: KwField[] = paramFields
+    // A wire name two locations use (Spotify's `ids` in the query and the body) is renamed per location.
+    const shared = new Set(paramFields.filter((field) => paramFields.some((other) => other !== field && other.wire === field.wire && other.in !== field.in)).map((field) => field.wire));
+    const fields: ParamsField[] = paramFields
       .filter((field) => field !== valueBody && fieldName(field) !== field.wire)
-      .map((field) => ({ wire: field.wire, name: fieldName(field) }));
+      .map((field) => ({ wire: field.wire, name: fieldName(field), ...(shared.has(field.wire) ? { in: PARAMS_LOCATION[field.in as Exclude<WireField["in"], "path">] } : {}) }));
     const body = contract.body
       ? valueBody ? { mode: "value" as const, name: fieldName(valueBody) } : { mode: "fields" as const }
       : undefined;
@@ -57,28 +62,25 @@ export interface TsCallSources {
   options?: string;
 }
 
-/** `...source`, with the wire names the binding renames spelled as the SDK spells them. */
-function spread(source: string, renames: readonly KwField[]): string {
-  if (!renames.length) return `...(${source} as Record<string, unknown> | undefined)`;
-  const table = JSON.stringify(Object.fromEntries(renames.map((field) => [field.wire, field.name])));
-  return `...Object.fromEntries(Object.entries((${source} ?? {}) as Record<string, unknown>).map(([key, value]) => [(${table} as Record<string, string>)[key] ?? key, value]))`;
-}
-
-/** The call `client.<path>(<path values>, <params>, <options>)` for one binding, with every argument cast to `never`. */
+/**
+ * The call `client.<path>(<path values>, <params>, <options>)` for one binding, with every argument cast to `never`.
+ * The params object is built at run time by `paramsObject`, the one params rule (src/wirekit/params.ts), which a
+ * file holding such a call declares once (paramsObjectDeclaration).
+ */
 export function tsCallExpression(client: string, binding: TsBinding, sources: TsCallSources): string {
   const args: string[] = [];
   for (const slot of binding.args) {
     if (slot.slot === "path") args.push(`${sources.path(slot.name)} as never`);
     else if (slot.slot === "params") {
-      const entries: string[] = [];
-      for (const source of [sources.query, sources.headers, sources.cookies]) if (source) entries.push(spread(source, slot.fields));
-      if (sources.body && slot.body?.mode === "fields") entries.push(spread(sources.body, slot.fields));
-      if (sources.body && slot.body?.mode === "value") entries.push(`${JSON.stringify(slot.body.name)}: ${sources.body}`);
-      for (const [wire, value] of Object.entries(sources.extra ?? {})) {
-        const name = slot.fields.find((field) => field.wire === wire)?.name ?? wire;
-        entries.push(`${JSON.stringify(name)}: ${value}`);
-      }
-      args.push(`{ ${entries.join(", ")} } as never`);
+      const values: string[] = [];
+      if (sources.query) values.push(`query: ${sources.query} as Record<string, unknown> | undefined`);
+      if (sources.headers) values.push(`headers: ${sources.headers} as Record<string, unknown> | undefined`);
+      if (sources.cookies) values.push(`cookies: ${sources.cookies} as Record<string, unknown> | undefined`);
+      if (sources.body && slot.body) values.push(`body: ${sources.body}`);
+      const extra = Object.entries(sources.extra ?? {});
+      if (extra.length) values.push(`extra: { ${extra.map(([wire, value]) => `${JSON.stringify(wire)}: ${value}`).join(", ")} }`);
+      const shape = JSON.stringify({ fields: slot.fields, ...(slot.body ? { body: slot.body } : {}) });
+      args.push(`paramsObject(${shape}, { ${values.join(", ")} }) as never`);
     }
   }
   if (sources.options) args.push(sources.options);
@@ -91,27 +93,22 @@ export function tsCallExpression(client: string, binding: TsBinding, sources: Ts
  * per-scheme credentials by scheme name, headers) into the native client's options.
  */
 export function nativeNewClient(className: string, initType: string): string {
-  return `function newClient(init: ${initType}): ${className} {
-  const credentials: Record<string, string> = {};
-  let username: string | undefined;
-  let password: string | undefined;
+  return `${nativeCredentialsDeclaration()}
+
+function newClient(init: ${initType}): ${className} {
+  const schemes: Record<string, string> = {};
+  let basic: { username: string; password: string } | undefined;
   for (const [name, value] of Object.entries((init as unknown as { auth?: Record<string, { kind: string; token?: string; value?: string; username?: string; password?: string }> }).auth ?? {})) {
-    if (value.kind === "basic") {
-      username = value.username;
-      password = value.password;
-    } else {
+    if (value.kind === "basic") basic = { username: value.username ?? "", password: value.password ?? "" };
+    else {
       const secret = value.kind === "bearer" ? value.token : value.value;
-      if (secret !== undefined) credentials[name] = secret;
+      if (secret !== undefined) schemes[name] = secret;
     }
   }
   const { token, headers, auth: _auth, ...rest } = init as unknown as { token?: string; headers?: Record<string, string>; auth?: unknown } & Record<string, unknown>;
   return new ${className}({
     ...rest,
-    ...(token !== undefined ? { apiKey: token } : {}),
-    ...(Object.keys(credentials).length ? { credentials } : {}),
-    ...(username !== undefined ? { username } : {}),
-    ...(password !== undefined ? { password } : {}),
-    ...(headers ? { defaultHeaders: headers } : {}),
+    ...nativeCredentials({ ...(token !== undefined ? { token } : {}), schemes, ...(basic ? { basic } : {}), ...(headers ? { headers } : {}) }),
   } as ConstructorParameters<typeof ${className}>[0]);
 }`;
 }

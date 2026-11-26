@@ -19,6 +19,7 @@ from lockstep_runtime import (
     CallInput,
     ConflictError,
     InternalServerError,
+    LogicalError,
     MissingCredentialError,
     NotFoundError,
     RedirectRefusedError,
@@ -121,6 +122,24 @@ def test_timeout_and_connection_errors_by_kind(both: Both) -> None:
             await both.wait(client.call(op()))
         assert "sk_test" not in str(caught.value)
         await both.close(client)
+
+    both.run(scenario)
+
+
+def test_a_declared_success_field_set_to_false_raises_a_logical_error(both: Both) -> None:
+    async def scenario() -> None:
+        replies = [Reply(body={"ok": True}), Reply(body={"ok": False, "error": "channel_not_found"}, headers={"x-request-id": "req_l"}), Reply(body={"ok": False})]
+        with ScriptedServer(replies) as server:
+            client = both.client(server.base_url, max_retries=0)
+            send = op("post", "/v1/chat.post", logicalError="ok")
+            assert await both.wait(client.call(send)) == {"ok": True}
+            with pytest.raises(LogicalError) as caught:
+                await both.wait(client.call(send))
+            assert caught.value.code == "channel_not_found" and caught.value.status == 200 and caught.value.request_id == "req_l"
+            assert caught.value.body == {"ok": False, "error": "channel_not_found"}
+            # Without the descriptor field the same body is a value.
+            assert await both.wait(client.call(op("post", "/v1/plain"))) == {"ok": False}
+            await both.close(client)
 
     both.run(scenario)
 

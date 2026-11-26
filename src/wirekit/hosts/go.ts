@@ -244,6 +244,9 @@ func typedError(err error) map[string]any {
 		}
 		if retry := rv.MethodByName("Retryable"); retry.IsValid() && retry.Type().NumIn() == 0 && retry.Type().NumOut() == 1 && retry.Type().Out(0).Kind() == reflect.Bool {
 			out["retryable"] = retry.Call(nil)[0].Bool()
+		} else if field := sv.FieldByName("Retryable"); field.IsValid() && field.Kind() == reflect.Bool {
+			// The native Go runtime's APIError carries it as a field.
+			out["retryable"] = field.Bool()
 		}
 		break
 	}

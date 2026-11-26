@@ -9,6 +9,7 @@ import type { EmulatorFixtureEvidence } from "../src/emulator-driver.js";
 import { runOracleCheck, withEmulator } from "../src/oracle-check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { startReferenceServer } from "../src/serve.js";
+import { plantLie } from "./helpers/plant.js";
 
 // Two GET lists, no auth, no pagination. The generated reference server seeds both
 // deterministically, so a second reference server produces byte-identical bodies.
@@ -334,11 +335,10 @@ describe("oracle conformance mode", () => {
       ? { status: 200, body: deviate(widgets) }
       : { status: 404, body: { error: "not_found" } });
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sdk = files["sdk.ts"] ?? "";
-    const brokenSdk = sdk.replace('path: "/widgets"', 'path: "/wrong-client-path"');
-    expect(brokenSdk).not.toBe(sdk);
+    // The client defect: the native TypeScript descriptor of the widgets list sends another path.
+    plantLie(files, "sdk/resources/", '"path":"/widgets"', '"path":"/wrong-client-path"');
 
-    const report = await runOracleCheck(ir, oracleUrl, { limit: 2, files: { ...files, "sdk.ts": brokenSdk } });
+    const report = await runOracleCheck(ir, oracleUrl, { limit: 2, files });
 
     expect(report.findings).toBe(2);
     expect(report.claims).toEqual([

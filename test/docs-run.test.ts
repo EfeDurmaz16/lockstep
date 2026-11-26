@@ -308,9 +308,13 @@ describe("executable docs", () => {
 
   it("executes README fences verbatim instead of appending hidden output code", async () => {
     const files = generateSurfaces(harbor).files;
-    const silent = (files["README.md"] ?? "")
-      .replace("console.log(JSON.stringify(order, null, 2));\n", "")
-      .replace("print(json.dumps(order, indent=2))\n", "");
+    const readme = files["README.md"] ?? "";
+    // Drop the first print line of each language, the one the documented order read ends with.
+    const tsPrint = "console.log(JSON.stringify(order, null, 2));\n";
+    const pyPrint = /print\(json\.dumps\(order, indent=2[^\n]*\)\)\n/;
+    expect(readme, "the TypeScript print line the plant removes").toContain(tsPrint);
+    expect(readme, "the Python print line the plant removes").toMatch(pyPrint);
+    const silent = readme.replace(tsPrint, "").replace(pyPrint, "");
     const server = await startReferenceServer(harbor);
     try {
       const report = await runDocsExamples({

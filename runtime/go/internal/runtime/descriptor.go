@@ -53,6 +53,9 @@ type Operation struct {
 	// GraphQL is set on a GraphQL operation: the body fields are the
 	// variables of Document, and the answer is data[Field].
 	GraphQL *GraphQL
+	// LogicalError names a required boolean success field (ok, success):
+	// a 2xx JSON body with it set to false is an error of KindLogical.
+	LogicalError string
 }
 
 // GraphQL is the document a GraphQL operation sends and the data field it

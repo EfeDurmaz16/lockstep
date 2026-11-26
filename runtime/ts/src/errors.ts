@@ -74,6 +74,11 @@ export class MissingCredentialError extends ApiError { override get kind(): Erro
 export class ResponseDecodeError extends ApiError { override get kind(): ErrorKind { return "decode"; } }
 export class ValidationError extends ApiError { override get kind(): ErrorKind { return "validation"; } }
 export class StreamError extends ApiError { override get kind(): ErrorKind { return "stream"; } }
+/**
+ * A 2xx whose body reports failure through the success field the spec declares (`{ "ok": false }`, DECISIONS.md S5).
+ * Its kind is "api", the kind of a failure the contract gives no class of its own.
+ */
+export class LogicalError extends ApiError {}
 
 export type ApiErrorClass = new (init: ApiErrorInit) => ApiError;
 

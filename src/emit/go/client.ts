@@ -183,6 +183,10 @@ export function emitErrors(kit: GoKit, root: GoRoot): SourceFile {
     if (!kit.scope.tryDeclare(predicate, ERRORS, "value", "error predicate")) continue;
     parts.push(code`// ${predicate} reports whether err is a failure of kind ${errorKind}.\nfunc ${predicate}(err error) bool {\n\treturn ${rt(predicate, "value")}(err)\n}`);
   }
+  // A 2xx whose declared success field is false (DECISIONS.md S5): an APIError of KindAPI the runtime marks logical.
+  if (kit.scope.tryDeclare("IsLogicalError", ERRORS, "value", "error predicate")) {
+    parts.push(code`// IsLogicalError reports a 2xx whose declared success field (ok, success) is false.\nfunc IsLogicalError(err error) bool {\n\treturn ${rt("IsLogicalError", "value")}(err)\n}`);
+  }
   if (kit.scope.tryDeclare("KindOf", ERRORS, "value", "error kind reader")) {
     parts.push(code`// KindOf returns the kind of a failure returned by this SDK, or "" for nil.\nfunc KindOf(err error) ${kind} {\n\treturn ${rt("KindOf", "value")}(err)\n}`);
   }

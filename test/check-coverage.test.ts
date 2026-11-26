@@ -4,9 +4,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkJson, formatCheck, localFlagConflict, runLocalCheck } from "../src/check.js";
 import { buildCoverage, parseOmissionThreshold, routeKey, withinOmissionThreshold } from "../src/check-coverage.js";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
+import { detachedIr, generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import type { ApiIR } from "../src/ir.js";
 import { loadRawSpec } from "../src/raw-oracle.js";
+import { plantLie } from "./helpers/plant.js";
 
 const NOTES = resolve("test/fixtures/swagger2-notes.yaml");
 const HARBOR = resolve("examples/harbor/openapi.yaml");
@@ -18,7 +19,8 @@ const HARBOR = resolve("examples/harbor/openapi.yaml");
  * parser learns to read them, so this test keeps guarding the oracle.
  */
 function lossyNotes(): ApiIR {
-  const ir = parseOpenApi("notes", readFileSync(NOTES, "utf8"));
+  // Detached from its graph, so the native kits are generated from the stripped IR and are lossy too.
+  const ir = detachedIr(parseOpenApi("notes", readFileSync(NOTES, "utf8")));
   for (const op of ir.resources.flatMap((resource) => resource.operations)) {
     if (op.path === "/login" || op.path.endsWith("/attachments")) {
       delete op.body;
@@ -253,12 +255,15 @@ describe("an operation a scenario reached only on an error path", () => {
   }, 120_000);
 
   it("fails a TypeScript SDK whose get-order decode is broken", async () => {
-    const base = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const sdk = base["sdk.ts"] ?? "";
-    // The #85 get-order method: one execute call, which takes a .map over its value.
-    const broken = sdk.replace(/(\(\{ method: "GET", path: urlPath`\/v2\/checkout\/orders\/\$\{id\}`[^\n]*check: "orders\.get", opts \}\));/, "$1.map(() => ({ mangled: true }) as any);");
-    expect(broken).not.toBe(sdk);
-    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files: { ...base, "sdk.ts": broken } });
+    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
+    // The native get-order method: one runtime call whose decoded value is replaced after the response arrived.
+    plantLie(
+      files,
+      "sdk/resources/",
+      /(return this\.#client\.call<\w+>\(_OP_CHECKOUT_ORDERS_GET, [^\n]*, options\));/,
+      "$1.then(() => ({ mangled: true })) as never;",
+    );
+    const report = await runLocalCheck(ir, { limit: 20, claims: false, rawSpec, files });
     const row = report.operationCoverage.find((entry) => entry.operation === GET_ORDER);
     expect(row?.status, formatCheck(report)).toBe("failed");
     expect(report.ok).toBe(false);
@@ -328,7 +333,8 @@ describe("a body the document leaves optional but whose fields it requires", () 
     expect(honest.oracle.violations, formatCheck(honest)).toEqual([]);
     expect(honest.ok, formatCheck(honest)).toBe(true);
 
-    const lossy = parseOpenApi("adyen", readFileSync(ADYEN, "utf8"));
+    // Detached from its graph, so the native kits are generated from the stripped IR and drop the bodies too.
+    const lossy = detachedIr(parseOpenApi("adyen", readFileSync(ADYEN, "utf8")));
     for (const op of lossy.resources.flatMap((resource) => resource.operations)) {
       if (op.method.toUpperCase() === "POST" && op.body) {
         delete op.body;
@@ -443,4 +449,38 @@ describe("a real spec with one operation the compiler omits", () => {
     expect(strict.ok).toBe(false);
     expect(formatCheck(strict)).toContain("above --max-omitted 0");
   }, 240_000);
+});
+
+describe("a body that requires at least one of its fields", () => {
+  // Resend's inbox update: `anyOf: [{ required: [name] }, { required: [from_name] }]` beside the properties. The
+  // proposer synthesized `{}`, which every surface sent and the raw-spec oracle refused (cold start CS-01).
+  const doc = {
+    openapi: "3.1.0",
+    info: { title: "inboxes", version: "1" },
+    paths: {
+      "/inboxes/{inbox_id}": {
+        get: { operationId: "getInbox", parameters: [{ name: "inbox_id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Inbox" } } } } } },
+        patch: {
+          operationId: "updateInbox",
+          parameters: [{ name: "inbox_id", in: "path", required: true, schema: { type: "string" } }],
+          requestBody: { required: true, content: { "application/json": { schema: { $ref: "#/components/schemas/UpdateInbox" } } } },
+          responses: { "200": { description: "ok", content: { "application/json": { schema: { $ref: "#/components/schemas/Inbox" } } } } },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        Inbox: { type: "object", required: ["id"], properties: { id: { type: "string" }, name: { type: "string" }, from_name: { type: "string" } } },
+        UpdateInbox: { type: "object", anyOf: [{ required: ["name"] }, { required: ["from_name"] }], properties: { name: { type: "string" }, from_name: { type: "string" } } },
+      },
+    },
+  };
+
+  it("synthesizes a body that satisfies one group, so the oracle has nothing to refuse", async () => {
+    const ir = parseOpenApi("inboxes", JSON.stringify(doc));
+    const report = await runLocalCheck(ir, { limit: 4, claims: false, rawSpec: doc });
+    expect(report.oracle.violations, formatCheck(report)).toEqual([]);
+    expect(report.operationCoverage.find((row) => row.operation === "PATCH /inboxes/{inbox_id}")?.status, formatCheck(report)).not.toBe("failed");
+    expect(report.ok, formatCheck(report)).toBe(true);
+  }, 120_000);
 });

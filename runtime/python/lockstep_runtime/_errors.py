@@ -163,6 +163,10 @@ class StreamError(ApiError):
     kind = "stream"
 
 
+class LogicalError(ApiError):
+    """A 2xx whose body reports failure through the success field the API declares (``{"ok": false}``). Its kind is "api"."""
+
+
 ERROR_CLASSES: Mapping[str, type[ApiError]] = {
     cls.kind: cls
     for cls in (

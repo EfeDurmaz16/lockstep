@@ -22,7 +22,8 @@ import { childAccessors, lazyAccessor, typeCheckingBlock, type PyResources } fro
 
 /** The runtime's error classes a kit exports from its package root (contract.errors.names, Python column). */
 function errorNames(ctx: EmitContext): string[] {
-  const names = new Set<string>(["ApiError"]);
+  // LogicalError (DECISIONS.md S5) is an ApiError of kind "api" with a class of its own, outside the contract's kinds.
+  const names = new Set<string>(["ApiError", "LogicalError"]);
   for (const row of Object.values(ctx.contract.errors.names)) {
     const python = (row as { python?: string }).python;
     if (python) names.add(python);

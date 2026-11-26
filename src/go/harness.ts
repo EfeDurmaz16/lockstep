@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Schema } from "../ir.js";
 import { operationForRef, operationsOf } from "../ir.js";
-import { declaresAuth, foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
+import { foreignWireTrace, type Observation, type RunOptions, type Step } from "../harness.js";
 import { itemFingerprints, itemId } from "../paginate.js";
 import { dispatchParams } from "../schema.js";
 import type { GoKitPlan, GoOperationPlan } from "../emit/go/harness-plan.js";
@@ -722,9 +722,9 @@ export async function runGo(moduleDir: string, plan: GoKitPlan, api: ApiIR, step
   });
   const payload = {
     baseUrl: options.baseUrl,
-    // The native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
-    // sends nothing there, so such a kit gets no key.
-    token: declaresAuth(api) ? options.token ?? "" : "",
+    // The native kit sends the token as a fallback bearer for a spec that declares no scheme (design-pr6 D9), as the
+    // HTTP baseline does (authSchemesForOperation in src/harness.ts).
+    token: options.token ?? "",
     // A basic scheme takes the reference token as its user name, as the HTTP side builds its Basic header.
     credentials: { ...(Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind === "basic") && options.token ? { username: options.token, password: "" } : {}), ...(options.credentials ?? {}) },
     headers: options.headers ?? {},

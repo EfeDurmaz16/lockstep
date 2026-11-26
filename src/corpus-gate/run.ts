@@ -165,10 +165,21 @@ export function childEnv(heapMb: number, base: NodeJS.ProcessEnv = process.env):
   return env;
 }
 
-/** Loads the generated `sdk.py` by path and resolves the type hints of every class it defines. */
+/**
+ * Loads the generated `sdk.py` by path and resolves the type hints of every class it exposes that the kit defines:
+ * a class of `sdk.py` itself (earlier kits) or of a module under the kit folder (a native kit's sdk.py re-exports
+ * the package under src/, design-pr6 D4).
+ */
 export const PYTHON_PROBE = [
-  "import importlib.util, sys, typing",
+  "import importlib.util, os, sys, typing",
   "path = sys.argv[1]",
+  "root = os.path.dirname(os.path.abspath(path)) + os.sep",
+  "def defined_here(obj):",
+  "    module = getattr(obj, '__module__', None)",
+  "    if module == 'lockstep_gate_sdk':",
+  "        return True",
+  "    source = getattr(sys.modules.get(module), '__file__', None) or ''",
+  "    return os.path.abspath(source).startswith(root)",
   "spec = importlib.util.spec_from_file_location('lockstep_gate_sdk', path)",
   "if spec is None or spec.loader is None:",
   "    print('error ImportError cannot load ' + path, file=sys.stderr)",
@@ -181,7 +192,7 @@ export const PYTHON_PROBE = [
   "    classes = 0",
   "    for name in dir(mod):",
   "        obj = getattr(mod, name)",
-  "        if isinstance(obj, type) and getattr(obj, '__module__', None) == 'lockstep_gate_sdk':",
+  "        if isinstance(obj, type) and defined_here(obj):",
   "            classes += 1",
   "            if getattr(obj, '__annotations__', None):",
   "                typing.get_type_hints(obj)",

@@ -743,7 +743,11 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
       for (const field of fieldsAtLocation("path")) put(field, takeCounted(memberAlias(field.wire, "python"), used));
       for (const location of ["body", "query", "header", "cookie"] as const) {
         for (const field of fieldsAtLocation(location)) {
-          if (field.id === "body") continue;
+          // A body passed whole (mode "value") is the `body` keyword, the control name kept for it.
+          if (field.id === "body") {
+            put(field, "body");
+            continue;
+          }
           if (location === "header" && field.wire.toLowerCase() === IDEMPOTENCY_HEADER) continue;
           put(field, takeCounted(memberAlias(field.wire, "python"), used));
         }

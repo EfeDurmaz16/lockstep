@@ -15,6 +15,9 @@ import { specWireFindings } from "./spec-wire.js";
 import { encodeSse, REFERENCE_STREAM_EVENTS } from "./sse.js";
 import { lexSdl } from "./graphql.js";
 import type { ObservedRequest } from "./raw-oracle.js";
+import { answerMedia } from "./client/plan.js";
+import { indexGraph } from "./graph/index.js";
+import { graphOfView } from "./graph/legacy.js";
 
 export const REFERENCE_TOKEN = "LOCKSTEP_TOKEN";
 const CLOCK = "2026-08-20T12:00:00Z";
@@ -796,7 +799,10 @@ function wrapList(
       if (value !== undefined) page.pagination.next = value;
     }
     if (paginationShape?.properties.total_count) page.pagination.total_count = rows.length;
-    if (paginationShape?.properties.max_page) page.pagination.max_page = next ? 2 : 1;
+    // The last page number: a page-number pager stops on it, so it is the real count of pages when the list knows it.
+    if (paginationShape?.properties.max_page) {
+      page.pagination.max_page = paginationMeta ? Math.max(1, Math.ceil(paginationMeta.totalItems / paginationMeta.limit)) : next ? 2 : 1;
+    }
     if (paginationMeta) {
       if (paginationShape?.properties.currentPage) page.pagination.currentPage = paginationMeta.currentPage;
       if (paginationShape?.properties.current_page) page.pagination.current_page = paginationMeta.currentPage;
@@ -875,6 +881,21 @@ function wrapConnection(op: Operation, rows: Record<string, unknown>[], next: st
   return page;
 }
 
+/**
+ * The operations whose success the spec answers as text (text/plain, text/csv), by "METHOD path", with the media
+ * type: the reference server sends such a body as text, as the generated clients decode it (response kind text).
+ */
+function textAnswerMedia(ir: ApiIR): Map<string, string> {
+  const out = new Map<string, string>();
+  const graph = graphOfView(ir);
+  const index = indexGraph(graph);
+  for (const node of graph.operations.values()) {
+    const media = answerMedia(node, index);
+    if (media?.kind === "text") out.set(`${node.route.method.toUpperCase()} ${node.route.path}`, media.mediaType);
+  }
+  return out;
+}
+
 /** The object-typed property a mutation payload carries its subject in. */
 function payloadSubjectKey(schema: Schema, schemas: Record<string, Schema>): string | undefined {
   const object = asObject(schema, schemas);
@@ -935,6 +956,7 @@ export async function startReferenceServer(
   const token = options?.token ?? REFERENCE_TOKEN;
   const stores = new Map<string, Map<string, Record<string, unknown>>>();
   const counters = new Map<string, number>();
+  const textAnswers = textAnswerMedia(ir);
   let pending429: { method: string; path: string } | undefined;
   let pending409: { method: string; path: string } | undefined;
   let pendingHang: { method: string; path: string } | undefined;
@@ -1083,13 +1105,25 @@ export async function startReferenceServer(
   const sockets = new Set<Socket>();
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    // The matched operation declares a success response with no content (Operation.successEmpty).
+    let emptySuccess = false;
+    // The text media type the matched operation's success declares (text/plain, text/csv), if any.
+    let textAnswer: string | undefined;
     const send = (status: number, body?: unknown) => {
       res.statusCode = status;
       // 204 and 205 are null-body statuses: fetch hands the caller a null body,
       // so a JSON payload sent with one would only make the client throw. Guard
-      // it here, where every success path already routes through.
-      if (body === undefined || status === 204 || status === 205) {
+      // it here, where every success path already routes through. A success the
+      // spec declares without content carries none either: the reference server
+      // answers what the spec says, and a typed client returns nothing for it.
+      if (body === undefined || status === 204 || status === 205 || (emptySuccess && status >= 200 && status < 300)) {
         res.end();
+        return;
+      }
+      // A success declared as text goes out as that text, the way a typed client decodes it.
+      if (textAnswer && status >= 200 && status < 300 && typeof body === "string") {
+        res.setHeader("content-type", textAnswer);
+        res.end(body);
         return;
       }
       res.setHeader("content-type", "application/json");
@@ -1108,6 +1142,8 @@ export async function startReferenceServer(
       const hit = matchOp(ir, req.method ?? "GET", url.pathname, url.searchParams, req.headers);
       if (!hit) return send(404, { error: "no_route" });
       const { resource, op, args } = hit;
+      emptySuccess = op.successEmpty === true;
+      textAnswer = textAnswers.get(`${op.method.toUpperCase()} ${op.path}`);
       const probe = /health|ready|livez|readyz/i.test(`${op.id} ${op.path}`);
       if (!probe && !authorized(req, url, ir, op, token)) {
         return send(401, { error: "unauthorized" });

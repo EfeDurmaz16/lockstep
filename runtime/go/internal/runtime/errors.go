@@ -85,6 +85,8 @@ type APIError struct {
 	Err error
 
 	slug string
+	// logical marks a 2xx whose declared success field is false.
+	logical bool
 }
 
 // Error implements error.
@@ -265,6 +267,14 @@ func IsValidationError(err error) bool { return KindOf(err) == KindValidation }
 
 // IsStreamError reports an error event inside a stream.
 func IsStreamError(err error) bool { return KindOf(err) == KindStream }
+
+// IsLogicalError reports a 2xx response whose body reports failure through
+// the success field the API declares (ok or success set to false). Its kind
+// is KindAPI.
+func IsLogicalError(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.logical
+}
 
 // requestID returns the first request ID header of headers that the response
 // carries.

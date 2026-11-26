@@ -664,6 +664,11 @@ export function kitDocFiles(
       const contract = key ? planned.model.operations.get(key) : undefined;
       return contract?.names.ts ? tsBindingOf(contract) : undefined;
     },
+    pyPath: (plan) => {
+      const key = planned.routes.get(`${plan.method} ${plan.path} ${plan.operationId}`);
+      const path = key ? planned.model.operations.get(key)?.names.python?.path : undefined;
+      return path?.length ? path : undefined;
+    },
   }, SKILL_PER_RESOURCE_MAX).files;
   emitted?.push({ target: "docs", operations: referenceHeadings(planned, files) });
   return files;

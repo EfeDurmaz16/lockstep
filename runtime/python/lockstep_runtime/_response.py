@@ -8,7 +8,7 @@ from typing import Iterable, List, Mapping, Optional, cast
 import httpx
 
 from ._descriptor import DescriptorErrorPaths, KitConstants, OperationDescriptor
-from ._errors import ERROR_CLASSES, ApiError, ResponseDecodeError, error_code_of, error_message_of, status_message
+from ._errors import ERROR_CLASSES, ApiError, LogicalError, ResponseDecodeError, error_code_of, error_message_of, status_message
 from ._redact import Redactor, scrub
 
 
@@ -98,6 +98,18 @@ def graphql_data(field: str, value: object, response: httpx.Response, request_id
     if not isinstance(data, dict) or field not in data:
         raise ResponseDecodeError(f'the GraphQL answer carried neither data for "{field}" nor an error' + suffix, status=response.status_code, request_id=request_id, body=body, response=response)
     return cast(Mapping[str, object], data)[field]
+
+
+def check_logical(field: Optional[str], value: object, response: httpx.Response, request_id: Optional[str]) -> object:
+    """The value, or a LogicalError when the JSON body sets the operation's success field (``ok``, ``success``) to false."""
+    result: object = value
+    body: Optional[Mapping[str, object]] = cast(Mapping[str, object], value) if isinstance(value, dict) else None
+    if field is None or body is None or body.get(field) is not False:
+        return result
+    reason = body.get("error")
+    code = reason if isinstance(reason, str) else None
+    message = f"the answer has {field}: false" + (f" ({code})" if code else "")
+    raise LogicalError(message + (f" (request id {request_id})" if request_id else ""), status=response.status_code, code=code, request_id=request_id, body=body, response=response)
 
 
 def error_body(response: httpx.Response, content: bytes) -> object:

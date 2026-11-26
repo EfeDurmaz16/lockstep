@@ -9,7 +9,7 @@ export { fileFromStream, isUploadable, toFile, type FileStream, type Uploadable 
 export {
   ApiConnectionError, ApiError, AuthenticationError, BadRequestError, ConflictError, ForbiddenError, InternalServerError, KIND_CLASSES,
   MissingCredentialError, NotFoundError, RateLimitError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, StreamError,
-  TimeoutError, UnprocessableEntityError, ValidationError, type ApiErrorClass, type ApiErrorInit,
+  LogicalError, TimeoutError, UnprocessableEntityError, ValidationError, type ApiErrorClass, type ApiErrorInit,
 } from "./errors.ts";
 export { IDEMPOTENCY_HEADER, backoffDelay, retryAfterMs } from "./retry.ts";
 export { redactBody, redactHeaders, redactText, redactUrl } from "./redact.ts";

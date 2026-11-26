@@ -3,7 +3,7 @@ import { after, before, test } from "node:test";
 import { BaseClient, type BaseClientExtras } from "../src/client.ts";
 import { CONSTANTS } from "../src/constants.ts";
 import type { ClientOptions, KitConstants, OperationDescriptor } from "../src/descriptor.ts";
-import { ApiConnectionError, ApiError, InternalServerError, MissingCredentialError, NotFoundError, RedirectRefusedError, RequestAbortedError, ValidationError } from "../src/errors.ts";
+import { ApiConnectionError, ApiError, InternalServerError, LogicalError, MissingCredentialError, NotFoundError, RedirectRefusedError, RequestAbortedError, ValidationError } from "../src/errors.ts";
 import type { Logger } from "../src/log.ts";
 import type { SpanLike, TracerLike } from "../src/otel.ts";
 import { type ScriptedResponse, type ScriptedServer, type RecordedRequest, startScriptedServer } from "../src/testing.ts";
@@ -360,4 +360,16 @@ test("a basic scheme on the main variable takes apiKey: user:pass as given, a ba
   assert.equal(first!.headers.authorization, `Basic ${Buffer.from("user:pass").toString("base64")}`);
   assert.equal(second!.headers.authorization, `Basic ${Buffer.from("tok:").toString("base64")}`);
   assert.equal(third!.headers.authorization, `Basic ${Buffer.from("tok:").toString("base64")}`);
+});
+
+test("a 2xx with the declared success field false is a LogicalError; true returns the body (S5)", async () => {
+  const send = op({ path: "/v1/chat.post", logicalError: "ok" });
+  routes = (request) => (request.url === "/v1/chat.post" ? json({ ok: request.headers["x-fail"] !== "1", ...(request.headers["x-fail"] === "1" ? { error: "channel_not_found" } : {}) }, { "x-request-id": "req_l" }) : undefined);
+  const client = new Client({ apiKey: "k" });
+  assert.deepEqual(await client.call(send), { ok: true });
+  await assert.rejects(client.call(send, {}, { headers: { "x-fail": "1" } }), (error: unknown) =>
+    error instanceof LogicalError && error.kind === "api" && error.code === "channel_not_found" && error.status === 200 && error.requestId === "req_l");
+  // Without the descriptor field the same body is a value.
+  routes = () => json({ ok: false });
+  assert.deepEqual(await client.call(op({ path: "/v1/plain" })), { ok: false });
 });

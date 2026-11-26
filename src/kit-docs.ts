@@ -88,6 +88,8 @@ export interface KitDocsInput {
   readonly cliShape?: (plan: SurfaceOperationPlan) => { positional: readonly string[]; flags: Readonly<Record<string, string>> } | undefined;
   /** The native TypeScript method an operation's examples call (design-pr6): its binding. */
   readonly tsShape?: (plan: SurfaceOperationPlan) => TsBinding | undefined;
+  /** The native Python method's accessor chain from the client, the method name last (design-pr6). */
+  readonly pyPath?: (plan: SurfaceOperationPlan) => readonly string[] | undefined;
   /** The variables the kit CLI reads. They follow its command name, not the API title. */
   readonly cliEnv?: { readonly apiKey: string; readonly baseUrl: string };
 }
@@ -133,7 +135,22 @@ function fallbackCredentialSentence(api: ApiIR, env: string): string {
 
 function namesOf(input: KitDocsInput, plan: SurfaceOperationPlan): DocCallNames {
   const binding = input.tsShape?.(plan);
-  return { ts: { ...plan.semantic.ts, ...(binding ? { binding } : {}) }, py: plan.semantic.py, cli: { ...plan.cli, ...(input.cliShape?.(plan) ?? {}) } };
+  const pyPath = input.pyPath?.(plan);
+  return {
+    ts: { ...plan.semantic.ts, ...(binding ? { binding } : {}) },
+    py: { ...plan.semantic.py, ...(pyPath ? { chain: pyPath } : {}) },
+    cli: { ...plan.cli, ...(input.cliShape?.(plan) ?? {}) },
+  };
+}
+
+/** The accessor an operation's resource is reached by from `client`, in the native SDKs when they nest it. */
+function accessorsOf(input: KitDocsInput, plan: SurfaceOperationPlan): { ts: string; py: string } {
+  const tsPath = input.tsShape?.(plan)?.path;
+  const pyPath = input.pyPath?.(plan);
+  return {
+    ts: tsPath && tsPath.length > 1 ? ["client", ...tsPath.slice(0, -1)].join(".") : `client.${jsIdent(plan.semantic.ts.resource)}`,
+    py: pyPath && pyPath.length > 1 ? ["client", ...pyPath.slice(0, -1)].join(".") : `client.${plan.semantic.py.resource}`,
+  };
 }
 
 /** The variable the kit CLI reads its key from. */
@@ -252,8 +269,9 @@ export function docExample(
   const filter = query && Object.keys(query).length ? query : undefined;
   // The reference server answers reads from its seeded store and creates by
   // shaping the sent body, so those are the calls whose output can be printed.
-  // A create whose body is not an object has nothing to shape.
-  const predictable = !op.stream && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
+  // A create whose body is not an object has nothing to shape, and a success the spec
+  // declares without content (successEmpty) prints nothing: the typed clients return nothing.
+  const predictable = !op.stream && !op.successEmpty && (op.kind === "get" || op.kind === "list" || (op.kind === "create" && (!op.body || bodyRecord !== undefined)));
   const expected = !predictable
     ? undefined
     : op.kind === "create"
@@ -592,8 +610,9 @@ function paginationSection(input: KitDocsInput): string[] {
   const pathArgs = candidate.op.pathParams.map((param) => seededPathValue(input.api, candidate.resource, param));
   const tsArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
   const pyArgs = pathArgs.map((value) => JSON.stringify(value)).join(", ");
-  const tsMember = `client.${jsIdent(plan.semantic.ts.resource)}.${input.pagerName.js}(${tsArgs})`;
-  const pyMember = `client.${plan.semantic.py.resource}.${input.pagerName.py}(${pyArgs})`;
+  const accessors = accessorsOf(input, plan);
+  const tsMember = `${accessors.ts}.${input.pagerName.js}(${tsArgs})`;
+  const pyMember = `${accessors.py}.${input.pagerName.py}(${pyArgs})`;
   const singular = jsIdent(candidate.resource.singular || "row");
   const row = ["client", "ids", "count"].includes(singular) ? "row" : singular;
   const pyRow = pyIdent(row.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase());
@@ -710,13 +729,15 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
   const tsVar = varName(read.resource, read.op, "js");
   const pyVar = varName(read.resource, read.op, "py");
   const output = outputPlan(input, example);
+  // A list returns its first page, as in callFences: the documented output is that page's body.
+  const paged = input.isPageable(read.op);
   return [
     ...lines,
     ...fence("ts", [
       `import { ${input.className} } from ${JSON.stringify(input.names.npm)};`,
       "",
       tsClientConstruction(input, brand, ["maxRetries: 4,", "timeout: 20_000,"]),
-      `const ${tsVar} = await ${example.call.ts};`,
+      paged ? `const ${tsVar} = (await ${example.call.ts}).body;` : `const ${tsVar} = await ${example.call.ts};`,
       output.ts(tsVar),
     ].join("\n")),
     ...fence("python", [
@@ -726,7 +747,7 @@ function retriesSection(input: KitDocsInput, brand: KitBrand, read: DocExample |
       `from ${input.names.pythonImport} import ${input.className}`,
       "",
       pyClientConstruction(input, brand, input.className, ["max_retries=4", "timeout=20.0"]),
-      `${pyVar} = ${example.call.py}`,
+      paged ? `${pyVar} = ${example.call.py}.first_page().body` : `${pyVar} = ${example.call.py}`,
       output.py(pyVar),
     ].join("\n")),
     "Output:",
