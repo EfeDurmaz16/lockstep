@@ -19,6 +19,7 @@
  *            typing-extensions (uv may fetch them on a cold cache).
  *   full     `--gate=full`: plus node --test, pyright, pytest and go test.
  */
+import { renameScratchPaths } from "../gate-output.js";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -389,7 +390,7 @@ function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyM
         // The commands ran in the copy: name the kit's folder where their output names the copy's.
         const real = realpathSync(scratch);
         const kit = resolve(dir);
-        return outcomes.map((outcome) => ({ ...outcome, output: outcome.output.replaceAll(real, kit).replaceAll(scratch, kit) }));
+        return outcomes.map((outcome) => ({ ...outcome, output: renameScratchPaths(outcome.output, [real, scratch], kit) }));
       } finally {
         remove();
       }
