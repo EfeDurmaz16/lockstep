@@ -50,7 +50,8 @@ export function packageJson(ctx: EmitContext): Record<string, unknown> {
     // Only a declared license: the publish proof reads package.json back as the project's publish block.
     ...(publish?.license ? { license: publish.license } : {}),
     ...(repository ? { repository: { type: "git", url: repository }, homepage: repository } : {}),
-    keywords: [identity.slug, "api", "sdk"],
+    // The input the kit regenerates from, as the legacy package named it: a GraphQL kit is found by "graphql".
+    keywords: [identity.slug, "api", "sdk", ctx.graph.source.dialect === "graphql" ? "graphql" : "openapi"],
     type: "module",
     exports: {
       ".": entry,
