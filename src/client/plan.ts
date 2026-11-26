@@ -399,7 +399,13 @@ function responseOf(node: OperationNode, index: GraphIndex, fields: readonly Fie
     }
     return { kind: "sse", ...(event ? { event } : {}) };
   }
-  if (!media) return { kind: "empty" };
+  if (!media) {
+    // A GET whose success declares no content is a read whose body the spec did not describe: it decodes as unknown
+    // (an empty body is still undefined), never as nothing. A 204, a 205 or a write with no content is empty.
+    const status = node.success?.status;
+    const read = node.route.method === "get" && status !== undefined && status !== 204 && status !== 205;
+    return read ? { kind: "json", type: unknownUse(node.pointer) } : { kind: "empty" };
+  }
   if (media.kind === "text") return { kind: "text" };
   if (media.kind === "bytes" || media.kind === "other" || nonJsonSuccess(node)) return { kind: "bytes", media: media.mediaType };
   if (media.type) return { kind: "json", type: media.type };
@@ -684,7 +690,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
         const found = map.get(field.id);
         if (found) fieldSymbols[target] = found;
       }
-      return { ...field, symbols: fieldSymbols };
+      // A polished parameter doc in the lock (lockstep polish) wins over the spec's.
+      const polished = entry.unit?.docs?.params?.[field.wire];
+      return { ...field, ...(polished !== undefined ? { doc: polished } : {}), symbols: fieldSymbols };
     });
     const pageFact = entry.pageable ? entry.page : undefined;
     const item = pageFact ? (() => {
@@ -694,6 +702,8 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     })() : undefined;
     const cliSymbol = symbols.cli;
     const doc = node.doc;
+    // The polished prose the lock carries (lockstep polish) wins over the spec's, field by field.
+    const polished = entry.unit?.docs;
     // A body the legacy encodings cannot name (bytes, text) has no contract body; the ledger says what each target does with it.
     const bodyEncoding: BodyEncoding | undefined = node.body?.encoding ?? (entry.body && isBodyEncoding(entry.body.kind) ? entry.body.kind : undefined);
     return {
@@ -737,9 +747,9 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
       docs: { anchor: symbols.docs?.name ?? "", page: name.resourcePath },
       examples: exampleValues(node, index),
       prose: {
-        ...(doc?.summary !== undefined ? { summary: doc.summary } : {}),
-        ...(doc?.description !== undefined ? { description: doc.description } : {}),
-        ...(node.successDescription !== undefined ? { returns: node.successDescription } : {}),
+        ...((polished?.summary ?? doc?.summary) !== undefined ? { summary: polished?.summary ?? doc?.summary } : {}),
+        ...((polished?.description ?? doc?.description) !== undefined ? { description: polished?.description ?? doc?.description } : {}),
+        ...((polished?.returns ?? node.successDescription) !== undefined ? { returns: polished?.returns ?? node.successDescription } : {}),
       },
       ...(node.variant ? { variant: node.variant } : {}),
       ...(node.graphql ? { graphql: node.graphql } : {}),

@@ -195,7 +195,11 @@ describe("the TypeScript kit layout and surface", () => {
     expect(result.stamp.root).toBe("sdk/core");
     const pkg = JSON.parse(result.packageFiles!.find((file) => file.path === "package.json")!.text()) as Record<string, unknown>;
     expect(pkg).toMatchObject({ name: "harbor", type: "module", engines: { node: ">=22.12" } });
-    expect(pkg.files).toEqual(["dist", "bin", "README.md", "CHANGELOG.md"]);
+    // The npm allowlist is what release-manifest.json's npmFiles says the package holds (the publish proof binds it).
+    expect(pkg.files).toEqual([
+      "dist", "bin", "tests/smoke.mjs", "README.md", "CLI.md", "MCP.md", "CHANGELOG.md", "quickstart.mjs",
+      "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+    ]);
   });
 
   test("Harbor: each method is one runtime call with one static descriptor; a renamed method keeps a deprecated alias that warns once", () => {

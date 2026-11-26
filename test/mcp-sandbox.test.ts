@@ -210,13 +210,10 @@ describe("generated MCP operation auth bridge", () => {
     try {
       const sdk = await import(pathToFileURL(join(authDir, "sdk.js")).href);
       const Client = sdk[clientClassName(authIr)] as new (options: object) => Record<string, Record<string, () => Promise<unknown>>>;
+      // The native client takes one credential per scheme id (design-pr6 5.3); the legacy client took an `auth` table.
       const direct = new Client({
         baseUrl: url,
-        auth: {
-          QueryKey: { kind: "apiKey", value: "query-secret" },
-          HeaderKey: { kind: "apiKey", value: "header-secret" },
-          CookieKey: { kind: "apiKey", value: "cookie-secret" },
-        },
+        credentials: { QueryKey: "query-secret", HeaderKey: "header-secret", CookieKey: "cookie-secret" },
       });
       const mcp = await import(pathToFileURL(join(authDir, "mcp.js")).href) as {
         catalog: Array<{ resource: string; verb: string; operationId: string }>;
@@ -239,10 +236,14 @@ describe("generated MCP operation auth bridge", () => {
       delete process.env[envOf("HeaderKey")];
       delete process.env[envOf("CookieKey")];
       process.env[tokenEnv] = "legacy-only";
-      const legacyDirect = new Client({ baseUrl: url, token: "legacy-only" });
-      const AuthProviderError = sdk.AuthProviderError as abstract new (...args: never[]) => Error;
+      // The kit's one primary credential (apiKey, the legacy `token`) and the class the runtime contract names for a
+      // credential that does not resolve (design-pr6 4.12; the legacy SDK threw AuthProviderError).
+      const legacyDirect = new Client({ baseUrl: url, apiKey: "legacy-only" });
+      const contract = JSON.parse(readFileSync(resolve("runtime/contract.json"), "utf8")) as { errors: { names: Record<string, { ts: string }> } };
+      const MissingCredential = sdk[contract.errors.names["missing-credential"]!.ts] as abstract new (...args: never[]) => Error;
+      expect(MissingCredential).toBeTypeOf("function");
 
-      // The compatibility token maps onto a single-scheme operation override on both surfaces.
+      // The primary credential maps onto a single-scheme operation override on both surfaces.
       const queryRow = mcp.catalog.find((entry) => entry.operationId === "getQuery");
       if (!queryRow) throw new Error("missing MCP catalog row getQuery");
       const directQuery = await legacyDirect[queryRow.resource]![queryRow.verb]!();
@@ -253,11 +254,11 @@ describe("generated MCP operation auth bridge", () => {
         { path: "/query?api_key=legacy-only", authorization: undefined, header: undefined, cookie: undefined },
       ]);
 
-      // An AND requirement of distinct schemes still fails closed with only the legacy token.
+      // An AND requirement of distinct schemes still fails closed with only the primary credential.
       const andRow = mcp.catalog.find((entry) => entry.operationId === "getAnd");
       if (!andRow) throw new Error("missing MCP catalog row getAnd");
-      await expect(legacyDirect[andRow.resource]![andRow.verb]!()).rejects.toBeInstanceOf(AuthProviderError);
-      await expect(mcp.execute(`async () => client[${JSON.stringify(andRow.resource)}][${JSON.stringify(andRow.verb)}]()`)).rejects.toThrow(/authentication required/);
+      await expect(legacyDirect[andRow.resource]![andRow.verb]!()).rejects.toBeInstanceOf(MissingCredential);
+      await expect(mcp.execute(`async () => client[${JSON.stringify(andRow.resource)}][${JSON.stringify(andRow.verb)}]()`)).rejects.toThrow(/no credential for this request/);
       expect(seen).toHaveLength(6);
 
       const inherited = mcp.catalog.find((entry) => entry.operationId === "getInherited");

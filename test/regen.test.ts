@@ -22,21 +22,28 @@ describe("regenerate after a spec change", () => {
         },
       },
     }));
-    const sdk = diffGenerated(before, after).files.find((file) => file.file === "sdk.ts");
-    expect(sdk?.added).toContain("listWidgets");
-    expect(sdk?.added).not.toContain("constructor");
-    expect(sdk?.added).not.toContain("widgets");
+    // sdk.ts is a re-export file now (design-pr6 decision 13): the operation is named by the surface contract, and the
+    // native method (not async, it returns an APIPromise) by its resource module.
+    const files = diffGenerated(before, after).files;
+    const contract = files.find((file) => file.file === "surface-contract.json");
+    expect(contract?.added).toContain("listWidgets");
+    expect(contract?.added).not.toContain("constructor");
+    expect(contract?.added).not.toContain("widgets");
+    expect(files.find((file) => file.file === "sdk/resources/widgets.ts")?.added).toEqual(["list"]);
   });
 
   it("names listShipments as a new generated method", () => {
     const before = parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
     const after = parseOpenApi("harbor-v2", readFileSync(resolve("examples/harbor/openapi-v2.yaml"), "utf8"));
     const report = diffGenerated(before, after);
-    const sdk = report.files.find((file) => file.file === "sdk.ts");
+    const sdk = report.files.find((file) => file.file === "surface-contract.json");
     expect(sdk?.status).toBe("changed");
     expect(sdk?.added).toContain("listShipments");
     expect(sdk?.added).not.toContain("paginateShipments");
     expect(sdk?.added).not.toContain("listAllShipments");
+    // The TypeScript and Python resources name the new method in their own spelling.
+    expect(report.files.find((file) => file.file === "sdk/resources/shipments.ts")?.added).toEqual(["list"]);
+    expect(report.files.find((file) => file.file === "src/harbor/resources/shipments.py")?.added).toEqual(["list"]);
   });
 
   it("changes generated TypeScript when a deep response field is renamed", () => {

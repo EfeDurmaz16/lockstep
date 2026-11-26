@@ -3,7 +3,7 @@
 // over a real socket to the recording server. Run `pnpm build` first (the ts, cli and mcp hosts
 // are compiled entries).
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -70,23 +70,61 @@ for (const spec of ["examples/harbor/openapi.yaml", "examples/widget/openapi.yam
       }
     });
 
-    it("upgrades a v1 kit: ts, python, cli and docs filled the same way, go and mcp left out", () => {
-      // A v1 kit: surface-manifest.json and ir.json, no surface-manifest.v2.json (kits gained it with the client model).
+    it("refuses to upgrade a native kit that lost its v2 manifest", () => {
+      // A native kit (design-pr6: it carries .lockstep/runtime.json) takes one params object in TypeScript and has no
+      // Python paginate(); the v1 plan describes the legacy call shapes, so an upgrade would bind calls the SDK does
+      // not take. The kit's bindings come from the generator: regenerate instead.
       rmSync(join(kit.dir, SURFACE_MANIFEST_V2_FILE), { force: true });
       writeFileSync(join(kit.dir, "ir.json"), JSON.stringify(parseOpenApi(spec, readFileSync(resolve(spec), "utf8")), null, 2));
-      const { manifest, source } = readSurfaceManifest(kit.dir);
-      expect(source).toBe("v1-upgraded");
-      expect(manifest.packages.go).toBeUndefined();
-      expect(manifest.packages.mcp).toBeUndefined();
-      for (const [index, row] of manifest.operations.entries()) {
-        const fresh = kit.manifest.operations[index]!;
-        expect(row.key).toBe(fresh.key);
-        expect(row.ts).toEqual(fresh.ts);
-        expect(row.python).toEqual(fresh.python);
-        expect(row.cli).toEqual(fresh.cli);
-        expect(row.docs).toEqual(fresh.docs);
-        expect(row.go).toBeUndefined();
-        expect(row.mcp).toBeUndefined();
+      try {
+        expect(() => readSurfaceManifest(kit.dir)).toThrow(/native kit.*regenerate/);
+      } finally {
+        rmSync(join(kit.dir, "ir.json"), { force: true });
+      }
+    });
+
+    it("upgrades a v1 kit: ts, python, cli and docs filled from its plan, go and mcp left out", () => {
+      // A v1 kit: surface-manifest.json and ir.json, no surface-manifest.v2.json and no vendored runtime stamp (kits
+      // gained both with the client model). Its SDK took the legacy argument order, read from ir.json.
+      const dir = mkdtempSync(join(tmpdir(), "surface-manifest-v1-"));
+      try {
+        cpSync(kit.dir, dir, { recursive: true });
+        rmSync(join(dir, SURFACE_MANIFEST_V2_FILE), { force: true });
+        rmSync(join(dir, ".lockstep", "runtime.json"), { force: true });
+        const ir = parseOpenApi(spec, readFileSync(resolve(spec), "utf8"));
+        writeFileSync(join(dir, "ir.json"), JSON.stringify(ir, null, 2));
+        const { manifest, source } = readSurfaceManifest(dir);
+        expect(source).toBe("v1-upgraded");
+        expect(manifest.packages.go).toBeUndefined();
+        expect(manifest.packages.mcp).toBeUndefined();
+        const ops = new Map(ir.resources.flatMap((resource) => resource.operations).map((op) => [`${op.method.toUpperCase()} ${op.path}`, op]));
+        for (const [index, row] of manifest.operations.entries()) {
+          const fresh = kit.manifest.operations[index]!;
+          const op = ops.get(row.key)!;
+          expect(row.key).toBe(fresh.key);
+          // The same method names; the legacy order: path values, the body, then one bag per location.
+          expect(row.ts).toEqual({
+            kind: "ts",
+            path: fresh.ts!.path,
+            args: [
+              ...op.pathParams.map((param) => ({ slot: "path", name: param.name })),
+              ...(op.body ? [{ slot: "body" }] : []),
+              ...(op.queryParams.length ? [{ slot: "query" }] : []),
+              ...(op.headerParams.length ? [{ slot: "headers" }] : []),
+              ...(op.cookieParams.length ? [{ slot: "cookies" }] : []),
+            ],
+          });
+          // The same Python keywords; a v1 kit's pageable list also had paginate().
+          const { pager, ...python } = row.python!;
+          expect(python).toEqual(fresh.python);
+          expect(pager !== undefined).toBe(row.pageable);
+          expect(row.cli).toEqual(fresh.cli);
+          expect(row.docs).toEqual(fresh.docs);
+          expect(row.go).toBeUndefined();
+          expect(row.mcp).toBeUndefined();
+        }
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
       }
     });
 
@@ -120,9 +158,17 @@ describe("bindingsFor drives one real call per surface on Harbor", () => {
   it("names the bindings K1 proved by hand on the Harbor list", () => {
     const list = kit.manifest.operations.find((row) => row.key === "GET /v1/orders")!;
     expect(list.pageable).toBe(true);
-    expect(list.ts).toEqual({ kind: "ts", path: ["orders", "list"], args: [{ slot: "query" }] });
-    expect(list.python?.pager).toEqual({ path: ["orders", "paginate"], asyncPath: ["orders", "paginate"], queryArg: "query" });
-    expect(list.go).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "ListOrdersParams" } });
+    // The native SDKs (design-pr6 4.12): TypeScript takes one params object keyed by wire name (no field is renamed),
+    // Python takes the query as keywords and list() itself iterates every page, so it has no separate pager. The Go
+    // params type is the resource and method name (design-pr6 4.7).
+    expect(list.ts).toEqual({ kind: "ts", path: ["orders", "list"], args: [{ slot: "params", fields: [] }] });
+    expect(list.python).toEqual({
+      kind: "python",
+      path: ["orders", "list"],
+      asyncPath: ["orders", "list"],
+      kwargs: { path: [], query: ["cursor", "limit", "status", "sort"].map((wire) => ({ wire, name: wire })), headers: [], cookies: [] },
+    });
+    expect(list.go).toMatchObject({ service: "Orders", method: "List", pager: "ListAutoPaging", params: { type: "OrdersListParams" } });
     expect(list.cli).toEqual({ kind: "cli", argv: ["orders", "list"], positionals: [], flags: { cursor: "--cursor", limit: "--page-size", status: "--status", sort: "--sort" } });
     expect(list.mcp).toEqual({ kind: "mcp", mode: "tool", tool: "harbor_orders_list" });
     expect(kit.manifest.operations.find((row) => row.key === KEY)!.pageable).toBe(false);

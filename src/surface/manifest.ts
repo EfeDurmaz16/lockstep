@@ -389,6 +389,11 @@ function readKitFiles(dir: string): Record<string, string> {
 export function readSurfaceManifest(kitDir: string): { manifest: SurfaceManifestV2; source: "v2" | "v1-upgraded" } {
   const v2 = join(kitDir, SURFACE_MANIFEST_V2_FILE);
   if (existsSync(v2)) return { manifest: parseSurfaceManifest(readFileSync(v2, "utf8")), source: "v2" };
+  // A native kit stamps its vendored runtime. Its SDKs take the native call shapes (one TypeScript params object, no
+  // Python paginate()), which a v1 plan does not describe, so an upgrade would bind calls the SDK refuses.
+  if (existsSync(join(kitDir, ".lockstep", "runtime.json"))) {
+    throw new Error(`${kitDir} is a native kit (.lockstep/runtime.json) without ${SURFACE_MANIFEST_V2_FILE}; its bindings come from the generator, so regenerate the kit instead of upgrading surface-manifest.json`);
+  }
   const v1Path = join(kitDir, "surface-manifest.json");
   const irPath = join(kitDir, "ir.json");
   if (!existsSync(v1Path)) throw new Error(`${kitDir} has neither ${SURFACE_MANIFEST_V2_FILE} nor surface-manifest.json`);

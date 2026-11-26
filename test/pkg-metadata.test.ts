@@ -7,6 +7,8 @@ import ts from "typescript";
 import { scoreDirectory } from "../bench/lab/dx-score.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
+import { kitIdentity } from "../src/client/identity.js";
+import { graphOfView } from "../src/graph/legacy.js";
 import { pythonArgv } from "../src/python-floor.js";
 import { irSha256Of } from "../src/release-artifacts.js";
 import { strictTypeErrors } from "../src/typecheck.js";
@@ -62,7 +64,7 @@ describe("artifact delivery metadata", () => {
       name?: string;
       version?: string;
       type?: string;
-      exports?: { "."?: { import?: { types?: string; default?: string }; require?: { types?: string; default?: string } } };
+      exports?: { "."?: { types?: string; default?: string } };
       types?: string;
       files?: string[];
       sideEffects?: boolean;
@@ -72,9 +74,10 @@ describe("artifact delivery metadata", () => {
     expect(pkg.name).toBeTruthy();
     expect(pkg.version).toBe("0.1.0");
     expect(pkg.type).toBe("module");
-    // ESM resolves to the module tree's index, so the root and every subpath share one class graph.
-    expect(pkg.exports?.["."]?.import).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
-    expect(pkg.exports?.["."]?.require).toEqual({ types: "./dist/sdk.d.cts", default: "./dist/sdk.cjs" });
+    // The root resolves to the compiled module tree's index for import and require alike (the tree is ESM only and
+    // Node 22.12, the engines floor, loads it through require(esm)), so the root and every subpath share one class
+    // graph. The legacy package had a separate CJS build under a require condition.
+    expect(pkg.exports?.["."]).toEqual({ types: "./dist/sdk/index.d.mts", default: "./dist/sdk/index.mjs" });
     expect(pkg.types).toBe("./dist/sdk/index.d.mts");
     expect(pkg.files).not.toContain("sdk.ts");
     expect(pkg.files).not.toContain("sdk.py");
@@ -83,10 +86,11 @@ describe("artifact delivery metadata", () => {
     expect(pkg.files).toContain("dist");
     expect(pkg.files).not.toContain("sdk");
     expect(pkg.devDependencies).toEqual({ "@types/node": "24.13.3", pyright: "1.1.411", typescript: ts.version });
-    expect(files["dist/sdk.mjs"]).toContain("export class");
-    expect(files["dist/sdk.cjs"]).toContain("exports.");
+    // The earlier kits' root entries stay as re-exports of the tree (design-pr6 decision 13); the classes are compiled
+    // once, in dist/sdk/**.
+    expect(files["dist/sdk/client.mjs"]).toContain("export class");
     expect(files["dist/sdk.d.mts"]).toBe(files["dist/sdk.d.cts"]);
-    expect(files["dist/sdk.d.mts"]).not.toContain("Symbol.species");
+    for (const [name, text] of Object.entries(files)) if (name.startsWith("dist/") && name.endsWith(".d.mts")) expect(text, name).not.toContain("Symbol.species");
     expect(files["dist/cli.mjs"]).toContain("export async function main");
     expect(Object.entries(files).find(([name]) => name.startsWith("bin/"))?.[1]).toMatch(/^#!\/usr\/bin\/env node/);
     expect(files["pyproject.toml"]).toContain('requires = ["hatchling==1.27.0"]');
@@ -94,10 +98,10 @@ describe("artifact delivery metadata", () => {
     const pythonImport = pythonImportOf(files);
     expect(files["py.typed"]).toBeUndefined();
     expect(files["sdk/__init__.py"]).toBeUndefined();
-    // The package is split into modules; sdk.py is the single-file build of the same code.
+    // The package is split into modules; sdk.py re-exports the package (design-pr6 decision 13).
     expect(files[`src/${pythonImport}/__init__.py`]).toContain("from ._client import");
     expect(files[`src/${pythonImport}/_client.py`]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
-    expect(files["sdk.py"]).toContain(`class ${clientClassName(ir)}(SyncAPIClient):`);
+    expect(files["sdk.py"]).toContain(`from ${pythonImport} import *`);
     expect(files[`src/${pythonImport}/py.typed`]).toBe("");
     expect(files["pyproject.toml"]).toContain(`packages = ["src/${pythonImport}"]`);
     expect(files["pyproject.toml"]).toContain(`name = ${JSON.stringify(pkg.name)}`);
@@ -188,7 +192,8 @@ describe("artifact delivery metadata", () => {
     const pkg = scoreDirectory(root, { house: true }).results.filter((row) => row.id.startsWith("PKG-"));
     expect(pkg.map((row) => row.id).sort()).toEqual(["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-05", "PKG-06", "PKG-07", "PKG-08"]);
     expect(pkg.filter((row) => row.status !== "pass").map((row) => `${row.id} ${row.status} ${row.detail}`)).toEqual([]);
-    expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("dual ESM and CJS compiled exports");
+    // The native root is one entry that import and require(esm) both load (design-pr6); the legacy kit had two builds.
+    expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("compiled ESM module tree, loaded by import and require(esm)");
   });
 
   it("scores PKG-05 only from the py.typed inside the declared import package", () => {
@@ -267,10 +272,14 @@ describe("artifact delivery metadata", () => {
     both.authRequirements = [{ schemes: [{ name: "Basic", scopes: [] }, { name: "Key", scopes: [] }] }];
     for (const resource of both.resources) for (const operation of resource.operations) operation.authRequirements = both.authRequirements;
     const files = generateSurfaces(both).files;
-    expect(files["quickstart.mjs"]).toContain('"Basic":{"kind":"basic","username":"lockstep-check","password":""}');
-    expect(files["quickstart.mjs"]).toContain('"Key":{"kind":"apiKey","value":"lockstep-check"}');
-    expect(files["quickstart.py"]).toContain('"Basic": BasicAuth("lockstep-check")');
-    expect(files["quickstart.py"]).toContain('"Key": ApiKeyAuth("lockstep-check")');
+    // The native clients read every scheme from the kit's env names (design-pr6 5.3), so check mode puts fixed,
+    // non-secret structural values there: the primary variable carries Basic as user:pass, the AND scheme its own.
+    // The legacy quickstarts passed an auth table to the constructor instead.
+    const identity = kitIdentity(graphOfView(both));
+    const checkEnv = { [identity.credentialEnv]: "lockstep-check:", [identity.extraCredentialEnv.Key!]: "lockstep-check" };
+    expect(Object.keys(checkEnv)).toHaveLength(2);
+    expect(files["quickstart.mjs"]).toContain(JSON.stringify(checkEnv));
+    expect(files["quickstart.py"]).toContain(JSON.stringify(checkEnv));
     const result = runOwnedQuickstart(files);
     expect(result.status, String(result.stderr)).toBe(0);
   });

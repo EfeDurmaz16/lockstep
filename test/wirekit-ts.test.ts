@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bodyJson, header } from "../src/wirekit/exchange.js";
@@ -118,7 +118,10 @@ describe("wirekit ts host on the Harbor kit", () => {
     const none = await worker.call(GET_CUSTOMER, { path: { id: "cus_1" } }, "call", { script: getCustomerScript });
     expect(header(one.wire[0]!.request, "authorization")).toBe("Bearer env-one");
     expect(header(two.wire[0]!.request, "authorization")).toBe("Bearer env-two");
-    expect(none.outcome.kind === "error" && none.outcome.error.className).toBe("AuthProviderError");
+    // The native runtime refuses with the class its contract names for a missing credential (design-pr6 4.12);
+    // AuthProviderError was the legacy SDK's class.
+    const contract = JSON.parse(readFileSync(join(import.meta.dirname, "../runtime/contract.json"), "utf8")) as { errors: { names: Record<string, { ts: string }> } };
+    expect(none.outcome.kind === "error" && none.outcome.error.className).toBe(contract.errors.names["missing-credential"]!.ts);
     expect(none.wire).toHaveLength(0);
     await worker.load(spec);
   });

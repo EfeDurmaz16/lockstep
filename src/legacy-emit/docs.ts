@@ -451,15 +451,21 @@ def start_check_server():
     thread.start()
     return server, thread
 `;
+  // The native clients refuse to construct without a credential when the API requires one (design-pr6 4.12). The
+  // smoke test proves the installed package exports a client it can build, so it fills the kit's credential
+  // variable with a fixed non-secret placeholder when the caller left it unset; nothing is sent.
+  const smokeCredential = auth ? (authOf(api).kind === "basic" ? "lockstep-smoke:" : "lockstep-smoke") : undefined;
+  const smokeEnvTs = smokeCredential ? `process.env[${JSON.stringify(identity.credentialEnv)}] ??= ${JSON.stringify(smokeCredential)};\n` : "";
+  const smokeEnvPy = smokeCredential ? `import os\n\nos.environ.setdefault(${JSON.stringify(identity.credentialEnv)}, ${JSON.stringify(smokeCredential)})\n\n` : "";
   return {
     "tests/smoke.mjs": `import { ${className} } from ${JSON.stringify(names.npm)};
 
-const client = new ${className}({ baseUrl: "http://127.0.0.1:1" });
+${smokeEnvTs}const client = new ${className}({ baseUrl: "http://127.0.0.1:1" });
 if (typeof client !== "object") throw new Error("package did not export ${className}");
 client.close?.();
 console.log(JSON.stringify({ client: ${JSON.stringify(className)}, ok: true }));
 `,
-    "tests/smoke.py": `from ${names.pythonImport} import ${className}
+    "tests/smoke.py": `${smokeEnvPy}from ${names.pythonImport} import ${className}
 
 
 with ${className}(base_url="http://127.0.0.1:1") as client:

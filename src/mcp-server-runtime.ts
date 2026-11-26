@@ -800,8 +800,15 @@ function upstreamMessage(body: unknown): { message?: string; field?: string } {
 export function toolError(row: OperationRow, error: unknown, args: Args, config: ServerConfig, ctx: CallContext): ToolResult {
   const info = isRecord(error) ? error : {};
   const status = typeof info.status === "number" ? info.status : 0;
-  // A native SDK error carries its kind (runtime/contract.json); an earlier SDK's carried a type.
-  const NATIVE_TYPES: Record<string, string> = { "missing-credential": "auth_provider_error", timeout: "timeout", aborted: "request_aborted", connection: "connection_error" };
+  // A native SDK error carries its kind (runtime/contract.json); an earlier SDK's carried a type. The tool error's
+  // type keeps the earlier SDK's snake_case words for every kind, so an agent reads one vocabulary.
+  const NATIVE_TYPES: Record<string, string> = {
+    "bad-request": "invalid_request", authentication: "authentication_error", "permission-denied": "permission_error",
+    "not-found": "not_found", conflict: "conflict", unprocessable: "unprocessable_entity", "rate-limit": "rate_limit_error",
+    server: "server_error", api: "api_error", connection: "connection_error", timeout: "timeout", aborted: "request_aborted",
+    "redirect-refused": "redirect_refused", "missing-credential": "auth_provider_error", decode: "response_decode_error",
+    validation: "validation_error", stream: "stream_error",
+  };
   const type = typeof info.type === "string" ? info.type : typeof info.kind === "string" ? (NATIVE_TYPES[info.kind] ?? info.kind) : "";
   const upstream = upstreamMessage(info.body);
   const requestId = typeof info.requestId === "string" ? trustedText(info.requestId, 120) : undefined;

@@ -104,6 +104,7 @@ export const T = {
   Unpack: external("typing_extensions", "Unpack", "type"),
   cached_property: external("functools", "cached_property", "value"),
   Field: external("pydantic", "Field", "value"),
+  field_validator: external("pydantic", "field_validator", "value"),
   httpx: external("httpx", "Client", "type"),
   httpxAsync: external("httpx", "AsyncClient", "type"),
 } as const;

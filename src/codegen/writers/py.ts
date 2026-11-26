@@ -166,6 +166,8 @@ export interface PyMethod {
   params: readonly PyParam[];
   returns: { sync: Part; async: Part };
   doc: DocBlock;
+  /** The async render's docstring when it differs (a shorter twin of `doc`); `doc` otherwise. */
+  asyncDoc?: DocBlock;
   overloads?: readonly PyMethod[];
   /** The body with the runtime call. `await` and the async client are chosen by the render mode, not by text replacement. */
   body(mode: "sync" | "async"): Code;
@@ -202,7 +204,8 @@ export function pyMethod(method: PyMethod, mode: "sync" | "async"): Code {
     out.push(...(overload.decorators ?? []).map((decorator) => code`@${decorator}`), code`@${OVERLOAD}`, signature(overload, mode, ": ..."));
   }
   out.push(...(method.decorators ?? []).map((decorator) => code`@${decorator}`), signature(method, mode, ":"));
-  const doc = isEmptyDoc(method.doc) ? undefined : indent(pyDoc(method.doc));
+  const block = mode === "async" ? method.asyncDoc ?? method.doc : method.doc;
+  const doc = isEmptyDoc(block) ? undefined : indent(pyDoc(block));
   out.push(doc, indent(method.body(mode)));
   return lines(out);
 }

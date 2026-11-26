@@ -492,6 +492,15 @@ function checkRule(rule: DxRule, ctx: ScoreCtx): { status: DxStatus; detail: str
       if (!ctx.pkg || !isRecord(ctx.pkg.exports)) return bad("no exports map");
       if (!ctx.kit) return ok("exports map");
       const leaf = ctx.pkg.exports["."];
+      // A native kit (design-pr6) has one condition-free root at the compiled tree's index: the tree is ESM only and
+      // Node 22.12 loads it from require() as well, so the engines floor must reach 22.12.
+      if (isRecord(leaf) && leaf.types === "./dist/sdk/index.d.mts" && leaf.default === "./dist/sdk/index.mjs" && !("import" in leaf) && !("require" in leaf)) {
+        const floor = /^>=\s*(\d+)(?:\.(\d+))?/.exec(String((ctx.pkg.engines as Record<string, unknown> | undefined)?.node ?? ""));
+        const major = Number(floor?.[1] ?? 0);
+        const minor = Number(floor?.[2] ?? 0);
+        if (major > 22 || (major === 22 && minor >= 12)) return ok("compiled ESM module tree, loaded by import and require(esm)");
+        return bad("kit ESM-only exports need an engines floor of node >=22.12 for require(esm)");
+      }
       const esm = isRecord(leaf) && isRecord(leaf.import) ? leaf.import : undefined;
       const cjs = isRecord(leaf) && isRecord(leaf.require) ? leaf.require : undefined;
       // A kit with the module tree points its ESM root at the tree's index (one class graph).

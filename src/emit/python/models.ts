@@ -212,6 +212,7 @@ function declaration(layout: PyLayout, typing: Typing, item: Decl, options: AnnO
 function modelClass(layout: PyLayout, typing: Typing, item: Decl, fields: readonly Field[], doc: Code | undefined, options: AnnOptions): Code {
   const scope = new Scope(item.name, { reserved: FIELD_RESERVED });
   const rows: Part[] = [];
+  const absentOnly: string[] = [];
   for (const field of fields) {
     const name = modelAttribute(field.wire);
     try {
@@ -225,7 +226,19 @@ function modelClass(layout: PyLayout, typing: Typing, item: Decl, fields: readon
     const value: Part = field.required
       ? aliased ? code` = ${T.Field}(alias=${pyString(field.wire)})` : undefined
       : aliased ? code` = ${T.Field}(default=None, alias=${pyString(field.wire)})` : " = None";
-    rows.push(code`${name}: ${field.required || typing.nullable(field.type) ? type : code`${T.Optional}[${type}]`}${value}`);
+    const nullable = typing.nullable(field.type);
+    if (!field.required && !nullable) absentOnly.push(name);
+    rows.push(code`${name}: ${field.required || nullable ? type : code`${T.Optional}[${type}]`}${value}`);
+  }
+  // An optional field the spec does not make nullable may be absent, never null: Optional[...] holds the absence, and
+  // the validating path (strict_responses) refuses an explicit null. The lenient construct runs no validator.
+  if (absentOnly.length) {
+    rows.push("", code`@${T.field_validator}(${absentOnly.map(pyString).join(", ")}, mode="before")
+@classmethod
+def _reject_null(cls, value: object) -> object:
+${indent(code`if value is None:
+${indent(`raise ValueError("the field may be absent but is not nullable")`)}
+return value`)}`);
   }
   const body = lines([doc, doc && rows.length ? "" : undefined, ...rows, !doc && !rows.length ? "pass" : undefined]);
   return code`class ${item.name}(${layout.rt("BaseModel", "type")}):\n${indent(body)}`;

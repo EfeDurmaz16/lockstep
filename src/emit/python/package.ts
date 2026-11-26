@@ -16,6 +16,12 @@ export const PY_DEPENDENCIES = ["httpx>=0.27.0", "pydantic>=2.11,<2.14", "typing
 /** The pyright Lockstep itself pins (package.json) and the pytest the runtime is tested with. */
 export const PY_DEV = ["pyright==1.1.411", "pytest==8.3.5"] as const;
 
+/** The sdist members besides PKG-INFO, the same list release-manifest.json's sdistFiles is computed from. */
+const SDIST_INCLUDE = (packageRoot: string): string[] => [
+  `${packageRoot}/**`, "README.md", "CHANGELOG.md", "pyproject.toml", "quickstart.py", "quickstart_async.py",
+  "tests/smoke.py", "tests/typecheck.py", "artifact-manifest.json", "release-manifest.json", "surface-manifest.json",
+];
+
 function toml(value: string): string {
   return JSON.stringify(value);
 }
@@ -70,6 +76,12 @@ export function emitPackage(ctx: EmitContext, layout: PyLayout): KitFile[] {
     "",
     "[tool.hatch.build.targets.wheel]",
     `packages = [${toml(`${PY_SRC}/${top}`)}]`,
+    "",
+    "# The sdist holds the package and the files the release manifest lists (src/release-artifacts.ts), nothing else of the kit.",
+    "[tool.hatch.build.targets.sdist]",
+    `include = [\n${SDIST_INCLUDE(`${PY_SRC}/${top}`).map((row) => `  ${toml(row)},`).join("\n")}\n]`,
+    "# go/ is the Go module; its README.md matches the unanchored include above.",
+    `exclude = ["/go"]`,
     "",
   ].join("\n");
   return [{ path: "pyproject.toml", text: () => text }];

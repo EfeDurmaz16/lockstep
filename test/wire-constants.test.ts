@@ -1,7 +1,9 @@
-import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
@@ -60,7 +62,7 @@ const AMBIGUOUS = JSON.stringify({
 });
 
 describe("wire constants", () => {
-  it("keeps a required one-value enum out of the caller's inputs and sends it anyway", () => {
+  it("keeps a required one-value enum out of the caller's inputs and sends it anyway", async () => {
     const ir = parseOpenApi("query-protocol", QUERY_PROTOCOL);
     const ops = ir.resources.flatMap((resource) => resource.operations);
     expect(ops).toHaveLength(2);
@@ -71,22 +73,41 @@ describe("wire constants", () => {
     expect(attach.dispatch).toEqual({ query: { Action: "AttachInstances" }, headers: { "X-Target": "Scaling.Attach" } });
 
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const ts = tsSdkSource(files) ?? "";
-    // Spread last, so a caller with a loose object cannot override the identity.
-    expect(ts).toContain('...{"Action":"AttachInstances"}');
-    expect(ts).toContain('...{"Action":"DetachInstances"}');
-    // No caller header survives on this op, so the constants are the whole argument.
-    expect(ts).toContain('{"X-Target":"Scaling.Attach"}');
-    const py = pySdkSource(files) ?? "";
-    expect(py).toContain('**{"Action": "AttachInstances"}');
-    expect(py).toContain('{"X-Target": "Scaling.Detach"}');
-    // The params type carries the caller's field and not the constant.
-    expect(ts).toMatch(/GroupName: string/);
-    expect(ts).not.toMatch(/Action: "AttachInstances"/);
+    // The caller's inputs on every surface are GroupName alone: the constants are not fields of either operation.
+    const contract = JSON.parse(files["surface-contract.json"] ?? "{}") as { operations: { operationId: string; names: { ts: { path: string[] } }; fields: { id: string }[] }[] };
+    const byId = new Map(contract.operations.map((op) => [op.operationId, op]));
+    expect(byId.get("attachInstances")?.fields.map((field) => field.id)).toEqual(["query:GroupName"]);
+    expect(byId.get("detachInstances")?.fields.map((field) => field.id)).toEqual(["query:GroupName"]);
 
     const dir = mkdtempSync(join(tmpdir(), "lockstep-wire-constants-"));
     writeGenerated(dir, files);
     expect(strictTypeErrors(dir, ["sdk.ts"])).toEqual([]);
+
+    // On the wire (vector request/dispatch-constants-sent covers the runtimes): the kit sends each operation's own
+    // constants, and a loose caller object that names Action cannot override the operation's identity.
+    const seen: { url: string; target: string | undefined }[] = [];
+    const server = createServer((request, response) => {
+      seen.push({ url: request.url ?? "", target: request.headers["x-target"] as string | undefined });
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ id: "op_1" }));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, new (options: { baseUrl: string; maxRetries: number }) => Record<string, Record<string, (params: Record<string, unknown>) => Promise<unknown>>>>;
+      const client = new mod.QueryProtocolClient!({ baseUrl: `http://127.0.0.1:${port}`, maxRetries: 0 });
+      for (const [operationId, sneaky] of [["attachInstances", "DetachInstances"], ["detachInstances", "AttachInstances"]] as const) {
+        const [resource, method] = byId.get(operationId)!.names.ts.path;
+        await expect(client[resource!]![method!]!({ GroupName: "g1", Action: sneaky })).resolves.toEqual({ id: "op_1" });
+      }
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+    const sent = seen.map((row) => ({ query: Object.fromEntries(new URL(row.url, "http://x").searchParams), target: row.target }));
+    expect(sent).toEqual([
+      { query: { GroupName: "g1", Action: "AttachInstances" }, target: "Scaling.Attach" },
+      { query: { GroupName: "g1", Action: "DetachInstances" }, target: "Scaling.Detach" },
+    ]);
   });
 
   it("refuses two operations that send the same request", () => {

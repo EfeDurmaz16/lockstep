@@ -367,19 +367,37 @@ export function buildEvalTasks(api: ApiIR, plan: McpServerPlan, limit = 40): Eva
   return tasks;
 }
 
-type SdkClient = Record<string, Record<string, (...args: unknown[]) => Promise<unknown>>>;
+type SdkClient = Record<string, unknown>;
 
-/** Call the SDK directly for the same operation and values: the ground truth an MCP result is compared with. */
-async function sdkCall(client: SdkClient, row: McpOperationRow, sdkVerb: string, op: Operation, values: Record<string, unknown>): Promise<unknown> {
-  const method = client[row.resource]?.[sdkVerb];
-  if (typeof method !== "function") throw new Error(`SDK has no ${row.resource}.${sdkVerb}`);
-  const query = Object.fromEntries(op.queryParams.filter((param) => values[param.name] !== undefined).map((param) => [param.name, values[param.name]]));
-  const args: unknown[] = [
-    ...op.pathParams.map((param) => values[param.name]),
-    ...(op.body ? [values.body] : []),
-    ...(op.queryParams.length ? [query] : []),
-  ];
-  return method.apply(client[row.resource], args);
+/** What the kit's surface-contract.json says about one operation: its TypeScript method path and its fields. */
+interface ContractOperation {
+  readonly operationId: string;
+  readonly names: { readonly ts?: { readonly path: readonly string[] } };
+  readonly fields: readonly { readonly id: string; readonly in: string; readonly wire: string; readonly names: { readonly ts?: string } }[];
+}
+
+/**
+ * Call the native SDK directly for the same operation and values: the ground truth an MCP result is compared with.
+ * The native method (design-pr6 4.12) takes the path arguments, then one params object keyed by the contract's
+ * TypeScript names. A list resolves to a Page; the MCP tool answers with the page's body, so that is the truth.
+ */
+async function sdkCall(client: SdkClient, contract: ContractOperation, values: Record<string, unknown>): Promise<unknown> {
+  const path = contract.names.ts?.path ?? [];
+  let owner: unknown = client;
+  for (const segment of path.slice(0, -1)) owner = isRecord(owner) ? owner[segment] : undefined;
+  const method = isRecord(owner) ? owner[path.at(-1) ?? ""] : undefined;
+  if (typeof method !== "function") throw new Error(`SDK has no ${path.join(".")}`);
+  const args: unknown[] = contract.fields.filter((field) => field.in === "path").map((field) => values[field.wire]);
+  const params: Record<string, unknown> = {};
+  for (const field of contract.fields) {
+    if (field.in === "path" || !field.names.ts) continue;
+    // The MCP tool takes the whole body as `body` and a body field by its wire name, as the SDK does.
+    const value = field.id === "body" ? values.body : field.in === "body" && isRecord(values.body) && values[field.wire] === undefined ? values.body[field.wire] : values[field.wire];
+    if (value !== undefined) params[field.names.ts] = value;
+  }
+  if (contract.fields.some((field) => field.in !== "path" && field.names.ts)) args.push(params);
+  const value: unknown = await (method as (...rest: unknown[]) => Promise<unknown>).apply(owner, args);
+  return isRecord(value) && typeof value.getNextPage === "function" ? value.body : value;
 }
 
 export interface McpEvalOptions {
@@ -413,10 +431,17 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
   const driver = options.driver ?? scriptedDriver();
   try {
     const tools = await client.listTools();
-    const sdkModule = (await import(pathToFileURL(join(dir, "dist", "sdk.mjs")).href)) as Record<string, new (settings: { baseUrl: string; token?: string }) => unknown>;
+    const sdkModule = (await import(pathToFileURL(join(dir, "dist", "sdk", "index.mjs")).href)) as Record<string, new (settings: { baseUrl: string; apiKey?: string }) => unknown>;
     const Client = sdkModule[clientClassName(api)];
     if (!Client) throw new Error("generated SDK has no client class");
-    const sdk = new Client({ baseUrl: reference.url, token: reference.token }) as SdkClient;
+    // The native client takes its credential as apiKey (design-pr6 4.12); the legacy client took token.
+    const sdk = new Client({ baseUrl: reference.url, apiKey: reference.token }) as SdkClient;
+    const contractOps = new Map((JSON.parse(files["surface-contract.json"] ?? "{}") as { operations?: ContractOperation[] }).operations?.map((op) => [op.operationId, op]) ?? []);
+    const contractOf = (op: Operation): ContractOperation => {
+      const found = contractOps.get(op.id);
+      if (!found) throw new Error(`surface-contract.json has no operation ${op.id}`);
+      return found;
+    };
     const seeds = mcpOperationSeeds(api);
     const opOf = new Map(plan.operations.map((row, index) => [row.id, { row, op: seeds[index]?.op, sdkVerb: seeds[index]?.verb ?? row.verb }]));
     const results: EvalTaskResult[] = [];
@@ -454,19 +479,19 @@ export async function runMcpEval(api: ApiIR, options: McpEvalOptions): Promise<M
       if (ok && expected?.op) {
         if (task.kind === "call" && expected.row.access === "read") {
           reference.reset();
-          const truth = await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, task.values);
+          const truth = await sdkCall(sdk, contractOf(expected.op), task.values);
           sdkEqual = JSON.stringify(payload.result) === JSON.stringify(truth ?? null);
           passed = sdkEqual;
           if (!sdkEqual) detail = "MCP result differs from the SDK result";
         } else if (task.kind === "call") {
           reference.reset();
-          const truth = await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, task.values);
+          const truth = await sdkCall(sdk, contractOf(expected.op), task.values);
           const same = JSON.stringify(Object.keys(isRecord(payload.result) ? payload.result : {}).sort()) === JSON.stringify(Object.keys(isRecord(truth) ? truth : {}).sort());
           passed = same;
           if (!same) detail = "MCP write result has different keys than the SDK result";
         } else if (task.kind === "paginate") {
           reference.reset();
-          const truth = rowsOf(await sdkCall(sdk, expected.row, expected.sdkVerb, expected.op, { [expected.row.pagination?.limitParam ?? "limit"]: 1000 }));
+          const truth = rowsOf(await sdkCall(sdk, contractOf(expected.op), { [expected.row.pagination?.limitParam ?? "limit"]: 1000 }));
           const got = (outcome.rows ?? []).map((row) => (isRecord(row) ? row.id : row));
           const want = truth.map((row) => (isRecord(row) ? row.id : row));
           passed = calls > 1 && JSON.stringify(got) === JSON.stringify(want);

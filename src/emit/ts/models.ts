@@ -89,7 +89,8 @@ function objectMembers(ctx: EmitContext, declId: TypeId, shape: Extract<Shape, {
     const line = code`${propertyKey(field.wire)}${field.required ? "" : "?"}: ${type};`;
     out.push(docs ? lines([shortDoc(fieldText(field), field.deprecated ? field.deprecated.message ?? true : undefined), line]) : line);
   }
-  if (typeof shape.extra === "object") out.push("[key: string]: unknown;");
+  // A free-form object (open, no declared field) is read by key: an empty interface would refuse every property access.
+  if (typeof shape.extra === "object" || (shape.extra === "open" && out.length === 0)) out.push("[key: string]: unknown;");
   return out;
 }
 

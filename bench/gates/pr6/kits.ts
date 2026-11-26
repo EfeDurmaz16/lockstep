@@ -102,9 +102,21 @@ export function isTsReexport(text: string): boolean {
   // The kit imports with .ts specifiers (the module tree runs under Node type stripping); .js is the compiled spelling.
   return lines.length > 0 && lines.every((line) => /^export \* from "\.\/sdk\/index\.(?:js|ts)";?$/.test(line) || /^export \{[^}]*\} from "\.\/sdk\/index\.(?:js|ts)";?$/.test(line));
 }
+// The kit folder is not an installed package, so sdk.py first puts the kit's own src/ on sys.path and then
+// re-exports the package. These bootstrap lines, matched exactly, define nothing of the SDK.
+const PY_BOOTSTRAP = [
+  /^"""[^"]*"""$/,
+  /^import os as _os$/,
+  /^import sys as _sys$/,
+  /^_SRC = _os\.path\.join\(_os\.path\.dirname\(_os\.path\.abspath\(__file__\)\), "src"\)$/,
+  /^if _SRC not in _sys\.path:$/,
+  /^_sys\.path\.insert\(0, _SRC\)$/,
+];
 export function isPyReexport(text: string): boolean {
-  const lines = codeLines(text, /^#/);
-  return lines.length > 0 && lines.every((line) => /^from [\w.]+ import \*$/.test(line) || /^from [\w.]+ import \(?[\w, ]+\)?$/.test(line) || /^__all__\s*=/.test(line));
+  const lines = codeLines(text, /^#/).map((line) => line.replace(/\s+#\s*noqa:\s*[\w,]+$/, ""));
+  const reexport = (line: string): boolean => /^from [\w.]+ import \*$/.test(line) || /^from [\w.]+ import \(?[\w, ]+\)?$/.test(line) || /^__all__\s*=/.test(line);
+  return lines.some((line) => /^from (?!__future__ )[\w.]+ import \*$/.test(line))
+    && lines.every((line) => reexport(line) || PY_BOOTSTRAP.some((pattern) => pattern.test(line)));
 }
 
 export async function singleFiles(ctx: Pr6Context): Promise<OrgMeasure> {

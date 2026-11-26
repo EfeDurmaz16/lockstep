@@ -269,12 +269,13 @@ class SyncAPIClient:
         url = join_url(self._base_url, encode_path(op["path"], input.path))
         dispatch = op.get("dispatch", {})
         query = mapping_pairs(self._default_query)
-        query = merge_pairs(query, mapping_pairs(dispatch.get("query")))
         query = merge_pairs(query, field_pairs(op["fields"], "query", input.query))
         declared = {spec["wire"] for spec in op["fields"] if spec["in"] == "query"}
         for name, value in input.query.items():
             if name not in declared:
                 query = merge_pairs(query, serialize_param(name, value))
+        # After the caller's values: an input that names a dispatch key cannot turn this call into another operation.
+        query = merge_pairs(query, mapping_pairs(dispatch.get("query")))
         query = merge_pairs(query, mapping_pairs(options.extra_query))
         headers: Dict[str, str] = {"user-agent": constants.user_agent, **platform_headers(constants)}
         response = op["response"]
@@ -282,12 +283,12 @@ class SyncAPIClient:
         if constants.api_version is not None and self._api_version:
             headers[constants.api_version.header.lower()] = self._api_version
         self._layer(headers, self._default_headers)
-        self._layer(headers, dict(dispatch.get("headers", {})))
         for spec in op["fields"]:
             if spec["in"] == "header" and spec["wire"] in input.headers:
                 value = input.headers[spec["wire"]]
                 if value is not None and not isinstance(value, NotGiven):
                     headers[spec["wire"].lower()] = header_value(value)
+        self._layer(headers, dict(dispatch.get("headers", {})))
         cookies = field_pairs(op["fields"], "cookie", input.cookies)
         if cookies:
             # The value encoded as JavaScript's encodeURIComponent does, so the three runtimes and the oracle send the same bytes.

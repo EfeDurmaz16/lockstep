@@ -1540,6 +1540,34 @@ the new names once. On GitHub the inline names with a `Schema` suffix or a count
 the alias lines add about 8 percent to sdk/models. What would flip it: the founder preferring shorter names
 for deep shapes (the longest GitHub name is 119 characters) over names that say where the shape sits.
 
+## The quality golden is re-captured for the native kits, and the surface gate reads them (2026-11-26)
+
+`test/fixtures/quality/golden.json` is re-captured once for PR 6 (design-pr6 decision 14). Identity, operation
+IDs and surface check IDs are unchanged in all seven tracked kits. The classes of difference:
+
+- Layout: the native module trees (`sdk/**` and `dist/sdk/**`, `src/<import>/**`, `go/**`) with the vendored
+  runtimes under `sdk/core`, `<import>/_runtime` and `go/internal/runtime`, the generated `tests/ts`,
+  `tests/python` and Go tests, and the `.lockstep` stamps replace the single-file SDKs. `sdk.ts` and `sdk.py`
+  are re-export files (decision 13). Five kits go from 109 to 208 files, the two Harbor kits from 134 to 258.
+- Method docs: one TypeScript line with the summary, the route, `@param` for described arguments, `@returns` and
+  `@throws` when the spec declares errors; Python keeps an `Args` section for described arguments on the sync
+  method, the async twin is the summary line, the result is the return annotation, and the resource base class
+  documents `Raises`. Both stay inside the G6-08 line budget. Polished docs in the lock now reach them.
+- Package metadata: the npm `files` allowlist is the release manifest's `npmFiles` again, devDependencies pin
+  pyright and TypeScript, the sdist include list is back, and the npm keywords name the input.
+- Behavior bytes: dispatch constants are applied after caller values, a free-form object model is read by key,
+  a GET with no declared content is a read of unknown, Python models refuse an explicit null for an optional
+  non-nullable field, and the smoke tests fill the credential variable with a placeholder when the API needs one.
+- Hashes: the release and artifact manifests and the proof hashes that bind all of the above.
+
+The public SDK surface gate (`src/sdk-quality-surface.ts`) reads the native surface: the whole sold declaration
+tree, the chains and field names in `surface-contract.json`, raw responses through `asResponse` and
+`with_raw_response`, pagination and streams through the method's own return type. A Python result is documented
+by its annotation and its errors by the resource base class, so the docstrings stay in budget.
+
+What would flip it: a reviewer who wants a Returns and Raises section on every Python method pays for it in the
+G6-08 Python budget (70 lines per operation); the pagination vectors are at 69.8 without them.
+
 ## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
 
 Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The
