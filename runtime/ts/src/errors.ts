@@ -1,5 +1,5 @@
 import type { ErrorKind, KitConstants } from "./descriptor.ts";
-import { redactBody, redactText } from "./redact.ts";
+import { redactBody, redactHeaders, redactText } from "./redact.ts";
 
 // The error tree (design 5.6): one class per error kind, named as runtime/contract.json names them for
 // TypeScript, a brand that makes isInstance work across two copies of the package, and the safe message
@@ -164,7 +164,8 @@ export function errorOfResponse(input: ErrorOfResponse): ApiError {
   const text = [`${head}: ${detail.replace(/\s+/g, " ").trim()}`, requestId ? ` (request id ${requestId})` : "", docUrl ? ` See ${docUrl}` : ""].join("");
   const kind = kindOfStatus(constants, status);
   const Class = (code ? input.codeClasses?.[code] : undefined) ?? KIND_CLASSES[kind];
-  return new Class({ message: redactText(text, secrets), status, code, requestId, retryable: retryableStatus(constants, status, headers), body, headers, docUrl });
+  // The headers the error keeps are redacted like its body, as in Python: an error is safe to log.
+  return new Class({ message: redactText(text, secrets), status, code, requestId, retryable: retryableStatus(constants, status, headers), body, headers: new Headers(redactHeaders(headers, constants)), docUrl });
 }
 
 /** A transport failure: the message of the cause with every credential value removed. */
