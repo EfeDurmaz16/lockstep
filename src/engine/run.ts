@@ -62,10 +62,10 @@ import type { CallRow, CheckOptions, CheckPlan, JudgeFacts, RunManifest } from "
  */
 export const FAULT_RESOURCES = 1;
 /** The planted faults, one call each: a 429 that names a wait, a 503, and an answer that never comes. */
-export const FAULT_PLANS: ReadonlyArray<{ name: string; plan: FaultPlan }> = [
-  { name: "429", plan: [{ kind: "status", status: 429, times: 1, retryAfterS: 1 }] },
-  { name: "503", plan: [{ kind: "status", status: 503, times: 1 }] },
-  { name: "timeout", plan: [{ kind: "timeout", ms: 150, times: 1 }] },
+export const FAULT_PLANS: ReadonlyArray<{ name: string; plan: FaultPlan; roles: ReadonlyArray<"list" | "get" | "create"> }> = [
+  { name: "429", plan: [{ kind: "status", status: 429, times: 1, retryAfterS: 1 }], roles: ["get", "list", "create"] },
+  { name: "503", plan: [{ kind: "status", status: 503, times: 1 }], roles: ["create", "get", "list"] },
+  { name: "timeout", plan: [{ kind: "timeout", ms: 150, times: 1 }], roles: ["list", "get", "create"] },
 ];
 
 /**
@@ -401,16 +401,20 @@ function faultOperations(contract: Contract): Array<{ key: string; role: string 
 
 async function runFaults(state: RunState, sender: Sender, operations: ReadonlyArray<{ key: string; role: string }>): Promise<void> {
   if (sender.spec.target === "control") return;
-  for (const { key } of operations) {
-    const operation = state.contract.operation(key as OperationKey);
-    if (!operation) continue;
-    for (const { name, plan } of FAULT_PLANS) {
-      const made = generateCall(operation, "required", state.seed, state.pool);
-      if (!made.ok) continue;
-      // A replay answers from the recording, planted answers included; only the stand-in gets the script.
-      const meta: CallMeta = { phase: "fault", shared: `${key}#${name}`, built: made.built, ...(state.plan.target.kind === "stand-in" ? { script: faultScript(plan) } : {}) };
-      await send(state, sender, { operationKey: key, input: made.value, mode: "call" }, meta);
-    }
+  // One call per planted fault, on the operation of its first role the resource has: a 429 that
+  // names a wait on a read, a timeout on a list, a 503 on the create (a write, where a retry must
+  // carry its idempotency key). A subject has one retry loop for all its operations, and each planted
+  // answer costs a real wait (Retry-After, the SDK's own backoff): planting every fault on every
+  // operation tripled the run on Harbor and tested the same loop again.
+  for (const { name, plan, roles } of FAULT_PLANS) {
+    const key = roles.map((role) => operations.find((one) => one.role === role)?.key).find((found) => found !== undefined);
+    const operation = key === undefined ? undefined : state.contract.operation(key as OperationKey);
+    if (!key || !operation) continue;
+    const made = generateCall(operation, "required", state.seed, state.pool);
+    if (!made.ok) continue;
+    // A replay answers from the recording, planted answers included; only the stand-in gets the script.
+    const meta: CallMeta = { phase: "fault", shared: `${key}#${name}`, built: made.built, ...(state.plan.target.kind === "stand-in" ? { script: faultScript(plan) } : {}) };
+    await send(state, sender, { operationKey: key, input: made.value, mode: "call" }, meta);
   }
 }
 
@@ -747,6 +751,31 @@ export async function runCheck(plan: CheckPlan, options: CheckOptions, runtime: 
           shards.forEach((sender, n) => {
             lanes.set(`cli#${n}`, [{ sender, cases: plan.cases.cases.filter((_one, at) => at % shards.length === n), flows: plan.flows.flows.filter((_one, at) => at % shards.length === n), faults: n === 0 }]);
           });
+        }
+        // The planted faults of the kit's surfaces run beside their cases, on a second host of the same
+        // language with sessions of their own: each planted answer is a real wait (Retry-After, the
+        // SDK's backoff), and in the same lane those waits came on top of the cases.
+        if (faults.length > 0 && plan.kit && plan.target.kind === "stand-in") {
+          for (const [host, lane] of [...lanes]) {
+            const kitIds = lane.filter((work) => work.faults && !extraIds.includes(work.sender.spec.id)).map((work) => work.sender.spec.id as KitSubjectId);
+            if (kitIds.length === 0) continue;
+            const faultSessions = new Map<string, ProxySession>();
+            for (const id of kitIds) {
+              const session = await startProxy({ target, contract, subject: id, ledger, budget, runtime, placeholder });
+              closers.unshift(() => session.close());
+              faultSessions.set(id, session);
+            }
+            const second = await kitSubjects(plan.kit.dir, plan.kit.source, kitIds, (id) => ({ ...depsOf(id), session: faultSessions.get(id)! }));
+            const moved: Work[] = [];
+            for (const subject of second) {
+              closers.unshift(() => subject.close());
+              const work = lane.find((one) => one.sender.spec.id === subject.spec.id);
+              if (!work || subject.loadFailure() !== undefined) continue;
+              work.faults = false;
+              moved.push({ sender: { subject, spec: work.sender.spec, session: faultSessions.get(subject.spec.id)! }, cases: [], flows: [], faults: true });
+            }
+            if (moved.length > 0) lanes.set(`${host}#faults`, moved);
+          }
         }
         await Promise.all(
           [...lanes.values()].map(async (lane) => {
