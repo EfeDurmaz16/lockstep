@@ -938,14 +938,32 @@ export async function runTs(
   const Client = resolveClientClass(mod as Record<string, unknown>, className, sdkPath);
   // token, auth and headers are the published and earlier generated clients' options; apiKey, credentials and
   // defaultHeaders are the native runtime's (runtime/ts ClientOptions). Each client reads its own.
-  const client = constructTs((extra) => new Client({
-    baseUrl: options.baseUrl,
-    token: options.token,
-    auth: namedAuthConfig(api, options),
-    headers: options.headers,
-    ...nativeTsCredentials(api, options),
-    ...extra,
-  }), options);
+  let client: InstanceType<typeof Client>;
+  try {
+    client = constructTs((extra) => new Client({
+      baseUrl: options.baseUrl,
+      token: options.token,
+      auth: namedAuthConfig(api, options),
+      headers: options.headers,
+      ...nativeTsCredentials(api, options),
+      ...extra,
+    }), options);
+  } catch (error) {
+    // A native client refuses to build when its API needs a credential and the run holds none
+    // (MissingCredentialError): that is the SDK's answer to every step, as a Python client that refuses to build
+    // fails every step of its run, not a crash of the whole check.
+    if (!(error instanceof Error) || error.name !== "MissingCredentialError") throw error;
+    return steps.map((step) => ({
+      surface: "ts" as const,
+      step: step.name,
+      stepId: step.id,
+      operationId: step.operationId,
+      ok: false,
+      error: error.message,
+      request: plannedRequest(api, step, options),
+      expectStatus: step.expectStatus,
+    }));
+  }
   const surfacePlan = options.surfacePlan ?? legacyNames(api).surface;
   // A Lockstep kit records how each method is called beside its sdk.ts; a published client has no such file.
   const bindings = generatedTsBindings(sdkPath);
