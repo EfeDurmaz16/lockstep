@@ -11,7 +11,7 @@ import type { Spawner } from "../runtime/spawn.js";
 import { startRecordingServer, startWorker, WirekitError, type CallResult, type Exchange, type LoadSpec, type RecordingServer, type Script, type WorkerClient } from "../wirekit/index.js";
 import { compareVector, unsupportedFields } from "./compare.js";
 import { loadVectors } from "./load.js";
-import { credentialsFor, vectorSubject, type VectorKitMemo, type VectorSubject } from "./subjects.js";
+import { clientOptionsFor, credentialsFor, vectorSubject, type VectorKitMemo, type VectorSubject } from "./subjects.js";
 import { VECTOR_TARGETS, type MintMode, type Vector, type VectorArea, type VectorResult, type VectorTarget } from "./types.js";
 
 export interface RunVectorsOptions {
@@ -86,13 +86,25 @@ function message(error: unknown): string {
 }
 
 function loadFor(subject: VectorSubject, vector: Vector): LoadSpec {
-  const options = { ...(subject.load.client?.options ?? {}), ...(vector.client?.options ?? {}) };
+  const options = { ...(subject.load.client?.options ?? {}), ...clientOptionsFor(subject.target, subject.kind, vector.client?.options ?? {}) };
   return {
     ...subject.load,
     credentials: credentialsFor(subject.target, vector.client?.credentials ?? VECTOR_CREDENTIAL),
     ...(vector.client?.env ? { env: vector.client.env } : {}),
     ...(Object.keys(options).length || subject.load.client ? { client: { ...subject.load.client, options } } : {}),
   };
+}
+
+/** The proposed `call.then` follow-ups (design-pr6 v-a): one call each, in order, on the same client. */
+export interface FollowUpCall {
+  readonly args?: Vector["call"]["args"];
+  readonly mode?: Vector["call"]["mode"];
+  readonly options?: Vector["call"]["options"];
+}
+
+function followUps(vector: Vector): readonly FollowUpCall[] {
+  const then = (vector.call as { then?: unknown }).then;
+  return Array.isArray(then) ? (then as FollowUpCall[]) : [];
 }
 
 async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker: WorkerClient, servers: { primary: RecordingServer; second?: RecordingServer }, contract: RuntimeContract): Promise<VectorResult> {
@@ -113,11 +125,25 @@ async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker
       secondFrom = second.exchanges().length;
       script = substituteSecond(vector.script, second.url);
     }
-    const call: CallResult = await worker.call(vector.opKey, vector.call.args ?? {}, vector.call.mode ?? "call", {
+    let call: CallResult = await worker.call(vector.opKey, vector.call.args ?? {}, vector.call.mode ?? "call", {
       script,
       ...(vector.call.limit !== undefined ? { limit: vector.call.limit } : {}),
       ...(vector.call.options ? { options: vector.call.options } : {}),
     });
+    // call.then: serial follow-up calls on the same client and script. The window is every call's wire; the
+    // result and error are the last call's.
+    const wire: Exchange[] = [...call.wire];
+    let ms = call.ms;
+    for (const next of followUps(vector)) {
+      const after = await worker.call(vector.opKey, next.args ?? vector.call.args ?? {}, next.mode ?? vector.call.mode ?? "call", {
+        ...(vector.call.limit !== undefined ? { limit: vector.call.limit } : {}),
+        ...(next.options ? { options: next.options } : {}),
+      });
+      wire.push(...after.wire);
+      ms += after.ms;
+      call = after;
+    }
+    call = { ...call, wire, ms };
     const secondOrigin: Exchange[] = servers.second && vector.secondScript ? servers.second.exchanges().slice(secondFrom) : [];
     const diffs = compareVector(vector, expect, call, { target: unit.target, contract, secondOrigin });
     return result(vector, unit, subject.kind, diffs.length ? "fail" : "pass", diffs, elapsed());

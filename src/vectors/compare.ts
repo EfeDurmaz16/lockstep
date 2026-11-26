@@ -192,7 +192,8 @@ function compareResult(expected: NonNullable<VectorExpect["result"]>, result: Ca
 }
 
 const SUPPORTED: Record<string, ReadonlySet<string>> = {
-  call: new Set(["args", "mode", "limit", "options"]),
+  call: new Set(["args", "mode", "limit", "options", "then"]),
+  "call.then": new Set(["args", "mode", "options"]),
   "call.options": new Set(["idempotencyKey", "maxRetries", "timeoutMs", "headers"]),
   client: new Set(["credentials", "env", "options"]),
   "expect.result": new Set(["value", "items", "itemCount", "pages", "chunks", "chunkCount", "bytesBase64"]),
@@ -212,6 +213,12 @@ export function unsupportedFields(vector: Vector, expect: VectorExpect): string[
   };
   check("call", vector.call);
   check("call.options", vector.call.options);
+  const then = (vector.call as { then?: unknown }).then;
+  if (then !== undefined && !Array.isArray(then)) out.push("call.then (not a list)");
+  for (const next of Array.isArray(then) ? then : []) {
+    check("call.then", next);
+    if (isRecord(next)) check("call.options", next.options);
+  }
   for (const [name, value] of Object.entries(vector.call.options?.headers ?? {})) if (typeof value !== "string") out.push(`call.options.headers.${name} (${show(value)})`);
   check("client", vector.client);
   check("expect.result", expect.result);

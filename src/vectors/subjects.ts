@@ -166,6 +166,26 @@ export function credentialsFor(target: VectorTarget, credentials: Record<string,
   return Object.fromEntries(Object.entries(credentials).map(([name, value]) => [name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`), value]));
 }
 
+/**
+ * Neutral vector client options (maxRetries, timeoutMs, defaultHeaders, ...) in a generated kit's spelling. A
+ * runtime vector host maps them itself; the kernel kit hosts pass the load options to the client constructor
+ * as they are, so the runner spells them: Python takes snake_case keywords and a timeout in seconds, the
+ * TypeScript client a `timeout` in milliseconds. Go kit hosts take no client options from the load.
+ */
+export function clientOptionsFor(target: VectorTarget, kind: "kit" | "runtime", options: Record<string, unknown>): Record<string, unknown> {
+  if (kind === "runtime") return { ...options };
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(options)) {
+    if (name === "timeoutMs" && typeof value === "number") {
+      if (target === "python" || target === "python-async") out.timeout = value / 1000;
+      else out.timeout = value;
+      continue;
+    }
+    out[target === "python" || target === "python-async" ? name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`) : name] = value;
+  }
+  return out;
+}
+
 /** The descriptors and constants of one fixture spec for the given SDK targets (vectors export --descriptors, runtime subjects). */
 export function descriptorsFor(packageRootDir: string, spec: string, targets: readonly SdkTarget[], mint: MintMode = "never", config?: Vector["config"]): DescriptorsLock["specs"][string] {
   const { path, text, graph } = fixture(packageRootDir, spec);

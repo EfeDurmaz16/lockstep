@@ -145,12 +145,12 @@ describe("compareVector", () => {
     expect(unsupportedFields(vector, { attempts: 1, result: { value: {} }, error: { kind: "not-found", status: 404 } })).toEqual([]);
     const proposed = {
       ...vector,
-      call: { mode: "call", then: [{}], options: { headers: { "x-a": "1", "x-b": null }, query: { a: "1" } } },
+      call: { mode: "call", then: [{}, { via: "alias" }], options: { headers: { "x-a": "1", "x-b": null }, query: { a: "1" } } },
       client: { derive: { maxRetries: 0 } },
     } as unknown as Vector;
     const expectation = { result: { requestId: "req_1" }, error: { kind: "missing-credential", at: "construct" } } as unknown as VectorExpect;
     expect(unsupportedFields(proposed, expectation)).toEqual([
-      "call.then", "call.options.query", "call.options.headers.x-b (null)", "client.derive", "expect.result.requestId", "expect.error.at",
+      "call.options.query", "call.then.via", "call.options.headers.x-b (null)", "client.derive", "expect.result.requestId", "expect.error.at",
     ]);
   });
 
