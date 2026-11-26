@@ -201,7 +201,7 @@ export async function planCheck(options: CheckOptions, runtime: RuntimeContext):
     } else {
       let made;
       try {
-        made = await generateTempKit(contract, options.cwd, { maxOmitted: options.maxOmitted ?? DEFAULT_MAX_OMITTED }, runtime);
+        made = await generateTempKit(contract, options.cwd, { maxOmitted: options.maxOmitted ?? DEFAULT_MAX_OMITTED, source: { spec: options.spec, ...(options.load ? { load: { ...options.load, parsed: undefined } } : {}) } }, runtime);
       } catch (error) {
         return cannot(`the kit could not be generated: ${error instanceof Error ? error.message : String(error)}`);
       }

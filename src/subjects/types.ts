@@ -123,6 +123,12 @@ export type KitSubjectId = "ts" | "python" | "python-async" | "go" | "cli" | "mc
 
 export interface TempKitOptions {
   maxOmitted: string;
+  /**
+   * The spec file and the options it was opened with. Given, a spec with LARGE_KIT_OPERATIONS or more
+   * operations has its kit written by a child process (src/subjects/kit-child.ts), so the generator's
+   * heap is gone before the run starts. JSON values only.
+   */
+  source?: { spec: string; load?: Record<string, unknown> };
 }
 
 export type TempKit = { kitDir: string } | { refused: string };

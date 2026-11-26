@@ -91,6 +91,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/standin-run-specs.test.ts", // 3.7 warm; control to stand-in to judge to verdict on the pinned regrade specs
   "test/subjects-adapter.test.ts", // a client class on a wirekit worker (needs dist and uv)
   "test/subjects-docs.test.ts", // 2.5 warm; runs curl, node and uv per README fence
+  "test/subjects-kit-child.test.ts", // generates a 500-operation kit twice, once in a child (needs dist)
   "test/subjects-kit.test.ts", // 2.5 warm; builds the Go host and a uv environment when cold
   "test/targets-ledger-crash.test.ts", // kills a child that runs the built proxy (needs dist)
   "test/targets-policy-10k.test.ts", // 42; the 10,000 read-only plans

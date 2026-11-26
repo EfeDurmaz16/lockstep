@@ -11,8 +11,9 @@
  * Subject: every operation is not-provable with the reason, and `loadFailure()` holds what the
  * engine needs for the load finding. Starting subjects never throws for one subject's sake.
  */
-import { existsSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseOmissionThreshold, withinOmissionThreshold } from "./omitted.js";
 import { toLegacyIr } from "../graph/legacy.js";
 import { generateKit, writeKit } from "../kit/generate.js";
@@ -373,9 +374,31 @@ export async function generateTempKit(contract: Contract, cwd: string, options: 
   if (!withinOmissionThreshold(threshold, omitted, declared)) {
     return { refused: `${omitted} of ${declared} declared operations are omitted, above --max-omitted ${threshold.text}; no kit was generated` };
   }
+  const kitDir = runtime.workspace.scratch("check-kit");
+  if (options.source && contract.graph.operations.size >= LARGE_KIT_OPERATIONS) {
+    // The generator's legacy view of a large spec is most of a gigabyte (Stripe: 0.8 GB of heap for
+    // the view, 1.9 GB resident at the generator's peak), and V8 keeps the pages after it is freed:
+    // a check that generated in process peaked at 2.5 GB. In a child the memory goes with the child.
+    const request = join(runtime.workspace.scratch("check-kit-request"), "request.json");
+    writeFileSync(request, JSON.stringify({ spec: /^[a-z][a-z0-9+.-]*:\/\//i.test(options.source.spec) ? options.source.spec : resolve(options.source.spec), load: options.source.load ?? {}, cwd, kitDir }));
+    // Built code runs dist/src/subjects/kit-child.js beside this file; source run by a test runner uses the build.
+    const here = fileURLToPath(import.meta.url);
+    const child = here.endsWith(".js") ? join(dirname(here), "kit-child.js") : resolve(dirname(here), "../../dist/src/subjects/kit-child.js");
+    const run = await runtime.spawn.run(process.execPath, [child, request], { cwd, timeoutMs: KIT_CHILD_TIMEOUT_MS });
+    if (run.exit !== 0) throw new Error(`the kit generator stopped${run.timedOut ? " (timed out)" : ""}: ${clip(run.stderr.trim() || run.stdout.trim() || `exit ${run.exit ?? run.signal}`, 600)}`);
+    return { kitDir };
+  }
+  writeTempKit(contract, cwd, kitDir);
+  return { kitDir };
+}
+
+/** A spec with this many operations or more gets its kit from a child process (see generateTempKit). */
+export const LARGE_KIT_OPERATIONS = 500;
+const KIT_CHILD_TIMEOUT_MS = 10 * 60_000;
+
+/** The kit of a contract, written into `kitDir`: what generateTempKit does in process and what kit-child.ts does in a child. */
+export function writeTempKit(contract: Contract, cwd: string, kitDir: string): void {
   const inputs = inputsOf({}, { cwd, specOverride: contract.doc.input, specText: contract.doc.text });
   const kit = generateKit(contract.graph, inputs, { view: toLegacyIr(contract.graph, { doc: contract.doc }) });
-  const kitDir = runtime.workspace.scratch("check-kit");
   writeKit(kit, kitDir);
-  return { kitDir };
 }
