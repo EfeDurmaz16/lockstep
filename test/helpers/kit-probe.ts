@@ -4,6 +4,7 @@
  * kit's surface manifest. Nothing here reads the text of an emitted SDK file.
  */
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
@@ -89,4 +90,47 @@ export function contractTypeNames(files: Readonly<Record<string, string>>, targe
   if (!text) throw new Error("the kit has no surface-contract.json");
   const types = (JSON.parse(text) as { types: { names: Partial<Record<string, string>> }[] }).types;
   return new Set(types.map((row) => row.names[target]).filter((name): name is string => Boolean(name)));
+}
+
+/**
+ * Run a TypeScript module at the kit root with node's type stripping (the kit imports `./sdk/index.ts` as a user
+ * of the source does). The module prints one JSON value; that value is returned.
+ */
+export async function tsRun(dir: string, source: string, name = "probe-run.mts"): Promise<unknown> {
+  writeFileSync(join(dir, name), source);
+  const ran = await runAsync(process.execPath, ["--experimental-strip-types", "--no-warnings", join(dir, name)], { cwd: dir, timeoutMs: 120_000 });
+  if (ran.status !== 0) throw new Error(`node exited ${ran.status}\n${ran.stdout}\n${ran.stderr}`);
+  const last = ran.stdout.trim().split("\n").at(-1) ?? "";
+  return JSON.parse(last) as unknown;
+}
+
+export interface Recorded {
+  readonly method: string;
+  readonly url: string;
+  readonly headers: IncomingHttpHeaders;
+  readonly body: string;
+}
+
+/** A loopback HTTP server that records every request and answers each with `answer` (JSON, 200 by default). */
+export async function recordingServer(answer: (request: Recorded) => { status?: number; json?: unknown } = () => ({ json: {} })): Promise<{ url: string; requests: Recorded[]; close(): Promise<void> }> {
+  const requests: Recorded[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.setEncoding("utf8").on("data", (chunk: string) => { body += chunk; });
+    req.on("end", () => {
+      const recorded: Recorded = { method: req.method ?? "", url: req.url ?? "", headers: req.headers, body };
+      requests.push(recorded);
+      const reply = answer(recorded);
+      res.writeHead(reply.status ?? 200, { "content-type": "application/json" });
+      res.end(JSON.stringify(reply.json ?? {}));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+  };
 }
