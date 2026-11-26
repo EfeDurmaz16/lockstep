@@ -65,6 +65,9 @@ export interface RunKitGatesOptions {
 /** Env names the toolchains may inherit (all in PR 2's ENV_ALLOW). */
 const TOOLCHAIN_ENV: readonly string[] = ["GOPATH", "GOROOT", "GOCACHE", "GOMODCACHE", "UV_CACHE_DIR", "UV_PYTHON", "UV_OFFLINE", "XDG_CACHE_HOME", "VIRTUAL_ENV"];
 
+/** Commands whose finding is reported while the commands after them still run. */
+const ADVISORY_GATES: ReadonlySet<string> = new Set(["gofmt", "go-vet"]);
+
 /** Fixed values for the Go toolchain: offline, the installed toolchain, no workspace. */
 const GO_ENV: Readonly<Record<string, string>> = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", CGO_ENABLED: "0", GOMEMLIMIT: "2GiB" };
 
@@ -166,12 +169,11 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
   }
   const absent = [...new Set(pending.map((gate) => gate.command))].find((command) => !options.spawn.which(command));
   if (absent) return [...outcomes, { id: target, target, ok: true, skipped: `no ${absent} on PATH`, ms: 0, output: "" }];
+  // A formatting or vet finding is reported and the build still runs, so those commands start without waiting and
+  // run beside the next one; a command whose failure ends the language is waited for before anything after it.
+  const pendingOutcomes: Promise<GateOutcome>[] = [];
   let stopped: string | undefined;
-  for (const gate of pending) {
-    if (stopped) {
-      outcomes.push({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" });
-      continue;
-    }
+  const runGate = async (gate: PackGate): Promise<GateOutcome> => {
     const spawnOptions: SpawnOptions = {
       cwd: gate.cwd,
       envAllow: TOOLCHAIN_ENV,
@@ -181,16 +183,29 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     const result = await options.spawn.run(gate.command, gate.args, spawnOptions);
     const output = `${result.stdout}${result.stdout && result.stderr ? "\n" : ""}${result.stderr}`.trim();
     if (result.exit !== 0 && gate.unavailable && output.includes(gate.unavailable)) {
-      outcomes.push({ id: gate.id, target, ok: true, skipped: firstLines(output, 1), ms: result.ms, output });
-      stopped = gate.id;
-      continue;
+      return { id: gate.id, target, ok: true, skipped: firstLines(output, 1), ms: result.ms, output };
     }
     // gofmt -l lists the files that are not formatted and still exits 0.
     const ok = result.exit === 0 && !result.timedOut && !(gate.id === "gofmt" && result.stdout.trim() !== "");
-    outcomes.push({ id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output });
-    // A formatting or vet finding is reported and the build still runs; a red compile or import ends the language.
-    if (!ok && gate.id !== "gofmt" && gate.id !== "go-vet") stopped = gate.id;
+    return { id: gate.id, target, ok, ms: result.ms, output: result.timedOut ? `timed out after ${gate.timeoutMs} ms\n${output}`.trim() : output };
+  };
+  for (const gate of pending) {
+    if (stopped) {
+      pendingOutcomes.push(Promise.resolve({ id: gate.id, target, ok: true, skipped: `${stopped} failed`, ms: 0, output: "" }));
+      continue;
+    }
+    const outcome = runGate(gate);
+    pendingOutcomes.push(outcome);
+    if (gate.unavailable === undefined && ADVISORY_GATES.has(gate.id)) {
+      // Awaited below with the rest; until then a spawn error must not count as an unhandled rejection.
+      outcome.catch(() => undefined);
+      continue;
+    }
+    const settled = await outcome;
+    // A tool that cannot run here, or a red compile or import, ends the language.
+    if (settled.skipped || !settled.ok) stopped = gate.id;
   }
+  outcomes.push(...(await Promise.all(pendingOutcomes)));
   return outcomes;
 }
 

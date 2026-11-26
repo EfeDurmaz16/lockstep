@@ -1,0 +1,59 @@
+// The order generate's kit gates run in (src/emit/gates.ts), with a recording Spawner: no toolchain runs. A command
+// whose finding does not end the language (gofmt, go vet) runs beside the next command; a command whose failure
+// ends it (go build) is waited for, and a red one still skips the rest.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import type { KitIdentity } from "../src/client/model.js";
+import { runKitGates } from "../src/emit/gates.js";
+import type { SpawnResult, Spawner } from "../src/runtime/spawn.js";
+
+const kit = mkdtempSync(join(tmpdir(), "lockstep-gates-order-"));
+mkdirSync(join(kit, "go"));
+writeFileSync(join(kit, "go", "go.mod"), "module example.com/x\n\ngo 1.22\n");
+afterAll(() => rmSync(kit, { recursive: true, force: true }));
+
+/** A Spawner that answers each command after `ms` with the exit `exits` gives it, and records when each ran. */
+function recording(exits: Record<string, number>, ms = 60) {
+  const events: string[] = [];
+  const spawn: Spawner = {
+    which: (command) => `/usr/bin/${command}`,
+    run(command, args) {
+      const id = command === "gofmt" ? "gofmt" : `go-${args[0]}`;
+      events.push(`start ${id}`);
+      return new Promise<SpawnResult>((resolve) => setTimeout(() => {
+        events.push(`end ${id}`);
+        const exit = exits[id] ?? 0;
+        resolve({ exit, signal: null, stdout: "", stderr: exit ? `${id} failed` : "", timedOut: false, outputCapped: false, ms, stdoutBytes: new Uint8Array(), aborted: false });
+      }, ms));
+    },
+  };
+  return { spawn, events };
+}
+
+const identity = {} as KitIdentity;
+
+describe("the Go gate's command order", () => {
+  it("runs gofmt and go vet beside go build, and reports them in the listed order", async () => {
+    const { spawn, events } = recording({});
+    const outcomes = await runKitGates(kit, identity, { level: "offline", spawn, targets: ["go"] });
+    expect(outcomes.map((outcome) => [outcome.id, outcome.ok])).toEqual([["gofmt", true], ["go-vet", true], ["go-build", true]]);
+    expect(events.slice(0, 3)).toEqual(["start gofmt", "start go-vet", "start go-build"]);
+  });
+
+  it("still builds after a red vet, and skips go test after a red build", async () => {
+    const { spawn, events } = recording({ "go-vet": 1, "go-build": 1 });
+    const outcomes = await runKitGates(kit, identity, { level: "full", spawn, targets: ["go"] });
+    expect(outcomes.map((outcome) => [outcome.id, outcome.ok, outcome.skipped ?? ""])).toEqual([
+      ["gofmt", true, ""], ["go-vet", false, ""], ["go-build", false, ""], ["go-test", true, "go-build failed"],
+    ]);
+    expect(events).not.toContain("start go-test");
+  });
+
+  it("waits for go build before go test", async () => {
+    const { spawn, events } = recording({});
+    await runKitGates(kit, identity, { level: "full", spawn, targets: ["go"] });
+    expect(events.indexOf("start go-test")).toBeGreaterThan(events.indexOf("end go-build"));
+  });
+});
