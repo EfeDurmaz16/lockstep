@@ -116,7 +116,11 @@ function renderShape(ctx: EmitContext, decl: TypeDecl, variant: TypeVariant, see
       return nullable({ part: join(values, " | "), union: values.length > 1 });
     }
     case "union": {
-      const variants = shape.variants.map((item) => renderUse(ctx, item, variant, seen));
+      // An unconstrained member (`{}` in an anyOf) renders as unknown, which would swallow the declared members
+      // (`string | unknown` is unknown); it is left out while any other member is declared, as the earlier kits did.
+      const rendered = shape.variants.map((item) => renderUse(ctx, item, variant, seen));
+      const declared = rendered.filter((item) => item.part !== "unknown");
+      const variants = declared.length ? declared : rendered;
       if (!variants.length) return nullable({ part: "unknown", union: false });
       return nullable({ part: join(variants.map((item) => grouped(item.part, item.union)), " | "), union: variants.length > 1 || variants[0]!.union });
     }
