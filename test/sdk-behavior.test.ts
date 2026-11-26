@@ -269,7 +269,9 @@ describe("generated TypeScript client behavior", () => {
     expect(source).not.toMatch(/Parameters</);
     expect(source).not.toMatch(/ReturnType</);
     expect(source).toMatch(/^  get\(id: string, options\?: RequestOptions\): APIPromise</m);
-    // Native method docs are one line (summary and route); the runnable example is the pack's (LanguagePack.example).
+    // Native method docs are one line (summary and route) and end with the pack's example call (LanguagePack.example).
+    expect(source).toMatch(/^  \/\*\* .* @example const result = await client\.customers\.get\("[^"]+"\); \*\/\n  get\(id: string/m);
+    expect(source).toMatch(/@example for await \(const item of client\.\w+\.list\([^\n]*\)\) console\.log\(item\);/);
     expect(files["sdk/core/errors.ts"]).toMatch(/export class AuthenticationError extends ApiError/);
   });
 

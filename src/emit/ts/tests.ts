@@ -10,7 +10,7 @@
  * list walked over two pages, one error mapped to its class, one stream when the API has one.
  */
 import { walkableCursorList } from "../descriptor.js";
-import { code, indent, join, lines, SourceFile, type Code, type Part } from "../../codegen/file.js";
+import { code, indent, join, lines, renderPart, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { external, sym } from "../../codegen/sym.js";
 import type { WireField } from "../../client/model.js";
 import type { JsonValue } from "../../source/json.js";
@@ -75,6 +75,15 @@ export function invocation(ctx: EmitContext, method: MethodPlan, all: boolean, c
   }
   const target = [client, ...method.path].reduce((left, right) => member(left, right));
   return { call: code`${target}(${join(args, ", ")})`, sent };
+}
+
+/**
+ * The example call of a method, the one LanguagePack.example answers and the method's @example shows: the required
+ * fields, valued from the spec's examples where they fit, awaited, a list walked with `for await`.
+ */
+export function methodExample(ctx: EmitContext, method: MethodPlan): string {
+  const call = renderPart(invocation(ctx, method, false, "client").call, TS_KIT_WRITER);
+  return method.entry === "list" ? `for await (const item of ${call}) console.log(item);` : `const result = await ${call};`;
 }
 
 function responseOf(ctx: EmitContext, method: MethodPlan, extraHeaders: Record<string, string> = {}): JsonValue {
