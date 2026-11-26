@@ -288,3 +288,52 @@ function variantsOf(symbol: TypeSymbol, target: SdkTarget): TypeVariant[] {
   if (input) return ["input"];
   return ["output"];
 }
+
+/**
+ * The members a union decl is emitted with. A union that reaches itself through unions and aliases alone
+ * (`Node = Node | Leaf`, or `A = B | x` with `B = A | y`) has no spelling in TypeScript (TS2456) or Python, and a
+ * member that is the union again adds no value it can hold. Such a union is written as the members its cycle
+ * reaches that are not themselves on the cycle (`Node = Leaf`; `A = x | y`). Any other union keeps its members
+ * as the spec wrote them. Pure, and the same for every target.
+ */
+export function unionMembers(graph: ApiGraph, id: TypeId): readonly Use[] {
+  const shape = graph.types.get(id)?.shape;
+  if (shape?.kind !== "union") return [];
+  // Decls a union or alias reaches through unions and aliases only.
+  const through = (use: Use): readonly Use[] | undefined => {
+    if (!isTypeRef(use)) return undefined;
+    const next = graph.types.get(use.id)?.shape;
+    return next?.kind === "union" ? next.variants : next?.kind === "alias" ? [next.target] : undefined;
+  };
+  const reachesSelf = (start: Use): boolean => {
+    const seen = new Set<TypeId>();
+    const stack: Use[] = [start];
+    while (stack.length) {
+      const use = stack.pop()!;
+      if (!isTypeRef(use)) continue;
+      if (use.id === id) return true;
+      if (seen.has(use.id)) continue;
+      seen.add(use.id);
+      stack.push(...(through(use) ?? []));
+    }
+    return false;
+  };
+  if (!shape.variants.some(reachesSelf)) return shape.variants;
+  const out: Use[] = [];
+  const kept = new Set<string>();
+  const expanded = new Set<TypeId>([id]);
+  const visit = (use: Use): void => {
+    if (isTypeRef(use) && through(use) && reachesSelf(use)) {
+      if (expanded.has(use.id)) return;
+      expanded.add(use.id);
+      for (const member of through(use)!) visit(member);
+      return;
+    }
+    const key = isTypeRef(use) ? `ref:${use.id}:${use.nullable}` : `scalar:${JSON.stringify(use.scalar)}:${use.nullable}`;
+    if (kept.has(key)) return;
+    kept.add(key);
+    out.push(use);
+  };
+  for (const variant of shape.variants) visit(variant);
+  return out;
+}

@@ -15,7 +15,7 @@ import { sym, type Sym } from "../../codegen/sym.js";
 import { pyString } from "../../codegen/writers/py.js";
 import { isTypeRef, type Scalar, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import type { EmitContext } from "../pack.js";
-import type { EmittedType, TypeVariant } from "../types.js";
+import { unionMembers, type EmittedType, type TypeVariant } from "../types.js";
 import { T, type PyLayout } from "./layout.js";
 
 export type Side = "output" | "input";
@@ -138,8 +138,10 @@ export function pyTyping(ctx: EmitContext, layout: PyLayout): Typing {
       case "scalar": return scalarAnn(shape.scalar, side);
       case "alias": return ann(shape.target, side, quote, depth + 1);
       case "union": {
-        const variants = shape.variants.filter((variant) => !(!isTypeRef(variant) && variant.scalar.kind === "null"));
-        const nullable = variants.length !== shape.variants.length;
+        const members = unionMembers(graph, decl.id);
+        if (!members.length) return "object";
+        const variants = members.filter((variant) => !(!isTypeRef(variant) && variant.scalar.kind === "null"));
+        const nullable = variants.length !== members.length;
         const parts = variants.map((variant) => ann(variant, side, quote, depth + 1));
         const union = parts.length === 0 ? "None" : parts.length === 1 ? parts[0] : code`${T.Union}[${join(parts, ", ")}]`;
         return nullable && parts.length ? optional(union) : union;

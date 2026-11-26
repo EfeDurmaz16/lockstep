@@ -31,7 +31,7 @@ import type { Sym } from "../../codegen/sym.js";
 import { PROFILES } from "../../client/targets/registry.js";
 import { words } from "../../client/names/words.js";
 import { isTypeRef, type Scalar, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
-import type { EmittedType, TypeVariant } from "../types.js";
+import { unionMembers, type EmittedType, type TypeVariant } from "../types.js";
 import { InvalidModelName } from "../pack.js";
 import { GO_ROOT, goFileStem, rootModule, rt, STD, type GoKit } from "./kit.js";
 import { plainProse } from "./prose.js";
@@ -180,7 +180,7 @@ export class GoModels {
     if (shape.kind === "object") return shape.fields.length || shape.discriminator ? "struct" : decl.origin === "component" ? "alias" : undefined;
     if (shape.kind === "enum") return "enum";
     if (shape.kind === "union") {
-      const live = liveVariants(shape.variants, this.kit);
+      const live = liveVariants(unionMembers(this.kit.ctx.graph, decl.id), this.kit);
       if (this.stringUnion(decl)) return "enum";
       if (live.length > 1) return "union";
       return decl.origin === "component" ? "alias" : undefined;
@@ -195,7 +195,7 @@ export class GoModels {
   private stringUnion(decl: TypeDecl): readonly string[] | undefined {
     if (decl.shape.kind !== "union") return undefined;
     const values: string[] = [];
-    for (const variant of liveVariants(decl.shape.variants, this.kit)) {
+    for (const variant of liveVariants(unionMembers(this.kit.ctx.graph, decl.id), this.kit)) {
       const resolved = this.kit.ctx.index.resolve(variant);
       if (resolved.scalar?.kind === "string") continue;
       if (resolved.scalar?.kind === "literal" && typeof resolved.scalar.value === "string") {
@@ -294,7 +294,7 @@ export class GoModels {
       case "tuple": return this.sliceOf(ANY);
       case "enum": return { ...scalarType(shape.base === "string" ? "string" : shape.base === "integer" ? "int64" : "float64"), values: shape.values };
       case "union": {
-        const live = liveVariants(shape.variants, this.kit);
+        const live = liveVariants(unionMembers(this.kit.ctx.graph, decl.id), this.kit);
         const strings = this.stringUnion(decl);
         if (strings) return { ...scalarType("string"), values: strings };
         return live.length === 1 ? this.typeOf(live[0]!, variant) : ANY;
@@ -465,7 +465,7 @@ export class GoModels {
     const module = rootModule(entry.file);
     const variant = entry.emitted.variant;
     const accessors = new Set<string>();
-    const variants = liveVariants(shape.variants, this.kit).map((use) => {
+    const variants = liveVariants(unionMembers(this.kit.ctx.graph, entry.decl.id), this.kit).map((use) => {
       const type = this.typeOf(use, variant);
       const base = `As${accessorName(type)}`;
       let accessor = base;

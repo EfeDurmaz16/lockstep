@@ -17,7 +17,7 @@ import { code, indent, join, lines, SourceFile, type Part } from "../../codegen/
 import { sym, type Sym } from "../../codegen/sym.js";
 import { isTypeRef, type Field, type Scalar, type Shape, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import type { EmitContext } from "../pack.js";
-import { fieldTypeOf, type EmittedType, type TypeVariant } from "../types.js";
+import { fieldTypeOf, unionMembers, type EmittedType, type TypeVariant } from "../types.js";
 import { CORE, propertyKey, shortDoc, TS_KIT_WRITER, tsPath } from "./layout.js";
 
 const writer = TS_KIT_WRITER;
@@ -116,7 +116,7 @@ function renderShape(ctx: EmitContext, decl: TypeDecl, variant: TypeVariant, see
       return nullable({ part: join(values, " | "), union: values.length > 1 });
     }
     case "union": {
-      const variants = shape.variants.map((item) => renderUse(ctx, item, variant, seen));
+      const variants = unionMembers(ctx.graph, decl.id).map((item) => renderUse(ctx, item, variant, seen));
       if (!variants.length) return nullable({ part: "unknown", union: false });
       return nullable({ part: join(variants.map((item) => grouped(item.part, item.union)), " | "), union: variants.length > 1 || variants[0]!.union });
     }
