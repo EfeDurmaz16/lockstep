@@ -17,7 +17,7 @@
  * Pure. No name is decided here: every name is the model's.
  */
 import type { ClientModel, TypeSymbol } from "../client/model.js";
-import type { ApiGraph, GraphIndex, TypeDecl, TypeId } from "../graph/types.js";
+import { isTypeRef, type ApiGraph, type Field, type GraphIndex, type TypeDecl, type TypeId, type Use } from "../graph/types.js";
 import type { OperationKey } from "../match/key.js";
 import type { SdkTarget } from "./contract.js";
 
@@ -49,7 +49,63 @@ export interface TypePlan {
   readonly types: ReadonlyMap<string, EmittedType>;
   /** Module to the types it declares, in a stable order (graph order of first use). Aliases are not listed. */
   readonly modules: ReadonlyMap<string, readonly EmittedType[]>;
+  /** Discriminator tags (discriminatorTags): decl id to tag property to the tag values that name the decl. */
+  readonly tags: DiscriminatorTags;
   ref(id: TypeId, variant: TypeVariant): TypeSym;
+}
+
+export type DiscriminatorTags = ReadonlyMap<TypeId, ReadonlyMap<string, readonly string[]>>;
+
+/**
+ * The tag values each variant of a discriminated union answers to, by tag property: a union's mapping read
+ * backwards (`ITEM -> CatalogItem` gives CatalogItem `type: ITEM`). A variant reached through an alias decl is
+ * the decl the alias names. Pure, and the same for every target.
+ */
+export function discriminatorTags(graph: ApiGraph): DiscriminatorTags {
+  const out = new Map<TypeId, Map<string, string[]>>();
+  const target = (id: TypeId): TypeId => {
+    const seen = new Set<TypeId>();
+    let current = id;
+    for (;;) {
+      const decl = graph.types.get(current);
+      if (!decl || decl.shape.kind !== "alias" || !isTypeRef(decl.shape.target) || seen.has(current)) return current;
+      seen.add(current);
+      current = decl.shape.target.id;
+    }
+  };
+  for (const decl of graph.types.values()) {
+    if (decl.shape.kind !== "union" || !decl.shape.discriminator) continue;
+    const { property, mapping } = decl.shape.discriminator;
+    for (const [tag, id] of Object.entries(mapping)) {
+      const variant = target(id);
+      const byProperty = out.get(variant) ?? new Map<string, string[]>();
+      const values = byProperty.get(property) ?? [];
+      if (!values.includes(tag)) values.push(tag);
+      byProperty.set(property, values);
+      out.set(variant, byProperty);
+    }
+  }
+  return out;
+}
+
+/**
+ * The type a field of `declId` is emitted with: a variant's tag field is the literal tag that names it, so a
+ * union narrows by its tag and a decoder picks the variant by it (design-pr6 5.7, discriminated). Only a tag
+ * field written as a string or a string enum is narrowed, and only when one tag names the variant; any other
+ * field keeps its own type.
+ */
+export function fieldTypeOf(graph: ApiGraph, tags: DiscriminatorTags, declId: TypeId, field: Field): Use {
+  const values = tags.get(declId)?.get(field.wire);
+  if (!values || values.length !== 1) return field.type;
+  const use = field.type;
+  const stringLike = isTypeRef(use)
+    ? (() => {
+      const shape = graph.types.get(use.id)?.shape;
+      return shape?.kind === "enum" && shape.base === "string" && shape.values.includes(values[0]!);
+    })()
+    : use.scalar.kind === "string" && use.scalar.format === undefined;
+  if (!stringLike) return use;
+  return { scalar: { kind: "literal", value: values[0]! }, nullable: Boolean(use.nullable), origin: use.origin };
 }
 
 const SHARED = "shared";
@@ -193,6 +249,7 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
     target,
     types,
     modules: frozenModules,
+    tags: discriminatorTags(graph),
     ref(id: TypeId, variant: TypeVariant): TypeSym {
       let emitted = types.get(key(id, variant));
       if (!emitted) throw new Error(`planTypes: ${id} has no ${variant} type in ${target}`);

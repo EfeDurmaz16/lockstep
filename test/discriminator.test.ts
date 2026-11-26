@@ -1,4 +1,4 @@
-import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
+import { pyProbe, tsProbe, writeKit } from "./helpers/kit-probe.js";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -34,14 +34,33 @@ describe("discriminated unions", () => {
     expect(item.properties.type).toEqual({ kind: "string", enum: ["ITEM"], nullable: false });
   });
 
-  it("emits TypeScript unions and Python Literals", () => {
-    const files = generateSurfaces(ir).files;
-    expect(tsSdkSource(files)).toContain("export type CatalogObject = CatalogItem | CatalogCategory");
-    expect(tsSdkSource(files)).toContain('type: "ITEM"');
-    expect(tsSdkSource(files)).toContain('type: "CATEGORY"');
-    expect(pySdkSource(files)).toMatch(/CatalogObjectType = (Union\[(?:"CatalogItemType"|CatalogItemType), (?:"CatalogCategoryType"|CatalogCategoryType)\]|(?:"CatalogItemType"|CatalogItemType) \| (?:"CatalogCategoryType"|CatalogCategoryType))/);
-    expect(pySdkSource(files)).toContain('Literal["ITEM"]');
-    expect(pySdkSource(files)).toContain('Literal["CATEGORY"]');
+  it("emits TypeScript unions and Python Literals", async () => {
+    // Class (b): the union narrows by its tag in a consumer compiled against the kit, and the Python kit
+    // decodes each row into the variant its tag names over a real socket.
+    const dir = writeKit(generateSurfaces(ir).files, "catalog");
+    expect(tsProbe(dir, `import type { CatalogCategory, CatalogItem, CatalogObject } from "./sdk/index.ts";
+export function label(row: CatalogObject): string {
+  if (row.type === "ITEM") return row.variation;
+  return row.path;
+}
+export const item: CatalogItem = { type: "ITEM", name: "n", variation: "v" };
+export const category: CatalogCategory = { type: "CATEGORY", name: "n", path: "/p" };
+// @ts-expect-error an item answers to its own tag only
+export const wrong: CatalogItem = { type: "CATEGORY", name: "n", variation: "v" };
+`)).toEqual([]);
+    const server = await startReferenceServer(ir);
+    try {
+      const decoded = await pyProbe(dir, `import json
+from catalog import CatalogClient
+rows = CatalogClient(base_url=${JSON.stringify(server.url)}).catalog.list()
+print(json.dumps([[type(row).__name__, row.type_] for row in rows]))
+`) as [string, string][];
+      expect(decoded.length).toBeGreaterThan(1);
+      for (const [cls, tag] of decoded) expect(cls).toBe(tag === "ITEM" ? "CatalogItemType" : "CatalogCategoryType");
+      expect(decoded.some(([, tag]) => tag === "CATEGORY")).toBe(true);
+    } finally {
+      await server.close();
+    }
   });
 
   it("validates by discriminator instead of first match", () => {

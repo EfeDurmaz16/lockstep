@@ -17,7 +17,7 @@ import { pyString, pyWriter } from "../../codegen/writers/py.js";
 import { PY_TYPE_RESERVED, PYDANTIC_MODEL_RESERVED } from "../../client/targets/registry.js";
 import { isTypeRef, type Field, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import { InvalidModelName, type EmitContext } from "../pack.js";
-import type { EmittedType } from "../types.js";
+import { fieldTypeOf, type EmittedType } from "../types.js";
 import { localImports, T, type PyLayout } from "./layout.js";
 import { pyIdentifier, pyTyping, walkShape, type AnnOptions, type Side, type Typing } from "./typing.js";
 
@@ -87,7 +87,7 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
     const module = layout.moduleOf(planned);
     const decls: Decl[] = [];
     for (const entry of entries) {
-      const decl = ctx.graph.types.get(entry.id);
+      const decl = withTags(ctx, ctx.graph.types.get(entry.id));
       if (!pyIdentifier(entry.name)) throw new InvalidModelName("python", entry.name, `type ${entry.id}`);
       decls.push({ entry, name: entry.name, side: entry.variant === "input" ? "input" : "output", twin: false, decl });
       emittedTypes.set(entry.id, entry.name);
@@ -172,6 +172,13 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
 
   files.push(...typesTable(layout, exports));
   return { files, exports, typing, emittedTypes: [...emittedTypes].map(([id, name]) => ({ id, name })) };
+}
+
+/** The decl with each variant tag field narrowed to its literal tag (src/emit/types.ts fieldTypeOf). */
+function withTags(ctx: EmitContext, decl: TypeDecl | undefined): TypeDecl | undefined {
+  if (!decl || decl.shape.kind !== "object" || !ctx.types.tags.has(decl.id)) return decl;
+  const fields = decl.shape.fields.map((field) => ({ ...field, type: fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field) }));
+  return { ...decl, shape: { ...decl.shape, fields } };
 }
 
 function declaration(layout: PyLayout, typing: Typing, item: Decl, options: AnnOptions, quote: (symbol: Sym) => boolean): Code {
