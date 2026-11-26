@@ -2,7 +2,7 @@
 // run opened it with and writes its kit into the folder named in the request file. It holds no
 // credential and reads nothing but the request and the spec.
 import { readFileSync } from "node:fs";
-import { openContract } from "../contract/doc.js";
+import { openApi } from "../graph/lower.js";
 import { writeTempKit } from "./kit.js";
 
 interface KitRequest {
@@ -18,4 +18,6 @@ if (!file) {
   process.exit(2);
 }
 const request = JSON.parse(readFileSync(file, "utf8")) as KitRequest;
-writeTempKit(openContract(request.spec, request.load), request.cwd, request.kitDir);
+// The graph and the document are all the generator reads: the contract around them (validators,
+// operations) is not built here, so its memory is not spent twice.
+writeTempKit(openApi(request.spec, request.load), request.cwd, request.kitDir);

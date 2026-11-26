@@ -384,7 +384,11 @@ export async function generateTempKit(contract: Contract, cwd: string, options: 
     // Built code runs dist/src/subjects/kit-child.js beside this file; source run by a test runner uses the build.
     const here = fileURLToPath(import.meta.url);
     const child = here.endsWith(".js") ? join(dirname(here), "kit-child.js") : resolve(dirname(here), "../../dist/src/subjects/kit-child.js");
-    const run = await runtime.spawn.run(process.execPath, [child, request], { cwd, timeoutMs: KIT_CHILD_TIMEOUT_MS });
+    // A heap ceiling makes V8 collect sooner instead of growing: Stripe's child peaked at 1.8 GB
+    // resident, 1.7 GB with it, at the same speed. A spec whose kit needs more heap than the
+    // ceiling runs out of memory in the child, and is generated again without one.
+    let run = await runtime.spawn.run(process.execPath, [`--max-old-space-size=${KIT_CHILD_HEAP_MB}`, child, request], { cwd, timeoutMs: KIT_CHILD_TIMEOUT_MS });
+    if (run.exit !== 0 && /heap out of memory|Allocation failed/i.test(run.stderr)) run = await runtime.spawn.run(process.execPath, [child, request], { cwd, timeoutMs: KIT_CHILD_TIMEOUT_MS });
     if (run.exit !== 0) throw new Error(`the kit generator stopped${run.timedOut ? " (timed out)" : ""}: ${clip(run.stderr.trim() || run.stdout.trim() || `exit ${run.exit ?? run.signal}`, 600)}`);
     return { kitDir };
   }
@@ -395,9 +399,11 @@ export async function generateTempKit(contract: Contract, cwd: string, options: 
 /** A spec with this many operations or more gets its kit from a child process (see generateTempKit). */
 export const LARGE_KIT_OPERATIONS = 500;
 const KIT_CHILD_TIMEOUT_MS = 10 * 60_000;
+/** The child's V8 old-space ceiling, in MB; see generateTempKit. */
+export const KIT_CHILD_HEAP_MB = 1536;
 
 /** The kit of a contract, written into `kitDir`: what generateTempKit does in process and what kit-child.ts does in a child. */
-export function writeTempKit(contract: Contract, cwd: string, kitDir: string): void {
+export function writeTempKit(contract: Pick<Contract, "graph" | "doc">, cwd: string, kitDir: string): void {
   const inputs = inputsOf({}, { cwd, specOverride: contract.doc.input, specText: contract.doc.text });
   const kit = generateKit(contract.graph, inputs, { view: toLegacyIr(contract.graph, { doc: contract.doc }) });
   writeKit(kit, kitDir);

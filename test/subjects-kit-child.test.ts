@@ -42,13 +42,44 @@ describe("the kit of a large spec", () => {
     const runtime = createRuntimeContext({ cwd: scratch, processEnv: process.env, cacheDir: join(scratch, "cache") });
     try {
       const spawned: string[] = [];
-      const watched = { ...runtime, spawn: { ...runtime.spawn, run: (command: string, args: readonly string[], options: Parameters<typeof runtime.spawn.run>[2]) => { spawned.push(args[0] ?? ""); return runtime.spawn.run(command, args, options); } } };
+      const watched = { ...runtime, spawn: { ...runtime.spawn, run: (command: string, args: readonly string[], options: Parameters<typeof runtime.spawn.run>[2]) => { spawned.push(args.join(" ")); return runtime.spawn.run(command, args, options); } } };
       const made = await generateTempKit(contract, scratch, { maxOmitted: "100%", source: { spec } }, watched);
       if (!("kitDir" in made)) throw new Error(made.refused);
-      expect(spawned.some((entry) => entry.endsWith("kit-child.js"))).toBe(true);
+      expect(spawned).toHaveLength(1);
+      expect(spawned[0]).toMatch(/^--max-old-space-size=\d+ .*kit-child\.js /);
       const inProcess = join(scratch, "in-process");
       writeTempKit(contract, scratch, inProcess);
       expect(files(made.kitDir)).toEqual(files(inProcess));
+    } finally {
+      await runtime.workspace.dispose();
+    }
+  }, 180_000);
+
+  it("is generated again without the heap ceiling when the child runs out of memory under it", async () => {
+    const spec = join(scratch, "big2.json");
+    writeFileSync(spec, bigSpec(LARGE_KIT_OPERATIONS));
+    const contract = openContract(spec);
+    const runtime = createRuntimeContext({ cwd: scratch, processEnv: process.env, cacheDir: join(scratch, "cache2") });
+    try {
+      const spawned: string[] = [];
+      const run = runtime.spawn.run.bind(runtime.spawn);
+      const watched = {
+        ...runtime,
+        spawn: {
+          ...runtime.spawn,
+          run: async (command: string, args: readonly string[], options: Parameters<typeof runtime.spawn.run>[2]) => {
+            spawned.push(args.join(" "));
+            // What V8 prints when the ceiling is reached; the child is not started for it.
+            if (args[0]?.startsWith("--max-old-space-size=")) return { exit: 134, signal: null, stdout: "", stderr: "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory", timedOut: false, outputCapped: false, ms: 1, stdoutBytes: new Uint8Array(), aborted: false };
+            return run(command, args, options);
+          },
+        },
+      };
+      const made = await generateTempKit(contract, scratch, { maxOmitted: "100%", source: { spec } }, watched);
+      if (!("kitDir" in made)) throw new Error(made.refused);
+      expect(spawned).toHaveLength(2);
+      expect(spawned[1]).not.toContain("--max-old-space-size");
+      expect(files(made.kitDir).size).toBeGreaterThan(10);
     } finally {
       await runtime.workspace.dispose();
     }
