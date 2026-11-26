@@ -12,14 +12,15 @@ import { pathToFileURL } from "node:url";
 import { spawnPython } from "../../src/python-floor.js";
 import { writeGenerated } from "../../src/write.js";
 
-/** The requests a local server saw (path, query and headers), answering each with `reply(path)`. */
-export async function recorder(reply: (path: string) => { type: string; body: string }): Promise<{ url: string; seen: Array<{ path: string; query: string; headers: IncomingHttpHeaders }>; close: () => Promise<void> }> {
-  const seen: Array<{ path: string; query: string; headers: IncomingHttpHeaders }> = [];
+/** The requests a local server saw (path, query, headers and body), answering each with `reply(path)`. */
+export async function recorder(reply: (path: string) => { type: string; body: string }): Promise<{ url: string; seen: Array<{ path: string; query: string; headers: IncomingHttpHeaders; body: string }>; close: () => Promise<void> }> {
+  const seen: Array<{ path: string; query: string; headers: IncomingHttpHeaders; body: string }> = [];
   const server = createServer((req, res) => {
-    req.resume();
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
       const [path = "/", query = ""] = (req.url ?? "/").split("?");
-      seen.push({ path, query, headers: req.headers });
+      seen.push({ path, query, headers: req.headers, body: Buffer.concat(chunks).toString("utf8") });
       const answer = reply(path);
       res.writeHead(200, { "content-type": answer.type });
       res.end(answer.body);
@@ -66,6 +67,7 @@ export async function pyKit(files: Record<string, string>, url: string, body: st
 export interface ManifestOp {
   key: string;
   operationId?: string;
+  pageable: boolean;
   ts: { path: string[] };
   python: { path: string[] };
   go?: { service: string; method: string };
