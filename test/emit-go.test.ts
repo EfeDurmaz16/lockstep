@@ -274,7 +274,7 @@ describe("the Go pack's files and settings", () => {
     for (const row of result.emitted.operations) expect(goPack.binding(ctx, row.key)).toEqual(row.binding);
     expect(goPack.binding(ctx, LIST_ORDERS)).toMatchObject({ kind: "go", service: "Orders", method: "List", params: { type: "OrdersListParams", byValue: false }, pager: "ListAutoPaging" });
     expect(goPack.gates("/kit", ctx.model.identity).map((gate) => [gate.id, gate.level, gate.cwd])).toEqual([
-      ["gofmt", "fast", "/kit/go"], ["go-vet", "fast", "/kit/go"], ["go-build", "fast", "/kit/go"], ["go-test", "full", "/kit/go"],
+      ["gofmt", "offline", "/kit/go"], ["go-vet", "offline", "/kit/go"], ["go-build", "offline", "/kit/go"], ["go-test", "full", "/kit/go"],
     ]);
   });
 });
