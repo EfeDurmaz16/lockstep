@@ -1,10 +1,11 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { strictTypeErrors } from "../src/check.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
+import { contractTypeNames, manifestOperations, pyProbe, tsProbe } from "./helpers/kit-probe.js";
 
 const SURFACES = ["sdk.ts", "cli.ts", "mcp.ts"];
 
@@ -108,10 +109,17 @@ const WEB_RUNTIME_SCHEMAS = JSON.stringify({
   },
 });
 
-function generate(id: string, spec: string): string {
+// Design 6.8 class (b): names through surface-manifest.v2.json and surface-contract.json, and the kit itself
+// through strict tsc over a consumer and through importing the Python package.
+function generate(id: string, spec: string): { dir: string; files: Record<string, string> } {
   const dir = mkdtempSync(join(tmpdir(), `lockstep-reserved-${id}-`));
-  writeGenerated(dir, generateSurfaces(parseOpenApi(`${id}.json`, spec), { sanitizeIds: true }).files);
-  return dir;
+  const files = generateSurfaces(parseOpenApi(`${id}.json`, spec), { sanitizeIds: true }).files;
+  writeGenerated(dir, files);
+  return { dir, files };
+}
+
+function resources(files: Record<string, string>, target: "ts" | "python"): string[] {
+  return manifestOperations(files).map((operation) => operation[target]?.path[0] ?? "");
 }
 
 function assertClean(dir: string, surfaces: string[] = SURFACES): void {
@@ -122,15 +130,18 @@ function assertClean(dir: string, surfaces: string[] = SURFACES): void {
 
 describe("reserved-name collisions", () => {
   it("renames a resource named `request` so it never shadows the client's request method", () => {
-    const dir = generate("request-resource", REQUEST_RESOURCE);
+    const { dir, files } = generate("request-resource", REQUEST_RESOURCE);
     assertClean(dir);
-    // The resource is still reachable under a deterministic renamed accessor.
-    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
-    expect(sdk).toMatch(/\brequest_2\s*:/);
-    expect(sdk).toMatch(/this\.request_2\s*=/);
+    // The resource is still reachable under a deterministic renamed accessor, and request stays the method.
+    expect(resources(files, "ts")).toEqual(["request_2"]);
+    expect(tsProbe(dir, `import { ReqClient } from "./sdk/index.ts";
+const client = new ReqClient({ apiKey: "k" });
+export const resource = client.request_2.create;
+export const escape: Promise<unknown> = client.request("GET", "/request");
+`)).toEqual([]);
   });
 
-  it("renames Python resources that collide with client lifecycle and raw-response members", () => {
+  it("renames Python resources that collide with client lifecycle and raw-response members", async () => {
     const spec = JSON.stringify({
       openapi: "3.1.0",
       info: { title: "Shadow", version: "1" },
@@ -152,50 +163,53 @@ describe("reserved-name collisions", () => {
         },
       },
     });
-    const dir = generate("py-members", spec);
-    const py = readFileSync(join(dir, "sdk.py"), "utf8");
+    const { dir, files } = generate("py-members", spec);
     // The colliding resources stay reachable under deterministic renames.
-    expect(py).toMatch(/self\.with_raw_response_2(?:: [A-Za-z_0-9]+)? = /);
-    expect(py).toMatch(/self\.close_2(?:: [A-Za-z_0-9]+)? = /);
+    expect(resources(files, "python").sort()).toEqual(["close_2", "with_raw_response_2"]);
     // The client's own members survive: raw-response projection and lifecycle close.
-    expect(py).toMatch(/self\.with_raw_response(?:: _WithRawResponse)? = _WithRawResponse\(self\)/);
-    expect(py).toMatch(/\n    def close\(self\) -> None:/);
+    const members = await pyProbe(dir, `import json
+from shadow import ShadowClient
+client = ShadowClient(api_key="k")
+print(json.dumps({
+    "close": callable(client.close) and not hasattr(client.close, "list"),
+    "raw": type(client.with_raw_response).__name__,
+    "close_2": hasattr(client.close_2, "list"),
+    "with_raw_response_2": hasattr(client.with_raw_response_2, "list"),
+}))
+`);
+    expect(members).toEqual({ close: true, raw: "WithRawResponse", close_2: true, with_raw_response_2: true });
   });
 
   it("renames a vendor schema named `ConflictError` so it never collides with the error taxonomy", () => {
-    const dir = generate("conflict-error", CONFLICT_ERROR_SCHEMA);
+    const { dir, files } = generate("conflict-error", CONFLICT_ERROR_SCHEMA);
     assertClean(dir);
     // Both the generated error class and the vendor type survive, under distinct names.
-    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
-    expect(sdk).toMatch(/export class ConflictError extends ApiError/);
-    expect(sdk).toMatch(/ConflictErrorSchema/);
+    expect(contractTypeNames(files, "ts")).toContain("ConflictErrorSchema");
+    expect(tsProbe(dir, `import { ApiError, ConflictError, type ConflictErrorSchema } from "./sdk/index.ts";
+export const taxonomy: typeof ApiError = ConflictError;
+export const vendor: ConflictErrorSchema = { type: "t", status: 409, message: "m" };
+`)).toEqual([]);
   });
 
   it("renames vendor schemas that collide with ambient Web runtime types", () => {
-    const dir = generate("web-runtime", WEB_RUNTIME_SCHEMAS);
+    const { dir, files } = generate("web-runtime", WEB_RUNTIME_SCHEMAS);
     writeFileSync(join(dir, "consumer.ts"), [
       'import { WebRuntimeNamesClient } from "./sdk.ts";',
       "new WebRuntimeNamesClient({ fetch: globalThis.fetch });",
       "",
     ].join("\n"));
     assertClean(dir, [...SURFACES, "webhooks.ts", "consumer.ts"]);
-    const sdk = readFileSync(join(dir, "sdk.ts"), "utf8");
-    expect(sdk).toMatch(/URLSchema/);
-    expect(sdk).toMatch(/BlobSchema/);
-    expect(sdk).toMatch(/RequestInfoSchema/);
-    expect(sdk).toMatch(/PromiseLikeSchema/);
-    expect(sdk).toMatch(/ReadableStreamDefaultReaderSchema/);
-    expect(sdk).toMatch(/Uint8ArraySchema/);
-    expect(sdk).toMatch(/APIResponseHandleSchema/);
-    expect(sdk).toMatch(/WebhookEventSchema/);
-    expect(sdk).toMatch(/WebhookHeaderBagSchema/);
-    expect(sdk).toMatch(/WebhookHeadersSchema/);
-    expect(sdk).toMatch(/WebhookVerificationErrorSchema/);
-    expect(sdk).toMatch(/VerifyWebhookOptionsSchema/);
-    expect(sdk).toMatch(/AsyncIterableSchema/);
-    expect(sdk).toMatch(/AsyncIterableIteratorSchema/);
-    expect(sdk).toMatch(/IteratorResultSchema/);
-    expect(sdk).toMatch(/ExcludeSchema/);
-    expect(sdk).toMatch(/WeakSetSchema/);
+    const names = contractTypeNames(files, "ts");
+    for (const name of [
+      "URLSchema", "BlobSchema", "RequestInfoSchema", "PromiseLikeSchema", "ReadableStreamDefaultReaderSchema", "Uint8ArraySchema",
+      "APIResponseHandleSchema", "WebhookEventSchema", "WebhookHeaderBagSchema", "WebhookHeadersSchema", "WebhookVerificationErrorSchema",
+      "VerifyWebhookOptionsSchema", "AsyncIterableSchema", "AsyncIterableIteratorSchema", "IteratorResultSchema", "ExcludeSchema", "WeakSetSchema",
+    ]) expect(names).toContain(name);
+    // The renamed vendor types are exported beside the Web globals they would have shadowed.
+    expect(tsProbe(dir, `import type { URLSchema, BlobSchema, Uint8ArraySchema } from "./sdk/index.ts";
+export const url: URL = new URL("https://x.example");
+export const blob: Blob = new Blob([]);
+export type Vendor = [URLSchema, BlobSchema, Uint8ArraySchema];
+`)).toEqual([]);
   });
 });
