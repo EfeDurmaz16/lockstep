@@ -497,13 +497,13 @@ function transpile(dir: string, files: string[]): void {
 }
 
 async function loadLockstep(ir: ApiIR, dir: string, server: ServeHandle): Promise<CompareMethod[] | string> {
-  writeGenerated(dir, { "sdk.ts": generateSurfaces(ir, { sanitizeIds: true }).files["sdk.ts"] ?? "" });
-  transpile(dir, ["sdk.ts"]);
+  // The whole kit, loaded through the build it ships (dist/sdk.mjs re-exports the dist/sdk module tree).
+  writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
   try {
-    const mod = (await import(pathToFileURL(join(dir, "sdk.js")).href)) as Record<string, unknown>;
-    const Ctor = mod[clientClassName(ir)] as new (opts: { baseUrl: string; token?: string }) => object;
+    const mod = (await import(pathToFileURL(join(dir, "dist/sdk.mjs")).href)) as Record<string, unknown>;
+    const Ctor = mod[clientClassName(ir)] as new (opts: { baseUrl: string; apiKey?: string }) => object;
     if (typeof Ctor !== "function") return `lockstep client ${clientClassName(ir)} missing after emit`;
-    const client = new Ctor({ baseUrl: server.url, token: server.token });
+    const client = new Ctor({ baseUrl: server.url, ...(server.token ? { apiKey: server.token } : {}) });
     return discoverMethods(client);
   } catch (error) {
     return `lockstep emit failed: ${error instanceof Error ? error.message : String(error)}`;
