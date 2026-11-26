@@ -130,8 +130,9 @@ export const BOOLEAN_FLAGS = new Set([
   "--explain",
   "--fresh", "--why", "--md", "--strict",
   "--skip-go-gate",
-  // generate's kit gates (src/emit/gates.ts): every language, or a list as --skip-gates=ts,python,go; --gate=full adds the test runners.
-  "--skip-gates", "--gate=full",
+  // generate's kit gates (src/emit/gates.ts): every language, or a list as --skip-gates=ts,python,go; --gate=fast names
+  // the compile gates explicitly, --gate=full adds the test runners.
+  "--skip-gates", "--gate=fast", "--gate=full",
   "--no-registry",
   "--fail-on-auth", "--require-live",
   // Hidden: `inspect --graph` prints the model block alone, with graphBytes.
