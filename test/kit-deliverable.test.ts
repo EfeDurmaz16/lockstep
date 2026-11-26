@@ -21,7 +21,9 @@ describe("kit deliverable", () => {
     expect(first["openapi.yaml"]).toContain("Cold Notes");
     expect(first["lockstep.yaml"]).toContain("spec: ./openapi.yaml");
     expect(first["lockstep.yaml"]).toContain("out: .");
-    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none" }));
+    // The kit's nightly job reads the kit's own variables (surface-contract.json identity).
+    const identity = (JSON.parse(first["surface-contract.json"]!) as { identity: { credentialEnv: string; baseUrlEnv: string } }).identity;
+    expect(first["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(ir), version: "0.1.0", auth: (ir.authScheme?.kind ?? ir.auth) !== "none", credentialEnv: identity.credentialEnv, baseUrlEnv: identity.baseUrlEnv }));
     expect(first["ci/canonicalize-npm.mjs"]).toBe(renderCanonicalNpmScript());
     // Maintainer mechanics live beside the user README, never inside it.
     expect(first["MAINTAINING.md"]).toContain("## Ownership");
@@ -59,7 +61,7 @@ describe("kit deliverable", () => {
     const harborText = readFileSync(harborPath, "utf8");
     const harbor = parseOpenApi(harborPath, harborText);
     const files = generateSurfaces(harbor).files;
-    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true }));
+    expect(files["ci/lockstep.yml"]).toBe(renderReleaseWorkflow({ publish: {}, names: packageNames(harbor), version: "0.1.0", auth: true, credentialEnv: "HARBOR_API_KEY", baseUrlEnv: "HARBOR_BASE_URL" }));
     expect(files["openapi.yaml"]).toBeUndefined();
     expect(files["MAINTAINING.md"]).toContain("You own this folder");
     const check = await runLocalCheck(harbor, { limit: 4, claims: true, files });

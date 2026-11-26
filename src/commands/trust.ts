@@ -7,7 +7,7 @@ import type { CommandContext } from "./registry.js";
 import { graphqlProjectName, loadOpenApi, projectOf, refuseStub, reportJudgment, specFrom } from "./shared.js";
 import { exitAfterOutput } from "./exit.js";
 
-export async function run({ argv }: CommandContext): Promise<void> {
+export async function run({ argv, runtime }: CommandContext): Promise<void> {
   const project = projectOf(argv);
   refuseStub("trust", argv, project);
   const ir = loadOpenApi(specFrom(argv, project), {
@@ -20,7 +20,8 @@ export async function run({ argv }: CommandContext): Promise<void> {
   const limitRaw = arg("--limit", argv);
   const limit = limitRaw === undefined ? undefined : Number(limitRaw);
   // LOCKSTEP_TOKEN, else the variable the project names (api.tokenEnv): a kit's nightly job sets only its own.
-  const named = project?.tokenEnv && project.tokenEnv !== "LOCKSTEP_TOKEN" ? process.env[project.tokenEnv] : undefined;
+  // The runtime's environment view keeps the project's token names (projectNames), so no ambient read is added.
+  const named = project?.tokenEnv && project.tokenEnv !== "LOCKSTEP_TOKEN" ? runtime.env.get(project.tokenEnv) : undefined;
   const token = process.env.LOCKSTEP_TOKEN || named;
   const report = await runTrust(ir, {
     baseUrl,

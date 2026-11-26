@@ -103,7 +103,8 @@ describe("rendered workflows on a clean runner", () => {
     const result = await runWorkflowJob({ workflow, job: "nightly", workspace: kit, actionPath: ROOT, event: "schedule" });
     expect(result.ok).toBe(false);
     const require = step(result, "Require the API secrets");
-    expect(require.output).toContain("set GitHub secret LOCKSTEP_TOKEN");
+    // A kit's nightly job names the kit's own credential variable (cold-start/CS-06).
+    expect(require.output).toContain("set GitHub secret HARBOR_API_KEY");
     expect(step(result, "Compare the spec with the live API (GET only)").status).toBe("skipped");
   }, 60_000);
 
@@ -118,7 +119,7 @@ describe("rendered workflows on a clean runner", () => {
         workspace: kit,
         actionPath: ROOT,
         event: "schedule",
-        secrets: { LOCKSTEP_TOKEN: server.token, LOCKSTEP_BASE_URL: server.url },
+        secrets: { HARBOR_API_KEY: server.token, HARBOR_BASE_URL: server.url },
       });
       expect(result.ok, transcript(result)).toBe(true);
       const trust = step(result, "Compare the spec with the live API (GET only)");

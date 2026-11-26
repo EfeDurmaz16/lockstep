@@ -14,7 +14,7 @@ type Kind = "replace" | "replaceAll" | "split-join" | "new RegExp";
 
 /** file and kind, with the reason it is not a text patch. */
 const ALLOWED: ReadonlyArray<{ file: string; kind: Kind; count: number; why: string }> = [
-  { file: "src/emit/go/prose.ts", kind: "replace", count: 3, why: "strips Markdown headings, list markers and link definitions from the spec's own prose (input), before the doc comment is built" },
+  { file: "src/emit/go/prose.ts", kind: "replace", count: 4, why: "strips Markdown headings, list markers and link definitions, and keeps one of a doubled backquote or apostrophe (gofmt would rewrite it), in the spec's own prose (input), before the doc comment is built" },
   { file: "src/emit/go/kit.ts", kind: "new RegExp", count: 1, why: "tests a file stem against Go's build-constraint suffixes (GOOS, GOARCH, _test); it builds no code" },
   { file: "src/emit/go/tests.ts", kind: "split-join", count: 1, why: "fills the route template with a test value to compute the path the emitted test expects on the wire; the result is a value, not code" },
 ];
