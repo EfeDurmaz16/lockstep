@@ -272,8 +272,9 @@ export class Page<Item, Body = unknown> {
 
   async getNextPage(): Promise<Page<Item, Body>> {
     const next = this.next;
-    if (next.done) throw new ValidationError({ message: "this is the last page" });
     if ("error" in next) throw next.error;
+    // Narrowed by "in", not by done: a consumer compiling the kit without strictNullChecks narrows only that way.
+    if (!("edit" in next)) throw new ValidationError({ message: "this is the last page" });
     return fetchPage<Item, Body>(this.context, applyEdit(this.request, next.edit));
   }
 
