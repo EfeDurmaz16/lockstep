@@ -32,6 +32,7 @@ import type { PackGate } from "./pack.js";
 import { packOf } from "./registry.js";
 import { GO_ROOT } from "./go/kit.js";
 import { PY_SRC } from "./python/layout.js";
+import type { GateLevel } from "./gate-flags.js";
 import { SURFACE_FILES, type TsChecks } from "./ts-check.js";
 
 export interface GateOutcome {
@@ -44,7 +45,7 @@ export interface GateOutcome {
   readonly output: string;
 }
 
-export type GateLevel = "offline" | "fast" | "full";
+export { gateLevel, gateTargets, type GateLevel } from "./gate-flags.js";
 
 const RANK: Readonly<Record<GateLevel, number>> = { offline: 0, fast: 1, full: 2 };
 
@@ -379,13 +380,6 @@ function startEarlyGo(kitDir: string, identity: KitIdentity, rendered: ReadonlyM
   };
 }
 
-/** The level `generate` runs: `--gate=fast`, `--gate=full`, else offline (also spelled `--gate=offline`). */
-export function gateLevel(argv: readonly string[]): GateLevel {
-  if (argv.includes("--gate=full")) return "full";
-  if (argv.includes("--gate=fast")) return "fast";
-  return "offline";
-}
-
 /** True when a gate ran and failed. */
 export function gatesFailed(outcomes: readonly GateOutcome[]): boolean {
   return outcomes.some((outcome) => !outcome.ok && !outcome.skipped);
@@ -447,19 +441,4 @@ export function tscErrors(outcomes: readonly GateOutcome[]): TscError[] {
     }
   }
   return errors;
-}
-
-/** `--skip-gates` (every language), `--skip-gates=ts,go`, and `--skip-go-gate` (an alias of `--skip-gates=go`). */
-export function gateTargets(argv: readonly string[]): { targets: readonly SdkTarget[] } | { error: string } {
-  const skipped = new Set<SdkTarget>();
-  for (const value of argv) {
-    if (value === "--skip-go-gate") skipped.add("go");
-    if (value === "--skip-gates") for (const target of SDK_TARGETS) skipped.add(target);
-    if (!value.startsWith("--skip-gates=")) continue;
-    for (const name of value.slice("--skip-gates=".length).split(",")) {
-      if (!(SDK_TARGETS as readonly string[]).includes(name)) return { error: `--skip-gates takes ts, python or go, got ${JSON.stringify(name)}` };
-      skipped.add(name as SdkTarget);
-    }
-  }
-  return { targets: SDK_TARGETS.filter((target) => !skipped.has(target)) };
 }
