@@ -118,7 +118,12 @@ export class Credentials {
       (placed as { oauth: boolean }).oauth = true;
     } else value = typeof source.value === "function" ? await source.value() : source.value;
     placed.secrets.push(value);
-    if (placement === "bearer") headers.set("authorization", `Bearer ${value}`);
+    // A header the caller already set (default headers, a declared header parameter) outranks the credential, as in
+    // Python, Go and the HTTP oracle.
+    const named = placement === "bearer" || placement === "basic" ? "authorization" : "header" in placement ? placement.header : undefined;
+    if (named !== undefined && headers.has(named)) return;
+    // A token that already names its scheme ("Basic xyz", "Bearer t") goes verbatim, as in Go and the HTTP oracle.
+    if (placement === "bearer") headers.set("authorization", value.includes(" ") ? value : `Bearer ${value}`);
     else if (placement === "basic") {
       headers.set("authorization", `Basic ${base64Text(value)}`);
       placed.secrets.push(base64Text(value));

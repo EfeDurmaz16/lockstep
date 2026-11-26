@@ -238,6 +238,18 @@ func (c *Client) checkConstruct() error {
 
 // place puts one credential where its placement says.
 func place(req *http.Request, placement Placement, value string) {
+	// A header the caller already set (a client header, a declared header parameter) outranks the credential, as
+	// in TypeScript, Python and the HTTP oracle.
+	switch placement.Kind {
+	case "bearer", "basic":
+		if req.Header.Get("Authorization") != "" {
+			return
+		}
+	case "header":
+		if req.Header.Get(placement.Name) != "" {
+			return
+		}
+	}
 	switch placement.Kind {
 	case "bearer":
 		if strings.Contains(value, " ") {

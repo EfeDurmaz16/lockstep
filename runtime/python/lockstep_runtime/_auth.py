@@ -156,7 +156,8 @@ def placed(placement: Placement, value: Union[str, Tuple[str, str]]) -> Tuple[Ma
         return {"authorization": "Basic " + base64.b64encode(f"{user}:{secret}".encode()).decode()}, []
     text = value if isinstance(value, str) else value[0]
     if placement.kind == "bearer":
-        return {"authorization": text if text.lower().startswith("bearer ") else "Bearer " + text}, []
+        # A token that already names its scheme ("Basic xyz", "Bearer t") goes verbatim, as in Go and the HTTP oracle.
+        return {"authorization": text if " " in text else "Bearer " + text}, []
     if placement.kind == "query":
         return {}, [(placement.name, text)]
     if placement.kind == "cookie":
