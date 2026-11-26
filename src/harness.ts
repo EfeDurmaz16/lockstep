@@ -527,9 +527,9 @@ function namedAuthConfig(api: ApiIR, options: RunOptions): Record<string, unknow
 /** The native TypeScript client's credential options: the token as apiKey, one per scheme id, basic as username and password. */
 function nativeTsCredentials(api: ApiIR, options: RunOptions): Record<string, unknown> {
   const credentials: Record<string, string> = {};
-  // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle sends
-  // nothing there, so such a kit gets no key.
-  const out: Record<string, unknown> = { ...(options.token && declaresAuth(api) ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
+  // A native kit sends the token as a fallback bearer for a spec that declares no scheme (design-pr6 D9), and the
+  // HTTP baseline sends the same bearer (authSchemesForOperation), so the kit gets the key either way.
+  const out: Record<string, unknown> = { ...(options.token ? { apiKey: options.token } : {}), ...(options.headers ? { defaultHeaders: options.headers } : {}) };
   const basic = (value: string): void => {
     const cut = value.indexOf(":");
     out.username = cut < 0 ? value : value.slice(0, cut);
@@ -1037,11 +1037,6 @@ export async function runTs(
   return out;
 }
 
-/** Whether the spec declares a security scheme a client could send a credential for. */
-export function declaresAuth(api: ApiIR): boolean {
-  return Object.values(api.authSchemes ?? {}).some((scheme) => scheme.kind !== "none");
-}
-
 /** A native Lockstep Python package (design-pr6) vendors its runtime beside the entry: it is called by its keywords. */
 function nativePythonKit(sdkPath: string): boolean {
   if (existsSync(join(dirname(sdkPath), "_runtime", "__init__.py"))) return true;
@@ -1465,9 +1460,9 @@ print(json.dumps(out, default=as_jsonable))
           ...process.env,
           // An empty value turns the setting off; Python reads only a non-empty one.
           ...(options.pythonCacheDir ? { PYTHONDONTWRITEBYTECODE: "", PYTHONPYCACHEPREFIX: options.pythonCacheDir } : { PYTHONDONTWRITEBYTECODE: "1" }),
-          // A native kit sends a fallback bearer for a spec that declares no scheme (design-pr6 D9); the HTTP oracle
-          // sends what the spec says, nothing, so the harness hands such a kit no token.
-          LOCKSTEP_CLIENT_TOKEN: nativePythonKit(sdkPath) && !declaresAuth(api) ? "" : options.token ?? "",
+          // A native kit sends the token as a fallback bearer for a spec that declares no scheme (design-pr6 D9), as
+          // the HTTP baseline does (authSchemesForOperation), so every kit gets the token.
+          LOCKSTEP_CLIENT_TOKEN: options.token ?? "",
           LOCKSTEP_REFERENCE_TOKEN: options.token ?? "",
           LOCKSTEP_WIRE_KEY: WIRE_COMPARISON_KEY,
           ...(!options.token ? { LOCKSTEP_TOKEN: "" } : {}),
