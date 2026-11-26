@@ -64,7 +64,8 @@ describe("precisionOf", () => {
   // wire/reader/claims-checked row does not add one (its sample judged no reader absence). It turns on
   // when a labeled set that judges reader missing-in-sdk findings is scored and `pnpm bench truth
   // --export` writes the cell (a stick-only commit of src/data/precision.json); a separate product
-  // commit then flips test/read-claims.test.ts's `precisionOf(finding)` toBeUndefined() (G1).
+  // commit then flips test/read-claims.test.ts's `precisionOf(finding)` toBeUndefined() (G1). Tracked in DECISIONS.md,
+  // "One reader test stays skipped until labels judge reader absences (2026-11-26)".
   it.skip("returns the reader's own missing-in-sdk cell at absence-proof from the table file (skipped: no labeled set judges reader absences yet; wire/reader/claims-checked has none)", async () => {
     const finding = await readerMissing();
     const cell = byHand("missing-in-sdk", "absence-proof");

@@ -1967,3 +1967,25 @@ and Go fixes closed most of it. So `src/routes/extract-python.ts`, `src/adapt/re
 reader file was deleted in landing B.
 
 What would flip it, per language: the frontend alone reading at least as much on the same sources.
+
+## One reader test stays skipped until labels judge reader absences (2026-11-26)
+
+Review of landing B found three skipped tests. Two are gone:
+
+- "keeps a labeled not-judged row out of precision.json" (bench/test/truth-read-tool.test.ts) runs again.
+  `bench truth --export` now leaves the reader's not-judged rows (READ_FACT_KINDS) out, as it leaves adapt's
+  fact rows out. The change is stick-only (fix/c2-04b-stick), and exporting again changed no cell.
+- The background python3 test in test/read-perf.test.ts was a copy of test/routes-python-async.test.ts once
+  main's `extractPythonFilesAsync` replaced landing B's `startPythonFiles`. The copy is deleted.
+
+One stays skipped: "returns the reader's own missing-in-sdk cell at absence-proof from the table file"
+(test/read-calibrate.test.ts). `src/data/precision.json` has no missing-in-sdk cell at absence-proof. No
+labeled set judges a reader absence today: the wire/reader/claims-checked sample has 54 judged rows, and
+none is missing-in-sdk. Labels are judged by a person, never drafted, so the reader cannot fill the cell
+itself. The test next to it still checks that a reader absence is keyed to that cell and never to the old
+readers' static-lexical one.
+
+Follow-up: a labeled sample of reader missing-in-sdk findings, scored and exported in a stick-only commit.
+Then a product commit removes the skip and flips `precisionOf(finding)` in test/read-claims.test.ts.
+
+What would flip it: that labeled set existing.
