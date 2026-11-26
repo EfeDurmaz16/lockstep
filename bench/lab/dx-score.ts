@@ -153,7 +153,14 @@ function loadText(root: string): Record<string, string> {
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
   }
-  if (out["sdk.ts"]) return out;
+  if (out["sdk.ts"]) {
+    // Since PR 6 a kit's sdk.ts and sdk.py are re-exports of module trees: read the trees the rules scan
+    // (the TypeScript `sdk/` folder, the Python package under `src/`, whose `_sync` twin is generated from
+    // `_async` and adds nothing to read).
+    if (existsSync(join(root, "sdk"))) for (const rel of walkFiles(join(root, "sdk"))) if (rel.endsWith(".ts")) readIf(root, `sdk/${rel}`, out, budget);
+    if (existsSync(join(root, "src"))) for (const rel of walkFiles(join(root, "src"))) if (rel.endsWith(".py") && !rel.includes("/_sync/")) readIf(root, `src/${rel}`, out, budget);
+    return out;
+  }
 
   const pkg = readJson(join(root, "package.json"));
   if (typeof pkg?.types === "string") readIf(root, pkg.types.replace(/^\.\//, ""), out, budget);

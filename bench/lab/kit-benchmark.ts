@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ApiIR, Operation, Resource } from "../../src/ir.js";
-import { parseOpenApi, generateSurfaces } from "./compat.js";
+import { parseOpenApi, generateSurfaces, tsSdkSource } from "./compat.js";
 import { writeGenerated } from "../../src/write.js";
 import { runLocalCheck, type ClaimResult } from "../../src/check.js";
 import { scoreDirectory, type DxReport } from "./dx-score.js";
@@ -168,7 +168,7 @@ export function excerptWindow(text: string, start: RegExp, lines = 50): string {
 
 export function excerptGenerated(sdk: string): string {
   const errors = excerptWindow(sdk, /export class ApiError/, 40);
-  const client = excerptWindow(sdk, /export class \w+ \{/, 50);
+  const client = excerptWindow(sdk, /export class \w+(?: extends \w+)? \{/, 50);
   return anonymizeExcerpt(`${errors}\n\n${client}`);
 }
 
@@ -371,7 +371,7 @@ export async function runPair(repo: string, pair: BenchmarkPair): Promise<{ resu
       oursFirst: oursFirst(pair.id),
       note,
     },
-    oursExcerpt: excerptGenerated(files["sdk.ts"] ?? ""),
+    oursExcerpt: excerptGenerated(tsSdkSource(files)),
     theirsExcerpt: excerptVendor(vendor, pair.vendorFiles),
   };
 }
