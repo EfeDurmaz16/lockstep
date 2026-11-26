@@ -8,11 +8,11 @@
 import { canonicalJson } from "../corpus-registry.js";
 import { loadContract, type RuntimeContract } from "../emit/contract.js";
 import type { Spawner } from "../runtime/spawn.js";
-import { startRecordingServer, startWorker, WirekitError, type CallResult, type Exchange, type LoadSpec, type RecordingServer, type Script, type WorkerClient } from "../wirekit/index.js";
+import { startRecordingServer, startWorker, WirekitError, type CallControl, type CallResult, type Exchange, type LoadSpec, type RecordingServer, type Script, type WorkerClient } from "../wirekit/index.js";
 import { compareVector, unsupportedFields } from "./compare.js";
 import { loadVectors } from "./load.js";
-import { clientOptionsFor, credentialsFor, vectorSubject, type VectorKitMemo, type VectorSubject } from "./subjects.js";
-import { VECTOR_TARGETS, type MintMode, type Vector, type VectorArea, type VectorResult, type VectorTarget } from "./types.js";
+import { clientOptionsFor, credentialsFor, descriptorsFor, vectorSubject, type VectorKitMemo, type VectorSubject } from "./subjects.js";
+import { sdkTargetOf, VECTOR_TARGETS, type MintMode, type Vector, type VectorArea, type VectorResult, type VectorTarget } from "./types.js";
 
 export interface RunVectorsOptions {
   subject: "kit" | "runtime";
@@ -87,12 +87,47 @@ function message(error: unknown): string {
 
 function loadFor(subject: VectorSubject, vector: Vector): LoadSpec {
   const options = { ...(subject.load.client?.options ?? {}), ...clientOptionsFor(subject.target, subject.kind, vector.client?.options ?? {}) };
+  const derive = proposedClient(vector).derive;
+  const client = {
+    ...subject.load.client,
+    options,
+    ...(derive ? { derive: clientOptionsFor(subject.target, subject.kind, derive) } : {}),
+  };
   return {
     ...subject.load,
     credentials: credentialsFor(subject.target, vector.client?.credentials ?? VECTOR_CREDENTIAL),
     ...(vector.client?.env ? { env: vector.client.env } : {}),
-    ...(Object.keys(options).length || subject.load.client ? { client: { ...subject.load.client, options } } : {}),
+    ...(Object.keys(options).length || subject.load.client || derive ? { client } : {}),
   };
+}
+
+/**
+ * Proposed vector fields (design-pr6 v-a) that src/vectors/types.ts does not list yet, so runtime/vectors/schema.json
+ * stays as frozen: `client.derive`, `call.via`, `call.abortAfterMs`, `call.concurrent`, `call.options.query` and a
+ * null header. compare.unsupportedFields names any other unknown field, so none is ignored.
+ */
+interface ProposedCall {
+  via?: CallControl["via"];
+  abortAfterMs?: number;
+  concurrent?: number;
+}
+
+function proposedClient(vector: Vector): { derive?: Record<string, unknown> } {
+  const derive = (vector.client as { derive?: unknown } | undefined)?.derive;
+  return isRecord(derive) ? { derive } : {};
+}
+
+function controlOf(call: ProposedCall, alias: string[] | undefined): CallControl {
+  return {
+    ...(call.via !== undefined ? { via: call.via } : {}),
+    ...(call.via === "alias" && alias ? { alias } : {}),
+    ...(call.abortAfterMs !== undefined ? { abortAfterMs: call.abortAfterMs } : {}),
+    ...(call.concurrent !== undefined ? { concurrent: call.concurrent } : {}),
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The proposed `call.then` follow-ups (design-pr6 v-a): one call each, in order, on the same client. */
@@ -100,6 +135,7 @@ export interface FollowUpCall {
   readonly args?: Vector["call"]["args"];
   readonly mode?: Vector["call"]["mode"];
   readonly options?: Vector["call"]["options"];
+  readonly via?: CallControl["via"];
 }
 
 function followUps(vector: Vector): readonly FollowUpCall[] {
@@ -107,7 +143,7 @@ function followUps(vector: Vector): readonly FollowUpCall[] {
   return Array.isArray(then) ? (then as FollowUpCall[]) : [];
 }
 
-async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker: WorkerClient, servers: { primary: RecordingServer; second?: RecordingServer }, contract: RuntimeContract): Promise<VectorResult> {
+async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker: WorkerClient, servers: { primary: RecordingServer; second?: RecordingServer }, contract: RuntimeContract, packageRootDir: string): Promise<VectorResult> {
   const started = performance.now();
   const elapsed = (): number => Math.round(performance.now() - started);
   const expect = unit.mint === "when-declared" && vector.expectWhenMinting ? vector.expectWhenMinting : vector.expect;
@@ -125,25 +161,36 @@ async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker
       secondFrom = second.exchanges().length;
       script = substituteSecond(vector.script, second.url);
     }
+    const first = vector.call as ProposedCall;
+    const steps = [first, ...followUps(vector)];
+    let alias: string[] | undefined;
+    if (steps.some((step) => step.via === "alias") && subject.kind === "kit") {
+      alias = aliasPathOf(packageRootDir, unit, vector);
+      if (!alias) return result(vector, unit, subject.kind, "fail", [`the ${unit.target} kit has no deprecated alias for ${vector.opKey} (the descriptor lists no renamedFrom)`], elapsed());
+    }
     let call: CallResult = await worker.call(vector.opKey, vector.call.args ?? {}, vector.call.mode ?? "call", {
       script,
       ...(vector.call.limit !== undefined ? { limit: vector.call.limit } : {}),
       ...(vector.call.options ? { options: vector.call.options } : {}),
+      ...controlOf(first, alias),
     });
     // call.then: serial follow-up calls on the same client and script. The window is every call's wire; the
-    // result and error are the last call's.
+    // result and error are the last call's; the warnings are every call's.
     const wire: Exchange[] = [...call.wire];
+    const warnings: string[] = [...(call.outcome.warnings ?? [])];
     let ms = call.ms;
     for (const next of followUps(vector)) {
       const after = await worker.call(vector.opKey, next.args ?? vector.call.args ?? {}, next.mode ?? vector.call.mode ?? "call", {
         ...(vector.call.limit !== undefined ? { limit: vector.call.limit } : {}),
         ...(next.options ? { options: next.options } : {}),
+        ...controlOf(next, alias),
       });
       wire.push(...after.wire);
+      warnings.push(...(after.outcome.warnings ?? []));
       ms += after.ms;
       call = after;
     }
-    call = { ...call, wire, ms };
+    call = { ...call, outcome: { ...call.outcome, warnings }, wire, ms };
     const secondOrigin: Exchange[] = servers.second && vector.secondScript ? servers.second.exchanges().slice(secondFrom) : [];
     const diffs = compareVector(vector, expect, call, { target: unit.target, contract, secondOrigin });
     return result(vector, unit, subject.kind, diffs.length ? "fail" : "pass", diffs, elapsed());
@@ -151,6 +198,14 @@ async function runOne(vector: Vector, unit: Unit, subject: VectorSubject, worker
     const code = error instanceof WirekitError ? `${error.code}: ` : "";
     return result(vector, unit, subject.kind, "fail", [`host: ${code}${message(error)}`], elapsed());
   }
+}
+
+/** The deprecated old name of the vector's operation on a kit, as an accessor path (descriptor renamedFrom). */
+function aliasPathOf(packageRootDir: string, unit: Unit, vector: Vector): string[] | undefined {
+  const sdk = sdkTargetOf(unit.target);
+  const descriptors = descriptorsFor(packageRootDir, unit.spec, [sdk], unit.mint, unit.config);
+  const old = descriptors[sdk]?.operations[vector.opKey]?.renamedFrom?.[0];
+  return old ? old.split(".") : undefined;
 }
 
 /** The worker's per-call timeout: the contract's Retry-After cap plus a margin. */
@@ -187,7 +242,7 @@ async function runUnit(unit: Unit, options: RunVectorsOptions, contract: Runtime
       return unit.vectors.map((vector) => result(vector, unit, subject.kind, "fail", [`host did not start: ${message(error)}`], 0));
     }
     const out: VectorResult[] = [];
-    for (const vector of unit.vectors) out.push(await runOne(vector, unit, subject, worker, { primary, ...(second ? { second } : {}) }, contract));
+    for (const vector of unit.vectors) out.push(await runOne(vector, unit, subject, worker, { primary, ...(second ? { second } : {}) }, contract, options.packageRootDir));
     return out;
   } finally {
     await worker?.close().catch(() => undefined);

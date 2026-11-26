@@ -163,6 +163,8 @@ function compareError(expected: NonNullable<VectorExpect["error"]>, result: Call
   // Go has one API error type and predicates: the kind is the one the status maps to.
   const goApiError = sdk === "go" && got === "APIError" && error.status !== undefined && errorKindOfStatus(context.contract, error.status) === expected.kind;
   if (got !== name && !goApiError) out.push(`error kind ${expected.kind}: expected ${name ?? "a mapped class"}, got ${error.className}${error.status !== undefined ? ` (status ${error.status})` : ""}`);
+  const at = (expected as { at?: unknown }).at;
+  if (at !== undefined && (error.at ?? "call") !== at) out.push(`error raised at: expected ${show(at)}, got ${show(error.at ?? "call")}`);
   if (expected.status !== undefined && error.status !== expected.status) out.push(`error status: expected ${expected.status}, got ${show(error.status)}`);
   if (expected.code !== undefined && error.code !== expected.code) out.push(`error code: expected ${show(expected.code)}, got ${show(error.code)}`);
   if (expected.requestId !== undefined && error.requestId !== expected.requestId) out.push(`error request id: expected ${show(expected.requestId)}, got ${show(error.requestId)}`);
@@ -189,15 +191,38 @@ function compareResult(expected: NonNullable<VectorExpect["result"]>, result: Ca
     const got = bytesOf(outcome.value);
     if (got !== expected.bytesBase64) out.push(`bytes: expected base64 ${show(expected.bytesBase64)}, got ${show(got ?? outcome.value)}`);
   }
+  const proposed = expected as ProposedResult;
+  if (proposed.requestId !== undefined && outcome.requestId !== proposed.requestId) out.push(`request id: expected ${show(proposed.requestId)}, got ${show(outcome.requestId)}`);
+  if (proposed.requestIds !== undefined) {
+    // Concurrent copies finish in any order: the ids are compared as a set.
+    const got = [...(outcome.requestIds ?? [])].sort();
+    if (!isDeepStrictEqual(got, [...proposed.requestIds].sort())) out.push(`request ids: expected ${show(proposed.requestIds)}, got ${show(outcome.requestIds ?? [])}`);
+  }
+  if (proposed.warnings !== undefined) compareWarnings(proposed.warnings, outcome.warnings ?? [], out);
+}
+
+/** Proposed result fields (design-pr6 v-a) the vector types do not list yet; see unsupportedFields. */
+interface ProposedResult {
+  requestId?: string;
+  requestIds?: string[];
+  warnings?: { count?: number; includes?: string[] };
+}
+
+/** The warnings every call of the window logged: their number, and each text found in at least one of them. */
+function compareWarnings(expected: NonNullable<ProposedResult["warnings"]>, got: readonly string[], out: string[]): void {
+  if (expected.count !== undefined && got.length !== expected.count) out.push(`warnings: expected ${expected.count}, got ${got.length} ${show(got)}`);
+  for (const text of expected.includes ?? []) {
+    if (!got.some((line) => line.includes(text))) out.push(`warnings: none includes ${show(text)}: ${show(got)}`);
+  }
 }
 
 const SUPPORTED: Record<string, ReadonlySet<string>> = {
-  call: new Set(["args", "mode", "limit", "options", "then"]),
-  "call.then": new Set(["args", "mode", "options"]),
-  "call.options": new Set(["idempotencyKey", "maxRetries", "timeoutMs", "headers"]),
-  client: new Set(["credentials", "env", "options"]),
-  "expect.result": new Set(["value", "items", "itemCount", "pages", "chunks", "chunkCount", "bytesBase64"]),
-  "expect.error": new Set(["kind", "status", "code", "requestId", "retryable", "messageIncludes", "messageExcludes"]),
+  call: new Set(["args", "mode", "limit", "options", "then", "via", "abortAfterMs", "concurrent"]),
+  "call.then": new Set(["args", "mode", "options", "via"]),
+  "call.options": new Set(["idempotencyKey", "maxRetries", "timeoutMs", "headers", "query"]),
+  client: new Set(["credentials", "env", "options", "derive"]),
+  "expect.result": new Set(["value", "items", "itemCount", "pages", "chunks", "chunkCount", "bytesBase64", "requestId", "requestIds", "warnings"]),
+  "expect.error": new Set(["kind", "status", "code", "requestId", "retryable", "messageIncludes", "messageExcludes", "at"]),
 };
 
 /**
@@ -219,7 +244,8 @@ export function unsupportedFields(vector: Vector, expect: VectorExpect): string[
     check("call.then", next);
     if (isRecord(next)) check("call.options", next.options);
   }
-  for (const [name, value] of Object.entries(vector.call.options?.headers ?? {})) if (typeof value !== "string") out.push(`call.options.headers.${name} (${show(value)})`);
+  // A header value is a string, or null to remove a header the client would send.
+  for (const [name, value] of Object.entries(vector.call.options?.headers ?? {})) if (typeof value !== "string" && value !== null) out.push(`call.options.headers.${name} (${show(value)})`);
   check("client", vector.client);
   check("expect.result", expect.result);
   check("expect.error", expect.error);
