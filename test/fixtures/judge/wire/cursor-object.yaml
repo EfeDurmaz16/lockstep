@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info: { title: Logs, version: "1" }
+paths:
+  /logs:
+    get:
+      operationId: listLogs
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: A page of log lines. The cursor is an object, not the text a pager sends back.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                  cursor:
+                    type: object
+                    properties:
+                      starting_after: { type: string }

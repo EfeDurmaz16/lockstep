@@ -198,11 +198,76 @@ func encode(value reflect.Value) any {
 	if (value.Kind() == reflect.Pointer || value.Kind() == reflect.Interface || value.Kind() == reflect.Slice || value.Kind() == reflect.Map) && value.IsNil() {
 		return nil
 	}
-	data, err := json.Marshal(value.Interface())
+	data, err := json.Marshal(typedView(value))
 	if err != nil {
 		return "unencodable value: " + err.Error()
 	}
 	return json.RawMessage(data)
+}
+
+// typedView is the value as a Go caller reads it through its types: a copy whose generated models
+// have no ExtraFields (the members their struct does not declare), so a declared field the struct
+// lost is missing from the returned value, as it is for the caller, instead of riding along in the
+// catch-all. Everything else, MarshalJSON included, encodes as it would.
+func typedView(value reflect.Value) any {
+	if !value.IsValid() {
+		return nil
+	}
+	return withoutExtra(value).Interface()
+}
+
+func withoutExtra(value reflect.Value) reflect.Value {
+	switch value.Kind() {
+	case reflect.Pointer:
+		if value.IsNil() {
+			return value
+		}
+		out := reflect.New(value.Type().Elem())
+		out.Elem().Set(withoutExtra(value.Elem()))
+		return out
+	case reflect.Interface:
+		if value.IsNil() {
+			return value
+		}
+		inner := withoutExtra(value.Elem())
+		out := reflect.New(value.Type()).Elem()
+		out.Set(inner)
+		return out
+	case reflect.Slice:
+		if value.IsNil() || value.Type().Elem().Kind() == reflect.Uint8 {
+			return value
+		}
+		out := reflect.MakeSlice(value.Type(), value.Len(), value.Len())
+		for i := 0; i < value.Len(); i++ {
+			out.Index(i).Set(withoutExtra(value.Index(i)))
+		}
+		return out
+	case reflect.Map:
+		if value.IsNil() {
+			return value
+		}
+		out := reflect.MakeMapWithSize(value.Type(), value.Len())
+		for _, key := range value.MapKeys() {
+			out.SetMapIndex(key, withoutExtra(value.MapIndex(key)))
+		}
+		return out
+	case reflect.Struct:
+		out := reflect.New(value.Type()).Elem()
+		out.Set(value)
+		for i := 0; i < out.NumField(); i++ {
+			field := value.Type().Field(i)
+			if !field.IsExported() {
+				continue
+			}
+			if field.Name == "ExtraFields" && field.Type == reflect.TypeOf(map[string]json.RawMessage{}) {
+				out.Field(i).Set(reflect.Zero(field.Type))
+				continue
+			}
+			out.Field(i).Set(withoutExtra(value.Field(i)))
+		}
+		return out
+	}
+	return value
 }
 
 func typeName(value any) string {
@@ -824,6 +889,12 @@ func main() {
 }
 
 const GO_BUILD_ENV = { GOTOOLCHAIN: "local", GOPROXY: "off", GOWORK: "off", GOSUMDB: "off", GOFLAGS: "-mod=mod", CGO_ENABLED: "0" };
+/**
+ * A soft heap limit for the host build, unless the environment sets one. Building the host for
+ * Stripe's Go module peaked at 2.5 GB with the default collector, the largest process of a check;
+ * with 1536 MiB it peaks at 1.8 GB and takes about 4 s longer. A small module never reaches it.
+ */
+const GO_BUILD_MEMLIMIT = "1536MiB";
 
 /**
  * Run the Go toolchain without blocking the event loop: recording servers in this process keep
@@ -833,7 +904,7 @@ function goTool(args: string[], options: { cwd?: string; timeoutMs: number }): P
   return new Promise((done) => {
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn("go", args, { cwd: options.cwd, env: goToolEnv(GO_BUILD_ENV), stdio: ["ignore", "pipe", "pipe"] });
+      child = spawn("go", args, { cwd: options.cwd, env: { GOMEMLIMIT: GO_BUILD_MEMLIMIT, ...goToolEnv(GO_BUILD_ENV) }, stdio: ["ignore", "pipe", "pipe"] });
     } catch (error) {
       done({ status: null, stdout: "", stderr: "", error: error instanceof Error ? error.message : String(error) });
       return;
@@ -926,7 +997,8 @@ export async function goHost(spec: { entry: string; client?: { export?: string }
       writeFileSync(join(work, "go.mod"), `module wirekitgohost\n\ngo ${floor}\n\nrequire ${module} ${requireVersion(module)}\n\nreplace ${module} => ${moduleDir}\n`);
       writeFileSync(join(work, "main.go"), source);
       const output = join(work, process.platform === "win32" ? "wirekit-go-host.exe" : "wirekit-go-host");
-      const build = await goTool(["build", "-o", output, "."], { cwd: work, timeoutMs: 240_000 });
+      // Two backend workers per package instead of four: Stripe's module peaked at 1.74 GB, now 1.65 GB, about 3 s slower; a small module does not notice.
+      const build = await goTool(["build", "-gcflags=all=-c=2", "-o", output, "."], { cwd: work, timeoutMs: 240_000 });
       if (build.status !== 0) {
         const detail = `${build.stdout}\n${build.stderr}\n${build.error ?? ""}`.split("\n").map((line) => line.trim()).filter(Boolean).slice(0, 6).join("; ");
         if (cacheDir) rmSync(work, { recursive: true, force: true });

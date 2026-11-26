@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { strictTypeErrors } from "../src/check.js";
+import { strictTypeErrors } from "../src/typecheck.js";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 import { buildSurfacePlan } from "./helpers/compat.js";
 import { spawnSyncPython } from "../src/python-floor.js";

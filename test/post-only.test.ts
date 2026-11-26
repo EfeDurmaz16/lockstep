@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { kitCalls } from "../src/legacy-emit/docs.js";
-import { runLocalCheck } from "../src/check.js";
+import { engineCheck } from "./helpers/engine-check.js";
 
 // Adyen census class: a spec with no safe read at all. The comparable call
 // falls back to a JSON write replayed per surface against a reset store, and
@@ -18,7 +18,7 @@ const POST_ONLY = JSON.stringify({
 });
 
 describe("post-only specs stay verifiable", () => {
-  it("falls back to a JSON write and passes all four claims", async () => {
+  it("falls back to a JSON write and passes check", async () => {
     const ir = parseOpenApi("w", POST_ONLY);
     const calls = kitCalls(ir);
     expect(calls).toHaveLength(1);
@@ -26,13 +26,8 @@ describe("post-only specs stay verifiable", () => {
     expect(calls[0]?.cliArgs).toContain("--data");
     const files = generateSurfaces(ir, { sanitizeIds: true }).files;
     expect(files["README.md"]).not.toContain("{ ... }");
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.claims.map((claim) => [claim.id, claim.ok, claim.detail])).toEqual([
-      ["1", true, expect.any(String)],
-      ["2", true, expect.any(String)],
-      ["3", true, expect.any(String)],
-      ["4", true, expect.any(String)],
-    ]);
+    const report = await engineCheck(POST_ONLY);
+    expect(report.ok, report.failures.join("\n") || report.text).toBe(true);
   }, 120000);
 });
 
@@ -44,12 +39,13 @@ const WEBHOOKS_ONLY = JSON.stringify({
   webhooks: { "payment.settled": { post: { requestBody: { content: { "application/json": { schema: { type: "object", properties: { id: { type: "string" } } } } } }, responses: { "200": { description: "ok" } } } } },
 });
 
-describe("webhooks-only specs pass vacuously", () => {
-  it("labels all four claims as having no operations", async () => {
-    const ir = parseOpenApi("n", WEBHOOKS_ONLY);
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    const report = await runLocalCheck(ir, { limit: 5, files });
-    expect(report.ok).toBe(true);
-    expect(report.claims.filter((claim) => claim.id !== "1").every((claim) => claim.detail.includes("no operations"))).toBe(true);
+describe("webhooks-only specs cannot be judged", () => {
+  it("says there is no operation to check", async () => {
+    // The engine before this one passed such a document with every line labeled "no operations".
+    // A run that sends nothing proves nothing, so check now says it cannot judge (exit 2).
+    const report = await engineCheck(WEBHOOKS_ONLY);
+    expect(report.ok).toBe(false);
+    expect(report.verdict).toBeUndefined();
+    expect(report.cannotJudge).toMatch(/no operation/);
   }, 60000);
 });

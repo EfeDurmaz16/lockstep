@@ -1,18 +1,13 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
-import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
-import { compare, runHttp, runPython, runTs, type Step } from "../src/harness.js";
+import { parseOpenApi } from "./helpers/compat.js";
 import { operationsOf } from "../src/ir.js";
-import { startReferenceServer } from "../src/serve.js";
-import { writeGenerated } from "../src/write.js";
-import { withFetchTrace } from "../src/wire.js";
-import { pythonEntryInDir } from "../src/py-sdk/entry.js";
-import { cliProcessEnv } from "../src/cli-kit/model.js";
+import { decodeFormText } from "../src/contract/params.js";
+import type { OperationKey } from "../src/match/key.js";
+import type { Subject, SubjectCall } from "../src/subjects/types.js";
+import { bodyText, header } from "../src/wirekit/exchange.js";
+import type { Script } from "../src/wirekit/script.js";
+import { judgedInvoke } from "./helpers/judged-call.js";
+import { kitRig } from "./helpers/kit-rig.js";
 
 const FORM_SPEC = `openapi: 3.0.0
 info: { title: Formy, version: "1" }
@@ -115,6 +110,9 @@ paths:
       responses: { "200": { description: ok } }
 `;
 
+const NO_ARGS = { path: {}, query: {}, headers: {}, cookies: {} };
+const answer = (path: string, json: Record<string, string>): Script => ({ steps: [{ match: { method: "POST", path }, respond: [{ status: 200, body: { json } }] }] });
+
 describe("form-urlencoded request bodies", () => {
   it("records the body encoding on the operation", () => {
     const op = operationsOf(parseOpenApi("form", FORM_SPEC)).find((item) => item.id === "createWidget");
@@ -136,92 +134,54 @@ describe("form-urlencoded request bodies", () => {
     ]);
   });
 
-  it("agrees across HTTP, TypeScript, and both Python clients on the form wire", async () => {
-    const ir = parseOpenApi("form", FORM_SPEC);
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-form-"));
-    const files = generateSurfaces(ir, { sanitizeIds: true }).files;
-    writeGenerated(dir, files);
-    const server = await startReferenceServer(ir);
-    const body = { name: "gizmo", color: "blue" };
-    const steps: Step[] = [{ name: "create widget", operationId: "createWidget", args: {}, body }];
-    const previousUrl = process.env.LOCKSTEP_BASE_URL;
-    process.env.LOCKSTEP_BASE_URL = server.url;
+  it("agrees across the control, TypeScript, both Python clients and the CLI on the form wire", async () => {
+    const rig = await kitRig(FORM_SPEC, { name: "form" });
     try {
-      const http = await runHttp(ir, steps, server.url);
-      expect(http[0]?.error).toBeUndefined();
-      // The oracle sends the form wire, and the reference server echoes the parsed
-      // fields back. A body dropped or mis-encoded would not round-trip "gizmo".
-      expect(http[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
-      expect((http[0]?.value as { name?: string }).name).toBe("gizmo");
-
-      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
-      const pyAsync = await runPython(pythonEntryInDir(dir), asyncClientClassName(ir), ir, steps, server.url);
-      expect(ts[0]?.error).toBeUndefined();
-      expect(py[0]?.error).toBeUndefined();
-      expect(pyAsync[0]?.error).toBeUndefined();
-      // The generated clients must actually send the form Content-Type, not JSON.
-      expect(ts[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
-      expect(py[0]?.request?.headers["content-type"]).toBe("application/x-www-form-urlencoded");
-      expect(compare(http, [...ts, ...py, ...pyAsync], ir.schemas).mismatches).toEqual([]);
-
-      // The CLI drives the same SDK method, so it inherits the form wire.
-      const cli = await promisify(execFile)(
-        process.execPath,
-        [join(dir, "cli.ts"), "widgets", "create", "--data", JSON.stringify(body), "--json"],
-        { env: { ...process.env, ...cliProcessEnv(files, server.url) } },
-      );
-      expect(cli.stderr).toBe("");
-      expect(JSON.parse(cli.stdout)).toEqual(http[0]?.value);
+      const body = { name: "gizmo", color: "blue" };
+      const call: SubjectCall = { callId: "create-widget", operationKey: "POST /widgets", mode: "call", input: { ...NO_ARGS, body }, script: answer("/widgets", body) };
+      const subjects: Subject[] = [await rig.control(), ...(await rig.load(["ts", "python", "python-async", "cli"]))];
+      const media = rig.contract.operation("POST /widgets" as OperationKey)!.body!.media[0]!;
+      for (const subject of subjects) {
+        const { result, judged, findings } = await judgedInvoke(rig.contract, subject, call);
+        // The engine judges the call as a check run does: the wire against the input, the value against the answer.
+        expect(findings, subject.spec.id).toEqual([]);
+        expect(judged.proven, subject.spec.id).toBe(true);
+        expect(result.records, subject.spec.id).toHaveLength(1);
+        const request = result.records[0]!.exchange.request;
+        // Every sender writes the form wire, not JSON, and the fields read back as the input.
+        expect(header(request, "content-type"), subject.spec.id).toBe("application/x-www-form-urlencoded");
+        expect(decodeFormText(media, bodyText(request)), subject.spec.id).toEqual(body);
+        // The CLI drives the same SDK method, so it returns the same value; the control returns none.
+        if (subject.spec.id !== "control") expect(result.outcome, subject.spec.id).toEqual({ kind: "value", value: body });
+      }
     } finally {
-      if (previousUrl === undefined) delete process.env.LOCKSTEP_BASE_URL;
-      else process.env.LOCKSTEP_BASE_URL = previousUrl;
-      await server.close();
+      await rig.close();
     }
-  });
-
-  it("records an encoded form body back as pairs", async () => {
-    const ir = parseOpenApi("form", FORM_SPEC);
-    const server = await startReferenceServer(ir);
-    const post = (body: string) =>
-      withFetchTrace(async () =>
-        fetch(`${server.url}/widgets`, {
-          method: "POST",
-          headers: { "content-type": "application/x-www-form-urlencoded" },
-          body,
-        }),
-      );
-    try {
-      const filled = await post(new URLSearchParams({ name: "gizmo", color: "blue" }).toString());
-      expect(filled.traces[0]?.requestBody).toEqual({ name: "gizmo", color: "blue" });
-      // An empty form body is an empty object, not the empty string a JSON parse falls back to.
-      const empty = await post("");
-      expect(empty.traces[0]?.requestBody).toEqual({});
-    } finally {
-      await server.close();
-    }
-  });
+  }, 240_000);
 });
 
 describe("multipart request bodies", () => {
-  it("agrees across HTTP, TypeScript, and Python though every sender picks its own boundary", async () => {
-    const ir = parseOpenApi("multipart", MULTIPART_SPEC);
-    const dir = mkdtempSync(join(tmpdir(), "lockstep-multipart-"));
-    writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
-    const server = await startReferenceServer(ir);
-    const body = { name: "clip", note: "hi" };
-    const steps: Step[] = [{ name: "create file", operationId: "createFile", args: {}, body }];
+  it("agrees across the control, TypeScript, and Python though every sender picks its own boundary", async () => {
+    const rig = await kitRig(MULTIPART_SPEC, { name: "multipart" });
     try {
-      const http = await runHttp(ir, steps, server.url);
-      expect(http[0]?.error).toBeUndefined();
-      // The oracle leaves the header to fetch, then records what fetch produced.
-      expect(http[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
-      const ts = await runTs(join(dir, "sdk.ts"), clientClassName(ir), ir, steps, server.url);
-      const py = await runPython(pythonEntryInDir(dir), clientClassName(ir), ir, steps, server.url);
-      expect(py[0]?.request?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=/);
-      expect(compare(http, [...ts, ...py], ir.schemas).mismatches).toEqual([]);
+      const body = { name: "clip", note: "hi" };
+      const call: SubjectCall = { callId: "create-file", operationKey: "POST /files", mode: "call", input: { ...NO_ARGS, body }, script: answer("/files", body) };
+      const subjects: Subject[] = [await rig.control(), ...(await rig.load(["ts", "python"]))];
+      const boundaries = new Set<string>();
+      for (const subject of subjects) {
+        const { result, judged, findings } = await judgedInvoke(rig.contract, subject, call);
+        expect(findings, subject.spec.id).toEqual([]);
+        expect(judged.proven, subject.spec.id).toBe(true);
+        const request = result.records[0]!.exchange.request;
+        const type = header(request, "content-type") ?? "";
+        expect(type, subject.spec.id).toMatch(/^multipart\/form-data; boundary=/);
+        boundaries.add(type);
+        for (const [name, value] of Object.entries(body)) expect(bodyText(request), subject.spec.id).toMatch(new RegExp(`name="${name}"\r\n\r\n${value}\r\n`));
+      }
+      // Each sender chose its own boundary; the judge reads the parts, not the bytes.
+      expect(boundaries.size).toBeGreaterThan(1);
     } finally {
-      await server.close();
+      await rig.close();
     }
-  });
+  }, 240_000);
 });

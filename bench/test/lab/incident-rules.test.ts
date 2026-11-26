@@ -108,20 +108,20 @@ describe("incident rules on generated output", () => {
     }).outputText;
     const out = join(dir, ".sdk.js");
     writeFileSync(out, js);
-    const server = await startReferenceServer(clear);
+    // The reference server is the stand-in. No operation of this spec lists, creates or reads an item, so no
+    // caller can learn an id it holds and the PATCH answers 404; what the client put on the wire is read
+    // from the server's own record of the request.
+    const seen: Array<{ method: string; path: string; body: Buffer }> = [];
+    const server = await startReferenceServer(clear, 0, { observe: (request) => seen.push(request) });
     try {
       const mod = await import(pathToFileURL(out).href);
       const Client = mod[clientClassName(clear)];
       const client = new Client({ baseUrl: server.url });
       const patch = client.items.patchItem ?? client.items.patch ?? client.items.updateItem ?? client.items.update;
-      await patch("item_1", { rating: null });
+      await patch("item_1", { rating: null }).catch((error: unknown) => expect(String(error)).toMatch(/404/));
       expect(client.lastRequest?.body).toEqual({ rating: null });
-      const echoed = await fetch(`${server.url}/items/item_1`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ rating: null }),
-      });
-      expect(echoed.ok).toBe(true);
+      expect(seen.map((request) => `${request.method} ${request.path}`)).toEqual(["PATCH /items/item_1"]);
+      expect(JSON.parse(seen[0]!.body.toString("utf8"))).toEqual({ rating: null });
     } finally {
       await server.close();
     }

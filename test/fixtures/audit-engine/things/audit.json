@@ -1,0 +1,11 @@
+{
+  "name": "Things",
+  "mode": "live",
+  "spec": "../../engine/things.yaml",
+  "tokenEnv": "THINGS_TOKEN",
+  "live": { "allowWrites": ["127.0.0.1"] },
+  "clients": [
+    { "id": "things-ts", "label": "Things TypeScript", "language": "ts", "path": "client.ts", "className": "ThingsClient", "kind": "published", "package": "things-node", "version": "1.2.0" },
+    { "id": "things-py", "label": "Things Python", "language": "py", "path": "client.py", "className": "ThingsClient", "kind": "published", "package": "things_py", "version": "0.9.1" }
+  ]
+}

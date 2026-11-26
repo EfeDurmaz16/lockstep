@@ -47,10 +47,10 @@ describe("ambient-authority lint", () => {
 
   it("is red when a listed file goes over its count", () => {
     const root = copyOfSrc("over");
-    const file = join(root, "src", "harness.ts");
+    const file = join(root, "src", "packages.ts");
     writeFileSync(file, `${readFileSync(file, "utf8")}\nexport const second = () => fetch("https://example.test");\n`);
     const result = ambientLint(root);
-    expect(result.problems).toEqual([expect.objectContaining({ file: "src/harness.ts", kind: "fetch", count: 2, allowed: 1 })]);
+    expect(result.problems).toEqual([expect.objectContaining({ file: "src/packages.ts", kind: "fetch", count: 3, allowed: 2 })]);
   });
 
   it("is red when a count drops and the row is not lowered, and green again once it is", () => {

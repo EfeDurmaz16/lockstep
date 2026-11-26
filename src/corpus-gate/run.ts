@@ -324,9 +324,11 @@ export async function runSpec(spec: GateSpec, options: RunOptions): Promise<Spec
   // The kit can be hundreds of megabytes on a huge spec; check regenerates its own surfaces.
   if (!options.keep) rmSync(kit, { recursive: true, force: true });
 
-  const check = await runChild(node, [toolchain.cli, "check", specPath, "--limit", String(options.checkLimit)], { cwd: dir, env, timeoutMs: timeout("check") });
+  // `--gen`: the kit above is gone, so check judges a fresh one. The pass line is the evidence engine's;
+  // "Result: PASS" was the line of the check before it, still read so a recorded older CLI can be replayed.
+  const check = await runChild(node, [toolchain.cli, "check", specPath, "--gen", "--limit", String(options.checkLimit)], { cwd: dir, env, timeoutMs: timeout("check") });
   if (check.timedOut) stages.check = timedOut("check", check);
-  else if (check.code === 0 && /Result: PASS/.test(check.stdout)) stages.check = { status: "pass", seconds: check.seconds };
+  else if (check.code === 0 && /^lockstep check: PASS$|Result: PASS/m.test(check.stdout)) stages.check = { status: "pass", seconds: check.seconds };
   else {
     const text = `${check.stdout}\n${check.stderr}`;
     const cls = checkFailureClass(text);

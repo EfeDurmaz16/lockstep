@@ -44,7 +44,7 @@ Use `pnpm exec` with a local install. Plain `npx lockstep` falls back to the reg
 
 `lockstep generate` writes the kit folder they own, including `ci/lockstep.yml`. It copies the selected input text to `openapi.yaml` for OpenAPI or `schema.graphql` for GraphQL, adding a final newline when needed, and writes `lockstep.yaml` pointed at that copy. A stranger can generate again from that folder.
 
-`lockstep check` refuses the placeholder spec `init` writes when it finds no spec (exit 2, `--allow-stub` runs it anyway). On a real spec it regenerates fresh temporary surfaces from the resolved spec and runs sampled checks against a local reference server. It does not read the kit under `generate.out` or its lockfile, and it is not exhaustive operation coverage or a published-client audit. Generated kit Python targets `python.floor` (default `3.9`); the temporary check surface currently uses the default floor.
+`lockstep check` refuses the placeholder spec `init` writes when it finds no spec (exit 2, `--allow-stub` runs it anyway). On a real spec it judges the kit the project ships (or a fresh one when there is none) against the spec on real HTTP, with the stand-in as the default target. It lists the operations it could not prove, and it is not a published-client audit. Generated kit Python targets `python.floor` (default `3.9`).
 
 `lockstep audit --demo` runs the Harbor reference before/after from the installed package and writes `harbor-demo.html`. Harbor is not a customer. It does not need Harbor files in your repo.
 

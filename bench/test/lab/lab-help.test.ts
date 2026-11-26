@@ -8,8 +8,8 @@ describe("bench lab help", () => {
     const help = formatLabHelp();
     for (const name of [
       "campaign", "generation-lab", "learning-score", "kit-benchmark", "kit-panel", "dx-score", "incident-rules",
-      "compare-raw", "compare-b", "compare-mech", "compare-fresh", "mcp-eval", "mcp-bakeoff", "docs-run",
-      "types", "patrol", "polar-read", "polar-compare", "ci-proof", "drift",
+      "compare-raw", "compare-b", "compare-mech", "compare-fresh", "mcp-bakeoff",
+      "types", "patrol", "polar-read", "polar-compare",
     ]) {
       expect(LAB_COMMANDS.some((command) => command.name === name), name).toBe(true);
       expect(help).toContain(`  ${name}`);
@@ -21,7 +21,6 @@ describe("bench lab help", () => {
   it("explains a moved command", () => {
     expect(formatLabHelp("learning-score")).toContain("No result can promote");
     expect(formatLabHelp("dx-score")).toContain("bench/lab/docs/dx-spec.md");
-    expect(formatLabHelp("mcp-eval")).toContain("no model is run");
     expect(LAB_HELP["patrol"]).toContain("pnpm bench lab patrol");
     expect(formatLabHelp("nope")).toContain("unknown lab command nope");
   });

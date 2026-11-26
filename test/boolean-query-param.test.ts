@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { writeGenerated } from "../src/write.js";
-import { strictTypeErrors } from "../src/check.js";
+import { strictTypeErrors } from "../src/typecheck.js";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

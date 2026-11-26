@@ -1,0 +1,53 @@
+# Contract fixture (Swagger 2). A non-body parameter is its own schema, the body is an in: body
+# parameter, and a response's schema sits on the response.
+swagger: "2.0"
+info:
+  title: Notes
+  version: "1"
+host: notes.test
+basePath: /api
+consumes: [application/json]
+produces: [application/json]
+definitions:
+  Note:
+    type: object
+    required: [id, text]
+    properties:
+      id: { type: integer, readOnly: true }
+      text: { type: string, maxLength: 10 }
+      pinned: { type: boolean, x-nullable: true }
+paths:
+  /notes:
+    get:
+      operationId: listNotes
+      parameters:
+        - name: limit
+          in: query
+          type: integer
+          maximum: 50
+          required: false
+        - name: tags
+          in: query
+          type: array
+          collectionFormat: pipes
+          items: { type: string }
+      responses:
+        "200":
+          description: ok
+          schema:
+            type: array
+            items:
+              $ref: "#/definitions/Note"
+    post:
+      operationId: createNote
+      parameters:
+        - name: body
+          in: body
+          required: true
+          schema:
+            $ref: "#/definitions/Note"
+      responses:
+        "201":
+          description: created
+          schema:
+            $ref: "#/definitions/Note"

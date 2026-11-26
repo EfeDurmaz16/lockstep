@@ -1,35 +1,14 @@
-import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseOpenApi } from "./helpers/compat.js";
-import { compare, runHttp, type Step } from "../src/harness.js";
+import { openContract } from "../src/contract/doc.js";
+import { attribute, judgeExchange } from "../src/judge/index.js";
+import { CONTROL, LIVE, ctxOf, json, wire, type Wire } from "./fixtures/judge/wire/support.js";
 import { specWireFindings } from "../src/spec-wire.js";
 import { detectionRates } from "../src/detect.js";
 import { polarOrganizationSchema, specLagFields } from "../bench/lab/polar-python.js";
 
-async function serve(routes: Record<string, unknown>): Promise<{ url: string; close: () => Promise<void> }> {
-  const server = createServer((req, res) => {
-    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
-    const body = routes[path];
-    if (body === undefined) {
-      res.statusCode = 404;
-      res.end();
-      return;
-    }
-    res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify(body));
-  });
-  await new Promise<void>((ok) => server.listen(0, ok));
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("no port");
-  return {
-    url: `http://127.0.0.1:${address.port}`,
-    close: () => new Promise((ok) => server.close(() => ok())),
-  };
-}
-
-const spec = readFileSync(resolve("test/fixtures/spec-wire.yaml"), "utf8");
 
 describe("spec vs wire", () => {
   it("rejects non-finite numbers before JSON transport changes them", () => {
@@ -39,69 +18,6 @@ describe("spec vs wire", () => {
     expect(specWireFindings({ kind: "number", nullable: false }, Number.POSITIVE_INFINITY)).toEqual([
       { kind: "type", path: "$", detail: "expected number, observed number" },
     ]);
-  });
-
-  it("stays quiet when HTTP matches the spec", async () => {
-    const ir = parseOpenApi("spec-wire", spec);
-    const server = await serve({
-      "/account": { id: "acc_1", email: "ada@example.com" },
-    });
-    try {
-      const steps: Step[] = [{ name: "get account", operationId: "getAccount", args: {} }];
-      const http = await runHttp(ir, steps, server.url);
-      const report = compare(http, [], ir.schemas);
-      expect(report.ok).toBe(true);
-      expect(report.mismatches).toHaveLength(0);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("names extra live fields as informational (wd-016)", async () => {
-    const ir = parseOpenApi("spec-wire", spec);
-    const server = await serve({
-      "/account": { id: "acc_1", email: "ada@example.com", shadow_id: "internal" },
-    });
-    try {
-      const steps: Step[] = [{ name: "get account", operationId: "getAccount", args: {} }];
-      const http = await runHttp(ir, steps, server.url);
-      const report = compare(http, [], ir.schemas);
-      expect(report.ok).toBe(false);
-      expect(report.mismatches.some((item) => /spec: \$\.shadow_id: extra field not in spec/.test(item.cause))).toBe(true);
-      expect(report.mismatches.find((item) => item.cause.includes("shadow_id"))?.severity).toBe("informational");
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("catches a type lie on a documented audit field (wd-048)", async () => {
-    const ir = parseOpenApi("spec-wire", spec);
-    const server = await serve({
-      "/audit": { actor_id: 99, created_at: "2026-08-21" },
-    });
-    try {
-      const steps: Step[] = [{ name: "get audit", operationId: "getAudit", args: {} }];
-      const http = await runHttp(ir, steps, server.url);
-      const report = compare(http, [], ir.schemas);
-      expect(report.mismatches.some((item) => /spec: \$\.actor_id: expected string, observed number/.test(item.cause))).toBe(true);
-    } finally {
-      await server.close();
-    }
-  });
-
-  it("catches a missing required field on the wire", async () => {
-    const ir = parseOpenApi("spec-wire", spec);
-    const server = await serve({
-      "/roles": { id: "role_1" },
-    });
-    try {
-      const steps: Step[] = [{ name: "get roles", operationId: "getRoles", args: {} }];
-      const http = await runHttp(ir, steps, server.url);
-      const report = compare(http, [], ir.schemas);
-      expect(report.mismatches.some((item) => /spec: \$\.name: missing required field/.test(item.cause))).toBe(true);
-    } finally {
-      await server.close();
-    }
   });
 
   it("accepts OpenAPI 3.1 null members without weakening other union types", () => {
@@ -158,6 +74,46 @@ describe("spec vs wire", () => {
       expect.arrayContaining(["bio", "company", "blog", "location", "twitter_username", "notification_settings"]),
     );
     expect(extras).not.toContain("id");
+  });
+});
+
+// What HTTP sends against what the spec declares is the response judge's job (src/judge/response.ts).
+// The control's request to a live API, recorded on a real socket, judged against the spec-wire fixture.
+describe("the response judge on the spec-wire fixture, live, on the control's exchange", () => {
+  const contract = openContract("test/fixtures/spec-wire.yaml");
+  let server: Wire;
+  beforeAll(async () => {
+    server = await wire();
+  });
+  afterAll(() => server.close());
+
+  const judged = async (path: string, body: unknown) => {
+    const exchange = await server.record({ method: "GET", url: path }, json(200, body));
+    const ctx = ctxOf(contract, { operationKey: `GET ${path}`, subject: CONTROL, target: LIVE });
+    const result = judgeExchange(exchange, contract, ctx);
+    return result.issues.map((issue) => ({ code: issue.code, keyword: issue.keyword, at: issue.at.pointer ?? issue.at.name, observed: issue.observed, gating: attribute(issue, ctx).gating }));
+  };
+
+  it("stays quiet when HTTP matches the spec", async () => {
+    expect(await judged("/account", { id: "acc_1", email: "ada@example.com" })).toEqual([]);
+  });
+
+  it("names an extra live field the closed schema forbids (wd-016), on the API, and it gates", async () => {
+    expect(await judged("/account", { id: "acc_1", email: "ada@example.com", shadow_id: "internal" })).toMatchObject([
+      { code: "LS-RES-SCHEMA", keyword: "additionalProperties", gating: true },
+    ]);
+  });
+
+  it("catches a type lie on a documented audit field (wd-048)", async () => {
+    expect(await judged("/audit", { actor_id: 99, created_at: "2026-08-21" })).toMatchObject([
+      { code: "LS-RES-SCHEMA", keyword: "type", at: "/actor_id", gating: true },
+    ]);
+  });
+
+  it("catches a missing required field on the wire", async () => {
+    expect(await judged("/roles", { id: "role_1" })).toMatchObject([
+      { code: "LS-RES-SCHEMA", keyword: "required", gating: true },
+    ]);
   });
 });
 

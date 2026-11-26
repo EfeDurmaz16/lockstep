@@ -123,8 +123,13 @@ function ownedGeneratorRoot(): string {
   mkdirSync(join(modules, "@types"), { recursive: true });
   mkdirSync(join(modules, ".pnpm"), { recursive: true });
   // web-tree-sitter: src/read imports its types and runtime (the grammar .wasm files ship in vendor/tree-sitter, part of the clone).
-  for (const name of ["typescript", "yaml", "web-tree-sitter"] as const) {
+  // ajv is the generator's third dependency (the check engine's validator, DECISIONS 2026-11-25): the build
+  // needs its types, and it needs its own four dependencies beside it.
+  for (const name of ["typescript", "yaml", "web-tree-sitter", "ajv"] as const) {
     cpSync(realpathSync(resolve("node_modules", name)), join(modules, name), { recursive: true });
+  }
+  for (const name of ["fast-deep-equal", "fast-uri", "json-schema-traverse", "require-from-string"] as const) {
+    cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules", name)), join(modules, name), { recursive: true });
   }
   cpSync(realpathSync(resolve("node_modules/.pnpm/node_modules/undici-types")), join(modules, "undici-types"), { recursive: true });
   cpSync(realpathSync(resolve("node_modules/@types/node")), join(modules, "@types/node"), { recursive: true });

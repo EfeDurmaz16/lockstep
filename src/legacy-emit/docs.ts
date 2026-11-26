@@ -1,6 +1,6 @@
 import { type ApiIR, type AuthScheme, type Operation, type Resource, IDEMPOTENCY_HEADER, operationForRef } from "../ir.js";
 import { asObject, declaredArg } from "../schema.js";
-import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "../serve.js";
+import { encodedBodySurvives, exampleBody, itemSchema, referenceExample, seedId, seedRecord } from "./reference-values.js";
 import { packageNamesOf, type PackageNames } from "../package-artifacts.js";
 import { buildCliModel, pathParamsInPathOrder } from "../cli-kit/model.js";
 import { renderKitDocs } from "../kit-docs.js";

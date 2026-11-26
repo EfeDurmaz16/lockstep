@@ -8,8 +8,11 @@ import { describe, expect, it } from "vitest";
 import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { operationsOf } from "../src/ir.js";
-import { runHttp, type Step } from "../src/harness.js";
 import { writeGenerated } from "../src/write.js";
+import type { SubjectCall } from "../src/subjects/types.js";
+import { bodyText, header } from "../src/wirekit/exchange.js";
+import { judgedInvoke } from "./helpers/judged-call.js";
+import { kitRig } from "./helpers/kit-rig.js";
 
 // One x-www-form-urlencoded POST that exercises all three wire shapes at once:
 // a scalar, an exploded array, and a nested object. Before S2 this operation was
@@ -153,27 +156,30 @@ describe("S2: form-body operations are emitted and marshaled", () => {
     expect(body).toContain('name="meta[k]"');
   }, 60000);
 
-  it("makes the oracle send the same form bytes as the generated client (shared marshaler)", async () => {
-    const ir = parseOpenApi("form.json", SPEC);
-    let oracleBody = "";
-    const server = createServer((req, res) => {
-      const chunks: Buffer[] = [];
-      req.on("data", (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      req.on("end", () => {
-        oracleBody = Buffer.concat(chunks).toString("utf8");
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end("{}");
-      });
-    });
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const port = (server.address() as { port: number }).port;
-    const steps: Step[] = [{ name: "create", operationId: "createThing", args: {}, body: { scalar: "hi", arr: ["a", "b"], obj: { k: "v" } } }];
+  it("makes the control send the same form bytes as the generated client, and the judge find nothing on either", async () => {
+    const rig = await kitRig(SPEC, { name: "s2" });
     try {
-      const out = await runHttp(ir, steps, `http://127.0.0.1:${port}`);
-      expect(out[0]?.error).toBeUndefined();
-      expect(decodeURIComponent(oracleBody)).toBe("scalar=hi&arr=a&arr=b&obj[k]=v");
+      const [ts] = await rig.load(["ts"]);
+      const control = await rig.control();
+      const call: SubjectCall = {
+        callId: "create", operationKey: "POST /things", mode: "call",
+        input: { path: {}, query: {}, headers: {}, cookies: {}, body: { scalar: "hi", arr: ["a", "b"], obj: { k: "v" } } },
+        script: { steps: [{ match: { method: "POST", path: "/things" }, respond: [{ status: 200, body: { json: {} } }] }] },
+      };
+      const sent: string[] = [];
+      for (const subject of [control, ts!]) {
+        const { result, findings, judged } = await judgedInvoke(rig.contract, subject, call);
+        expect(findings, subject.spec.id).toEqual([]);
+        expect(judged.proven, subject.spec.id).toBe(true);
+        expect(result.records, subject.spec.id).toHaveLength(1);
+        const request = result.records[0]!.exchange.request;
+        expect(header(request, "content-type"), subject.spec.id).toBe("application/x-www-form-urlencoded");
+        sent.push(bodyText(request));
+      }
+      // Brackets arrive percent-encoded on the wire; decode to the shape Stripe expects.
+      expect(sent.map((body) => decodeURIComponent(body))).toEqual(["scalar=hi&arr=a&arr=b&obj[k]=v", "scalar=hi&arr=a&arr=b&obj[k]=v"]);
     } finally {
-      await new Promise<void>((r) => server.close(() => r()));
+      await rig.close();
     }
-  });
+  }, 120000);
 });

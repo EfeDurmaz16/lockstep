@@ -1,0 +1,132 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/check-engine/public-apis",
+  "level": "wire",
+  "tool": "check",
+  "source": "design-pr5.md 7.2 gate G5-04, founder decision D11 and cut C15",
+  "provenance": "observed-live",
+  "labeledBy": "stage C0 labeling agent (PR 5): a proposal only",
+  "labeledAt": "2026-11-25",
+  "status": "proposed",
+  "note": "PROPOSED list for the founder to approve, cut or replace. Nothing here was run: no request was sent to any of these services, no recording exists, and no spec URL was fetched, so every entry says verified false; base URLs, spec locations and limits are from the labeling agent's memory of the public documentation and must be confirmed before the run. Gate G5-04 needs 5 to 8 of them. The run itself is the founder's (decision D11): once, by hand, read-only, at most 500 requests and 2 per second per API, a generic user agent with no personal detail. After it, the recording digests go under recordings and the 100 hand-checked findings under judged, in new entries; the proposal entries are never edited, an approved API gets a new entry in approved. Two of the proposed services (nws, artic) ask callers for a contact in the user agent, which D11 does not allow as written: that is a founder choice per service.",
+  "runPolicy": {
+    "mode": "read-only",
+    "maxRequestsPerApi": 500,
+    "maxRps": 2,
+    "userAgent": "generic, no personal detail",
+    "runBy": "founder, by hand, once"
+  },
+  "gate": {
+    "apis": [
+      5,
+      8
+    ],
+    "handCheckedFindings": 100,
+    "gatingTrueAtLeast": 0.95,
+    "ambiguousAtMost": 0.1
+  },
+  "counts": {
+    "proposed": 8,
+    "approved": 0,
+    "recordings": 0,
+    "judged": 0
+  },
+  "proposed": [
+    {
+      "id": "jikan",
+      "name": "Jikan v4 (unofficial MyAnimeList API)",
+      "baseUrl": "https://api.jikan.moe/v4",
+      "spec": "https://raw.githubusercontent.com/jikan-me/jikan-rest/master/storage/api-docs/api-docs.json",
+      "auth": "none",
+      "why": "read-only by design, about 90 GET operations, already a Lockstep validation target (AGENTS.md); documented limit 3 requests per second and 60 per minute, so the D11 budget of 2 per second fits",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "pokeapi",
+      "name": "PokeAPI v2",
+      "baseUrl": "https://pokeapi.co/api/v2",
+      "spec": "https://raw.githubusercontent.com/PokeAPI/pokeapi/master/openapi.yml",
+      "auth": "none",
+      "why": "read-only static data behind a cache, list and get pairs for about 48 resources, offset pagination; its fair use policy asks callers to cache",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "open-meteo",
+      "name": "Open-Meteo forecast API",
+      "baseUrl": "https://api.open-meteo.com/v1",
+      "spec": "https://raw.githubusercontent.com/open-meteo/open-meteo/main/openapi.yml",
+      "auth": "none",
+      "why": "few operations with many query parameters (arrays, enums, numbers): a query encoding target; free for non-commercial use under 10,000 calls a day",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "nws",
+      "name": "US National Weather Service API",
+      "baseUrl": "https://api.weather.gov",
+      "spec": "https://api.weather.gov/openapi.json",
+      "auth": "none",
+      "why": "a government API that serves its own OpenAPI 3 document, GeoJSON and problem+json errors, typed path parameters",
+      "caution": "it asks for a User-Agent that identifies the caller with a contact; D11 says a generic user agent with no personal detail, so the founder must choose the string or drop this one",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "gbif",
+      "name": "GBIF API v1 (species and occurrence search)",
+      "baseUrl": "https://api.gbif.org/v1",
+      "spec": "https://techdocs.gbif.org/openapi/",
+      "auth": "none for reads",
+      "why": "a large scientific read API with paging by offset and limit and deep filter parameters; writes need an account and stay unreached in read-only",
+      "caution": "the OpenAPI documents are split by area; C0 did not fetch them, the exact file URL must be confirmed",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "artic",
+      "name": "Art Institute of Chicago API v1",
+      "baseUrl": "https://api.artic.edu/api/v1",
+      "spec": "https://api.artic.edu/api/v1/openapi.json",
+      "auth": "none",
+      "why": "keyless read API with page and limit pagination and a search operation; 60 requests per minute for anonymous callers",
+      "caution": "it asks for an AIC-User-Agent header with a contact; the spec URL was not fetched and must be confirmed",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "petstore3",
+      "name": "Swagger Petstore v3 demo server",
+      "baseUrl": "https://petstore3.swagger.io/api/v3",
+      "spec": "https://petstore3.swagger.io/api/v3/openapi.json",
+      "auth": "none for most reads",
+      "why": "the reference demo: it exists to be called by tools, has form and JSON bodies and an api key scheme; in read-only only its GETs run",
+      "caution": "a toy whose data other callers change at any time: findings on it need careful hand labeling",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    },
+    {
+      "id": "httpbin",
+      "name": "httpbin",
+      "baseUrl": "https://httpbin.org",
+      "spec": "https://httpbin.org/spec.json",
+      "auth": "none",
+      "why": "a Swagger 2 document on a service built to receive test requests: status codes, redirects, headers; covers the Swagger 2 path of the contract",
+      "caution": "its spec is loose (few response schemas), so it proves little about response judging; many of its GETs answer non-2xx on purpose",
+      "status": "proposed",
+      "verified": false,
+      "requestsSent": 0
+    }
+  ],
+  "approved": [],
+  "recordings": [],
+  "judged": []
+}

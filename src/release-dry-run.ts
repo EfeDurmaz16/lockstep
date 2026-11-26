@@ -230,7 +230,7 @@ export function runReleaseDryRun(options: ReleaseDryRunOptions): ReleaseDryRunRe
           problems.push(`${BIN_NAME} ${step} exited ${run.status}: ${tail(run)}`);
           break;
         }
-        if (step === "check" && !/Result: PASS/.test(run.stdout)) problems.push(`${BIN_NAME} check exited 0 without "Result: PASS": ${tail(run)}`);
+        if (step === "check" && !/^lockstep check: PASS$/m.test(run.stdout)) problems.push(`${BIN_NAME} check exited 0 without "lockstep check: PASS": ${tail(run)}`);
       }
       const total = timings.filter((row) => row.step.startsWith("npx ")).reduce((sum, row) => sum + row.ms, 0);
       checks.push(problems.length

@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info: { title: Blank rows, version: "1" }
+servers:
+  - url: https://api.blank.test
+paths:
+  /rows:
+    get:
+      operationId: listRows
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: A page of rows the spec says nothing about.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { type: object }
+                  next_cursor: { type: string, nullable: true }

@@ -51,8 +51,13 @@ describe("budgets and the recorded result", () => {
   it("budgets.json names the three generate budgets AR-02 reads, against anchor fa44b9b", () => {
     const file = loadBudgets();
     expect(file.anchor).toBe("fa44b9b");
-    expect(file.budgets.map((budget) => budget.id).sort()).toEqual(["generate-github", "generate-petstore", "generate-polar"]);
-    for (const budget of file.budgets) expect(budget.anchor.maxRatio).toBe(1.15);
+    const generate = file.budgets.filter((budget) => budget.id.startsWith("generate-"));
+    expect(generate.map((budget) => budget.id).sort()).toEqual(["generate-github", "generate-petstore", "generate-polar"]);
+    for (const budget of generate) expect(budget.anchor.maxRatio).toBe(1.15);
+    // PR 5 adds the three check budgets (design-pr5.md gate G5-10): absolute limits, no slack against the anchor.
+    const check = file.budgets.filter((budget) => !budget.id.startsWith("generate-"));
+    expect(check.map((budget) => budget.id).sort()).toEqual(["check-stripe", "check-stripe-control", "check-whop"]);
+    for (const budget of check) expect(budget.anchor.maxRatio).toBe(1);
   });
 
   it("a run replaces the entries of the budgets it ran and keeps the others", () => {

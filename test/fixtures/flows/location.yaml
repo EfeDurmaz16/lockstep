@@ -1,0 +1,80 @@
+openapi: 3.0.3
+info: { title: Workshop, version: "1" }
+paths:
+  /widgets:
+    post:
+      operationId: createWidget
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string } } }
+      responses:
+        "201":
+          description: created, no body
+          headers:
+            Location: { schema: { type: string } }
+  /widgets/{widget_id}:
+    get:
+      operationId: getWidget
+      parameters: [{ name: widget_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: widget
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Widget" }
+    delete:
+      operationId: deleteWidget
+      parameters: [{ name: widget_id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "204": { description: gone }
+  /gadgets:
+    post:
+      operationId: createGadget
+      responses:
+        "201":
+          description: created with a body
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Gadget" }
+  /gadgets/{id}:
+    get:
+      operationId: getGadget
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200":
+          description: gadget
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/Gadget" }
+    put:
+      operationId: replaceGadget
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: replaced }
+    patch:
+      operationId: updateGadget
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { description: updated }
+components:
+  schemas:
+    Widget:
+      type: object
+      required: [widget_id]
+      properties: { widget_id: { type: string }, name: { type: string } }
+    Gadget:
+      type: object
+      required: [gadget_id]
+      properties: { gadget_id: { type: string } }
