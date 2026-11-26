@@ -29,6 +29,8 @@ export interface GoHostOptions {
   constructorName?: string;
   /** The With* option functions the module declares. */
   options: readonly string[];
+  /** The module declares `func KindOf(err error) ...`: the host reports each error's kind through it. */
+  kindOf?: boolean;
 }
 
 interface OptionShape {
@@ -41,11 +43,17 @@ const OPTION_SHAPES: readonly OptionShape[] = [
   { name: "WithBaseURL", params: "v string", call: "sdk.WithBaseURL(v)" },
   { name: "WithAPIKey", params: "v string", call: "sdk.WithAPIKey(v)" },
   { name: "WithCredential", params: "name, v string", call: "sdk.WithCredential(name, v)" },
+  { name: "WithClientCredentials", params: "id, secret string", call: "sdk.WithClientCredentials(id, secret)" },
   { name: "WithHeader", params: "name, v string", call: "sdk.WithHeader(name, v)" },
   { name: "WithMaxRetries", params: "n int", call: "sdk.WithMaxRetries(n)" },
   { name: "WithTimeout", params: "d time.Duration", call: "sdk.WithTimeout(d)" },
   { name: "WithIdempotencyKey", params: "v string", call: "sdk.WithIdempotencyKey(v)" },
   { name: "WithResponseInto", params: "dst **http.Response", call: "sdk.WithResponseInto(dst)" },
+  { name: "WithRequestIDInto", params: "dst *string", call: "sdk.WithRequestIDInto(dst)" },
+  { name: "WithoutHeader", params: "name string", call: "sdk.WithoutHeader(name)" },
+  { name: "WithQuery", params: "name, v string", call: "sdk.WithQuery(name, v)" },
+  { name: "WithAPIVersion", params: "v string", call: "sdk.WithAPIVersion(v)" },
+  { name: "WithLogger", params: "l *slog.Logger", call: "sdk.WithLogger(l)" },
 ];
 
 function optionFunctions(available: ReadonlySet<string>): string {
@@ -72,6 +80,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"reflect"
@@ -79,8 +88,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
-	"unicode/utf8"
 
 	sdk ${JSON.stringify(options.module)}
 )
@@ -92,6 +101,8 @@ const maxItems = 10000
 var proto = bufio.NewWriter(os.Stdout)
 
 ${optionFunctions(available)}
+
+${options.kindOf ? "func kindOf(err error) string { return fmt.Sprint(sdk.KindOf(err)) }" : "func kindOf(error) string { return \"\" }"}
 
 type pathArg struct {
 	Wire   string \`json:"wire"\`
@@ -124,7 +135,13 @@ type callOptions struct {
 	IdempotencyKey *string            \`json:"idempotencyKey"\`
 	MaxRetries     *int               \`json:"maxRetries"\`
 	TimeoutMs      *float64           \`json:"timeoutMs"\`
-	Headers        map[string]string  \`json:"headers"\`
+	Headers        map[string]*string \`json:"headers"\`
+	Query          map[string]string  \`json:"query"\`
+}
+
+type clientSpec struct {
+	Options map[string]json.RawMessage \`json:"options"\`
+	Derive  map[string]json.RawMessage \`json:"derive"\`
 }
 
 type message struct {
@@ -141,11 +158,18 @@ type message struct {
 	Mode     string             \`json:"mode"\`
 	Limit    *int               \`json:"limit"\`
 	Options  *callOptions       \`json:"options"\`
+	Client   *clientSpec        \`json:"client"\`
+	Via      string             \`json:"via"\`
+	Abort    *float64           \`json:"abortAfterMs"\`
+	Copies   *int               \`json:"concurrent"\`
 }
 
 var (
 	startEnv = os.Environ()
 	client   reflect.Value
+	derived  reflect.Value
+	// constructErr is what the client reported from its constructor (Client.Err): every call of the load answers it.
+	constructErr error
 	bindings map[string]binding
 	missing  map[string]string
 	loaded   bool
@@ -202,7 +226,42 @@ func encode(value reflect.Value) any {
 	if err != nil {
 		return "unencodable value: " + err.Error()
 	}
-	return json.RawMessage(data)
+	var decoded any
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.UseNumber()
+	if dec.Decode(&decoded) != nil {
+		return json.RawMessage(data)
+	}
+	return safeNumbers(decoded)
+}
+
+// maxSafeInteger is the largest integer a float64 (the runner's JSON reader) holds exactly.
+const maxSafeInteger = 1<<53 - 1
+
+// safeNumbers turns an integer outside the range a float64 holds exactly into its decimal string, so no digit is lost.
+func safeNumbers(value any) any {
+	switch v := value.(type) {
+	case json.Number:
+		text := v.String()
+		if !strings.ContainsAny(text, ".eE") {
+			n, err := strconv.ParseInt(text, 10, 64)
+			if err != nil || n > maxSafeInteger || n < -maxSafeInteger {
+				return text
+			}
+		}
+		return v
+	case map[string]any:
+		for key, item := range v {
+			v[key] = safeNumbers(item)
+		}
+		return v
+	case []any:
+		for i, item := range v {
+			v[i] = safeNumbers(item)
+		}
+		return v
+	}
+	return value
 }
 
 func typeName(value any) string {
@@ -221,6 +280,9 @@ func typeName(value any) string {
 
 func typedError(err error) map[string]any {
 	out := map[string]any{"className": typeName(err), "isSdkError": true, "message": err.Error()}
+	if kind := kindOf(err); kind != "" {
+		out["kind"] = kind
+	}
 	for current := err; current != nil; current = errors.Unwrap(current) {
 		rv := reflect.ValueOf(current)
 		if rv.Kind() != reflect.Pointer || rv.IsNil() || rv.Elem().Kind() != reflect.Struct {
@@ -363,7 +425,13 @@ func fillParams(target reflect.Value, args *callArgs) error {
 }
 
 func service(name string) (reflect.Value, error) {
-	root := client
+	return serviceOf(client, name)
+}
+
+func serviceOf(root reflect.Value, name string) (reflect.Value, error) {
+	if !root.IsValid() {
+		return reflect.Value{}, errors.New("no client")
+	}
 	if root.Kind() == reflect.Pointer {
 		root = root.Elem()
 	}
@@ -430,10 +498,19 @@ func load(m *message) (int, []string, error) {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	if m.Creds["clientId"] != "" || m.Creds["clientSecret"] != "" {
+		opt, err := optWithClientCredentials(m.Creds["clientId"], m.Creds["clientSecret"])
+		if err != nil {
+			return 0, nil, err
+		}
+		opts = append(opts, opt)
+	}
 	for _, name := range names {
 		value := m.Creds[name]
 		var opt sdk.Option
 		switch name {
+		case "clientId", "clientSecret":
+			continue
 		case "apiKey", "token", "api_key":
 			opt, err = optWithAPIKey(value)
 		default:
@@ -444,7 +521,25 @@ func load(m *message) (int, []string, error) {
 		}
 		opts = append(opts, opt)
 	}
+	constructed, err := clientOptions(m.Client)
+	if err != nil {
+		return 0, nil, err
+	}
+	opts = append(opts, constructed...)
 	client = reflect.ValueOf(sdk.${ctor}(opts...))
+	derived = reflect.Value{}
+	constructErr = errOf(client)
+	if constructErr == nil && m.Client != nil && m.Client.Derive != nil {
+		derive, err := clientOptions(&clientSpec{Options: m.Client.Derive})
+		if err != nil {
+			return 0, nil, fmt.Errorf("client.derive: %v", err)
+		}
+		with := client.MethodByName("WithOptions")
+		if !with.IsValid() {
+			return 0, nil, errors.New("load.client.derive given, but the client has no WithOptions")
+		}
+		derived = with.CallSlice([]reflect.Value{reflect.ValueOf(derive)})[0]
+	}
 	bindings = m.Bindings
 	missing = map[string]string{}
 	for key, b := range bindings {
@@ -458,6 +553,198 @@ func load(m *message) (int, []string, error) {
 	}
 	sort.Strings(keys)
 	return len(bindings) - len(missing), keys, nil
+}
+
+// errOf is the constructor error a client reports through Err(), when it has that method.
+func errOf(value reflect.Value) error {
+	method := value.MethodByName("Err")
+	if !method.IsValid() || method.Type().NumIn() != 0 || method.Type().NumOut() != 1 || !method.Type().Out(0).Implements(errType) {
+		return nil
+	}
+	out := method.Call(nil)[0]
+	if out.IsNil() {
+		return nil
+	}
+	return out.Interface().(error)
+}
+
+// clientOptions maps the neutral constructor options of a load (maxRetries, timeout in ms, defaultHeaders,
+// defaultQuery, apiVersion, logLevel) to the module's own options.
+func clientOptions(spec *clientSpec) ([]sdk.Option, error) {
+	out := []sdk.Option{}
+	if spec == nil {
+		return out, nil
+	}
+	names := make([]string, 0, len(spec.Options))
+	for name := range spec.Options {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	add := func(opt sdk.Option, err error) error {
+		if err != nil {
+			return err
+		}
+		out = append(out, opt)
+		return nil
+	}
+	for _, name := range names {
+		raw := spec.Options[name]
+		var err error
+		switch name {
+		case "maxRetries":
+			var n int
+			if err = json.Unmarshal(raw, &n); err == nil {
+				err = add(optWithMaxRetries(n))
+			}
+		case "timeout", "timeoutMs":
+			var ms float64
+			if err = json.Unmarshal(raw, &ms); err == nil {
+				err = add(optWithTimeout(time.Duration(ms * float64(time.Millisecond))))
+			}
+		case "defaultHeaders":
+			var headers map[string]*string
+			if err = json.Unmarshal(raw, &headers); err == nil {
+				for _, header := range sortedKeys(headers) {
+					if headers[header] == nil {
+						err = add(optWithoutHeader(header))
+					} else {
+						err = add(optWithHeader(header, *headers[header]))
+					}
+					if err != nil {
+						break
+					}
+				}
+			}
+		case "defaultQuery":
+			var query map[string]any
+			if err = json.Unmarshal(raw, &query); err == nil {
+				for _, key := range sortedKeys(query) {
+					if err = add(optWithQuery(key, fmt.Sprint(query[key]))); err != nil {
+						break
+					}
+				}
+			}
+		case "apiVersion":
+			var version string
+			if err = json.Unmarshal(raw, &version); err == nil {
+				err = add(optWithAPIVersion(version))
+			}
+		case "logLevel":
+		default:
+			err = fmt.Errorf("the Go host does not map the client option %s", name)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("client option %s: %v", name, err)
+		}
+	}
+	return out, nil
+}
+
+func sortedKeys[V any](values map[string]V) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// warnLines records the warnings one call logs (deprecation notices), for that call's outcome.
+type warnLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (w *warnLines) Enabled(_ context.Context, level slog.Level) bool { return level >= slog.LevelWarn }
+func (w *warnLines) Handle(_ context.Context, record slog.Record) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.lines = append(w.lines, record.Message)
+	return nil
+}
+func (w *warnLines) WithAttrs([]slog.Attr) slog.Handler { return w }
+func (w *warnLines) WithGroup(string) slog.Handler      { return w }
+
+// fileSpec is the vectors' { "$file": { base64, filename?, contentType?, as } } convention.
+type fileSpec struct {
+	Base64      string \`json:"base64"\`
+	Filename    string \`json:"filename"\`
+	ContentType string \`json:"contentType"\`
+	As          string \`json:"as"\`
+}
+
+// splitFiles takes the top-level "$file" members out of a JSON object body: the rest is unmarshaled as it is.
+func splitFiles(raw json.RawMessage) (json.RawMessage, map[string]fileSpec, error) {
+	var object map[string]json.RawMessage
+	if json.Unmarshal(raw, &object) != nil {
+		return raw, nil, nil
+	}
+	files := map[string]fileSpec{}
+	for key, value := range object {
+		var wrapper map[string]json.RawMessage
+		if json.Unmarshal(value, &wrapper) != nil || len(wrapper) != 1 || wrapper["$file"] == nil {
+			continue
+		}
+		var spec fileSpec
+		if err := json.Unmarshal(wrapper["$file"], &spec); err != nil {
+			return nil, nil, fmt.Errorf("%s.$file: %v", key, err)
+		}
+		files[key] = spec
+		delete(object, key)
+	}
+	if len(files) == 0 {
+		return raw, nil, nil
+	}
+	rest, err := json.Marshal(object)
+	return rest, files, err
+}
+
+// setFiles puts each file into the struct field its json tag names: a []byte field gets the bytes, a file
+// struct (Reader, Name, ContentType, the runtime's File) gets a reader over them.
+func setFiles(target reflect.Value, files map[string]fileSpec) error {
+	for key, spec := range files {
+		data, err := base64.StdEncoding.DecodeString(spec.Base64)
+		if err != nil {
+			return fmt.Errorf("%s.$file.base64: %v", key, err)
+		}
+		index := -1
+		for i := 0; i < target.NumField(); i++ {
+			if jsonTag(target.Type().Field(i)) == key {
+				index = i
+			}
+		}
+		if index < 0 {
+			return fmt.Errorf("the body struct %s has no field for %s", target.Type().Name(), key)
+		}
+		field := target.Field(index)
+		holder := field
+		if field.Kind() == reflect.Pointer {
+			holder = reflect.New(field.Type().Elem()).Elem()
+		}
+		switch {
+		case holder.Kind() == reflect.Slice && holder.Type().Elem().Kind() == reflect.Uint8:
+			holder.SetBytes(data)
+		case holder.Kind() == reflect.Struct && holder.FieldByName("Reader").IsValid():
+			var reader io.Reader = strings.NewReader(string(data))
+			if spec.As == "stream" {
+				// A reader that is not in memory: the SDK must stream it.
+				reader = io.MultiReader(reader)
+			}
+			holder.FieldByName("Reader").Set(reflect.ValueOf(reader))
+			if name := holder.FieldByName("Name"); name.IsValid() && name.Kind() == reflect.String {
+				name.SetString(spec.Filename)
+			}
+			if kind := holder.FieldByName("ContentType"); kind.IsValid() && kind.Kind() == reflect.String {
+				kind.SetString(spec.ContentType)
+			}
+		default:
+			return fmt.Errorf("the body field for %s is %s, not bytes or a file", key, field.Type())
+		}
+		if field.Kind() == reflect.Pointer {
+			field.Set(holder.Addr())
+		}
+	}
+	return nil
 }
 
 func buildIn(method reflect.Value, b binding, args *callArgs, withBody bool) ([]reflect.Value, error) {
@@ -491,18 +778,27 @@ func buildIn(method reflect.Value, b binding, args *callArgs, withBody bool) ([]
 		index++
 		if !hasBody {
 			in = append(in, reflect.Zero(target))
-		} else if target.Kind() == reflect.Pointer {
-			holder := reflect.New(target.Elem())
-			if err := json.Unmarshal(args.Body, holder.Interface()); err != nil {
-				return nil, fmt.Errorf("body: %v", err)
-			}
-			in = append(in, holder)
 		} else {
-			holder := reflect.New(target)
-			if err := json.Unmarshal(args.Body, holder.Interface()); err != nil {
+			elem := target
+			if target.Kind() == reflect.Pointer {
+				elem = target.Elem()
+			}
+			holder := reflect.New(elem)
+			body, files, err := splitFiles(args.Body)
+			if err != nil {
 				return nil, fmt.Errorf("body: %v", err)
 			}
-			in = append(in, holder.Elem())
+			if err := json.Unmarshal(body, holder.Interface()); err != nil {
+				return nil, fmt.Errorf("body: %v", err)
+			}
+			if err := setFiles(holder.Elem(), files); err != nil {
+				return nil, fmt.Errorf("body: %v", err)
+			}
+			if target.Kind() == reflect.Pointer {
+				in = append(in, holder)
+			} else {
+				in = append(in, holder.Elem())
+			}
 		}
 	} else if hasBody && withBody {
 		return nil, errors.New("the call has a body and the binding names no body")
@@ -563,13 +859,19 @@ func callOpts(options *callOptions, response **http.Response) ([]sdk.Option, err
 			return nil, err
 		}
 	}
-	names := make([]string, 0, len(options.Headers))
-	for name := range options.Headers {
-		names = append(names, name)
+	for _, name := range sortedKeys(options.Headers) {
+		var err error
+		if value := options.Headers[name]; value != nil {
+			err = add(optWithHeader(name, *value))
+		} else {
+			err = add(optWithoutHeader(name))
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
-	sort.Strings(names)
-	for _, name := range names {
-		if err := add(optWithHeader(name, options.Headers[name])); err != nil {
+	for _, name := range sortedKeys(options.Query) {
+		if err := add(optWithQuery(name, options.Query[name])); err != nil {
 			return nil, err
 		}
 	}
@@ -665,9 +967,7 @@ func readAll(value reflect.Value) any {
 	if closer, ok := value.Interface().(io.Closer); ok {
 		closer.Close()
 	}
-	if utf8.Valid(data) {
-		return string(data)
-	}
+	// A reader is a binary answer: its bytes, whatever they spell.
 	return map[string]any{"base64": base64.StdEncoding.EncodeToString(data)}
 }
 
@@ -690,7 +990,23 @@ func call(m *message) (map[string]any, string, string) {
 	if m.Limit != nil && *m.Limit < limit {
 		limit = *m.Limit
 	}
-	svc, err := service(b.Service)
+	if constructErr != nil {
+		failed := typedError(constructErr)
+		failed["at"] = "construct"
+		return map[string]any{"kind": "error", "error": failed}, "", ""
+	}
+	root := client
+	switch m.Via {
+	case "", "client":
+	case "derived":
+		if !derived.IsValid() {
+			return hostFailure("call via derived, but the load named no client.derive", "HostArgError"), "", ""
+		}
+		root = derived
+	default:
+		return hostFailure("the Go host cannot call via "+m.Via, "HostArgError"), "", ""
+	}
+	svc, err := serviceOf(root, b.Service)
 	if err != nil {
 		return hostFailure(err.Error(), "HostError"), "", ""
 	}
@@ -712,7 +1028,16 @@ func call(m *message) (map[string]any, string, string) {
 		}
 	case "stream":
 		if method.Type().NumOut() == 0 || !hasMethods(method.Type().Out(0), "Next", "Current") {
-			return nil, "unsupported-mode", b.Method + " does not return a stream"
+			// A json-or-stream operation has two methods: <Method> answers JSON, <Method>Streaming opens the
+			// stream (src/emit/go/resources.ts). The binding names the first.
+			streaming := svc.MethodByName(b.Method + "Streaming")
+			if !streaming.IsValid() || streaming.Type().NumOut() == 0 || !hasMethods(streaming.Type().Out(0), "Next", "Current") {
+				return nil, "unsupported-mode", b.Method + " does not return a stream"
+			}
+			if err := checkSignature(streaming, b, true); err != nil {
+				return hostFailure(b.Method+"Streaming "+err.Error(), "HostError"), "", ""
+			}
+			method = streaming
 		}
 	}
 	in, err := buildIn(method, b, args, withBody)
@@ -731,6 +1056,81 @@ func call(m *message) (map[string]any, string, string) {
 		}
 		return hostFailure(err.Error(), "HostError"), "", ""
 	}
+	sink := &warnLines{}
+	if logger, err := optWithLogger(slog.New(sink)); err == nil {
+		opts = append(opts, logger)
+	}
+	copies := 1
+	if m.Copies != nil && *m.Copies > 1 {
+		copies = *m.Copies
+	}
+	one := func() (map[string]any, string, string) {
+		args := append([]reflect.Value(nil), in...)
+		callOpts := append([]sdk.Option(nil), opts...)
+		if m.Abort != nil {
+			ctx, cancel := context.WithCancel(context.Background())
+			timer := time.AfterFunc(time.Duration(*m.Abort*float64(time.Millisecond)), cancel)
+			defer timer.Stop()
+			defer cancel()
+			args[0] = reflect.ValueOf(ctx)
+		}
+		var requestID string
+		if m.Mode == "call" {
+			if into, err := optWithRequestIDInto(&requestID); err == nil {
+				callOpts = append(callOpts, into)
+			}
+		}
+		outcome, code, text := finish(m, method, args, callOpts, &response, limit)
+		if outcome != nil && outcome["kind"] == "value" && requestID != "" {
+			outcome["requestId"] = requestID
+		}
+		return outcome, code, text
+	}
+	var outcome map[string]any
+	code, text := "", ""
+	if copies == 1 {
+		outcome, code, text = one()
+	} else {
+		outcomes := make([]map[string]any, copies)
+		codes := make([]string, copies)
+		texts := make([]string, copies)
+		var wg sync.WaitGroup
+		for i := 0; i < copies; i++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				outcomes[i], codes[i], texts[i] = one()
+			}(i)
+		}
+		wg.Wait()
+		outcome = map[string]any{"kind": "value"}
+		values := []any{}
+		ids := []string{}
+		for i := range outcomes {
+			if codes[i] != "" {
+				return nil, codes[i], texts[i]
+			}
+			if outcomes[i]["kind"] == "error" {
+				outcome = outcomes[i]
+				break
+			}
+			values = append(values, outcomes[i]["value"])
+			if id, ok := outcomes[i]["requestId"].(string); ok {
+				ids = append(ids, id)
+			}
+		}
+		if outcome["kind"] == "value" {
+			outcome["value"], outcome["requestIds"] = values, ids
+		}
+	}
+	if outcome != nil && len(sink.lines) > 0 {
+		outcome["warnings"] = sink.lines
+	}
+	return outcome, code, text
+}
+
+// finish makes the call and turns what it returned into an outcome.
+func finish(m *message, method reflect.Value, in []reflect.Value, opts []sdk.Option, into **http.Response, limit int) (map[string]any, string, string) {
 	outs, panicked := invoke(method, in, opts)
 	if panicked != nil {
 		return map[string]any{"kind": "error", "error": map[string]any{"className": "panic", "isSdkError": true, "message": fmt.Sprint(panicked)}}, "", ""
@@ -753,6 +1153,7 @@ func call(m *message) (map[string]any, string, string) {
 		}
 		return map[string]any{"kind": "value", "value": nil, "chunks": chunks}, "", ""
 	case "raw":
+		response := *into
 		if response == nil {
 			return hostFailure("the SDK filled no response", "HostError"), "", ""
 		}
@@ -882,16 +1283,19 @@ function moduleFiles(dir: string, out: string[] = []): string[] {
 }
 
 /** Exported With* option functions and constructors declared at the top of the module. */
-function declared(dir: string): { options: string[]; constructors: Set<string> } {
+function declared(dir: string): { options: string[]; constructors: Set<string>; kindOf: boolean } {
+  let kindOf = false;
   const options = new Set<string>();
   const constructors = new Set<string>();
   for (const name of readdirSync(dir)) {
     if (!name.endsWith(".go") || name.endsWith("_test.go")) continue;
     const text = readFileSync(join(dir, name), "utf8");
-    for (const match of text.matchAll(/^func (With[A-Z]\w*)\(/gm)) options.add(match[1]!);
+    // WithoutHeader too: any exported func whose name starts with With.
+    for (const match of text.matchAll(/^func (With\w*)\(/gm)) options.add(match[1]!);
+    if (/^func KindOf\(/m.test(text)) kindOf = true;
     for (const match of text.matchAll(/^func (New\w*)\(/gm)) constructors.add(match[1]!);
   }
-  return { options: [...options].sort(), constructors };
+  return { options: [...options].sort(), constructors, kindOf };
 }
 
 /**
@@ -908,10 +1312,10 @@ export async function goHost(spec: { entry: string; client?: { export?: string }
   const module = /^module\s+(\S+)/m.exec(modText)?.[1];
   if (!module) throw new WirekitError("start-failed", `${goMod} names no module`);
   const floor = /^go\s+(\S+)/m.exec(modText)?.[1] ?? "1.23";
-  const { options, constructors } = declared(moduleDir);
+  const { options, constructors, kindOf } = declared(moduleDir);
   const constructor = spec.client?.export ?? "NewClient";
   if (!constructors.has(constructor)) throw new WirekitError("start-failed", `${module} declares no func ${constructor}`);
-  const source = goHostSource({ module, constructorName: constructor, options });
+  const source = goHostSource({ module, constructorName: constructor, options, kindOf });
   const hash = createHash("sha256");
   hash.update(version).update("\0").update(moduleDir).update("\0").update(source);
   for (const file of moduleFiles(moduleDir)) hash.update("\0").update(file).update("\0").update(readFileSync(file));

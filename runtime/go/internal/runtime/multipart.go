@@ -180,6 +180,10 @@ func encodeMultipart(body any, files []string) (*payload, error) {
 	streamed := false
 	for _, m := range ms {
 		if file, ok := fileOf(m.value); ok {
+			if file.Reader == nil {
+				// A zero File, or one decoded from a plain object: there is nothing to send, so it is refused.
+				return nil, fmt.Errorf("multipart member %s is a runtime.File with no Reader", m.name)
+			}
 			data, memory := inMemory(file.Reader)
 			if !memory {
 				streamed = true

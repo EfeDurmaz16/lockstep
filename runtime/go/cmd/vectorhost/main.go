@@ -19,12 +19,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	goruntime "runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"lockstep.local/runtime/internal/runtime"
@@ -42,41 +44,50 @@ var (
 )
 
 type message struct {
-	V       int                        `json:"v"`
-	ID      *int64                     `json:"id"`
-	Type    string                     `json:"type"`
-	Entry   string                     `json:"entry"`
-	BaseURL string                     `json:"baseUrl"`
-	Creds   map[string]string          `json:"credentials"`
-	Env     map[string]*string         `json:"env"`
-	Client  *struct{ Options jsonMap } `json:"client"`
-	OpKey   string                     `json:"opKey"`
-	CallID  string                     `json:"callId"`
-	Args    *struct {
+	V       int                `json:"v"`
+	ID      *int64             `json:"id"`
+	Type    string             `json:"type"`
+	Entry   string             `json:"entry"`
+	BaseURL string             `json:"baseUrl"`
+	Creds   map[string]string  `json:"credentials"`
+	Env     map[string]*string `json:"env"`
+	Client  *struct {
+		Options jsonMap `json:"options"`
+		Derive  jsonMap `json:"derive"`
+	} `json:"client"`
+	OpKey  string `json:"opKey"`
+	CallID string `json:"callId"`
+	Args   *struct {
 		Path    jsonMap         `json:"path"`
 		Query   jsonMap         `json:"query"`
 		Headers map[string]any  `json:"headers"`
 		Cookies jsonMap         `json:"cookies"`
 		Body    json.RawMessage `json:"body"`
 	} `json:"args"`
-	Mode    string       `json:"mode"`
-	Limit   *int         `json:"limit"`
-	Options *callOptions `json:"options"`
+	Mode         string       `json:"mode"`
+	Limit        *int         `json:"limit"`
+	Options      *callOptions `json:"options"`
+	Via          string       `json:"via"`
+	Alias        []string     `json:"alias"`
+	AbortAfterMs *float64     `json:"abortAfterMs"`
+	Concurrent   *int         `json:"concurrent"`
 }
 
 type jsonMap = map[string]any
 
 type callOptions struct {
-	IdempotencyKey *string           `json:"idempotencyKey"`
-	MaxRetries     *int              `json:"maxRetries"`
-	TimeoutMs      *float64          `json:"timeoutMs"`
-	Headers        map[string]string `json:"headers"`
+	IdempotencyKey *string            `json:"idempotencyKey"`
+	MaxRetries     *int               `json:"maxRetries"`
+	TimeoutMs      *float64           `json:"timeoutMs"`
+	Headers        map[string]*string `json:"headers"`
+	Query          map[string]string  `json:"query"`
 }
 
 // state is what the last successful load built.
 type state struct {
 	constants  runtime.Constants
 	client     *runtime.Client
+	derived    *runtime.Client
 	constructE error
 	operations map[string]*runtime.Operation
 }
@@ -174,6 +185,13 @@ func load(m *message) (*state, int, error) {
 	opts = append(opts, credentialOptions(m.Creds)...)
 	opts = append(opts, clientOpts...)
 	st.client, st.constructE = runtime.New(st.constants, opts...)
+	if st.constructE == nil && m.Client != nil && m.Client.Derive != nil {
+		derive, err := clientOptions(m.Client.Derive)
+		if err != nil {
+			return nil, 0, fmt.Errorf("client.derive: %w", err)
+		}
+		st.derived = st.client.WithOptions(derive...)
+	}
 	return st, len(st.operations), nil
 }
 
@@ -405,11 +423,39 @@ func callOpts(options *callOptions) []runtime.Option {
 	if options.TimeoutMs != nil {
 		opts = append(opts, runtime.WithTimeout(time.Duration(*options.TimeoutMs*float64(time.Millisecond))))
 	}
-	for _, name := range sortedStrings(options.Headers) {
-		opts = append(opts, runtime.WithHeader(name, options.Headers[name]))
+	headers := make([]string, 0, len(options.Headers))
+	for name := range options.Headers {
+		headers = append(headers, name)
+	}
+	sort.Strings(headers)
+	for _, name := range headers {
+		if value := options.Headers[name]; value != nil {
+			opts = append(opts, runtime.WithHeader(name, *value))
+		} else {
+			opts = append(opts, runtime.WithoutHeader(name))
+		}
+	}
+	for _, name := range sortedStrings(options.Query) {
+		opts = append(opts, runtime.WithQuery(name, options.Query[name]))
 	}
 	return opts
 }
+
+// warnLines records the warnings one call logs (deprecation notices), for that call's outcome.
+type warnLines struct {
+	mu    sync.Mutex
+	lines []string
+}
+
+func (w *warnLines) Enabled(_ context.Context, level slog.Level) bool { return level >= slog.LevelWarn }
+func (w *warnLines) Handle(_ context.Context, record slog.Record) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.lines = append(w.lines, record.Message)
+	return nil
+}
+func (w *warnLines) WithAttrs([]slog.Attr) slog.Handler { return w }
+func (w *warnLines) WithGroup(string) slog.Handler      { return w }
 
 func sortedStrings(values map[string]string) []string {
 	names := make([]string, 0, len(values))
@@ -427,7 +473,9 @@ func call(m *message) (map[string]any, string, string) {
 		return nil, "unknown-op", "no descriptor for " + m.OpKey
 	}
 	if st.constructE != nil {
-		return typedError(st, st.constructE), "", ""
+		failed := typedError(st, st.constructE)
+		failed["error"].(map[string]any)["at"] = "construct"
+		return failed, "", ""
 	}
 	in := runtime.Input{}
 	if m.Args != nil {
@@ -460,13 +508,88 @@ func call(m *message) (map[string]any, string, string) {
 	if m.Limit != nil && *m.Limit < limit {
 		limit = *m.Limit
 	}
-	opts := callOpts(m.Options)
-	ctx := context.Background()
-	switch m.Mode {
+	client := st.client
+	switch m.Via {
+	case "", "client":
+	case "derived":
+		if st.derived == nil {
+			return hostFailure("call via derived, but the load named no client.derive", "HostArgError"), "", ""
+		}
+		client = st.derived
+	case "alias":
+		// The Go descriptors carry no renamedFrom: a Go kit has no deprecated alias to call.
+		if len(op.RenamedFrom) == 0 {
+			return hostFailure(op.ID+" has no deprecated alias (the descriptor lists no renamedFrom)", "HostArgError"), "", ""
+		}
+		return hostFailure("the Go runtime has no alias call", "HostArgError"), "", ""
+	default:
+		return nil, "bad-message", "call.via " + m.Via
+	}
+	sink := &warnLines{}
+	opts := append(callOpts(m.Options), runtime.WithLogger(slog.New(sink)))
+	copies := 1
+	if m.Concurrent != nil && *m.Concurrent > 1 {
+		copies = *m.Concurrent
+	}
+	one := func() (map[string]any, string, string) {
+		ctx := context.Background()
+		if m.AbortAfterMs != nil {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithCancel(ctx)
+			timer := time.AfterFunc(time.Duration(*m.AbortAfterMs*float64(time.Millisecond)), cancel)
+			defer timer.Stop()
+			defer cancel()
+		}
+		return callMode(ctx, st, client, op, in, m.Mode, limit, opts)
+	}
+	outcome, code, text := map[string]any(nil), "", ""
+	if copies == 1 {
+		outcome, code, text = one()
+	} else {
+		outcomes := make([]map[string]any, copies)
+		codes := make([]string, copies)
+		texts := make([]string, copies)
+		var wg sync.WaitGroup
+		for i := 0; i < copies; i++ {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				outcomes[i], codes[i], texts[i] = one()
+			}(i)
+		}
+		wg.Wait()
+		outcome = map[string]any{"kind": "value"}
+		values := []any{}
+		ids := []string{}
+		for i := range outcomes {
+			if codes[i] != "" {
+				return nil, codes[i], texts[i]
+			}
+			if outcomes[i]["kind"] == "error" {
+				outcome = outcomes[i]
+				break
+			}
+			values = append(values, outcomes[i]["value"])
+			if id, ok := outcomes[i]["requestId"].(string); ok {
+				ids = append(ids, id)
+			}
+		}
+		if outcome["kind"] == "value" {
+			outcome["value"], outcome["requestIds"] = values, ids
+		}
+	}
+	if outcome != nil && len(sink.lines) > 0 {
+		outcome["warnings"] = sink.lines
+	}
+	return outcome, code, text
+}
+
+func callMode(ctx context.Context, st *state, client *runtime.Client, op *runtime.Operation, in runtime.Input, mode string, limit int, opts []runtime.Option) (map[string]any, string, string) {
+	switch mode {
 	case "iterate":
 		items := []any{}
 		if limit > 0 {
-			pager := runtime.Paginate[any](ctx, st.client, op, in, opts...)
+			pager := runtime.Paginate[any](ctx, client, op, in, opts...)
 			for len(items) < limit && pager.Next() {
 				items = append(items, hostValue(pager.Current()))
 			}
@@ -476,7 +599,7 @@ func call(m *message) (map[string]any, string, string) {
 		}
 		return map[string]any{"kind": "value", "value": nil, "items": items}, "", ""
 	case "stream":
-		stream, err := runtime.OpenStream[any](ctx, st.client, op, in, opts...)
+		stream, err := runtime.OpenStream[any](ctx, client, op, in, opts...)
 		if err != nil {
 			return typedError(st, err), "", ""
 		}
@@ -493,7 +616,7 @@ func call(m *message) (map[string]any, string, string) {
 	case "raw":
 		var res *http.Response
 		var out any
-		err := st.client.Call(ctx, op, in, &out, append(opts, runtime.WithResponseInto(&res))...)
+		err := client.Call(ctx, op, in, &out, append(opts, runtime.WithResponseInto(&res))...)
 		if err != nil {
 			return typedError(st, err), "", ""
 		}
@@ -507,12 +630,17 @@ func call(m *message) (map[string]any, string, string) {
 		return map[string]any{"kind": "value", "value": map[string]any{"status": res.StatusCode, "headers": headers, "data": hostValue(out)}}, "", ""
 	case "call", "":
 		var out any
-		if err := st.client.Call(ctx, op, in, &out, opts...); err != nil {
+		var requestID string
+		if err := client.Call(ctx, op, in, &out, append(opts, runtime.WithRequestIDInto(&requestID))...); err != nil {
 			return typedError(st, err), "", ""
 		}
-		return map[string]any{"kind": "value", "value": hostValue(out)}, "", ""
+		outcome := map[string]any{"kind": "value", "value": hostValue(out)}
+		if requestID != "" {
+			outcome["requestId"] = requestID
+		}
+		return outcome, "", ""
 	}
-	return nil, "unsupported-mode", "mode " + m.Mode
+	return nil, "unsupported-mode", "mode " + mode
 }
 
 func main() {

@@ -70,6 +70,9 @@ test("dual mode: the body flag decides the Accept header and the decode", async 
   const client = new Client();
   assert.deepEqual(await client.callOrStream(dual, { body: { stream: false } }), { text: "hi" });
   assert.deepEqual(await all(await client.callOrStream<unknown, unknown>(dual, { body: { stream: true } }) as Stream<unknown>), [{ d: "hi" }]);
+  // A generated method passes the body fields in params and a required body as {}: the flag is read where the body is built from.
+  assert.deepEqual(await all(await client.callOrStream<unknown, unknown>(dual, { params: { stream: true }, body: {} }) as Stream<unknown>), [{ d: "hi" }]);
+  assert.deepEqual(await client.callOrStream(dual, { params: { stream: true }, body: { stream: false } }), { text: "hi" });
   const mark = server.requests.length;
   assert.deepEqual(await all(await client.stream(dual, { body: {} })), [{ d: "hi" }]);
   assert.equal(server.requests[mark]!.body, '{"stream":true}');

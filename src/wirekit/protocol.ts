@@ -36,6 +36,32 @@ export interface CallOptions {
   headers?: Record<string, string>;
 }
 
+/**
+ * CallOptions as a call request carries them: a header set to null removes a header the client would send
+ * (a default header), and `query` adds pairs to this one request. A vector's own `call.options` keep the
+ * CallOptions shape of runtime/vectors/schema.json; these two are the proposed extensions the runner forwards.
+ */
+export interface WireCallOptions extends Omit<CallOptions, "headers"> {
+  headers?: Record<string, string | null>;
+  query?: Record<string, string>;
+}
+
+/**
+ * How a call is made beyond its arguments (proposed vector fields, design-pr6 v-a):
+ * - via "client" (default) calls the loaded client; "derived" calls the client the host derived at load with
+ *   the SDK's own withOptions (`client.derive`); "alias" calls the operation's deprecated old name.
+ *   A runtime host finds the old name in the descriptor's renamedFrom itself.
+ * - abortAfterMs cancels the call through the SDK's own cancellation (AbortSignal, context, task cancel).
+ * - concurrent runs that many copies of the call at once; the outcome carries every copy's request id.
+ */
+export interface CallControl {
+  via?: "client" | "derived" | "alias";
+  /** With via "alias" on a kit: the old name as an accessor path ("accounts.listGadgets" split on dots). */
+  alias?: string[];
+  abortAfterMs?: number;
+  concurrent?: number;
+}
+
 export type ArgSlot =
   | { slot: "path"; name: string }
   | { slot: "body" }
@@ -109,17 +135,33 @@ export interface TypedError {
   requestId?: string;
   retryable?: boolean;
   bodyBase64?: string;
+  /** The SDK's own error kind (ErrorKind) when it classifies errors itself (a Go kit's KindOf). */
+  kind?: string;
+  /** "construct" when the client constructor raised it (a missing credential), "call" (default) otherwise. */
+  at?: "construct" | "call";
+}
+
+/**
+ * What every outcome may carry besides the value or error: the request id the SDK hands back on a result,
+ * the request ids of each copy of a concurrent call, and the warnings the SDK logged during the call.
+ */
+export interface OutcomeExtra {
+  requestId?: string;
+  requestIds?: string[];
+  warnings?: string[];
 }
 
 export type Outcome =
-  | { kind: "value"; value: unknown; items?: unknown[]; pages?: number; chunks?: unknown[] }
-  | { kind: "error"; error: TypedError };
+  | ({ kind: "value"; value: unknown; items?: unknown[]; pages?: number; chunks?: unknown[] } & OutcomeExtra)
+  | ({ kind: "error"; error: TypedError } & OutcomeExtra);
 
 export interface ClientSpec {
   export?: string;
   module?: string;
   asyncExport?: string;
   options?: Record<string, unknown>;
+  /** Options of the second client the host derives with the SDK's withOptions, for calls with via "derived". */
+  derive?: Record<string, unknown>;
 }
 
 /** Runner to host, one JSON object per line on stdin. */
@@ -144,7 +186,7 @@ export type HostRequest =
       /** Keyed by OperationKey. */
       bindings: Record<string, OpBinding>;
     }
-  | {
+  | ({
       v: 1;
       id: number;
       type: "call";
@@ -156,8 +198,8 @@ export type HostRequest =
       variant?: "sync" | "async";
       /** iterate: stop after this many items; stream: after this many chunks. */
       limit?: number;
-      options?: CallOptions;
-    }
+      options?: WireCallOptions;
+    } & CallControl)
   | { v: 1; id: number; type: "close" };
 
 export type ProtocolErrorCode = "bad-message" | "not-loaded" | "unknown-op" | "unsupported-mode" | "load-failed" | "host-crash";
@@ -239,6 +281,11 @@ export function decodeRequest(line: string): HostRequest | { error: string } {
         return { error: "call.limit must be a non-negative integer" };
       }
       if (message.options !== undefined && !isRecord(message.options)) return { error: "call.options must be an object" };
+      if (message.via !== undefined && message.via !== "client" && message.via !== "derived" && message.via !== "alias") return { error: "call.via must be client, derived or alias" };
+      if (message.abortAfterMs !== undefined && (typeof message.abortAfterMs !== "number" || !(message.abortAfterMs >= 0))) return { error: "call.abortAfterMs must be a non-negative number" };
+      if (message.concurrent !== undefined && (typeof message.concurrent !== "number" || !Number.isInteger(message.concurrent) || message.concurrent < 1)) {
+        return { error: "call.concurrent must be a positive integer" };
+      }
       return message as unknown as HostRequest;
     }
     default:

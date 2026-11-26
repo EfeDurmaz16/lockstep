@@ -779,6 +779,10 @@ func TestMultipartFilePartsAndStreams(t *testing.T) {
 	if err := c.Call(context.Background(), op, Input{Body: map[string]any{"file": map[string]any{"name": "x"}}}, nil); !IsValidationError(err) {
 		t.Fatalf("an object as a file part: %v", err)
 	}
+	// A File with no Reader (a zero File, or one decoded from {"name": ...}) is refused, not sent as an empty part.
+	if err := c.Call(context.Background(), op, Input{Body: map[string]any{"file": File{Name: "notes.txt"}}}, nil); !IsValidationError(err) || len(s.Requests()) != 1 {
+		t.Fatalf("a File with no Reader: %v after %d requests", err, len(s.Requests()))
+	}
 	stream := Input{Body: map[string]any{"file": File{Reader: io.MultiReader(strings.NewReader("big"))}}}
 	if err := c.Call(context.Background(), op, stream, nil); !IsServerError(err) || len(s.Requests()) != 2 {
 		t.Fatalf("a streamed body was retried: %v after %d requests", err, len(s.Requests()))

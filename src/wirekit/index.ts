@@ -13,6 +13,7 @@ export {
   encodeMessage,
   type ArgSlot,
   type CallArgs,
+  type CallControl,
   type CallMode,
   type CallOptions,
   type ClientSpec,
@@ -24,6 +25,7 @@ export {
   type Outcome,
   type ProtocolErrorCode,
   type TypedError,
+  type WireCallOptions,
 } from "./protocol.js";
 export { safeHostEnv, startWorker, type CallExtra, type CallResult, type LoadSpec, type WorkerClient, type WorkerOptions, type WorkerTarget } from "./worker.js";
 export { hostFor, type HostOptions, type HostProgram } from "./hosts/index.js";

@@ -114,6 +114,11 @@ describe("compareVector", () => {
       "error kind not-found: expected NotFoundError, got ApiError (status 404)",
       'error message must not include "vk_test"',
     ]);
+    // A Go kit names its error type and says the kind through KindOf; the contract's predicate reads that kind.
+    expect(diffs(expectError, await wire(notFound, [{ path: "/v1/items/x" }], sdkError("NotFound", { kind: "not-found" })), "go")).toEqual([]);
+    expect(diffs({ error: { kind: "timeout" } }, await wire(notFound, [{ path: "/v1/items/x" }], sdkError("APIError", { status: undefined, kind: "connection" })), "go")).toEqual([
+      "error kind timeout: expected IsTimeout, got APIError",
+    ]);
     const host: Outcome = { kind: "error", error: { className: "HostError", isSdkError: false, message: "binding gone" } };
     expect(diffs(expectError, await wire(notFound, [{ path: "/v1/items/x" }], host))).toEqual(["the host failed before the SDK answered: HostError: binding gone"]);
   });
@@ -149,9 +154,29 @@ describe("compareVector", () => {
       client: { derive: { maxRetries: 0 } },
     } as unknown as Vector;
     const expectation = { result: { requestId: "req_1" }, error: { kind: "missing-credential", at: "construct" } } as unknown as VectorExpect;
-    expect(unsupportedFields(proposed, expectation)).toEqual([
-      "call.options.query", "call.then.via", "call.options.headers.x-b (null)", "client.derive", "expect.result.requestId", "expect.error.at",
+    // Each of these the runner now forwards or checks; a field it does not know is still named.
+    expect(unsupportedFields(proposed, expectation)).toEqual([]);
+    const unknown = { ...vector, call: { mode: "call", retryStorm: true, then: [{ via: "alias", wait: 1 }], options: { headers: { "x-n": 1 } } } } as unknown as Vector;
+    expect(unsupportedFields(unknown, { result: { trailers: {} } } as unknown as VectorExpect)).toEqual([
+      "call.retryStorm", "call.then.wait", "call.options.headers.x-n (1)", "expect.result.trailers",
     ]);
+  });
+
+  it("checks the request id on a result, the ids of concurrent copies as a set, the warnings and where an error was raised", async () => {
+    const result = await wire(ok, [{ path: "/a" }, { path: "/b" }], { kind: "value", value: {}, requestId: "req_1", requestIds: ["req_b", "req_a"], warnings: ["[V] items.list is deprecated (sunset: 2033)"] });
+    const pass = { result: { requestId: "req_1", requestIds: ["req_a", "req_b"], warnings: { count: 1, includes: ["deprecat", "2033"] } } } as unknown as VectorExpect;
+    expect(diffs(pass, result)).toEqual([]);
+    const fail = { result: { requestId: "req_2", requestIds: ["req_a", "req_a"], warnings: { count: 2, includes: ["gadgets"] } } } as unknown as VectorExpect;
+    expect(diffs(fail, result)).toEqual([
+      'request id: expected "req_2", got "req_1"',
+      'request ids: expected ["req_a","req_a"], got ["req_b","req_a"]',
+      'warnings: expected 2, got 1 ["[V] items.list is deprecated (sunset: 2033)"]',
+      'warnings: none includes "gadgets": ["[V] items.list is deprecated (sunset: 2033)"]',
+    ]);
+    const missing: Outcome = { kind: "error", error: { className: "MissingCredentialError", isSdkError: true, message: "pass apiKey" } };
+    const atConstruct = { error: { kind: "missing-credential", at: "construct" } } as unknown as VectorExpect;
+    expect(diffs(atConstruct, await wire(ok, [], missing))).toEqual(['error raised at: expected "construct", got "call"']);
+    expect(diffs(atConstruct, await wire(ok, [], { ...missing, error: { ...missing.error, at: "construct" } }))).toEqual([]);
   });
 
   it("reads a header pattern with RegExp flags", async () => {
