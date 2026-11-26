@@ -114,8 +114,11 @@ paths:
         pagination: { max_page: number };
       };
       expect(page1.items).toHaveLength(2);
-      expect(page1.pagination.max_page).toBe(2);
+      // Five seeded customers at limit 2: max_page is the real last page, the one a page-number pager stops on.
+      expect(page1.pagination.max_page).toBe(3);
       expect("next_cursor" in page1).toBe(false);
+      const page3 = await fetch(`${server.url}/v1/customers/?page=3&limit=2`, { headers }).then((r) => r.json()) as { items: unknown[] };
+      expect(page3.items).toHaveLength(1);
     } finally {
       await server.close();
     }
