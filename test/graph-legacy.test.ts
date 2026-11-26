@@ -220,6 +220,37 @@ describe("toLegacyIr with a model", () => {
   });
 });
 
+describe("the resolved view builds an operation's error bodies when they are read", () => {
+  it("builds nothing until a read, keeps the node it built, and gives the same tree in any read order", () => {
+    let lazy = 0;
+    for (const { id, file } of specs) {
+      const { doc, graph } = graphOf(file);
+      const ops = (view: ApiIR) => view.resources.flatMap((resource) => resource.operations);
+      const first = toLegacyIr(graph, { doc });
+      for (const op of ops(first)) {
+        for (const status of Object.keys(op.errorBodies ?? {})) {
+          // An accessor: the view holds how to build the body, not the body.
+          expect(typeof Object.getOwnPropertyDescriptor(op.errorBodies!, status)?.get, `${id} ${op.id} ${status}`).toBe("function");
+          lazy += 1;
+        }
+      }
+      // Read last to first in one view and first to last in another: each body is a root of its own, so the
+      // order the reads come in does not change a node.
+      const reversed = ops(first).reverse().map((op) => Object.entries(op.errorBodies ?? {}).reverse());
+      const second = toLegacyIr(graph, { doc });
+      const inOrder = ops(second).map((op) => Object.entries(op.errorBodies ?? {}));
+      expect(JSON.stringify(reversed.reverse().map((entries) => entries.reverse())), id).toBe(JSON.stringify(inOrder));
+      for (const op of ops(second)) {
+        for (const [status, body] of Object.entries(op.errorBodies ?? {})) {
+          expect(op.errorBodies![status], `${id} ${op.id} ${status}`).toBe(body);
+          expect(Object.isFrozen(body)).toBe(true);
+        }
+      }
+    }
+    expect(lazy).toBeGreaterThan(50);
+  });
+});
+
 describe("the legacy view's ir.json length is counted without building the string", () => {
   it("equals JSON.stringify(view, null, 2).length on every fixture view, and stops past the limit", () => {
     for (const sample of [{}, [], [1, undefined, () => 1], { a: undefined, b: [{}], c: "x\n\"y", d: -0, e: Number.NaN, f: true, g: null }, "\u00e9\u2028"]) {
