@@ -1,9 +1,8 @@
 import { createServer, type ServerResponse } from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces } from "./helpers/compat.js";
 import { asyncClientClassName, clientClassName } from "../src/legacy-emit/plan.js";
@@ -13,34 +12,41 @@ import { executeScenario } from "../src/scenario.js";
 import { writeGenerated } from "../src/write.js";
 import { pythonEntryInDir } from "../src/py-sdk/entry.js";
 
-type APIResponse<T> = { data: T; response: Response; requestId?: string };
 type APIPromise<T = unknown> = Promise<T> & {
-  withResponse(): Promise<APIResponse<T>>;
+  withResponse(): Promise<{ data: T; response: Response; requestId: string | null }>;
   asResponse(): Promise<Response>;
 };
 type GraphqlClient = {
-  raw: { issuePriorityValues(): APIPromise };
+  issue_priority_values: { issuePriorityValues(): APIPromise };
 };
+type ErrorClass = abstract new (...args: never[]) => Error;
 type GraphqlRuntime = {
-  Client: new (options: { baseUrl: string; token: string; maxRetries: number }) => GraphqlClient;
-  GraphqlError: abstract new (...args: never[]) => Error;
+  Client: new (options: { baseUrl: string; apiKey: string; maxRetries: number }) => GraphqlClient;
+  ApiError: ErrorClass;
+  ResponseDecodeError: ErrorClass;
 };
 
+/*
+ * design-pr6 6.8: the TypeScript cases below drove the old single-file client (client.raw, token:, GraphqlError
+ * with partialData and errors, asResponse validated like a call). On the native kit (CHANGELOG: GraphQL kits
+ * raise ApiError when errors is not empty):
+ *   errors on 200 json and text/plain rejected, not retried (b, ApiError whose body is the envelope: partial data and errors)
+ *   errors on a 500 (b: a non-2xx stays a transport failure and its retries follow the status, DECISIONS 2026-08-25;
+ *     the error body still carries the envelope)
+ *   empty, null, missing data and 204 rejected (b, ResponseDecodeError with the status)
+ *   asResponse rejecting (b, removed: asResponse is the raw escape and returns the response unread)
+ *   explicit null data[field] returned (b), raw response readable once (b)
+ */
 async function loadRuntime(): Promise<GraphqlRuntime> {
   const schemaPath = resolve("examples/linear/schema.graphql");
   const ir = parseGraphql(schemaPath, readFileSync(schemaPath, "utf8"));
   const dir = mkdtempSync(join(tmpdir(), "lockstep-ts-graphql-transport-"));
   writeGenerated(dir, generateSurfaces(ir, { sanitizeIds: true }).files);
-  const js = ts.transpileModule(readFileSync(join(dir, "sdk.ts"), "utf8"), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-    fileName: "sdk.ts",
-  }).outputText;
-  const output = join(dir, "sdk.mjs");
-  writeFileSync(output, js);
-  const mod = await import(pathToFileURL(output).href) as Record<string, unknown>;
+  const mod = await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href) as Record<string, unknown>;
   return {
     Client: mod[clientClassName(ir)] as GraphqlRuntime["Client"],
-    GraphqlError: mod.GraphqlError as GraphqlRuntime["GraphqlError"],
+    ApiError: mod.ApiError as ErrorClass,
+    ResponseDecodeError: mod.ResponseDecodeError as ErrorClass,
   };
 }
 
@@ -259,7 +265,7 @@ describe("generated TypeScript GraphQL transport", () => {
     { status: 200, contentType: "application/json" },
     { status: 200, contentType: "text/plain" },
     { status: 500, contentType: "application/json" },
-  ])("rejects GraphQL errors on ordinary, withResponse, and asResponse surfaces for HTTP $status with $contentType without retrying", async ({ status, contentType }) => {
+  ])("rejects GraphQL errors on ordinary and withResponse surfaces for HTTP $status with $contentType, carrying the envelope", async ({ status, contentType }) => {
     const runtime = await loadRuntime();
     let hits = 0;
     const server = await listen((response) => {
@@ -267,23 +273,28 @@ describe("generated TypeScript GraphQL transport", () => {
       graphqlFailure(response, status, contentType);
     });
     try {
-      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 2 });
+      const maxRetries = 2;
+      const client = new runtime.Client({ baseUrl: server.url, apiKey: "token", maxRetries });
       const calls = [
-        () => client.raw.issuePriorityValues(),
-        () => client.raw.issuePriorityValues().withResponse(),
-        () => client.raw.issuePriorityValues().asResponse(),
+        () => client.issue_priority_values.issuePriorityValues(),
+        () => client.issue_priority_values.issuePriorityValues().withResponse(),
       ];
       for (const call of calls) {
         const error = await rejection(call());
-        expect(error).toBeInstanceOf(runtime.GraphqlError);
+        expect(error).toBeInstanceOf(runtime.ApiError);
         expect(error).toMatchObject({
           status,
           requestId: `gql-${status}`,
-          partialData: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
-          errors: [{ message: "partial failure" }],
+          body: {
+            data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] },
+            errors: [{ message: "partial failure" }],
+          },
         });
       }
-      expect(hits).toBe(3);
+      // A 200 is never retried; a 500 on a safe query follows the status like any other call.
+      expect(hits).toBe(status === 200 ? 2 : 2 * (1 + maxRetries));
+      // asResponse is the raw escape on a 2xx: the envelope is handed back unread.
+      if (status === 200) expect((await client.issue_priority_values.issuePriorityValues().asResponse()).status).toBe(200);
     } finally {
       await server.close();
     }
@@ -294,7 +305,7 @@ describe("generated TypeScript GraphQL transport", () => {
     { name: "null data", status: 200, body: { data: null } },
     { name: "missing data", status: 200, body: {} },
     { name: "a 204 response", status: 204, body: undefined },
-  ])("rejects $name on ordinary, withResponse, and asResponse surfaces", async ({ status, body }) => {
+  ])("rejects $name on ordinary and withResponse surfaces", async ({ status, body }) => {
     const runtime = await loadRuntime();
     let hits = 0;
     const server = await listen((response) => {
@@ -302,18 +313,17 @@ describe("generated TypeScript GraphQL transport", () => {
       graphqlEnvelope(response, status, body);
     });
     try {
-      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 0 });
+      const client = new runtime.Client({ baseUrl: server.url, apiKey: "token", maxRetries: 0 });
       const calls = [
-        () => client.raw.issuePriorityValues(),
-        () => client.raw.issuePriorityValues().withResponse(),
-        () => client.raw.issuePriorityValues().asResponse(),
+        () => client.issue_priority_values.issuePriorityValues(),
+        () => client.issue_priority_values.issuePriorityValues().withResponse(),
       ];
       for (const call of calls) {
         const error = await rejection(call());
-        expect(error).toBeInstanceOf(runtime.GraphqlError);
+        expect(error).toBeInstanceOf(runtime.ResponseDecodeError);
         expect(error).toMatchObject({ status });
       }
-      expect(hits).toBe(3);
+      expect(hits).toBe(2);
     } finally {
       await server.close();
     }
@@ -325,14 +335,14 @@ describe("generated TypeScript GraphQL transport", () => {
       data: { issuePriorityValues: null },
     }));
     try {
-      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 0 });
-      await expect(client.raw.issuePriorityValues()).resolves.toBeNull();
+      const client = new runtime.Client({ baseUrl: server.url, apiKey: "token", maxRetries: 0 });
+      await expect(client.issue_priority_values.issuePriorityValues()).resolves.toBeNull();
     } finally {
       await server.close();
     }
   });
 
-  it("returns one readable raw response after a valid GraphQL envelope passes validation", async () => {
+  it("returns one readable raw response after a valid GraphQL envelope", async () => {
     const runtime = await loadRuntime();
     let hits = 0;
     const envelope = { data: { issuePriorityValues: [{ priority: 1, label: "Urgent" }] } };
@@ -342,8 +352,8 @@ describe("generated TypeScript GraphQL transport", () => {
       response.end(JSON.stringify(envelope));
     });
     try {
-      const client = new runtime.Client({ baseUrl: server.url, token: "token", maxRetries: 0 });
-      const response = await client.raw.issuePriorityValues().asResponse();
+      const client = new runtime.Client({ baseUrl: server.url, apiKey: "token", maxRetries: 0 });
+      const response = await client.issue_priority_values.issuePriorityValues().asResponse();
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual(envelope);
       expect(hits).toBe(1);
