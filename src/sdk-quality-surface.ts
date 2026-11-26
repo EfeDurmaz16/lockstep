@@ -5,16 +5,13 @@ import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import ts from "typescript";
 import { clientClassName, type SurfaceOperationPlan, type SurfacePlan } from "./legacy-emit/plan.js";
-import { nsPagerName } from "./legacy-emit/shared.js";
 import {
   operationRef,
   operationsOf,
   type ApiIR,
   type Operation,
-  type Param,
   type Schema,
 } from "./ir.js";
-import { jsIdent } from "./ident.js";
 import { legacyNames } from "./legacy-emit/adapter.js";
 import { asObject, listItemsPath, unionArraySchema } from "./schema.js";
 
@@ -30,6 +27,8 @@ export interface PublicSurfaceParameter {
   keywordOnly: boolean;
   type: string;
   typeEscapes: PublicSurfaceTypeEscape[];
+  /** The property names of the parameter's type (a TypeScript params object). */
+  members?: string[];
 }
 
 export interface PublicSurfaceDocumentationEvidence {
@@ -86,6 +85,8 @@ export interface PublicSurfaceManifest {
   operations: PublicSurfaceOperation[];
   unplannedCoordinates: string[];
   typeEscapes: PublicSurfaceTypeEscape[];
+  /** The surface-contract.json operations the coordinates were planned from. */
+  surfaceContract: ContractOperation[];
 }
 
 export interface PublicSurfaceMismatch {
@@ -115,7 +116,7 @@ interface ExpectedParameter {
 interface InspectedSignature {
   present: boolean;
   async: boolean;
-  parameters: Array<{ name: string; required: boolean; keywordOnly: boolean; type: string; typeEscapes: PublicSurfaceTypeEscape[] }>;
+  parameters: Array<{ name: string; required: boolean; keywordOnly: boolean; type: string; typeEscapes: PublicSurfaceTypeEscape[]; members?: string[] }>;
   returnType: string;
   returnTypeEscapes: PublicSurfaceTypeEscape[];
   documentation: PublicSurfaceDocumentationEvidence;
@@ -145,7 +146,97 @@ function sortedEscapes(values: Iterable<PublicSurfaceTypeEscape>): PublicSurface
   return TYPE_ESCAPE_ORDER.filter((value) => found.has(value));
 }
 
-function operationRows(api: ApiIR, plan: SurfacePlan): Array<{ op: Operation; plan: SurfaceOperationPlan; ref: string }> {
+/** One field of an operation as the kit's surface contract names it per language. */
+interface NativeField {
+  id: string;
+  in: "path" | "query" | "header" | "cookie" | "body";
+  wire: string;
+  required: boolean;
+  ts?: string;
+  python?: string;
+}
+
+/** The native coordinates of one operation: the accessor chain and method per language, and its fields. */
+interface NativeOperation {
+  ts: string[];
+  python: string[];
+  fields: NativeField[];
+}
+
+interface SurfaceRow {
+  op: Operation;
+  plan: SurfaceOperationPlan;
+  ref: string;
+  native: NativeOperation;
+}
+
+export interface ContractOperation {
+  key: string;
+  operationId: string;
+  names: { ts?: { path: string[] }; python?: { path: string[] } };
+  fields: Array<{ id: string; in: NativeField["in"]; wire: string; required: boolean; names: { ts?: string; python?: string } }>;
+}
+
+/**
+ * The kit's surface-contract.json, the public surface the client model planned (design-pr6 4.12). The gate reads
+ * the planned chains and names from it and checks the sold declarations against them; the IR still decides what
+ * each operation must accept and return.
+ */
+function contractOperations(files: Readonly<Record<string, string>>): ContractOperation[] {
+  const text = files["surface-contract.json"];
+  if (text === undefined) throw new Error("surface-contract.json is required for public-surface inspection");
+  const parsed = JSON.parse(text) as { schema?: string; operations?: ContractOperation[] };
+  if (parsed.schema !== "lockstep.surface-contract/v2" || !Array.isArray(parsed.operations)) {
+    throw new Error("surface-contract.json is not a lockstep.surface-contract/v2 document");
+  }
+  return parsed.operations;
+}
+
+interface ManifestPackages {
+  ts?: { clientExport?: string };
+  python?: { clientClass?: string; asyncClientClass?: string };
+}
+
+/** The client names surface-manifest.v2.json gives the packages; the legacy plan's name when a kit has none. */
+function manifestPackages(files: Readonly<Record<string, string>>): ManifestPackages {
+  const text = files["surface-manifest.v2.json"];
+  if (text === undefined) return {};
+  return (JSON.parse(text) as { packages?: ManifestPackages }).packages ?? {};
+}
+
+function typescriptClientName(api: ApiIR, files: Readonly<Record<string, string>>): string {
+  return manifestPackages(files).ts?.clientExport ?? clientClassName(api);
+}
+
+function pythonClientNames(api: ApiIR, files: Readonly<Record<string, string>>): { sync: string; async: string } {
+  const python = manifestPackages(files).python;
+  return { sync: python?.clientClass ?? clientClassName(api), async: python?.asyncClientClass ?? `Async${clientClassName(api)}` };
+}
+
+function nativeOperation(contract: readonly ContractOperation[], op: Operation): NativeOperation {
+  const route = `${op.method.toUpperCase()} ${op.path}`;
+  const matches = contract.filter((candidate) =>
+    candidate.operationId === op.id && (candidate.key === route || candidate.key.startsWith(`${route}#`)));
+  if (matches.length !== 1) throw new Error(`surface contract has ${matches.length} entries for ${route} ${op.id}`);
+  const entry = matches[0]!;
+  const ts = entry.names.ts?.path;
+  const python = entry.names.python?.path;
+  if (!ts?.length || !python?.length) throw new Error(`surface contract names no TypeScript or Python method for ${route}`);
+  return {
+    ts: [...ts],
+    python: [...python],
+    fields: entry.fields.map((field) => ({
+      id: field.id,
+      in: field.in,
+      wire: field.wire,
+      required: field.required,
+      ...(field.names.ts ? { ts: field.names.ts } : {}),
+      ...(field.names.python ? { python: field.names.python } : {}),
+    })),
+  };
+}
+
+function operationRows(api: ApiIR, plan: SurfacePlan, files: Readonly<Record<string, string>>): SurfaceRow[] {
   if (plan.version !== 1) throw new Error(`unsupported SurfacePlan version ${String(plan.version)}`);
   const operations = operationsOf(api);
   if (plan.operations.length !== operations.length) {
@@ -155,6 +246,7 @@ function operationRows(api: ApiIR, plan: SurfacePlan): Array<{ op: Operation; pl
     `${candidate.sourceResource}\0${candidate.operationId}\0${candidate.method}\0${candidate.path}`,
   );
   if (new Set(identities).size !== identities.length) throw new Error("SurfacePlan contains duplicate operation identities");
+  const contract = contractOperations(files);
   const used = new Set<SurfaceOperationPlan>();
   const rows = operations.map((op) => {
     const matches = plan.operations.filter((candidate) =>
@@ -166,7 +258,7 @@ function operationRows(api: ApiIR, plan: SurfacePlan): Array<{ op: Operation; pl
     const planned = matches[0];
     if (!planned) throw new Error(`surface plan missing ${op.method.toUpperCase()} ${op.path}`);
     used.add(planned);
-    return { op, plan: planned, ref: operationRef(api, op) };
+    return { op, plan: planned, ref: operationRef(api, op), native: nativeOperation(contract, op) };
   });
   if (used.size !== plan.operations.length) throw new Error("SurfacePlan contains an operation outside the IR");
   return rows.sort((left, right) => compareText(left.ref, right.ref));
@@ -178,139 +270,84 @@ function effectiveAuthRequired(api: ApiIR, op: Operation): boolean {
   return (api.authScheme?.kind ?? api.auth) !== "none";
 }
 
-function groupedExpectedParameter(
-  name: string,
-  params: readonly Param[],
-  location: PublicSurfaceParameterLocation,
-  required = false,
-): ExpectedParameter {
-  return { name, wireNames: params.map((param) => param.name), location, required };
+const TYPESCRIPT_REQUEST_OBJECT_NAMES = new Set(["input", "params", "request"]);
+
+/** The wire name a field stands for: the whole body is "body". */
+function fieldWire(field: NativeField): string {
+  return field.in === "body" && field.id === "body" ? "body" : field.wire;
 }
 
-function rawExpectedParameters(op: Operation, plan: SurfaceOperationPlan, language: PublicSurfaceLanguage): ExpectedParameter[] {
-  const tsPathNames = (() => {
-    const used = new Set(["body", "query", "headers", "cookies", "opts"]);
-    return op.pathParams.map((param) => {
-      const base = jsIdent(param.name);
-      let name = base;
-      let suffix = 2;
-      while (used.has(name)) {
-        name = `${base}_${suffix}`;
-        suffix += 1;
-      }
-      used.add(name);
-      return name;
-    });
-  })();
-  const pathNames = language === "python"
-    ? plan.semantic.py.inputs.path.map((field) => field.name)
-    : tsPathNames;
+function fieldLocation(field: NativeField): PublicSurfaceParameterLocation {
+  return field.in;
+}
+
+/**
+ * The TypeScript call shape (design-pr6 4.12): path values positional in URL order, then one params object for the
+ * query, header, cookie and body fields, then the runtime's RequestOptions.
+ */
+function typescriptExpectedParameters(row: SurfaceRow): ExpectedParameter[] {
+  const paths = row.native.fields.filter((field) => field.in === "path");
+  const rest = row.native.fields.filter((field) => field.in !== "path");
   return [
-    ...op.pathParams.map((param, index): ExpectedParameter => ({
-      name: pathNames[index] ?? param.name,
-      wireNames: [param.name],
+    ...paths.map((field): ExpectedParameter => ({ name: field.ts ?? field.wire, wireNames: [field.wire], location: "path", required: true })),
+    ...(rest.length ? [{
+      name: "params",
+      wireNames: sortedUnique(rest.map(fieldWire)),
+      location: "body" as const,
+      required: rest.some((field) => field.required),
+    }] : []),
+    { name: "options", wireNames: [], location: "control", required: false },
+  ];
+}
+
+/** The TypeScript names the params object must declare, one per non-path field. */
+function typescriptRequestMembers(row: SurfaceRow): string[] {
+  return sortedUnique(row.native.fields.filter((field) => field.in !== "path").map((field) => field.ts ?? field.wire));
+}
+
+/**
+ * The Python call shape: path values positional, every other field keyword-only (required ones first, so a reader
+ * sees what a call must pass), then the request options.
+ */
+function pythonExpectedParameters(row: SurfaceRow): ExpectedParameter[] {
+  const keyword = row.native.fields.filter((field) => field.in !== "path");
+  return [
+    ...row.native.fields.filter((field) => field.in === "path").map((field): ExpectedParameter => ({
+      name: field.python ?? field.wire,
+      wireNames: [field.wire],
       location: "path",
       required: true,
     })),
-    ...(op.body ? [{ name: "body", wireNames: ["body"], location: "body" as const, required: op.bodyRequired }] : []),
-    ...(op.queryParams.length ? [groupedExpectedParameter("query", op.queryParams, "query")] : []),
-    ...(op.headerParams.length ? [groupedExpectedParameter("headers", op.headerParams, "header")] : []),
-    ...(op.cookieParams.length ? [groupedExpectedParameter("cookies", op.cookieParams, "cookie")] : []),
-    { name: language === "typescript" ? "opts" : "max_retries", wireNames: [], location: "control", required: false },
-    ...(language === "python" ? [
-      { name: "timeout", wireNames: [], location: "control" as const, required: false },
-      { name: "idempotency_key", wireNames: [], location: "control" as const, required: false },
-      ...(op.stream ? [{ name: "last_event_id", wireNames: [], location: "control" as const, required: false }] : []),
-    ] : []),
+    ...[...keyword.filter((field) => field.required), ...keyword.filter((field) => !field.required)].map((field): ExpectedParameter => ({
+      name: field.python ?? field.wire,
+      wireNames: [fieldWire(field)],
+      location: fieldLocation(field),
+      required: field.required,
+    })),
+    { name: "**request_options", wireNames: [], location: "control", required: false },
   ];
-}
-
-const TYPESCRIPT_REQUEST_OBJECT_NAMES = new Set(["input", "params", "request"]);
-
-function typescriptPrimaryExpectedParameters(
-  raw: readonly ExpectedParameter[],
-  parameters: readonly { name: string }[],
-): ExpectedParameter[] {
-  const paths = raw.filter((parameter) => parameter.location === "path");
-  const requestParts = raw.filter((parameter) => parameter.location !== "path" && parameter.location !== "control");
-  const controls = raw.filter((parameter) => parameter.location === "control");
-  if (requestParts.length === 0) return [...raw];
-  const requestNames = parameters
-    .map((parameter) => parameter.name)
-    .filter((name) => !paths.some((path) => path.name === name) && !controls.some((control) => control.name === name));
-  if (requestNames.length !== 1 || !TYPESCRIPT_REQUEST_OBJECT_NAMES.has(requestNames[0]!)) return [...raw];
-  return [
-    ...paths,
-    {
-      name: requestNames[0]!,
-      wireNames: sortedUnique(requestParts.flatMap((parameter) => parameter.wireNames)),
-      location: "body",
-      required: requestParts.some((parameter) => parameter.required),
-    },
-    ...controls,
-  ];
-}
-
-function pythonPrimaryExpectedParameters(op: Operation, plan: SurfaceOperationPlan): ExpectedParameter[] {
-  const inputs = plan.semantic.py.inputs;
-  const expected: ExpectedParameter[] = inputs.path.map((field) => ({
-    name: field.name,
-    wireNames: [field.wire],
-    location: "path",
-    required: true,
-  }));
-  if (op.body && inputs.body) {
-    if (inputs.body.kind === "value") {
-      expected.push({ name: inputs.body.name, wireNames: ["body"], location: "body", required: inputs.body.required });
-    } else {
-      const selector = inputs.body.bodySelector;
-      if (selector && op.stream) expected.push({ name: selector.name, wireNames: ["body"], location: "body", required: false });
-      for (const field of inputs.body.fields) {
-        expected.push({
-          name: field.name,
-          wireNames: [field.wire],
-          location: "body",
-          required: inputs.body.required && !inputs.body.nullableBody && field.required,
-        });
-      }
-      if (inputs.body.extraBody) {
-        expected.push({ name: inputs.body.extraBody, wireNames: [], location: "body", required: false });
-      }
-      if (selector && !op.stream) expected.push({ name: selector.name, wireNames: ["body"], location: "body", required: false });
-    }
-  }
-  for (const [location, fields] of [
-    ["query", inputs.query],
-    ["header", inputs.headers],
-    ["cookie", inputs.cookies],
-  ] as const) {
-    for (const field of fields) {
-      expected.push({ name: field.name, wireNames: [field.wire], location, required: field.required });
-    }
-  }
-  expected.push(
-    { name: "max_retries", wireNames: [], location: "control", required: false },
-    { name: "timeout", wireNames: [], location: "control", required: false },
-    { name: "idempotency_key", wireNames: [], location: "control", required: false },
-    ...(op.stream ? [{ name: "last_event_id", wireNames: [], location: "control" as const, required: false }] : []),
-  );
-  return expected;
 }
 
 function attachExpectedParameters(
   inspected: InspectedSignature,
   expected: readonly ExpectedParameter[],
 ): PublicSurfaceParameter[] {
+  const named = new Set(inspected.parameters.map((parameter) => parameter.name));
   return inspected.parameters.map((parameter, index) => {
-    const contract = expected.find((candidate) => candidate.name === parameter.name) ?? expected[index];
+    // By name; else the planned slot at the same position when no other parameter claims it by name. A parameter
+    // that takes a control slot's place is still a wire input: only the planned option names are controls.
+    const positional = expected[index];
+    const contract = expected.find((candidate) => candidate.name === parameter.name)
+      ?? (positional && !named.has(positional.name) && positional.location !== "control" ? positional : undefined);
     return {
       name: parameter.name,
       wireNames: contract?.wireNames ?? [],
-      location: contract?.location ?? "control",
+      location: contract?.location ?? "body",
       required: parameter.required,
       keywordOnly: parameter.keywordOnly,
       type: parameter.type,
       typeEscapes: parameter.typeEscapes,
+      ...(parameter.members ? { members: parameter.members } : {}),
     };
   });
 }
@@ -336,9 +373,10 @@ function callable(
 
 function signaturesEqual(left: PublicSurfaceCallable | undefined, right: PublicSurfaceCallable | undefined): boolean {
   if (!left || !right || !left.present || !right.present) return false;
-  if (left.async === right.async) return false;
-  return JSON.stringify({ parameters: left.parameters, returnType: left.returnType })
-    === JSON.stringify({ parameters: right.parameters, returnType: right.returnType });
+  // The async twin returns the Async spelling of the same runtime wrapper (AsyncPaginator, AsyncStream).
+  const twin = (type: string): string => type.replace(/\b(?:Sync|Async)(Paginator|Page|Stream)\b/g, "$1");
+  return JSON.stringify({ parameters: left.parameters, returnType: twin(left.returnType) })
+    === JSON.stringify({ parameters: right.parameters, returnType: twin(right.returnType) });
 }
 
 function operationEscapes(operation: Omit<PublicSurfaceOperation, "typeEscapes">): PublicSurfaceTypeEscape[] {
@@ -351,63 +389,76 @@ function operationEscapes(operation: Omit<PublicSurfaceOperation, "typeEscapes">
 }
 
 interface TypeScriptInspection {
-  completions: (coordinate: string) => Set<string>;
+  completions: (coordinate: string) => Map<string, { deprecated: boolean }>;
   inspect: (coordinate: string) => InspectedSignature;
+  /** Whether the value a coordinate's call returns has every named member (asResponse, withResponse). */
+  returnHas: (coordinate: string, members: readonly string[]) => boolean;
   exported: Set<string>;
   clientAuth: boolean;
   diagnostics: string[];
 }
 
-function typeScriptInspection(declarationText: string, client: string, coordinates: readonly string[]): TypeScriptInspection {
-  const root = "/__lockstep_public_surface__";
-  const declarationPath = `${root}/sdk.d.ts`;
-  const probePath = `${root}/probe.mts`;
+const SOLD_ROOT = "/__lockstep_public_surface__";
+/** The sold TypeScript entry: package.json's root export resolves its declarations here. */
+const TYPESCRIPT_ARTIFACT = "dist/sdk.d.mts";
+/** Client options that carry a credential (runtime/ts ClientOptions): the client can be configured to authenticate. */
+const TYPESCRIPT_CREDENTIAL_OPTIONS = ["apiKey", "token", "auth", "username", "password", "clientId", "clientSecret", "credentials"];
+
+function typeScriptInspection(files: Readonly<Record<string, string>>, client: string, coordinates: readonly string[]): TypeScriptInspection {
+  const declarationPath = `${SOLD_ROOT}/${TYPESCRIPT_ARTIFACT}`;
+  const probePath = `${SOLD_ROOT}/probe.mts`;
+  // Every declaration the package ships: the entry re-exports the module tree under dist/sdk/.
+  const virtual = new Map<string, string>();
+  for (const [path, text] of Object.entries(files)) {
+    // The SDK entry and its module tree; the CLI and MCP declarations beside it are other surfaces.
+    if ((path === TYPESCRIPT_ARTIFACT || path.startsWith("dist/sdk/")) && path.endsWith(".d.mts")) virtual.set(`${SOLD_ROOT}/${path}`, text);
+  }
+  const directories = new Set<string>();
+  for (const path of virtual.keys()) {
+    for (let at = path.lastIndexOf("/"); at > 0; at = path.lastIndexOf("/", at - 1)) directories.add(path.slice(0, at));
+  }
   const completionCoordinates = sortedUnique([
     "client",
-    "client.raw",
     ...coordinates.flatMap((coordinate) => {
       const pieces = coordinate.split(".");
-      return pieces.length > 2 ? [pieces.slice(0, -1).join(".")] : [];
+      return pieces.slice(1, -1).map((_, index) => pieces.slice(0, index + 2).join("."));
     }),
   ]);
   const completionLines = completionCoordinates.map((coordinate, index) => `${coordinate}.__lockstep_completion_${index};`);
   const signatureLines = sortedUnique(coordinates).map((coordinate) => `${coordinate};`);
   const probeText = [
-    `import type { ${client} } from "./sdk";`,
+    `import type { ${client} } from "./dist/sdk.mjs";`,
     `declare const client: ${client};`,
     ...completionLines,
     ...signatureLines,
     "",
   ].join("\n");
-  const virtual = new Map([[declarationPath, declarationText], [probePath, probeText]]);
+  virtual.set(probePath, probeText);
   const options: ts.CompilerOptions = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,
     moduleResolution: ts.ModuleResolutionKind.NodeNext,
     strict: true,
     noEmit: true,
-    lib: ["lib.es2022.d.ts", "lib.dom.d.ts"],
+    types: [],
+    lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.asynciterable.d.ts"],
   };
   const host: ts.LanguageServiceHost = {
     getScriptFileNames: () => [...virtual.keys()],
     getScriptVersion: () => "1",
     getScriptSnapshot: (fileName) => {
-      const text = virtual.get(fileName) ?? ts.sys.readFile(fileName);
+      const text = virtual.get(fileName) ?? (fileName.startsWith(SOLD_ROOT) ? undefined : ts.sys.readFile(fileName));
       return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text);
     },
-    getCurrentDirectory: () => root,
+    getCurrentDirectory: () => SOLD_ROOT,
     getCompilationSettings: () => options,
     getDefaultLibFileName: (compilerOptions) => ts.getDefaultLibFilePath(compilerOptions),
-    fileExists: (fileName) => virtual.has(fileName) || ts.sys.fileExists(fileName),
-    readFile: (fileName) => virtual.get(fileName) ?? ts.sys.readFile(fileName),
+    // The sold tree is closed: nothing under the probe root resolves from disk.
+    fileExists: (fileName) => virtual.has(fileName) || (!fileName.startsWith(SOLD_ROOT) && ts.sys.fileExists(fileName)),
+    readFile: (fileName) => virtual.get(fileName) ?? (fileName.startsWith(SOLD_ROOT) ? undefined : ts.sys.readFile(fileName)),
+    directoryExists: (name) => directories.has(name) || name === SOLD_ROOT || (!name.startsWith(SOLD_ROOT) && ts.sys.directoryExists(name)),
+    getDirectories: (name) => name.startsWith(SOLD_ROOT) ? [] : ts.sys.getDirectories(name),
     readDirectory: ts.sys.readDirectory,
-    directoryExists: ts.sys.directoryExists,
-    getDirectories: ts.sys.getDirectories,
-    resolveModuleNames: (moduleNames) => moduleNames.map((moduleName) =>
-      moduleName === "./sdk"
-        ? { resolvedFileName: declarationPath, extension: ts.Extension.Dts }
-        : undefined,
-    ),
   };
   const service = ts.createLanguageService(host, ts.createDocumentRegistry());
   const program = service.getProgram();
@@ -415,11 +466,20 @@ function typeScriptInspection(declarationText: string, client: string, coordinat
   const declaration = program?.getSourceFile(declarationPath);
   const probe = program?.getSourceFile(probePath);
   if (!program || !checker || !declaration || !probe) throw new Error("TypeScript LanguageService did not load the sold declaration");
-  const diagnostics = service.getSyntacticDiagnostics(declarationPath);
-  if (diagnostics.length) throw new Error(`sold TypeScript declaration is not syntactically valid: ${diagnostics[0]?.messageText}`);
-  const semanticDiagnostics = service.getSemanticDiagnostics(declarationPath);
-  const declarationDiagnostics = semanticDiagnostics.map((diagnostic) =>
-    ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+  const sold = [...virtual.keys()].filter((path) => path !== probePath);
+  for (const path of sold) {
+    const syntax = service.getSyntacticDiagnostics(path);
+    if (syntax.length) throw new Error(`sold TypeScript declaration ${path.slice(SOLD_ROOT.length + 1)} is not syntactically valid: ${ts.flattenDiagnosticMessageText(syntax[0]!.messageText, "\n")}`);
+  }
+  const declarationDiagnostics = [
+    ...sold.flatMap((path) => service.getSemanticDiagnostics(path).map((diagnostic) =>
+      `${path.slice(SOLD_ROOT.length + 1)}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`)),
+    // The probe imports the client from the entry: a client the entry does not export is a diagnostic too.
+    ...service.getSemanticDiagnostics(probePath)
+      .filter((diagnostic) => diagnostic.start !== undefined && diagnostic.start < probeText.indexOf("\n"))
+      .map((diagnostic) => `probe: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`),
+  ];
+  const soldFiles = new Set(sold.map((path) => program.getSourceFile(path)).filter((file): file is ts.SourceFile => Boolean(file)));
 
   const completionPositions = new Map<string, number>();
   completionCoordinates.forEach((coordinate, index) => {
@@ -428,10 +488,13 @@ function typeScriptInspection(declarationText: string, client: string, coordinat
     if (markerAt < 0) throw new Error(`completion marker missing for ${coordinate}`);
     completionPositions.set(coordinate, markerAt);
   });
-  const completions = (coordinate: string): Set<string> => {
+  const completions = (coordinate: string): Map<string, { deprecated: boolean }> => {
     const position = completionPositions.get(coordinate);
-    if (position === undefined) return new Set();
-    return new Set((service.getCompletionsAtPosition(probePath, position, {})?.entries ?? []).map((entry) => entry.name));
+    if (position === undefined) return new Map();
+    return new Map((service.getCompletionsAtPosition(probePath, position, {})?.entries ?? [])
+      .filter((entry) => entry.kind === ts.ScriptElementKind.memberFunctionElement || entry.kind === ts.ScriptElementKind.memberVariableElement
+        || entry.kind === ts.ScriptElementKind.memberGetAccessorElement || entry.kind === ts.ScriptElementKind.memberAccessorVariableElement)
+      .map((entry) => [entry.name, { deprecated: (entry.kindModifiers ?? "").split(",").includes("deprecated") }]));
   };
 
   const accessByCoordinate = new Map<string, ts.PropertyAccessExpression>();
@@ -458,40 +521,73 @@ function typeScriptInspection(declarationText: string, client: string, coordinat
     const refs = type as ts.TypeReference;
     for (const argument of checker.getTypeArguments(refs)) out.push(...collectTypeEscapes(argument, seen));
     for (const argument of type.aliasTypeArguments ?? []) out.push(...collectTypeEscapes(argument, seen));
-    const declarations = symbol?.declarations?.filter((item) => item.getSourceFile() === declaration) ?? [];
+    // Models and params types: what the kit declares, not the runtime it vendors under sdk/core.
+    const declarations = symbol?.declarations?.filter((item) => soldFiles.has(item.getSourceFile()) && !item.getSourceFile().fileName.includes("/dist/sdk/core/")) ?? [];
     for (const item of declarations) {
       if (ts.isTypeAliasDeclaration(item)) out.push(...collectTypeEscapes(checker.getTypeFromTypeNode(item.type), seen));
-      if (ts.isInterfaceDeclaration(item)) {
+      if (ts.isInterfaceDeclaration(item) || ts.isTypeLiteralNode(item)) {
         for (const member of item.members) {
           if (ts.isPropertySignature(member) && member.type) out.push(...collectTypeEscapes(checker.getTypeFromTypeNode(member.type), seen));
+          if (ts.isIndexSignatureDeclaration(member)) out.push(...collectTypeEscapes(checker.getTypeFromTypeNode(member.type), seen));
         }
+      }
+    }
+    if (type.flags & ts.TypeFlags.Object && symbol?.flags !== undefined && symbol.flags & ts.SymbolFlags.TypeLiteral) {
+      for (const property of type.getProperties()) {
+        const node = property.valueDeclaration ?? property.declarations?.[0];
+        if (node) out.push(...collectTypeEscapes(checker.getTypeOfSymbolAtLocation(property, node), seen));
       }
     }
     return sortedEscapes(out);
   };
 
-  const inspect = (coordinate: string): InspectedSignature => {
+  // A type as its structure reads: a model alias (ResponseSchema = Array<Customer>) is spelled out one level, also
+  // inside the runtime's APIPromise<T> and PagePromise<Item, Body>, so the gate sees an array where the spec has one.
+  const flags = ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope;
+  const expand = (type: ts.Type, node: ts.Node): string => checker.typeToString(type, node, flags | ts.TypeFormatFlags.InTypeAlias);
+  const shown = (type: ts.Type, node: ts.Node): string => {
+    const wrapper = type.getSymbol();
+    const args = type.flags & ts.TypeFlags.Object ? checker.getTypeArguments(type as ts.TypeReference) : [];
+    if (wrapper && args.length && soldFiles.has(wrapper.declarations?.[0]?.getSourceFile() as ts.SourceFile) && wrapper.declarations?.[0]?.getSourceFile().fileName.includes("/dist/sdk/core/")) {
+      return `${wrapper.getName()}<${args.map((arg) => expand(arg, node)).join(", ")}>`;
+    }
+    return expand(type, node);
+  };
+  const absent: InspectedSignature = { present: false, async: true, parameters: [], returnType: "", returnTypeEscapes: [], documentation: EMPTY_DOCUMENTATION, typeEscapes: [] };
+  const signatureOf = (coordinate: string): { access: ts.PropertyAccessExpression; symbol: ts.Symbol; signature: ts.Signature } | undefined => {
     const access = accessByCoordinate.get(coordinate);
-    if (!access) return { present: false, async: true, parameters: [], returnType: "", returnTypeEscapes: [], documentation: EMPTY_DOCUMENTATION, typeEscapes: [] };
+    if (!access) return undefined;
     const symbol = checker.getSymbolAtLocation(access.name);
     const type = checker.getTypeAtLocation(access);
     const signature = checker.getSignaturesOfType(type, ts.SignatureKind.Call)[0];
-    if (!symbol || !signature) return { present: false, async: true, parameters: [], returnType: "", returnTypeEscapes: [], documentation: EMPTY_DOCUMENTATION, typeEscapes: [] };
+    return symbol && signature ? { access, symbol, signature } : undefined;
+  };
+  const inspect = (coordinate: string): InspectedSignature => {
+    const found = signatureOf(coordinate);
+    if (!found) return absent;
+    const { access, symbol, signature } = found;
     const parameters = signature.parameters.map((parameter) => {
       const declarationNode = parameter.valueDeclaration ?? parameter.declarations?.[0] ?? access;
       const parameterType = checker.getTypeOfSymbolAtLocation(parameter, declarationNode);
       const declarationWithQuestion = declarationNode as ts.ParameterDeclaration;
+      // Only a params type the kit declares has members to compare; a string or the runtime's RequestOptions does not.
+      const own = checker.getNonNullableType(parameterType);
+      const ownSymbol = own.aliasSymbol ?? own.getSymbol();
+      const declared = Boolean(ownSymbol?.declarations?.some((item) => soldFiles.has(item.getSourceFile()) && !item.getSourceFile().fileName.includes("/dist/sdk/core/")));
+      const members = declared ? own.getProperties().map((property) => property.getName()) : undefined;
       return {
         name: parameter.getName(),
         required: !(parameter.flags & ts.SymbolFlags.Optional) && !declarationWithQuestion.questionToken && !declarationWithQuestion.initializer,
         keywordOnly: false,
-        type: checker.typeToString(parameterType, declarationNode, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope),
+        type: shown(parameterType, declarationNode),
         typeEscapes: collectTypeEscapes(parameterType),
+        ...(members ? { members: sortedUnique(members) } : {}),
       };
     });
     const returnType = signature.getReturnType();
     const tags = symbol.getJsDocTags(checker);
-    const summary = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim();
+    // The summary is the first line; the route and the description follow it in the same comment.
+    const summary = ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim().split("\n", 1)[0]?.trim() ?? "";
     const docs = {
       present: Boolean(summary || tags.length),
       summary,
@@ -506,27 +602,33 @@ function typeScriptInspection(declarationText: string, client: string, coordinat
       present: true,
       async: true,
       parameters,
-      returnType: checker.typeToString(returnType, access, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope),
+      returnType: shown(returnType, access),
       returnTypeEscapes: collectTypeEscapes(returnType),
       documentation: docs,
       typeEscapes: sortedEscapes([...parameters.flatMap((parameter) => parameter.typeEscapes), ...collectTypeEscapes(returnType)]),
     };
   };
+  const returnHas = (coordinate: string, members: readonly string[]): boolean => {
+    const found = signatureOf(coordinate);
+    if (!found) return false;
+    const returned = found.signature.getReturnType();
+    return members.every((member) => Boolean(returned.getProperty(member)));
+  };
 
   const moduleSymbol = checker.getSymbolAtLocation(declaration);
-  const exported = new Set(moduleSymbol ? checker.getExportsOfModule(moduleSymbol).map((symbol) => symbol.getName()) : []);
-  const clientSymbol = moduleSymbol
-    ? checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.getName() === client)
-    : undefined;
-  const typeCarriesAuth = (type: ts.Type): boolean => Boolean(type.getProperty("auth") || type.getProperty("token"));
+  const exports = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : [];
+  const exported = new Set(exports.map((symbol) => symbol.getName()));
+  const exportedClient = exports.find((symbol) => symbol.getName() === client);
+  const clientSymbol = exportedClient && exportedClient.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exportedClient) : exportedClient;
+  const typeCarriesAuth = (type: ts.Type): boolean => TYPESCRIPT_CREDENTIAL_OPTIONS.some((name) => Boolean(type.getProperty(name)));
   const clientAuth = Boolean(clientSymbol?.declarations?.some((clientDeclaration) =>
     ts.isClassDeclaration(clientDeclaration) && clientDeclaration.members.some((member) =>
       ts.isConstructorDeclaration(member) && member.parameters.some((parameter) => {
-        if (ts.isIdentifier(parameter.name) && (parameter.name.text === "auth" || parameter.name.text === "token")) return true;
+        if (ts.isIdentifier(parameter.name) && TYPESCRIPT_CREDENTIAL_OPTIONS.includes(parameter.name.text)) return true;
         return Boolean(parameter.type && typeCarriesAuth(checker.getTypeFromTypeNode(parameter.type)));
       })),
   ));
-  return { completions, inspect, exported, clientAuth, diagnostics: sortedUnique(declarationDiagnostics) };
+  return { completions, inspect, returnHas, exported, clientAuth, diagnostics: sortedUnique(declarationDiagnostics) };
 }
 
 function completionEvidence(
@@ -534,47 +636,160 @@ function completionEvidence(
   coordinate: string,
 ): PublicSurfaceCompletionEvidence {
   const parts = coordinate.split(".");
-  const resource = parts.length > 2 ? parts.slice(0, -1).join(".") : "client";
+  const parent = parts.slice(0, -1).join(".");
   const operation = parts.at(-1) ?? "";
-  const clientMember = parts[1] ?? "";
+  // Every accessor on the way: client.orders, then client.orders.items.
+  const chain = parts.slice(1, -1).every((member, index) => inspection.completions(parts.slice(0, index + 1).join(".")).has(member));
   return {
-    client: inspection.completions("client").has(clientMember),
-    resource: parts.length === 2 || inspection.completions(resource).has(operation),
+    client: chain,
+    resource: parts.length === 2 || inspection.completions(parent).has(operation),
     operation: inspection.inspect(coordinate).present,
   };
 }
 
-function expectedPaginationCoordinates(
-  api: ApiIR,
-  rows: readonly { op: Operation; plan: SurfaceOperationPlan; ref: string }[],
-  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
-  language: PublicSurfaceLanguage,
-  async = false,
-): string[] {
-  if (!isExpectedPageable(api, row.op)) return [];
-  const resource = language === "typescript" ? row.plan.semantic.ts.resource : row.plan.semantic.py.resource;
-  const method = language === "typescript" ? row.plan.semantic.ts.method : row.plan.semantic.py.method;
-  const siblings = rows.filter((candidate) => {
-    const candidateResource = language === "typescript" ? candidate.plan.semantic.ts.resource : candidate.plan.semantic.py.resource;
-    return candidateResource === resource && isExpectedPageable(api, candidate.op);
-  });
-  const primary = nsPagerName(language === "typescript" ? "js" : "py", method, siblings.length === 1);
-  const prefix = async && language === "python" ? "asyncClient" : "client";
-  return [
-    `${prefix}.${resource}.${primary}`,
-    ...(siblings.length === 1 ? [`${prefix}.${resource}.${language === "typescript" ? "listAll" : "list_all"}`] : []),
-  ];
+/** A pager alias the plan puts beside a list (`paginate`, `paginateItems`, `paginate_items`): the same call, named for `for await`. */
+function isPagerAlias(name: string): boolean {
+  return /^paginate(?:[A-Z_][A-Za-z0-9_]*)?$/.test(name);
 }
 
-/** The TypeScript page walker next to each row pager: `pages`, or `<pager>Pages` when a resource has several lists. */
-function expectedPageWalkerCoordinates(
+/** The item a native pager yields: TypeScript PagePromise<Item, Body>, Python SyncPaginator[Item] or AsyncPaginator[Item]. */
+function pagerItemType(type: string, language: PublicSurfaceLanguage): string | undefined {
+  const names = language === "typescript" ? ["PagePromise", "Page"] : ["SyncPaginator", "AsyncPaginator", "SyncPage", "AsyncPage"];
+  return genericTypeArguments(type.trim(), names)?.arguments[0];
+}
+
+/** The event a native stream yields: TypeScript APIPromise<Stream<Event>>, Python Stream[Event] or AsyncStream[Event]. */
+function streamEventType(type: string, language: PublicSurfaceLanguage): string | undefined {
+  let current = type.trim();
+  if (language === "typescript") current = genericTypeArgument(current, ["APIPromise", "Promise"])?.argument ?? current;
+  return genericTypeArguments(current, language === "typescript" ? ["Stream"] : ["Stream", "AsyncStream"])?.arguments[0];
+}
+
+function pagerMatches(api: ApiIR, op: Operation, type: string, language: PublicSurfaceLanguage): boolean {
+  const item = pagerItemType(type, language);
+  return item !== undefined && kindsCompatible(schemaTypeKinds(api, paginationItemSchema(api, op)), inspectedTypeKinds(item, language));
+}
+
+function streamMatches(api: ApiIR, op: Operation, type: string, language: PublicSurfaceLanguage): boolean {
+  const event = streamEventType(type, language);
+  return event !== undefined && kindsCompatible(expectedReturnTypeKinds(api, op, language), inspectedTypeKinds(event, language));
+}
+
+function primaryCoordinate(row: SurfaceRow, language: PublicSurfaceLanguage, asyncClient = false): string {
+  const path = language === "typescript" ? row.native.ts : row.native.python;
+  return `${asyncClient ? "asyncClient" : "client"}.${path.join(".")}`;
+}
+
+/** The raw response of a TypeScript call: the same method's APIPromise, read with asResponse() or withResponse(). */
+function typescriptRawCoordinate(row: SurfaceRow): string {
+  return `${primaryCoordinate(row, "typescript")}().asResponse`;
+}
+
+/** The raw response of a Python call: the resource's with_raw_response view of the same method. */
+function pythonRawCoordinate(row: SurfaceRow, asyncClient = false): string {
+  const path = row.native.python;
+  return `${asyncClient ? "asyncClient" : "client"}.${[...path.slice(0, -1), "with_raw_response", path.at(-1)!].join(".")}`;
+}
+
+/** Every accessor chain the plan puts operations under, parents included: ["orders"], ["orders", "items"]. */
+function resourceChains(rows: readonly SurfaceRow[], language: PublicSurfaceLanguage): string[][] {
+  const out = new Map<string, string[]>();
+  for (const row of rows) {
+    const path = language === "typescript" ? row.native.ts : row.native.python;
+    for (let length = 1; length < path.length; length += 1) out.set(path.slice(0, length).join("."), path.slice(0, length));
+  }
+  return [...out.values()].sort((left, right) => compareText(left.join("."), right.join(".")));
+}
+
+export function inspectTypeScriptPublicSurface(
   api: ApiIR,
-  rows: readonly { op: Operation; plan: SurfaceOperationPlan; ref: string }[],
-  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
-): string[] {
-  const [primary, collector] = expectedPaginationCoordinates(api, rows, row, "typescript");
-  if (!primary) return [];
-  return [collector ? `${primary.slice(0, primary.lastIndexOf("."))}.pages` : `${primary}Pages`];
+  files: Readonly<Record<string, string>>,
+  plan: SurfacePlan = legacyNames(api).surface,
+): PublicSurfaceManifest {
+  const artifact = TYPESCRIPT_ARTIFACT;
+  if (files[artifact] === undefined) throw new Error(`${artifact} is required for TypeScript public-surface inspection`);
+  const rows = operationRows(api, plan, files);
+  const chains = resourceChains(rows, "typescript");
+  const pagerCandidates = (row: SurfaceRow): string[] => isExpectedPageable(api, row.op)
+    ? [primaryCoordinate(row, "typescript")]
+    : [];
+  const coordinates = sortedUnique(rows.flatMap((row) => [primaryCoordinate(row, "typescript"), ...pagerCandidates(row)]));
+  const client = typescriptClientName(api, files);
+  const first = typeScriptInspection(files, client, coordinates);
+  // Pager aliases are found on the resource, then inspected beside the primary they repeat.
+  const aliases = new Map<string, string[]>();
+  for (const row of rows) {
+    if (!isExpectedPageable(api, row.op)) continue;
+    const parent = primaryCoordinate(row, "typescript").split(".").slice(0, -1).join(".");
+    aliases.set(row.ref, [...first.completions(parent).keys()].filter(isPagerAlias).map((name) => `${parent}.${name}`));
+  }
+  const inspection = aliases.size
+    ? typeScriptInspection(files, client, sortedUnique([...coordinates, ...[...aliases.values()].flat()]))
+    : first;
+  const operations = rows.map((row): PublicSurfaceOperation => {
+    const coordinate = primaryCoordinate(row, "typescript");
+    const expected = typescriptExpectedParameters(row);
+    const primaryInspected = inspection.inspect(coordinate);
+    const completion = completionEvidence(inspection, coordinate);
+    const primary = callable(coordinate, primaryInspected, completion, expected);
+    const rawPresent = primaryInspected.present && inspection.returnHas(coordinate, ["asResponse", "withResponse"]);
+    const raw = callable(
+      typescriptRawCoordinate(row),
+      rawPresent ? { ...primaryInspected, returnType: "Promise<Response>", returnTypeEscapes: [], documentation: EMPTY_DOCUMENTATION, typeEscapes: sortedEscapes(primaryInspected.parameters.flatMap((parameter) => parameter.typeEscapes)) } : { ...primaryInspected, present: false },
+      completion,
+      expected,
+    );
+    const pagers = aliases.get(row.ref) ?? [];
+    const pageable = isExpectedPageable(api, row.op);
+    const paginationCoordinates = pageable ? [coordinate, ...pagers] : [];
+    const paginationPresent = pageable && primaryInspected.present
+      && pagerMatches(api, row.op, primaryInspected.returnType, "typescript")
+      && pagers.every((pager) => {
+        const alias = inspection.inspect(pager);
+        return alias.present && alias.returnType === primaryInspected.returnType
+          && JSON.stringify(alias.parameters) === JSON.stringify(primaryInspected.parameters);
+      });
+    const streamCoordinates = row.op.stream ? [coordinate] : [];
+    const streamPresent = Boolean(row.op.stream) && primaryInspected.present && streamMatches(api, row.op, primaryInspected.returnType, "typescript");
+    const base = {
+      operationRef: row.ref,
+      operationId: row.op.id,
+      primary,
+      raw,
+      syncAsyncParity: { applicable: false, primary: true, raw: true },
+      capabilities: {
+        pagination: { present: paginationPresent, coordinates: paginationCoordinates },
+        auth: { clientConfiguration: inspection.clientAuth, required: effectiveAuthRequired(api, row.op) },
+        stream: { present: streamPresent, coordinates: streamCoordinates },
+        error: { apiError: inspection.exported.has("ApiError"), documented: primary.documentation.throws },
+      },
+    };
+    return { ...base, typeEscapes: operationEscapes(base) };
+  });
+  const planned = new Set(operations.flatMap((operation) => [
+    operation.primary.coordinate,
+    ...operation.capabilities.pagination.coordinates,
+  ]));
+  const accessors = new Set(chains.map((chain) => `client.${chain.join(".")}`));
+  const actualCoordinates = chains.flatMap((chain) => {
+    const parent = `client.${chain.join(".")}`;
+    return [...inspection.completions(parent)]
+      // A deprecated alias of a renamed method is planned (TargetSymbol.aliases) and says so where it is declared.
+      .filter(([, entry]) => !entry.deprecated)
+      .map(([name]) => `${parent}.${name}`)
+      .filter((member) => !accessors.has(member));
+  });
+  return {
+    format: 1,
+    language: "typescript",
+    artifact,
+    client,
+    diagnostics: inspection.diagnostics,
+    operations,
+    unplannedCoordinates: sortedUnique(actualCoordinates.filter((coordinate) => !planned.has(coordinate))),
+    typeEscapes: sortedEscapes(operations.flatMap((operation) => operation.typeEscapes)),
+    surfaceContract: contractOperations(files),
+  };
 }
 
 function isExpectedPageable(
@@ -599,53 +814,6 @@ function isExpectedPageable(
     }
   }
   return true;
-}
-
-function expectedStreamCoordinates(
-  rows: readonly { op: Operation; plan: SurfaceOperationPlan; ref: string }[],
-  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
-  language: PublicSurfaceLanguage,
-  async = false,
-): string[] {
-  if (!row.op.stream) return [];
-  const resource = language === "typescript" ? row.plan.semantic.ts.resource : row.plan.semantic.py.resource;
-  const method = language === "typescript" ? row.plan.semantic.ts.method : row.plan.semantic.py.method;
-  const siblings = rows.filter((candidate) => {
-    const candidateResource = language === "typescript" ? candidate.plan.semantic.ts.resource : candidate.plan.semantic.py.resource;
-    return candidateResource === resource && Boolean(candidate.op.stream);
-  });
-  const stream = siblings.length === 1 ? "stream" : language === "typescript" ? `${method}Stream` : `${method}_stream`;
-  const iterate = siblings.length === 1 ? "iterate" : language === "typescript" ? `${method}Iterate` : `${method}_iterate`;
-  const prefix = async && language === "python" ? "asyncClient" : "client";
-  return [`${prefix}.${resource}.${stream}`, `${prefix}.${resource}.${iterate}`];
-}
-
-function helperPresence(inspection: TypeScriptInspection, coordinates: readonly string[]): boolean {
-  return coordinates.length > 0 && coordinates.every((coordinate) => {
-    const parent = coordinate.split(".").slice(0, -1).join(".");
-    return inspection.completions(parent).has(coordinate.split(".").at(-1) ?? "")
-      && inspection.inspect(coordinate).present;
-  });
-}
-
-interface ExpectedHelperParameter extends ExpectedParameter {
-  keywordOnly: boolean;
-}
-
-type HelperReturnContainer = "async-iterator" | "iterator" | "list" | "stream" | "async-stream";
-
-interface ExpectedHelperSignature {
-  async: boolean;
-  parameters: ExpectedHelperParameter[];
-  returnContainer: HelperReturnContainer;
-  promise: boolean;
-  item?: Schema;
-}
-
-interface InspectedHelperReturn {
-  container?: HelperReturnContainer;
-  promise: boolean;
-  itemType?: string;
 }
 
 function splitTopLevel(value: string, separator: string): string[] {
@@ -706,35 +874,6 @@ function genericTypeArgument(type: string, names: readonly string[]): { name: st
   return match ? { name: match.name, argument: match.arguments[0] ?? "" } : undefined;
 }
 
-function inspectedHelperReturn(type: string, language: PublicSurfaceLanguage): InspectedHelperReturn {
-  let current = type.trim();
-  let promise = false;
-  if (language === "typescript") {
-    const promised = genericTypeArgument(current, ["Promise"]);
-    if (promised) {
-      promise = true;
-      current = promised.argument;
-    }
-    const iterator = genericTypeArgument(current, ["AsyncGenerator", "AsyncIterable", "AsyncIterator"]);
-    if (iterator) return { container: "async-iterator", promise, itemType: iterator.argument };
-    const stream = genericTypeArgument(current, ["SSEStream"]);
-    if (stream) return { container: "stream", promise, itemType: stream.argument };
-    const array = genericTypeArgument(current, ["Array", "ReadonlyArray"]);
-    if (array) return { container: "list", promise, itemType: array.argument };
-    if (current.endsWith("[]")) return { container: "list", promise, itemType: current.slice(0, -2).trim() };
-    return { promise };
-  }
-  const asyncIterator = genericTypeArgument(current, ["AsyncIterator", "AsyncIterable"]);
-  if (asyncIterator) return { container: "async-iterator", promise, itemType: asyncIterator.argument };
-  const iterator = genericTypeArgument(current, ["Iterator", "Iterable"]);
-  if (iterator) return { container: "iterator", promise, itemType: iterator.argument };
-  const list = genericTypeArgument(current, ["list", "List", "Sequence"]);
-  if (list) return { container: "list", promise, itemType: list.argument };
-  if (current === "_SseStream") return { container: "stream", promise };
-  if (current === "_AsyncSseStream") return { container: "async-stream", promise };
-  return { promise };
-}
-
 function paginationItemSchema(api: ApiIR, op: Operation): Schema {
   const direct = unionArraySchema(op.success, api.schemas);
   const path = op.pagination?.itemsPath ?? listItemsPath(op.success, api.schemas);
@@ -748,181 +887,6 @@ function paginationItemSchema(api: ApiIR, op: Operation): Schema {
   return unionArraySchema(current, api.schemas)?.items ?? { kind: "any" };
 }
 
-function paginationHelperParameters(api: ApiIR, op: Operation, language: PublicSurfaceLanguage): ExpectedHelperParameter[] {
-  const queryRequired = op.queryParams.some((parameter) => parameter.required);
-  const out: ExpectedHelperParameter[] = [];
-  if (op.pagination?.location === "body") {
-    const body = asObject(op.body ?? { kind: "any" }, api.schemas);
-    out.push({
-      name: "body",
-      wireNames: ["body"],
-      location: "body",
-      required: Boolean(body?.required.length) || queryRequired,
-      keywordOnly: false,
-    });
-  }
-  if (op.queryParams.length || (language === "python" && op.pagination?.location !== "body")) {
-    out.push({
-      name: "query",
-      wireNames: op.queryParams.map((parameter) => parameter.name),
-      location: "query",
-      required: queryRequired,
-      // Python pagers historically accepted the query object positionally. Request
-      // controls remain keyword-only, but the quality contract must preserve that call shape.
-      keywordOnly: false,
-    });
-  }
-  if (language === "typescript") {
-    out.push({ name: "opts", wireNames: [], location: "control", required: false, keywordOnly: false });
-  } else {
-    out.push(
-      { name: "max_retries", wireNames: [], location: "control", required: false, keywordOnly: true },
-      { name: "timeout", wireNames: [], location: "control", required: false, keywordOnly: true },
-    );
-  }
-  return out;
-}
-
-function helperSignatureCompatible(
-  api: ApiIR,
-  op: Operation,
-  language: PublicSurfaceLanguage,
-  actual: InspectedSignature,
-  expected: ExpectedHelperSignature,
-): boolean {
-  if (!actual.present || actual.async !== expected.async || !actual.returnType) return false;
-  const parameters = attachExpectedParameters(actual, expected.parameters);
-  const expectedShape = expected.parameters.map(({ name, wireNames, location, required, keywordOnly }) =>
-    ({ name, wireNames, location, required, keywordOnly }));
-  const actualShape = parameters.map(({ name, wireNames, location, required, keywordOnly }) =>
-    ({ name, wireNames, location, required, keywordOnly }));
-  if (JSON.stringify(expectedShape) !== JSON.stringify(actualShape)) return false;
-  if (parameters.some((parameter) => {
-    if (!parameter.type) return true;
-    return !kindsCompatible(
-      expectedParameterTypeKinds(api, op, parameter),
-      inspectedTypeKinds(parameter.type, language),
-    );
-  })) return false;
-  const returned = inspectedHelperReturn(actual.returnType, language);
-  if (returned.container !== expected.returnContainer || returned.promise !== expected.promise) return false;
-  if (expected.item) {
-    if (!returned.itemType) return false;
-    if (!kindsCompatible(schemaTypeKinds(api, expected.item), inspectedTypeKinds(returned.itemType, language))) return false;
-  }
-  return true;
-}
-
-function typescriptHelpersMatch(
-  inspection: TypeScriptInspection,
-  coordinates: readonly string[],
-  expected: (coordinate: string) => ExpectedHelperSignature,
-  api: ApiIR,
-  op: Operation,
-): boolean {
-  return helperPresence(inspection, coordinates) && coordinates.every((coordinate) =>
-    helperSignatureCompatible(api, op, "typescript", inspection.inspect(coordinate), expected(coordinate)));
-}
-
-export function inspectTypeScriptPublicSurface(
-  api: ApiIR,
-  files: Readonly<Record<string, string>>,
-  plan: SurfacePlan = legacyNames(api).surface,
-): PublicSurfaceManifest {
-  const artifact = "dist/sdk.d.mts";
-  const declaration = files[artifact];
-  if (declaration === undefined) throw new Error(`${artifact} is required for TypeScript public-surface inspection`);
-  const rows = operationRows(api, plan);
-  const coordinates = sortedUnique(rows.flatMap((row) => [
-    `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`,
-    `client.raw.${row.plan.raw.ts}`,
-    ...expectedPaginationCoordinates(api, rows, row, "typescript"),
-    ...expectedPageWalkerCoordinates(api, rows, row),
-    ...expectedStreamCoordinates(rows, row, "typescript"),
-  ]));
-  const inspection = typeScriptInspection(declaration, clientClassName(api), coordinates);
-  const operations = rows.map((row): PublicSurfaceOperation => {
-    const primaryCoordinate = `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`;
-    const rawCoordinate = `client.raw.${row.plan.raw.ts}`;
-    const expected = rawExpectedParameters(row.op, row.plan, "typescript");
-    const primaryInspected = inspection.inspect(primaryCoordinate);
-    const primaryExpected = typescriptPrimaryExpectedParameters(expected, primaryInspected.parameters);
-    const primary = callable(primaryCoordinate, primaryInspected, completionEvidence(inspection, primaryCoordinate), primaryExpected);
-    const raw = callable(rawCoordinate, inspection.inspect(rawCoordinate), completionEvidence(inspection, rawCoordinate), expected);
-    const paginationCoordinates = expectedPaginationCoordinates(api, rows, row, "typescript");
-    const streamCoordinates = expectedStreamCoordinates(rows, row, "typescript");
-    const paginationParameters = paginationHelperParameters(api, row.op, "typescript");
-    const paginationPresent = typescriptHelpersMatch(
-      inspection,
-      paginationCoordinates,
-      (coordinate) => ({
-        async: true,
-        parameters: paginationParameters,
-        returnContainer: coordinate.endsWith(".listAll") ? "list" : "async-iterator",
-        promise: coordinate.endsWith(".listAll"),
-        item: paginationItemSchema(api, row.op),
-      }),
-      api,
-      row.op,
-    );
-    const streamPresent = typescriptHelpersMatch(
-      inspection,
-      streamCoordinates,
-      (coordinate) => {
-        const name = coordinate.split(".").at(-1) ?? "";
-        const manager = name === "stream" || name.endsWith("Stream");
-        const parameters = typescriptPrimaryExpectedParameters(expected, inspection.inspect(coordinate).parameters)
-          .map((parameter) => ({ ...parameter, keywordOnly: false }));
-        return {
-          async: true,
-          parameters,
-          returnContainer: manager ? "stream" : "async-iterator",
-          promise: manager,
-          item: row.op.success,
-        };
-      },
-      api,
-      row.op,
-    );
-    const base = {
-      operationRef: row.ref,
-      operationId: row.op.id,
-      primary,
-      raw,
-      syncAsyncParity: { applicable: false, primary: true, raw: true },
-      capabilities: {
-        pagination: { present: paginationPresent, coordinates: paginationCoordinates },
-        auth: { clientConfiguration: inspection.clientAuth, required: effectiveAuthRequired(api, row.op) },
-        stream: { present: streamPresent, coordinates: streamCoordinates },
-        error: { apiError: inspection.exported.has("ApiError"), documented: primary.documentation.throws },
-      },
-    };
-    return { ...base, typeEscapes: operationEscapes(base) };
-  });
-  const expectedCoordinates = new Set(operations.flatMap((operation) => [
-    operation.primary.coordinate,
-    operation.raw.coordinate,
-    ...operation.capabilities.pagination.coordinates,
-    ...operation.capabilities.stream.coordinates,
-  ]).concat(rows.flatMap((row) => expectedPageWalkerCoordinates(api, rows, row))));
-  const actualCoordinates = [
-    ...[...inspection.completions("client.raw")].map((name) => `client.raw.${name}`),
-    ...sortedUnique(rows.map((row) => row.plan.semantic.ts.resource)).flatMap((resource) =>
-      [...inspection.completions(`client.${resource}`)].map((name) => `client.${resource}.${name}`),
-    ),
-  ];
-  return {
-    format: 1,
-    language: "typescript",
-    artifact,
-    client: clientClassName(api),
-    diagnostics: inspection.diagnostics,
-    operations,
-    unplannedCoordinates: sortedUnique(actualCoordinates.filter((coordinate) => !expectedCoordinates.has(coordinate))),
-    typeEscapes: sortedEscapes(operations.flatMap((operation) => operation.typeEscapes)),
-  };
-}
-
 interface PythonAstParameter {
   name: string;
   required: boolean;
@@ -933,6 +897,8 @@ interface PythonAstParameter {
 
 interface PythonAstMethod {
   async: boolean;
+  /** Set on a class-level alias (paginate = list): the method it repeats. */
+  aliasOf?: string;
   parameters: PythonAstParameter[];
   returns: string;
   returnEscapes: PublicSurfaceTypeEscape[];
@@ -944,10 +910,14 @@ interface PythonAstClass {
   attributes: Record<string, string>;
   /** Base class names as written, for resolving inherited members. */
   bases?: string[];
+  /** The methods the class itself declares, without the ones it inherits. */
+  own?: string[];
 }
 
 interface PythonAstManifest {
   classes: Record<string, PythonAstClass>;
+  /** Module-level `Name: TypeAlias = ...` declarations across the package. */
+  aliases?: Record<string, string>;
 }
 
 const PYTHON_AST_SCRIPT = String.raw`
@@ -1058,23 +1028,45 @@ def assigned_attributes(function):
                 out[target.attr] = constructor
     return out
 
+def decorated_property(function):
+    for decorator in function.decorator_list:
+        name = annotation(decorator)
+        if name.split(".")[-1] in ("property", "cached_property"):
+            return True
+    return False
+
 classes = {}
 for node in module.body:
     if not isinstance(node, ast.ClassDef):
         continue
     methods = {}
+    accessors = {}
     for child in node.body:
-        if not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            continue
-        methods[child.name] = {
-            "async": isinstance(child, ast.AsyncFunctionDef),
-            "parameters": parameters(child.args),
-            "returns": annotation(child.returns),
-            "returnEscapes": type_escapes(child.returns),
-            "doc": ast.get_docstring(child, clean=True) or "",
-        }
-    classes[node.name] = {"methods": methods, "attributes": assigned_attributes(next((child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"), None)), "bases": [base.id for base in node.bases if isinstance(base, ast.Name)]}
-print(json.dumps({"classes": classes}, sort_keys=True, separators=(",", ":")))
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if decorated_property(child):
+                # A resource accessor: client.orders, orders.items; the annotation names the class it returns.
+                accessors[child.name] = annotation(child.returns)
+                continue
+            methods[child.name] = {
+                "async": isinstance(child, ast.AsyncFunctionDef),
+                "parameters": parameters(child.args),
+                "returns": annotation(child.returns),
+                "returnEscapes": type_escapes(child.returns),
+                "doc": ast.get_docstring(child, clean=True) or "",
+            }
+        elif isinstance(child, ast.Assign) and isinstance(child.value, ast.Name) and child.value.id in methods:
+            # A class-level alias of a method, such as paginate = list.
+            for target in child.targets:
+                if isinstance(target, ast.Name):
+                    methods[target.id] = dict(methods[child.value.id], aliasOf=child.value.id)
+    attributes = assigned_attributes(next((child for child in node.body if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and child.name == "__init__"), None))
+    attributes.update(accessors)
+    classes[node.name] = {"methods": methods, "attributes": attributes, "own": sorted(methods), "bases": [base.id for base in node.bases if isinstance(base, ast.Name)]}
+aliases = {}
+for top in module.body:
+    if isinstance(top, ast.AnnAssign) and isinstance(top.target, ast.Name) and top.value is not None and annotation(top.annotation).split(".")[-1] == "TypeAlias":
+        aliases[top.target.id] = annotation(top.value)
+print(json.dumps({"classes": classes, "aliases": aliases}, sort_keys=True, separators=(",", ":")))
 `;
 
 function brandedPythonArtifact(files: Readonly<Record<string, string>>): { path: string; sources: string[] } {
@@ -1100,7 +1092,12 @@ function brandedPythonArtifact(files: Readonly<Record<string, string>>): { path:
  */
 function pythonPackageAst(sources: readonly string[]): PythonAstManifest {
   const declared: PythonAstManifest["classes"] = {};
-  for (const source of sources) Object.assign(declared, pythonAst(source).classes);
+  const aliases: Record<string, string> = {};
+  for (const source of sources) {
+    const parsed = pythonAst(source);
+    Object.assign(declared, parsed.classes);
+    Object.assign(aliases, parsed.aliases ?? {});
+  }
   const resolved: PythonAstManifest["classes"] = {};
   const resolve = (name: string, seen: Set<string>): PythonAstClass | undefined => {
     if (resolved[name]) return resolved[name];
@@ -1115,7 +1112,7 @@ function pythonPackageAst(sources: readonly string[]): PythonAstManifest {
     return resolved[name];
   };
   for (const name of Object.keys(declared)) resolve(name, new Set());
-  return { classes: resolved };
+  return { classes: resolved, aliases };
 }
 
 function pythonAst(source: string): PythonAstManifest {
@@ -1138,7 +1135,18 @@ function pythonAst(source: string): PythonAstManifest {
   }
   const parsed = JSON.parse(result.stdout) as Partial<PythonAstManifest>;
   if (!parsed.classes || typeof parsed.classes !== "object") throw new Error("Python AST inspection returned no class manifest");
-  return { classes: parsed.classes };
+  return { classes: parsed.classes, aliases: parsed.aliases ?? {} };
+}
+
+/** An annotation with the package's type aliases spelled out (StatusParamType -> Literal[...]), a few levels deep. */
+function expandPythonAliases(annotation: string, aliases: Readonly<Record<string, string>>): string {
+  let current = annotation;
+  for (let depth = 0; depth < 4; depth += 1) {
+    const next = current.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (name) => Object.hasOwn(aliases, name) ? aliases[name]! : name);
+    if (next === current) break;
+    current = next;
+  }
+  return current;
 }
 
 function inspectPythonMethod(ast: PythonAstManifest, className: string, methodName: string): InspectedSignature {
@@ -1148,7 +1156,7 @@ function inspectPythonMethod(ast: PythonAstManifest, className: string, methodNa
     name: parameter.name,
     required: parameter.required,
     keywordOnly: parameter.keywordOnly,
-    type: parameter.annotation,
+    type: expandPythonAliases(parameter.annotation, ast.aliases ?? {}),
     typeEscapes: sortedEscapes(parameter.typeEscapes),
   }));
   const summary = method.doc.split("\n", 1)[0]?.trim() ?? "";
@@ -1172,7 +1180,7 @@ function inspectPythonMethod(ast: PythonAstManifest, className: string, methodNa
     present: true,
     async: method.async,
     parameters,
-    returnType: method.returns,
+    returnType: expandPythonAliases(method.returns, ast.aliases ?? {}),
     returnTypeEscapes: sortedEscapes(method.returnEscapes),
     documentation: {
       present: Boolean(method.doc),
@@ -1185,49 +1193,36 @@ function inspectPythonMethod(ast: PythonAstManifest, className: string, methodNa
   };
 }
 
+/** The class an accessor chain reaches from a client class: client.orders.items -> OrdersItemsResource. */
+function pythonChainClass(ast: PythonAstManifest, root: string, chain: readonly string[]): string | undefined {
+  let current: string | undefined = root;
+  for (const member of chain) {
+    if (!current) return undefined;
+    const next: string | undefined = ast.classes[current]?.attributes[member];
+    current = next && ast.classes[next] ? next : undefined;
+  }
+  return current;
+}
+
 function pythonCompletion(
   ast: PythonAstManifest,
-  clientClass: string,
-  member: string,
-  resourceClass: string,
+  root: string,
+  chain: readonly string[],
   present: boolean,
 ): PublicSurfaceCompletionEvidence {
-  const wiredClass = ast.classes[clientClass]?.attributes[member];
   return {
-    client: wiredClass === resourceClass,
-    resource: Boolean(ast.classes[resourceClass]),
+    client: Boolean(ast.classes[root]?.attributes[chain[0] ?? ""]),
+    resource: Boolean(pythonChainClass(ast, root, chain)),
     operation: present,
   };
 }
 
-function pythonClassHas(ast: PythonAstManifest, className: string, methodName: string): boolean {
-  return Boolean(ast.classes[className]?.methods[methodName]);
-}
+/** Constructor keywords that carry a credential (runtime/python credentials): the client can be configured to authenticate. */
+const PYTHON_CREDENTIAL_PARAMETERS = new Set(["auth", "token", "api_key", "access_token", "bearer_token", "username", "password", "client_id", "client_secret", "credentials"]);
 
-function pythonHelpersPresent(
-  ast: PythonAstManifest,
-  className: string,
-  coordinates: readonly string[],
-): boolean {
-  return coordinates.length > 0 && coordinates.every((coordinate) => pythonClassHas(ast, className, coordinate.split(".").at(-1) ?? ""));
-}
-
-function pythonHelpersMatch(
-  ast: PythonAstManifest,
-  className: string,
-  coordinates: readonly string[],
-  expected: (coordinate: string) => ExpectedHelperSignature,
-  api: ApiIR,
-  op: Operation,
-): boolean {
-  return pythonHelpersPresent(ast, className, coordinates) && coordinates.every((coordinate) =>
-    helperSignatureCompatible(
-      api,
-      op,
-      "python",
-      inspectPythonMethod(ast, className, coordinate.split(".").at(-1) ?? ""),
-      expected(coordinate),
-    ));
+/** A deprecated alias of a renamed method (TargetSymbol.aliases) says so first in its docstring. */
+function pythonDeprecated(method: PythonAstMethod | undefined): boolean {
+  return Boolean(method?.doc.trimStart().startsWith("Deprecated"));
 }
 
 export function inspectPythonPublicSurface(
@@ -1237,81 +1232,43 @@ export function inspectPythonPublicSurface(
 ): PublicSurfaceManifest {
   const artifact = brandedPythonArtifact(files);
   const ast = pythonPackageAst(artifact.sources);
-  const rows = operationRows(api, plan);
+  const rows = operationRows(api, plan, files);
+  const { sync: syncClient, async: asyncClient } = pythonClientNames(api, files);
   const operations = rows.map((row): PublicSurfaceOperation => {
-    const primaryCoordinate = `client.${row.plan.semantic.py.resource}.${row.plan.semantic.py.method}`;
-    const rawCoordinate = `client.raw.${row.plan.raw.py}`;
-    const asyncPrimaryCoordinate = `asyncClient.${row.plan.semantic.py.resource}.${row.plan.semantic.py.method}`;
-    const asyncRawCoordinate = `asyncClient.raw.${row.plan.raw.py}`;
-    const primaryInspected = inspectPythonMethod(ast, row.plan.semantic.py.resourceClass, row.plan.semantic.py.method);
-    const rawInspected = inspectPythonMethod(ast, "RawAPI", row.plan.raw.py);
-    const asyncPrimaryInspected = inspectPythonMethod(ast, row.plan.semantic.py.asyncResourceClass, row.plan.semantic.py.method);
-    const asyncRawInspected = inspectPythonMethod(ast, "AsyncRawAPI", row.plan.raw.py);
-    const primaryExpected = pythonPrimaryExpectedParameters(row.op, row.plan);
-    const rawExpected = rawExpectedParameters(row.op, row.plan, "python");
-    const syncClient = clientClassName(api);
-    const asyncClient = `Async${clientClassName(api)}`;
-    const primary = callable(primaryCoordinate, primaryInspected, pythonCompletion(ast, syncClient, row.plan.semantic.py.resource, row.plan.semantic.py.resourceClass, primaryInspected.present), primaryExpected);
-    const raw = callable(rawCoordinate, rawInspected, pythonCompletion(ast, syncClient, "raw", "RawAPI", rawInspected.present), rawExpected);
-    const asyncPrimary = callable(asyncPrimaryCoordinate, asyncPrimaryInspected, pythonCompletion(ast, asyncClient, row.plan.semantic.py.resource, row.plan.semantic.py.asyncResourceClass, asyncPrimaryInspected.present), primaryExpected);
-    const asyncRaw = callable(asyncRawCoordinate, asyncRawInspected, pythonCompletion(ast, asyncClient, "raw", "AsyncRawAPI", asyncRawInspected.present), rawExpected);
-    const paginationCoordinates = [
-      ...expectedPaginationCoordinates(api, rows, row, "python"),
-      ...expectedPaginationCoordinates(api, rows, row, "python", true),
-    ];
-    const streamCoordinates = [
-      ...expectedStreamCoordinates(rows, row, "python"),
-      ...expectedStreamCoordinates(rows, row, "python", true),
-    ];
-    const syncPagination = paginationCoordinates.filter((coordinate) => coordinate.startsWith("client."));
-    const asyncPagination = paginationCoordinates.filter((coordinate) => coordinate.startsWith("asyncClient."));
-    const syncStream = streamCoordinates.filter((coordinate) => coordinate.startsWith("client."));
-    const asyncStream = streamCoordinates.filter((coordinate) => coordinate.startsWith("asyncClient."));
-    const paginationParameters = paginationHelperParameters(api, row.op, "python");
-    const expectedPagination = (coordinate: string): ExpectedHelperSignature => {
-      const asyncClientHelper = coordinate.startsWith("asyncClient.");
-      const collect = coordinate.endsWith(".list_all");
-      return {
-        async: asyncClientHelper && collect,
-        parameters: paginationParameters,
-        returnContainer: collect ? "list" : asyncClientHelper ? "async-iterator" : "iterator",
-        promise: false,
-        item: paginationItemSchema(api, row.op),
-      };
+    const chain = row.native.python.slice(0, -1);
+    const method = row.native.python.at(-1)!;
+    const syncClass = pythonChainClass(ast, syncClient, chain);
+    const asyncClass = pythonChainClass(ast, asyncClient, chain);
+    const expected = pythonExpectedParameters(row);
+    const primaryInspected = syncClass ? inspectPythonMethod(ast, syncClass, method) : inspectPythonMethod(ast, "", method);
+    const asyncPrimaryInspected = asyncClass ? inspectPythonMethod(ast, asyncClass, method) : inspectPythonMethod(ast, "", method);
+    const primary = callable(primaryCoordinate(row, "python"), primaryInspected, pythonCompletion(ast, syncClient, chain, primaryInspected.present), expected);
+    const asyncPrimary = callable(primaryCoordinate(row, "python", true), asyncPrimaryInspected, pythonCompletion(ast, asyncClient, chain, asyncPrimaryInspected.present), expected);
+    // with_raw_response is the one generic runtime wrapper (design-pr6 6.7): it repeats every method of its resource.
+    const rawOf = (className: string | undefined, inspected: InspectedSignature): InspectedSignature => {
+      const wrapper = className ? ast.classes[className]?.attributes.with_raw_response : undefined;
+      return inspected.present && wrapper
+        ? { ...inspected, returnType: wrapper, returnTypeEscapes: [], documentation: EMPTY_DOCUMENTATION, typeEscapes: sortedEscapes(inspected.parameters.flatMap((parameter) => parameter.typeEscapes)) }
+        : { ...inspected, present: false };
     };
-    const paginationPresent = isExpectedPageable(api, row.op)
-      ? pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncPagination, expectedPagination, api, row.op)
-        && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncPagination, expectedPagination, api, row.op)
-      : false;
-    const streamParameters = pythonPrimaryExpectedParameters(row.op, row.plan)
-      .map((parameter): ExpectedHelperParameter => ({
-        ...parameter,
-        keywordOnly: parameter.location !== "path",
-      }));
-    const expectedStream = (coordinate: string): ExpectedHelperSignature => {
-      const asyncClientHelper = coordinate.startsWith("asyncClient.");
-      const name = coordinate.split(".").at(-1) ?? "";
-      const manager = name === "stream" || name.endsWith("_stream");
-      return {
-        async: false,
-        parameters: streamParameters,
-        returnContainer: manager
-          ? asyncClientHelper ? "async-stream" : "stream"
-          : asyncClientHelper ? "async-iterator" : "iterator",
-        promise: false,
-        ...(manager ? {} : { item: row.op.success }),
-      };
-    };
-    const streamPresent = row.op.stream
-      ? streamCoordinates.length > 0
-        && pythonHelpersMatch(ast, row.plan.semantic.py.resourceClass, syncStream, expectedStream, api, row.op)
-        && pythonHelpersMatch(ast, row.plan.semantic.py.asyncResourceClass, asyncStream, expectedStream, api, row.op)
-      : false;
-    const clientInit = ast.classes[clientClassName(api)]?.methods.__init__;
-    const asyncClientInit = ast.classes[`Async${clientClassName(api)}`]?.methods.__init__;
-    const clientAuth = [clientInit, asyncClientInit].every((method) =>
-      Boolean(method?.parameters.some((parameter) => parameter.name === "auth" || parameter.name === "token")),
-    );
+    const raw = callable(pythonRawCoordinate(row), rawOf(syncClass, primaryInspected), pythonCompletion(ast, syncClient, chain, primaryInspected.present), expected);
+    const asyncRaw = callable(pythonRawCoordinate(row, true), rawOf(asyncClass, asyncPrimaryInspected), pythonCompletion(ast, asyncClient, chain, asyncPrimaryInspected.present), expected);
+    const pageable = isExpectedPageable(api, row.op);
+    const aliasesOf = (className: string | undefined, prefix: string): string[] => Object.entries(ast.classes[className ?? ""]?.methods ?? {})
+      .filter(([name, candidate]) => candidate.aliasOf === method && isPagerAlias(name))
+      .map(([name]) => `${prefix}.${[...chain, name].join(".")}`);
+    const paginationCoordinates = pageable
+      ? [primary.coordinate, ...aliasesOf(syncClass, "client"), asyncPrimary.coordinate, ...aliasesOf(asyncClass, "asyncClient")]
+      : [];
+    const paginationPresent = pageable && primaryInspected.present && asyncPrimaryInspected.present
+      && pagerMatches(api, row.op, primaryInspected.returnType, "python")
+      && pagerMatches(api, row.op, asyncPrimaryInspected.returnType, "python");
+    const streamCoordinates = row.op.stream ? [primary.coordinate, asyncPrimary.coordinate] : [];
+    const streamPresent = Boolean(row.op.stream) && primaryInspected.present && asyncPrimaryInspected.present
+      && streamMatches(api, row.op, primaryInspected.returnType, "python")
+      && streamMatches(api, row.op, asyncPrimaryInspected.returnType, "python");
+    const clientAuth = [syncClient, asyncClient].every((name) =>
+      Boolean(ast.classes[name]?.methods.__init__?.parameters.some((parameter) => PYTHON_CREDENTIAL_PARAMETERS.has(parameter.name))));
     const base = {
       operationRef: row.ref,
       operationId: row.op.id,
@@ -1333,33 +1290,30 @@ export function inspectPythonPublicSurface(
     };
     return { ...base, typeEscapes: operationEscapes(base) };
   });
-  const expectedCoordinates = new Set(operations.flatMap((operation) => [
+  const planned = new Set(operations.flatMap((operation) => [
     operation.primary.coordinate,
-    operation.raw.coordinate,
     ...(operation.asyncPrimary ? [operation.asyncPrimary.coordinate] : []),
-    ...(operation.asyncRaw ? [operation.asyncRaw.coordinate] : []),
     ...operation.capabilities.pagination.coordinates,
-    ...operation.capabilities.stream.coordinates,
   ]));
-  const publicMethods = (className: string): string[] => Object.keys(ast.classes[className]?.methods ?? {})
-    .filter((name) => !name.startsWith("_"));
-  const actualCoordinates = [
-    ...publicMethods("RawAPI").map((name) => `client.raw.${name}`),
-    ...publicMethods("AsyncRawAPI").map((name) => `asyncClient.raw.${name}`),
-    ...rows.flatMap((row) => [
-      ...publicMethods(row.plan.semantic.py.resourceClass).map((name) => `client.${row.plan.semantic.py.resource}.${name}`),
-      ...publicMethods(row.plan.semantic.py.asyncResourceClass).map((name) => `asyncClient.${row.plan.semantic.py.resource}.${name}`),
-    ]),
-  ];
+  const chains = resourceChains(rows, "python");
+  const accessorNames = new Set(chains.map((chain) => chain.join(".")));
+  const actualCoordinates = chains.flatMap((chain) => [[syncClient, "client"], [asyncClient, "asyncClient"]].flatMap(([root, prefix]) => {
+    const className = pythonChainClass(ast, root!, chain);
+    const owned = ast.classes[className ?? ""];
+    return (owned?.own ?? Object.keys(owned?.methods ?? {}))
+      .filter((name) => !name.startsWith("_") && !pythonDeprecated(owned?.methods[name]) && !accessorNames.has([...chain, name].join(".")))
+      .map((name) => `${prefix}.${[...chain, name].join(".")}`);
+  }));
   return {
     format: 1,
     language: "python",
     artifact: artifact.path,
-    client: clientClassName(api),
+    client: syncClient,
     diagnostics: [],
     operations,
-    unplannedCoordinates: sortedUnique(actualCoordinates.filter((coordinate) => !expectedCoordinates.has(coordinate))),
+    unplannedCoordinates: sortedUnique(actualCoordinates.filter((coordinate) => !planned.has(coordinate))),
     typeEscapes: sortedEscapes(operations.flatMap((operation) => operation.typeEscapes)),
+    surfaceContract: contractOperations(files),
   };
 }
 
@@ -1428,6 +1382,11 @@ function schemaForParameter(api: ApiIR, op: Operation, parameter: PublicSurfaceP
 }
 
 function parameterAllowsUnknown(api: ApiIR, op: Operation, parameter: PublicSurfaceParameter): boolean {
+  // The TypeScript params object holds every non-path field: it may carry a free-form value where one of them does.
+  if (parameter.name === "params" && parameter.location === "body") {
+    return [...op.queryParams, ...op.headerParams, ...op.cookieParams].some((item) => schemaContainsFreeForm(api, item.schema))
+      || schemaContainsFreeForm(api, op.body);
+  }
   if (parameter.name === "extra_body") {
     const body = resolvedSchema(api, op.body);
     return body?.kind === "object" && body.additional;
@@ -1450,17 +1409,16 @@ function operationAllowsLooseReturn(api: ApiIR, op: Operation): boolean {
 }
 
 /**
- * The TypeScript contract for a response the spec promises has no body: a 204 or
- * 205, or a write whose success entry declares no content. The call resolves to
- * nothing, so its return type carries no kind. Python still returns the empty
- * object. Kept here, not imported from the emitter, so the gate stays independent.
+ * The contract for a response the spec promises has no body: a 204 or 205, or a write whose success entry declares
+ * no content. The call resolves to nothing in both languages (TypeScript void, Python None), so its return type
+ * carries no kind. Kept here, not imported from the emitters, so the gate stays independent.
  */
-function typeScriptReturnsNothing(op: Operation): boolean {
+function returnsNothing(op: Operation): boolean {
   return op.successStatus === 204 || op.successStatus === 205 || (op.successEmpty === true && op.method !== "get");
 }
 
-function expectedReturnTypeKinds(api: ApiIR, op: Operation, language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
-  if (language === "typescript" && !op.stream && typeScriptReturnsNothing(op)) return new Set();
+function expectedReturnTypeKinds(api: ApiIR, op: Operation, _language: PublicSurfaceLanguage): Set<SurfaceTypeKind> {
+  if (!op.stream && returnsNothing(op)) return new Set();
   return schemaTypeKinds(api, op.success);
 }
 
@@ -1516,7 +1474,7 @@ function inspectedTypeKinds(type: string, language: PublicSurfaceLanguage): Set<
       if (current === "int") return new Set(["integer"]);
       if (current === "bool") return new Set(["boolean"]);
       if (/^(?:Any|object)$/.test(current)) return new Set(["free-form"]);
-      if (/^(?:None|JsonNull|_NotGiven)$/.test(current)) return new Set();
+      if (/^(?:None|JsonNull|_NotGiven|NotGiven)$/.test(current)) return new Set();
       if (/^(?:dict|Dict|Mapping|TypedDict|RequestOptions)\b/.test(current)) return new Set(["structured"]);
     }
     return current ? new Set(["structured"]) : new Set();
@@ -1562,6 +1520,7 @@ function compareCallable(
   parameters: readonly ExpectedParameter[],
   api: ApiIR,
   op: Operation,
+  members?: readonly string[],
 ): void {
   if (!actual) {
     mismatch(mismatches, language, `${label}.missing`, coordinate, undefined, ref);
@@ -1570,7 +1529,9 @@ function compareCallable(
   if (actual.coordinate !== coordinate) mismatch(mismatches, language, `${label}.coordinate`, coordinate, actual.coordinate, ref);
   if (!actual.present) mismatch(mismatches, language, `${label}.present`, true, false, ref);
   if (language === "python") {
-    const expectedAsync = label === "asyncPrimary" || label === "asyncRaw";
+    // An async list is a plain def that returns the lazy AsyncPaginator: awaiting it reads one page, iterating it every item.
+    const lazyPager = Boolean(pagerItemType(actual.returnType, language)) || label === "asyncRaw" && actual.async === false;
+    const expectedAsync = (label === "asyncPrimary" || label === "asyncRaw") && !lazyPager;
     if (actual.async !== expectedAsync) mismatch(mismatches, language, `${label}.async`, expectedAsync, actual.async, ref);
   }
   if (!actual.completion.client || !actual.completion.resource || !actual.completion.operation) {
@@ -1599,14 +1560,26 @@ function compareCallable(
     if (positional.length) mismatch(mismatches, language, `${label}.keyword-only`, true, positional, ref);
   }
   if (!actual.returnType) mismatch(mismatches, language, `${label}.return-type`, "non-empty annotation", actual.returnType, ref);
-  if (actual.returnType) {
-    const expectedKinds = expectedReturnTypeKinds(api, op, language);
-    const actualKinds = inspectedTypeKinds(actual.returnType, language);
+  // A raw view returns the HTTP response, not the decoded value: its parameters are what it must keep.
+  const rawView = label === "raw" || label === "asyncRaw";
+  if (actual.returnType && !rawView) {
+    const item = pagerItemType(actual.returnType, language);
+    const event = op.stream ? streamEventType(actual.returnType, language) : undefined;
+    const expectedKinds = item !== undefined
+      ? schemaTypeKinds(api, paginationItemSchema(api, op))
+      : expectedReturnTypeKinds(api, op, language);
+    const actualKinds = inspectedTypeKinds(item ?? event ?? actual.returnType, language);
     if (!kindsCompatible(expectedKinds, actualKinds)) {
       mismatch(mismatches, language, `${label}.return-type`, [...expectedKinds].sort(compareText), actual.returnType, ref);
     }
   }
-  const parameterEscapes = actual.parameters.flatMap((parameter) =>
+  if (members) {
+    const request = actual.parameters.find((parameter) => parameter.name === "params");
+    if (request && JSON.stringify(request.members ?? []) !== JSON.stringify(members)) {
+      mismatch(mismatches, language, `${label}.request-members`, members, request.members ?? [], ref);
+    }
+  }
+  const parameterEscapes = actual.parameters.filter((parameter) => parameter.location !== "control").flatMap((parameter) =>
     disallowedEscapes(parameter.typeEscapes, !op.stream && parameterAllowsUnknown(api, op, parameter))
       .map((escape) => `${parameter.name}:${escape}`),
   );
@@ -1636,13 +1609,15 @@ function renderedResource(words: readonly string[], language: PublicSurfaceLangu
   return words.map((word, index) => index === 0 ? word : `${word[0]?.toUpperCase() ?? ""}${word.slice(1)}`).join("");
 }
 
-function semanticResource(row: { plan: SurfaceOperationPlan }, language: PublicSurfaceLanguage): string {
-  return language === "typescript" ? row.plan.semantic.ts.resource : row.plan.semantic.py.resource;
+/** The accessor the method sits on: `items` for client.orders.items.list. A nested accessor already has its parent. */
+function semanticResource(row: { native: NativeOperation }, language: PublicSurfaceLanguage): string {
+  const path = language === "typescript" ? row.native.ts : row.native.python;
+  return path.at(-2) ?? "";
 }
 
 function stableParentResource(
-  rows: ReadonlyArray<{ op: Operation; plan: SurfaceOperationPlan }>,
-  row: { op: Operation; plan: SurfaceOperationPlan },
+  rows: readonly SurfaceRow[],
+  row: SurfaceRow,
   language: PublicSurfaceLanguage,
 ): string | undefined {
   const resource = semanticResource(row, language);
@@ -1681,13 +1656,13 @@ function stableParentResource(
 function comparePrimaryErgonomics(
   mismatches: PublicSurfaceMismatch[],
   language: PublicSurfaceLanguage,
-  rows: ReadonlyArray<{ op: Operation; plan: SurfaceOperationPlan; ref: string }>,
-  row: { op: Operation; plan: SurfaceOperationPlan; ref: string },
+  rows: readonly SurfaceRow[],
+  row: SurfaceRow,
   actual: PublicSurfaceOperation,
 ): void {
   if (!actual.primary.present) return;
   const resource = semanticResource(row, language);
-  const method = language === "typescript" ? row.plan.semantic.ts.method : row.plan.semantic.py.method;
+  const method = (language === "typescript" ? row.native.ts : row.native.python).at(-1) ?? "";
   if (JSON.stringify(identifierWords(resource)) === JSON.stringify(identifierWords(method))) {
     mismatch(
       mismatches,
@@ -1754,7 +1729,9 @@ export function comparePublicSurfaceManifest(
   manifest: PublicSurfaceManifest,
   plan: SurfacePlan = legacyNames(api).surface,
 ): PublicSurfaceComparison {
-  const rows = operationRows(api, plan);
+  const rows = operationRows(api, plan, {
+    "surface-contract.json": JSON.stringify({ schema: "lockstep.surface-contract/v2", operations: manifest.surfaceContract ?? [] }),
+  });
   const mismatches: PublicSurfaceMismatch[] = [];
   if (manifest.format !== 1) mismatch(mismatches, manifest.language, "manifest.format", 1, manifest.format);
   if (manifest.client !== clientClassName(api)) mismatch(mismatches, manifest.language, "manifest.client", clientClassName(api), manifest.client);
@@ -1787,10 +1764,10 @@ export function comparePublicSurfaceManifest(
     }
     comparePrimaryErgonomics(mismatches, manifest.language, rows, row, actual);
     if (manifest.language === "typescript") {
-      const rawParameters = rawExpectedParameters(row.op, row.plan, "typescript");
-      const primaryParameters = typescriptPrimaryExpectedParameters(rawParameters, actual.primary.parameters);
-      compareCallable(mismatches, manifest.language, row.ref, "primary", actual.primary, `client.${row.plan.semantic.ts.resource}.${row.plan.semantic.ts.method}`, primaryParameters, api, row.op);
-      compareCallable(mismatches, manifest.language, row.ref, "raw", actual.raw, `client.raw.${row.plan.raw.ts}`, rawParameters, api, row.op);
+      const expected = typescriptExpectedParameters(row);
+      const members = typescriptRequestMembers(row);
+      compareCallable(mismatches, manifest.language, row.ref, "primary", actual.primary, primaryCoordinate(row, "typescript"), expected, api, row.op, members);
+      compareCallable(mismatches, manifest.language, row.ref, "raw", actual.raw, typescriptRawCoordinate(row), expected, api, row.op);
       const wireParameters = actual.primary.parameters
         .filter((parameter) => parameter.location !== "path" && parameter.location !== "control");
       if (wireParameters.length && !isOperationSpecificTypescriptRequest(api, row.op, wireParameters)) {
@@ -1804,12 +1781,11 @@ export function comparePublicSurfaceManifest(
         );
       }
     } else {
-      const primaryParameters = pythonPrimaryExpectedParameters(row.op, row.plan);
-      const rawParameters = rawExpectedParameters(row.op, row.plan, "python");
-      compareCallable(mismatches, manifest.language, row.ref, "primary", actual.primary, `client.${row.plan.semantic.py.resource}.${row.plan.semantic.py.method}`, primaryParameters, api, row.op);
-      compareCallable(mismatches, manifest.language, row.ref, "raw", actual.raw, `client.raw.${row.plan.raw.py}`, rawParameters, api, row.op);
-      compareCallable(mismatches, manifest.language, row.ref, "asyncPrimary", actual.asyncPrimary, `asyncClient.${row.plan.semantic.py.resource}.${row.plan.semantic.py.method}`, primaryParameters, api, row.op);
-      compareCallable(mismatches, manifest.language, row.ref, "asyncRaw", actual.asyncRaw, `asyncClient.raw.${row.plan.raw.py}`, rawParameters, api, row.op);
+      const expected = pythonExpectedParameters(row);
+      compareCallable(mismatches, manifest.language, row.ref, "primary", actual.primary, primaryCoordinate(row, "python"), expected, api, row.op);
+      compareCallable(mismatches, manifest.language, row.ref, "raw", actual.raw, pythonRawCoordinate(row), expected, api, row.op);
+      compareCallable(mismatches, manifest.language, row.ref, "asyncPrimary", actual.asyncPrimary, primaryCoordinate(row, "python", true), expected, api, row.op);
+      compareCallable(mismatches, manifest.language, row.ref, "asyncRaw", actual.asyncRaw, pythonRawCoordinate(row, true), expected, api, row.op);
       if (!actual.syncAsyncParity.primary || !actual.syncAsyncParity.raw) {
         mismatch(mismatches, manifest.language, "sync-async-parity", { primary: true, raw: true }, actual.syncAsyncParity, row.ref);
       }
@@ -1823,9 +1799,8 @@ export function comparePublicSurfaceManifest(
     const expectedDocumentedParameters = documentedParameterNames(api, row.op, actual.primary);
     const missingDocumentedParameters = expectedDocumentedParameters.filter((name) => !actual.primary.documentation.parameters.includes(name));
     const actualParameterNames = new Set(actual.primary.parameters.map((parameter) => parameter.name));
-    const invalidDocumentedParameters = manifest.language === "python"
-      ? actual.primary.documentation.parameters.filter((name) => !actualParameterNames.has(name))
-      : [];
+    // A documented name the signature does not have is drift in either language.
+    const invalidDocumentedParameters = actual.primary.documentation.parameters.filter((name) => !actualParameterNames.has(name));
     if (missingDocumentedParameters.length || invalidDocumentedParameters.length) {
       mismatch(mismatches, manifest.language, "primary.documentation.parameters", expectedDocumentedParameters, actual.primary.documentation.parameters, row.ref);
     }
