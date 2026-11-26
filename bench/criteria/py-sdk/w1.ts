@@ -17,7 +17,7 @@ export const w1 = wireCorrectness({
       describe: "query values that are falsy (0, False, an empty string) are dropped instead of sent",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
-        return fx.mutate(base, replaceInFiles(["src/**/_base_client.py"], "for key, value in query.items() if value is not None}", "for key, value in query.items() if value}", "drop falsy query values"));
+        return fx.mutate(base, replaceInFiles(["src/**/_runtime/_request.py"], "    return [(name, stringify(value))]\n", "    return [(name, stringify(value))] if value else []\n", "drop falsy query values"));
       },
     },
     {
@@ -27,7 +27,7 @@ export const w1 = wireCorrectness({
         const base = await fx.base({ kind: "kit", specId: "harbor" });
         return fx.mutate(
           base,
-          replaceInFiles(["src/**/_base_client.py"], "self._http.build_request(current_method,", 'self._http.build_request("PUT" if current_method == "PATCH" else current_method,', "send PATCH as PUT"),
+          replaceInFiles(["src/**/_runtime/_*/_client.py"], 'return Prepared(op["method"].upper(), url,', 'return Prepared("PUT" if op["method"].upper() == "PATCH" else op["method"].upper(), url,', "send PATCH as PUT"),
         );
       },
     },
