@@ -187,13 +187,14 @@ interface Job {
   readonly roots: readonly string[];
   readonly unreported: readonly string[];
   readonly reported?: readonly string[];
-  readonly overlay?: Readonly<Record<string, string>>;
+  /** A JSON file of the kit-relative files laid over the folder, one file for every process. */
+  readonly overlayFile?: string;
 }
 
-function jobOf(share: Share, kitDir: string, view: KitView, unreported: readonly string[], overlay?: ReadonlyMap<string, string>): Job | undefined {
+function jobOf(share: Share, kitDir: string, view: KitView, unreported: readonly string[], overlayFile?: string): Job | undefined {
   const roots = share.roots(view);
   if (!roots) return undefined;
-  return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlay ? { overlay: Object.fromEntries(overlay) } : {}) };
+  return { kitDir, roots, unreported, ...(share.rootsOnly ? { reported: roots } : {}), ...(overlayFile ? { overlayFile } : {}) };
 }
 
 /** An answer the early job's process got from the file system: [kind, absolute path, answer] (ts-check-child.ts). */
@@ -288,9 +289,9 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
       return { id, ok: output.length === 0, ms, ...(readyAt ? { readyAt } : {}), output: output.join("\n") };
     });
   };
-  const jobsFor = (kitDir: string, view: KitView, overlay?: ReadonlyMap<string, string>) => {
+  const jobsFor = (kitDir: string, view: KitView, overlayFile?: string) => {
     const unreported = vendoredRuntime(view, tsFiles(view, "sdk"));
-    return running.map(({ share }) => jobOf(share, kitDir, view, unreported, overlay));
+    return running.map(({ share }) => jobOf(share, kitDir, view, unreported, overlayFile));
   };
   return {
     close() {
@@ -301,7 +302,9 @@ export function startTsChecks(spawn: Spawner): TsChecks | string {
     },
     early(kitDir: string, overlay: ReadonlyMap<string, string>): void {
       if (early || done) return;
-      const jobs = jobsFor(kitDir, overlayView(kitDir, overlay), overlay);
+      const overlayFile = join(scratch, "overlay.json");
+      writeFileSync(overlayFile, JSON.stringify(Object.fromEntries(overlay)));
+      const jobs = jobsFor(kitDir, overlayView(kitDir, overlay), overlayFile);
       early = { kitDir, jobs };
       running.forEach((entry, index) => post(entry.jobFile, jobs[index] ?? { abort: true }));
     },

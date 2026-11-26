@@ -8,9 +8,9 @@
  * as is, and under the test runner the TypeScript source runs with its types stripped.
  *
  * Input (the first argument, JSON): { options, typeRoot, jobFile }. The job file (JSON) is
- * { kitDir, roots, unreported, reported?, overlay? } (kit-relative paths), or { abort: true }.
+ * { kitDir, roots, unreported, reported?, overlayFile? } (kit-relative paths), or { abort: true }.
  *
- * An early job (src/emit/ts-check.ts TsChecks.early) comes before the kit is written: its overlay holds the files
+ * An early job (src/emit/ts-check.ts TsChecks.early) comes before the kit is written: its overlay file holds the files
  * as the folder will hold them, and every other path is read from disk. The child then answers with every file
  * system question it asked outside the standard library and node's types, with the answer it got, so the parent
  * can tell whether the written kit gives the same answers (the compiler's result is a function of them).
@@ -33,7 +33,7 @@ interface Job {
   readonly roots: readonly string[];
   readonly unreported: readonly string[];
   readonly reported?: readonly string[];
-  readonly overlay?: Readonly<Record<string, string>>;
+  readonly overlayFile?: string;
 }
 
 type Observation = readonly [kind: "file" | "read" | "dir" | "dirs" | "realpath", path: string, answer: string];
@@ -134,8 +134,9 @@ async function main(): Promise<void> {
   if (job.abort) return;
   const started = performance.now();
   const at = (rel: string) => forward(join(resolve(job.kitDir), rel));
-  if (job.overlay) {
-    overlay = new Map(Object.entries(job.overlay).map(([rel, text]) => [at(rel), text] as const));
+  if (job.overlayFile) {
+    const files = JSON.parse(readFileSync(job.overlayFile, "utf8")) as Record<string, string>;
+    overlay = new Map(Object.entries(files).map(([rel, text]) => [at(rel), text] as const));
     overlayDirs = new Map();
     const kitRoot = forward(resolve(job.kitDir));
     for (const path of overlay.keys()) {

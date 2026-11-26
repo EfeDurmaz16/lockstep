@@ -235,9 +235,14 @@ export interface KitGateRun {
 const GO_RENDERED = "go";
 const TS_RENDERED = "packages";
 
-/** Extensions and names of the files a TypeScript check may read. */
+/**
+ * The files an early TypeScript check gets from memory: TypeScript sources and package.json files, not the
+ * compiled dist/ tree. A file it reads from disk instead is recorded like any other, so leaving one out costs a
+ * second check at most, never a wrong one.
+ */
 function typescriptReads(path: string): boolean {
-  return /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/.test(path) || path === "package.json" || path.endsWith("/package.json");
+  if (path.startsWith("dist/")) return false;
+  return /\.(?:[cm]?ts|tsx)$/.test(path) || path === "package.json" || path.endsWith("/package.json");
 }
 
 /**
