@@ -1,6 +1,8 @@
 import { APIPromise, type CallHandle } from "./api-promise.ts";
 import type { DescriptorPage, DescriptorSlot, OperationDescriptor, ValuePath } from "./descriptor.ts";
-import { RedirectRefusedError, ValidationError } from "./errors.ts";
+import { RedirectRefusedError, ResponseDecodeError, ValidationError } from "./errors.ts";
+
+const HAS_MORE_WITHOUT_ID = "the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested";
 
 // Lists (design 5.4): one Page type and one stepper per page kind. A stepper answers one question: given the
 // request that produced this page and its response, what edit makes the next request, or is this the last
@@ -144,7 +146,8 @@ export function nextStep(input: StepInput): NextStep {
     case "afterId": {
       if (pathValue(body, step.hasMore) !== true || !items.length) return done;
       const id = pathValue(body, step.id);
-      if (id === undefined || id === null || id === "") return done;
+      // has_more with no id to continue from: the rest of the list cannot be asked for, so say so instead of ending.
+      if (id === undefined || id === null || id === "") return { done: false, error: new ResponseDecodeError({ message: HAS_MORE_WITHOUT_ID }) };
       return set(step.param, id);
     }
     case "page": {

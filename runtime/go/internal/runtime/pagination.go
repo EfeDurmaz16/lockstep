@@ -392,7 +392,8 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 		}
 		id := valueAt(items[len(items)-1], idPath)
 		if absent(id) {
-			return nil, nil
+			// has_more with no id to continue from: the rest of the list cannot be asked for, so say so instead of ending.
+			return nil, c.transportFailure(op, KindDecode, errors.New("the page says has_more, but its last item carries no id to continue from; the rest of the list cannot be requested"))
 		}
 		next := withSlot(current, step.Param, id)
 		return &next, nil
