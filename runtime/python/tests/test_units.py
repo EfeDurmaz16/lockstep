@@ -6,6 +6,7 @@ import copy
 import pickle
 import sys
 import textwrap
+import typing
 from pathlib import Path
 from typing import Any, List, Optional, Union
 
@@ -44,6 +45,22 @@ def test_lenient_construct_keeps_unknown_fields_enum_values_and_misfit_values() 
     assert built.status == "paused" and isinstance(built.method, Bank) and built.tags == "not-a-list"  # pyright: ignore[reportUnnecessaryComparison]
     assert built.to_dict()["later"] == 1
     assert construct_type([{"id": "a", "status": "active"}], List[Customer])[0].id == "a"  # type: ignore[index]
+
+
+class Item(BaseModel):
+    type: typing.Literal["ITEM"]
+    variation: str
+
+
+class Category(BaseModel):
+    type: typing.Literal["CATEGORY"]
+    path: str
+
+
+def test_a_tagged_union_written_with_typing_literal_picks_the_variant_by_its_tag() -> None:
+    """Generated models import Literal from typing; on Python 3.9 typing_extensions has its own Literal."""
+    built = construct_type([{"type": "ITEM", "variation": "v"}, {"type": "CATEGORY", "path": "/p"}], List[Union[Item, Category]])
+    assert [type(row).__name__ for row in built] == ["Item", "Category"]  # type: ignore[union-attr]
 
 
 def test_strict_validation_raises_the_validation_kind() -> None:

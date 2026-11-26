@@ -17,7 +17,7 @@
  * Pure. No name is decided here: every name is the model's.
  */
 import type { ClientModel, TypeSymbol } from "../client/model.js";
-import type { ApiGraph, GraphIndex, TypeDecl, TypeId } from "../graph/types.js";
+import { isTypeRef, type ApiGraph, type Field, type GraphIndex, type TypeDecl, type TypeId, type Use } from "../graph/types.js";
 import type { OperationKey } from "../match/key.js";
 import type { SdkTarget } from "./contract.js";
 
@@ -40,16 +40,77 @@ export interface EmittedType {
   readonly name: string;
   /** Kit module that declares it (for an alias: the module of the type it is emitted as). */
   readonly module: string;
-  /** The decl this one is emitted as (TypeSymbol.sameAs): no declaration is written, references use the target's Sym. */
+  /** The decl this one is emitted as (TypeSymbol.sameAs): references use the target's Sym. */
   readonly aliasOf?: TypeId;
+  /**
+   * An alias with a name of its own: listed in its target's module and declared there as an alias of the target
+   * (TypeScript `type A = B`, Python `A = B`, Go `type A = B`). Without it the alias is not declared at all.
+   */
+  readonly declared?: true;
 }
 export interface TypePlan {
   readonly target: SdkTarget;
   /** Keyed `${TypeId}|${TypeVariant}`. A type with one shape has both keys pointing at one entry. */
   readonly types: ReadonlyMap<string, EmittedType>;
-  /** Module to the types it declares, in a stable order (graph order of first use). Aliases are not listed. */
+  /** Module to the types it declares, in a stable order (graph order of first use); declared aliases last, after their targets. */
   readonly modules: ReadonlyMap<string, readonly EmittedType[]>;
+  /** Discriminator tags (discriminatorTags): decl id to tag property to the tag values that name the decl. */
+  readonly tags: DiscriminatorTags;
   ref(id: TypeId, variant: TypeVariant): TypeSym;
+}
+
+export type DiscriminatorTags = ReadonlyMap<TypeId, ReadonlyMap<string, readonly string[]>>;
+
+/**
+ * The tag values each variant of a discriminated union answers to, by tag property: a union's mapping read
+ * backwards (`ITEM -> CatalogItem` gives CatalogItem `type: ITEM`). A variant reached through an alias decl is
+ * the decl the alias names. Pure, and the same for every target.
+ */
+export function discriminatorTags(graph: ApiGraph): DiscriminatorTags {
+  const out = new Map<TypeId, Map<string, string[]>>();
+  const target = (id: TypeId): TypeId => {
+    const seen = new Set<TypeId>();
+    let current = id;
+    for (;;) {
+      const decl = graph.types.get(current);
+      if (!decl || decl.shape.kind !== "alias" || !isTypeRef(decl.shape.target) || seen.has(current)) return current;
+      seen.add(current);
+      current = decl.shape.target.id;
+    }
+  };
+  for (const decl of graph.types.values()) {
+    if (decl.shape.kind !== "union" || !decl.shape.discriminator) continue;
+    const { property, mapping } = decl.shape.discriminator;
+    for (const [tag, id] of Object.entries(mapping)) {
+      const variant = target(id);
+      const byProperty = out.get(variant) ?? new Map<string, string[]>();
+      const values = byProperty.get(property) ?? [];
+      if (!values.includes(tag)) values.push(tag);
+      byProperty.set(property, values);
+      out.set(variant, byProperty);
+    }
+  }
+  return out;
+}
+
+/**
+ * The type a field of `declId` is emitted with: a variant's tag field is the literal tag that names it, so a
+ * union narrows by its tag and a decoder picks the variant by it (design-pr6 5.7, discriminated). Only a tag
+ * field written as a string or a string enum is narrowed, and only when one tag names the variant; any other
+ * field keeps its own type.
+ */
+export function fieldTypeOf(graph: ApiGraph, tags: DiscriminatorTags, declId: TypeId, field: Field): Use {
+  const values = tags.get(declId)?.get(field.wire);
+  if (!values || values.length !== 1) return field.type;
+  const use = field.type;
+  const stringLike = isTypeRef(use)
+    ? (() => {
+      const shape = graph.types.get(use.id)?.shape;
+      return shape?.kind === "enum" && shape.base === "string" && shape.values.includes(values[0]!);
+    })()
+    : use.scalar.kind === "string" && use.scalar.format === undefined;
+  if (!stringLike) return use;
+  return { scalar: { kind: "literal", value: values[0]! }, nullable: Boolean(use.nullable), origin: use.origin };
 }
 
 const SHARED = "shared";
@@ -178,11 +239,27 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
   }
   for (const alias of aliases) {
     let found = false;
+    const outputOf = types.get(key(alias.aliasOf!, "output"));
+    let declared: EmittedType | undefined;
     for (const variant of ["output", "input"] as const) {
       const of = types.get(key(alias.aliasOf!, variant));
       if (!of) continue;
-      types.set(key(alias.id, variant), { id: alias.id, variant, name: of.name, module: of.module, aliasOf: alias.aliasOf! });
       found = true;
+      // A member with a name of its own (an inline shape named by where it sits) is declared as an alias of the type
+      // it is emitted as, in that type's module, so its name exists whichever member represents the group. A split
+      // input type (its own inputNames) is referenced as the target's.
+      const own = alias.name !== of.name && !(variant === "input" && outputOf !== undefined && outputOf !== of);
+      if (!own) {
+        types.set(key(alias.id, variant), { id: alias.id, variant, name: of.name, module: of.module, aliasOf: alias.aliasOf! });
+        continue;
+      }
+      if (!declared) {
+        declared = { id: alias.id, variant: of.variant, name: alias.name, module: of.module, aliasOf: alias.aliasOf!, declared: true };
+        const rows = modules.get(of.module) ?? [];
+        rows.push(declared);
+        modules.set(of.module, rows);
+      }
+      types.set(key(alias.id, variant), declared);
     }
     // The type it is emitted as has no name in this target: the alias keeps its own name in the shared module.
     if (!found) types.set(key(alias.id, "output"), { ...alias, module: `${layout.modelsRoot}/${SHARED}` });
@@ -193,11 +270,12 @@ export function planTypes(model: ClientModel, graph: ApiGraph, index: GraphIndex
     target,
     types,
     modules: frozenModules,
+    tags: discriminatorTags(graph),
     ref(id: TypeId, variant: TypeVariant): TypeSym {
       let emitted = types.get(key(id, variant));
       if (!emitted) throw new Error(`planTypes: ${id} has no ${variant} type in ${target}`);
-      // An alias is referenced through the type it is emitted as.
-      if (emitted.aliasOf) emitted = types.get(key(emitted.aliasOf, variant)) ?? emitted;
+      // An alias is referenced through the type it is emitted as, unless it is declared under a name of its own.
+      if (emitted.aliasOf && !emitted.declared) emitted = types.get(key(emitted.aliasOf, variant)) ?? emitted;
       return { id: `${emitted.module}#${emitted.name}`, name: emitted.name, module: emitted.module, kind: "type" };
     },
   };
@@ -209,4 +287,53 @@ function variantsOf(symbol: TypeSymbol, target: SdkTarget): TypeVariant[] {
   if (input && output) return symbol.inputNames?.[target] ? ["output", "input"] : ["output"];
   if (input) return ["input"];
   return ["output"];
+}
+
+/**
+ * The members a union decl is emitted with. A union that reaches itself through unions and aliases alone
+ * (`Node = Node | Leaf`, or `A = B | x` with `B = A | y`) has no spelling in TypeScript (TS2456) or Python, and a
+ * member that is the union again adds no value it can hold. Such a union is written as the members its cycle
+ * reaches that are not themselves on the cycle (`Node = Leaf`; `A = x | y`). Any other union keeps its members
+ * as the spec wrote them. Pure, and the same for every target.
+ */
+export function unionMembers(graph: ApiGraph, id: TypeId): readonly Use[] {
+  const shape = graph.types.get(id)?.shape;
+  if (shape?.kind !== "union") return [];
+  // Decls a union or alias reaches through unions and aliases only.
+  const through = (use: Use): readonly Use[] | undefined => {
+    if (!isTypeRef(use)) return undefined;
+    const next = graph.types.get(use.id)?.shape;
+    return next?.kind === "union" ? next.variants : next?.kind === "alias" ? [next.target] : undefined;
+  };
+  const reachesSelf = (start: Use): boolean => {
+    const seen = new Set<TypeId>();
+    const stack: Use[] = [start];
+    while (stack.length) {
+      const use = stack.pop()!;
+      if (!isTypeRef(use)) continue;
+      if (use.id === id) return true;
+      if (seen.has(use.id)) continue;
+      seen.add(use.id);
+      stack.push(...(through(use) ?? []));
+    }
+    return false;
+  };
+  if (!shape.variants.some(reachesSelf)) return shape.variants;
+  const out: Use[] = [];
+  const kept = new Set<string>();
+  const expanded = new Set<TypeId>([id]);
+  const visit = (use: Use): void => {
+    if (isTypeRef(use) && through(use) && reachesSelf(use)) {
+      if (expanded.has(use.id)) return;
+      expanded.add(use.id);
+      for (const member of through(use)!) visit(member);
+      return;
+    }
+    const key = isTypeRef(use) ? `ref:${use.id}:${use.nullable}` : `scalar:${JSON.stringify(use.scalar)}:${use.nullable}`;
+    if (kept.has(key)) return;
+    kept.add(key);
+    out.push(use);
+  };
+  for (const variant of shape.variants) visit(variant);
+  return out;
 }

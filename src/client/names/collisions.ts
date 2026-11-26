@@ -868,6 +868,7 @@ export function spellTypes(
   pins: ReadonlyMap<TypeId, string>,
   clientClasses: { readonly sync: string; readonly async: string },
   resourceClasses: Iterable<string> = [],
+  operationWords: (key: OperationKey) => readonly string[] | undefined = () => undefined,
 ): Map<TypeId, TargetSymbol> {
   const out = new Map<TypeId, TargetSymbol>();
   if (profile.id !== "ts" && profile.id !== "python" && profile.id !== "go") return out;
@@ -896,12 +897,23 @@ export function spellTypes(
     if (authored !== undefined && profile.id === "ts") return jsIdent(authoredStem(authored));
     if (authored !== undefined && profile.id === "python") return `${typePascalOf(authoredStem(authored))}Type`;
     const raw = authored ?? decl.doc?.title;
+    // An untitled inline shape is named by where it sits (its breadcrumb id): the owner, the role, then the steps.
     // Hint words carry the authored property and parameter spellings ("api-overview", "service_ids[]"); split them
     // again so every target gets an identifier from the same words.
-    const list = raw !== undefined ? words(authoredStem(raw)) : [...decl.hint.words.flatMap((word) => words(word)), decl.hint.role ?? "type"];
+    const list = raw !== undefined ? words(authoredStem(raw))
+      : breadcrumbWords(decl, operationWords) ?? [...decl.hint.words.flatMap((word) => words(word)), decl.hint.role ?? "type"];
+    return spellList(list);
+  };
+  const spellList = (list: readonly string[]): string => {
     const base = profile.id === "go" ? profile.spell(list, "type") : pascal(list) || "Type";
     const safe = /^[A-Za-z_]/.test(base) ? base : `T${base}`;
     return profile.id === "python" ? `${safe}Type` : safe;
+  };
+  // A titled inline shape whose title is taken is named by where it sits before it takes a counter.
+  const byPlace = (decl: TypeDecl): string | undefined => {
+    if (decl.origin !== "inline" || decl.doc?.title === undefined) return undefined;
+    const list = breadcrumbWords(decl, operationWords);
+    return list ? spellList(list) : undefined;
   };
   // Components first, in the code-unit order of their authored names like schemaAliases; inline shapes after, in id order.
   const byCodeUnits = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
@@ -909,15 +921,89 @@ export function spellTypes(
   const inline = decls.filter((decl) => decl.origin === "inline").sort((left, right) => byCodeUnits(left.id, right.id));
   for (const decl of [...components, ...inline]) {
     if (out.has(decl.id)) continue;
-    if (decl.sameAs && out.has(decl.sameAs)) {
+    // A member of a sameAs group shares its representative's name, unless it is named by where it sits: then it
+    // keeps a name of its own (declared as an alias of the representative), so adding an operation whose shape
+    // sorts first never renames it.
+    const ownPlace = decl.origin === "inline" && decl.doc?.title === undefined && breadcrumbWords(decl, operationWords) !== undefined;
+    if (decl.sameAs && out.has(decl.sameAs) && !ownPlace) {
       const shared = out.get(decl.sameAs)!;
       out.set(decl.id, symbol(shared.name, shared.path, shared.rule, false));
       continue;
     }
     let base = spelled(decl);
-    if (used.has(base)) base = `${base}Schema`;
+    if (used.has(base)) {
+      const place = byPlace(decl);
+      base = place !== undefined && !used.has(place) ? place : `${base}Schema`;
+    }
     const name = takeCountedPlain(base, used);
     out.set(decl.id, symbol(name, [name], name === spelled(decl) ? "path" : "collision", false));
+  }
+  return out;
+}
+
+/** The inverse of breadcrumbName (src/graph/schema.ts). */
+function unbreadcrumb(name: string): string {
+  return name.replaceAll("~2", ".").replaceAll("~1", "/").replaceAll("~0", "~");
+}
+
+/**
+ * The words an inline decl's breadcrumb id names it by (design-pr3 3.2), the same for every target:
+ *   owner   an operation: its resource path and verb (`payments list`); a component, response, parameter or
+ *           event: its name
+ *   first   body -> body; res.2xx -> response; res.<other> -> error <status>; param.<in>.<name> -> <name>;
+ *           header.<status>.<name> -> <name> header; event -> event
+ *   later   p.<name> -> <name>; items -> item; values -> value; prefix.<n> -> item <n>; oneOf.<n> and
+ *           anyOf.<n> -> variant <n>; allOf -> nothing
+ * So `i:GET /payments/res.200/p.data/items` is PaymentsListResponseDataItem, and adding an operation never
+ * renames a shape that was already there. Undefined when the id does not parse (the hint words name it then).
+ */
+function breadcrumbWords(decl: TypeDecl, operationWords: (key: OperationKey) => readonly string[] | undefined): string[] | undefined {
+  if (decl.origin !== "inline" || !decl.id.startsWith("i:")) return undefined;
+  const rest = decl.id.slice(2);
+  let ownerWords: readonly string[] | undefined;
+  let steps: string;
+  const owner = decl.hint.owner;
+  const operationOwned = owner !== undefined && rest.startsWith(`${owner}/`);
+  if (operationOwned) {
+    ownerWords = operationWords(owner);
+    steps = rest.slice(owner.length + 1);
+  } else {
+    const named = /^[crpe]:([^/]*)\/([\s\S]*)$/.exec(rest);
+    if (!named) return undefined;
+    ownerWords = words(authoredStem(unbreadcrumb(named[1]!)));
+    steps = named[2]!;
+  }
+  if (!ownerWords?.length) return undefined;
+  const out: string[] = [...ownerWords];
+  let first = true;
+  for (const step of steps.split("/")) {
+    const dot = step.indexOf(".");
+    const head = dot < 0 ? step : step.slice(0, dot);
+    const tail = dot < 0 ? "" : step.slice(dot + 1);
+    let match: RegExpExecArray | null;
+    if (first) {
+      first = false;
+      const site = /^body(?:@|$)/.test(step) ? ["body"]
+        : (match = /^res\.([^@]+)/.exec(step)) ? (match[1]!.startsWith("2") ? ["response"] : ["error", match[1]!.toLowerCase()])
+        : /^res(?:@|$)/.test(step) ? ["response"]
+        : (match = /^param\.[^.]*\.([\s\S]*)$/.exec(step)) ? words(unbreadcrumb(match[1]!))
+        : (match = /^header\.[^.]*\.([\s\S]*)$/.exec(step)) ? [...words(unbreadcrumb(match[1]!)), "header"]
+        : step === "event" ? ["event"]
+        : undefined;
+      if (site) {
+        out.push(...site);
+        continue;
+      }
+      // An operation's shapes start at a site; a component's start with a property or structural step.
+      if (operationOwned) return undefined;
+    }
+    if (head === "p") out.push(...words(unbreadcrumb(tail)));
+    else if (step === "items") out.push("item");
+    else if (step === "values") out.push("value");
+    else if (head === "prefix") out.push("item", tail);
+    else if (head === "oneOf" || head === "anyOf") out.push("variant", tail);
+    else if (step === "allOf") continue;
+    else return undefined;
   }
   return out;
 }

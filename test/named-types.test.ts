@@ -1,4 +1,4 @@
-import { tsSdkSource, pySdkSource } from "./helpers/kit-source.js";
+import { contractTypeNames, pyProbe, tsMemberDoc, tsProbe, writeKit } from "./helpers/kit-probe.js";
 import { describe, expect, it } from "vitest";
 import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 
@@ -67,62 +67,110 @@ function filesOf(text: string): Record<string, string> {
   return generateSurfaces(parseOpenApi("named-types", text), { sanitizeIds: true }).files;
 }
 
-function sdkOf(text: string): string {
-  return tsSdkSource(filesOf(text)) ?? "";
+/** The kit's TypeScript type names (surface-contract.json), which bind checks against what the kit declares. */
+function tsNames(files: Record<string, string>): Set<string> {
+  return contractTypeNames(files, "ts");
 }
 
+const PAYMENT_TYPES = ["PaymentsListResponse", "PaymentsListResponseDataItem", "PaymentsListResponseDataItemAttributes"];
+
+// Design 6.8 class (b) throughout: type names through surface-contract.json and a consumer compiled against the
+// kit, Python through importing the generated package. The flat `client.raw` alias the old assertions read is
+// gone by design (CHANGELOG, PR 6 breaking changes).
 describe("hoisted response types", () => {
   it("names the response and every shape under it instead of inlining one expression", () => {
-    const sdk = sdkOf(spec());
-    expect(sdk).not.toMatch(/Promise<\{/);
-    expect(sdk).toContain("export interface PaymentsListResponse {");
-    expect(sdk).toContain("export interface PaymentsListResponseDataItem {");
-    expect(sdk).toContain("export interface PaymentsListResponseDataItemAttributes {");
-    expect(sdk).toContain('listPayments: PaymentsResource["list"];');
-    expect(sdk).toMatch(/^  list\([^)]*\): (?:APIPromise<PaymentsListResponse>|PagePromise<PaymentsListResponse, PaymentsListResponseDataItem>) \{$/m);
+    const files = filesOf(spec());
+    for (const name of PAYMENT_TYPES) expect(tsNames(files)).toContain(name);
+    const dir = writeKit(files, "named");
+    expect(tsProbe(dir, `import { NamedTypesClient, type PaymentsListResponse, type PaymentsListResponseDataItem, type PaymentsListResponseDataItemAttributes } from "./sdk/index.ts";
+const client = new NamedTypesClient({ apiKey: "k" });
+type Returned = Awaited<ReturnType<typeof client.payments.list>>;
+export const same: PaymentsListResponse = null as unknown as Returned;
+export const back: Returned = same;
+export const item: PaymentsListResponseDataItem = same.data[0]!;
+export const attributes: PaymentsListResponseDataItemAttributes | undefined = item.attributes;
+`)).toEqual([]);
   });
 
   it("keeps every property of a wide object rather than collapsing it to an open map", () => {
-    const sdk = sdkOf(spec({ properties: 60 }));
-    const head = sdk.slice(sdk.indexOf("export interface PaymentsListResponseDataItemAttributes {"));
-    expect(head.slice(0, head.indexOf("\n}"))).toContain("field_59?: string;");
+    const dir = writeKit(filesOf(spec({ properties: 60 })), "wide");
+    expect(tsProbe(dir, `import type { PaymentsListResponseDataItemAttributes } from "./sdk/index.ts";
+export const last: string | undefined = ({} as PaymentsListResponseDataItemAttributes).field_59;
+// @ts-expect-error a closed set of properties, not an open map
+export const missing = ({} as PaymentsListResponseDataItemAttributes).field_60;
+`)).toEqual([]);
   });
 
   it("keeps typing past the depth the old cap cut off", () => {
-    const sdk = sdkOf(spec({ depth: 12 }));
     const leaf = "PaymentsListResponseDeep" + Array.from({ length: 12 }, (_, i) => `Level${12 - i}`).join("");
-    expect(sdk).toContain(`export interface ${leaf} {\n  leaf?: string;\n}`);
+    const files = filesOf(spec({ depth: 12 }));
+    expect(tsNames(files)).toContain(leaf);
+    expect(tsProbe(writeKit(files, "deep"), `import type { ${leaf} } from "./sdk/index.ts";
+export const leaf: string | undefined = ({} as ${leaf}).leaf;
+`)).toEqual([]);
   });
 
   it("gives the same names when an unrelated operation is added, because names come from the path", () => {
-    const before = sdkOf(spec());
-    const after = sdkOf(spec({ extraOp: true }));
-    for (const name of ["PaymentsListResponse", "PaymentsListResponseDataItem", "PaymentsListResponseDataItemAttributes"]) {
-      expect(before).toContain(`export interface ${name} {`);
-      expect(after).toContain(`export interface ${name} {`);
+    const before = tsNames(filesOf(spec()));
+    const after = tsNames(filesOf(spec({ extraOp: true })));
+    for (const name of PAYMENT_TYPES) {
+      expect(before).toContain(name);
+      expect(after).toContain(name);
     }
-    expect(after).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
-    expect(sdkOf(spec())).toBe(before);
+    // Every name the smaller kit exported is still exported, for TypeScript, Python and Go alike.
+    for (const target of ["ts", "python", "go"] as const) {
+      const smaller = contractTypeNames(filesOf(spec()), target);
+      const larger = contractTypeNames(filesOf(spec({ extraOp: true })), target);
+      for (const name of smaller) expect(larger, target).toContain(name);
+    }
+    expect([...after].filter((name) => /\d$/.test(name) && !/Error\d+$/.test(name))).toEqual([]);
+    expect(tsNames(filesOf(spec()))).toEqual(before);
   });
 
-  it("names the declared error body, which is what ApiError.body can be cast to", () => {
+  it("renames nothing when an added operation repeats a shape and sorts first", () => {
+    // `/audits` sorts before `/payments` and returns the same shape, so it represents the group; the payments
+    // names stay, declared as aliases of the audits ones, in every language.
+    const payments = { get: { operationId: "listPayments", responses: { "200": jsonBody({ type: "object", properties: { total: { type: "integer" } } }) } } };
+    const one = filesOf(JSON.stringify({ openapi: "3.0.3", info: { title: "Named Types", version: "1" }, paths: { "/payments": payments } }));
+    const two = filesOf(JSON.stringify({ openapi: "3.0.3", info: { title: "Named Types", version: "1" }, paths: { "/audits": { get: { ...payments.get, operationId: "listAudits" } }, "/payments": payments } }));
+    for (const target of ["ts", "python", "go"] as const) {
+      const before = contractTypeNames(one, target);
+      expect(before.size, target).toBeGreaterThan(0);
+      for (const name of before) expect(contractTypeNames(two, target), target).toContain(name);
+    }
+    expect(tsProbe(writeKit(two, "repeat"), `import { NamedTypesClient, type AuditsListResponse, type PaymentsListResponse } from "./sdk/index.ts";
+const client = new NamedTypesClient({ apiKey: "k" });
+export const payments: PaymentsListResponse = null as unknown as Awaited<ReturnType<typeof client.payments.list>>;
+export const audits: AuditsListResponse = payments;
+`)).toEqual([]);
+  });
+
+  it("names the declared error body, which is what ApiError.body can be cast to", async () => {
     const files = filesOf(spec({ errors: true }));
-    const sdk = tsSdkSource(files) ?? "";
-    expect(sdk).toContain("export interface PaymentsListError402 {");
-    expect(sdk).toContain("export type PaymentsListError = PaymentsListError402;");
-    expect(sdk).toContain("@throws {ApiError} `body` is PaymentsListError");
-    const py = pySdkSource(files) ?? "";
-    expect(py).toContain("class PaymentsListError402(TypedDict):");
-    expect(py).toContain("PaymentsListError = PaymentsListError402");
-    expect(py.indexOf("class PaymentsListError402")).toBeLessThan(py.indexOf("PaymentsListError = "));
+    expect(tsNames(files)).toContain("PaymentsListError402");
+    expect(contractTypeNames(files, "python")).toContain("PaymentsListError402Type");
+    expect(contractTypeNames(files, "go")).toContain("PaymentsListError402");
+    const dir = writeKit(files, "errors");
+    expect(tsProbe(dir, `import { ApiError, type PaymentsListError402 } from "./sdk/index.ts";
+export function codeOf(error: unknown): string | undefined {
+  return ApiError.isInstance(error) ? (error.body as PaymentsListError402).code : undefined;
+}
+`)).toEqual([]);
+    const fields = await pyProbe(dir, `import json
+from named_types.types import PaymentsListError402Type
+print(json.dumps(sorted(PaymentsListError402Type.model_fields)))
+`);
+    expect(fields).toEqual(["code", "retry_after"]);
   });
 
   it("carries the spec's property prose onto the field, braces and all", () => {
-    const sdk = sdkOf(spec({ described: true }));
-    expect(sdk).toContain(`  /** ${PROSE} */`);
-    // The brace inside the comment must not read as an open object.
-    expect(sdk).toContain("export interface PaymentsListResponseDataItemAttributes {");
-    expect(sdk).not.toMatch(/export type PaymentsListResponseDataItemAttributes = \{/);
+    const dir = writeKit(filesOf(spec({ described: true })), "prose");
+    // The doc comment reaches the user as the quick-info a TypeScript editor shows.
+    const probe = `import type { PaymentsListResponseDataItemAttributes } from "./sdk/index.ts";
+export const value: PaymentsListResponseDataItemAttributes = { field_0: "x" };
+`;
+    expect(tsProbe(dir, probe)).toEqual([]);
+    expect(tsMemberDoc(dir, "PaymentsListResponseDataItemAttributes", "field_0")).toBe(PROSE);
   });
 
   it("retires the numeric suffix by naming after the namespace the caller types", () => {
@@ -136,22 +184,25 @@ describe("hoisted response types", () => {
       requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["reference"], properties: { reference: { type: "string" } } } } } },
       responses: { "200": jsonBody({ type: "object", properties: { status: { type: "string" } } }) },
     });
-    const sdk = sdkOf(JSON.stringify({
+    const names = tsNames(filesOf(JSON.stringify({
       openapi: "3.0.3",
       info: { title: "Modifications", version: "1" },
       paths: { "/cancels": { post: write("cancelAuthorisation") }, "/refunds": { post: write("refundPayment") } },
-    }));
-    expect(sdk).toContain("export interface CancelsCreateBody {");
-    expect(sdk).toContain("export interface RefundsCreateBody {");
-    expect(sdk).not.toMatch(/export (?:interface|type) \w+_\d+\b/);
+    })));
+    expect(names).toContain("CancelsCreateBody");
+    expect(names).toContain("RefundsCreateBody");
+    expect([...names].filter((name) => /\d$/.test(name))).toEqual([]);
   });
 
-  it("names the same shapes in Python instead of returning an open dict", () => {
-    const py = pySdkSource(filesOf(spec())) ?? "";
-    expect(py).toContain("class PaymentsListResponse(TypedDict):");
-    expect(py).toContain("class PaymentsListResponseDataItem(TypedDict):");
-    expect(py).toContain("class PaymentsListResponseDataItemAttributes(TypedDict):");
-    expect(py).toMatch(/def listPayments\([^)]*\) -> PaymentsListResponse:/);
-    expect(py).not.toMatch(/-> dict\[str, object\]:/);
+  it("names the same shapes in Python instead of returning an open dict", async () => {
+    const dir = writeKit(filesOf(spec()), "py");
+    const seen = await pyProbe(dir, `import json, typing
+from named_types import types
+from named_types.resources.payments import PaymentsResource
+returned = typing.get_type_hints(PaymentsResource.list)["return"]
+names = ["PaymentsListResponseType", "PaymentsListResponseDataItemType", "PaymentsListResponseDataItemAttributesType"]
+print(json.dumps({"returns": returned.__name__, "models": [getattr(types, name).__mro__[1].__name__ for name in names]}))
+`);
+    expect(seen).toEqual({ returns: "PaymentsListResponseType", models: ["BaseModel", "BaseModel", "BaseModel"] });
   });
 });

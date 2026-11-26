@@ -100,6 +100,42 @@ describe("planner names every pack can declare", () => {
     expect(new Set(names).size).toBe(2);
   });
 
+  test("a flat deprecated alias whose parent resource has no node is left out by every pack (Spotify, review F2.9)", () => {
+    // Spotify's /browse/categories/{id}/playlists plans browse.categories.playlists.list with the flat alias
+    // browseCategories.listPlaylists, and no resource node is named browseCategories. generate used to fail with
+    // "alias browseCategories.listPlaylists has no resource node" before any kit was written.
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-browse-"));
+    const spec = join(dir, "browse.yaml");
+    const ok = '{ "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }';
+    writeFileSync(spec, `openapi: 3.0.3
+info: { title: Browse, version: "1" }
+paths:
+  /browse/categories:
+    get: { operationId: get-categories, tags: [Categories], responses: ${ok} }
+  /browse/categories/{category_id}:
+    get: { operationId: get-a-category, tags: [Categories], parameters: [{ name: category_id, in: path, required: true, schema: { type: string } }], responses: ${ok} }
+  /browse/categories/{category_id}/playlists:
+    get: { operationId: get-a-categories-playlists, tags: [Playlists, Categories], parameters: [{ name: category_id, in: path, required: true, schema: { type: string } }], responses: ${ok} }
+  /browse/featured-playlists:
+    get: { operationId: get-featured-playlists, tags: [Playlists], responses: ${ok} }
+  /browse/new-releases:
+    get: { operationId: get-new-releases, tags: [Albums], responses: ${ok} }
+`);
+    const { inputs, graph, model } = load(spec);
+    const nodes = new Set<string>();
+    const visit = (node: typeof model.resources): void => {
+      nodes.add(node.path.join("."));
+      node.children.forEach(visit);
+    };
+    visit(model.resources);
+    const orphans = [...model.operations.values()].flatMap((contract) => contract.names.ts?.aliases ?? []).filter((alias) => !nodes.has(alias.slice(0, -1).join(".")));
+    expect(orphans.map((alias) => alias.join("."))).toContain("browseCategories.listPlaylists");
+    const index = indexGraph(graph);
+    for (const target of ["ts", "python", "go"] as const) {
+      expect(() => packOf(target)!.emit(emitContextOf(model, graph, index, inputs, target)), target).not.toThrow();
+    }
+  });
+
   test("a pack refuses a name it cannot declare with the one diagnosed error, never a repair", () => {
     const error = new InvalidModelName("go", "X-Bad", "type t");
     expect(error.message).toBe('go pack: the model names type t "X-Bad", which is not a Go identifier');

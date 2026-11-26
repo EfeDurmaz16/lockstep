@@ -17,7 +17,7 @@ import { code, indent, join, lines, SourceFile, type Part } from "../../codegen/
 import { sym, type Sym } from "../../codegen/sym.js";
 import { isTypeRef, type Field, type Scalar, type Shape, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import type { EmitContext } from "../pack.js";
-import type { EmittedType, TypeVariant } from "../types.js";
+import { fieldTypeOf, unionMembers, type EmittedType, type TypeVariant } from "../types.js";
 import { CORE, propertyKey, shortDoc, TS_KIT_WRITER, tsPath } from "./layout.js";
 
 const writer = TS_KIT_WRITER;
@@ -81,11 +81,11 @@ function fieldText(field: Field): string | undefined {
   return field.doc?.description ?? field.doc?.summary;
 }
 
-function objectMembers(ctx: EmitContext, shape: Extract<Shape, { kind: "object" }>, variant: TypeVariant, seen: ReadonlySet<TypeId>, docs: boolean): Part[] {
+function objectMembers(ctx: EmitContext, declId: TypeId, shape: Extract<Shape, { kind: "object" }>, variant: TypeVariant, seen: ReadonlySet<TypeId>, docs: boolean): Part[] {
   const out: Part[] = [];
   for (const field of shape.fields) {
     if (!fieldKept(field, variant)) continue;
-    const type = tsTypeOf(ctx, field.type, variant, seen);
+    const type = tsTypeOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, declId, field), variant, seen);
     const line = code`${propertyKey(field.wire)}${field.required ? "" : "?"}: ${type};`;
     out.push(docs ? lines([shortDoc(fieldText(field), field.deprecated ? field.deprecated.message ?? true : undefined), line]) : line);
   }
@@ -98,7 +98,7 @@ function renderShape(ctx: EmitContext, decl: TypeDecl, variant: TypeVariant, see
   const nullable = (rendered: Rendered): Rendered => (decl.nullable ? { part: code`${rendered.part} | null`, union: true } : rendered);
   switch (shape.kind) {
     case "object": {
-      const members = objectMembers(ctx, shape, variant, seen, !inline);
+      const members = objectMembers(ctx, decl.id, shape, variant, seen, !inline);
       if (!members.length) return nullable({ part: "Record<string, unknown>", union: false });
       return nullable({ part: code`{ ${join(members, " ")} }`, union: false });
     }
@@ -116,7 +116,7 @@ function renderShape(ctx: EmitContext, decl: TypeDecl, variant: TypeVariant, see
       return nullable({ part: join(values, " | "), union: values.length > 1 });
     }
     case "union": {
-      const variants = shape.variants.map((item) => renderUse(ctx, item, variant, seen));
+      const variants = unionMembers(ctx.graph, decl.id).map((item) => renderUse(ctx, item, variant, seen));
       if (!variants.length) return nullable({ part: "unknown", union: false });
       return nullable({ part: join(variants.map((item) => grouped(item.part, item.union)), " | "), union: variants.length > 1 || variants[0]!.union });
     }
@@ -133,7 +133,7 @@ function declaration(ctx: EmitContext, emitted: EmittedType, decl: TypeDecl): Pa
   const doc = shortDoc(decl.doc?.description ?? decl.doc?.summary, decl.deprecated ? decl.deprecated.message ?? true : undefined);
   const seen = new Set<TypeId>([emitted.id]);
   if (decl.shape.kind === "object" && !decl.nullable) {
-    const members = objectMembers(ctx, decl.shape, emitted.variant, seen, true);
+    const members = objectMembers(ctx, decl.id, decl.shape, emitted.variant, seen, true);
     const body = members.length ? code` {\n${indent(lines(members))}\n}` : " {}";
     return lines([doc, code`export interface ${emitted.name}${body}`]);
   }
@@ -153,7 +153,9 @@ export function emitModels(ctx: EmitContext): SourceFile[] {
       if (declared.has(key)) continue;
       declared.add(key);
       const decl = ctx.graph.types.get(emitted.id);
-      const part: Part = decl ? declaration(ctx, emitted, decl) : code`export type ${emitted.name} = unknown;`;
+      const target = emitted.declared ? ctx.types.ref(emitted.aliasOf!, emitted.variant) : undefined;
+      const part: Part = target ? code`export type ${emitted.name} = ${sym(target.module, target.name, "type")};`
+        : decl ? declaration(ctx, emitted, decl) : code`export type ${emitted.name} = unknown;`;
       file.declare(sym(module, emitted.name, "type"), lines([part, "", ""]));
     }
     files.push(file);

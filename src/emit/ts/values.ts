@@ -11,7 +11,7 @@ import { isTypeRef, type Field, type Scalar, type TypeDecl, type TypeId, type Us
 import type { JsonValue } from "../../source/json.js";
 import { sampleJson } from "../examples.js";
 import type { EmitContext } from "../pack.js";
-import type { TypeVariant } from "../types.js";
+import { fieldTypeOf, type TypeVariant } from "../types.js";
 import { propertyKey, TS_KIT_WRITER } from "./layout.js";
 
 const writer = TS_KIT_WRITER;
@@ -91,7 +91,7 @@ function declValue(ctx: EmitContext, decl: TypeDecl, example: JsonValue | undefi
       const given = example !== null && typeof example === "object" && !Array.isArray(example) ? example : undefined;
       for (const field of shape.fields) {
         if (!field.required || !fieldKept(field, variant)) continue;
-        const value = valueOf(ctx, field.type, given?.[field.wire] ?? field.examples?.[0], depth + 1, seen, variant);
+        const value = valueOf(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), given?.[field.wire] ?? field.examples?.[0], depth + 1, seen, variant);
         if (!value) return undefined;
         parts.push(code`${propertyKey(field.wire)}: ${value.code}`);
         if (value.json === undefined) jsonOk = false;

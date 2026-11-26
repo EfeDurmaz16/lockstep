@@ -12,12 +12,12 @@
  */
 import { code, indent, lines, SourceFile, type Code, type Part } from "../../codegen/file.js";
 import { CodegenCollision, Scope } from "../../codegen/scope.js";
-import type { Sym } from "../../codegen/sym.js";
+import { sym, type Sym } from "../../codegen/sym.js";
 import { pyString, pyWriter } from "../../codegen/writers/py.js";
 import { PY_TYPE_RESERVED, PYDANTIC_MODEL_RESERVED } from "../../client/targets/registry.js";
 import { isTypeRef, type Field, type TypeDecl, type TypeId, type Use } from "../../graph/types.js";
 import { InvalidModelName, type EmitContext } from "../pack.js";
-import type { EmittedType } from "../types.js";
+import { fieldTypeOf, type EmittedType } from "../types.js";
 import { localImports, T, type PyLayout } from "./layout.js";
 import { pyIdentifier, pyTyping, walkShape, type AnnOptions, type Side, type Typing } from "./typing.js";
 
@@ -62,6 +62,8 @@ interface Decl {
   /** A TypedDict twin of an output model. */
   readonly twin: boolean;
   readonly decl: TypeDecl | undefined;
+  /** A declared alias (EmittedType.declared): the name of the type it is emitted as, in the same module. */
+  readonly alias?: string;
 }
 
 export interface PyModels {
@@ -87,8 +89,17 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
     const module = layout.moduleOf(planned);
     const decls: Decl[] = [];
     for (const entry of entries) {
-      const decl = ctx.graph.types.get(entry.id);
       if (!pyIdentifier(entry.name)) throw new InvalidModelName("python", entry.name, `type ${entry.id}`);
+      if (entry.declared) {
+        // A member of a sameAs group with a name of its own: an alias of the type it is emitted as (same module).
+        const of = ctx.types.types.get(`${entry.aliasOf!}|${entry.variant}`);
+        if (of) {
+          decls.push({ entry, name: entry.name, side: entry.variant === "input" ? "input" : "output", twin: false, decl: undefined, alias: of.name });
+          emittedTypes.set(entry.id, entry.name);
+        }
+        continue;
+      }
+      const decl = withTags(ctx, ctx.graph.types.get(entry.id));
       decls.push({ entry, name: entry.name, side: entry.variant === "input" ? "input" : "output", twin: false, decl });
       emittedTypes.set(entry.id, entry.name);
       const twin = typing.twins.get(entry.id);
@@ -120,6 +131,10 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
       const decl = ctx.graph.types.get(use.id);
       if (decl) walkShape(decl, visit);
     };
+    if (item.alias) {
+      const target = exports.get(item.alias);
+      if (target) out.push(target);
+    }
     if (item.decl) walkShape(item.decl, visit);
     return out;
   };
@@ -174,7 +189,16 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
   return { files, exports, typing, emittedTypes: [...emittedTypes].map(([id, name]) => ({ id, name })) };
 }
 
+/** The decl with each variant tag field narrowed to its literal tag (src/emit/types.ts fieldTypeOf). */
+function withTags(ctx: EmitContext, decl: TypeDecl | undefined): TypeDecl | undefined {
+  if (!decl || decl.shape.kind !== "object" || !ctx.types.tags.has(decl.id)) return decl;
+  const fields = decl.shape.fields.map((field) => ({ ...field, type: fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field) }));
+  return { ...decl, shape: { ...decl.shape, fields } };
+}
+
 function declaration(layout: PyLayout, typing: Typing, item: Decl, options: AnnOptions, quote: (symbol: Sym) => boolean): Code {
+  // An alias whose target is not defined yet (a cycle through it) is a forward reference, as other aliases are.
+  if (item.alias) return code`${item.name}: ${T.TypeAlias} = ${quote(sym(layout.moduleOf(item.entry.module), item.alias, "both")) ? pyString(item.alias) : item.alias}`;
   const shape = item.decl?.shape;
   const docText = item.decl?.doc?.summary ?? item.decl?.doc?.description;
   const doc = docText ? pyWriter.doc({ summary: docText }) : undefined;

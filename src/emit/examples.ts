@@ -9,6 +9,7 @@ import { isTypeRef, type Scalar, type TypeId, type Use } from "../graph/types.js
 import type { JsonValue } from "../source/json.js";
 import type { OperationKey } from "../match/key.js";
 import type { EmitContext } from "./pack.js";
+import { fieldTypeOf } from "./types.js";
 
 export interface ExampleCall {
   readonly key: OperationKey;
@@ -64,7 +65,7 @@ export function sampleJson(ctx: EmitContext, use: Use | undefined, side: "input"
         if (!field.required) continue;
         if (field.access === (side === "input" ? "readOnly" : "writeOnly")) continue;
         if (side === "input" && isBinary(ctx, field.type)) continue;
-        out[field.wire] = sampleJson(ctx, field.type, side, depth + 1, next);
+        out[field.wire] = sampleJson(ctx, fieldTypeOf(ctx.graph, ctx.types.tags, decl.id, field), side, depth + 1, next);
       }
       return out;
     }

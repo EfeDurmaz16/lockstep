@@ -149,7 +149,8 @@ describe("each of the four claims can go red", () => {
   // sent a bad one. Each of these passed with the operation marked skipped and
   // the stand-in server blamed. The verdict now comes from the HTTP answer.
   // The native list-items method: one runtime call, which takes a .then over its value.
-  const ITEMS_RETURN = /(return this\.#client\.call<ResponseSchema2>\(_OP_ORDERS_LIST_ITEMS, \{ path: \[id\] \}, options\));/;
+  // The response type name is the planner's (it moves when type naming does); the mutation keys on the call.
+  const ITEMS_RETURN = /(return this\.#client\.call<\w+>\(_OP_ORDERS_LIST_ITEMS, \{ path: \[id\] \}, options\));/;
   const swept = async (files: Record<string, string>) => {
     const report = await runLocalCheck(ir, { limit: 6, claims: false, files, rawSpec });
     const row = report.operationCoverage.find((entry) => entry.operation === "GET /v1/orders/{id}/items");
@@ -177,8 +178,8 @@ describe("each of the four claims can go red", () => {
     const files = mutate(
       "sdk/resources/orders.ts",
       // The native method: orders.listItems on OrdersResource.
-      "listItems(id: string, options?: RequestOptions): APIPromise<ResponseSchema2> {",
-      'listItems(id: string, options?: RequestOptions): APIPromise<ResponseSchema2> {\n    if (id) throw new Error("missing required argument id");',
+      /(listItems\(id: string, options\?: RequestOptions\): APIPromise<\w+> \{)/,
+      '$1\n    if (id) throw new Error("missing required argument id");',
     );
     const { report, row } = await swept(files);
     expect(report.ok).toBe(false);

@@ -241,7 +241,8 @@ describe("the TypeScript kit layout and surface", () => {
     const ctx = emitContextOf({ ...planned.model, operations }, planned.graph, planned.index, planned.inputs, "ts");
     const result = tsPack.emit(ctx);
     const orders = result.files.find((file) => file.path === "sdk/resources/orders.ts")!.text();
-    expect(orders).toContain("orderStatus?: StatusParam;");
+    // The enum type is named by where it sits: the status parameter of orders.list.
+    expect(orders).toContain("orderStatus?: OrdersListStatus;");
     expect(orders).toContain('{ params: { cursor: params?.cursor, limit: params?.limit, status: params?.orderStatus, sort: params?.sort } }');
     expect(tsPack.binding(ctx, key)).toEqual({ kind: "ts", path: ["orders", "list"], args: [{ slot: "params", fields: [{ wire: "status", name: "orderStatus" }] }] });
     const dir = writeKit("harbor-renamed", result);

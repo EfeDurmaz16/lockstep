@@ -1511,6 +1511,35 @@ What would flip it: a no-scheme API whose server rejects a request that carries 
 header. Its owner sets `auth.fallback: none`; if that becomes common, the default flips to none and the
 credential becomes opt in.
 
+## An inline type is named by where it sits, and a repeated shape keeps its own name as an alias (2026-11-26)
+
+The native SDKs declare the planner's type names as they are, so the planner's names for inline shapes became
+user-visible in PR 6. They were built from hint words alone: an operation's response was `ResponseSchema`, the
+next one `ResponseSchema2`, an array item `DataResponseSchema`. The counter followed id order, so adding an
+unrelated operation that sorted first renamed an exported type in a kit with no lock.
+
+An untitled inline shape is now named from its breadcrumb id (design-pr3 3.2): the owner, then the site, then
+the steps. The owner of an operation's shape is the operation's resource path and verb (`payments list`); of a
+component's shape, the component name. The site is `body`, `response` for a 2xx, `error <status>` otherwise,
+the parameter or header name, or `event`. A step is the property name, `item` (array items), `value` (map
+values), `item <n>` (tuple), `variant <n>` (oneOf, anyOf), or nothing (allOf). So the shape at
+`GET /payments` 200 `data[].attributes` is `PaymentsListResponseDataItemAttributes` in TypeScript and Go and
+`PaymentsListResponseDataItemAttributesType` in Python. It is one word list for the three targets, and each
+target spells it in its own casing. A titled shape keeps its title, and takes its place name before a counter
+when the title is taken.
+
+A shape that is `sameAs` another (design-pr3 C2) keeps its own place name. It is declared as an alias of the
+group's representative, in the representative's module (TypeScript `type A = B`, Python `A: TypeAlias = B`,
+Go `type A = B`), and it is referenced by its own name. So an added operation whose shape sorts first never
+renames an exported type. Without this, adding an operation can rename a type, and dropping the alias doubles
+the declarations (about half of GitHub's 9,438 inline shapes are sameAs members).
+
+A lock wins: a kit with `lockstep.lock` keeps every locked type name byte for byte
+(test/inline-type-names-lock.test.ts regenerates a lock captured before the change). A kit with no lock gets
+the new names once. On GitHub the inline names with a `Schema` suffix or a counter fall from 1,349 to 72, and
+the alias lines add about 8 percent to sdk/models. What would flip it: the founder preferring shorter names
+for deep shapes (the longest GitHub name is 119 characters) over names that say where the shape sits.
+
 ## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
 
 Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The

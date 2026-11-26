@@ -62,7 +62,7 @@ import type {
 import { CLIENT_FORMAT } from "./model.js";
 import { classicToolNames, mcpSlugOf, spellFields, spellPagers, spellTarget, spellTypes, SPELL_ORDER, type CommandFlagsOwned, type SpellRow } from "./names/collisions.js";
 import { flatIdent, nameInputs, planNames, type CanonicalName, type CanonicalPlan, type FrozenName, type LegacyNaming, type NameInput, type NamesConfig } from "./names/solve.js";
-import { camel } from "./names/words.js";
+import { camel, words } from "./names/words.js";
 import { resourceTree } from "./resources.js";
 import { safetyOf, type SafetyConfig } from "./safety.js";
 import { PROFILES, TARGETS, type TargetId } from "./targets/registry.js";
@@ -798,7 +798,12 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     visit(tree);
     return out;
   };
-  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses, resourceClasses(target))])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
+  // An inline shape is named after the operation that owns it: its resource path and verb, the same words in every target.
+  const operationWords = (key: OperationKey): readonly string[] | undefined => {
+    const contract = operations.get(key);
+    return contract ? [...contract.resource, ...contract.canonical.verb].flatMap((word) => words(word)) : undefined;
+  };
+  const typeNames = Object.fromEntries((["ts", "python", "go"] as const).map((target) => [target, spellTypes(graph, PROFILES[target], typePins(target), clientClasses, resourceClasses(target), operationWords)])) as Record<"ts" | "python" | "go", Map<TypeId, TargetSymbol>>;
   const usage = typeUsage(graph);
   const types = new Map<TypeId, TypeSymbol>();
   for (const decl of graph.types.values()) {

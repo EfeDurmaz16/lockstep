@@ -11,11 +11,12 @@ from __future__ import annotations
 import importlib
 import json
 import sys
+import typing
 from typing import Any, ClassVar, Dict, List, Optional, Union, cast, get_args, get_origin
 
 import pydantic
+import typing_extensions
 from pydantic import ConfigDict, PrivateAttr
-from typing_extensions import Literal
 
 from ._errors import ValidationError
 from ._guards import as_any, is_dict, is_list
@@ -134,10 +135,14 @@ def construct_type(value: object, annotation: object) -> object:
     return value
 
 
+# typing.Literal and typing_extensions.Literal are two objects on Python 3.9; a generated model may use either.
+_LITERALS = (typing.Literal, typing_extensions.Literal)
+
+
 def _tag_matches(value: Dict[str, object], model: object) -> bool:
     fields = _complete(cast(type[pydantic.BaseModel], model)).model_fields
     for name, info in fields.items():
-        if get_origin(info.annotation) is Literal:
+        if any(get_origin(info.annotation) is literal for literal in _LITERALS):
             wire = info.alias or name
             if wire in value:
                 return value[wire] in get_args(info.annotation)
