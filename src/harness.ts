@@ -250,7 +250,7 @@ async function walkGeneratedListAll(
   }) as typeof fetch;
   // paginate streams; listAll collects into an array. Either shape walks.
   try {
-    const produced = listAll.call(handle, ...(binding ? boundTsArgs(binding, step) : [step.query ?? {}])) as AsyncIterable<unknown> | Promise<unknown[]>;
+    const produced = listAll.call(handle, ...(binding ? boundTsArgs(binding, withoutDispatch(op, step)) : [step.query ?? {}])) as AsyncIterable<unknown> | Promise<unknown[]>;
     const iterable = typeof (produced as AsyncIterable<unknown>)[Symbol.asyncIterator] === "function"
       ? (produced as AsyncIterable<unknown>)
       : ((await (produced as Promise<unknown[]>)) as unknown[]);
@@ -385,6 +385,22 @@ function boundTsArgs(binding: TsBinding, step: BoundValues): unknown[] {
   });
 }
 
+/**
+ * The step without its dispatch constants (a one-value required query or header the scenario fills in for the HTTP
+ * side): a native method sends them from its descriptor and takes no input for them, so a binding that put them in
+ * the params object would send them as body fields.
+ */
+function withoutDispatch<T extends BoundValues>(op: Operation, step: T): T {
+  const dispatch = dispatchParams(op);
+  const drop = (values: Record<string, unknown> | undefined, constants: Record<string, string>): Record<string, unknown> | undefined => {
+    if (!values) return values;
+    const names = new Set(Object.keys(constants).map((name) => name.toLowerCase()));
+    return Object.fromEntries(Object.entries(values).filter(([name]) => !names.has(name.toLowerCase())));
+  };
+  if (!Object.keys(dispatch.query).length && !Object.keys(dispatch.headers).length) return step;
+  return { ...step, query: drop(step.query, dispatch.query), headers: drop(step.headers, dispatch.headers) as Step["headers"] };
+}
+
 /** Call a native kit's method through its binding with these values; a list answers with its first page's body. */
 export async function callTsBinding(client: Record<string, unknown>, binding: TsBinding, values: BoundValues): Promise<unknown> {
   const bound = boundTsMethod(client, binding);
@@ -439,7 +455,8 @@ async function invokeGeneratedTs(
   if (binding) {
     // A GraphQL operation's variables are its body fields; a scenario writes them as args and query too.
     if (op.graphql) return callTsBinding(client, binding, { ...step, args: {}, query: {}, body: graphqlVariablesOf(step) });
-    return callTsBinding(client, binding, op.bodyEncoding === "multipart" && api ? { ...step, body: withFileParts(api, op, step.body) } : step);
+    const values = withoutDispatch(op, step);
+    return callTsBinding(client, binding, op.bodyEncoding === "multipart" && api ? { ...values, body: withFileParts(api, op, values.body) } : values);
   }
   const resource = client[planned.semantic.ts.resource];
   if (!resource || typeof resource !== "object") {
