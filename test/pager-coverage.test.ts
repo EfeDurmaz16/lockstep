@@ -320,10 +320,11 @@ describe("check exercises pagers", () => {
     const clean = generateSurfaces(ir, { sanitizeIds: true }).files;
     const sabotaged = {
       ...clean,
-      // The vendored runtime's offset stepper throws instead of walking.
+      // The vendored runtime's next-page fetch throws instead of walking. (The stepper runs as page one arrives in
+      // the native runtime, so a throw there fails the call, not the walk; design-pr6 6.8 b.)
       "sdk/core/pagination.ts": clean["sdk/core/pagination.ts"]!.replace(
-        '    case "offset": {\n',
-        '    case "offset": {\n      throw new Error("sabotaged pager");\n',
+        "  async getNextPage(): Promise<Page<Item, Body>> {\n",
+        '  async getNextPage(): Promise<Page<Item, Body>> {\n    throw new Error("sabotaged pager");\n',
       ),
     };
     expect(sabotaged["sdk/core/pagination.ts"]).not.toBe(clean["sdk/core/pagination.ts"]);
