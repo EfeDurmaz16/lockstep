@@ -149,6 +149,16 @@ function loadText(root: string): Record<string, string> {
   for (const rel of ["sdk.ts", "sdk.py", "cli.ts", "mcp.ts", "README.md", "readme.md", "ir.json", "AGENTS.md", "package.json"]) {
     readIf(root, rel, out, budget);
   }
+  // A native kit (design-pr6 1.3): sdk.ts and sdk.py are re-exports of module trees, and the vendored runtime
+  // holds the transport. The kit's own modules are read first, then its runtime.
+  if (existsSync(join(root, "sdk")) || existsSync(join(root, "src"))) {
+    const tree = [
+      ...walkFiles(join(root, "sdk")).filter((rel) => rel.endsWith(".ts")).map((rel) => `sdk/${rel}`),
+      ...walkFiles(join(root, "src")).filter((rel) => rel.endsWith(".py")).map((rel) => `src/${rel}`),
+    ];
+    const vendored = (rel: string): boolean => rel.startsWith("sdk/core/") || rel.includes("/_runtime/");
+    for (const rel of [...tree.filter((rel) => !vendored(rel)), ...tree.filter(vendored)]) readIf(root, rel, out, budget);
+  }
   const skillsRoot = join(root, "skills");
   if (existsSync(skillsRoot)) {
     for (const rel of walkFiles(skillsRoot)) readIf(root, `skills/${rel}`, out, budget);
