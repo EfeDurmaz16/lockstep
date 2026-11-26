@@ -90,8 +90,9 @@ export class Credentials {
   }
 
   /** Place the credentials of the first satisfiable alternative on one attempt. Throws before sending when none is. */
-  async place(op: OperationDescriptor, url: URL, headers: Headers, signal: AbortSignal | undefined): Promise<Placed> {
+  async place(op: OperationDescriptor, url: URL, headers: Headers, signal: AbortSignal | undefined, held: ReadonlySet<string> = new Set()): Promise<Placed> {
     const placed: Placed = { secrets: [], oauth: false };
+    const taken = new Set(held);
     if (op.auth === "none") return placed;
     const alternatives = op.auth ?? this.constants.defaultAuth;
     const chosen = alternatives.find((alternative) => this.satisfied(alternative));
@@ -99,29 +100,33 @@ export class Credentials {
       for (const id of chosen) {
         const scheme = this.constants.authSchemes.find((entry) => entry.id === id)!;
         const source = this.sources.get(id)!;
-        await this.put(scheme.placement, source, url, headers, signal, placed);
+        await this.put(scheme.placement, source, url, headers, signal, placed, taken);
       }
       return placed;
     }
     if (this.fallback) {
-      await this.put(this.constants.authFallback!.placement, this.fallback, url, headers, signal, placed);
+      await this.put(this.constants.authFallback!.placement, this.fallback, url, headers, signal, placed, taken);
       return placed;
     }
     if (alternatives.length && !alternatives.some((alternative) => alternative.length === 0)) throw this.missing(alternatives[0]);
     return placed;
   }
 
-  private async put(placement: AuthPlacement, source: Source, url: URL, headers: Headers, signal: AbortSignal | undefined, placed: Placed): Promise<void> {
+  private async put(placement: AuthPlacement, source: Source, url: URL, headers: Headers, signal: AbortSignal | undefined, placed: Placed, taken: Set<string>): Promise<void> {
     let value: string;
     if (source.kind === "oauth") {
       value = await source.tokens.token(signal);
       (placed as { oauth: boolean }).oauth = true;
     } else value = typeof source.value === "function" ? await source.value() : source.value;
     placed.secrets.push(value);
-    // A header the caller already set (default headers, a declared header parameter) outranks the credential, as in
-    // Python, Go and the HTTP oracle.
-    const named = placement === "bearer" || placement === "basic" ? "authorization" : "header" in placement ? placement.header : undefined;
-    if (named !== undefined && headers.has(named)) return;
+    // A credential replaces a header the runtime set itself (a key sent as User-Agent), but not a header the caller
+    // set (default headers, a declared header parameter, per-call headers) or an earlier credential of the same
+    // request: those are in taken. The same rule as the Python and Go runtimes.
+    const named = placement === "bearer" || placement === "basic" ? "authorization" : "header" in placement ? placement.header.toLowerCase() : undefined;
+    if (named !== undefined) {
+      if (taken.has(named)) return;
+      taken.add(named);
+    }
     // A token that already names its scheme ("Basic xyz", "Bearer t") goes verbatim, as in Go and the HTTP oracle.
     if (placement === "bearer") headers.set("authorization", value.includes(" ") ? value : `Bearer ${value}`);
     else if (placement === "basic") {

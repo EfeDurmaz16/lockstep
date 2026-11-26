@@ -349,3 +349,20 @@ def test_a_basic_scheme_on_the_main_variable_takes_api_key_and_an_empty_password
         assert headers == ["Basic " + base64.b64encode(raw).decode() for raw in (b"user:pass", b"tok:", b"tok:")]
 
     both.run(scenario)
+
+
+def test_a_credential_replaces_the_runtime_user_agent_but_not_a_header_the_caller_set(both: Both) -> None:
+    agent = constants(authSchemes=[{"env": "HARBOR_API_KEY", "id": "agent", "placement": {"header": "User-Agent"}}], defaultAuth=[["agent"]], authRequired=True)
+
+    async def scenario() -> None:
+        with ScriptedServer([Reply(body={})] * 3) as server:
+            plain = both.client(server.base_url, kit=agent, api_key="agent-key")
+            await both.wait(plain.call(op()))
+            await both.wait(plain.call(op(), options=make_options(extra_headers={"User-Agent": "call-set"})))
+            await both.close(plain)
+            preset = both.client(server.base_url, kit=agent, api_key="agent-key", default_headers={"User-Agent": "client-set"})
+            await both.wait(preset.call(op()))
+            await both.close(preset)
+        assert [request.headers["user-agent"] for request in server.requests] == ["agent-key", "call-set", "client-set"]
+
+    both.run(scenario)

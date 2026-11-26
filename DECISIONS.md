@@ -1568,6 +1568,20 @@ by its annotation and its errors by the resource base class, so the docstrings s
 What would flip it: a reviewer who wants a Returns and Raises section on every Python method pays for it in the
 G6-08 Python budget (70 lines per operation); the pagination vectors are at 69.8 without them.
 
+## A credential replaces the runtime's own headers, and a header the caller set outranks it (2026-11-26)
+
+Two PR 6 repairs disagreed: d54677ff let any header the request already held outrank the credential, so a key
+whose scheme sends it as `User-Agent` lost to the runtime's own user agent; 5de3747c made Python place the
+credential over any header, so a per-call `extra_headers` Authorization lost to the key. One rule in the three
+runtimes now: the credential replaces what the runtime set itself (`User-Agent`, `Accept`, platform and
+version headers), but not a header the caller set (client default headers, declared header parameters, per-call
+headers), and the first credential of one request keeps a header against a later one. Each runtime carries the
+caller's header names to the placement (`held` in TypeScript and Go, `Prepared.held` in Python). No vector pins
+this; the auth, options, request and oauth vector areas give the same results before and after.
+
+What would flip it: a vector that says the credential wins over a caller's header. Then the held set goes away
+and the placement writes over every header.
+
 ## DRAFT for founder review: the decisions PR 6 rests on, D1 to D12 (2026-11-25)
 
 Status: draft. These twelve entries record the defaults PR 6 was built on (design-pr6 section 12). The

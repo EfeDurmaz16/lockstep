@@ -21,8 +21,8 @@ const SPEC = JSON.stringify({
 });
 
 /** The Authorization header the native client sends on a real socket for these constructor options. */
-async function sentAuth(dir: string, opts: object): Promise<string | undefined> {
-  const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as { HClient: new (opts: object) => { me: { get: () => Promise<unknown> } } };
+async function sentAuth(dir: string, opts: object, call?: object): Promise<string | undefined> {
+  const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as { HClient: new (opts: object) => { me: { get: (options?: object) => Promise<unknown> } } };
   let captured: string | undefined;
   const server = createServer((request, response) => {
     captured = request.headers.authorization;
@@ -32,7 +32,7 @@ async function sentAuth(dir: string, opts: object): Promise<string | undefined> 
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const address = server.address() as AddressInfo;
   try {
-    await new mod.HClient({ baseUrl: `http://127.0.0.1:${address.port}`, maxRetries: 0, ...opts }).me.get();
+    await new mod.HClient({ baseUrl: `http://127.0.0.1:${address.port}`, maxRetries: 0, ...opts }).me.get(call);
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
   }
@@ -47,6 +47,7 @@ describe("auth header control", () => {
     expect(await sentAuth(dir, { apiKey: "plain_key" })).toBe("Bearer plain_key");
     expect(await sentAuth(dir, { apiKey: "Basic xyz" })).toBe("Basic xyz");
     expect(await sentAuth(dir, { apiKey: "oauth_x", defaultHeaders: { Authorization: "lin_api_raw" } })).toBe("lin_api_raw");
+    expect(await sentAuth(dir, { apiKey: "oauth_x" }, { headers: { Authorization: "per_call" } })).toBe("per_call");
   }, 60000);
 
   it("applies the same rules in the Python client", async () => {
@@ -70,6 +71,7 @@ url = ${JSON.stringify(url)}
 sdk.HClient(base_url=url, api_key="plain_key", max_retries=0).me.get()
 sdk.HClient(base_url=url, api_key="Basic xyz", max_retries=0).me.get()
 sdk.HClient(base_url=url, api_key="oauth_x", default_headers={"Authorization": "lin_api_raw"}, max_retries=0).me.get()
+sdk.HClient(base_url=url, api_key="oauth_x", max_retries=0).me.get(extra_headers={"Authorization": "per_call"})
 `;
     try {
       const run = await new Promise<{ status: number | null; stderr: string }>((done, fail) => {
@@ -83,6 +85,6 @@ sdk.HClient(base_url=url, api_key="oauth_x", default_headers={"Authorization": "
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
     }
-    expect(seen).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw"]);
+    expect(seen).toEqual(["Bearer plain_key", "Basic xyz", "lin_api_raw", "per_call"]);
   }, 60000);
 });

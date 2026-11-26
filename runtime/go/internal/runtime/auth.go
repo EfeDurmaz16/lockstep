@@ -145,9 +145,13 @@ func (c *Client) pickAuth(cfg *config, op *Operation) ([]AuthScheme, bool) {
 // applyAuth places the credentials of op on req. With no complete
 // alternative the fallback credential is sent when the kit has one;
 // otherwise the call fails before any request.
-func (c *Client) applyAuth(ctx context.Context, cfg *config, req *http.Request, op *Operation) error {
+func (c *Client) applyAuth(ctx context.Context, cfg *config, req *http.Request, op *Operation, held map[string]bool) error {
 	if op.NoAuth {
 		return nil
+	}
+	taken := make(map[string]bool, len(held))
+	for name, set := range held {
+		taken[name] = set
 	}
 	alternatives := c.alternatives(op)
 	picked, ok := c.pickAuth(cfg, op)
@@ -157,7 +161,7 @@ func (c *Client) applyAuth(ctx context.Context, cfg *config, req *http.Request, 
 			if err != nil {
 				return err
 			}
-			place(req, scheme.Placement, value)
+			place(req, scheme.Placement, value, taken)
 		}
 		return nil
 	}
@@ -171,7 +175,7 @@ func (c *Client) applyAuth(ctx context.Context, cfg *config, req *http.Request, 
 			return err
 		}
 		if value != "" {
-			place(req, fallback.Placement, value)
+			place(req, fallback.Placement, value, taken)
 			return nil
 		}
 	}
@@ -237,18 +241,22 @@ func (c *Client) checkConstruct() error {
 }
 
 // place puts one credential where its placement says.
-func place(req *http.Request, placement Placement, value string) {
-	// A header the caller already set (a client header, a declared header parameter) outranks the credential, as
-	// in TypeScript, Python and the HTTP oracle.
+func place(req *http.Request, placement Placement, value string, taken map[string]bool) {
+	// A credential replaces a header the runtime set itself (a key sent as User-Agent), but not a header the
+	// caller set (a client header, a declared header parameter, a per-call header) or an earlier credential of
+	// the same request: those are in taken. The same rule as the TypeScript and Python runtimes.
+	name := ""
 	switch placement.Kind {
 	case "bearer", "basic":
-		if req.Header.Get("Authorization") != "" {
-			return
-		}
+		name = "Authorization"
 	case "header":
-		if req.Header.Get(placement.Name) != "" {
+		name = http.CanonicalHeaderKey(placement.Name)
+	}
+	if name != "" {
+		if taken[name] {
 			return
 		}
+		taken[name] = true
 	}
 	switch placement.Kind {
 	case "bearer":

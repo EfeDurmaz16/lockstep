@@ -34,10 +34,13 @@ func (e pageEdit) empty() bool {
 // prepared is one call ready to send: everything but the credentials,
 // which are placed on each attempt.
 type prepared struct {
-	op         *Operation
-	url        *url.URL
-	header     http.Header
-	callEdits  []headerEdit
+	op        *Operation
+	url       *url.URL
+	header    http.Header
+	callEdits []headerEdit
+	// held names the headers the caller set (client and per-call headers, declared header parameters): a
+	// credential does not replace them.
+	held       map[string]bool
 	body       *payload
 	key        string
 	keyHeader  string
@@ -139,6 +142,26 @@ func applyEdits(header http.Header, edits []headerEdit) {
 	}
 }
 
+// heldHeaders names the headers the caller set: the client's and the call's header edits that set a value, and
+// the declared header parameters the input carries. The runtime's own headers (User-Agent, Accept, platform and
+// version headers) are not among them.
+func heldHeaders(header http.Header, clientEdits, callEdits []headerEdit, in Input) map[string]bool {
+	held := map[string]bool{}
+	for _, edits := range [][]headerEdit{clientEdits, callEdits} {
+		for _, edit := range edits {
+			held[http.CanonicalHeaderKey(edit.name)] = !edit.delete
+		}
+	}
+	if ms, err := members(in.Header); err == nil {
+		for _, m := range ms {
+			if _, ok := headerText(m.value); ok && header.Get(m.name) != "" {
+				held[http.CanonicalHeaderKey(m.name)] = true
+			}
+		}
+	}
+	return held
+}
+
 // prepare builds a call's URL, headers and body from the descriptor and
 // the input. Nothing is sent; a refused input returns a validation error.
 func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, callEdits []headerEdit, edit pageEdit, stream bool) (*prepared, error) {
@@ -191,6 +214,7 @@ func (c *Client) prepare(op *Operation, in Input, cfg *config, clientEdits, call
 	if err := c.fieldHeaders(op, in, header); err != nil {
 		return nil, c.transportFailure(op, KindValidation, err)
 	}
+	p.held = heldHeaders(header, clientEdits, callEdits, in)
 	for key, value := range op.DispatchHeaders {
 		header.Set(key, value)
 	}
@@ -423,7 +447,7 @@ func (c *Client) exchange(ctx context.Context, cfg *config, p *prepared, req *ht
 			next.Header.Del("Content-Type")
 		}
 		if same {
-			if err := c.applyAuth(ctx, cfg, next, p.op); err != nil {
+			if err := c.applyAuth(ctx, cfg, next, p.op, p.held); err != nil {
 				return nil, err
 			}
 		} else {

@@ -270,6 +270,33 @@ func TestAuthPlacementsAndFallback(t *testing.T) {
 	}
 }
 
+// A credential replaces a header the runtime sets itself (a key sent as User-Agent), and a header the caller set
+// (a client header, a per-call header) outranks the credential.
+func TestCredentialHeaderPrecedence(t *testing.T) {
+	s := server(t, json200(`{}`), json200(`{}`), json200(`{}`))
+	constants := testConstants(s.URL)
+	constants.AuthSchemes = []AuthScheme{{ID: "agent", Placement: Placement{Kind: "header", Name: "User-Agent"}, Env: "OTHER_AGENT"}}
+	constants.DefaultAuth = [][]string{{"agent"}}
+	op := *getItem
+	op.Auth = nil
+	if err := client(t, constants, WithCredential("agent", "agent-key")).Call(context.Background(), &op, Input{Path: []any{"1"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := client(t, constants, WithCredential("agent", "agent-key"), WithHeader("User-Agent", "client-set")).Call(context.Background(), &op, Input{Path: []any{"1"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := client(t, constants, WithCredential("agent", "agent-key")).Call(context.Background(), &op, Input{Path: []any{"1"}}, nil, WithHeader("User-Agent", "call-set")); err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, req := range s.Requests() {
+		got = append(got, req.Header.Get("User-Agent"))
+	}
+	if strings.Join(got, ",") != "agent-key,client-set,call-set" {
+		t.Fatalf("User-Agent sent %q", got)
+	}
+}
+
 func TestSameOriginRedirectKeepsAuthCrossOriginJSONRefused(t *testing.T) {
 	other := server(t, json200(`{"leak":true}`))
 	s := server(t,

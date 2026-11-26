@@ -15,7 +15,7 @@ import os
 import time
 import warnings
 from dataclasses import dataclass
-from typing import Any, ClassVar, Dict, List, Mapping, Optional, Set, Tuple, Type, TypeVar, Union, cast
+from typing import Any, ClassVar, Dict, FrozenSet, List, Mapping, Optional, Set, Tuple, Type, TypeVar, Union, cast
 from urllib.parse import parse_qsl, quote, urlencode, urljoin, urlsplit, urlunsplit
 
 import httpx
@@ -62,6 +62,9 @@ class Prepared:
     headers: Dict[str, str]
     content: Optional[bytes]
     keyed: bool
+    # The headers the caller set (default headers, declared header parameters, extra headers): a credential does not
+    # replace them. It does replace the runtime's own, such as the user agent.
+    held: FrozenSet[str] = frozenset()
 
 
 class _Shared:
@@ -299,12 +302,14 @@ class AsyncAPIClient:
         headers["accept"] = op.get("accept") or accept_for(response["kind"], streaming or self._wants_stream(op, input))
         if constants.api_version is not None and self._api_version:
             headers[constants.api_version.header.lower()] = self._api_version
-        self._layer(headers, self._default_headers)
+        held: Set[str] = set()
+        self._layer(headers, self._default_headers, held)
         for spec in op["fields"]:
             if spec["in"] == "header" and spec["wire"] in input.headers:
                 value = input.headers[spec["wire"]]
                 if value is not None and not isinstance(value, NotGiven):
                     headers[spec["wire"].lower()] = header_value(value)
+                    held.add(spec["wire"].lower())
         self._layer(headers, dict(dispatch.get("headers", {})))
         cookies = field_pairs(op["fields"], "cookie", input.cookies)
         if cookies:
@@ -337,17 +342,22 @@ class AsyncAPIClient:
             content, content_type = encode_body(spec_body["encoding"], spec_body["contentType"], body, spec_body.get("files", ()))
             headers["content-type"] = content_type
         keyed = self._key(op, options, headers)
-        self._layer(headers, options.extra_headers or {})
+        self._layer(headers, options.extra_headers or {}, held)
         headers.pop(RAW_MARKER, None)
-        return Prepared(op["method"].upper(), url, query, headers, content, keyed)
+        held.discard(RAW_MARKER)
+        return Prepared(op["method"].upper(), url, query, headers, content, keyed, frozenset(held))
 
     @staticmethod
-    def _layer(headers: Dict[str, str], layer: Mapping[str, Optional[str]]) -> None:
+    def _layer(headers: Dict[str, str], layer: Mapping[str, Optional[str]], held: Optional[Set[str]] = None) -> None:
         for name, value in layer.items():
             if value is None:
                 headers.pop(name.lower(), None)
+                if held is not None:
+                    held.discard(name.lower())
             else:
                 headers[name.lower()] = value
+                if held is not None:
+                    held.add(name.lower())
 
     def _key(self, op: OperationDescriptor, options: RequestOptions, headers: Dict[str, str]) -> bool:
         """Put the idempotency key on the request: the caller's, else a minted one when the descriptor says so."""
@@ -409,7 +419,7 @@ class AsyncAPIClient:
         headers = dict(prepared.headers)
         query = list(prepared.query)
         oauth = False
-        credential_headers: Set[str] = set()
+        taken: Set[str] = set(prepared.held)
         for placement in self._credentials.plan(op):
             value = await self._credential(placement)
             oauth = oauth or placement.source is None
@@ -417,12 +427,12 @@ class AsyncAPIClient:
             for name, item in add_headers.items():
                 if name == "cookie" and "cookie" in headers:
                     headers["cookie"] = headers["cookie"] + "; " + item
-                elif name not in credential_headers:
-                    # A credential replaces a header the request already holds, as in the TypeScript and Go
-                    # runtimes (a key sent as User-Agent replaces the runtime's own user agent); among the
-                    # placements of one request the first one wins.
+                elif name not in taken:
+                    # A credential replaces a header the runtime set itself (a key sent as User-Agent), but not a
+                    # header the caller set or an earlier credential of the same request: those are in taken. The
+                    # same rule as the TypeScript and Go runtimes.
                     headers[name] = item
-                    credential_headers.add(name)
+                    taken.add(name)
             query = merge_pairs(query, add_query)
         if attempt > 0:
             headers[self._constants.contract.retry.attempt_header.lower()] = str(attempt)
