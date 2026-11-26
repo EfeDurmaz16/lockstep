@@ -837,3 +837,16 @@ func TestAfterIDWithoutAnIDFails(t *testing.T) {
 		t.Fatalf("seen %d, err %v, requests %d", seen, failure, len(s.Requests()))
 	}
 }
+
+// A cookie parameter is encoded as encodeURIComponent encodes it, as in TypeScript, Python and the HTTP oracle.
+func TestCookieValueEncodedLikeEncodeURIComponent(t *testing.T) {
+	s := server(t, json200(`{}`))
+	c := client(t, testConstants(s.URL))
+	op := &Operation{ID: "orders.create", Method: "get", Path: "/v1/orders", Response: "json", Retry: "safe", Fields: []Param{{Wire: "session_id", In: "cookie"}}}
+	if err := c.Call(context.Background(), op, Input{Cookie: map[string]any{"session_id": "session 1!é"}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Requests()[0].Header.Get("Cookie"); got != "session_id=session%201!%C3%A9" {
+		t.Fatalf("cookie %q", got)
+	}
+}

@@ -39,6 +39,10 @@ EMPTY_OPTIONS = RequestOptions()
 ANY_TYPE: Type[Any] = cast(Type[Any], object)
 
 
+# The characters encodeURIComponent leaves alone beside letters, digits and -_.~ (which quote keeps anyway).
+COOKIE_SAFE = "!*'()"
+
+
 @dataclass
 class Prepared:
     """One request, built once per call and copied per attempt."""
@@ -284,7 +288,8 @@ class SyncAPIClient:
                     headers[spec["wire"].lower()] = header_value(value)
         cookies = field_pairs(op["fields"], "cookie", input.cookies)
         if cookies:
-            headers["cookie"] = "; ".join(f"{name}={quote(value, safe='')}" for name, value in cookies)
+            # The value encoded as JavaScript's encodeURIComponent does, so the three runtimes and the oracle send the same bytes.
+            headers["cookie"] = "; ".join(f"{name}={quote(value, safe=COOKIE_SAFE)}" for name, value in cookies)
         body: object = input.body
         if edit is not None:
             for name, value in _edit_part(edit, "query").items():
