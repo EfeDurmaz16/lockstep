@@ -32,7 +32,9 @@ export type DescriptorPage =
   | { readonly kind: "afterId"; readonly param: DescriptorSlot; readonly id: ValuePath; readonly hasMore: ValuePath }
   | { readonly kind: "page"; readonly param: DescriptorSlot; readonly start: 0 | 1;
       /** Neither: stop on an empty page. */
-      readonly current?: ValuePath; readonly totalPages?: ValuePath }
+      readonly current?: ValuePath; readonly totalPages?: ValuePath;
+      /** The next page number is the value here: null, absent or the page just sent ends; the first request sends start. */
+      readonly next?: ValuePath }
   | { readonly kind: "offset"; readonly param: DescriptorSlot; readonly total?: ValuePath }
   | { readonly kind: "linkHeader" }
   | { readonly kind: "nextUrl"; readonly next: ValuePath };
@@ -120,6 +122,7 @@ function stepOf(scheme: PaginationScheme): DescriptorPage {
         start: scheme.start,
         ...(terminal !== "emptyPage" && "currentPath" in terminal ? { current: terminal.currentPath } : {}),
         ...(terminal !== "emptyPage" ? { totalPages: terminal.totalPagesPath } : {}),
+        ...(scheme.nextPath?.length ? { next: scheme.nextPath } : {}),
       };
     }
     case "offset": return { kind: "offset", param: slotOf(scheme.in), ...(scheme.totalPath ? { total: scheme.totalPath } : {}) };

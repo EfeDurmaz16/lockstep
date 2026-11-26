@@ -28,7 +28,7 @@ import { graphReader, objectOf, sentMedia, v1ResourceGrouping } from "./resolve.
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
 import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
-import { continuationInputs, pageCursorPath, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
+import { continuationInputs, pageCursorPath, pageInputIsCursor, pageItemsPath, pageTerminalPaths, type PaginationIndex } from "./semantics/pagination.js";
 import { followLocalRef } from "./semantics/refs.js";
 import { DIAGNOSTIC_CODES, sortOmissions, type Diagnostic } from "./diagnostics.js";
 import type { ApiGraph, OperationNode, PaginationFact, ParamDecl, Scalar, ScalarUse, SchemeId, TagMapping, TypeDecl, TypeId, Use, ValuePath } from "./types.js";
@@ -533,8 +533,10 @@ function projectedPagination(graph: ApiGraph, pages: PaginationIndex, node: Oper
   const items = pageItemsPath(body, pages);
   // A page with nowhere for rows is not a page v1's pager could walk (DECISIONS 2026-09-03).
   if (!items.length && objectOf(body, pages)?.fields.length === 0) return undefined;
-  const style: Pagination["style"] = continuation ? "cursor" : inputs.page ? "page" : "offset";
   const cursor = pageCursorPath(body, pages);
+  // A string page input with a next cursor field is planned as a cursor (paginationFor says the same).
+  const pageCursor = !continuation && inputs.page !== undefined && cursor !== undefined && pageInputIsCursor(inputs.page, pages);
+  const style: Pagination["style"] = continuation || pageCursor ? "cursor" : inputs.page ? "page" : "offset";
   const terminal = style === "page" ? pageTerminalPaths(body, pages) : undefined;
   return {
     style,
@@ -566,6 +568,7 @@ function hintedPagination(fact: PaginationFact, recorded = false): Pagination | 
     ...(fact.limit ? { limitParam: fact.limit.name } : {}),
     itemsPath: dollarPath(fact.itemsPath),
     ...(scheme.kind === "cursor" && scheme.nextPath.length ? { cursorPath: dollarPath(scheme.nextPath) } : {}),
+    ...(scheme.kind === "page" && scheme.nextPath?.length ? { cursorPath: dollarPath(scheme.nextPath) } : {}),
     ...(terminal ? { currentPagePath: dollarPath(terminal.currentPath), totalPagesPath: dollarPath(terminal.totalPagesPath) } : {}),
   };
 }

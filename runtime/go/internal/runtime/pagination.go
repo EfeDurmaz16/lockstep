@@ -105,6 +105,18 @@ func decodePageToken(token string) (pageEdit, error) {
 	return edit, nil
 }
 
+// firstPage is the edit of a list's first request: a page list with a
+// declared next page sends its start page when the caller sent none.
+func firstPage(op *Operation, in Input, edit pageEdit) pageEdit {
+	if !edit.empty() || op.Page == nil || op.Page.Step.Kind != "page" || op.Page.Step.Next == nil || op.Page.Step.Param == nil {
+		return edit
+	}
+	if _, ok := slotValue(in, edit, op.Page.Step.Param); ok {
+		return edit
+	}
+	return withSlot(edit, op.Page.Step.Param, json.Number(strconv.Itoa(op.Page.Step.Start)))
+}
+
 // List fetches the first page of a list operation.
 func List[T any](ctx context.Context, c *Client, op *Operation, in Input, opts ...Option) (*Page[T], error) {
 	return fetchPage[T](ctx, c, op, in, opts, pageEdit{})
@@ -202,6 +214,7 @@ func fetchPage[T any](ctx context.Context, c *Client, op *Operation, in Input, o
 	if edit.empty() && cfg.pageToken != "" {
 		edit, _ = decodePageToken(cfg.pageToken)
 	}
+	edit = firstPage(op, in, edit)
 	page := &Page[T]{RequestID: requestID(res.Header, c.constants.RequestIDHeaders), raw: raw, client: c, op: op, in: in, opts: withoutPageToken(opts), current: edit}
 	var body any
 	if len(bytes.TrimSpace(raw)) > 0 {
@@ -442,6 +455,19 @@ func (c *Client) nextPage(op *Operation, in Input, current pageEdit, body any, h
 	case "page":
 		if len(items) == 0 || step.Param == nil {
 			return nil, nil
+		}
+		if step.Next != nil {
+			// A declared next page: its value is the next request; null, absent, or the page just sent ends the list.
+			following := valueAt(body, step.Next)
+			sentPage, ok := slotValue(in, current, step.Param)
+			if !ok {
+				sentPage = strconv.Itoa(step.Start)
+			}
+			if absent(following) || scalarText(plain(following)) == sentPage {
+				return nil, nil
+			}
+			next := withSlot(current, step.Param, following)
+			return &next, nil
 		}
 		n := float64(step.Start)
 		if sent, ok := slotValue(in, current, step.Param); ok {

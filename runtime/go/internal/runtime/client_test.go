@@ -470,6 +470,41 @@ func TestPageTokenRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAPageListWithADeclaredNextSendsStartAndStopsOnNullOrTheSamePage(t *testing.T) {
+	s := server(t,
+		json200(`{"data":[{"id":"p1"}],"nextPage":2}`),
+		json200(`{"data":[{"id":"p2"}],"nextPage":null}`),
+		json200(`{"data":[{"id":"stuck"}],"nextPage":1}`),
+	)
+	op := &Operation{ID: "things.list", Method: "get", Path: "/v1/things", Response: "json", Retry: "safe",
+		Fields: []Param{{Wire: "page", In: "query"}},
+		Page:   &PageSpec{Items: []any{"data"}, Step: PageStep{Kind: "page", Param: &Slot{In: "query", Name: "page"}, Start: 1, Next: []any{"nextPage"}}}}
+	c := client(t, testConstants(s.URL))
+	walk := func() []string {
+		var ids []string
+		for item, err := range Paginate[map[string]any](context.Background(), c, op, Input{}).All() {
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, item["id"].(string))
+		}
+		return ids
+	}
+	if ids := walk(); strings.Join(ids, ",") != "p1,p2" {
+		t.Fatalf("walked %v", ids)
+	}
+	if ids := walk(); strings.Join(ids, ",") != "stuck" {
+		t.Fatalf("walked %v", ids)
+	}
+	var sent []string
+	for _, r := range s.Requests() {
+		sent = append(sent, r.RawQuery)
+	}
+	if strings.Join(sent, " ") != "page=1 page=2 page=1" {
+		t.Fatalf("sent %v", sent)
+	}
+}
+
 func TestAPageThatRepeatsThePreviousItemsFailsClosed(t *testing.T) {
 	steps := []PageStep{
 		{Kind: "cursor", Param: &Slot{In: "query", Name: "cursor"}, Next: []any{"next_cursor"}},

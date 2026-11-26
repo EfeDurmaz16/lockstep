@@ -174,6 +174,13 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
         return _slot_edit(step["param"], last)
     if step["kind"] == "page":
         slot = step["param"]
+        if "next" in step:
+            # A declared next page: its value is the next request; null, absent, or the page just sent ends the list.
+            following = value_at(body, step["next"])
+            sent_page = sent(slot["in"], slot["name"])
+            if not items or not _continues(following) or str(following) == str(step["start"] if sent_page is None else sent_page):
+                return None
+            return _slot_edit(slot, following)
         number = _number(sent(slot["in"], slot["name"]), step["start"])
         total = value_at(body, step["totalPages"]) if "totalPages" in step else None
         current = value_at(body, step["current"]) if "current" in step else None
@@ -205,6 +212,15 @@ def next_edit(page: DescriptorPage, sent: Callable[[str, str], object], body: ob
             raise RedirectRefusedError(f"the next page URL points at another origin ({origin(absolute)[1]}); it was not requested")
         return {"url": absolute}
     raise ValidationError(f"unknown page kind {step!r}")
+
+
+def first_edit(page: DescriptorPage, sent: Callable[[str, str], object]) -> Optional[Edit]:
+    """The edit of a list's first request: a page list with a declared next page sends its start page when the caller sent none."""
+    step = page["step"]
+    if step["kind"] != "page" or "next" not in step:
+        return None
+    slot = step["param"]
+    return _slot_edit(slot, step["start"]) if sent(slot["in"], slot["name"]) is None else None
 
 
 def encode_token(edit: Edit) -> str:

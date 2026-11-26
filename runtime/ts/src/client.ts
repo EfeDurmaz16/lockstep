@@ -6,7 +6,7 @@ import type { HookContext } from "./hooks.ts";
 import { LevelLogger, consoleLogger, logLevelOf } from "./log.ts";
 import { TokenSource } from "./oauth.ts";
 import { endSpan, startSpan } from "./otel.ts";
-import { PagePromise, applyEdit, decodePageToken, fetchPage, type PageFetch, type PageRequest } from "./pagination.ts";
+import { PagePromise, applyEdit, decodePageToken, fetchPage, firstRequest, type PageFetch, type PageRequest } from "./pagination.ts";
 import { envValue, isBrowser, platformHeaders } from "./platform.ts";
 import { redactHeaders, redactUrl } from "./redact.ts";
 import { acceptOf, encodeBody, fillPath, queryPairs, splitInput, type SplitInput } from "./request.ts";
@@ -181,7 +181,7 @@ export abstract class BaseClient {
         warn: (message) => this.logger.log("warn", `${op.id}: ${message}`),
       };
       let first: PageRequest = { params: input.params ?? {}, body: input.body };
-      if (options.pageToken) first = applyEdit(first, decodePageToken(options.pageToken));
+      first = options.pageToken ? applyEdit(first, decodePageToken(options.pageToken)) : firstRequest(op.page.step, first);
       const page = await fetchPage<Item, Body>(context, first);
       return { requestId: page.requestId, response: () => page.response, parse: () => Promise.resolve(page) };
     });

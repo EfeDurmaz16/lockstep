@@ -276,6 +276,15 @@ export function continuationInputs(node: Node, index: PaginationIndex): {
   };
 }
 
+/**
+ * A page input typed as a string: with a response cursor field (next_page) it carries an opaque cursor, not a
+ * page number. Exported so the legacy view plans the same style.
+ */
+export function pageInputIsCursor(input: { param?: ParamDecl; field?: Field } | undefined, index: PaginationIndex): boolean {
+  const type = input?.param?.type ?? input?.field?.type;
+  return type !== undefined && index.resolve(type).scalar?.kind === "string";
+}
+
 /** A page parameter whose declared default is 0 counts from 0; every other page counts from 1. */
 function pageStart(input: Input | undefined): 0 | 1 {
   const declared = input?.param?.default ?? input?.field?.default;
@@ -380,14 +389,27 @@ export function paginationFor(node: Node, index: PaginationIndex, hint?: Fact<Pa
   }
 
   if (inputs.page) {
+    const next = pageCursorPath(success, index);
+    // A string page parameter with a next_page field is a cursor that happens to be named page (Anthropic).
+    if (next && pageInputIsCursor(inputs.page, index)) {
+      return inferred(
+        pageFact({ kind: "cursor", in: inputs.page.slot, nextPath: next.path }),
+        "high",
+        slotPointer(node, inputs.page),
+        `${inputs.page.slot.in} input ${inputs.page.slot.name} is a string and response field ${next.path.join(".")} holds the next one`,
+      );
+    }
     const terminal = pageTerminalPaths(success, index);
+    const nextPath = next ? { nextPath: next.path } : {};
     return inferred(
-      pageFact({ kind: "page", in: inputs.page.slot, start: pageStart(inputs.page), terminal: terminal ?? "emptyPage" }),
-      terminal ? "medium" : "low",
+      pageFact({ kind: "page", in: inputs.page.slot, start: pageStart(inputs.page), terminal: terminal ?? "emptyPage", ...nextPath }),
+      terminal || next ? "medium" : "low",
       slotPointer(node, inputs.page),
-      terminal
-        ? `${inputs.page.slot.in} input ${inputs.page.slot.name}; ${terminal.totalPagesPath.join(".")} is the page count`
-        : `${inputs.page.slot.in} input ${inputs.page.slot.name}; no page count, so an empty page ends the walk`,
+      next
+        ? `${inputs.page.slot.in} input ${inputs.page.slot.name}; ${next.path.join(".")} names the next page`
+        : terminal
+          ? `${inputs.page.slot.in} input ${inputs.page.slot.name}; ${terminal.totalPagesPath.join(".")} is the page count`
+          : `${inputs.page.slot.in} input ${inputs.page.slot.name}; no page count, so an empty page ends the walk`,
     );
   }
   if (inputs.offset) {
