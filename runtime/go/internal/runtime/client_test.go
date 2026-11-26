@@ -789,3 +789,22 @@ func TestBasicOnTheMainVariableTakesAPIKeyAndAnEmptyPassword(t *testing.T) {
 		}
 	}
 }
+
+func TestLogicalErrorOnDeclaredSuccessFieldFalse(t *testing.T) {
+	s := server(t, json200(`{"ok":true}`), status(200, `{"ok":false,"error":"channel_not_found"}`, "X-Request-Id", "req_l"), json200(`{"ok":false}`))
+	c := client(t, testConstants(s.URL))
+	send := &Operation{ID: "chat.post", Method: "post", Path: "/v1/chat.post", Response: "json", Retry: "never", LogicalError: "ok"}
+	var out map[string]any
+	if err := c.Call(context.Background(), send, Input{}, &out); err != nil || out["ok"] != true {
+		t.Fatalf("ok:true: %v %v", out, err)
+	}
+	err := c.Call(context.Background(), send, Input{}, &out)
+	var apiErr *APIError
+	if !IsLogicalError(err) || !errors.As(err, &apiErr) || apiErr.Code != "channel_not_found" || apiErr.StatusCode != 200 || apiErr.RequestID != "req_l" {
+		t.Fatalf("ok:false: expected a logical error, got %v", err)
+	}
+	plain := &Operation{ID: "chat.plain", Method: "post", Path: "/v1/plain", Response: "json", Retry: "never"}
+	if err := c.Call(context.Background(), plain, Input{}, &out); err != nil || out["ok"] != false {
+		t.Fatalf("without the field the body is a value: %v %v", out, err)
+	}
+}

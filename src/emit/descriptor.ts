@@ -14,7 +14,7 @@ import { defaultAuthOf, type TransportPlan } from "../client/transport.js";
 import { canonicalJson } from "../corpus-registry.js";
 import { indexGraph } from "../graph/index.js";
 import { objectOf, sentMedia } from "../graph/resolve.js";
-import type { ApiGraph, GraphIndex, MediaKind, PaginationScheme, ParamSlot, ParamStyle, StatusKey, Use, ValuePath } from "../graph/types.js";
+import { isTypeRef, type ApiGraph, type GraphIndex, type MediaKind, type PaginationScheme, type ParamSlot, type ParamStyle, type Shape, type StatusKey, type Use, type ValuePath } from "../graph/types.js";
 import type { HttpMethod } from "../ir.js";
 import type { OperationKey } from "../match/key.js";
 import type { SdkTarget } from "./contract.js";
@@ -71,6 +71,11 @@ export interface OperationDescriptorData {
    * `data[field]`; a non-empty `errors` array is an ApiError. Absent on REST operations.
    */
   readonly graphql?: { readonly document: string; readonly field: string };
+  /**
+   * The required boolean success field (`ok`, then `success`) of a JSON success object (DECISIONS.md 2026-08-25, S5):
+   * a 2xx body with it set to false is a LogicalError, not a value. Absent when the answer declares none.
+   */
+  readonly logicalError?: string;
 }
 
 /** What descriptorOf may read besides the contract and the graph. Each is optional and changes only the field named. */
@@ -194,6 +199,7 @@ export function descriptorOf(contract: OperationContract, graph: ApiGraph, optio
   }
 
   const errorStatuses = contract.errors.map((error) => error.status);
+  const logical = node.graphql ? undefined : logicalErrorField(contract, graph, index);
   const aliases = options.target ? contract.names[options.target]?.aliases : undefined;
   return {
     id: contract.canonical.full,
@@ -213,7 +219,28 @@ export function descriptorOf(contract: OperationContract, graph: ApiGraph, optio
     ...(contract.deprecation ? { deprecated: contract.deprecation.message ?? true } : {}),
     ...(aliases?.length ? { renamedFrom: aliases.map((path) => path.join(".")) } : {}),
     ...(node.graphql ? { graphql: { document: node.graphql.document, field: node.graphql.field } } : {}),
+    ...(logical ? { logicalError: logical } : {}),
   };
+}
+
+/** Wire names of a success field that reports a logical failure, in the order DECISIONS.md S5 reads them. */
+const LOGICAL_ERROR_FIELDS = ["ok", "success"] as const;
+
+function isBoolean(use: Use, graph: ApiGraph): boolean {
+  let current: Use | undefined = use;
+  for (let hops = 0; current && isTypeRef(current) && hops < 8; hops += 1) {
+    const shape: Shape | undefined = graph.types.get(current.id)?.shape;
+    if (shape?.kind === "scalar") return shape.scalar.kind === "boolean" || (shape.scalar.kind === "literal" && typeof shape.scalar.value === "boolean");
+    current = shape?.kind === "alias" ? shape.target : undefined;
+  }
+  return Boolean(current && !isTypeRef(current) && (current.scalar.kind === "boolean" || (current.scalar.kind === "literal" && typeof current.scalar.value === "boolean")));
+}
+
+/** The S5 discriminator of a JSON success: its first required boolean field named ok or success. */
+function logicalErrorField(contract: OperationContract, graph: ApiGraph, index: GraphIndex): string | undefined {
+  if (contract.response.kind !== "json") return undefined;
+  const fields = objectOf(contract.response.type, index)?.fields ?? [];
+  return LOGICAL_ERROR_FIELDS.find((name) => fields.some((field) => field.wire === name && field.required && isBoolean(field.type, graph)));
 }
 
 /** Canonical JSON (sorted keys, no undefined). Used by descriptors.lock.json and by tests that compare the three renderings. */

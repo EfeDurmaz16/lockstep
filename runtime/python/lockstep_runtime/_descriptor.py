@@ -455,6 +455,7 @@ class OperationDescriptor(TypedDict, total=False):
     deprecated: Union[str, bool]
     renamedFrom: Sequence[str]
     graphql: DescriptorGraphql
+    logicalError: str
 
 
 def page_of(op: OperationDescriptor) -> DescriptorPage:

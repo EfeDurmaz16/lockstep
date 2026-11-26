@@ -142,7 +142,8 @@ function indexFile(ctx: EmitContext, resourceModules: readonly string[], errors:
   // naming.errors in lockstep.yaml renames an error class at the package root: the kit exports the runtime class
   // under the user's name (the class itself keeps its contract name, so sdk/core and the runtime agree).
   const renamed = ctx.inputs.options.errorNames ?? {};
-  const errorNames = [...new Set(Object.values(ctx.contract.errors.names).map((names) => names.ts))].sort()
+  // LogicalError (DECISIONS.md S5) is an ApiError of kind "api" with a class of its own, outside the contract's kinds.
+  const errorNames = [...new Set([...Object.values(ctx.contract.errors.names).map((names) => names.ts), "LogicalError"])].sort()
     .map((name) => {
       const to = renamed[name];
       return to && to !== name && isIdentifier(to) ? `${name} as ${to}` : name;

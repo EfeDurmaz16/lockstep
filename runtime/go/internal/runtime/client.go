@@ -561,6 +561,11 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 		// An undeclared binary body is handed over as bytes, never as text.
 		return c.deliverData(op, data, out)
 	}
+	if op.LogicalError != "" {
+		if err := c.logicalFailure(op, res, data); err != nil {
+			return err
+		}
+	}
 	if out == nil {
 		return nil
 	}
@@ -568,6 +573,27 @@ func (c *Client) decodeResponse(op *Operation, cfg *config, res *http.Response, 
 		return c.transportFailure(op, KindDecode, fmt.Errorf("the %d response did not decode: %w", res.StatusCode, err))
 	}
 	return nil
+}
+
+// logicalFailure is an APIError of KindAPI, marked logical, when the JSON
+// body sets the operation's success field to false, else nil.
+func (c *Client) logicalFailure(op *Operation, res *http.Response, data []byte) error {
+	var body map[string]json.RawMessage
+	if json.Unmarshal(data, &body) != nil || string(bytes.TrimSpace(body[op.LogicalError])) != "false" {
+		return nil
+	}
+	e := c.transportFailure(op, KindAPI, nil)
+	e.logical = true
+	e.StatusCode = res.StatusCode
+	e.Header = res.Header
+	e.RequestID = requestID(res.Header, c.constants.RequestIDHeaders)
+	e.Body = data
+	var reason string
+	if json.Unmarshal(body["error"], &reason) == nil && reason != "" {
+		e.Code = reason
+	}
+	e.Message = "the answer has " + op.LogicalError + ": false"
+	return e
 }
 
 // graphqlData is data[Field] of a GraphQL answer, or an APIError carrying

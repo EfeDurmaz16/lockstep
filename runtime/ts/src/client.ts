@@ -1,7 +1,7 @@
 import { APIPromise, parseJson, type CallHandle } from "./api-promise.ts";
 import { Credentials, type Placed } from "./auth.ts";
 import type { CallInput, ClientOptions, KitConstants, OperationDescriptor, RequestOptions } from "./descriptor.ts";
-import { ApiConnectionError, ApiError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, TimeoutError, ValidationError, errorOfResponse, requestIdOf, retryableStatus, transportError, type ApiErrorClass } from "./errors.ts";
+import { ApiConnectionError, ApiError, LogicalError, RedirectRefusedError, RequestAbortedError, ResponseDecodeError, TimeoutError, ValidationError, errorOfResponse, requestIdOf, retryableStatus, transportError, type ApiErrorClass } from "./errors.ts";
 import type { HookContext } from "./hooks.ts";
 import { LevelLogger, consoleLogger, logLevelOf } from "./log.ts";
 import { TokenSource } from "./oauth.ts";
@@ -243,7 +243,12 @@ export abstract class BaseClient {
       } catch (cause) {
         throw new ResponseDecodeError({ message: `${this.constants.product}: the ${op.id} response is not valid JSON`, status: response.status, requestId: sent.requestId, headers: response.headers, cause });
       }
-      return (op.graphql ? this.graphqlData(op, op.graphql.field, value, sent) : value) as T;
+      if (op.graphql) return this.graphqlData(op, op.graphql.field, value, sent) as T;
+      if (op.logicalError !== undefined && value !== null && typeof value === "object" && !Array.isArray(value) && (value as Record<string, unknown>)[op.logicalError] === false) {
+        const reason = (value as Record<string, unknown>)["error"];
+        throw new LogicalError({ message: `${this.constants.product}: ${op.id}: the answer has ${op.logicalError}: false${typeof reason === "string" ? ` (${reason})` : ""}`, status: response.status, code: typeof reason === "string" ? reason : undefined, requestId: sent.requestId, headers: response.headers, body: value });
+      }
+      return value as T;
     }
     if (type.toLowerCase().startsWith("text/") || !type) return text as T;
     // An undeclared binary body is returned as bytes, never decoded as text (design 5.5).
