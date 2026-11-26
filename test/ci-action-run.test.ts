@@ -76,7 +76,8 @@ describe("rendered workflows on a clean runner", () => {
     expect(result.ok).toBe(false);
     const verify = step(result, "lockstep verify");
     expect(verify.exitCode).toBe(1);
-    expect(verify.output).toMatch(/sdk\.ts\s+stale\s+spec changed since generation/);
+    // sdk.ts re-exports the module tree (D4); the customer model and resource files change with the spec.
+    expect(verify.output).toMatch(/sdk\/models\/customers\.ts\s+stale\s+spec changed since generation/);
     expect(verify.output).toContain("::error title=lockstep verify::");
     expect(step(result, "lockstep check").status).not.toBe("skipped");
     // The integrated Harbor kit has more files than main's 42; the count is not the point here.
