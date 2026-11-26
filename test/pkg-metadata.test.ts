@@ -190,7 +190,8 @@ describe("artifact delivery metadata", () => {
     const pkg = scoreDirectory(root, { house: true }).results.filter((row) => row.id.startsWith("PKG-"));
     expect(pkg.map((row) => row.id).sort()).toEqual(["PKG-01", "PKG-02", "PKG-03", "PKG-04", "PKG-05", "PKG-06", "PKG-07", "PKG-08"]);
     expect(pkg.filter((row) => row.status !== "pass").map((row) => `${row.id} ${row.status} ${row.detail}`)).toEqual([]);
-    expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("dual ESM and CJS compiled exports");
+    // The native root is one entry that import and require(esm) both load (design-pr6); the legacy kit had two builds.
+    expect(pkg.find((row) => row.id === "PKG-01")?.detail).toBe("compiled ESM module tree, loaded by import and require(esm)");
   });
 
   it("scores PKG-05 only from the py.typed inside the declared import package", () => {
