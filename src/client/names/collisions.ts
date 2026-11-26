@@ -741,8 +741,6 @@ export function spellFields(fields: readonly Omit<WireField, "symbols">[], profi
     case "python": {
       const used = new Set<string>(PY_OPERATION_CONTROL_NAMES);
       for (const field of fieldsAtLocation("path")) put(field, takeCounted(memberAlias(field.wire, "python"), used));
-      // A body that is not an object with fields is one value: the `body` keyword (a control name nothing else takes).
-      for (const field of fieldsAtLocation("body")) if (field.id === "body") put(field, "body");
       for (const location of ["body", "query", "header", "cookie"] as const) {
         for (const field of fieldsAtLocation(location)) {
           // A body passed whole (mode "value") is the `body` keyword, the control name kept for it.
