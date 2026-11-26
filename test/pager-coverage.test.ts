@@ -171,24 +171,23 @@ describe("offset + envelope pagers (the Jotform shape)", () => {
         baseUrl: server.url,
         token: server.token,
       });
-      expect(tsClient[0]?.walkError).toBeUndefined();
+      expect(tsClient[0]?.walkError, tsClient[0]?.walkError).toBeUndefined();
       expect(tsClient[0]?.walk?.ids).toEqual(http[0]?.walk?.ids);
-      expect(compare(http, tsClient, ir.schemas).ok).toBe(true);
+      expect(compare(http, tsClient, ir.schemas).mismatches.map((row) => row.cause)).toEqual([]);
       const className = clientClassName(ir);
       const python = await runPythonProbe(dir, `import asyncio, json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
-import os
 token = ${JSON.stringify(server.token)}
 base = ${JSON.stringify(server.url)}
 
 def sync_rows():
-    client = sdk.${className}(base, token)
-    return len(list(client.paginate_things({"limit": 2})))
+    client = sdk.${className}(base_url=base, api_key=token)
+    return len(list(client.things.list(limit=2)))
 
 async def async_rows():
-    client = sdk.Async${className}(base, token)
-    return len([row async for row in client.paginate_things({"limit": 2})])
+    client = sdk.Async${className}(base_url=base, api_key=token)
+    return len([row async for row in client.things.list(limit=2)])
 
 print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
 `);
@@ -199,17 +198,19 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
     }
   }, 60_000);
 
-  it("locates rows under any sole array key on the wire, and throws loud when it cannot", async () => {
+  it("locates rows under any sole array key on the wire, and ends the list when there is none", async () => {
     // Two untyped fields keep the itemsPath ambiguous ($), so the pager reads loose.
+    // design-pr6 6.8: the old pagers threw "cannot locate rows"; the native ones end the list on a page with no
+    // row array (design 5.4, vector pagination/items-not-an-array-ends), the same in TypeScript and Python (b).
     const spec = JSON.parse(OFFSET_ENVELOPE_SPEC) as {
       components: { schemas: { Envelope: { properties: Record<string, unknown> } } };
     };
     spec.components.schemas.Envelope.properties.extra = { description: "also untyped" };
     const { ir, dir } = generateTo(JSON.stringify(spec), "giftform-ambiguous.json");
     expect(ir.resources[0]?.operations[0]?.pagination?.itemsPath).toBe("$");
-    const mod = (await import(pathToFileURL(transpileSdk(dir)).href)) as Record<
+    const mod = (await import(pathToFileURL(join(dir, "dist/sdk/index.mjs")).href)) as Record<
       string,
-      new (opts: { baseUrl: string }) => { things: { paginate: (query?: object) => AsyncIterable<unknown> } }
+      new (opts: { baseUrl: string }) => { things: { list: (params?: object) => AsyncIterable<unknown> } }
     >;
     const Client = mod[clientClassName(ir)]!;
     let served: Record<string, unknown> = {
@@ -218,32 +219,37 @@ print(json.dumps({"sync": sync_rows(), "async": asyncio.run(async_rows())}))
       content: [{ id: "a" }],
       extra: "not rows",
     };
+    let hits = 0;
     const server = await serve((_url, res) => {
+      hits += 1;
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(served));
     });
     try {
       const rows: unknown[] = [];
-      for await (const row of new Client({ baseUrl: server.url }).things.paginate({ limit: 2 })) rows.push(row);
+      // An offset page that names no total continues while it has rows (design 5.4), so take the first one.
+      for await (const row of new Client({ baseUrl: server.url }).things.list({ limit: 2 })) {
+        rows.push(row);
+        break;
+      }
       expect(rows).toEqual([{ id: "a" }]);
       served = { responseCode: 0, message: "ok" };
-      await expect(async () => {
-        for await (const row of new Client({ baseUrl: server.url }).things.paginate({ limit: 2 })) void row;
-      }).rejects.toThrow(/cannot locate rows in page; keys were \[responseCode, message\]/);
-      // Python raises the same sentence.
+      hits = 0;
+      const none: unknown[] = [];
+      for await (const row of new Client({ baseUrl: server.url }).things.list({ limit: 2 })) none.push(row);
+      expect(none).toEqual([]);
+      expect(hits).toBe(1);
       const className = clientClassName(ir);
-      const python = await runPythonProbe(dir, `import sys
+      served = { responseCode: 0, message: "ok", content: [{ id: "a" }], extra: "not rows" };
+      const python = await runPythonProbe(dir, `import json, sys
 sys.path.insert(0, ${JSON.stringify(dir)})
 import sdk
-client = sdk.${className}(${JSON.stringify(server.url)})
-try:
-    list(client.paginate_things({"limit": 2}))
-    print("no error")
-except RuntimeError as error:
-    print(str(error))
+client = sdk.${className}(base_url=${JSON.stringify(server.url)})
+first = client.things.list(limit=2).first_page()
+print(json.dumps([row if isinstance(row, dict) else row.to_dict() for row in first.items]))
 `);
       expect(python.status, python.stderr).toBe(0);
-      expect(python.stdout).toContain("cannot locate rows in page; keys were [responseCode, message]");
+      expect(JSON.parse(python.stdout)).toEqual([{ id: "a" }]);
     } finally {
       await server.close();
     }
