@@ -8,7 +8,6 @@
     "src/harness.ts",
     "src/mcp-client.ts",
     "src/packages.ts",
-    "src/paginate.ts",
     "src/recover/proxy.ts"
   ],
   "pr1Count": 8,
