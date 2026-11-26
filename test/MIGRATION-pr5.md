@@ -328,3 +328,34 @@ What the two adversarial reviews changed in the tests.
 | `test/fixtures/graph-deltas/judge__review__things.json` (new) | count file for the new fixture spec, written by `LOCKSTEP_UPDATE_GRAPH_DELTAS=1` | `test/graph-differential.test.ts` needs one per yaml fixture |
 
 Of the tests listed as red after the delete stage, still red after this stage: `test/go-sdk.test.ts` (a Go model that lacks a declared field passes through `ExtraFields`), `bench/test/lab/compare-tasks.test.ts` and `bench/test/lab/mcp-bakeoff.test.ts` (labs that name old seed ids), `test/release-artifacts.test.ts` x2 (uv is offline on this machine and `packaging==26.4` is not cached).
+
+## The legacy harness is deleted (2026-11-26)
+
+`test/helpers/legacy` is gone. Every test that drove an SDK through it now runs the kit's or a published client's subjects on a real recording server and is judged by `judgeCall` or `engineCheck`. One engine decides what a right call is. Each ported file was proven red by a plant in the kit or a one-line mutation, reverted.
+
+| Test | What changed | Why |
+| --- | --- | --- |
+| `test/multipart-write.test.ts` | the dispatch-header test plants the drop of `X-Amz-Target` in the TypeScript kit and expects `LS-REQ-HEADER-MISSING` from engineCheck | one engine judges the call |
+| `test/s2-formbody.test.ts` | the control and the TypeScript kit subject send one form body; both are judged with no finding | runHttp was the old engine's oracle |
+| `test/form-encoding.test.ts` | the agreement tests run the control and the kit subjects (ts, python, python-async, cli) and judge each call; the fetch-trace test moved to `bench/test/lab/wire-trace.test.ts` with its module | compare and the harness runners were the old engine |
+| `test/py-package.test.ts` | the sdk.py-deleted test loads the kit's Python subjects and judges a list call | runPython was the old harness |
+| `test/published-request.test.ts` | published Python clients run as adapter subjects and are judged as audit; 3 removed: a fabricated compare (the real route test covers it), the harness-blame class (subjects-adapter placeholder test), a sibling helper inside the dependency root (not supported by the engine: gap) | audit judges published clients on the engine |
+| `test/py-wire.test.ts` | deleted | it tested the old harness's in-process Python recorder; on-wire recording and secret handling are in subjects-control, judge-blame, published-request |
+| `test/paginate.test.ts` | 30 to 24 tests; pagers walk as SDK subjects (`test/helpers/kit-pager.ts`) judged by judgeCall; the wd-050 plant fails engineCheck; removed: the PokeAPI live oracle walk; the cursorFromPage unit tests moved to `bench/test/lab/page-cursor.test.ts` | the oracle walker of `src/paginate.ts` was the old engine |
+| `test/pager-coverage.test.ts` | no-pager, walk-cap, slash-cursor, bare-token and strict-items-path walk the SDK subjects | the same |
+| `test/has-more-pagination.test.ts` | the oracle walk test and the oracle's has_more helper test removed; the SDK walks stay | the same |
+| `test/corpus-falsification.test.ts` | two compare tests deleted | covered by the Widget engineCheck test (LS-REQ-ROUTE), judge-response N2b and judge-blame row 6 |
+| `test/transport-behavior.test.ts` | the runHttp credential test deleted | it tested the old baseline sender; subjects-control covers placements |
+| `test/wire-equality.test.ts` | three compare tests deleted | judge-request stage 4 and contract-params cover query order and comma-joined arrays; wd-065 (dropped response headers) is not judged by the engine: gap |
+| `test/harness-sdk-module.test.ts` | deleted | it tested the runTs loader; subjects-kit proves one host per subject per run |
+| `test/spec-wire.test.ts` | the live cases are judged by judgeExchange on the control's exchange | an extra field on a closed schema now gates as LS-RES-SCHEMA |
+| `test/semantic-conformance.test.ts` | kit subjects with a naming overlay, judged by judgeCall (`test/support/kit-calls.ts`) | the raw-method half and Python `{}`, null and extra_body inputs cannot be bound by the Python host: gap |
+| `test/runtime-correctness.test.ts` | the binary test runs on engineCheck with a part lie planted; the compare scrub test deleted | judge-blame, judge-decode, subjects-control cover redaction |
+| `test/conformance.test.ts` | engineCheck and adapterSubject; five observation-only compare tests deleted | judge-request and judge-decode cover them; path encoding and envelope naming are removed behavior |
+| `test/go-sdk.test.ts` | the dropped-query-parameter test plants in the kit's `go/orders.go` and asks the Go subject | runGo and goPlanFor were the old harness |
+| `test/graphql-transport.test.ts` | the Linear kit's five subjects are asked on recording servers: errors envelopes fail once with no retry, missing data fails, a clean envelope returns; the partial-data scenario capture is removed | check exits 2 on SDL, so GraphQL behavior is proven on the subject API |
+| `test/scenario.test.ts` | authored flows run through runCheck on the stand-in (ts, python); a local published Python client is an audit subject; parse tests deleted (flows-authored covers them); bare-array capture, expandable-id capture and the published-Python provenance refusal are removed with executeScenario | one scenario executor |
+| `test/whop-adapter-contract.test.ts` | the package smoke starts both adapters as audit client subjects under `/api/v1` and asserts each value and its one request | the client's exchange is the evidence |
+| `test/sse.test.ts` | deleted with `src/sse.ts` | nothing in the product read the old SSE comparer |
+
+Moved with it: `src/wire.ts` to `bench/lab/wire-trace.ts` (the polar labs record fetch with it), `src/paginate.ts` cut to `bench/lab/page-cursor.ts` (compare-b reads a cursor with it). Deleted: `src/severity.ts`, `src/sse.ts`. Gaps the port found, each a question for later: header and cookie values are judged for presence and schema, not against the input unless a case fixes them; a Go or Python host that cannot bind an input reports a host failure, not an SDK fault, so check passes a Go SDK whose params struct lacks a declared query field; no engine judge for duplicated rows across overlapping pages on a live API.

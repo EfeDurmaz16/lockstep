@@ -56,6 +56,14 @@ export const SLOW_SUITE: readonly string[] = [
   "test/flows-graph-specs.test.ts", // 1.2 warm; reads the pinned regrade specs
   "test/flows-plan-specs.test.ts", // 1.5 warm; plans the pinned regrade specs
   "test/graphql-kit.test.ts", // 13.0
+  "test/conformance.test.ts", // generates kits, runs the SDK and published client subjects (needs dist and uv)
+  "test/form-encoding.test.ts", // form and multipart calls on kit subjects (needs dist and uv)
+  "test/go-sdk.test.ts", // generates kits and runs the Go subject (needs dist and go)
+  "test/graphql-transport.test.ts", // the GraphQL kit's subjects on recording servers (needs dist and uv)
+  "test/published-request.test.ts", // published Python clients as adapter subjects (needs dist and uv)
+  "test/py-package.test.ts", // the Python package on kit subjects (needs dist and uv)
+  "test/s2-formbody.test.ts", // the control and the TypeScript kit subject (needs dist)
+  "test/scenario.test.ts", // authored scenarios through check on the stand-in (needs dist and uv)
   "test/harbor-demo.test.ts", // 17.0
   "test/harbor.test.ts", // 18.3
   "test/idempotency.test.ts", // 21.0
