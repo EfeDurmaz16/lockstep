@@ -34,6 +34,8 @@ export function retryAfterMs(contract: RuntimeContract, headers: HeaderSource, n
   const raw = headerOf(headers, contract.retry.headers.retryAfter)?.trim();
   if (!raw) return undefined;
   if (/^\d+(\.\d+)?$/.test(raw)) return Math.min(Number(raw) * 1000, cap);
+  // A negative or otherwise numeric value is no HTTP date, though Date.parse reads "-1" as year -1: back off instead.
+  if (/^[+-]?\d/.test(raw)) return undefined;
   const when = Date.parse(raw);
   return Number.isFinite(when) ? Math.min(Math.max(0, when - nowMs), cap) : undefined;
 }
