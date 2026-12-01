@@ -13,13 +13,24 @@ import type { DocsIssue } from "./types.js";
 
 export interface AgentDocsFacts {
   /** links: distinct links in llms.txt and its nested indexes. unchecked: links not fetched (another origin, the budget spent, no answer). */
-  llms: { present: boolean; links: number; dead: Array<{ url: string; status: number }>; fullIsIndex: boolean; unchecked: number };
+  llms: {
+    present: boolean;
+    links: number;
+    dead: Array<{ url: string; status: number }>;
+    fullIsIndex: boolean;
+    unchecked: number;
+    /** Set when the index was not read in this audit: its links, dead links and fullIsIndex are not measured. */
+    notChecked?: "budget" | "no-answer";
+  };
   twins: { pages: number; withTwin: number; lossy: Array<{ page: string; htmlBlocks: number; twinBlocks: number; sdkCallsOnlyInHtml: boolean }> };
   spec: { advertised?: SpecLink; sdkBuiltFrom?: string; same: "same" | "differs" | "not-comparable"; detail: string };
 }
 
 export interface AgentDocsOptions {
-  /** Requests this audit may send. Default: the site budget's maxPages less the requests the fetcher already sent. */
+  /**
+   * Requests this audit may send. Default: the site budget's maxPages less the requests the fetcher already sent,
+   * and never fewer than AGENT_DOCS_MIN_REQUESTS, so a crawl that spent the page budget still reads llms.txt.
+   */
   maxRequests?: number;
   /** Operations in the spec Lockstep was given, compared with SpecLink.operations. */
   specOperations?: number;
@@ -104,6 +115,9 @@ function compareSpec(model: DocsModel, lineage: LineageFacts, options: AgentDocs
   return { advertised, ...base, same: "not-comparable", detail: "no URL, hash, version or operation count to compare with" };
 }
 
+/** The requests agent-docs may always send, even after the crawl spent its page budget. */
+export const AGENT_DOCS_MIN_REQUESTS = 100;
+
 export async function auditAgentDocs(
   model: DocsModel,
   fetcher: PageFetcher,
@@ -111,24 +125,28 @@ export async function auditAgentDocs(
   options: AgentDocsOptions = {},
 ): Promise<{ facts: AgentDocsFacts; issues: DocsIssue[] }> {
   const issues: DocsIssue[] = [];
-  const budget = budgeted(fetcher, options.maxRequests ?? model.site.budget.maxPages - fetcher.stats().requests);
+  const budget = budgeted(fetcher, options.maxRequests ?? Math.max(AGENT_DOCS_MIN_REQUESTS, model.site.budget.maxPages - fetcher.stats().requests));
   const origin = new URL(model.site.origin).origin;
 
   /* llms.txt: read the index and its nested indexes, then fetch each same-origin link once. */
-  const llms: AgentDocsFacts["llms"] = { present: false, links: 0, dead: [], fullIsIndex: false, unchecked: 0 };
+  // The probe saw the index, so it is present whether or not this audit can read it again.
   const index = model.site.llms.index;
+  const llms: AgentDocsFacts["llms"] = { present: index !== undefined, links: 0, dead: [], fullIsIndex: false, unchecked: 0 };
   if (index !== undefined) {
     const indexes = [index, ...model.site.llms.nested.filter((url) => url !== index)].slice(0, MAX_INDEXES);
     const links = new Set<string>();
     let indexText: string | undefined;
     for (const url of indexes) {
-      if (budget.left() <= 0) break;
-      const got = await budget.get(url, { accept: "text/plain, text/markdown" });
-      if (!fetched(got) || got.status >= 400) continue;
-      if (url === index) {
-        llms.present = true;
-        indexText = got.text;
+      if (budget.left() <= 0) {
+        if (url === index) llms.notChecked = "budget";
+        break;
       }
+      const got = await budget.get(url, { accept: "text/plain, text/markdown" });
+      if (!fetched(got) || got.status >= 400) {
+        if (url === index) llms.notChecked = "no-answer";
+        continue;
+      }
+      if (url === index) indexText = got.text;
       for (const link of llmsLinks(got.text, got.url)) links.add(link);
     }
     llms.links = links.size;

@@ -115,4 +115,16 @@ describe("auditAgentDocs", () => {
     expect(facts.llms).toMatchObject({ dead: [], unchecked: 3 });
     expect(facts.twins.lossy).toEqual([]);
   });
+
+  it("a crawl that spent the page budget still reads llms.txt, and an unread index is never reported absent (fix-review)", async () => {
+    // A fetcher that already sent as many requests as the site's page budget (Resend at --max-pages 60).
+    const spent = pageFetcher(createRuntimeContext().http);
+    const stats = spent.stats;
+    spent.stats = () => ({ ...stats(), requests: stats().requests + model.site.budget.maxPages });
+    const read = await auditAgentDocs(model, spent, lineage);
+    expect(read.facts.llms).toMatchObject({ present: true, links: 4, dead: [{ url: `${model.site.origin}/docs/gone.md`, status: 404 }] });
+    expect(read.facts.llms.notChecked).toBeUndefined();
+    const none = await auditAgentDocs(model, pageFetcher(createRuntimeContext().http), lineage, { maxRequests: 0 });
+    expect(none.facts.llms).toMatchObject({ present: true, links: 0, notChecked: "budget" });
+  });
 });

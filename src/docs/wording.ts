@@ -117,5 +117,6 @@ export const NOTES = {
   incomplete: (stoppedBy: string) => `the crawl stopped early (${stoppedBy}); pages after that point were not read`,
   unmatchedHost: (host: string, blocks: number) => `${blocks} examples call ${host}, which is not a known API host, so they were not judged. If it is this API, rerun with --host ${host}`,
   extraction: (pages: number) => `${pages} pages read fewer code blocks than the docs platform shows; their blocks were not judged`,
+  llmsNotChecked: (why: "budget" | "no-answer") => `llms.txt was found but not read again in this run (${why === "budget" ? "the request budget was spent" : "no answer"}): its links were not checked`,
   agentDocsOff: "llms.txt, markdown twins and the advertised spec were not checked (--no-agent-docs, or a local source)",
 } as const;

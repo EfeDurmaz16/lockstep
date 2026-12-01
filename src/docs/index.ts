@@ -578,6 +578,7 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   const incomplete = model.extraction.filter((row) => !row.ok).length;
   if (incomplete) notes.push(NOTES.extraction(incomplete));
   if (!options.agentDocs || !opened.fetcher) notes.push(NOTES.agentDocsOff);
+  else if (judgedRun.agentDocs?.llms.notChecked) notes.push(NOTES.llmsNotChecked(judgedRun.agentDocs.llms.notChecked));
   const unmatchedHost = unmatchedHostOf(model);
   if (unmatchedHost) notes.push(NOTES.unmatchedHost(unmatchedHost.host, unmatchedHost.skipped));
 
