@@ -6,7 +6,7 @@ import { defineCriterion, type RunContext } from "../../core/criterion.js";
 import { pool } from "../../core/runner.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { canned, cannedTree, harborSpec, harborV2Spec, jsonOf, labelsOf, printed, runOnce, SYSTEM } from "../check-engine/support.js";
-import { asChangeDoc, changeCount, dottedMatch, goKey, levelsByLanguage, printedNames, saysNoChange } from "./changeset.js";
+import { asChangeDoc, changeCount, dottedMatch, goKey, highCauseRules, isChangeSet, levelsByLanguage, printedNames, reportedRules, saysNoChange } from "./changeset.js";
 import { bareName, bump, codeDiff, fixtureKit, labeledSingles, manifestNames, ownPairs, pairKits, prCheck, type Pair } from "./support.js";
 
 const TOOL = SYSTEM;
@@ -18,10 +18,13 @@ const TOOL = SYSTEM;
 // v2: reads the ChangeSet of design-pr8.md 2.5 as well as the legacy document. A ChangeSet says
 // "No API change" by verdict.noChange or by the words; a ChangeSet success that lists changes is not one
 // (v1 counted every success with no report.changes as "No API change", which a ChangeSet never has).
+// v3: a labeled break is not let through quietly either. On every single of bucket break, each oasdiff rule
+// the label rates high must come back as a high cause; v2 only looked for the words, so a build that dropped
+// every breaking wire row and still listed some change passed.
 export const ch01 = defineCriterion({
   id: "change-impact/CH-01",
   area: "change-impact",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -35,10 +38,20 @@ export const ch01 = defineCriterion({
     const pairs: Pair[] = [...(labeled ?? []), ...own.pairs];
     const evidence: EvidenceRef[] = [];
     const lies: string[] = [];
+    const quiet: string[] = [];
     let judged = 0;
     await pool(pairs, 3, async (pair) => {
       const result = await prCheck(ctx, pair);
       const doc = asChangeDoc(jsonOf(result));
+      const wanted = pair.bucket === "break" ? (pair.oasdiff ?? []).filter((row) => row.severity === "high").map((row) => row.rule) : [];
+      if (wanted.length) {
+        const high = highCauseRules(doc);
+        const missing = wanted.filter((rule) => !high.has(rule));
+        if (missing.length) {
+          quiet.push(pair.id);
+          evidence.push({ kind: "result", summary: `${pair.id} (${pair.change}): no high cause for the labeled break ${missing.join(", ")}` });
+        }
+      }
       if (!saysNoChange(doc, printed(result))) {
         judged += 1;
         return;
@@ -54,6 +67,7 @@ export const ch01 = defineCriterion({
     });
     evidence.unshift({ kind: "result", summary: `${pairs.length} pairs (${labeled?.length ?? 0} labeled, ${own.pairs.length} own)${own.stale.length ? `, stale own edits: ${own.stale.join(", ")}` : ""}` });
     if (lies.length) return ctx.fail(`pr-check prints "No API change" on ${lies.length} pair(s) whose generated code differs: ${lies.slice(0, 6).join(", ")}`, evidence);
+    if (quiet.length) return ctx.fail(`pr-check reports no high cause for the labeled break on ${quiet.length} single(s): ${quiet.sort().slice(0, 8).join(", ")}`, evidence);
     if (!labeled) return ctx.unknown(`no false "No API change" on ${judged} own pairs; the 40 labeled singles (wire/change-impact/singles) are not committed yet`, evidence);
     return ctx.pass(`no "No API change" on any of ${judged} pairs whose code differs`, evidence);
   },
@@ -78,6 +92,15 @@ export const ch01 = defineCriterion({
           "kits/H05-required-query/head/sdk/resources/orders.ts": "export function list(params: { region: string; cursor?: string }) {}\n",
         }),
     },
+    {
+      id: "labeled-break-without-high-cause",
+      describe: "pr-check lists a change on a labeled break single but no high cause for the labeled rule (the breaking oasdiff rows were dropped)",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/singles.json": JSON.stringify({ base: "acme-v1.yaml", cases: [{ id: "T05", change: "new required query parameter region", bucket: "break", spec: "specs/T05.yaml", judged: [{ kind: "new-required-request-parameter", note: "oasdiff high new-required-request-parameter on a break change", match: { severity: "high" } }] }] }),
+          "tool/pr-check.json": canned(1, JSON.stringify({ format: "lockstep.changeset/1", wire: [{ rule: "request-parameter-description-changed", level: "info", text: "changed a description" }], causes: [{ rule: "request-parameter-description-changed", severity: "info" }], surface: {}, decisions: {}, findings: [{}], verdict: { conclusion: "failure", title: "1 API change", noChange: false, reducedCoverage: false } })),
+        }),
+    },
   ],
 });
 
@@ -87,10 +110,14 @@ export const ch01 = defineCriterion({
 
 // v2: a ChangeSet reports a change through its wire rows, its surface changes or its findings (v1 read
 // only the legacy changes array, so every ChangeSet counted as nothing detected).
+// v3: a single counts as detected only when the change the label names is reported: every oasdiff rule its
+// label carries is a wire rule of the ChangeSet (a native twin counts as its rule). v2 counted any row at
+// all, so a build that lost the labeled change and reported a neighbor passed. A single whose label names
+// no oasdiff rule (a path hole rename) still needs some change; a legacy document is read as in v2.
 export const ch02 = defineCriterion({
   id: "change-impact/CH-02",
   area: "change-impact",
-  version: 2,
+  version: 3,
   owner: 8,
   mode: "machine",
   buyerFirst: true,
@@ -104,7 +131,15 @@ export const ch02 = defineCriterion({
     const missed: string[] = [];
     await pool(labeled, 4, async (pair) => {
       const result = await runOnce(ctx, "diff", [pair.base, pair.head, "--json"], { timeoutMs: 120_000 });
-      if (changeCount(asChangeDoc(jsonOf(result))) === 0) missed.push(pair.id);
+      const doc = asChangeDoc(jsonOf(result));
+      if (changeCount(doc) === 0) {
+        missed.push(pair.id);
+        return;
+      }
+      const labeled = pair.oasdiff ?? [];
+      if (!isChangeSet(doc) || !labeled.length) return;
+      const reported = reportedRules(doc);
+      if (labeled.some((row) => !reported.has(row.rule))) missed.push(pair.id);
     });
     const found = labeled.length - missed.length;
     const evidence: EvidenceRef[] = [{ kind: "result", summary: `diff reports ${found} of ${labeled.length} labeled changes; missed ${missed.sort().slice(0, 12).join(", ")}` }];
@@ -129,6 +164,15 @@ export const ch02 = defineCriterion({
         cannedTree(fx, "tree", {
           "labels/wire/change-impact/singles.json": JSON.stringify({ base: "acme-v1.yaml", cases: Array.from({ length: 40 }, (_, index) => ({ id: `T${String(index + 1).padStart(2, "0")}`, change: "one change", bucket: "break", spec: `single/T${index + 1}.yaml` })) }),
           "tool/diff.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [], causes: [], surface: {}, decisions: {}, findings: [], verdict: { conclusion: "success", title: "Lockstep", noChange: true, reducedCoverage: false } })),
+        }),
+    },
+    {
+      id: "changeset-reports-another-change",
+      describe: "diff --json reports a wire row on every labeled single, but never the rule the label names",
+      build: (fx) =>
+        cannedTree(fx, "tree", {
+          "labels/wire/change-impact/singles.json": JSON.stringify({ base: "acme-v1.yaml", cases: Array.from({ length: 40 }, (_, index) => ({ id: `T${String(index + 1).padStart(2, "0")}`, change: "one change", bucket: "break", spec: `single/T${index + 1}.yaml`, judged: [{ kind: "api-path-removed-without-deprecation", note: "oasdiff high api-path-removed-without-deprecation on a break change", match: { severity: "high" } }] })) }),
+          "tool/diff.json": canned(0, JSON.stringify({ format: "lockstep.changeset/1", wire: [{ rule: "endpoint-added", level: "info", text: "endpoint added" }], causes: [], surface: {}, decisions: {}, findings: [{}], verdict: { conclusion: "success", title: "1 API change, none breaking", noChange: false, reducedCoverage: false } })),
         }),
     },
   ],
