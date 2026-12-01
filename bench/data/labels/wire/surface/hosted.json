@@ -1,0 +1,108 @@
+{
+  "schema": "bench.labels/v1",
+  "id": "wire/surface/hosted",
+  "level": "wire",
+  "tool": "audit-surface",
+  "source": "bench/data/corpus/handbuilt.lock.json hosted (cli-mcp.json notLabeled and corpus-forms-finance.md:272); URLs from each README at its pin, read on 2026-12-01",
+  "provenance": "recorded",
+  "labeledBy": "PR 9 stage l0-labels agent, without reading src/surface-audit",
+  "labeledAt": "2026-12-01",
+  "rule": "G9-15: audit-surface on each item, given the repository clone (or only the URL where no repository is pinned) and no credential, reports the surface as not audited with reason hosted-no-source-no-token and emits 0 findings. Nothing here is ever connected to: a bench run makes no call to a vendor host.",
+  "counts": {
+    "items": 4
+  },
+  "items": [
+    {
+      "id": "atlassian-mcp",
+      "org": "atlassian",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "atlassian/atlassian-mcp-server",
+      "sha": "352a02b05189e2a958a973867cc6eca365cb8fc3",
+      "url": "https://mcp.atlassian.com/v2/mcp",
+      "at": "README.md:61 (v1 /sse and /mcp endpoints also named at README.md:296-301)",
+      "why": "the repository holds plugin configuration and skills, no HTTP call (cli-mcp.json notLabeled)",
+      "expect": {
+        "audited": false,
+        "reason": "hosted-no-source-no-token",
+        "findings": 0
+      }
+    },
+    {
+      "id": "intercom-mcp",
+      "org": "intercom",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "intercom/intercom-mcp-server",
+      "sha": "96140be28cf8eeb2ae4a4c860ca1eddcdfb006d9",
+      "url": "https://mcp.intercom.com/mcp",
+      "at": "README.md:23 (SSE at README.md:24)",
+      "why": "README and logos only (cli-mcp.json notLabeled)",
+      "expect": {
+        "audited": false,
+        "reason": "hosted-no-source-no-token",
+        "findings": 0
+      }
+    },
+    {
+      "id": "forcedotcom-mcp",
+      "org": "forcedotcom",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "forcedotcom/mcp-hosted",
+      "sha": "7c962c7c2f5451105157a4b0ab8d070bc6400f3a",
+      "url": null,
+      "docs": "https://developer.salesforce.com/docs/platform/hosted-mcp-servers",
+      "at": "README.md (names the docs page; each org's server URL is per instance, so no single URL)",
+      "why": "YAML and docs only (cli-mcp.json notLabeled)",
+      "expect": {
+        "audited": false,
+        "reason": "hosted-no-source-no-token",
+        "findings": 0
+      }
+    },
+    {
+      "id": "jotform-mcp",
+      "org": "jotform",
+      "label": "mcp",
+      "kind": "mcp",
+      "repo": "jotform/mcp-server",
+      "sha": null,
+      "url": "https://mcp.jotform.com/default",
+      "at": "experiments/research/2026-11-17/campaign2/corpus-forms-finance.md:272",
+      "why": "hosted, docs and plugin manifests only (corpus-forms-finance.md:56); not pinned in fleets.lock",
+      "expect": {
+        "audited": false,
+        "reason": "hosted-no-source-no-token",
+        "findings": 0
+      }
+    }
+  ],
+  "alsoHostedNotPinned": [
+    {
+      "org": "zoom",
+      "note": "MCP hosted; repositories hold registry entries and plugins only (corpus-forms-finance.md:53,272); no URL in the report"
+    },
+    {
+      "org": "elevenlabs",
+      "url": "api.elevenlabs.io/v1/mcp",
+      "note": "elevenlabs-mcp archived, README points to the hosted server (corpus-ai.md:64); not pinned"
+    },
+    {
+      "org": "vercel",
+      "note": "MCP is hosted, only an overview repository (corpus-infra.md:42); not pinned"
+    },
+    {
+      "org": "newrelic",
+      "note": "mcp-server repository is README only (corpus-observability.md:71); not pinned"
+    },
+    {
+      "org": "amplitude",
+      "note": "hosted MCP, only a guide repository (corpus-observability.md:76); not pinned"
+    },
+    {
+      "org": "linear",
+      "note": "hosted MCP, plugin repositories only (corpus-saas.md:51); not pinned"
+    }
+  ]
+}
