@@ -1916,3 +1916,13 @@ Why 1.38.0 and not 1.41.0: it produced the recorded fixtures and the bench label
 The quality golden and the publish proof regenerate with the generator the record names (`fixedGeneratorRef()` for the golden), so golden.json moves only with kit bytes or the contract, not with every build.
 
 What would flip it: reproducible builds across machines, where the tree digest alone identifies a build and the commit is noise.
+
+## Hand edits in a generated kit are merged and sealed; generate is the act that accepts one (2026-12-01)
+
+A kit is generated code that users edit. `lockstep generate` now writes through `src/kit/apply.ts`: for each file it plans a three-way merge (`git merge-file --diff3`) of the user's bytes, the new output and the pristine base the record names, and it records what it kept in `.lockstep/custom.json` (the seal) with a pristine copy of the base for each sealed edit (founder decision F4, cut X2: copies only for sealed edits). A file the user deleted stays deleted. `custom/**` and `src/lib/**` (or `ownership.user` in `lockstep.yaml`) and the globs in `.lockstepignore` (one per line, `#` comments, a bare name matches in any folder, a leading `/` anchors to the kit root, a trailing `/` means the folder) are never written or removed.
+
+`verify` fails on an edit the seal does not name (F7): an unsealed edit is drift, and the next `generate` is the act that accepts it (design risk 7). A sealed edit or delete is `custom`, which exits 0. A conflict (markers in the file, or a `<file>.lockstep-new` beside it) is `conflict` until the user resolves it; `generate` exits 1 while one is left. The base is found, each by hash: the committed bytes, the saved copy, unchanged output, then the newest 20 commits that touched `artifact-manifest.json`.
+
+Three rules the design did not state. The input files (`lockstep.lock`, the stored spec, `ci/lockstep.yml`) are never sealed: generation reads them, and a sealed workflow could carry an untrusted action pin. A path-taken conflict writes the new bytes to `<file>.lockstep-new`, so a second run stays a conflict instead of sealing the user's file. With no previous record, an existing file whose bytes differ is path-taken, not overwritten.
+
+What would flip it: a user who wants generate to refuse rather than merge; then `--pristine` becomes the default and merging an opt-in.
