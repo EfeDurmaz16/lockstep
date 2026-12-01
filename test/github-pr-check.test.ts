@@ -108,6 +108,18 @@ describe("lockstep pr-check", () => {
     expect(json.lines.C01).toBe(19);
   });
 
+  it("finds changed operations in --docs pages with the extensions v1 read: .md and .rst, not .txt or .adoc", async () => {
+    const dir = tempDir("lockstep-docs-ext-");
+    mkdirSync(join(dir, "docs"));
+    for (const extension of ["md", "rst", "txt", "adoc"]) {
+      writeFileSync(join(dir, "docs", `page.${extension}`), "Customers\n\nGET /customers/{id} returns one.\n\n    curl https://api.example.com/customers/cus_1\n\nclient.customers.get(id)\n");
+    }
+    const result = await run("pr-check", [harbor(2).path, ...BASE, "--docs", "docs", "--json"], { cwd: dir, token: null });
+    const json = JSON.parse(result.stdout) as { impact: { docs: Array<{ file: string; source: string }> } };
+    // main read SOURCE_EXTENSIONS.docs (.md, .mdx, .markdown, .rst) here; .txt and .adoc were never read by pr-check.
+    expect([...new Set(json.impact.docs.filter((doc) => doc.source === "repo").map((doc) => doc.file))]).toEqual(["page.md", "page.rst"]);
+  });
+
   it("explains how to fix an unknown base ref", async () => {
     const { dir, spec } = specRepo();
     await expect(run("pr-check", [spec, "--base", "origin/main"], { cwd: dir, token: null })).rejects.toThrow(/fetch-depth: 0/);

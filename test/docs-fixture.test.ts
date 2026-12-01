@@ -138,6 +138,25 @@ describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts r
     }
   });
 
+  it("reads one .txt, .rst or .adoc file given by path through the src/routes/docs.ts shim, as v1 did", async () => {
+    const { extractDocs } = await import("../src/routes/docs.js");
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "routes-view-one-"));
+    try {
+      for (const extension of [".txt", ".rst", ".adoc"]) {
+        const file = join(dir, `api${extension}`);
+        writeFileSync(file, "Orders\n\nGET /v1/orders returns orders.\n\n    curl https://api.shop.test/v1/orders -d sku=1\n");
+        const view = await extractDocs(file);
+        expect(view.filesRead).toBe(1);
+        expect(view.endpoints.map((endpoint) => `${endpoint.shape} ${endpoint.file}:${endpoint.line} ${endpoint.notation}`)).toEqual([`GET /v1/orders ${file}:3 verb-path`, `POST /v1/orders ${file}:5 curl`]);
+        expect(view.hosts).toEqual(["api.shop.test"]);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("lists each request example and each endpoint named outside code, as the v1 reader did", async () => {
     const { extractDocs } = await import("../src/docs/legacy/routes-view.js");
     const view = await extractDocs(join(root, "docs"));
