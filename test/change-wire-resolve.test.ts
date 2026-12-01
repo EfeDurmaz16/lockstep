@@ -169,3 +169,43 @@ webhooks:
     expect(event.text).toBe("added the new `c` enum value to the property `kind` of the payload of the event `item.created`");
   });
 });
+
+// Ported from the deleted test/impact-graph.test.ts: a schema change is attributed to the operations whose request
+// or response reaches the schema, read from the graph (nesting, bodies, error bodies), never by a name search.
+describe("native attribution of a component change", () => {
+  const ok = (schema: unknown) => ({ description: "ok", content: { "application/json": { schema } } });
+  const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+  const shop = (order: Record<string, unknown>): string => JSON.stringify({
+    openapi: "3.0.3",
+    info: { title: "Shop", version: "1" },
+    paths: {
+      "/orders": {
+        get: { operationId: "listOrders", responses: { "200": ok({ type: "array", items: ref("Order") }) } },
+        post: { operationId: "createOrder", requestBody: { content: { "application/json": { schema: ref("Order") } } }, responses: { "201": { description: "created" } } },
+      },
+      "/invoices/{id}": { get: { operationId: "getInvoice", parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }], responses: { "200": ok(ref("Invoice")) } } },
+      // The name is a prefix of another schema's name, and a description says it: neither operation uses the schema.
+      "/items": { get: { operationId: "listItems", responses: { "200": ok(ref("OrderItem")) } } },
+      "/notes": { get: { operationId: "listNotes", responses: { "200": ok({ type: "object", description: "Order notes", properties: { text: { type: "string" } } }) } } },
+      // Only an error body holds it.
+      "/refunds": {
+        post: {
+          operationId: "createRefund",
+          requestBody: { content: { "application/json": { schema: { type: "object", properties: { amount: { type: "integer" } } } } } },
+          responses: { "201": { description: "refunded" }, "409": { description: "conflict", content: { "application/json": { schema: ref("Order") } } } },
+        },
+      },
+    },
+    components: { schemas: { Order: order, Invoice: { type: "object", properties: { order: ref("Order") } }, OrderItem: { type: "object", properties: { sku: { type: "string" } } } } },
+  });
+
+  it("names the operations whose request or response reaches the schema, through nesting, bodies and error bodies", () => {
+    const base = openApi("base.json", { text: shop({ type: "object", required: ["id"], properties: { id: { type: "string" }, total: { type: "integer" } } }) });
+    const head = openApi("head.json", { text: shop({ type: "object", required: ["id", "currency"], properties: { id: { type: "string" }, total: { type: "integer" }, currency: { type: "string" } } }) });
+    const context: ResolveContext = { base: base.index, head: head.index, baseDoc: base.doc, headDoc: head.doc };
+    const causes = groupCauses(nativeWire(base.index, head.index, "all"), context).filter((cause) => cause.owner?.type === "c:Order" && cause.owner.path.join(".") === "currency");
+    const by = (direction: string) => causes.filter((cause) => cause.direction === direction).flatMap((cause) => cause.operations).sort();
+    expect(by("response")).toEqual(["GET /invoices/{id}", "GET /orders", "POST /refunds"]);
+    expect(by("request")).toEqual(["POST /orders"]);
+  });
+});
