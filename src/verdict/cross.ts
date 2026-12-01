@@ -282,11 +282,19 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
     bySubject.set(row.subject, calls);
   }
   // Findings by the call they came from: through the exchange they cite.
-  const seqOwner = new Map<number, string>();
-  for (const [key, records] of data.records) for (const record of records) seqOwner.set(record.exchange.seq, key);
+  // Each subject's proxy session numbers its exchanges from 0: an exchange is found by the finding's subject and its seq.
+  const findingSubjectOf = new Map((data.manifest.subjects ?? []).map((spec) => [spec.id, spec.findingSubject]));
+  const ownerKey = (source: string, seq: number): string => `${source}\u0000${seq}`;
+  const seqOwner = new Map<string, string>();
+  for (const [key, records] of data.records) {
+    for (const record of records) seqOwner.set(ownerKey(findingSubjectOf.get(record.subject) ?? `sdk:${record.subject}`, record.exchange.seq), key);
+  }
   const findingsOf = new Map<string, Finding[]>();
   for (const finding of findings) {
-    const owners = new Set(finding.evidence.flatMap((one) => (one.exchange !== undefined && seqOwner.has(one.exchange) ? [seqOwner.get(one.exchange)!] : [])));
+    const owners = new Set(finding.evidence.flatMap((one) => {
+      const owner = one.exchange !== undefined ? seqOwner.get(ownerKey(one.source, one.exchange)) : undefined;
+      return owner !== undefined ? [owner] : [];
+    }));
     for (const owner of owners) findingsOf.set(owner, [...(findingsOf.get(owner) ?? []), finding]);
   }
 
@@ -306,6 +314,7 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
     const named = namedHeaders(contract, operationKey);
     const own = (index: number): Finding[] => findingsOf.get(callKey(subjects[index]!, callId)) ?? [];
     let differs = false;
+    const perCall = new Map<string, { kind: CrossKind; field: string; allows: boolean; blamed: Set<string>; values: Record<SubjectId, string> }>();
     const add = (kind: CrossKind, field: string, values: string[], reference: string | undefined, side: (index: number) => SpecSide, codes: (index: number) => string[]): void => {
       const spec: Record<string, SpecSide> = {};
       const codesBy: Record<string, string[]> = {};
@@ -319,11 +328,11 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
       const general = field.replace(/\/\d+(?=\/|$)/g, "/[]");
       const key = `${kind}|${general}`;
       differs = true;
-      const entry = summary.get(key) ?? { kind, field: general, calls: 0, blamed: {}, specAllowsBoth: 0, example: { call: callId, values: row.values } };
-      entry.calls += 1;
-      if (allows) entry.specAllowsBoth += 1;
-      for (const [subject, one] of Object.entries(spec)) if (one === "differs") entry.blamed[subject] = (entry.blamed[subject] ?? 0) + 1;
-      summary.set(key, entry);
+      // Counted per call: two indexes of one array that differ are one call that differs on that field.
+      const mine = perCall.get(key) ?? { kind, field: general, allows: true, blamed: new Set<string>(), values: row.values };
+      mine.allows &&= allows;
+      for (const [subject, one] of Object.entries(spec)) if (one === "differs") mine.blamed.add(subject);
+      perCall.set(key, mine);
     };
 
     // The request: the first attempt of each subject, beside the control's. A flow step whose input took a value
@@ -413,6 +422,13 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
         const reference = wires[0]?.get(field);
         add("value", field, values, reference ?? (wires[0] ? "absent" : undefined), side, (index) => own(index).filter((finding) => finding.code.startsWith("LS-DEC") && findingNames(finding, field)).map((finding) => finding.code));
       }
+    }
+    for (const [key, mine] of perCall) {
+      const entry = summary.get(key) ?? { kind: mine.kind, field: mine.field, calls: 0, blamed: {}, specAllowsBoth: 0, example: { call: callId, values: mine.values } };
+      entry.calls += 1;
+      if (mine.allows) entry.specAllowsBoth += 1;
+      for (const subject of mine.blamed) entry.blamed[subject] = (entry.blamed[subject] ?? 0) + 1;
+      summary.set(key, entry);
     }
     if (!differs) table.same += 1;
   }
