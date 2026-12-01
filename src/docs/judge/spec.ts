@@ -17,6 +17,7 @@ import type { SpecView } from "../../read/spec-view.js";
 import type { JsonValue } from "../../source/json.js";
 import type { ArtifactClaim, ClaimAspect } from "../../triangulate/claims.js";
 import type { DocBlock, DocValue, ExampleGroup, ParamDoc, ResponseSample, WireCall } from "../types.js";
+import { classifyHost } from "../hosts.js";
 import { docsKindOf } from "./pr5-kinds.js";
 import { assembleWireRequest, judgeWireRequest, openDocsContract } from "./target.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder, levenshtein, nearestName } from "../names.js";
@@ -488,7 +489,9 @@ export function createSpecJudge(options: SpecJudgeOptions = {}): Judge {
         const group = groupOf(input.model.groups, block.id);
         const context: CallContext = { input, block, group, issues: observation.issues, claims: observation.claims };
         let judged = true;
-        for (const call of wires) judgeCall(context, contracts, call);
+        // A call to another company's host inside an API block (a sample that first downloads an image) is not a
+        // request to this API: only the block's calls to an API host, or with no host, are judged.
+        for (const call of wires) if (!call.host || classifyHost(call.host, { apiHosts: input.model.apiHosts, specServers: input.spec?.view.baseUrl ? [input.spec.view.baseUrl] : [], userHosts: [] }) !== "third-party") judgeCall(context, contracts, call);
         for (const sample of responses) {
           const reason = judgeResponse(context, contracts, sample);
           if (reason) {
@@ -657,7 +660,9 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
       else local({ kind: issue.kind, severity: severityOf("error"), found: issue.found, expected: issue.expected }, docsClaim(route.key, "type", where || "body", issue.found ?? null, evidence));
     });
   }
-  if (call.body && bodyNode && (call.body.encoding === "form" || call.body.encoding === "multipart")) {
+  // Part names read from a hand-built multipart string are not names (the reader split the message as a form).
+  const partsRead = call.body?.fields.every((key) => !/[\r\n]|Content-Disposition|^-{2,}/i.test(key)) ?? false;
+  if (call.body && bodyNode && partsRead && (call.body.encoding === "form" || call.body.encoding === "multipart")) {
     const view = objectView(bodyNode, bodyDeref);
     if (view?.closed) {
       const sent = new Set(call.body.fields.map((key) => key.replace(/\[.*$/, "")));

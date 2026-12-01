@@ -182,6 +182,11 @@ describe("multipart bodies (fix-review: Cohere's audio page gave body-malformed 
   it("a curl -F form and a hand-built multipart string give no assembly findings", () => {
     expect(of(audio, "curl-form")).toEqual([]);
     expect(of(audio, "go-raw")).toEqual([]);
+    expect(of(audio, "go-split")).toEqual([]);
+  });
+
+  it("a call to another company's host in an API block is not judged against the spec", () => {
+    expect(of(audio, "image-first")).toEqual([]);
   });
 
   it("a misspelt part name is still unknown-field, by the part names", () => {

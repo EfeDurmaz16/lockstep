@@ -66,6 +66,70 @@
           }
         }
       ]
+    },
+    {
+      "id": "go-split",
+      "code": "payload := strings.NewReader(\"...\")",
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "POST",
+          "host": "api.audio.test",
+          "path": "/v2/audio/transcriptions",
+          "query": [],
+          "headers": [
+            [
+              "Content-Type",
+              {
+                "t": "lit",
+                "v": "multipart/form-data; boundary=---0110"
+              }
+            ]
+          ],
+          "body": {
+            "encoding": "form",
+            "value": {
+              "t": "obj",
+              "fields": [
+                [
+                  "-----0110\r\nContent-Disposition: form-data; name",
+                  {
+                    "t": "lit",
+                    "v": "x"
+                  }
+                ]
+              ]
+            },
+            "fields": [
+              "-----0110\r\nContent-Disposition: form-data; name"
+            ]
+          },
+          "via": "reader:go-net-http",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
+    },
+    {
+      "id": "image-first",
+      "code": "resp, _ := http.Get(\"https://other.example.org/favicon.png\")",
+      "lowered": [
+        {
+          "kind": "wire",
+          "method": "GET",
+          "host": "other.example.org",
+          "path": "/favicon.png",
+          "query": [],
+          "headers": [],
+          "via": "reader:go-net-http",
+          "span": {
+            "start": 0,
+            "end": 10
+          }
+        }
+      ]
     }
   ]
 }
