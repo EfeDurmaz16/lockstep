@@ -1896,3 +1896,17 @@ Not done, on purpose: request and result lies of the self-test are still applied
 
 What would flip it: a founder decision that a spelling some servers refuse (`True`) should fail a run; an emitter that writes one spelling everywhere (then the advisory can become a test of the emitter).
 
+
+## parse5 is the one HTML reader of the docs adapters (2026-12-01)
+
+PR 9 reads docs sites rendered by Mintlify, Fern, ReadMe, Docusaurus and Redoc, and their code samples sit in HTML: `pre` and `code` elements, tab containers, and JSON inside `script` elements that the old reader deleted (`src/docs-check/extract.ts`). A tolerant reader of real HTML (unclosed elements, entities, scripts kept) is a second product to write; `parse5` is the accepted dependency (design-pr9 decision D11), pinned to the exact version 8.1.1 with no caret.
+
+Rules:
+- `src/docs/adapters/html.ts` is the only file that imports `parse5`. Every adapter asks that file for elements, text and offsets. A second importer is a review failure.
+- It reads HTML Lockstep fetched or was given. It never fetches, never runs a script, and its output is never written into a kit: the generated kit imports nothing new.
+
+What was checked before pinning (2026-12-01, `npm view parse5 license dependencies version`): license MIT, version 8.1.1, an ES module with one `exports` entry, one runtime dependency, `entities` 9.0.0 (BSD-2-Clause, no dependencies of its own). Unpacked sizes about 390 kB and 330 kB.
+
+The alternative was an own tolerant tokenizer of about 400 lines in `adapters/html.ts`: no dependency, and a higher risk on malformed pages, which docs platforms serve often.
+
+What would flip it: a page the count check (design-pr9 4.3) shows parse5 losing blocks on, which a narrow tokenizer reads, would put that tokenizer behind the same file; a second runtime dependency in a later parse5 release would be read again before the pin moves.
