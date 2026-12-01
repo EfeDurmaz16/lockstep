@@ -376,7 +376,7 @@ export function claimsFromSpec(view: SpecView, graphs: readonly ApiGraph[], keys
 // --- surfaces -----------------------------------------------------------------------------------------------
 
 /** The evidence class of a request fact, from how its verb and path were read. Undefined: no claim (a name guess). */
-function factClass(fact: RequestFact): EvidenceClass | undefined {
+export function factClass(fact: RequestFact): EvidenceClass | undefined {
   const provenance = weakestProvenance([fact.provenance.verb, fact.provenance.path]);
   if (provenance === "name-guess") return undefined;
   if (provenance === "observed") return "executed-wire";
