@@ -4,6 +4,7 @@
   "allow": [
     "src/commands/check.ts",
     "src/commands/demo-lies.ts",
+    "src/docs-check/command.ts",
     "src/harness.ts",
     "src/mcp-client.ts",
     "src/packages.ts",
