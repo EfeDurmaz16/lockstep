@@ -231,6 +231,13 @@ paths:
     expect(page?.step).toMatchObject({ kind: "cursor", param: { in: "body", name: "cursor" } });
   });
 
+  test("a text/plain body and an octet-stream body are sent as text and bytes, never dropped", () => {
+    const { graph, ts } = planned();
+    expect(graph.diagnostics.filter((row) => row.severity === "operation")).toEqual([]);
+    expect(ts.get("POST /v1/texts")?.body).toEqual({ encoding: "text", contentType: "text/plain" });
+    expect(ts.get("PUT /v1/objects/{object_key}")?.body).toEqual({ encoding: "bytes", contentType: "application/octet-stream" });
+  });
+
   test("the API default keeps the spec's alternative order", () => {
     expect(planned().model.transport.defaultAuth).toEqual([["bearerAuth"], ["basicAuth"]]);
   });

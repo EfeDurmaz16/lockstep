@@ -46,6 +46,7 @@ import { binaryMultipartBody, buildLedger, targetsWithoutMethod } from "./ledger
 import type {
   AuthPlan,
   ClientModel,
+  ContractBodyEncoding,
   CredentialPlacement,
   IdempotencyPolicy,
   KitIdentity,
@@ -708,8 +709,10 @@ export function planClientNames(graph: ApiGraph, config: ClientConfig, lock?: Lo
     const doc = node.doc;
     // The polished prose the lock carries (lockstep polish) wins over the spec's, field by field.
     const polished = entry.unit?.docs;
-    // A body the legacy encodings cannot name (bytes, text) has no contract body; the ledger says what each target does with it.
-    const bodyEncoding: BodyEncoding | undefined = node.body?.encoding ?? (entry.body && isBodyEncoding(entry.body.kind) ? entry.body.kind : undefined);
+    // A raw body (text, or bytes such as octet-stream) is sent as it is: a string, or bytes or a stream; the CLI, MCP
+    // and docs emit no method for it (targetsWithoutMethod). Any other media kind has no contract body.
+    const bodyEncoding: ContractBodyEncoding | undefined = node.body?.encoding
+      ?? (entry.body && (isBodyEncoding(entry.body.kind) || entry.body.kind === "bytes" || entry.body.kind === "text") ? entry.body.kind : undefined);
     return {
       key: node.key,
       ...(node.operationId ? { operationId: node.operationId.value } : {}),

@@ -266,7 +266,8 @@ const set = <T>(values: readonly T[]): ReadonlySet<T> => Object.freeze(new Set(v
 /**
  * TypeScript (src/legacy-emit/ts.ts, ts-runtime.ts).
  * auth: the runtime's AuthSchemeSpec has bearer, basic, and apiKey in header, query or cookie; no OAuth2 flow is run.
- * bodies: json, form and multipart (`Upload` for binary parts). The v1 IR refuses every other request media type at parse.
+ * bodies: json, form and multipart (`Upload` for binary parts), and the native runtime's raw bodies: text sent as a
+ *   string, bytes (octet-stream and other byte media) sent as given.
  * responses: tsResponseKind gives json, sse, binary (a `Response`) and text; 204, 205 and a declared empty success return
  *   nothing; `streamJson` answers JSON unless the caller asks for the stream. No JSON Lines framing.
  * paging: the list walkers in ts.ts follow a cursor, `has_more` plus the last row's id, a page number and an offset, and a
@@ -277,7 +278,7 @@ const set = <T>(values: readonly T[]): ReadonlySet<T> => Object.freeze(new Set(v
  */
 const TS_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "text", "sse", "jsonOrSse"] as const),
   paging: set(["cursor", "afterId", "page", "offset", "nextUrl"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -288,7 +289,8 @@ const TS_CAPABILITIES: Capabilities = Object.freeze({
 
 /**
  * Python (src/legacy-emit/py.ts, src/py-sdk/runtime.ts).
- * auth: BearerAuth, BasicAuth and ApiKeyAuth in header, query or cookie. bodies: json, form, multipart with `Upload`.
+ * auth: BearerAuth, BasicAuth and ApiKeyAuth in header, query or cookie. bodies: json, form, multipart with `Upload`,
+ *   and raw text and bytes bodies (the native runtime).
  * responses: bytes for a binary media type (pyBinarySuccess), the declared type for text and JSON, events for SSE,
  *   JSON beside a stream when `streamJson`. paging: cursor, has_more plus last id (_has_more_next), page, offset and a
  *   same-origin body `next` link (_continuation_query). paramStyles, statusRanges: as TypeScript.
@@ -296,7 +298,7 @@ const TS_CAPABILITIES: Capabilities = Object.freeze({
  */
 const PY_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "text", "sse", "jsonOrSse"] as const),
   paging: set(["cursor", "afterId", "page", "offset", "nextUrl"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -308,7 +310,8 @@ const PY_CAPABILITIES: Capabilities = Object.freeze({
 /**
  * Go (src/go/emit.ts, src/go/runtime.ts).
  * auth: GoAuthSchemeSpec has bearer, basic and apiKey in header, query or cookie. bodies: json, form and multipart
- *   (encodeMultipart writes text parts; no io.Reader upload yet, DECISIONS 2026-11-17).
+ *   (encodeMultipart writes text parts; no io.Reader upload yet, DECISIONS 2026-11-17), and raw bodies: a string for
+ *   text, an io.Reader for bytes (the native runtime).
  * responses: a struct or value for JSON, none for 204 and 205, a `Stream` for SSE, a download for any non-JSON media
  *   type. Text is read as a download (bytes), and an operation that answers JSON beside its stream is only streamed,
  *   so neither text nor jsonOrSse is in the set.
@@ -319,7 +322,7 @@ const PY_CAPABILITIES: Capabilities = Object.freeze({
  */
 const GO_CAPABILITIES: Capabilities = Object.freeze({
   auth: set(["bearer", "basic", "apiKey.header", "apiKey.query", "apiKey.cookie"] as const),
-  bodies: set(["json", "form", "multipart"] as const),
+  bodies: set(["json", "form", "multipart", "bytes", "text"] as const),
   responses: set(["json", "empty", "bytes", "sse"] as const),
   paging: set(["cursor", "page", "offset"] as const),
   paramStyles: set(["simple", "form"] as const),
@@ -354,7 +357,8 @@ const CLI_CAPABILITIES: Capabilities = Object.freeze({
  */
 const MCP_CAPABILITIES: Capabilities = Object.freeze({
   auth: TS_CAPABILITIES.auth,
-  bodies: TS_CAPABILITIES.bodies,
+  // The tools are emitted from the legacy view, which knows json, form and multipart bodies only.
+  bodies: set(["json", "form", "multipart"] as const),
   responses: TS_CAPABILITIES.responses,
   paging: TS_CAPABILITIES.paging,
   paramStyles: TS_CAPABILITIES.paramStyles,
@@ -367,7 +371,7 @@ const MCP_CAPABILITIES: Capabilities = Object.freeze({
  * Docs (src/legacy-emit/docs.ts, src/kit-docs.ts). Examples are written against the TypeScript SDK, Python and the
  * CLI, so docs carry what TypeScript carries; the README has a Webhooks section. Anchors are flat (`inboxes-list-threads`).
  */
-const DOCS_CAPABILITIES: Capabilities = Object.freeze({ ...TS_CAPABILITIES, nestedResources: false });
+const DOCS_CAPABILITIES: Capabilities = Object.freeze({ ...TS_CAPABILITIES, bodies: MCP_CAPABILITIES.bodies, nestedResources: false });
 
 /* ------------------------------------------------------------------------
  * Profiles.

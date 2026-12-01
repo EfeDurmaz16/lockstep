@@ -24,7 +24,7 @@ import { pointerParent, pointerTokens, type JsonPointer } from "../source/pointe
 import { graphFromLegacyIr, legacyFileMeta, type LegacyMeta } from "./from-legacy.js";
 import { scanUnmodeled } from "./legacy-loss.js";
 import { graphOfDocument, isScalarValue, singularOf, successUse, type LowerOptions } from "./lower.js";
-import { graphReader, objectOf, sentMedia, v1ResourceGrouping } from "./resolve.js";
+import { graphReader, objectOf, rawBodyMedia, sentMedia, v1ResourceGrouping } from "./resolve.js";
 import { errorMedia, mediaChoices } from "./responses.js";
 import { deepFreeze, UNRESOLVED_REF } from "./schema.js";
 import { INFERRED_HEADER_SCHEME } from "./semantics/auth.js";
@@ -166,6 +166,41 @@ function declaredOperationCount(graph: ApiGraph): number {
   return graph.operations.size + graph.diagnostics.filter((row) => row.code === "operation.unaddressable").length;
 }
 
+/**
+ * The operations the legacy view holds, and the graph its rows are read from: a raw-body operation reads as if the
+ * lowerer had refused it, a row in `omitted` and not one in the operation count.
+ */
+function viewedOperations(graph: ApiGraph): { list: OperationNode[]; viewed: ApiGraph; refused: number } {
+  const rows: Diagnostic[] = [];
+  const list = [...graph.operations.values()].filter((node) => {
+    const refusal = graph.source.dialect === "graphql" ? undefined : rawBodyRefusal(node);
+    if (refusal) rows.push(refusal);
+    return !refusal;
+  });
+  return { list, viewed: rows.length ? { ...graph, diagnostics: [...graph.diagnostics, ...rows] } : graph, refused: rows.length };
+}
+
+/**
+ * The refusal row of an operation whose body is raw text or bytes. The native SDKs send such a body (descriptor
+ * encodings `text` and `bytes`), so the graph keeps the operation. The legacy view's readers know json, form and
+ * multipart only and would send it as JSON, the silent fallback DECISIONS.md refused, so the view leaves it out
+ * with the row the lowerer wrote before the SDKs could send it.
+ */
+function rawBodyRefusal(node: OperationNode): Diagnostic | undefined {
+  const media = rawBodyMedia(node.body);
+  if (!media) return undefined;
+  const tokens = pointerTokens(node.pointer);
+  const path = tokens?.[0] === "paths" && tokens[1] !== undefined ? tokens[1] : node.route.path;
+  return {
+    code: "requestBody.contentType",
+    severity: "operation",
+    message: `request body content-type ${media.mediaType} is not supported`,
+    pointer: node.pointer,
+    path,
+    method: node.route.method,
+  };
+}
+
 /** The names `api.schemas` is keyed by: each component decl's authored name, in the graph's order. */
 function viewSchemaIds(graph: ApiGraph): Map<string, TypeId> {
   const out = new Map<string, TypeId>();
@@ -194,14 +229,15 @@ export interface LegacySummary {
  * does not pay for a tree nothing reads. Every value comes from the helper toLegacyIr itself calls.
  */
 export function legacySummary(graph: ApiGraph, options: Pick<LegacyOptions, "model" | "doc"> = {}): LegacySummary {
-  const { omitted, degraded } = viewRows(graph, options.doc);
+  const { list, viewed, refused } = viewedOperations(graph);
+  const { omitted, degraded } = viewRows(viewed, options.doc);
   return {
     name: graph.api.title,
     version: graph.api.version,
     baseUrl: graph.api.baseUrl,
     auth: singleSchemeAuth(graph.auth.default.map(requirementOf), authSchemesOf(graph)).kind,
-    operations: declaredOperationCount(graph),
-    resources: viewGrouping([...graph.operations.values()], options.model).order.length,
+    operations: declaredOperationCount(graph) - refused,
+    resources: viewGrouping(list, options.model).order.length,
     schemas: viewSchemaIds(graph).size,
     omitted,
     degraded,
@@ -223,7 +259,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
   const schemas: Record<string, Schema> = {};
   for (const [name, id] of viewSchemaIds(graph)) schemas[name] = nodes.node(id);
 
-  const list = [...graph.operations.values()];
+  const { list, viewed, refused } = viewedOperations(graph);
   const grouping = viewGrouping(list, options.model);
   const resources = new Map<string, Resource>();
   list.forEach((node, index) => {
@@ -233,7 +269,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     resources.set(name, resource);
   });
 
-  const { omitted, degraded } = viewRows(graph, options.doc);
+  const { omitted, degraded } = viewRows(viewed, options.doc);
   const authSchemes = authSchemesOf(graph);
   const authRequirements = graph.auth.default.map(requirementOf);
   const authScheme = singleSchemeAuth(authRequirements, authSchemes);
@@ -263,7 +299,7 @@ export function toLegacyIr(graph: ApiGraph, options: LegacyOptions = {}): ApiIR 
     source: {
       openapi: graph.source.specVersion,
       pathCount: graph.source.paths,
-      operationCount: declaredOperationCount(graph),
+      operationCount: declaredOperationCount(graph) - refused,
     },
   };
   const origin: LegacyOrigin = { graph, ...(options.model ? { model: options.model } : {}), mode, ...(options.doc ? { doc: options.doc } : {}) };

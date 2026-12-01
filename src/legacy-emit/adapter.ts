@@ -387,7 +387,9 @@ export function adapterSurfacePlan(model: ClientModel, graph: ApiGraph, sanitize
       })
     : undefined;
   const sources = legacyResourceNames(graph);
-  const operations = [...model.operations.values()].map((contract): SurfaceOperationPlan => {
+  // The legacy view's operations: one the CLI emits no command for (a raw text or bytes body, targetsWithoutMethod)
+  // is not in that view, and its SDK methods are the native emitters'.
+  const operations = [...model.operations.values()].filter((contract) => contract.names.cli).map((contract): SurfaceOperationPlan => {
     const node = index.op(contract.key);
     const ts = adapterMember(model, contract.key, "ts");
     const py = adapterMember(model, contract.key, "python");
@@ -495,7 +497,8 @@ export function legacyNamesOf(api: ApiIR, graph: ApiGraph, model: ClientModel, s
     keys,
     routes: new Map([...keys].map(([op, key]) => [routeText(op), key] as const)),
     ops,
-    rows: new Map([...model.operations.keys()].map((key, at) => [key, surface.operations[at]!] as const)),
+    // surface.operations holds the model's operations with a CLI command, in model order.
+    rows: new Map([...model.operations.values()].filter((contract) => contract.names.cli).map((contract, at) => [contract.key, surface.operations[at]!] as const)),
   };
 }
 

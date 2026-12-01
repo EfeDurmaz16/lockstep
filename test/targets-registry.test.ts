@@ -122,14 +122,16 @@ describe("target registry", () => {
     expect(PROFILES.go.reserved.has("func")).toBe(true);
   });
 
-  test("capabilities: only TypeScript and Python nest; only they verify webhooks; no target reads a Link header", () => {
+  test("capabilities: only TypeScript and Python nest; only they verify webhooks; no target reads a Link header; only the SDKs send raw bodies", () => {
     expect(TARGETS.filter((target) => PROFILES[target].capabilities.nestedResources)).toEqual(["ts", "python"]);
     expect(TARGETS.filter((target) => PROFILES[target].capabilities.webhooks)).toEqual(["ts", "python", "docs"]);
     for (const target of TARGETS) {
       expect(PROFILES[target].capabilities.paging.has("linkHeader")).toBe(false);
       expect(PROFILES[target].capabilities.statusRanges).toBe(false);
-      expect(PROFILES[target].capabilities.bodies.has("bytes")).toBe(false);
     }
+    // The native runtimes send a text or bytes body as it is; the legacy CLI, MCP and docs emitters do not.
+    expect(TARGETS.filter((target) => PROFILES[target].capabilities.bodies.has("bytes"))).toEqual(["ts", "python", "go"]);
+    expect(TARGETS.filter((target) => PROFILES[target].capabilities.bodies.has("text"))).toEqual(["ts", "python", "go"]);
     expect(PROFILES.go.capabilities.paging.has("nextUrl")).toBe(false);
     expect(PROFILES.go.capabilities.responses.has("jsonOrSse")).toBe(false);
   });

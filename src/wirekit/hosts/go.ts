@@ -738,6 +738,18 @@ type fileSpec struct {
 	As          string \`json:"as"\`
 }
 
+// wholeFile reads a body that is itself one { "$file": ... } value.
+func wholeFile(raw json.RawMessage) (fileSpec, bool) {
+	var wrapper map[string]json.RawMessage
+	var spec fileSpec
+	if json.Unmarshal(raw, &wrapper) != nil || len(wrapper) != 1 || wrapper["$file"] == nil {
+		return spec, false
+	}
+	return spec, json.Unmarshal(wrapper["$file"], &spec) == nil
+}
+
+var bytesType = reflect.TypeOf([]byte(nil))
+
 // splitFiles takes the top-level "$file" members out of a JSON object body: the rest is unmarshaled as it is.
 func splitFiles(raw json.RawMessage) (json.RawMessage, map[string]fileSpec, error) {
 	var object map[string]json.RawMessage
@@ -843,6 +855,17 @@ func buildIn(method reflect.Value, b binding, args *callArgs, withBody bool) ([]
 		index++
 		if !hasBody {
 			in = append(in, reflect.Zero(target))
+		} else if spec, whole := wholeFile(args.Body); whole && (target == readerType || target == bytesType) {
+			// A raw bytes body (octet-stream): the method takes an io.Reader or a []byte, the vector gives the bytes.
+			data, err := base64.StdEncoding.DecodeString(spec.Base64)
+			if err != nil {
+				return nil, fmt.Errorf("body.$file.base64: %v", err)
+			}
+			if target == bytesType {
+				in = append(in, reflect.ValueOf(data))
+			} else {
+				in = append(in, reflect.ValueOf(strings.NewReader(string(data))))
+			}
 		} else {
 			elem := target
 			if target.Kind() == reflect.Pointer {
