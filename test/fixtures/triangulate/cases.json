@@ -1,0 +1,33 @@
+{
+  "note": "Worked cases of design-pr9.md section 4.6. Method and operation names marked named are the ones the corpus reports name; the rest of each count is synthetic so the test holds the full count. Sources: corpus-messaging.md (Slack), corpus-infra.md (Netlify), exemplar-docs-gold.md 4.1 (Resend), PLAN.md section 9 (DocuSign 45).",
+  "slack": {
+    "count": 183,
+    "named": ["canvases.create", "assistant.threads.setSuggestedPrompts", "admin.apps.mcp.servers.list"],
+    "spec": { "url": "https://github.com/slackapi/slack-api-specs", "changedAt": "2021-09-07" },
+    "sdk": "sdk:python-slack-sdk",
+    "link": "https://github.com/slackapi/python-slack-sdk/blob/main/slack_sdk/web/client.py"
+  },
+  "docusign": {
+    "count": 45,
+    "named": [],
+    "fromSpec": "https://github.com/docusign/OpenAPI-Specifications/esignature.rest.swagger-v2.1.json@sdk-input",
+    "spec": { "url": "https://github.com/docusign/OpenAPI-Specifications/esignature.rest.swagger-v2.1.json", "apiVersion": "v2.1.3" },
+    "sdks": [
+      { "id": "sdk:docusign-esign-node", "apiVersion": "v2.1.5" },
+      { "id": "sdk:docusign-esign-python", "apiVersion": "v2.1.5" }
+    ]
+  },
+  "resend": {
+    "operation": "GET /emails/{email_id}",
+    "field": "scheduled_at",
+    "docsPage": "https://resend.com/docs/api-reference/emails/retrieve-email",
+    "sdk": "sdk:resend-node",
+    "sdkSite": { "file": "src/emails/interfaces/get-email-options.interface.ts", "line": 20 }
+  },
+  "netlify": {
+    "operation": "PUT /api/v1/sites/{site_id}",
+    "reference": "PATCH /api/v1/sites/{site_id}",
+    "surface": "mcp:netlify-mcp",
+    "site": { "file": "src/tools/project-tools/update-project-forms.ts", "line": 36 }
+  }
+}

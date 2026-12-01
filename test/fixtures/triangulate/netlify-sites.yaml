@@ -1,0 +1,20 @@
+# Trimmed from the shape of Netlify's public swagger.yml (github.com/netlify/open-api): the path
+# /api/v1/sites/{site_id} carries GET, PATCH and DELETE, and no PUT. netlify-mcp sends PUT there
+# (corpus-infra.md, update-project-forms.ts:36). Not vendor text.
+openapi: 3.0.3
+info: { title: Netlify (trimmed), version: 2.0.0 }
+servers: [{ url: https://api.netlify.com }]
+paths:
+  /api/v1/sites/{site_id}:
+    parameters:
+      - { name: site_id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getSite
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+    patch:
+      operationId: updateSite
+      requestBody: { content: { application/json: { schema: { type: object, properties: { name: { type: string } } } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { id: { type: string } } } } } } }
+    delete:
+      operationId: deleteSite
+      responses: { "204": { description: Deleted } }
