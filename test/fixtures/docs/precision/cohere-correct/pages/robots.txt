@@ -1,0 +1,14 @@
+<!-- lockstep fixture
+site: docs.cohere.com (Fern)
+url: https://docs.cohere.com/robots.txt
+recorded: 2026-12-01
+license: excerpt of Cohere's public API reference, copyright Cohere. Trimmed for Lockstep's docs-check precision test; not for redistribution.
+trim: as served
+-->
+User-Agent: *
+Allow: /
+Allow: /api/fern-docs/favicon.ico
+Allow: /api/fern-docs/og
+Disallow: /api/fern-docs/
+
+Sitemap: https://docs.cohere.com/sitemap.xml
