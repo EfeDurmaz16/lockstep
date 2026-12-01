@@ -1,0 +1,5 @@
+{
+  "exit": 0,
+  "stdout": "{\"format\": \"lockstep.changeset/1\", \"wire\": [{\"rule\": \"api-path-removed-without-deprecation\", \"level\": \"error\", \"direction\": \"request\", \"text\": \"api path removed without deprecation\", \"operationKey\": \"GET /v1/things/{id}\"}], \"causes\": [{\"id\": \"wc_000000000001\", \"rule\": \"api-path-removed-without-deprecation\", \"severity\": \"high\", \"operations\": [\"GET /v1/things/{id}\"]}], \"surface\": {\"ts:bench\": [{\"package\": \"ts:bench\", \"symbol\": \"ts:things.get\", \"symbolKind\": \"method\", \"change\": \"removed\", \"rule\": \"ts.method.removed\", \"before\": {\"id\": \"ts:things.get\", \"name\": \"things.get\", \"kind\": \"method\"}, \"causes\": [\"wc_000000000001\"]}], \"mcp:bench-mcp\": []}, \"decisions\": {}, \"verdict\": {\"conclusion\": \"failure\", \"title\": \"1 breaking change\", \"noChange\": false}, \"findings\": []}",
+  "stderr": ""
+}
