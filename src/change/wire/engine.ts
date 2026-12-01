@@ -6,12 +6,12 @@
  * turn into the reduced-coverage banner. There is no lookup on PATH: a binary of unknown version
  * breaks the argument parse.
  */
-import { createHash } from "node:crypto";
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import type { RuntimeContext } from "../../runtime/context.js";
 import { ArchiveRefused, untarGz } from "../../runtime/archive.js";
 import type { Dialect } from "../../source/document.js";
+import { sha256Hex } from "../../kit/manifest.js";
 import type { EngineInfo } from "../model.js";
 import { MODEL_VERSION } from "./model-table.js";
 import { OASDIFF_PIN, type OasdiffPin, type Platform } from "./pin.js";
@@ -64,10 +64,6 @@ export function cachedBinaryPath(runtime: RuntimeContext, platform: Platform, pi
 export function assetUrl(runtime: RuntimeContext, platform: Platform, pin: OasdiffPin = OASDIFF_PIN): string {
   const path = pin.urlTemplate.replaceAll("{version}", pin.version).replaceAll("{asset}", pin.assets[platform]);
   return `${runtime.endpoints.githubWeb.replace(/\/+$/, "")}${path}`;
-}
-
-function sha256Hex(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
 }
 
 function fileSha256(path: string): string {

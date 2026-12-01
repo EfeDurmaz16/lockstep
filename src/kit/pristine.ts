@@ -67,17 +67,33 @@ export function gitReaderFor(kitDir: string, runtime: RuntimeContext): GitReader
   const prefix = relative(root, real(kitDir)).split(sep).join("/");
   const inRepo = (path: string): string => (prefix ? `${prefix}/${path}` : path);
   const run = (args: string[]) => runtime.spawn.run(git, ["-C", root, "-c", "core.quotepath=off", ...args], { cwd: root, timeoutMs: GIT_TIMEOUT_MS, outputCapBytes: GIT_OUTPUT_CAP });
+  // One reader serves one merge: baseOf asks the record's history once per edited file, so the history is read
+  // once and every blob once, not one `git log` per file.
+  const logs = new Map<string, Promise<string[]>>();
+  const shown = new Map<string, Promise<string | undefined>>();
+  const memo = <T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>): Promise<T> => {
+    let hit = cache.get(key);
+    if (!hit) {
+      hit = load();
+      cache.set(key, hit);
+    }
+    return hit;
+  };
   return {
-    async log(path, limit) {
-      const result = await run(["log", `-n${Math.max(1, Math.floor(limit))}`, "--format=%H", "--", inRepo(path)]);
-      if (result.exit !== 0) return [];
-      return result.stdout.split("\n").map((line) => line.trim()).filter((line) => /^[0-9a-f]{40,64}$/.test(line));
+    log(path, limit) {
+      return memo(logs, `${limit}\0${path}`, async () => {
+        const result = await run(["log", `-n${Math.max(1, Math.floor(limit))}`, "--format=%H", "--", inRepo(path)]);
+        if (result.exit !== 0) return [];
+        return result.stdout.split("\n").map((line) => line.trim()).filter((line) => /^[0-9a-f]{40,64}$/.test(line));
+      });
     },
-    async show(commit, path) {
-      if (!/^[0-9a-f]{40,64}$/.test(commit)) return undefined;
-      const result = await run(["show", `${commit}:${inRepo(path)}`]);
-      if (result.exit !== 0 || result.outputCapped) return undefined;
-      return Buffer.from(result.stdoutBytes).toString("utf8");
+    show(commit, path) {
+      if (!/^[0-9a-f]{40,64}$/.test(commit)) return Promise.resolve(undefined);
+      return memo(shown, `${commit}:${path}`, async () => {
+        const result = await run(["show", `${commit}:${inRepo(path)}`]);
+        if (result.exit !== 0 || result.outputCapped) return undefined;
+        return Buffer.from(result.stdoutBytes).toString("utf8");
+      });
     },
   };
 }

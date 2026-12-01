@@ -24,7 +24,7 @@ import { isGraphqlSource } from "../graphql.js";
 import { planPaths } from "../kit/apply.js";
 import { generateKit, kitFiles } from "../kit/generate.js";
 import { inputsOf, PROJECT_FILE, projectLoadOptions, type KitSources } from "../kit/inputs.js";
-import { ARTIFACT_MANIFEST_FILE, parseArtifactManifestJson, RELEASE_MANIFEST_FILE, sha256Hex, type ArtifactManifestV2 } from "../kit/manifest.js";
+import { ARTIFACT_MANIFEST_FILE, gitBlobId, parseArtifactManifestJson, RELEASE_MANIFEST_FILE, sha256Hex, type ArtifactManifestV2 } from "../kit/manifest.js";
 import { gitMergeFile, mergeKit, type MergeOutcome, type ThreeWay } from "../kit/merge.js";
 import { classify, CUSTOM_FILE, emptySeal, formatSeal, IGNORE_FILE, INPUT_FILES, isStatePath, NEW_SUFFIX, ownershipOf, readSeal } from "../kit/ownership.js";
 import { CHANGELOG_FILE, formatRelease, RELEASE_FILE } from "../kit/release.js";
@@ -42,7 +42,6 @@ import {
   branchState,
   closedWithDigest,
   defaultBranch,
-  gitBlobOf,
   markerDigest,
   pushCommit,
   snapshotAt,
@@ -281,7 +280,7 @@ async function planKit(target: TrainTarget, context: TrainContext, tree: TargetT
     const sha = tree.blobs.get(path);
     if (theirs !== undefined && (RECORDS.has(path) || INPUT_FILES.has(path))) {
       // The records and the generation inputs are always the new bytes.
-      if (sha !== gitBlobOf(theirs)) write[path] = theirs;
+      if (sha !== gitBlobId(theirs)) write[path] = theirs;
       continue;
     }
     if (classify(path, ownership) !== "generated") continue;
@@ -290,7 +289,7 @@ async function planKit(target: TrainTarget, context: TrainContext, tree: TargetT
     if (path === PROJECT_FILE && sha !== undefined) continue;
     if (!custom) {
       if (theirs !== undefined) {
-        if (sha !== gitBlobOf(theirs)) write[path] = theirs;
+        if (sha !== gitBlobId(theirs)) write[path] = theirs;
         if (edited(path)) overwritten.push(path);
       } else if (sha !== undefined && recordBlob.has(path)) {
         remove.push(path);
@@ -301,7 +300,7 @@ async function planKit(target: TrainTarget, context: TrainContext, tree: TargetT
     const recorded = recordBlob.has(path);
     if (seal.files[path] || edited(path) || (recorded && sha === undefined) || (!recorded && sha !== undefined) || tree.blobs.has(`${path}${NEW_SUFFIX}`)) interesting.add(path);
     else if (theirs !== undefined) {
-      if (sha !== gitBlobOf(theirs)) write[path] = theirs;
+      if (sha !== gitBlobId(theirs)) write[path] = theirs;
     } else if (sha !== undefined) remove.push(path);
   }
   for (const path of Object.keys(seal.files)) if (classify(path, ownership) === "generated") interesting.add(path);
@@ -379,7 +378,7 @@ function bodyOf(target: TrainTarget, context: TrainContext, input: { name: strin
 }
 
 function digestOf(target: TrainTarget, base: string, changes: readonly TreeChange[], body: string): string {
-  return createHash("sha256").update(JSON.stringify([target.id, base, changes.map((change) => [change.path, change.remove ? null : gitBlobOf(change.content ?? "")]), body])).digest("hex").slice(0, 20);
+  return createHash("sha256").update(JSON.stringify([target.id, base, changes.map((change) => [change.path, change.remove ? null : gitBlobId(change.content ?? "")]), body])).digest("hex").slice(0, 20);
 }
 
 /* ------------------------------------------------------------------------
@@ -445,7 +444,7 @@ export async function planTarget(target: TrainTarget, context: TrainContext): Pr
   const headSources: KitSources = { ...sources, ...(releaseText !== undefined ? { release: releaseText } : {}) };
   const head = generateFor(context, headSources);
   const kit = await planKit(target, context, tree, head.files, previous);
-  if (releaseText !== undefined && tree.blobs.get(RELEASE_FILE) !== gitBlobOf(releaseText)) kit.write[RELEASE_FILE] = releaseText;
+  if (releaseText !== undefined && tree.blobs.get(RELEASE_FILE) !== gitBlobId(releaseText)) kit.write[RELEASE_FILE] = releaseText;
 
   const changes: TreeChange[] = [
     ...Object.keys(kit.write).map((path) => ({ path: repoPathOf(target, path), content: kit.write[path]! })),

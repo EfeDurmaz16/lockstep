@@ -62,13 +62,14 @@ const DIGEST = /^sha256:[a-f0-9]{64}$/;
 const UNRECORDED: Digest = "sha256:";
 
 /** sha256 hex of a file's bytes; a string is read as UTF-8. The one hash the record, the seal and verify use. */
-export function sha256Hex(bytes: Buffer | string): string {
+export function sha256Hex(bytes: Uint8Array | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The id git gives these bytes as a blob. */
-export function gitBlobId(bytes: Buffer): string {
-  return createHash("sha1").update(`blob ${bytes.byteLength}\0`).update(bytes).digest("hex");
+/** The id git gives these bytes as a blob; a string is read as UTF-8. */
+export function gitBlobId(bytes: Buffer | string): string {
+  const raw = typeof bytes === "string" ? Buffer.from(bytes, "utf8") : bytes;
+  return createHash("sha1").update(`blob ${raw.byteLength}\0`).update(raw).digest("hex");
 }
 
 function byPath(left: string, right: string): number {

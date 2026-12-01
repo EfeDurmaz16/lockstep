@@ -14,7 +14,6 @@
  * the next run adopts, never a pull request with no code.
  */
 import { GitHubApiError, repoName, repoPath, type GitHubClient, type RepoRef } from "../github/client.js";
-import { gitBlobId } from "../kit/manifest.js";
 
 export const BRANCH_PREFIX = "lockstep/";
 /** The commit trailer that marks a commit as the train's. The old sync's trailer is read too. */
@@ -29,10 +28,6 @@ export function assertBranchAllowed(branch: string): void {
   if (!branch.startsWith(BRANCH_PREFIX) || branch.length === BRANCH_PREFIX.length || !plain) {
     throw new Error(`branch "${branch}" is not allowed: the train writes only to a branch of its own under ${BRANCH_PREFIX}`);
   }
-}
-
-export function gitBlobOf(text: string): string {
-  return gitBlobId(Buffer.from(text, "utf8"));
 }
 
 export function trainMarker(id: string, digest: string): string {
