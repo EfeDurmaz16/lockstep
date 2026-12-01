@@ -47,12 +47,14 @@ export function corpusSpecIds(root: string): { ids: string[]; unpinned: string[]
   return { ids: [...new Set(ids)], unpinned };
 }
 
-const STRICT_TS = {
+export const STRICT_TS = {
   strict: true,
   exactOptionalPropertyTypes: true,
   noUncheckedIndexedAccess: true,
   verbatimModuleSyntax: true,
   skipLibCheck: false,
+  // The kits import their own modules by .ts path; tsc accepts that only with noEmit (kept true here).
+  allowImportingTsExtensions: true,
   noEmit: true,
   target: "ES2022",
   module: "NodeNext",
@@ -73,8 +75,14 @@ async function strictTsc(ctx: Pr6Context, kitDir: string, scratch: string): Prom
   return `strict tsc: ${errors} errors, first: ${lastLines(result.stdout.split("\n").find((line) => line.includes("error TS")) ?? result.stderr, 1)}`;
 }
 
+/** The dependencies a kit's pyproject.toml declares. */
+export function kitRequirements(kitDir: string): string[] {
+  const toml = existsSync(join(kitDir, "pyproject.toml")) ? readFileSync(join(kitDir, "pyproject.toml"), "utf8") : "";
+  return [...(/^\s*dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(toml)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+}
+
 /** One uv venv per requirement set, in the bench cache. */
-async function pythonVenv(ctx: Pr6Context, requirements: readonly string[]): Promise<{ venv?: string; why?: string }> {
+export async function pythonVenv(ctx: Pr6Context, requirements: readonly string[]): Promise<{ venv?: string; why?: string }> {
   return ctx.once(`venv:${[...requirements].sort().join(",")}`, async () => {
     const venv = join(ctx.inputs.cacheDir, "gates-pr6-venvs", sha256([...requirements].sort().join("\n")).slice(0, 16));
     const python = join(venv, "bin", "python");
@@ -84,7 +92,8 @@ async function pythonVenv(ctx: Pr6Context, requirements: readonly string[]): Pro
       if (made.exit !== 0) return { why: `uv venv failed: ${lastLines(made.stderr)}` };
     }
     if (requirements.length) {
-      const installed = await runProcess("uv", ["pip", "install", "--python", python, "--quiet", ...requirements], { timeoutMs: 600_000 });
+      // --python gets the venv directory: uv 0.11.26 refuses the symlinked interpreter inside it.
+      const installed = await runProcess("uv", ["pip", "install", "--python", venv, "--quiet", ...requirements], { timeoutMs: 600_000 });
       if (installed.exit !== 0) return { why: `uv pip install failed: ${lastLines(installed.stderr)}` };
     }
     return { venv };
@@ -94,9 +103,7 @@ async function pythonVenv(ctx: Pr6Context, requirements: readonly string[]): Pro
 async function pyrightStrict(ctx: Pr6Context, kitDir: string, scratch: string): Promise<string | undefined> {
   const pkg = pythonPackageDir(kitDir);
   if (!pkg) return "no Python package";
-  const toml = existsSync(join(kitDir, "pyproject.toml")) ? readFileSync(join(kitDir, "pyproject.toml"), "utf8") : "";
-  const requirements = [...(/^\s*dependencies\s*=\s*\[([\s\S]*?)\]/m.exec(toml)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
-  const env = await pythonVenv(ctx, requirements);
+  const env = await pythonVenv(ctx, kitRequirements(kitDir));
   if (!env.venv) return `pyright not run: ${env.why}`;
   const config = join(scratch, "pyrightconfig.json");
   writeFileSync(config, JSON.stringify({ include: [pkg], typeCheckingMode: "strict", pythonVersion: "3.9", venvPath: join(env.venv, ".."), venv: env.venv.split("/").at(-1) }, null, 2));

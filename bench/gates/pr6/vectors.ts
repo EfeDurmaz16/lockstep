@@ -8,6 +8,7 @@ import { dataPath } from "../../core/paths.js";
 import { cliToolRunner } from "../../core/tools.js";
 import { CannotScore, type MeasureLine, type OrgMeasure } from "../../truth/tools/org.js";
 import { absentCommand, count, lastLines, proportion, type Pr6Context, type VectorResultJson, type VectorRunJson } from "./context.js";
+import { deprecationMarkers, polishedDocs, type RowCheck, typedErrorBodies, userAgentRow } from "./divergence.js";
 import { manifestOf } from "./kits.js";
 
 /** The catalog size the design fixes (9.3); fewer listed vectors count as missing. */
@@ -180,12 +181,16 @@ const VECTOR_ROWS: Array<{ rows: number[]; what: string; ids: RegExp }> = [
 
 /** Rows this scorer cannot compute yet; they stay open (fail closed) with the reason printed. */
 const UNCOMPUTED: Record<number, string> = {
-  7: "static deprecation-marker check per language is not computed by this scorer yet",
-  8: "per-language compile check of typed error bodies is not computed by this scorer yet",
-  9: "the PR 1 fact user-agent is read by the bench runner, not by this scorer",
-  13: "polished-summary presence in the three doc comments is not computed by this scorer yet",
   14: "the runKitGates per-language result lines are not computed by this scorer yet",
 };
+
+/** Rows 7, 8, 9 and 13: static and compile checks on the kits (bench/gates/pr6/divergence.ts). */
+const KIT_ROWS: Array<{ row: number; check: (ctx: Pr6Context) => Promise<RowCheck> }> = [
+  { row: 7, check: deprecationMarkers },
+  { row: 8, check: typedErrorBodies },
+  { row: 9, check: userAgentRow },
+  { row: 13, check: polishedDocs },
+];
 
 function vectorRow(results: readonly VectorResultJson[], ids: RegExp): { closed: boolean; detail: string } {
   const own = results.filter((result) => ids.test(result.id));
@@ -199,7 +204,7 @@ function vectorRow(results: readonly VectorResultJson[], ids: RegExp): { closed:
 
 export async function divergence(ctx: Pr6Context): Promise<OrgMeasure> {
   const lines: MeasureLine[] = [];
-  const notes: string[] = ["the CLI and MCP halves of rows 2 and 4 belong to PR 7 and are not counted here"];
+  const notes: string[] = ["the CLI and MCP halves of rows 2 and 4 belong to PR 7 and are not counted here; row 9 counts the TypeScript, Python and Go readings and prints the CLI and MCP ones"];
   const open = new Map<number, string>();
   let vectorResults: VectorResultJson[] | undefined;
   try {
@@ -244,6 +249,17 @@ export async function divergence(ctx: Pr6Context): Promise<OrgMeasure> {
     }
     for (const row of [11, 12]) if (!closed) open.set(row, `names and pins: ${details.join("; ")}`);
     lines.push({ key: "row 11,12", n: 1, value: closed ? 1 : 0, detail: `bindings (PR 3 bind itself is not run): ${details.join("; ")}` });
+  }
+  for (const { row, check } of KIT_ROWS) {
+    let result: RowCheck;
+    try {
+      result = await check(ctx);
+    } catch (error) {
+      if (!(error instanceof CannotScore)) throw error;
+      result = { closed: false, detail: `not measured: ${error.message}` };
+    }
+    if (!result.closed) open.set(row, result.detail);
+    lines.push({ key: `row ${row}`, n: 1, value: result.closed ? 1 : 0, detail: result.detail });
   }
   for (const [row, why] of Object.entries(UNCOMPUTED)) {
     open.set(Number(row), why);
