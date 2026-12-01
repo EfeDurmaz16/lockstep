@@ -42,6 +42,7 @@ export function isLocalHost(host: string): boolean {
 }
 
 /**
+ * A host the user or the spec's servers name is api first, even on a local name. Then
  * localhost: loopback names and addresses, *.local, *.test, host.docker.internal, and private address literals.
  * api: a host in the context, or a placeholder host. third-party: any other host when at least one API host is known.
  * unknown: any other host when no API host is known. No host at all (a bare path) addresses the API when one is known.
@@ -49,6 +50,8 @@ export function isLocalHost(host: string): boolean {
 export function classifyHost(host: string | undefined, context: HostContext): HostClass {
   const known = new Set([...context.apiHosts, ...context.specServers, ...context.userHosts].map(hostName).filter(Boolean));
   if (host === undefined || !host.trim()) return known.size ? "api" : "unknown";
+  // A host the user (--host) or the spec's servers name is the API even on a reserved local name (api.harbor.test).
+  if ([...context.specServers, ...context.userHosts].some((item) => hostName(item) === hostName(host))) return "api";
   if (isLocalHost(host)) return "localhost";
   if (PLACEHOLDER.test(host.trim())) return "api";
   if (known.has(hostName(host))) return "api";
