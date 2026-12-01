@@ -13,6 +13,7 @@ import type { ChangeSet } from "../change/model.js";
 import { canonicalJson } from "../corpus-registry.js";
 import { atomicWriteGenerated } from "../safe-write.js";
 import { contentDigest } from "../source/document.js";
+import { changeSetJson } from "../change/changeset.js";
 import { CHANGELOG_FILE, RELEASE_FILE, RELEASE_SCHEMA, formatRelease, parseChangelog, parseRelease, withEntry, type ReleaseEntry, type ReleaseState } from "./release.js";
 
 export interface ReleaseWrite {
@@ -42,7 +43,7 @@ export function nextRelease(state: ReleaseState, set: ChangeSet, notes: { change
     ...(level ? { level } : {}),
     base: set.base.digest,
     head: set.head.digest,
-    changeSet: contentDigest(canonicalJson(set)),
+    changeSet: contentDigest(changeSetJson(set)),
     ...(Object.keys(packages).length ? { packages } : {}),
     notes: notes.changelog,
     ...(notes.migration !== undefined && notes.migration.trim() !== "" ? { migration: notes.migration } : {}),
