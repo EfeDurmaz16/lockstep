@@ -173,7 +173,9 @@ async function runLanguage(kitDir: string, identity: KitIdentity, target: SdkTar
     const spawnOptions: SpawnOptions = {
       cwd: gate.cwd,
       envAllow: TOOLCHAIN_ENV,
-      ...(target === "go" ? { env: GO_ENV } : {}),
+      // The Go toolchain runs below normal priority: on a small kit it has slack, and its compiles would take
+      // cores from the checker processes while they load the compiler, whose typecheck ends last.
+      ...(target === "go" ? { env: GO_ENV, lowPriority: true } : {}),
       timeoutMs: gate.timeoutMs,
       ...(signal ? { signal } : {}),
     };
