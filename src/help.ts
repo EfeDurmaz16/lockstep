@@ -214,7 +214,7 @@ Uses api.spec and generate.out from lockstep.yaml when omitted.
   check: `lockstep check [spec]
   subjects   [--kit <dir> | --gen] [--subject <id>]... | [--published <npm:name[@v] | pypi:name[@v] | dir>]...
   target     [--base-url <url>] [--allow-writes <host>]... [--replay <run dir | file.har>] [--emulate <service>]
-  input      [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
+  input      [--spec <file>] [--scenarios <file>] [--cases <file>] [--write-cases] [--seed <n>] [--limit <cases>] [--evolve | --evolve=gate]
   safety     [--plan] [--max-requests <n>] [--rps <n>] [--teardown <run dir>] [--keep-values] [--trust-subjects] [--no-tag]
   verdict    [--baseline <file>] [--update-baseline --reason <text> [--ticket <t>] [--expires <date>]] [--self-test]
   output     [--record <dir>] [--report <file.html>] [--json] [--max-omitted <n|n%>]
@@ -261,6 +261,9 @@ placeholder and the proxy swaps it on requests it admits
 (--trust-subjects hands it to kit subjects, for signing schemes).
 --replay answers from a recorded run. --emulate starts a loopback
 fixture of the supported emulate peer and checks it read-only.
+
+--spec <file> names the spec like the first argument; both given must
+name one spec.
 
 Input: cases derived from the spec, and flows (list then get, create
 then read back). --scenarios <file> runs the flows of that file and

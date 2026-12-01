@@ -190,7 +190,11 @@ export async function run(ctx: CommandContext): Promise<number | void> {
   /* ---- the project and the spec */
   const project = projectOf(argv);
   refuseStub("check", argv, project);
-  const named = plainArgs(argv)[0];
+  // --spec <file> is the first argument by name; both given must name one spec.
+  const positional = plainArgs(argv)[0];
+  const flagged = arg("--spec", argv);
+  if (positional !== undefined && flagged !== undefined && specRef(positional) !== specRef(flagged)) return refuse(`--spec ${flagged} and the spec argument ${positional} name two specs; pass one of them.`);
+  const named = flagged ?? positional;
   const spec = named !== undefined ? specRef(named) : project?.spec;
   if (spec === undefined) return refuse("Need an OpenAPI file, or api.spec in lockstep.yaml. Run lockstep help check.");
   const remote = remoteRefOptions();
