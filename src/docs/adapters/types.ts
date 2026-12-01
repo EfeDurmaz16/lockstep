@@ -1,6 +1,7 @@
 // The port between a docs platform and the docs model (design PR 9 section 3.5). An adapter returns the
 // raw blocks of one page; model.ts turns them into TabGroup and DocBlock, so an adapter never classifies
 // or lowers.
+import type { OperationKey } from "../../match/key.js";
 import type { Digest } from "../../source/document.js";
 import type { EndpointRef, PageRef, ParamDoc, Platform, Rendition, SiteManifest, TabGroup } from "../types.js";
 
@@ -18,12 +19,17 @@ export interface RawBlock {
   rendition: Rendition;
   headingPath: string[];
   info: string;
+  /** The line before the block: an HTML or MDX comment (fence contract keys) or a prose line. */
   commentBefore?: string;
+  /** The last prose sentence before the block, when no other block sits between (bind.ts prose-verb and adjacency). */
+  proseBefore?: string;
 }
 
 export interface RawGroup {
   blocks: RawBlock[];
   source: TabGroup["source"];
+  /** The operation the platform binds the group to (spec x-codeSamples, a Fern endpoint, a ReadMe api page). */
+  operation?: OperationKey;
 }
 
 /** PLAN writes extract(page): TabGroup[]. The raw form is returned here, and model.ts turns it into TabGroup and DocBlock. */

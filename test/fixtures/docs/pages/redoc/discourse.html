@@ -1,0 +1,30 @@
+<!-- lockstep fixture
+site: docs.discourse.org (Redoc)
+url: https://docs.discourse.org/
+recorded: 2026-12-01
+license: excerpt of Civilized Discourse Construction Kit's public documentation, copyright Civilized Discourse Construction Kit. Trimmed to at most 60 lines of vendor text for Lockstep's adapter tests; not for redistribution.
+trim: none: the page as served (a redoc element with spec-url)
+-->
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Discourse API Docs</title>
+    <!-- needed for adaptive design -->
+    <link rel="shortcut icon" href="favicon.png" type="image/x-icon" />
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <!--
+    ReDoc doesn't change outer page styles
+    -->
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <redoc spec-url='https://docs.discourse.org/openapi.json' lazy-rendering theme='{"logo": {"gutter": "20px"}}'></redoc>
+    <script src="https://cdn.jsdelivr.net/npm/redoc@2/bundles/redoc.standalone.js"></script>
+  </body>
+</html>

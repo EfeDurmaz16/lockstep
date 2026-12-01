@@ -1,0 +1,21 @@
+<!-- lockstep fixture
+site: docs.perplexity.ai (Mintlify)
+url: https://docs.perplexity.ai/getting-started/quickstart
+recorded: 2026-12-01
+license: excerpt of Perplexity's public documentation, copyright Perplexity. Trimmed to at most 60 lines of vendor text for Lockstep's adapter tests; not for redistribution.
+trim: rendered page; pre elements of the same first 12 blocks kept (12 distinct), each cut to its first 2 lines
+-->
+<!doctype html><html><body>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>pip install openai&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>npm install openai&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>pip install perplexityai&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>npm install @perplexity-ai/perplexity_ai&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>export PERPLEXITY_API_KEY="your_api_key_here"&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>setx PERPLEXITY_API_KEY "your_api_key_here"&#10;# setx applies to new terminals; open a new one before you continue</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>test -n "$PERPLEXITY_API_KEY" &amp;&amp; echo "PERPLEXITY_API_KEY is set" || echo "PERPLEXITY_API_KEY is not set"&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>if ($env:PERPLEXITY_API_KEY) { "PERPLEXITY_API_KEY is set" } else { "PERPLEXITY_API_KEY is not set" }&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>from openai import OpenAI&#10;import os</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>import OpenAI from 'openai';&#10;</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>curl -X POST 'https://api.perplexity.ai/orchestrator/v1/chat/completions' \&#10;  -H "Authorization: Bearer $PERPLEXITY_API_KEY" \</code></pre>
+<pre class="shiki shiki-themes github-light-default dark-plus"><code>{&#10;  "id": "chatcmpl-5Hdhif5kn3w47ZFbFVKe86IS9NY9P",</code></pre>
+</body></html>

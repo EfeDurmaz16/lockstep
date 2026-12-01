@@ -100,6 +100,13 @@ export type DocValue =
   | { t: "arr"; items: DocValue[] }
   | { t: "obj"; fields: Array<[key: string, value: DocValue]> };
 
+/** A JSON value as a DocValue with no holes. Hole finding is holes.ts' job, on the lowered value. */
+export function docValueFromJson(value: JsonValue): DocValue {
+  if (value === null || typeof value !== "object") return { t: "lit", v: value };
+  if (Array.isArray(value)) return { t: "arr", items: value.map(docValueFromJson) };
+  return { t: "obj", fields: Object.entries(value).map(([key, field]) => [key, docValueFromJson(field)]) };
+}
+
 /**
  * The JSON value a DocValue stands for once its holes are filled. Undefined when any hole inside it has no
  * value: a partly filled request is not a request the docs show, so it is never built. Object keys keep their
@@ -236,6 +243,8 @@ export interface TabGroup {
   headingPath: string[];
   blocks: DocBlock[];
   source: "platform-tabs" | "code-group" | "adjacent-fences" | "spec-samples" | "single";
+  /** The operation the platform binds the group to, as the page states it (adapters RawGroup.operation). */
+  operation?: OperationKey;
 }
 
 export interface BindingEvidence {
@@ -260,7 +269,8 @@ export interface EndpointRef {
   path: string;
   file: string;
   line: number;
-  source: "frontmatter" | "heading" | "prose";
+  /** page-data: the platform's own page data names the operation (a ReadMe ssr-props api, a Fern endpoint island). */
+  source: "frontmatter" | "page-data" | "heading" | "prose";
 }
 export interface ParamDoc {
   file: string;
