@@ -25,7 +25,6 @@ import { arg, argsAll } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { projectOf, refuseStub, remoteRefOptions, sources, specRef } from "./shared.js";
 import { CONTROL_ID } from "../subjects/control.js";
-import { parsePublishedRef, publishedExtra } from "../subjects/published.js";
 import type { PublishedRef } from "../subjects/types.js";
 
 /* ------------------------------------------------------------------------------------------------
@@ -175,8 +174,10 @@ export async function run(ctx: CommandContext): Promise<number | void> {
   }
   const subjects = argsAll("--subject", argv);
   const publishedRefs: PublishedRef[] = [];
+  // Loaded only for a run that names a package: it brings the reader with it.
+  const published = argsAll("--published", argv).length > 0 ? await import("../subjects/published.js") : undefined;
   for (const text of argsAll("--published", argv)) {
-    const ref = parsePublishedRef(text, process.cwd());
+    const ref = published!.parsePublishedRef(text, process.cwd());
     if ("bad" in ref) return refuse(ref.bad);
     publishedRefs.push(ref);
   }
@@ -202,7 +203,7 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     load: { ...projectLoadOptions(project), ...(remote ?? {}), ...(text !== undefined ? { text } : {}) },
     ...(arg("--kit", argv) !== undefined ? { kit: arg("--kit", argv)! } : {}),
     ...(argv.includes("--gen") ? { gen: true } : {}),
-    ...(publishedRefs.length > 0 ? { subjects: [CONTROL_ID], published: publishedRefs, extra: publishedExtra(publishedRefs) } : subjects.length ? { subjects } : {}),
+    ...(publishedRefs.length > 0 ? { subjects: [CONTROL_ID], published: publishedRefs, extra: published!.publishedExtra(publishedRefs) } : subjects.length ? { subjects } : {}),
     ...(url !== undefined ? { baseUrl: url } : {}),
     ...(allowWrites.length ? { allowWrites } : {}),
     ...(replay !== undefined ? { replay } : {}),
