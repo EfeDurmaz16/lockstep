@@ -18,7 +18,7 @@ import { formatLock, LOCK_FORMAT, lockFrom } from "../src/lock/v2.js";
 import { contentDigest } from "../src/source/document.js";
 import { parseReleaseManifest, proofInputs, proveArtifactManifest } from "../src/artifact-proof.js";
 import { commandGeneration } from "../src/commands/shared.js";
-import { readRepoKit, repoKitInputs } from "../src/github/kit.js";
+import { repoSources, targetInputs } from "../src/train/plan.js";
 import { graphOfView } from "../src/graph/legacy.js";
 import { generateKit, writeKit } from "../src/kit/generate.js";
 import { loadProjectFile } from "../src/project.js";
@@ -234,7 +234,7 @@ describe("inputsFingerprint", () => {
 });
 
 describe("the six call paths of today resolve one kit to one inputsFingerprint (design-pr3 M2.2)", () => {
-  it("generate, verify, pr-check through github/kit.ts, upgrade, polish and the publish proof", async () => {
+  it("generate, verify, sync through the train's repository reader, upgrade, polish and the publish proof", async () => {
     // One kit that is its own project (generate.out: .): Harbor's spec copy and the user's lockstep.yaml, generated once.
     const kit = scratch();
     copyFileSync(join(HARBOR_DIR, "openapi.yaml"), join(kit, "openapi.yaml"));
@@ -250,15 +250,15 @@ describe("the six call paths of today resolve one kit to one inputsFingerprint (
     const upgrade = commandGeneration([], project, kit, project.spec!, text).inputs;
     // verify: the inputs verifyKit regenerates from.
     const verify = verifyInputs(kit, { cwd: kit, project, specOverride: project.spec!, sanitizeIds: true });
-    // pr-check: the kit's files as the repository holds them, read the way github/sync.ts reads them.
+    // sync: the kit's files as a target repository holds them, read the way the release train reads them.
     const release = parseReleaseManifest(JSON.parse(readFileSync(join(kit, "release-manifest.json"), "utf8")));
-    const repo = await readRepoKit(async (name) => (existsSync(join(kit, name)) ? readFileSync(join(kit, name), "utf8") : undefined), "openapi.yaml");
-    const prCheck = repoKitInputs({ project, specText: text, version: release.version, ...repo });
+    const repo = await repoSources(async (name) => (existsSync(join(kit, name)) ? readFileSync(join(kit, name), "utf8") : undefined));
+    const sync = targetInputs(repo.sources, { cwd: kit, project, spec: { input: project.spec!, text } });
     // The publish proof: the project read back from the kit and its release facts.
     const proof = proofInputs(kit, release);
 
     const reference = inputsFingerprint(generate);
-    const paths = { verify, prCheck, upgrade, polish, proof };
+    const paths = { verify, sync, upgrade, polish, proof };
     for (const [name, inputs] of Object.entries(paths)) expect(inputsFingerprint(inputs), name).toBe(reference);
     // And they regenerate the kit as it is on disk.
     const proved = proveArtifactManifest(kit, release);
