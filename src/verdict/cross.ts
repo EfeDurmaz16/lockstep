@@ -17,7 +17,7 @@
  * query value (`%20` and `+` read as one space in a query), headers the spec does not name (user
  * agents, SDK telemetry, run tags), a returned key's case and separators (`createdAt`, `created_at`),
  * null against absent in a returned value (a caller reading the field gets no value either way), and
- * a returned date-time written in two spellings of one instant.
+ * a date-time with an offset written in two spellings of one instant (`Z` and `+00:00`), sent or returned.
  *
  * Which side matches the spec: for a request field, a subject whose own call drew a request finding
  * naming that field differs from the spec, and one with no request finding on the call matches it;
@@ -73,6 +73,8 @@ export interface CrossTable {
   same: number;
   /** Calls one subject made and another could not (not provable): never compared. */
   notCompared: number;
+  /** Compared calls whose inputs differ by subject (a flow step fed by an earlier answer): their requests are not compared. */
+  inputsDiffer: number;
   rows: CrossRow[];
   summary: CrossSummaryRow[];
 }
@@ -288,7 +290,7 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
     for (const owner of owners) findingsOf.set(owner, [...(findingsOf.get(owner) ?? []), finding]);
   }
 
-  const table: CrossTable = { schema: "lockstep.cross/v1", subjects: [...subjects], compared: 0, same: 0, notCompared: 0, rows: [], summary: [] };
+  const table: CrossTable = { schema: "lockstep.cross/v1", subjects: [...subjects], compared: 0, same: 0, notCompared: 0, inputsDiffer: 0, rows: [], summary: [] };
   const summary = new Map<string, CrossSummaryRow>();
   const callIds = new Set<string>();
   for (const subject of subjects) for (const id of bySubject.get(subject)?.keys() ?? []) callIds.add(id);
@@ -324,13 +326,17 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
       summary.set(key, entry);
     };
 
-    // The request: the first attempt of each subject, beside the control's.
+    // The request: the first attempt of each subject, beside the control's. A flow step whose input took a value
+    // from an earlier answer can hold another id on each subject; its request is then not compared, only what follows.
+    const inputs = ran.map((call) => JSON.stringify(call.row.call.input));
+    const sameInput = inputs.every((one) => one === inputs[0]);
+    if (!sameInput) table.inputsDiffer += 1;
     const firsts = ran.map((call) => call.records.find((record) => record.admitted) ?? call.records[0]);
-    if (firsts.every((record) => record !== undefined)) {
-      const fields = firsts.map((record) => requestFields(record!, named));
+    if (sameInput && firsts.every((record) => record !== undefined)) {
+      const fields = firsts.map((record) => valueNormal(requestFields(record!, named)));
       const controlCall = bySubject.get(control)?.get(callId);
       const controlFirst = controlCall?.records.find((record) => record.admitted);
-      const reference = controlFirst ? requestFields(controlFirst, named) : undefined;
+      const reference = controlFirst ? valueNormal(requestFields(controlFirst, named)) : undefined;
       const keys = new Set(fields.flatMap((one) => [...one.keys()]));
       for (const field of [...keys].sort()) {
         const values = fields.map((one) => one.get(field) ?? "absent");
@@ -350,7 +356,8 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
 
     // Attempts: how many, and the waits between them.
     const attempts = ran.map((call) => attemptsText(call.records));
-    if (!attempts.every((value) => value === attempts[0])) {
+    // A subject that sent nothing is the "sent" row's; its attempts say nothing more.
+    if (!attempts.every((value) => value === attempts[0]) && ran.every((call) => call.records.length > 0)) {
       const naming = (index: number): string[] => own(index).filter((finding) => finding.code.startsWith("LS-ATT") || /retr|attempt/i.test(finding.kind)).map((finding) => finding.code);
       add("attempts", "attempts", attempts, undefined, (index) => (naming(index).length > 0 ? "differs" : "matches"), naming);
     }
@@ -363,7 +370,21 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
       const naming = (index: number): string[] => own(index).filter((finding) => finding.code.startsWith("LS-DEC") || finding.code.startsWith("LS-REQ")).map((finding) => finding.code);
       add("outcome", "outcome", kinds, undefined, (index) => (naming(index).length > 0 ? "differs" : /lost/.test(kinds[index]!) ? "differs" : "matches"), naming);
     } else if (kinds[0] === "value" || kinds[0] === "items") {
-      const wires = ran.map((call) => {
+      // What each subject's own wire held: the last answer for one call; for a walk, the rows of every page in order.
+      const itemsPath = contract.operation(operationKey as OperationKey)?.node.pagination?.value.itemsPath;
+      const wires = ran.map((call, index) => {
+        if (kinds[index] === "items") {
+          if (!itemsPath) return undefined;
+          const rows: unknown[] = [];
+          for (const record of call.records) {
+            const response = record.exchange.response;
+            if (!record.admitted || !response || response.status < 200 || response.status >= 300 || !response.bodyBase64) continue;
+            let at: unknown = json(decode(response.bodyBase64));
+            for (const step of itemsPath) at = isRecord(at) ? at[String(step)] : Array.isArray(at) && typeof step === "number" ? at[step] : undefined;
+            if (Array.isArray(at)) rows.push(...(at as unknown[]));
+          }
+          return valueNormal(flatten(rows, "value", new Map(), { keys: keyNormal, dropNull: true }));
+        }
         const body = call.records.at(-1)?.exchange.response?.bodyBase64;
         const parsed = body ? json(decode(body)) : undefined;
         return parsed === undefined ? undefined : valueNormal(flatten(parsed, "value", new Map(), { keys: keyNormal, dropNull: true }));
@@ -375,9 +396,11 @@ export function crossTable(data: RunData, findings: readonly Finding[], subjects
         // The answer on each subject's own wire: a value that equals it matches the spec's answer.
         const side = (index: number): SpecSide => {
           const wire = wires[index];
-          if (!wire || kinds[index] === "items") return "unclear";
+          if (!wire) return "unclear";
           return (wire.get(field) ?? "absent") === values[index] ? "matches" : "differs";
         };
+        // Each subject returned what its own wire held: the answers differed (a generated value, another id), not the SDKs.
+        if (values.every((_value, index) => side(index) === "matches")) continue;
         const reference = wires[0]?.get(field);
         add("value", field, values, reference ?? (wires[0] ? "absent" : undefined), side, (index) => own(index).filter((finding) => finding.code.startsWith("LS-DEC") && findingNames(finding, field)).map((finding) => finding.code));
       }

@@ -142,7 +142,7 @@ async function fetchOrCopy(ref: PublishedRef, deps: SubjectDeps, work: string): 
 }
 
 /** Env names an install child may inherit: its cache and certificates, never a credential. */
-const INSTALL_ENV = ["HOME", "UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "npm_config_cache", "SSL_CERT_FILE"];
+const INSTALL_ENV = ["UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR", "SSL_CERT_FILE"];
 
 /** One install child, offline first: the cache answers when it can, the registry only when it cannot. */
 async function installOfflineFirst(deps: SubjectDeps, command: string, args: string[], offline: string, online: string[], cwd: string): Promise<{ ok: true } | { ok: false; words: string }> {
@@ -300,6 +300,94 @@ async function preparePython(prepared: Prepared, deps: SubjectDeps): Promise<{ s
   return { site, module: basename(dir), ...(floor ? { floor } : {}) };
 }
 
+/* --------------------------------------------------- TypeScript request types */
+
+/** Interface and type names to the files that declare them, from one text pass over the package's TypeScript. */
+function typeIndex(root: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const stack = [root];
+  while (stack.length > 0) {
+    const dir = stack.pop()!;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const from = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        // Declarations of a published build live under dist/: only dependencies and Lockstep's own build are skipped.
+        if (entry.name !== "node_modules" && entry.name !== ".git" && entry.name !== ".lockstep-build") stack.push(from);
+        continue;
+      }
+      if (!/\.(d\.)?[cm]?ts$/.test(entry.name)) continue;
+      for (const match of readFileSync(from, "utf8").matchAll(/\b(?:interface|type)\s+([A-Za-z_$][\w$]*)/g)) out.set(match[1]!, [...(out.get(match[1]!) ?? []), from]);
+    }
+  }
+  return out;
+}
+
+/**
+ * The top-level property names of the interface or object type `name` declares, read with the TypeScript
+ * parser; "alias" when `name` is a type alias of something else (a union of bodies: the request is the body).
+ */
+function declaredProperties(index: ReadonlyMap<string, string[]>, typeName: string): string[] | "alias" | undefined {
+  const name = typeName.replace(/<.*$/s, "").split(".").pop()!.trim();
+  const ts = typescript();
+  for (const file of index.get(name) ?? []) {
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false);
+    let found: string[] | "alias" | undefined;
+    const visit = (node: import("typescript").Node): void => {
+      if (found) return;
+      if (ts.isTypeAliasDeclaration(node) && node.name.text === name && !ts.isTypeLiteralNode(node.type)) {
+        found = "alias";
+        return;
+      }
+      const members = ts.isInterfaceDeclaration(node) && node.name.text === name ? node.members : ts.isTypeAliasDeclaration(node) && node.name.text === name && ts.isTypeLiteralNode(node.type) ? node.type.members : undefined;
+      if (members) {
+        found = members.flatMap((member) => (ts.isPropertySignature(member) && (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) ? [member.name.text] : []));
+        return;
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const flatName = (name: string): string => name.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+
+/**
+ * A TypeScript request object as its declared type writes it: a wire name the type spells another way
+ * (`accountId` for `account_id`) is renamed, and a body is put whole under `body` when the type holds a
+ * `body` property and none of the body's own fields. Without a declaration the spec's shape decides.
+ */
+export function fitRequestTypes(calls: PublishedBindings["calls"], root: string, contract: SubjectDeps["contract"]): void {
+  const objects = Object.entries(calls).filter(([, call]) => call.style === "object" && call.requestType !== undefined);
+  if (objects.length === 0) return;
+  const index = typeIndex(root);
+  for (const [key, call] of objects) {
+    const declared = declaredProperties(index, call.requestType!);
+    if (!declared) continue;
+    if (declared === "alias") {
+      // The request object is the body itself (Fern's union bodies): its fields go in as they are.
+      delete call.bodyKey;
+      continue;
+    }
+    const props = declared;
+    const operation = contract.operation(key as Parameters<typeof contract.operation>[0]);
+    const node = operation?.body?.media.find((media) => /json/i.test(media.mediaType))?.schema?.node();
+    const fields = node && typeof node.properties === "object" && node.properties !== null ? Object.keys(node.properties) : [];
+    if (props.includes("body") && !fields.some((field) => props.includes(field))) call.bodyKey = "body";
+    else delete call.bodyKey;
+    const byFlat = new Map<string, string>();
+    for (const prop of props) byFlat.set(flatName(prop), byFlat.has(flatName(prop)) ? "" : prop);
+    const rename = (location: keyof typeof call.names, wire: string): void => {
+      if (call.names[location][wire] !== undefined || props.includes(wire)) return;
+      const prop = byFlat.get(flatName(wire));
+      if (prop) call.names[location][wire] = prop;
+    };
+    for (const param of operation?.params ?? []) if (param.decl.in === "path" || param.decl.in === "query" || param.decl.in === "header") rename(param.decl.in, param.decl.wire);
+    if (call.bodyKey === undefined) for (const field of fields) rename("body", field);
+  }
+}
+
 /* ------------------------------------------------------------------ subject */
 
 /** A subject that did not load: every operation not-provable with the reason, and the reason as its load failure. */
@@ -355,6 +443,7 @@ export async function publishedSubject(ref: PublishedRef, deps: SubjectDeps, id:
   let adapterRef: AdapterRef;
   try {
     if (prepared.language === "ts") {
+      fitRequestTypes(bindings.calls, prepared.root, deps.contract);
       const { entry } = await prepareTs(prepared, deps);
       const adapter = join(work, "adapter.mjs");
       writeFileSync(adapter, tsAdapterSource(model.entry?.exportName, bindings.calls));

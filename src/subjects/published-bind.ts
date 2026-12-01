@@ -20,7 +20,7 @@
  */
 import type { ClaimSet } from "../read/claims/claim.js";
 import type { BodyBinding, MethodNode, MethodRoute, ParamRef, RequestFact, SdkModel } from "../read/model.js";
-import type { Contract } from "../contract/types.js";
+import type { Contract, ContractOperation } from "../contract/types.js";
 
 /** How one operation is called on a published package. JSON: the adapter module reads it as data. */
 export interface PublishedCall {
@@ -37,6 +37,12 @@ export interface PublishedCall {
   bodyParam?: string | number;
   /** positional: path holes by wire name to an argument index, and the index the query object goes to. */
   positions?: { path: Record<string, number>; query?: number };
+  /** object style: a body that is not one object of fields (a union, a list, a scalar) goes whole under this key. */
+  bodyKey?: string;
+  /** Query parameters the spec declares with `content: application/json`: the method takes their JSON text. */
+  jsonQuery?: string[];
+  /** object style: the declared type of the request object, as the reader read the parameter ("Whop.CreateOverridesRequest"). */
+  requestType?: string;
 }
 
 export interface PublishedBindings {
@@ -108,7 +114,26 @@ function callFor(method: MethodNode, route: MethodRoute | undefined, specPath: s
   });
   const first = method.params[0];
   if (first && OPTIONS_PARAM.test(first.name) && wireHoles.length === 0 && !route?.body) return { path, style: "positional", names, positions: { path: {} } };
-  return { path, style: "object", names };
+  return { path, style: "object", names, ...(first?.type ? { requestType: first.type } : {}) };
+}
+
+/**
+ * What the spec says about the shape of an operation's inputs that the call needs: a JSON-encoded query
+ * parameter is handed over as its text (the wire value a typed method takes), and in a request object a
+ * body that is not an object of fields stays whole under `body` (an inlined request has no field for a
+ * union's members).
+ */
+function inputShapes(operation: ContractOperation, style: PublishedCall["style"]): Pick<PublishedCall, "bodyKey" | "jsonQuery"> {
+  const out: Pick<PublishedCall, "bodyKey" | "jsonQuery"> = {};
+  const json = operation.params.filter((param) => param.decl.in === "query" && param.contentMediaType !== undefined && /json/i.test(param.contentMediaType)).map((param) => param.decl.wire);
+  if (json.length > 0) out.jsonQuery = json;
+  const schema = operation.body?.media.find((media) => /json/i.test(media.mediaType))?.schema;
+  if (style === "object" && schema) {
+    const node = schema.node();
+    const fields = (node.type === "object" || node.type === undefined) && node.properties !== undefined && node.oneOf === undefined && node.anyOf === undefined;
+    if (!fields && !Array.isArray(node.allOf)) out.bodyKey = "body";
+  }
+  return out;
 }
 
 /**
@@ -165,6 +190,7 @@ export function bindPublished(model: SdkModel, claims: ClaimSet, contract: Contr
       break;
     }
     if (!bound) unbound.set(key, `the package sends ${key} (${own[0]!.site.file}:${own[0]!.site.line}) from no public method the reader walked to`);
+    else if (operation) Object.assign(calls[key]!, inputShapes(operation, calls[key]!.style));
   }
   return { calls, unbound, methods };
 }
