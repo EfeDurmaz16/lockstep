@@ -1,6 +1,6 @@
 {
   "schema": "bench.labels-lock/v1",
-  "corpusHash": "97a44dad98e527886c906449d1d6e39b80efb9ff378636c1199e6072199f12e6",
+  "corpusHash": "558cdc3f3796b1a606244e09d381e387b936c5165827b54846cef4d2d787ea1c",
   "files": {
     "surface/change-impact/callers/compile.sh": "b343968d4e4c6ee4716ddafae09460c573602ce197f0a1201005b04b0e7c4899",
     "surface/change-impact/callers/go/main.go": "d517a13959d8a96852ae54f30f522189457d96925f79ab04907221ff07249b11",
