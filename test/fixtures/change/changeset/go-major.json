@@ -1,0 +1,256 @@
+{
+  "format": "lockstep.changeset/1",
+  "base": {
+    "label": "specs/acme-v1.yaml",
+    "digest": "sha256:000940f39ef7164c8e5c1c4395785ff57e022200bcdacfab5f04ded451e91bab",
+    "graph": "sha256:cfffdafeeb69987b9124697ed96608b5386352aecaf8afe94e7e8dc92702ca02"
+  },
+  "head": {
+    "label": "specs/T11.yaml",
+    "digest": "sha256:7b2aa604294dfdf08e9cbbe81b4167d1e8cd7e3a3aba6cd6e5e35db2c07f3589",
+    "graph": "sha256:86ddbeee2ac45a2c932652fba25caad7a72635e2013c86e29b8122adf5a83f11"
+  },
+  "engine": {
+    "name": "oasdiff",
+    "version": "1.38.0",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "from": "cache",
+    "table": "1.38.0"
+  },
+  "wire": [
+    {
+      "rule": "request-property-removed",
+      "level": "warning",
+      "direction": "request",
+      "effect": "unknown",
+      "operationKey": "POST /v1/widgets",
+      "operationId": {
+        "before": "createWidget",
+        "after": "createWidget"
+      },
+      "location": {
+        "in": "body",
+        "path": [
+          "size"
+        ]
+      },
+      "args": [
+        "size"
+      ],
+      "argsRecovered": true,
+      "text": "removed the request property `size`",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "size"
+        ]
+      },
+      "at": {
+        "side": "base",
+        "pointer": "",
+        "file": "openapi.yaml",
+        "line": 225
+      },
+      "fingerprint": "0b2c7cc36528",
+      "source": "oasdiff"
+    }
+  ],
+  "causes": [
+    {
+      "id": "wc_566e5b539ce0",
+      "rule": "request-property-removed",
+      "level": "warning",
+      "direction": "request",
+      "severity": "medium",
+      "owner": {
+        "type": "c:NewWidget",
+        "path": [
+          "size"
+        ]
+      },
+      "args": [
+        "size"
+      ],
+      "rows": [
+        0
+      ],
+      "operations": [
+        "POST /v1/widgets"
+      ],
+      "finding": "lsf_a1ca3f4c3db69311"
+    }
+  ],
+  "surface": {
+    "go:github.com/acme/acme-go": [
+      {
+        "package": "go:github.com/acme/acme-go",
+        "symbol": "go:NewWidget.Size",
+        "symbolKind": "field",
+        "change": "removed",
+        "variance": "in",
+        "rule": "go.field.removed",
+        "requires": "major",
+        "compat": "breaking",
+        "evidence": "witness-confirmed",
+        "before": {
+          "id": "go:NewWidget.Size",
+          "name": "NewWidget.Size",
+          "kind": "field",
+          "parent": "go:NewWidget",
+          "type": {
+            "t": "pointer",
+            "of": {
+              "t": "prim",
+              "name": "string"
+            }
+          },
+          "variance": "in",
+          "origin": [
+            {
+              "type": "c:NewWidget",
+              "wire": "size"
+            }
+          ]
+        },
+        "operation": "POST /v1/widgets",
+        "witness": [
+          {
+            "id": "w_newwidget_size",
+            "line": 12,
+            "message": "unknown field Size in struct literal of type acme.NewWidget",
+            "code": "MissingLitField"
+          }
+        ],
+        "sentence": "Go: NewWidget.Size was removed.",
+        "hint": "Stop setting Size; the API no longer reads it.",
+        "causes": [
+          "wc_566e5b539ce0"
+        ],
+        "finding": "lsf_275237d1e2c10cf2"
+      }
+    ]
+  },
+  "decisions": {
+    "go:github.com/acme/acme-go": {
+      "package": {
+        "key": "go:github.com/acme/acme-go",
+        "target": "go",
+        "name": "github.com/acme/acme-go",
+        "version": "1.4.2"
+      },
+      "required": "major",
+      "level": "major",
+      "from": "1.4.2",
+      "to": "2.0.0",
+      "reasons": [
+        {
+          "level": "major",
+          "source": "surface",
+          "refs": [
+            "lsf_275237d1e2c10cf2",
+            "wc_566e5b539ce0"
+          ],
+          "note": "go.field.removed: go:NewWidget.Size removed (witness-confirmed)"
+        }
+      ],
+      "gate": "fail",
+      "goModulePath": {
+        "current": "github.com/acme/acme-go",
+        "required": "github.com/acme/acme-go/v2"
+      }
+    }
+  },
+  "silentWire": {
+    "go:github.com/acme/acme-go": []
+  },
+  "unexplained": {
+    "go:github.com/acme/acme-go": []
+  },
+  "files": {
+    "go:github.com/acme/acme-go": [
+      {
+        "path": "go/types.go",
+        "status": "changed",
+        "added": 0,
+        "removed": 3
+      }
+    ],
+    "docs": [],
+    "release": []
+  },
+  "snapshots": {},
+  "witness": {},
+  "api": {
+    "breaking": [],
+    "approved": [],
+    "warnings": [
+      "wc_566e5b539ce0"
+    ],
+    "affected": []
+  },
+  "kit": {
+    "from": "1.4.2",
+    "required": "major",
+    "level": "major",
+    "to": "2.0.0",
+    "satisfied": true
+  },
+  "verdict": {
+    "conclusion": "failure",
+    "title": "1 package needs a major, 1 package fails the release gate",
+    "noChange": false,
+    "reducedCoverage": false
+  },
+  "findings": [
+    {
+      "code": "LS-CHANGE-WIRE",
+      "tool": "diff",
+      "kind": "request-property-removed",
+      "claim": "POST /v1/widgets: removed the request property `size`.",
+      "blame": "spec",
+      "subject": "spec",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "declared",
+          "source": "spec",
+          "file": "openapi.yaml",
+          "line": 225
+        }
+      ],
+      "severity": "medium",
+      "confidence": "certain",
+      "anchors": [
+        "c:NewWidget",
+        "size",
+        "size"
+      ],
+      "evidenceClass": "declared",
+      "fingerprint": "lsf_a1ca3f4c3db69311"
+    },
+    {
+      "code": "LS-CHANGE-SURFACE",
+      "tool": "diff",
+      "kind": "go.field.removed",
+      "claim": "Go: NewWidget.Size was removed.",
+      "blame": "spec",
+      "subject": "sdk:go",
+      "operationKey": "POST /v1/widgets",
+      "evidence": [
+        {
+          "class": "compiled",
+          "source": "kit:go"
+        }
+      ],
+      "severity": "high",
+      "confidence": "certain",
+      "anchors": [
+        "go:NewWidget.Size",
+        "removed"
+      ],
+      "evidenceClass": "compiled",
+      "fingerprint": "lsf_275237d1e2c10cf2"
+    }
+  ],
+  "notes": []
+}
