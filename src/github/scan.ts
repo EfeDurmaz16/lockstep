@@ -323,5 +323,4 @@ export const SOURCE_EXTENSIONS: Record<string, readonly string[]> = {
   typescript: [".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", ".jsx"],
   python: [".py"],
   go: [".go"],
-  docs: [".md", ".mdx", ".markdown", ".rst"],
 };

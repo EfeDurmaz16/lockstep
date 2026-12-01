@@ -27,7 +27,8 @@ import {
   type FailPolicy,
   type PrCheckResult,
 } from "./pr-check.js";
-import { readSources, SOURCE_EXTENSIONS, type ScannedFile } from "./scan.js";
+import { readLocalDocs } from "../docs/site/local.js";
+import type { ScannedFile } from "./scan.js";
 import { computeSdkImpact, releaseVersion, type SdkImpact } from "./sdk-impact.js";
 import { specLocator, type SpecLocator } from "./spec-lines.js";
 import { applySync, formatSyncPlan, planSync, type SyncContext, type SyncPlan } from "./sync.js";
@@ -153,13 +154,12 @@ function clientFor(argv: string[], deps: CommandDeps, context: ActionsContext): 
   });
 }
 
+/** Docs pages through the docs site reader (src/docs/site/local.ts): Markdown, MDX and HTML. */
 function readDocs(folders: string[]): ScannedFile[] {
   const pages: ScannedFile[] = [];
   for (const folder of folders) {
     if (!existsSync(folder)) continue;
-    for (const page of readSources(folder, SOURCE_EXTENSIONS.docs ?? []).files) {
-      pages.push({ file: repoRelative(join(folder, page.file), folder), text: page.text });
-    }
+    for (const page of readLocalDocs(folder)) pages.push({ file: repoRelative(join(folder, page.file), folder), text: page.text });
   }
   return pages;
 }
