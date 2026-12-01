@@ -95,7 +95,7 @@ const DOCS_TARGET_SUBJECT = "docs";
 const READ_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
 /** Header names that carry a credential however they are spelled in an example; never forwarded from a page. */
 const CREDENTIAL_HEADER = /^(authorization|proxy-authorization|cookie)$|key|token|secret|signature|password|session|auth|credential/i;
-/** Query keys that look like a credential (MEASURED docs-check/execute.ts:52); dropped unless the operation declares them. */
+/** Query keys that look like a credential (MEASURED v1 docs-check execute.ts:52); dropped unless the operation declares them. */
 const CREDENTIAL_NAME = /key|token|secret|signature|password|passwd|session|auth|credential/i;
 /** Headers any request may carry. Anything else must be a header parameter the operation declares. */
 const PLAIN_HEADERS: ReadonlySet<string> = new Set(["accept", "content-type", "accept-language"]);
@@ -119,6 +119,7 @@ function scalarText(value: JsonValue): string {
  */
 export function wireRequestOf(call: WireCall, options: { fill: (hole: number) => JsonValue | undefined; holes?: readonly Hole[] }): { request: WireRequest } | { missing: string } {
   const fill = options.fill;
+  if (call.bodyUnread) return { missing: `the request body is not in the docs (${call.bodyUnread})` };
   let path = call.path.split("?")[0]!.split("#")[0]!;
   if (!path.startsWith("/")) path = `/${path}`;
   (options.holes ?? []).forEach((hole, index) => {

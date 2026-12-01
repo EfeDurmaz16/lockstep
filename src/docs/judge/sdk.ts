@@ -192,7 +192,7 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     }
     const passed = call.args.length + (named.length && !call.args.length ? 1 : 0);
     const required = params.filter((param) => !param.optional && !param.variadic);
-    for (const param of required.slice(passed)) push({ kind: "missing-sdk-argument", expected: param.name, ...(operation ? { operation } : {}) });
+    if (!call.spread) for (const param of required.slice(passed)) push({ kind: "missing-sdk-argument", expected: param.name, ...(operation ? { operation } : {}) });
   } else {
     const byName = new Map(params.map((param) => [param.name, param]));
     for (const [name, value] of named) {
@@ -207,7 +207,7 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
       if (allowed && literal !== undefined && !allowed.includes(literal)) push({ kind: "invalid-sdk-value", found: `${name}=${literal}`, expected: allowed.join(", "), ...(operation ? { operation } : {}) });
     }
     params.forEach((param, index) => {
-      if (param.optional || param.variadic || index < call.args.length || param.name in call.named) return;
+      if (call.spread || param.optional || param.variadic || index < call.args.length || param.name in call.named) return;
       const renamed = named.some(([name]) => !byName.has(name) && nearestName(name, [param.name]) === param.name);
       if (!renamed) push({ kind: "missing-sdk-argument", expected: param.name, ...(operation ? { operation } : {}) });
     });
@@ -221,6 +221,8 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
       claims.push(docsClaim(operation, aspect, wire?.wire ?? name, true, evidence));
     }
   }
+  // A spread argument hides keys: what was read is judged above, but the call is not passed as clean.
+  if (call.spread) return { reason: "not-lowered", detail: `${call.chain.join(".")} passes a spread argument whose keys were not read` };
   return undefined;
 }
 

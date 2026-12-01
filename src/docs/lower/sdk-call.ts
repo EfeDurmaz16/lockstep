@@ -427,9 +427,10 @@ function sdkCallsOf(fns: readonly FnIR[], scope: Scope, item: Item, context: Sdk
       const path = [...client.prefix, ...chain.chain];
       if (!path.length) continue;
       const { args, named } = argsOf(expr.args, scope, item.holes);
+      const spread = expr.args.some((arg) => arg.spread);
       const model = context.packages.find((pkg) => pkg.name === client.package)?.model;
       const resolved = resolveChain(path, model);
-      out.push({ kind: "sdk", language: item.language, package: client.package, chain: path, args, named, ...(resolved ? { resolved } : {}), span: lineSpan(item.code, call.at.line - shift) });
+      out.push({ kind: "sdk", language: item.language, package: client.package, chain: path, args, named, ...(resolved ? { resolved } : {}), ...(spread ? { spread } : {}), span: lineSpan(item.code, call.at.line - shift) });
     }
   }
   return out;

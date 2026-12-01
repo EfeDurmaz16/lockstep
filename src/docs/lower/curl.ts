@@ -1,6 +1,6 @@
-// curl in a docs block, read word by word. Moved from src/docs-check/shell.ts (lines 1-462: parseShell,
-// parseCurlCalls, splitUrl, parseBodyText) so the docs model owns its shell reader; docs-check keeps its
-// own copy wired until stage F2 points it here. lowerCurl turns each call into the model's WireCall.
+// curl in a docs block, read word by word. Moved from the v1 docs-check shell.ts (lines 1-462: parseShell,
+// parseCurlCalls, splitUrl, parseBodyText) so the docs model owns its shell reader.
+// lowerCurl turns each call into the model's WireCall.
 //
 // A small POSIX-ish shell reader: enough to pull curl and CLI invocations out of docs blocks with the
 // exact character span of every word, so a fix can be written back into the example.
@@ -490,7 +490,8 @@ export function wireHostOf(url: string, parts: Pick<HttpCall, "host" | "hostKind
 /** A parsed call as a WireCall. */
 export function wireCallOf(call: HttpCall, table: HoleTable, via: string, span: DocSpan): WireCall {
   const contentType = call.headers.find(([name]) => name.toLowerCase() === "content-type")?.[1];
-  const body = wireBodyOf(call.body, table, contentType);
+  const unread = call.body?.kind === "unparsed" && /^body read from a file/.test(call.body.reason) ? call.body.reason : undefined;
+  const body = unread ? undefined : wireBodyOf(call.body, table, contentType);
   const host = wireHostOf(call.url, call);
   return {
     kind: "wire",
@@ -500,6 +501,7 @@ export function wireCallOf(call: HttpCall, table: HoleTable, via: string, span: 
     query: call.query.map(([name, value]) => [name, table.value(value)]),
     headers: call.headers.map(([name, value]) => [name, table.value(value)]),
     ...(body ? { body } : {}),
+    ...(unread ? { bodyUnread: unread } : {}),
     via,
     span,
   };

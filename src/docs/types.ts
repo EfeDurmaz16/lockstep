@@ -153,6 +153,9 @@ export interface WireCall {
   query: Array<[name: string, value: DocValue]>;
   headers: Array<[name: string, value: DocValue]>;
   body?: { encoding: "json" | "form" | "multipart" | "text"; value: DocValue; fields: string[] };
+  /** Set when the request has a body the docs do not show (curl -d @file, a heredoc on stdin): only the route
+   *  and the parameters are judged, never the body or its content type. */
+  bodyUnread?: string;
   /** "curl", "http", "script" (fetch or requests inside a script), or "reader:<template id>". */
   via: string;
   span: Span;
@@ -169,6 +172,8 @@ export interface SdkCall {
   /** Keyword arguments, or the keys of a single object argument. */
   named: Record<string, DocValue>;
   resolved?: { callPath: string; operation?: OperationKey; requestFact?: string };
+  /** The call passes a spread (`**params`, `*args`, `...rest`) whose keys were not read: no argument is missing. */
+  spread?: boolean;
   span: Span;
 }
 
@@ -265,7 +270,7 @@ export interface ExampleGroup {
   canGate: boolean;
 }
 
-/** Moved unchanged from docs-check/types.ts: parameter rows and endpoint mentions outside code. */
+/** Moved unchanged from v1 docs-check types.ts: parameter rows and endpoint mentions outside code. */
 export interface EndpointRef {
   method: string;
   path: string;

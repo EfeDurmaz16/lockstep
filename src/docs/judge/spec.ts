@@ -251,7 +251,7 @@ function fillValue(value: DocValue, node: RawNode | undefined, deref: Deref, nam
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * Docs body walk (moved from docs-check/check-http.ts checkBodyValue, over DocValue and raw nodes).
+ * Docs body walk (moved from v1 docs-check check-http.ts checkBodyValue, over DocValue and raw nodes).
  * ---------------------------------------------------------------------------------------------------------- */
 
 interface BodyIssue {
@@ -359,7 +359,7 @@ function templateShape(path: string): string {
   return segmentsOf(path).map((segment) => (segment.startsWith("{") || isDocPlaceholder(segment) ? "{}" : segment)).join("/");
 }
 
-/** Moved from docs-check/spec.ts routeDocPath: the nearest declared route, segment by segment. */
+/** Moved from v1 docs-check spec.ts routeDocPath: the nearest declared route, segment by segment. */
 function nearestRoute(contracts: readonly DocsContract[], method: string, rawPath: string): { method: string; path: string } | undefined {
   const normal = cleanDocPath(rawPath);
   const bases = [...new Set(contracts.flatMap((contract) => contract.basePaths))];
@@ -389,7 +389,7 @@ function nearestRoute(contracts: readonly DocsContract[], method: string, rawPat
 const ID_FORMATS = /^(uuid|guid|date|date-time|email|uri|url|ulid|int32|int64|hostname|ipv4|ipv6|byte)$/i;
 
 /**
- * Moved from docs-check/spec.ts swallowedSegment: a plain word where the template has a hole, when a sibling
+ * Moved from v1 docs-check spec.ts swallowedSegment: a plain word where the template has a hole, when a sibling
  * literal route sits at that position or the hole's format cannot hold a word. The docs likely name a route the
  * spec lacks (POST /emails/sending against /emails/{email_id}).
  */
@@ -596,6 +596,8 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
   for (const finding of judgeWireRequest(contract, request, { operation: route.key })) {
     const keyword = finding.anchors?.find((anchor) => anchor.startsWith("keyword:"))?.slice("keyword:".length);
     if (finding.code === "LS-REQ-BODY-SCHEMA" && keyword && WALKED_KEYWORDS.has(keyword)) continue;
+    // A body the docs do not show (curl -d @file) is not judged: only the route and the parameters are.
+    if (call.bodyUnread && (finding.code.startsWith("LS-REQ-BODY") || finding.code === "LS-REQ-CONTENT-TYPE")) continue;
     const anchor = (prefix: string) => finding.anchors?.find((item) => item.startsWith(prefix))?.slice(prefix.length);
     const kind = docsKindOf(finding) ?? (KEEP_PR5_KIND.has(finding.code) ? finding.kind : finding.code === "LS-REQ-BODY-MISSING" ? "missing-required" : undefined);
     if (!kind || kind === "unknown-endpoint" || kind === "wrong-method") continue;
@@ -651,7 +653,7 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
       for (const name of view.required) if (!sent.has(name)) local({ kind: "missing-required", severity: severityOf("error"), expected: name });
     }
   }
-  if (!call.body && op.body?.required && !issues.some((issue) => issue.kind === "missing-required" && issue.found === undefined && issue.expected === undefined)) {
+  if (!call.body && !call.bodyUnread && op.body?.required && !issues.some((issue) => issue.kind === "missing-required" && issue.found === undefined && issue.expected === undefined)) {
     local({ kind: "missing-required", severity: severityOf("error"), expected: "body" });
   }
   context.issues.push(...dedupe(issues));
@@ -689,7 +691,19 @@ function successSchema(contract: DocsContract, key: OperationKey, node: Operatio
   return response?.media.find((item) => item.kind === "json")?.schema ?? response?.media[0]?.schema;
 }
 
+/** A small object with a status or code key and a message key: how APIs write an error body. */
+function errorShaped(value: DocValue): boolean {
+  if (value.t !== "obj") return false;
+  const keys = value.fields.map(([key]) => key.toLowerCase());
+  const status = keys.some((key) => ["statuscode", "status_code", "code", "error", "errors", "error_code", "type"].includes(key));
+  const message = keys.some((key) => ["message", "detail", "error_description", "title"].includes(key));
+  return status && message && keys.length <= 5;
+}
+
 function judgeResponse(context: CallContext, contracts: readonly DocsContract[], sample: ResponseSample): NotJudgedReason | undefined {
+  // An error sample (a status of 300 or more, or an error-shaped body) is not the success response: not judged
+  // against the success schema (v1 rule, v1 docs-check index.ts looksLikeErrorBody, ported in stage F2).
+  if ((sample.status ?? 0) >= 300 || errorShaped(sample.value)) return "not-api";
   const key = context.group?.operation ?? context.block.contract.operation;
   if (!key) return "unbound";
   const contract = contracts.find((item) => item.graph.operations.has(key));
@@ -705,7 +719,7 @@ function judgeResponse(context: CallContext, contracts: readonly DocsContract[],
   return undefined;
 }
 
-/** Endpoints named outside code (frontmatter, headings, prose): the route rules only (moved from docs-check/index.ts). */
+/** Endpoints named outside code (frontmatter, headings, prose): the route rules only (moved from v1 docs-check index.ts). */
 function judgeEndpointMentions(input: JudgeInput, contracts: readonly DocsContract[], observation: Observation): void {
   if (!contracts.length) return;
   for (const mention of input.model.endpoints) {
@@ -732,7 +746,7 @@ function judgeEndpointMentions(input: JudgeInput, contracts: readonly DocsContra
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * Parameter rows (moved from docs-check/index.ts checkParamDoc).
+ * Parameter rows (moved from v1 docs-check index.ts checkParamDoc).
  * ---------------------------------------------------------------------------------------------------------- */
 
 function sdkOnly(param: ParamDoc): boolean {
