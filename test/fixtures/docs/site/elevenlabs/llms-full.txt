@@ -1,0 +1,65 @@
+%% site: elevenlabs
+%% url: https://elevenlabs.io/docs/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+%% note: byte-identical to llms.txt on the live site (index served again)
+# ElevenLabs Documentation
+
+> ElevenLabs provides APIs and SDKs for text to speech, voice cloning, speech to text, sound effects, voice isolator, voice changer, and conversational AI agents. Build voice-enabled applications with lifelike audio generation.
+
+This file is an index of indexes. Each link under "Documentation sections" and "API reference" points to a smaller `llms.txt` that lists every page in that part of the docs, so fetch only the ones relevant to your task.
+
+## Instructions for AI Agents
+
+- For clean Markdown of any page, append `.md` to the page URL
+- For section-specific indexes, append `/llms.txt` to any section URL
+
+## Start here
+
+- [Introduction](https://elevenlabs.io/docs/overview/intro.md): What ElevenLabs offers and where to start
+- [Models](https://elevenlabs.io/docs/overview/models.md): Every model with its capabilities, languages, character limits and concurrency
+- [ElevenAPI quickstart](https://elevenlabs.io/docs/eleven-api/quickstart.md): Make your first ElevenLabs API request
+- [ElevenAgents quickstart](https://elevenlabs.io/docs/eleven-agents/quickstart.md): Build your first conversational agent
+- [SDKs and libraries](https://elevenlabs.io/docs/eleven-api/resources/libraries.md): Official Python, TypeScript and other client libraries
+- [API introduction](https://elevenlabs.io/docs/api-reference/introduction.md): Base URLs, conventions and endpoint documentation
+- [API authentication](https://elevenlabs.io/docs/api-reference/authentication.md): Authenticate API requests with an API key
+- [Streaming](https://elevenlabs.io/docs/api-reference/streaming.md): Stream audio from the API using chunked transfer encoding
+
+## Documentation sections
+
+- [Overview](https://elevenlabs.io/docs/overview/llms.txt): Capabilities, models and platform features
+- [ElevenAPI](https://elevenlabs.io/docs/eleven-api/llms.txt): Developer quickstarts, how-to guides, concepts and SDK references for the audio APIs
+- [ElevenAgents](https://elevenlabs.io/docs/eleven-agents/llms.txt): Build, deploy and operate conversational voice agents, including telephony, tools, workflows and SDKs
+- [ElevenCreative](https://elevenlabs.io/docs/eleven-creative/llms.txt): Studio, Playground, voices and other creative products in the ElevenLabs app
+- [Reception.ai](https://elevenlabs.io/docs/reception-ai/llms.txt): AI receptionist setup and configuration
+- [Help Center](https://elevenlabs.io/docs/help-center/llms.txt): Account, billing, troubleshooting and product FAQs
+- [Changelog](https://elevenlabs.io/docs/changelog/llms.txt): Weekly product and API changes
+
+## API reference
+
+Each link is an index of the endpoints in one API group.
+
+### ElevenAPI
+
+- [Text to Speech](https://elevenlabs.io/docs/api-reference/text-to-speech/llms.txt)
+- [Speech to Text](https://elevenlabs.io/docs/api-reference/speech-to-text/llms.txt)
+- [Text to Dialogue](https://elevenlabs.io/docs/api-reference/text-to-dialogue/llms.txt)
+- [Voice Changer](https://elevenlabs.io/docs/api-reference/speech-to-speech/llms.txt)
+- [Sound Effects](https://elevenlabs.io/docs/api-reference/text-to-sound-effects/llms.txt)
+- [Audio Isolation](https://elevenlabs.io/docs/api-reference/audio-isolation/llms.txt)
+- [Audio Effects](https://elevenlabs.io/docs/api-reference/audio-effects/llms.txt)
+- [Music](https://elevenlabs.io/docs/api-reference/music/llms.txt)
+- [Dubbing](https://elevenlabs.io/docs/api-reference/dubbing/llms.txt)
+- [Forced Alignment](https://elevenlabs.io/docs/api-reference/forced-alignment/llms.txt)
+- [Realtime Translation](https://elevenlabs.io/docs/api-reference/realtime-translation/llms.txt)
+- [Speech Engine](https://elevenlabs.io/docs/api-reference/speech-engine/llms.txt)
+- [Voice Design](https://elevenlabs.io/docs/api-reference/text-to-voice/llms.txt)
+- [Voices](https://elevenlabs.io/docs/api-reference/voices/llms.txt)
+- [Pronunciation Dictionaries](https://elevenlabs.io/docs/api-reference/pronunciation-dictionaries/llms.txt)
+- [Audio Native](https://elevenlabs.io/docs/api-reference/audio-native/llms.txt)
+
+### ElevenAgents
+
+- [ElevenAgents API](https://elevenlabs.io/docs/eleven-agents/api-reference/llms.txt): Agents, conversations, knowledge base, tools, phone numbers, batch calling, tests and the agent WebSocket
+
+### ElevenCreative

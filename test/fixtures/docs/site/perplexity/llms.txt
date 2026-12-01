@@ -1,0 +1,64 @@
+%% site: perplexity
+%% url: https://docs.perplexity.ai/llms.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Perplexity
+
+> Perplexity API docs. Search: ranked web results with extracted page text for your own model. Context: Markdown, HTML, links, query highlights, and metadata from known URLs. Agent: hosted models with web search and tools, returning a cited answer. Decisions: calibrated probabilities. Orchestrator: OpenAI- and Anthropic-format routing. Embeddings: vectors.
+
+- [Overview](https://docs.perplexity.ai/docs/getting-started/overview.md): Perplexity API Platform - build with the Orchestrator, Agent, Search, Embeddings, Decisions, Monitor, and Context APIs. Real-time, web-wide research and Q&A capabilities for your products.
+- [Quickstart](https://docs.perplexity.ai/docs/getting-started/quickstart.md): Generate an API key and make your first call in < 3 minutes.
+- [Pricing](https://docs.perplexity.ai/docs/getting-started/pricing.md): Understand Perplexity API pricing, model rates, request fees, billing setup, and rate-limit references.
+- [Perplexity API MCP Server](https://docs.perplexity.ai/docs/getting-started/integrations/mcp-server.md): Connect AI assistants to Perplexity's search and reasoning capabilities using the Model Context Protocol (MCP).
+- [Perplexity Computer MCP Server](https://docs.perplexity.ai/docs/getting-started/integrations/computer-mcp-server.md): Give AI assistants the ability to complete real-world tasks using Perplexity Computer through the Model Context Protocol (MCP).
+- [Perplexity CLI](https://docs.perplexity.ai/docs/cli/overview.md): Install and use Perplexity's pplx command-line interface for web search and query-relevant page snippets from your terminal or coding agent.
+- [Perplexity Orchestrator API](https://docs.perplexity.ai/docs/orchestrator/quickstart.md): Call Anthropic, OpenAI, Google, xAI, and open-weight models through one Perplexity API key, in the OpenAI or Anthropic request format.
+- [Orchestrator Models & Pricing](https://docs.perplexity.ai/docs/orchestrator/models.md): Orchestrator API models with context windows, output limits, per-token pricing, and usage tier requirements.
+- [Reasoning & Caching](https://docs.perplexity.ai/docs/orchestrator/reasoning-and-caching.md): Set reasoning effort, carry reasoning across turns, cache prompts, and read reasoning and cached tokens in each Orchestrator API request format.
+- [Routing & Reliability](https://docs.perplexity.ai/docs/orchestrator/routing-and-reliability.md): How the Orchestrator API picks a model for each request with perplexity/auto, how it picks a deployment for that model, and what happens when a deployment fails.
+- [Orchestrator API FAQ](https://docs.perplexity.ai/docs/orchestrator/faq.md): Answers to common questions about Orchestrator API keys, model access, reasoning output, and request errors.
+- [Agent API](https://docs.perplexity.ai/docs/agent-api/quickstart.md): The Agent API is a multi-provider, interoperable API specification for building LLM applications. Access models from multiple providers with integrated real-time web search, tool configuration, reasoning control, and token budgets-all through one unified interface.
+- [Define the run](https://docs.perplexity.ai/docs/agent-api/building-agents/define-the-run.md): Configure the agent run: start from an effort level, then customize the system prompt, the loop bound, and the model.
+- [Prompt the agent](https://docs.perplexity.ai/docs/agent-api/building-agents/prompt-the-agent.md): Split the standing rules (the system prompt) from the question (input), and ground the run so the agent searches and answers on the right thing.
+- [Give it tools](https://docs.perplexity.ai/docs/agent-api/building-agents/give-it-tools.md): Enable built-in tools and your own custom tools in the tools array, let the model decide when to call them, and read the results back from the response.
+- [Run code](https://docs.perplexity.ai/docs/agent-api/building-agents/run-code.md): Give the agent a sandbox so it computes exact answers instead of estimating them, runs real code, and returns generated files.
+- [Structure the output](https://docs.perplexity.ai/docs/agent-api/building-agents/shape-output.md): Force the model to return JSON your code can parse instead of prose you have to scrape.
+- [Keep context](https://docs.perplexity.ai/docs/agent-api/building-agents/keep-context.md): Carry a conversation across turns by replaying it in the input array, so a follow-up understands what came before.
+- [Agent API Models](https://docs.perplexity.ai/docs/agent-api/models.md): Compare Agent API models, token pricing, supported service tiers, and provider documentation.
+- [Effort](https://docs.perplexity.ai/docs/agent-api/effort.md): Explore Perplexity's Agent API effort levels - pre-configured setups optimized for different use cases with specific models, search configs, and tool access.
+- [Profiles](https://docs.perplexity.ai/docs/agent-api/profiles.md): Run an Agent API request with a reusable, versioned configuration that you save and manage.
+- [Model Fallback](https://docs.perplexity.ai/docs/agent-api/model-fallback.md): Specify multiple models in a fallback chain for higher availability and automatic failover.
+- [Prompt Caching](https://docs.perplexity.ai/docs/agent-api/prompt-caching.md): Reuse long prompt prefixes across Agent API requests, understand cache read and cache write billing, and control which prefixes are cached.
+- [Tools overview](https://docs.perplexity.ai/docs/agent-api/tools/overview.md): The tools an Agent API run can call - Perplexity-hosted built-in tools, remote MCP servers, and your own custom functions - and where to go for each.
+- [Web Search](https://docs.perplexity.ai/docs/agent-api/tools/web-search.md): Search the web from the Agent API with filters, search configurations, pricing, parameters, and response fields.
+- [Image Search](https://docs.perplexity.ai/docs/agent-api/tools/image-search.md): Search for web images from the Agent API with result limits, domain and format filters, typed results, streaming events, and per-invocation pricing.
+- [Sandbox](https://docs.perplexity.ai/docs/agent-api/tools/sandbox.md): Execute code in isolated containers from inside an Agent API request.
+- [Fetch URL Content](https://docs.perplexity.ai/docs/agent-api/tools/fetch-url-content.md): Fetch and extract content from specific URLs in the Agent API.
+- [Finance Search](https://docs.perplexity.ai/docs/agent-api/tools/finance-search.md): Retrieve structured financial and market data in the Agent API.
+- [People Search](https://docs.perplexity.ai/docs/agent-api/tools/people-search.md): Search for professionals, employees, and people using People Search in the Agent API
+- [MCP](https://docs.perplexity.ai/docs/agent-api/tools/mcp.md): Connect a remote MCP server to an Agent API request and optionally approve tool calls before they run.
+- [Connectors](https://docs.perplexity.ai/docs/agent-api/tools/connectors.md): Connect services or bring your own MCP server to your Project, then use them by connector ID in Agent API requests.
+- [Custom Functions](https://docs.perplexity.ai/docs/agent-api/tools/custom-functions.md): Define a custom function, execute model-requested calls in your code, and return each result to the Agent API.
+- [Output Control](https://docs.perplexity.ai/docs/agent-api/output-control.md): Streaming and structured outputs for the Agent API
+- [Conversation state](https://docs.perplexity.ai/docs/agent-api/conversation-state.md): Continue an Agent API conversation across turns, either by replaying input yourself or by pointing at a completed prior response.
+- [Image Attachments](https://docs.perplexity.ai/docs/agent-api/image-attachments.md): Learn how to upload and analyze images using base64 encoding or HTTPS URLs
+- [Background Mode](https://docs.perplexity.ai/docs/agent-api/background-mode.md): Run long agentic tasks asynchronously - submit with background, poll by response id, stream, reconnect, and cancel.
+- [Batch API](https://docs.perplexity.ai/docs/agent-api/batch.md): Run large sets of Agent API requests asynchronously from a JSONL file, then download the results.
+- [Working with Files](https://docs.perplexity.ai/docs/agent-api/working-with-files.md): Send documents to the Agent API, continue a conversation about them, and download files produced by the agent.
+- [Skills](https://docs.perplexity.ai/docs/agent-api/skills.md): Give the agent on-demand domain expertise with built-in, inline, and custom skills.
+- [OpenAI Compatibility](https://docs.perplexity.ai/docs/agent-api/openai-compatibility.md): Use existing OpenAI SDKs with Perplexity's Agent API and understand the compatibility differences.
+- [Migrate from Sonar to the Agent API](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/overview.md): The Agent API represents a major upgrade of Sonar Chat Completions, bringing added configuration and powerful agentic primitives to your AI applications.
+- [How to migrate from Sonar](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/how-to.md): Move a Sonar chat completions integration to the Agent API, including requests, responses, search, effort levels, async runs, and parameter mappings.
+- [Agent API vs Sonar benchmarks](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/benchmarks.md): How Agent API effort levels perform against Sonar across the benchmarks we run, and which effort level to use in place of each Sonar model.
+- [Prompt Guide](https://docs.perplexity.ai/docs/agent-api/prompt-guide.md): How to write effective prompts for the Agent API.
+- [Perplexity Search API](https://docs.perplexity.ai/docs/search/quickstart.md): Send a query to POST /search and get ranked web results as JSON: title, URL, extracted page text, and dates for each result.
+- [How Search Works](https://docs.perplexity.ai/docs/search/overview.md): What a Search API request does: how results and snippets are built, how several queries share one result list, the search types, request limits, errors, and when to use the Agent API instead.
+- [Fast Search](https://docs.perplexity.ai/docs/search/fast-search.md): Use search_type fast on the Search API for lower-latency web results at a lower per-request price.
+- [People Search](https://docs.perplexity.ai/docs/search/filters/people-search.md): Set search_type to people on the Search API to search an index of professional profiles by name, role, company, and location.
+- [Search Date and Time Filters](https://docs.perplexity.ai/docs/search/filters/date-time-filters.md): Restrict Search API results by publication date, last-updated date, or a relative period such as the past week.
+- [Search Language Filter](https://docs.perplexity.ai/docs/search/filters/language-filter.md): Return Search API results in specific languages with ISO 639-1 language codes.
+- [Search Domain Filter](https://docs.perplexity.ai/docs/search/filters/domain-filter.md): Include or exclude Search API results by domain, subdomain, path, or top-level domain with search_domain_filter.
+- [Time Machine](https://docs.perplexity.ai/docs/search/time-machine.md): Search the web as of a past time with snapshot_as_of on the Search API, then read the same pages at that time with the Context API.
+- [Use Search API with the OpenAI SDK](https://docs.perplexity.ai/docs/search/agent-sdks/openai.md): Register Perplexity's Search API as a function tool inside the OpenAI Responses API and run the standard tool-call loop with GPT models.
+- [Use Search API with the Anthropic SDK](https://docs.perplexity.ai/docs/search/agent-sdks/anthropic.md): Register Perplexity's Search API as a tool inside the Anthropic Messages API and run the standard tool-use loop with Claude.
+- [Use Search API with the Google Gemini SDK](https://docs.perplexity.ai/docs/search/agent-sdks/gemini.md): Register Perplexity's Search API as a function tool inside Google's google-genai SDK and run the tool-call loop with Gemini models.

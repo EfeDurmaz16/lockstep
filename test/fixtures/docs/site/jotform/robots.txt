@@ -1,0 +1,39 @@
+%% site: jotform
+%% url: https://api.jotform.com/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# api.jotform.com Robots.txt
+
+User-agent: *
+Disallow: /test/
+Disallow: /formuser/*/combinedinfo
+Disallow: /form/*/event/
+Disallow: /sacl/*/isNewSaclAllowed
+Disallow: /sacl/*/draft
+
+User-agent: Bingbot
+Disallow: /test/
+Disallow: /formuser/*/combinedinfo
+Disallow: /form/*/event/
+Disallow: /sacl/*/isNewSaclAllowed
+Disallow: /sacl/*/draft
+
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalFetcher
+User-agent: anthropic-ai
+User-agent: cohere-ai
+User-agent: Diffbot
+User-agent: FacebookBot
+User-agent: Bytespider
+User-agent: OAI-SearchBot
+Disallow: /test/
+Disallow: /formuser/*/combinedinfo
+Disallow: /form/*/event/
+Disallow: /sacl/*/isNewSaclAllowed
+Disallow: /sacl/*/draft

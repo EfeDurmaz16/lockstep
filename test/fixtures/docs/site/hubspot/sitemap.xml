@@ -1,0 +1,65 @@
+%% site: hubspot
+%% url: https://developers.hubspot.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+%% note: line breaks added after each entry
+<?xml version='1.0' encoding='UTF-8'?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"><url><loc>https://developers.hubspot.com/changelog/july-2026-rollup</loc><lastmod>2026-07-31</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-build-a-notion-database-with-hubspots-dev-mcp-and-claude-code</loc><lastmod>2026-05-01</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-standard-objects</loc><lastmod>2024-06-20</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-improve-webpage-speed-tips-best-practices</loc><lastmod>2025-02-12</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-build-customer-trust-through-certification</loc><lastmod>2023-01-19</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/crm-apis-updates-spring-spotlight-2025</loc><lastmod>2025-04-07</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/hello-world-creating-your-first-react-graphql-custom-card-for-hubspots-crm</loc><lastmod>2024-08-29</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-write-cron-jobs-in-hubspot-to-take-time-based-action-on-crm-data</loc><lastmod>2023-03-08</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/robust-ecommerce-extensibility-how-hubspots-orders-and-carts-transform-marketing-automation</loc><lastmod>2025-07-17</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/the-developers-guide-to-inbound24</loc><lastmod>2024-08-28</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/introducing-the-hubspot-rag-assistant</loc><lastmod>2025-07-14</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/cms-crm-website-contest-winners-2021</loc><lastmod>2024-08-02</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/december-2025-developer-rollup</loc><lastmod>2026-01-06</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/take-action-with-chatgpt-update-crm-records-access-more-objects-and-engagements</loc><lastmod>2026-02-26</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/developer-platform-migration-timeline</loc><lastmod>2026-03-24</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-company-object</loc><lastmod>2024-08-28</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/boost-your-dev-skills-with-these-academy-videos</loc><lastmod>2023-01-19</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/developer-updates-for-january-2026</loc><lastmod>2026-02-04</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/breaking-change-primary-record-id-now-preserved-after-merge</loc><lastmod>2026-11-24</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/a-look-at-tools-for-developers</loc><lastmod>2025-09-09</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/september-2025-developer-rollup</loc><lastmod>2025-09-29</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/the-developers-guide-to-inbound25</loc><lastmod>2025-08-19</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/building-better-on-hubspot-in-2020</loc><lastmod>2026-11-13</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/sunsetting-v1-of-the-cookie-consent-banner-in-favor-of-v2</loc><lastmod>2026-02-09</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/hubspot-connector-chatgpt</loc><lastmod>2025-07-24</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/claude-connector-additional-objects-and-admin-controls</loc><lastmod>2025-08-28</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/updated-sdks-for-date-based-versioning</loc><lastmod>2026-06-10</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/3-tips-for-the-template-marketplace</loc><lastmod>2023-07-28</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/october-2025-developer-rollup</loc><lastmod>2025-10-31</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/ring-ring-the-new-calling-demo-app-and-sdk-is-available</loc><lastmod>2023-07-26</lastmod></url>
+<url><loc>https://developers.hubspot.com/case-studies</loc><lastmod>2026-09-23</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/updating-130-pages-of-developer-documentation-using-hubdb</loc><lastmod>2023-01-20</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/building-better-together-the-role-of-mentorship-in-the-hubspot-ecosystem</loc><lastmod>2026-05-12</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/use-web-components-in-hubspot-cms-development</loc><lastmod>2023-01-20</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/a-developers-recap-of-inbound-2024</loc><lastmod>2026-09-01</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/legacy-apis-and-legacy-apps-whats-going-unsupported-and-when</loc><lastmod>2026-09-21</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/implementing-a-voice-ai-in-hubspot</loc><lastmod>2026-09-01</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/implementing-webhooks-in-hubspot</loc><lastmod>2023-01-19</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/october-2026-rollup</loc><lastmod>2026-10-30</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/cancellation-enhanced-validation-non-string-properties</loc><lastmod>2025-10-06</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/navigating-serverless-functions-on-hubspots-new-developer-platform</loc><lastmod>2026-04-15</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/new-campaign-api-updates</loc><lastmod>2025-07-09</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/harnessing-the-power-of-hubspots-public-apis-with-postman</loc><lastmod>2026-02-06</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-benefit-from-lottie-animation-in-the-hubspot-environment</loc><lastmod>2023-01-20</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/how-to-create-a-section-template-in-the-cms-hub</loc><lastmod>2024-04-03</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/using-the-hubspot-api-to-bulk-manage-email-content-in-spreadsheets</loc><lastmod>2024-06-13</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/introducing-the-hubspot-community-developer-show</loc><lastmod>2026-09-02</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/a-developers-guide-to-hubspot-crm-objects-deals-object</loc><lastmod>2024-08-28</lastmod></url>
+<url><loc>https://developers.hubspot.com/community/slack/code-of-conduct</loc><lastmod>2026-08-04</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/upcoming-breaking-change-marketing-event-property-updates</loc><lastmod>2026-04-08</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/unlocking-the-power-of-webhooks-workflow-actions-in-hubspots-new-developer-platform</loc><lastmod>2025-10-22</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/custom-actions-now-support-data-driven-workflows</loc><lastmod>2025-10-24</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/quotapath-simplifies-commission-tracking-with-hubspots-ui-extensions</loc><lastmod>2024-09-17</lastmod></url>
+<url><loc>https://developers.hubspot.com/feedback</loc><lastmod>2026-10-01</lastmod></url>
+<url><loc>https://developers.hubspot.com/visualize-data</loc><lastmod>2026-08-04</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/remote-hubspot-mcp-server-is-now-generally-available</loc><lastmod>2026-04-15</lastmod></url>
+<url><loc>https://developers.hubspot.com/community/slack</loc><lastmod>2026-09-23</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/deprecating-support-for-hubspot-v4-apis</loc><lastmod>2026-10-15</lastmod></url>
+<url><loc>https://developers.hubspot.com/blog/renderatl-2024-recap</loc><lastmod>2024-06-20</lastmod></url>
+<url><loc>https://developers.hubspot.com/changelog/pipeline-stage-validation-true</loc><lastmod>2026-07-23</lastmod></url>

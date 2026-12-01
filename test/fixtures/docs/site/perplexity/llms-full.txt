@@ -1,0 +1,64 @@
+%% site: perplexity
+%% url: https://docs.perplexity.ai/llms-full.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# Perplexity
+
+> This file is very large and may be truncated. For an index of this content, please refer to https://docs.perplexity.ai/llms.txt instead.
+
+> Perplexity API docs. Search: ranked web results with extracted page text for your own model. Context: Markdown, HTML, links, query highlights, and metadata from known URLs. Agent: hosted models with web search and tools, returning a cited answer. Decisions: calibrated probabilities. Orchestrator: OpenAI- and Anthropic-format routing. Embeddings: vectors.
+
+# List audit events
+Source: https://docs.perplexity.ai/api-reference/admin-audit-events-get
+
+get /v1/admin/audit-events
+Returns the organization's audit events, newest first. Requires an **audit log API key** (scope `audit_logs:read`) created by an org admin under **Enterprise APIs → Audit API**; Sonar API keys are rejected with `403`. Without time parameters the endpoint covers the most recent 30 days; a single request can span at most 30 days. See the [Audit API guide](/docs/admin/audit-api) for key setup, pagination patterns, and event fields.
+
+> [!NOTE]
+>
+> This endpoint requires an **audit log API key** with the `audit_logs:read` scope, created by an org admin from the Perplexity web app under **Enterprise APIs → Audit API**. Sonar API keys are not accepted. See the [Audit API guide](/docs/admin/audit-api) for setup, pagination patterns, and event fields.
+
+
+# Cancel Agent Response
+Source: https://docs.perplexity.ai/api-reference/agent-cancel-post
+
+post /v1/agent/{id}/cancel
+Requests cancellation of response `{id}`. Acts on durable state, so it works for background runs that outlive the client connection. Cancellation is asynchronous: a `200` acknowledges the request (`status: cancelling`) and the run stops shortly after - poll `GET /v1/agent/{id}` for its terminal status. Cancelling a run that is already terminal returns `400`. Ownership is enforced server side; a cross-tenant or unknown id surfaces as `404`.
+
+# Download Agent Response File
+Source: https://docs.perplexity.ai/api-reference/agent-file-content-get
+
+get /v1/agent/{id}/files/{file_id}/content
+Download the raw bytes of a file the response delivered with the `share_file` tool. The `file_id` comes from the file list endpoint and is distinct from the response `id`. The response streams raw bytes, not JSON, with a `Content-Type` matching the file and a `Content-Disposition: attachment` header carrying the original filename.
+
+# List Agent Response Files
+Source: https://docs.perplexity.ai/api-reference/agent-files-get
+
+get /v1/agent/{id}/files
+List the files a response produced in the sandbox and delivered with the `share_file` tool. Scoped to the authenticated account, which only ever sees its own files. File content is not returned inline; download it with the file content endpoint.
+
+# Retrieve Agent Response
+Source: https://docs.perplexity.ai/api-reference/agent-get
+
+get /v1/agent/{id}
+Retrieve a response created earlier. Returns a JSON snapshot of the response. Only responses created with `store` omitted or `true` can be retrieved; `store: false` responses return a 404.
+
+# Create Agent Response
+Source: https://docs.perplexity.ai/api-reference/agent-post
+
+post /v1/agent
+Generate a response for the provided input with optional web search and reasoning.
+
+# Cancel a batch
+Source: https://docs.perplexity.ai/api-reference/batches-cancel-post
+
+post /v1/batches/{batch_id}/cancel
+Moves the batch to `cancelling`; it becomes `cancelled` once running
+items stop. Completed items stay in the output file and are billed.
+Cancelling a cancelled or cancelling batch returns it unchanged.
+
+
+# Create a batch
+Source: https://docs.perplexity.ai/api-reference/batches-create-post
+
+post /v1/batches

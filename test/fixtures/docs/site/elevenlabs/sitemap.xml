@@ -1,0 +1,65 @@
+%% site: elevenlabs
+%% url: https://elevenlabs.io/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+%% note: line breaks added after each entry
+<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://elevenlabs.io/sitemap/static.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/jobs__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-actor-jobs__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/pagesv2__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/languages__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/articles__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/article-authors__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/insights__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/resources__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/use-cases__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/webinars__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/events__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/partners__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-library-collections__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/speech-to-text__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/convai-integrations__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/ai-answering-service-categories__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/chatbot-categories__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/translate-audio-pages__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/translate-video-pages__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-changer-categories__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/music-categories__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/sound-effect-categories__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/soundboards__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/creative-templates__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/external-model-pages__en.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/jobs__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-actor-jobs__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/pagesv2__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/languages__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/articles__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/article-authors__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/insights__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/resources__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/use-cases__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/webinars__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/events__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/partners__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-library-collections__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/speech-to-text__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/convai-integrations__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/ai-answering-service-categories__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/chatbot-categories__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/translate-audio-pages__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/translate-video-pages__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-changer-categories__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/music-categories__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/sound-effect-categories__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/soundboards__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/creative-templates__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/external-model-pages__sv.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/jobs__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/voice-actor-jobs__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/pagesv2__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/languages__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/articles__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/article-authors__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/insights__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/resources__pl.xml</loc></sitemap>
+<sitemap><loc>https://elevenlabs.io/sitemap/use-cases__pl.xml</loc></sitemap>

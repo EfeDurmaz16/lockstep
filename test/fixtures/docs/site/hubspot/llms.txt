@@ -1,0 +1,64 @@
+%% site: hubspot
+%% url: https://developers.hubspot.com/docs/llms.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+# HubSpot docs
+
+## Home
+
+- [HubSpot Developer Documentation](https://developers.hubspot.com/docs/index.md)
+
+## Get Started
+
+### Overview
+
+- [Introduction to HubSpot's developer platform](https://developers.hubspot.com/docs/getting-started/introduction.md): Learn how to get started developing on HubSpot.
+- [Development overview](https://developers.hubspot.com/docs/getting-started/developer-overview.md): Learn about the development overview page in HubSpot.
+- [Quickstart](https://developers.hubspot.com/docs/getting-started/quickstart.md): Get up and running on the latest version of HubSpot's developer platform.
+- [HubSpot Account Types](https://developers.hubspot.com/docs/getting-started/account-types.md): Learn about the different types of HubSpot accounts and what each one is used for.
+
+- [Apps (184 pages)](https://developers.hubspot.com/docs/_llms/apps.txt): Platform, Legacy.
+- [CMS (124 pages)](https://developers.hubspot.com/docs/_llms/cms.txt): Start Building, Reference, Best Practices, Marketplace, Versions & Deprecations.
+- [APIs (3793 pages)](https://developers.hubspot.com/docs/_llms/apis.txt): 2027-03-beta, 2026-09, 2026-03, Legacy.
+
+## Developer Tooling
+
+- [Developer Tooling Overview](https://developers.hubspot.com/docs/developer-tooling/overview.md)
+
+### Platform
+
+- [Developer platform and API versioning](https://developers.hubspot.com/docs/developer-tooling/platform/versioning.md): Learn about the changes released for each version of HubSpot's developer platform and REST APIs
+- [API usage guidelines and limits](https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines.md): Learn about the different API and developer feature limits in HubSpot.
+- [APIs by tier](https://developers.hubspot.com/docs/developer-tooling/platform/apis-by-tier.md): View which HubSpot APIs are available for each product and subscription tier.
+- [Breaking Changes on the HubSpot Platform](https://developers.hubspot.com/docs/developer-tooling/platform/breaking-change-definition.md): What changes qualify as breaking vs non-breaking. Use this to help guide your app development
+
+### Local development
+
+- [Install and use the HubSpot Agent CLI (BETA)](https://developers.hubspot.com/docs/developer-tooling/local-development/agent-cli/guide.md): Learn how to install the Agent CLI to allow AI agents to directly interact with data and streamline headless usage of HubSpot.
+- [Build with config profiles](https://developers.hubspot.com/docs/developer-tooling/local-development/build-with-config-profiles.md): Learn how to set up and use config profiles in a project to streamline building and testing apps.
+- [Test your HubSpot apps with configurable test accounts](https://developers.hubspot.com/docs/developer-tooling/local-development/configurable-test-accounts.md): Set up test accounts that simulate HubSpot subscriptions for comprehensive app testing.
+- [Install the HubSpot Visual Studio Code extension](https://developers.hubspot.com/docs/developer-tooling/local-development/vs-code-extension.md)
+- [Troubleshooting](https://developers.hubspot.com/docs/developer-tooling/local-development/troubleshooting.md): Troubleshooting methods available for local development.
+
+#### HubSpot CLI
+
+- [Install the HubSpot CLI](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/install-the-cli.md): Learn how to get started with local development by installing the HubSpot CLI
+- [Authenticate the CLI with personal access keys](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/personal-access-key.md): Learn about connecting the HubSpot CLI to your account using a personal access key.
+- [CLI version support and deprecation policy](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/version-support.md): Learn about HubSpot CLI versioning and guidance on upgrading.
+
+##### Commands
+
+- [HubSpot CLI commands overview](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/reference.md): A quick reference list of all HubSpot CLI commands
+- [General CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/commands/general-commands.md): Learn about general CLI commands.
+- [Account CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/commands/account-commands.md): Learn about account and authentication CLI commands.
+- [App and project CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/project-commands.md): Learn about the available CLI commands for managing apps and projects.
+- [CMS CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/commands/cms-commands.md): Learn about CMS-related CLI commands.
+- [Custom object CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/commands/custom-object-commands.md): Learn about custom object CLI commands.
+- [HubDB CLI commands](https://developers.hubspot.com/docs/developer-tooling/local-development/hubspot-cli/commands/hubdb-commands.md): Learn about HubDB CLI commands.
+
+#### Developer MCP
+
+- [Set up the developer MCP server](https://developers.hubspot.com/docs/developer-tooling/local-development/developer-mcp/setup.md): Learn how to use HubSpot's locally installed MCP server in your IDE to streamline app and CMS content development.
+- [Developer MCP server tools](https://developers.hubspot.com/docs/developer-tooling/local-development/developer-mcp/tools.md): Reference for all tools available in HubSpot's developer MCP server, including parameters and example prompts.
+
+### Third-party tools

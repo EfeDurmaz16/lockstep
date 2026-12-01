@@ -1,0 +1,64 @@
+%% site: redocly
+%% url: https://redocly.com/sitemap.xml
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://redocly.com/</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/about</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/ai-features</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/api-governance</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/billing/signup</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/billing/w-9</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/accelerated-learning-openapi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/add-openapi-tags-for-next-level-api-descriptions</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/agent-friendly-sdks</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/ai-assistant-web-component-ga</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/ai-features-2026</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/ai-features-summer-2026</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/all-of-schemas</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-catalog-ai-substrate</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-catalog-value</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-catalogs-agentic-software</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-contract-testing-arazzo</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-council</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-design-approaches</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-dev-portal</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-discovery</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-documentation-essentials</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-ecosystem-characters</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-first</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-governance-best-practice</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-into-ai</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-sandbox-requirements</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/api-versioning-best-practices</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/arazzo-linting</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/arazzo-roadmap</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/arazzo-specification-1-1-release</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/asyncapi-features</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/adam-altman</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/adam-sobaniec</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/alex-varchuk</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/dmytro-ananskyi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/heather-cloward</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/illia-nykonchuk</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/ivan-kropyvnytskyi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/ivana-devcic</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/jody-winter</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/lorna-mitchell</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/matt-williams</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/roman-hotsiy</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/roman-marshevskyi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/swapnil-ogale</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/taylor-krusen</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/vasyl-havronskyi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/author/vitalii-skulskyi</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/beat-the-invisible-man</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/best-documentation-tools</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/beyond-anomaly-detection</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/blog-reorganization</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/build-your-own-api-guidelines</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/catch-api-drift</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/category/ai-and-agents</loc><priority>0.5</priority></url>
+  <url><loc>https://redocly.com/blog/category/ai-and-agents/ai-ready-docs</loc><priority>0.5</priority></url>

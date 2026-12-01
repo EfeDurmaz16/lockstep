@@ -1,0 +1,10 @@
+%% site: redocly
+%% url: https://redocly.com/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+User-agent: *
+Disallow:
+
+Host: https://redocly.com
+
+Sitemap: https://redocly.com/sitemap.xml

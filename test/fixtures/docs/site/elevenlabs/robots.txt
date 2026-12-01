@@ -1,0 +1,64 @@
+%% site: elevenlabs
+%% url: https://elevenlabs.io/robots.txt
+%% recorded: 2026-12-01 (curl GET, public page, no credentials)
+%% license: excerpt of the vendor's public text, at most 60 lines, kept as a test fixture only; the text stays the vendor's. Em and en dashes replaced by "-".
+User-Agent: Twitterbot
+Allow: /
+Allow: /share/
+Allow: /embed/
+Allow: /app/sign-in
+Allow: /app/sign-up
+Allow: /docs/api/fern-docs/og
+Disallow: /admin
+Disallow: /app/redirect-external/
+Disallow: /legal/
+Disallow: /hog/
+Disallow: /dachshund/
+Disallow: /feature-flags/
+Disallow: /app/sign-in?
+Disallow: /app/sign-up?
+Disallow: */abtest/
+Disallow: */p/
+Disallow: */ab/
+Disallow: /next/
+Disallow: /preview/
+Disallow: /hi/preview/
+Disallow: /es/preview/
+Disallow: /de/preview/
+Disallow: /fr/preview/
+Disallow: /it/preview/
+Disallow: /ja/preview/
+Disallow: /ko/preview/
+Disallow: /pl/preview/
+Disallow: /sv/preview/
+Disallow: /pt/preview/
+Disallow: /zh/preview/
+Disallow: /nl/preview/
+Disallow: */page-template-preview/
+Disallow: /v1/
+Allow: /app/flows
+Disallow: /app/agents
+Disallow: /app/api
+Disallow: /app/developers
+Disallow: /app/files
+Disallow: /app/settings
+Disallow: /app/subscription
+
+User-Agent: facebookexternalhit
+Allow: /
+Allow: /share/
+Allow: /embed/
+Allow: /app/sign-in
+Allow: /app/sign-up
+Allow: /docs/api/fern-docs/og
+Disallow: /admin
+Disallow: /app/redirect-external/
+Disallow: /legal/
+Disallow: /hog/
+Disallow: /dachshund/
+Disallow: /feature-flags/
+Disallow: /app/sign-in?
+Disallow: /app/sign-up?
+Disallow: */abtest/
+Disallow: */p/
+Disallow: */ab/
