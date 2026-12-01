@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readPythonScript } from "../src/docs-check/py-parse.js";
-import { checkPythonSdkCalls, type PyClass, type PySdkIndex } from "../src/docs-check/py-sdk.js";
+import { readPythonScript } from "../src/docs/judge/py-legacy/py-parse.js";
+import { checkPythonSdkCalls, type PyClass, type PySdkIndex } from "../src/docs/judge/py-legacy/py-sdk.js";
 import { listSourceFiles } from "../src/read/files.js";
 import { lowerTree } from "../src/read/frontends/treesitter.js";
 import { pySdkIndexFrom } from "../src/read/legacy/py-index.js";

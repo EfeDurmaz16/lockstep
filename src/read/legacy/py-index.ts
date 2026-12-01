@@ -1,4 +1,4 @@
-// The Python SDK index docs-check reads (src/docs-check/py-sdk.ts PySdkIndex), built from the
+// The Python SDK index docs-check reads (src/docs/judge/py-legacy/py-sdk.ts PySdkIndex), built from the
 // ProgramFacts of the Python frontend: the one tree-sitter walker, no python3 and no second tokenizer.
 // docs-check follows `client.emails.send(...)` or `resend.Emails.send(params)` through it to a def and
 // checks the arguments, the TypedDict keys and the result fields.
