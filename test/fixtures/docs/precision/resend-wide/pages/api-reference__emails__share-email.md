@@ -2,7 +2,7 @@
 site: resend-wide
 url: https://resend.com/docs/api-reference/emails/share-email.md
 recorded: 2026-12-01 (docs-check crawl, public page, no credentials)
-license: excerpt of the vendor's public docs page, at most 60 lines of vendor text, kept as a test fixture only; the text stays Resend's. Code tabs docs-check does not judge (PHP, Ruby, Go, Rust, Java, .NET, CLI), prose and some Python tabs and response samples are cut.
+license: excerpt of the vendor's public docs page, about 60 lines of vendor text at most, kept as a test fixture only; the text stays Resend's. Prose and most code tabs are cut; a PHP or CLI tab is kept where the test needs a tab that binds to nothing.
 -->
 # Share Email
 
