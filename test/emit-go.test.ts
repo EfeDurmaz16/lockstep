@@ -86,7 +86,8 @@ function examplesProgram(ctx: EmitContext, result: EmitResult): string {
     const names = source.split(":=")[0]!.split(",").map((name) => name.trim());
     return `func lockstepExample${position}(ctx context.Context, client *${pkg}.Client) {\n\t${source}\n\t${names.map(() => "_").join(", ")} = ${names.join(", ")}\n}`;
   });
-  return `package ${pkg}_test\n\nimport (\n\t"context"\n\n\t${pkg} ${JSON.stringify(ctx.model.identity.packages.goModule)}\n)\n\nvar _ = context.Background\nvar _ = ${pkg}.NewClient\n\n${bodies.join("\n\n")}\n`;
+  // An example may read a raw bytes body from a string (strings.NewReader).
+  return `package ${pkg}_test\n\nimport (\n\t"context"\n\t"strings"\n\n\t${pkg} ${JSON.stringify(ctx.model.identity.packages.goModule)}\n)\n\nvar _ = context.Background\nvar _ = strings.NewReader\nvar _ = ${pkg}.NewClient\n\n${bodies.join("\n\n")}\n`;
 }
 
 /** The resource files as bench gate G6-08.go counts them (bench/gates/pr6/kits.ts GO_NOT_RESOURCE). */

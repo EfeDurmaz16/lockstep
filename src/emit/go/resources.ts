@@ -140,6 +140,10 @@ export function emitResources(kit: GoKit, models: GoModels, root: GoRoot): GoRes
     row.keys.push(contract.key);
   }
 
+  // Each service's methods first, then the deprecated aliases other services' operations left on it, so an
+  // alias never takes the name of a method of its own service.
+  const built: { row: (typeof order)[number]; file: SourceFile; module: string; members: Scope; parts: Part[] }[] = [];
+  const pending: ForeignAlias[] = [];
   for (const row of order) {
     if (!row.keys.length) continue;
     const stem = serviceFile(row.field, taken);
@@ -158,14 +162,32 @@ export function emitResources(kit: GoKit, models: GoModels, root: GoRoot): GoRes
     for (const key of row.keys) {
       const contract = model.operations.get(key)!;
       const descriptor = kit.ctx.descriptors.get(key)!;
-      const built = buildMethod(kit, models, root, { contract, descriptor, service: row.field, serviceType: row.type, module, members, operation, stream, option, needs });
-      methods.push(built.method);
-      parts.push(...built.parts);
+      const method = buildMethod(kit, models, root, { contract, descriptor, service: row.field, serviceType: row.type, module, members, operation, stream, option, needs });
+      methods.push(method.method);
+      parts.push(...method.parts);
+      pending.push(...method.aliases);
     }
+    built.push({ row, file, module, members, parts });
+  }
+  for (const alias of pending) {
+    const holder = built.find((entry) => entry.row.field === alias.service);
+    if (!holder || holder.members.has(alias.name)) continue;
+    holder.members.declare(alias.name, holder.module, "value", `${alias.key} alias`);
+    holder.parts.push(alias.part(holder.row.type));
+  }
+  for (const { file, parts } of built) {
     file.add(join(parts, "\n\n"));
     files.push(file);
   }
   return { files, methods, services, needs };
+}
+
+/** A deprecated alias that sits on a service: its name, and its method for that service's receiver type. */
+interface ForeignAlias {
+  readonly key: OperationKey;
+  readonly service: string;
+  readonly name: string;
+  readonly part: (serviceType: string) => Part;
 }
 
 interface BuildInput {
@@ -181,7 +203,7 @@ interface BuildInput {
   readonly needs: { pager: boolean; stream: boolean; compact: boolean };
 }
 
-function buildMethod(kit: GoKit, models: GoModels, root: GoRoot, input: BuildInput): { method: GoMethod; parts: Part[] } {
+function buildMethod(kit: GoKit, models: GoModels, root: GoRoot, input: BuildInput): { method: GoMethod; parts: Part[]; aliases: ForeignAlias[] } {
   const { contract, descriptor, service, serviceType, module, members, operation, stream, option, needs } = input;
   const goPath = contract.names.go!.path;
   const name = goPath.at(-1)!;
@@ -341,12 +363,20 @@ function buildMethod(kit: GoKit, models: GoModels, root: GoRoot, input: BuildInp
     parts.push(code`// ${pagerName} walks every ${item.text} of ${name}, fetching pages as the loop needs them.\n${receiver} ${pagerName}(${signature}) ${STD.seq2}[${item.expr}, error] {\n${prelude}\treturn ${root.paginate}[${item.expr}](ctx, s.client, ${op}, ${inputExpr}, opts)\n}`);
   }
 
+  // A deprecated alias (decision 4): the old name on the service that held it warns once per client, then calls
+  // this method through the client's service field. emitResources places it after that service's own methods.
+  const aliases: ForeignAlias[] = [];
   for (const alias of contract.names.go?.aliases ?? []) {
-    if (alias.length !== goPath.length || alias[0] !== goPath[0] || alias.length < 2) continue;
-    const old = alias.at(-1)!;
-    if (members.has(old)) continue;
-    members.declare(old, module, "value", `${contract.key} alias`);
-    parts.push(code`// ${old} is the old name of ${name}.\n//\n// Deprecated: use ${name}.\n${receiver} ${old}(${signature}) ${returns} {\n\treturn s.${name}(${callArgs})\n}`);
+    if (alias.length !== 2) continue;
+    const [aliasService, old] = alias as [string, string];
+    const oldName = `${aliasService}.${old}`;
+    const newName = `${service}.${name}`;
+    aliases.push({
+      key: contract.key,
+      service: aliasService,
+      name: old,
+      part: (aliasType) => code`// ${old} is the old name of ${newName}.\n//\n// Deprecated: use ${newName}.\nfunc (s *${aliasType}) ${old}(${signature}) ${returns} {\n\ts.client.runtime.WarnRenamed(ctx, ${op}, ${kit.writer.string(oldName)}, ${kit.writer.string(newName)}, opts...)\n\treturn s.client.${service}.${name}(${callArgs})\n}`,
+    });
   }
 
   const binding: GoBinding = {
@@ -364,7 +394,7 @@ function buildMethod(kit: GoKit, models: GoModels, root: GoRoot, input: BuildInp
     ...(body ? { body } : {}), ...(params ? { params } : {}), result,
     ...(streaming ? { streaming } : {}), ...(pager ? { pager } : {}), binding, emitted,
   };
-  return { method, parts };
+  return { method, parts, aliases };
 }
 
 /** The query fields go through Input.Query as the struct itself; any header or cookie field, or a tag that is not the wire name, needs the split. */

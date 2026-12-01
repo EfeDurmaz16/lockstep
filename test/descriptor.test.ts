@@ -169,3 +169,86 @@ paths:
     expect(byPath.get("/v1/users/{id}/ping")?.response).toEqual({ kind: "empty" });
   });
 });
+
+describe("descriptors the vector fixtures need", () => {
+  const SPEC = `openapi: 3.1.0
+info: { title: Gaps, version: "1" }
+servers: [{ url: https://gaps.example.com }]
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+    basicAuth: { type: http, scheme: basic }
+  schemas:
+    Page:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { type: object, required: [id], properties: { id: { type: string } } } }
+        next_cursor: { type: [string, "null"] }
+security: [{ bearerAuth: [] }, { basicAuth: [] }]
+paths:
+  /v1/projects/{project_id}/members:
+    get:
+      operationId: listProjectMembers
+      parameters:
+        - { name: project_id, in: path, required: true, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Page" } } } } }
+  /v1/search:
+    post:
+      operationId: searchItems
+      x-fern-pagination: { cursor: $request.body#/cursor, next_cursor: $response.next_cursor, results: $response.data }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [query], properties: { query: { type: string }, cursor: { type: string } } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Page" } } } } }
+  /v1/texts:
+    post:
+      operationId: sendText
+      requestBody: { required: true, content: { text/plain: { schema: { type: string } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+  /v1/objects/{object_key}:
+    put:
+      operationId: putObject
+      parameters: [{ name: object_key, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`;
+  const planned = () => {
+    const graph = graphOf(SPEC);
+    const model = planClient(graph, clientConfigOf(undefined));
+    return { graph, model, ts: descriptorsOf(model, graph, "ts") };
+  };
+
+  test("a list under a path parameter pages, the path parameter kept on every page", () => {
+    const page = planned().ts.get("GET /v1/projects/{project_id}/members")?.page;
+    expect(page?.step).toMatchObject({ kind: "cursor", param: { in: "query", name: "cursor" } });
+    expect(page?.items).toEqual(["data"]);
+  });
+
+  test("a POST whose owner declared its pages (x-fern-pagination) pages through its body", () => {
+    const page = planned().ts.get("POST /v1/search")?.page;
+    expect(page?.step).toMatchObject({ kind: "cursor", param: { in: "body", name: "cursor" } });
+  });
+
+  test("a text/plain body and an octet-stream body are sent as text and bytes, never dropped", () => {
+    const { graph, ts } = planned();
+    expect(graph.diagnostics.filter((row) => row.severity === "operation")).toEqual([]);
+    expect(ts.get("POST /v1/texts")?.body).toEqual({ encoding: "text", contentType: "text/plain" });
+    expect(ts.get("PUT /v1/objects/{object_key}")?.body).toEqual({ encoding: "bytes", contentType: "application/octet-stream" });
+  });
+
+  test("the API default keeps the spec's alternative order", () => {
+    expect(planned().model.transport.defaultAuth).toEqual([["bearerAuth"], ["basicAuth"]]);
+  });
+
+  test("Go keeps TypeScript's flat deprecated alias, on the flat namespace's service", () => {
+    const graph = load("runtime/vectors/specs/compat.yaml");
+    const model = planClient(graph, clientConfigOf(undefined));
+    const go = descriptorsOf(model, graph, "go");
+    expect(go.get("GET /v1/accounts/{account_id}/gadgets")?.renamedFrom).toEqual(["Accounts.GetGadgets"]);
+    expect(go.get("POST /v1/accounts/{account_id}/gadgets")?.renamedFrom).toEqual(["Accounts.CreateGadget"]);
+    // An alias never takes an operation's own name: GET /v1/accounts is Accounts.Get.
+    expect(model.operations.get("GET /v1/accounts")?.names.go?.path).toEqual(["Accounts", "Get"]);
+  });
+});

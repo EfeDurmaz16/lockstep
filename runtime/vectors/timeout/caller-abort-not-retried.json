@@ -55,6 +55,10 @@
       "maxMs": 2500
     }
   },
+  "targets": [
+    "ts",
+    "go"
+  ],
   "covers": [
     "go-sdk/C1",
     "go-sdk/R4",

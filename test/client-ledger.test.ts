@@ -25,7 +25,7 @@ function rowsFor(ledger: readonly LedgerRow[], construct: LedgerRow["construct"]
 }
 
 describe("buildLedger", () => {
-  it("omits an octet-stream request body on every target without bytes, and keeps the method", () => {
+  it("sends an octet-stream request body from the SDKs; the CLI, MCP and docs emit no method for it and say why", () => {
     const graph = graphWith("post", "/uploads", (node) => ({
       ...node,
       body: {
@@ -35,15 +35,20 @@ describe("buildLedger", () => {
       },
     }));
     const model = planClient(graph, BASE);
+    const sdks = ["ts", "python", "go"] as const;
+    const legacy = ["cli", "mcp", "docs"] as const;
     const body = rowsFor(model.ledger, "body.encoding");
-    for (const target of TARGETS) {
-      const status = PROFILES[target].capabilities.bodies.has("bytes") ? "kept" : "omitted";
-      expect(body[target]).toBe(status);
-    }
-    // No registry target sends bytes today, so every target lists it for --strict.
-    expect(strictFailures(model.ledger).filter((row) => row.construct === "body.encoding").map((row) => row.target)).toEqual([...TARGETS]);
-    // The method is still emitted (the call is refused at run time), so the symbol stays planned.
-    expect(model.operations.get("POST /uploads" as never)!.names.ts).toBeDefined();
+    for (const target of sdks) expect(body[target], target).toBe("kept");
+    const operation = rowsFor(model.ledger, "operation");
+    for (const target of legacy) expect(operation[target], target).toBe("omitted");
+    const why = model.ledger.find((row) => row.construct === "operation" && row.target === "cli")?.why;
+    expect(why).toContain("application/octet-stream");
+    // The SDK methods are planned and emitted; the legacy surfaces hold no symbol, so nothing claims a command.
+    const contract = model.operations.get("POST /uploads")!;
+    for (const target of sdks) expect(contract.names[target], target).toBeDefined();
+    for (const target of legacy) expect(contract.names[target], target).toBeUndefined();
+    expect(contract.body).toMatchObject({ encoding: "bytes", required: true });
+    expect(strictFailures(model.ledger).filter((row) => row.subject === "POST /uploads").map((row) => row.target).sort()).toEqual([...legacy].sort());
   });
 
   it("degrades a deepObject query parameter on every target", () => {

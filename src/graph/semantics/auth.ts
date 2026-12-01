@@ -103,8 +103,10 @@ interface SecurityRead {
  * the kit cannot send, or scopes that are not an array is a fact about one
  * operation, not a reason to refuse the others: the alternative is set aside
  * and the caller picks the fallback. Scope and key order are normalized
- * because they are sets in the OpenAPI model; alternatives sort the way v1
- * sorted them (by their JSON text in v1's spelling).
+ * because they are sets in the OpenAPI model. Alternatives keep the spec's
+ * order: an OR is tried first to last and the first satisfied one is sent
+ * (design-pr6 4.12, auth/or-picks-first-satisfied-alternative), so sorting
+ * them would send a credential the spec did not prefer.
  */
 function readSecurity(raw: unknown, schemes: ReadonlyMap<SchemeId, AuthSchemeDecl>): SecurityRead {
   if (raw === undefined) return { requirements: undefined, unusable: [], repaired: [] };
@@ -133,9 +135,6 @@ function readSecurity(raw: unknown, schemes: ReadonlyMap<SchemeId, AuthSchemeDec
     if (problems.length) unusable.push(problems.join(" and "));
     else requirements.push({ schemes: all });
   });
-  const requirementOrder = (requirement: AuthRequirementUse): string =>
-    JSON.stringify({ schemes: requirement.schemes.map((entry) => ({ name: entry.scheme, scopes: entry.scopes })) });
-  requirements.sort((left, right) => requirementOrder(left).localeCompare(requirementOrder(right)));
   // Alternatives were declared and none can be sent: the level says "auth is
   // required" without saying anything the kit can do, so it reads as undeclared.
   if (!requirements.length && unusable.length) return { requirements: undefined, unusable, repaired };

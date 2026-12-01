@@ -494,6 +494,21 @@ function goLadder(plan: CanonicalPlan, pins: ReadonlyMap<OperationKey, readonly 
     if (row.goPager) service.add(`${method}AutoPaging`);
     out.set(row.key, symbol(method, [field, method], first ? tsName.rule : "collision", first && tsName.pinned));
   }
+  // TypeScript's flat deprecated alias (decision 4), on the Go service of the flat namespace, spelled by the same
+  // method ladder. Aliases are named after every operation, so an alias never takes an operation's name; one
+  // whose every candidate is taken has no alias.
+  for (const row of context.rows) {
+    const own = out.get(row.key);
+    const alias = own ? tsSymbolOf(ts, row.key).aliases?.find((path) => path.length === 2) : undefined;
+    if (!own || !alias) continue;
+    const field = fields.get(alias[0]!);
+    if (!field) continue;
+    const service = used(field);
+    const method = goCandidates(alias[1]!, row, field).find((name) => !service.has(name));
+    if (!method) continue;
+    service.add(method);
+    out.set(row.key, symbol(own.name, own.path, own.rule, own.pinned, [[field, method]]));
+  }
   // Rows are listed in graph order whatever was pinned first.
   return new Map(context.rows.flatMap((row) => (out.has(row.key) ? [[row.key, out.get(row.key)!] as const] : [])));
 }

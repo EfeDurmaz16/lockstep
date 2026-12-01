@@ -75,6 +75,29 @@ describe("methods the compiler does not model", () => {
     expect(files["README.md"]).toContain("HEAD /widgets");
   });
 
+  it("says the SDKs send a raw request body the CLI and MCP do not cover, instead of calling the operation not covered", () => {
+    const spec = `openapi: 3.1.0
+info: { title: Raw, version: "1" }
+servers: [{ url: https://raw.example.com }]
+paths:
+  /texts:
+    post:
+      operationId: sendText
+      requestBody: { required: true, content: { text/plain: { schema: { type: string } } } }
+      responses: { "200": { description: ok } }
+  /things:
+    get:
+      operationId: listThings
+      responses: { "200": { description: ok, content: { application/json: { schema: { type: object } } } } }
+`;
+    const ir = parseOpenApi("raw", spec);
+    expect(ir.omitted?.map((row) => `${row.method} ${row.path}`)).toEqual(["post /texts"]);
+    const readme = generateSurfaces(ir).files["README.md"] ?? "";
+    expect(readme).not.toContain("does not cover yet:");
+    expect(readme).toContain("The SDKs send this operation's raw request body; the CLI and the MCP server do not cover it yet:");
+    expect(readme).toContain("- POST /texts");
+  });
+
   it("omits nothing for a spec the compiler models in full", () => {
     expect(parseOpenApi("query", QUERY_SPEC).omitted).toBeUndefined();
   });

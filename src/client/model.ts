@@ -161,6 +161,9 @@ export interface ExampleValues {
   readonly response?: JsonValue;
 }
 
+/** How a body is sent: the structured encodings, or a raw body sent as it is (text as a string, bytes as given). */
+export type ContractBodyEncoding = BodyEncoding | "bytes" | "text";
+
 export interface OperationContract {
   readonly key: OperationKey;
   readonly operationId?: string;
@@ -174,7 +177,7 @@ export interface OperationContract {
   /** Path fields first, in URL order. */
   readonly fields: readonly WireField[];
   readonly dispatch?: OperationNode["dispatch"];
-  readonly body?: { readonly encoding: BodyEncoding; readonly required: boolean; readonly type: Use; readonly mode: "fields" | "value" };
+  readonly body?: { readonly encoding: ContractBodyEncoding; readonly required: boolean; readonly type: Use; readonly mode: "fields" | "value" };
   readonly response: ResponseShape;
   readonly successStatus?: number;
   readonly page?: PageStrategy;

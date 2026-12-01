@@ -101,7 +101,10 @@ export function exampleSource(method: GoMethod, pkg: string): string {
     const value = example.path[position];
     args.push(value === undefined ? goString(arg.local) : goValue(arg.type, value, pkg) ?? goString(String(value)));
   });
-  if (method.body) {
+  if (method.body?.encoding === "bytes") {
+    // A raw bytes body is an io.Reader: the example reads its bytes from a string.
+    args.push(`strings.NewReader(${goString(typeof example.body === "string" ? example.body : "example.bin")})`);
+  } else if (method.body) {
     const value = example.body !== undefined ? goValue(method.body.type, example.body, pkg) : undefined;
     const literal = value ?? zeroValue(method.body.type, pkg);
     const composite = method.body.type.kind === "struct" || method.body.type.kind === "union" || method.body.type.kind === "file";

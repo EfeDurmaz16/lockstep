@@ -120,6 +120,21 @@ func (c *Client) WithOptions(opts ...Option) *Client {
 	return &derived
 }
 
+// WarnRenamed logs once per client, and the clients derived from it, that
+// oldName, an older name of op, is renamed to newName. A generated deprecated
+// alias calls it before it calls the new method. A nil client (construction
+// failed) logs nothing: the call that follows returns the construction error.
+func (c *Client) WarnRenamed(ctx context.Context, op *Operation, oldName, newName string, opts ...Option) {
+	if c == nil || op == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cfg, _, _ := c.callConfig(opts)
+	c.warnOnce(ctx, &cfg, "renamed:"+oldName, oldName+" is renamed to "+newName+" ("+op.ID+")", slog.String("operation", op.ID), slog.String("renamed", oldName))
+}
+
 // Constants returns the kit constants the client was built with.
 func (c *Client) Constants() Constants { return *c.constants }
 

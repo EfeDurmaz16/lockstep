@@ -123,6 +123,12 @@ export function sentMedia(body: OperationNode["body"]): MediaBody | undefined {
   return body?.chosen !== undefined ? body.media[body.chosen] : undefined;
 }
 
+/** The sent media when it is a raw body (text, or bytes such as octet-stream) with no structured encoding. */
+export function rawBodyMedia(body: OperationNode["body"]): MediaBody | undefined {
+  const media = sentMedia(body);
+  return media && body?.encoding === undefined && (media.kind === "text" || media.kind === "bytes") ? media : undefined;
+}
+
 /** The path parameters' wire names in the order the operation declares them (the SDK methods take them in this order). */
 export function declaredPathWires(node: Pick<OperationNode, "params">): string[] {
   return node.params.filter((param) => param.in === "path").map((param) => param.wire);

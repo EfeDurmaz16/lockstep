@@ -517,16 +517,18 @@ func call(m *message) (map[string]any, string, string) {
 		}
 		client = st.derived
 	case "alias":
-		// The Go descriptors carry no renamedFrom: a Go kit has no deprecated alias to call.
 		if len(op.RenamedFrom) == 0 {
 			return hostFailure(op.ID+" has no deprecated alias (the descriptor lists no renamedFrom)", "HostArgError"), "", ""
 		}
-		return hostFailure("the Go runtime has no alias call", "HostArgError"), "", ""
 	default:
 		return nil, "bad-message", "call.via " + m.Via
 	}
 	sink := &warnLines{}
 	opts := append(callOpts(m.Options), runtime.WithLogger(slog.New(sink)))
+	if m.Via == "alias" {
+		// What a generated alias does before it calls the renamed method (src/emit/go/resources.ts).
+		client.WarnRenamed(context.Background(), op, op.RenamedFrom[0], op.ID, opts...)
+	}
 	copies := 1
 	if m.Concurrent != nil && *m.Concurrent > 1 {
 		copies = *m.Concurrent
