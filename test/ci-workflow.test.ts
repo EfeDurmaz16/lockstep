@@ -15,7 +15,7 @@ import { generateSurfaces, parseOpenApi } from "./helpers/compat.js";
 const HARBOR = resolve("examples/harbor/openapi.yaml");
 
 type Step = { uses?: string; run?: string; env?: Record<string, string>; if?: string; shell?: string };
-type Job = { permissions?: Record<string, string>; steps: Step[]; if?: string };
+type Job = { permissions?: Record<string, string>; steps: Step[]; if?: string; "timeout-minutes"?: number };
 type Workflow = { on: Record<string, unknown>; permissions: Record<string, string>; jobs: Record<string, Job> };
 
 function rendered(): Record<string, string> {
@@ -109,6 +109,25 @@ describe("one workflow renderer", () => {
     // build's release-authority step has no previous ref outside a push or PR.
     expect(doc.jobs.build).toMatchObject({ needs: "verify", if: "github.event_name == 'pull_request' || github.event_name == 'push'" });
     expect(doc.jobs.nightly?.steps.at(-1)?.run).toContain("lockstep trust");
+  });
+
+  it("gives every rendered job a timeout-minutes, so a hung step cannot hold a runner for 6 hours (CG-06)", () => {
+    for (const [name, text] of Object.entries(workflows)) {
+      const doc = parse(text) as Workflow;
+      for (const [id, job] of Object.entries(doc.jobs)) {
+        expect(job["timeout-minutes"], `${name} job ${id}`).toBeGreaterThan(0);
+        expect(job["timeout-minutes"], `${name} job ${id}`).toBeLessThanOrEqual(60);
+      }
+    }
+  });
+
+  it("checks out without persisting credentials in every job", () => {
+    for (const [name, text] of Object.entries(workflows)) {
+      const doc = parse(text) as Workflow & { jobs: Record<string, Job & { steps: Array<Step & { with?: Record<string, unknown> }> }> };
+      for (const [id, job] of Object.entries(doc.jobs)) {
+        for (const step of job.steps) if (step.uses?.startsWith("actions/checkout@")) expect(String(step.with?.["persist-credentials"]), `${name} job ${id}`).toBe("false");
+      }
+    }
   });
 
 });

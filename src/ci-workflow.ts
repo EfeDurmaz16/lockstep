@@ -115,7 +115,8 @@ export interface JobSpec {
   if?: string;
   needs?: string[];
   environment?: string;
-  timeoutMinutes?: number;
+  /** Required: a job without it runs up to GitHub's 360 minute default when a step hangs (CG-06). */
+  timeoutMinutes: number;
   permissions: Record<string, "read" | "write">;
   env?: Record<string, string>;
   steps: StepSpec[];
@@ -192,7 +193,8 @@ function renderJob(job: JobSpec): string[] {
   if (job.needs?.length) lines.push(`    needs: [${job.needs.join(", ")}]`);
   lines.push("    runs-on: ubuntu-latest");
   if (job.environment) lines.push(`    environment: ${JSON.stringify(job.environment)}`);
-  if (job.timeoutMinutes) lines.push(`    timeout-minutes: ${job.timeoutMinutes}`);
+  if (!Number.isInteger(job.timeoutMinutes) || job.timeoutMinutes <= 0) throw new Error(`workflow job ${job.id} needs a positive timeout-minutes`);
+  lines.push(`    timeout-minutes: ${job.timeoutMinutes}`);
   lines.push("    permissions:", ...Object.entries(job.permissions).map(([key, value]) => `      ${key}: ${value}`));
   if (job.env && Object.keys(job.env).length) lines.push("    env:", ...mapping("      ", job.env));
   lines.push("    steps:");
@@ -548,6 +550,7 @@ export function renderAuditWorkflowBlocked(reason: string): string {
     permissions: { contents: "read" },
     jobs: [{
       id: "configuration-required",
+      timeoutMinutes: 5,
       permissions: { contents: "read" },
       steps: [{
         name: "Explain the regressionCi error",
@@ -619,12 +622,14 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "    if: github.event_name == 'pull_request' || github.event_name == 'push'",
     "    needs: verify",
     "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 45",
     "    permissions:",
     "      contents: read",
     "    steps:",
     `      - uses: ${ACTION.checkout}`,
     "        with:",
     "          fetch-depth: 0",
+    "          persist-credentials: false",
     `      - uses: ${ACTION.setupNode}`,
     "        with:",
     `          node-version: ${JSON.stringify(ARTIFACT_NODE_VERSION)}`,
@@ -636,8 +641,10 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "        run: |",
     `          npm install --global --ignore-scripts --no-audit --no-fund npm@${ARTIFACT_NPM_VERSION}`,
     `          test "$(npm --version)" = "${ARTIFACT_NPM_VERSION}"`,
-    "          npm install --ignore-scripts --no-audit --no-fund",
-    `          python -m pip install --disable-pip-version-check build==${ARTIFACT_PYTHON_BUILD_VERSION}`,
+    // package-lock.json pins the dev toolchain (src/kit/hygiene.ts); a kit without one falls back to npm install.
+    "          if [ -f package-lock.json ]; then npm ci --ignore-scripts --no-audit --no-fund; else npm install --ignore-scripts --no-audit --no-fund; fi",
+    // The Python build toolchain, every file hashed; the build then runs without an isolated (unhashed) backend install.
+    `          python -m pip install --disable-pip-version-check --require-hashes -r ci/requirements-build.txt # build==${ARTIFACT_PYTHON_BUILD_VERSION}, hatchling`,
     "      - name: Verify version, tag, changelog, and IR release authority",
     "        env:",
     "          PUSH_BEFORE: ${{ github.event.before }}",
@@ -696,8 +703,8 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "        run: |",
     "          mkdir -p release/pypi .artifact-proof/repro/pypi",
     "          export SOURCE_DATE_EPOCH=315532800",
-    "          python -m build --wheel --sdist --outdir release/pypi",
-    "          python -m build --wheel --sdist --outdir .artifact-proof/repro/pypi",
+    "          python -m build --wheel --sdist --no-isolation --outdir release/pypi",
+    "          python -m build --wheel --sdist --no-isolation --outdir .artifact-proof/repro/pypi",
     "          python -c 'import glob,json,tarfile,zipfile; m=json.load(open(\"release-manifest.json\")); w=glob.glob(\"release/pypi/*.whl\"); s=glob.glob(\"release/pypi/*.tar.gz\"); assert len(w)==len(s)==1; assert sorted(zipfile.ZipFile(w[0]).namelist())==sorted(m[\"python\"][\"wheelFiles\"]); assert sorted(tarfile.open(s[0]).getnames())==sorted(m[\"python\"][\"sdistFiles\"])'",
     "          cmp release/pypi/*.whl .artifact-proof/repro/pypi/*.whl",
     "          cmp release/pypi/*.tar.gz .artifact-proof/repro/pypi/*.tar.gz",
@@ -724,8 +731,10 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "          node --input-type=module --eval 'import fs from \"node:fs\"; const p=JSON.parse(fs.readFileSync(\".artifact-proof/pyright-sdist.json\",\"utf8\")); const s=p.typeCompleteness?.completenessScore; if(p.summary?.errorCount!==0 || s!==1) throw new Error(`sdist Pyright package-owned completeness gate failed: ${String(s)}`)'",
     "          VIRTUAL_ENV=\"$PWD/.artifact-proof/python-sdist\" PATH=\"$PWD/.artifact-proof/python-sdist/bin:$PATH\" npx --no-install pyright --pythonpath .artifact-proof/python-sdist/bin/python tests/typecheck.py --outputjson > .artifact-proof/pyright-consumer-sdist.json",
     "          node --input-type=module --eval 'import fs from \"node:fs\"; const p=JSON.parse(fs.readFileSync(\".artifact-proof/pyright-consumer-sdist.json\",\"utf8\")); const s=p.summary; if(!(s?.filesAnalyzed>=1) || s?.errorCount!==0 || s?.warningCount!==0 || s?.informationCount!==0) throw new Error(\"strict installed sdist consumer was not checked cleanly\")'",
-    "      - name: Record artifact digests",
-    "        run: cd release && find npm pypi -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS",
+    "      - name: Attach the SBOM (sbom.cdx.json, CycloneDX 1.5) and record artifact digests",
+    "        run: |",
+    "          cp sbom.cdx.json release/sbom.cdx.json",
+    "          cd release && find npm pypi sbom.cdx.json -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS",
     "      - name: Upload commit-addressed artifacts",
     `        uses: ${ACTION.uploadArtifact}`,
     "        with:",
@@ -738,6 +747,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "    name: Node runtime ${{ matrix.node }}",
     "    needs: build",
     "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 20",
     "    permissions:",
     "      contents: read",
     "    strategy:",
@@ -770,6 +780,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
     "    name: Python runtime ${{ matrix.python }}",
     "    needs: build",
     "    runs-on: ubuntu-latest",
+    "    timeout-minutes: 20",
     "    permissions:",
     "      contents: read",
     "    strategy:",
@@ -810,6 +821,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
       "    if: github.ref_type == 'tag'",
       "    needs: [build, node-runtime, python-runtime]",
       "    runs-on: ubuntu-latest",
+      "    timeout-minutes: 15",
       "    environment: npm",
       "    permissions:",
       "      contents: read",
@@ -833,6 +845,7 @@ export function renderReleaseWorkflow(options: ReleaseWorkflowOptions): string {
       "    if: github.ref_type == 'tag'",
       "    needs: [build, node-runtime, python-runtime]",
       "    runs-on: ubuntu-latest",
+      "    timeout-minutes: 15",
       "    environment:",
       "      name: pypi",
       `      url: https://pypi.org/p/${publish.pypi?.distribution ?? ""}`,

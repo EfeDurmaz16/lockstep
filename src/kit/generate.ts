@@ -34,6 +34,7 @@ import { legacyNamesOf } from "../legacy-emit/adapter.js";
 import type { PreviousKit } from "../legacy-emit/docs.js";
 import { kitGroups } from "../legacy-emit/kit.js";
 import type { GenerateOptions } from "../legacy-emit/plan.js";
+import { hygieneFiles } from "./hygiene.js";
 import { PROJECT_FILE, viewInputs, type GenerationInputs } from "./inputs.js";
 import { ARTIFACT_MANIFEST_FILE, readArtifactManifest, renderArtifactManifest } from "./manifest.js";
 import { MCP_CLASSIC_MAX } from "./options.js";
@@ -147,6 +148,12 @@ export function generateKit(graph: ApiGraph, inputs: GenerationInputs, loaded: L
           if (seen.has(path)) throw new Error(`generateKit: ${path} is written by two emitter groups (${emitter.name} is the second)`);
           if (recorded) throw new Error(`generateKit: ${path} comes after ${ARTIFACT_MANIFEST_FILE}, which records every file before it`);
           if (path === ARTIFACT_MANIFEST_FILE) {
+            // The hygiene files (design-pr8 2.12) read what the emitters declared, so they come last, before the record.
+            for (const [extra, body] of Object.entries(hygieneFiles(model, inputs, Object.fromEntries(seen)))) {
+              if (seen.has(extra)) continue;
+              seen.set(extra, body);
+              yield { path: extra, text: () => body };
+            }
             // The record (design-pr8 2.8): rendered here over every file before it. The emitter group only names its place.
             const record = renderArtifactManifest({ files: [...seen].map(([file, body]) => ({ path: file, text: body })), graph: model.graph }, inputs);
             recorded = true;
