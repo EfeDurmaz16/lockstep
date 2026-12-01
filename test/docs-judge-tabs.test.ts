@@ -109,3 +109,32 @@ describe("paths with holes (precision harness: Cohere batches pages, 2026-12-01)
     expect(pathsAgree("/v1/embed-jobs/<id>:cancel", "/v1/embed-jobs/<id>:pause")).toBe(false);
   });
 });
+
+describe("adjacent fences on a Mintlify .md page (Resend: PHP, Ruby, Java and CLI tabs never bind)", async () => {
+  const { expandModel, E1_DIR: dir } = await import("./fixtures/docs/models/e1/model.js");
+  const { loadSpecView } = await import("../src/read/spec-view.js");
+  const { join } = await import("node:path");
+  const view = loadSpecView([join(dir, "shop.yaml")]);
+  const sdk = (id: string, label: string, named: Record<string, unknown>) => ({
+    id, tab: { group: "g", label }, lang: "python", language: "python", syntax: "code", code: "client.orders.create(...)",
+    lowered: [{ kind: "sdk", language: "python", package: "shop", chain: ["orders", "create"], args: [], named: Object.fromEntries(Object.entries(named).map(([key, value]) => [key, { t: "lit", v: value }])), resolved: { callPath: "orders.create", operation: "POST /orders" }, span: { start: 0, end: 1 } }],
+  });
+  const run = async (blocks: unknown[]) => {
+    const model = expandModel({ blocks, groups: [{ id: "g", requests: (blocks as Array<{ id: string }>).map((block) => block.id) }] } as Parameters<typeof expandModel>[0]);
+    for (const group of model.groups) (group as { source?: string }).source = "adjacent-fences";
+    return tabsJudge.run({ model, spec: { view, graphs: [] }, sdks: [], ctx: createRuntimeContext(), set: {} });
+  };
+  const curl = (id: string, label: string, status: string) => ({ id, tab: { group: "g", label }, code: "curl -X POST https://api.shop.test/v2/orders", lowered: [{ wire: "POST /v2/orders", json: { id: "o_1", status } }] });
+  const php = { id: "php", tab: { group: "g", label: "PHP" }, lang: "php", language: "php", syntax: "code", code: "$shop->orders->create([...]);", lowered: [{ kind: "none", reason: "no-reader-matched" }] };
+
+  it("compares the members that bind to one operation, and leaves out a neighbour that binds to nothing", async () => {
+    const observation = await run([curl("c", "cURL", "open"), sdk("py", "Python", { status: "paid" }), php]);
+    expect(observation.issues.map((issue) => issue.found)).toEqual(['Python: status = "paid"']);
+    expect(observation.judged).not.toContain("php");
+  });
+
+  it("two curl examples are variants whatever their titles, so the SDK tab is not compared against either", async () => {
+    const observation = await run([curl("c", "cURL", "open"), curl("c2", "Restore an order", "paid"), sdk("py", "Python", { status: "paid" })]);
+    expect(observation.issues).toEqual([]);
+  });
+});

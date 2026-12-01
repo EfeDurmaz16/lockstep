@@ -144,10 +144,20 @@ export const tabsJudge: Judge = {
     for (const group of input.model.groups) {
       // Members that bind one by one to different spec operations are examples of several operations kept in one
       // container (v1 fixture: a list, a get and a CLI send in one <RequestExample>), not tabs of one request.
-      if (input.spec && operationsOf(group, input.spec.view).size > 1) continue;
-      // Fences grouped only because they sit together are compared only when every member binds to the same
-      // operation: an unbound member next to a curl (v1 fixture: a POST curl, a list call, a get call) is not a tab.
-      if (group.source === "adjacent-fences" && (!input.spec || !everyMemberBinds(group, input.spec.view))) continue;
+      if (input.spec && operationsOf(group, input.spec.view, input.model).size > 1) continue;
+      // Fences grouped only because they sit together are compared only among the members that bind, each on its
+      // own, to one and the same operation, and only when two or more do. A member that binds to nothing (a PHP or
+      // Ruby SDK call no reader resolves, a CLI line with no --cli source) is not shown to be a tab of that request:
+      // it is not compared, and it no longer keeps its bound neighbours from being compared (Resend .md pages,
+      // where every group carries such tabs, compared 1 group of 60).
+      if (group.source === "adjacent-fences") {
+        if (!input.spec) continue;
+        const view = input.spec.view;
+        const bound = group.requests.filter((block) => operationsOf({ ...group, requests: [block] }, view, input.model).size === 1);
+        if (bound.length < 2 || operationsOf({ ...group, requests: bound }, view, input.model).size !== 1) continue;
+        judgeGroup({ ...group, requests: bound }, observation);
+        continue;
+      }
       judgeGroup(group, observation);
     }
     return observation;
@@ -160,8 +170,8 @@ export const tabsJudge: Judge = {
  * request and is not compared. Since fix-review this holds for every group source: a code group whose members each
  * bind cleanly to a different operation is a set of examples, and the v1 controls pinned that as correct.
  */
-function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"]): Set<string> {
-  const context = { table: view.table, basePaths: view.basePaths };
+function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"], model?: Pick<JudgeInput["model"], "idSlots">): Set<string> {
+  const context = { table: view.table, basePaths: view.basePaths, ...(model?.idSlots ? { idSlots: new Set(model.idSlots) } : {}) };
   const out = new Set<string>();
   for (const block of group.requests) {
     for (const call of block.lowered) {
@@ -177,18 +187,21 @@ function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>
   return out;
 }
 
-function everyMemberBinds(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"]): boolean {
-  return group.requests.every((block) => operationsOf({ ...group, requests: [block] }, view).size === 1);
-}
 
 function judgeGroup(group: ExampleGroup, observation: Observation): void {
   if (group.requests.length < 2) return;
   // A language that appears more than once in one group is a set of variants (stream and non-stream, sync and
   // async), not tabs of one request: those members are not compared, and a group with two canonical candidates
   // is not compared at all.
+  // Two curl members are two curl examples whatever their titles say (Resend's update-thread: "cURL" and "Restore a
+  // trashed thread"), so a request syntax counts as one language here.
+  const variantKey = (block: DocBlock): string => {
+    const wire = block.lowered.find((item): item is WireCall => item.kind === "wire");
+    return wire?.via === "curl" ? "\u0000curl" : labelOf(block).toLowerCase();
+  };
   const perLabel = new Map<string, number>();
-  for (const block of group.requests) perLabel.set(labelOf(block).toLowerCase(), (perLabel.get(labelOf(block).toLowerCase()) ?? 0) + 1);
-  const variant = (block: DocBlock): boolean => (perLabel.get(labelOf(block).toLowerCase()) ?? 0) > 1;
+  for (const block of group.requests) perLabel.set(variantKey(block), (perLabel.get(variantKey(block)) ?? 0) + 1);
+  const variant = (block: DocBlock): boolean => (perLabel.get(variantKey(block)) ?? 0) > 1;
   const wires = group.requests.flatMap((block) => block.lowered.filter((item): item is WireCall => item.kind === "wire").slice(0, 1).map((call) => ({ block, call })));
   if (!wires.length) return;
   const canonical = [...wires].sort((a, b) => viaRank(a.call.via) - viaRank(b.call.via))[0]!;
