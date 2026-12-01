@@ -21,12 +21,16 @@ export interface ApiErrorInit {
   readonly cause?: unknown;
 }
 
-export class ApiError extends Error {
+/**
+ * Body is the error body's type: unknown in the runtime, the API's declared error schema in a kit that declares one
+ * (ApiErrorClassOf). The body is the response decoded like a success body (JSON, else text), redacted.
+ */
+export class ApiError<Body = unknown> extends Error {
   readonly status: number | undefined;
   readonly code: string | undefined;
   readonly requestId: string | null;
   readonly retryable: boolean;
-  readonly body: unknown;
+  readonly body: Body;
   readonly headers: Headers | undefined;
   readonly docUrl: string | undefined;
   /** The kind of this class; a subclass sets it. */
@@ -40,7 +44,7 @@ export class ApiError extends Error {
     this.code = init.code;
     this.requestId = init.requestId ?? null;
     this.retryable = init.retryable ?? false;
-    this.body = init.body;
+    this.body = init.body as Body;
     this.headers = init.headers;
     this.docUrl = init.docUrl;
     const lineage: string[] = [];
@@ -81,6 +85,21 @@ export class StreamError extends ApiError { override get kind(): ErrorKind { ret
 export class LogicalError extends ApiError {}
 
 export type ApiErrorClass = new (init: ApiErrorInit) => ApiError;
+
+/**
+ * ApiError as a kit with a declared error schema exports it: the runtime's own class, so instanceof and isInstance
+ * behave as before, typed so that narrowing gives ApiError<Body> and `body` reads as the declared schema.
+ */
+export interface ApiErrorClassOf<Body> {
+  new (init: ApiErrorInit): ApiError<Body>;
+  readonly prototype: ApiError<Body>;
+  isInstance(value: unknown): value is ApiError<Body>;
+}
+
+/** The runtime's ApiError typed with a kit's declared error body (generated code calls it once). */
+export function typedApiError<Body>(): ApiErrorClassOf<Body> {
+  return ApiError as ApiErrorClassOf<Body>;
+}
 
 /** The class of each kind (the contract's errors.names[kind].ts; a test holds the two together). */
 export const KIND_CLASSES: Readonly<Record<ErrorKind, ApiErrorClass>> = {

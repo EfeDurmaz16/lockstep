@@ -51,6 +51,7 @@ type config struct {
 	requestIDInto  *string
 	logger         *slog.Logger
 	hooks          Hooks
+	errorAs        func(*APIError, any) bool
 	tracer         Tracer
 	apiVersion     string
 	sleep          func(context.Context, time.Duration) error
@@ -226,6 +227,13 @@ func WithLogger(logger *slog.Logger) Option {
 // WithHooks runs hooks around every attempt.
 func WithHooks(hooks Hooks) Option {
 	return func(c *config) { c.hooks = hooks }
+}
+
+// WithErrorAs sets the hook [APIError.As] calls, so [errors.As] can fill the
+// kit's own error type from an *APIError. A generated kit passes it to [New];
+// fn reports whether it filled target.
+func WithErrorAs(fn func(err *APIError, target any) bool) Option {
+	return func(c *config) { c.errorAs = fn }
 }
 
 // WithTracer opens one span per call through tracer. The otel module of the

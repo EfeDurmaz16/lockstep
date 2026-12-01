@@ -121,6 +121,10 @@ class SyncAPIClient:
             "api_version": api_version, "hooks": hooks, "tracer": tracer, "log_level": log_level, "strict_responses": strict_responses, **credentials,
         }
 
+    def _error_body_type(self) -> object:
+        """The API's declared error model: a kit that declares one overrides this, and an error status decodes its body as it."""
+        return object
+
     # ------------------------------------------------------------ lifecycle
 
     @property
@@ -393,7 +397,7 @@ class SyncAPIClient:
 
     def _token_error(self, response: httpx.Response, content: bytes) -> ApiError:
         retryable = status_retryable(response.status_code, response.headers, self._constants.contract.retry)
-        return error_for_status(self._constants, None, response, content, retryable, self._redactor, self._credentials.secrets(), self.error_classes)
+        return error_for_status(self._constants, None, response, content, retryable, self._redactor, self._credentials.secrets(), self.error_classes, self._error_body_type())
 
     def _secrets(self, headers: Mapping[str, str], query: Pairs) -> List[str]:
         sent = [value for name, value in headers.items() if self._redactor.header_is_secret(name)]
@@ -522,7 +526,7 @@ class SyncAPIClient:
                         oauth_retried = True
                         continue
                     candidate = status_retryable(response.status_code, response.headers, policy)
-                    error = error_for_status(self._constants, op, response, content, candidate, self._redactor, self._secrets(dict(request.headers.items()), prepared.query), self.error_classes)
+                    error = error_for_status(self._constants, op, response, content, candidate, self._redactor, self._secrets(dict(request.headers.items()), prepared.query), self.error_classes, self._error_body_type())
                 if candidate and replayable(op["retry"], prepared.keyed) and attempt < limit and self._shared.budget.take():
                     delay_ms = retry_delay_ms(attempt, response.headers if response is not None else {}, policy)
                     if slept_ms + delay_ms <= policy.max_total_delay_ms:
