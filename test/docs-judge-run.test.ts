@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { goFindingMessages, judgeRun, networkSandbox, planRuns, splitGoImports, wrapGo, type RunOptions } from "../src/docs/judge/run.js";
+import { goFindingMessages, judgeRun, loopbackPorts, networkSandbox, planRuns, sandboxArgv, sandboxProfile, splitGoImports, wrapGo, type RunOptions } from "../src/docs/judge/run.js";
 import { openDocsContract, openDocsTarget, type DocsTarget } from "../src/docs/judge/target.js";
 import type { JudgeInput } from "../src/docs/judge/types.js";
 import type { DocsModel, Lowered, SdkCall, WireCall } from "../src/docs/types.js";
@@ -56,7 +56,7 @@ describe("planRuns", () => {
     expect(plans[0]!.why).toContain("cannot be set from outside");
     // With the variable named and an OS network sandbox, it runs. Without the sandbox it does not (fix-review:
     // proxy variables are a convention a raw socket ignores).
-    const sandbox = ["/usr/bin/sandbox-exec", "-p", "(version 1)"];
+    const sandbox = { seatbelt: "/usr/bin/sandbox-exec" };
     expect(planRuns(inputOf(model([python]), fakeTarget, pySdk, { "base-url-env:harbor": "HARBOR_BASE_URL" }), { ...run, sandbox })[0]!.tier).toBe("ran");
     expect(planRuns(inputOf(model([python]), fakeTarget, pySdk), { ...run, sandbox, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]!.tier).toBe("ran");
     expect(planRuns(inputOf(model([python]), fakeTarget, pySdk), { ...run, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]).toMatchObject({ tier: "static", why: expect.stringContaining("no OS network sandbox") });
@@ -66,7 +66,7 @@ describe("planRuns", () => {
     const fromUrl = block("db_url", "python", [sdkCall("python", "harbor", ["customers", "list"])], "import harbor");
     const docs = model([fromUrl]);
     docs.blocks[0]!.anchor.rendition = "html";
-    const sandbox = ["/usr/bin/sandbox-exec", "-p", "(version 1)"];
+    const sandbox = { seatbelt: "/usr/bin/sandbox-exec" };
     expect(planRuns(inputOf(docs, fakeTarget, pySdk), { ...run, sandbox, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]).toMatchObject({ tier: "static", why: expect.stringContaining("docs URL is never run") });
   });
 
@@ -90,7 +90,9 @@ describe("planRuns", () => {
     const docs = model([curl, post, ts, go, skipped]);
     const tiers = (target: DocsTarget | undefined, options: RunOptions) => Object.fromEntries(planRuns(inputOf(docs, target, sdks), options).map((plan) => [plan.block, plan.tier]));
     expect(tiers(undefined, {})).toEqual({ db_curl: "static", db_post: "static", db_ts: "compiled", db_go: "static", db_skip: "static" });
-    expect(tiers(fakeTarget, { run: true, runnable: ["sdk:harbor-mini", "sdk:go"] })).toEqual({ db_curl: "sent", db_post: "sent", db_ts: "ran", db_go: "compiled", db_skip: "static" });
+    expect(tiers(fakeTarget, { run: true, runnable: ["sdk:harbor-mini", "sdk:go"], sandbox: { seatbelt: "/usr/bin/sandbox-exec" } })).toEqual({ db_curl: "sent", db_post: "sent", db_ts: "ran", db_go: "compiled", db_skip: "static" });
+    // Without an OS sandbox a Node snippet is type-checked, never run under the preload alone.
+    expect(tiers(fakeTarget, { run: true, runnable: ["sdk:harbor-mini", "sdk:go"] })).toMatchObject({ db_ts: "compiled" });
     expect(tiers(liveTarget, {})).toMatchObject({ db_curl: "sent", db_post: "static" });
   });
 });
@@ -131,19 +133,43 @@ describe("the Node preload", () => {
   });
 });
 
+const hasSeatbelt = Boolean(createRuntimeContext({ processEnv: { PATH: process.env.PATH } }).spawn.which("sandbox-exec"));
+
 describe("the OS network sandbox and Node's permission model (fix-review)", () => {
-  it.skipIf(process.platform !== "darwin")("a Python child in the sandbox reaches loopback and nothing else", async () => {
+  it("the profile allows only the proxy's loopback port, and no network for a base URL off loopback", () => {
+    expect(loopbackPorts("http://127.0.0.1:4100")).toEqual([4100]);
+    expect(loopbackPorts("http://localhost")).toEqual([80]);
+    expect(loopbackPorts("https://api.harbor.test")).toEqual([]);
+    const profile = sandboxProfile({ ports: [4100], write: ["/w"], read: ["/r"], readFiles: ['/a "b"'], exec: ["/bin/node"] });
+    expect(profile).toContain('(allow network* (remote ip "localhost:4100"))');
+    expect(profile).not.toContain("localhost:*");
+    expect(profile).toContain('(literal "/a \\"b\\"")');
+    expect(sandboxProfile({ ports: [] })).toBe("(version 1)\n(allow default)\n(deny network*)");
+  });
+
+  it.skipIf(!hasSeatbelt)("a Python child in the sandbox reaches the proxy's port and nothing else, not even another loopback port", async () => {
     const sandbox = networkSandbox(ctx);
     expect(sandbox).toBeDefined();
     const server = await startRecordingServer();
+    const other = await startRecordingServer();
     try {
-      server.load({ name: "ok", steps: [{ id: "any", match: {}, respond: [{ status: 200, body: { text: "ok" } }] }] });
-      const code = ["import socket, urllib.request", `print(urllib.request.urlopen("${server.url}/x").status)`, "try:", "    socket.create_connection(('1.1.1.1', 443), timeout=3); print('LEAK')", "except OSError as e:", "    print('refused', e.errno)"].join("\n");
-      const [wrapper, ...prefix] = sandbox!;
-      const result = await ctx.spawn.run(wrapper!, [...prefix, "python3", "-I", "-c", code], { cwd: scratch, timeoutMs: 30_000 });
-      expect(result.stdout.trim().split("\n")).toEqual(["200", "refused 1"]);
+      for (const one of [server, other]) one.load({ name: "ok", steps: [{ id: "any", match: {}, respond: [{ status: 200, body: { text: "ok" } }] }] });
+      const code = [
+        "import socket, urllib.request",
+        `print(urllib.request.urlopen("${server.url}/x").status)`,
+        "for host, port in (('1.1.1.1', 443), ('127.0.0.1', " + new URL(other.url).port + ")):",
+        "    try:",
+        "        socket.create_connection((host, port), timeout=3); print('LEAK')",
+        "    except OSError as e:",
+        "        print('refused', e.errno)",
+      ].join("\n");
+      const [wrapper, ...rest] = sandboxArgv(sandbox!, { ports: loopbackPorts(server.url) }, "python3", ["-I", "-c", code]);
+      const result = await ctx.spawn.run(wrapper, rest, { cwd: scratch, timeoutMs: 30_000 });
+      expect(result.stdout.trim().split("\n")).toEqual(["200", "refused 1", "refused 1"]);
+      expect(other.exchanges()).toEqual([]);
     } finally {
       await server.close();
+      await other.close();
     }
   });
 
@@ -176,13 +202,13 @@ describe("run judge on the stand-in", () => {
     expect(issues.map((issue) => issue.kind)).toContain("missing-required");
   });
 
-  it("runs a Node snippet against a local SDK: its requests are recorded and judged; a missing method is sample-fails", async () => {
+  it.skipIf(!hasSeatbelt)("runs a Node snippet against a local SDK in the OS sandbox: its requests are recorded and judged; a missing method is sample-fails", async () => {
     const sdks: JudgeInput["sdks"] = [{ artifact: "sdk:harbor-mini", language: "js", root: join(FIXTURES, "sdk-node") }];
     const ok = block("db_ok", "js", [sdkCall("js", "harbor-mini", ["customers", "list"])], 'import { Harbor } from "harbor-mini";\nconst harbor = new Harbor({ apiKey: process.env.HARBOR_API_KEY });\nconsole.log(JSON.stringify(await harbor.customers.list()));', {
       holes: [{ raw: "HARBOR_API_KEY", kind: "credential", name: "HARBOR_API_KEY", start: 0, end: 0 }],
     });
     const stale = block("db_stale", "ts", [sdkCall("ts", "harbor-mini", ["customers", "fetchAll"])], 'import { Harbor } from "harbor-mini";\nconst harbor: Harbor = new Harbor({ apiKey: "k" });\nawait (harbor.customers as any).fetchAll();');
-    const options: RunOptions = { run: true, runnable: ["sdk:harbor-mini"], scratch: join(scratch, "node-run") };
+    const options: RunOptions = { run: true, runnable: ["sdk:harbor-mini"], scratch: join(scratch, "node-run"), sandbox: networkSandbox(ctx)! };
     const plans = planRuns(inputOf(model([ok, stale]), target, sdks), options);
     expect(plans.map((plan) => plan.tier)).toEqual(["ran", "ran"]);
     const mark = target.mark();
@@ -195,10 +221,10 @@ describe("run judge on the stand-in", () => {
     expect(observation.issues[0]!.found).toContain("fetchAll is not a function");
   }, 60_000);
 
-  it("a snippet that tries another host is egress-refused, never sent", async () => {
+  it.skipIf(!hasSeatbelt)("a snippet that tries another host is egress-refused, never sent", async () => {
     const sdks: JudgeInput["sdks"] = [{ artifact: "sdk:harbor-mini", language: "js", root: join(FIXTURES, "sdk-node") }];
     const away = block("db_away", "js", [sdkCall("js", "harbor-mini", ["customers", "list"])], 'import { Harbor } from "harbor-mini";\nconst harbor = new Harbor({ apiKey: "k", baseUrl: "https://api.elsewhere.test" });\nawait harbor.customers.list();');
-    const observation = await judgeRun(inputOf(model([away]), target, sdks), { run: true, runnable: ["sdk:harbor-mini"], scratch: join(scratch, "node-away") });
+    const observation = await judgeRun(inputOf(model([away]), target, sdks), { run: true, runnable: ["sdk:harbor-mini"], scratch: join(scratch, "node-away"), sandbox: networkSandbox(ctx)! });
     expect(observation.notJudged).toEqual([{ block: "db_away", reason: "egress-refused", detail: expect.any(String) }]);
     expect(observation.issues).toEqual([]);
   }, 60_000);

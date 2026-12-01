@@ -3,11 +3,12 @@
 //
 // 1. Requests the snippet makes with fetch, http.request, http.get, https.request or https.get to a host in
 //    `apiHosts` go to `baseUrl` instead (the recording proxy on loopback), so they are recorded and judged.
-// 2. net.connect, net.createConnection, tls.connect, net.Socket.prototype.connect (so `new net.Socket().connect()`
-//    too) and dgram sends refuse every address that is not loopback, with the error code LOCKSTEP_EGRESS_REFUSED. A
-//    request the rewrite missed cannot leave the machine; the run judge reads the refusal as notJudged
-//    "egress-refused". child_process, worker_threads, addons and WASI are refused by Node's permission model
-//    (run.ts starts the child with --permission), and on macOS the child also runs in a loopback-only seatbelt.
+// 2. net.connect, net.createConnection, tls.connect, net.Socket.prototype.connect and dgram sends refuse an
+//    address that is not loopback with the error code LOCKSTEP_EGRESS_REFUSED, which the run judge reads as
+//    notJudged "egress-refused". That is a label, not the boundary: code in the same process can route around a
+//    patched function (a custom lookup, c-ares DNS) or undo it. The boundary is the OS sandbox run.ts starts the
+//    child in (sandboxProfile: the proxy's loopback port only, writes in the run folder only, no child process);
+//    without one, no Node snippet runs.
 //
 // Ambient-authority exception (design decision 2): this file imports node:http and node:https because
 // patching them is its whole job. It runs only in the snippet's child, never in the Lockstep process, sends
