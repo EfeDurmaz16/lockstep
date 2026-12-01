@@ -6,13 +6,16 @@
  *   1  finding      the command judged and found a disagreement
  *   2  cannot judge usage error, unreadable or placeholder input, unreachable server,
  *                   or nothing to compare
+ *   3  reduced coverage  the change engine judged on its native fallback, not the pinned
+ *                   differ (design-pr8 3.2). No command returns it yet; EXIT_TABLE gains
+ *                   its row with the first one that does.
  *
  * Exit 2 used to mean only "usage error". A run that compared nothing (an audit whose
  * clients did not load, a trust run the API never answered, a check on the init stub)
  * exited 0, so CI went green on no evidence. Each such run now exits 2 and prints the
  * next command to run. A bot or a CI step can tell "drift found" (1) from "fix the setup" (2).
  */
-export const EXIT = { ok: 0, finding: 1, cannotJudge: 2 } as const;
+export const EXIT = { ok: 0, finding: 1, cannotJudge: 2, reducedCoverage: 3 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 export interface CannotJudge {

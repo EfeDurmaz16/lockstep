@@ -13,7 +13,8 @@ export type Tool =
   | "docs-check"
   | "trust"
   | "sync"
-  | "org";
+  | "org"
+  | "migrate";
 
 /** Which artifact is wrong. "input" means we were given too little to judge; "standin" is our own reference server. */
 export type Blame = "spec" | "sdk" | "docs" | "api" | "cli" | "mcp" | "input" | "standin" | "lockstep" | "ambiguous";

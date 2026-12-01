@@ -189,3 +189,41 @@ describe("parseLock", () => {
     expect(parseLock(emptyLock())).toEqual(emptyLock());
   });
 });
+
+const ALIAS_DIGEST_A = `sha256:${"a".repeat(64)}` as const;
+const ALIAS_DIGEST_B = `sha256:${"b".repeat(64)}` as const;
+
+describe("lock units carry aliases", () => {
+  const unit = (extra: Record<string, unknown>) => ({
+    kind: "operation",
+    key: "op:notes.list",
+    contract: ALIAS_DIGEST_A,
+    symbols: { ts: { name: "list", path: ["notes", "list"] } },
+    polishVersion: "",
+    modelId: "",
+    promptHash: "",
+    ...extra,
+  });
+  const lockOf = (extra: Record<string, unknown>) => ({ format: 2, graph: ALIAS_DIGEST_B, polishVersion: "", modelId: "", promptHash: "", units: { "op:notes.list": unit(extra) } });
+
+  it("parses aliases per target and writes them back in target order", () => {
+    const lock = parseLock(lockOf({ aliases: { python: [["notes", "all"]], ts: [["notes", "all"], ["listNotes"]] } }));
+    expect(lock.units["op:notes.list"]!.aliases).toEqual({ python: [["notes", "all"]], ts: [["notes", "all"], ["listNotes"]] });
+    const text = formatLock(lock);
+    expect(Object.keys((JSON.parse(text) as { units: Record<string, { aliases: object }> }).units["op:notes.list"]!.aliases)).toEqual(["ts", "python"]);
+    expect(parseLock(JSON.parse(text))).toEqual(lock);
+    expect(formatLock(parseLock(JSON.parse(text)))).toBe(text);
+  });
+
+  it("leaves a lock without aliases byte for byte as it was", () => {
+    const lock = parseLock(lockOf({}));
+    expect(lock.units["op:notes.list"]!).not.toHaveProperty("aliases");
+    expect(formatLock(lock)).not.toContain("aliases");
+  });
+
+  it("refuses an unknown target and an empty alias path", () => {
+    expect(() => parseLock(lockOf({ aliases: { rust: [["notes"]] } }))).toThrow(/names unknown target rust/);
+    expect(() => parseLock(lockOf({ aliases: { ts: [[]] } }))).toThrow(/must be a non-empty path/);
+    expect(() => parseLock(lockOf({ aliases: { ts: ["notes"] } }))).toThrow(/must be a list of strings/);
+  });
+});
