@@ -140,10 +140,10 @@ function loadSide(inputs: GenerationInputs, withLines = false): Side {
   return side;
 }
 
-/** The document and graph of one side's spec, as buildChangeSet loaded them (for diff --observe). */
-export function loadedSpec(inputs: GenerationInputs): { doc: SourceDocument; graph: ApiGraph } {
+/** The document, graph and client model of one side's spec, as buildChangeSet loaded them (diff --observe, bump --write's migration notes). */
+export function loadedSpec(inputs: GenerationInputs): { doc: SourceDocument; graph: ApiGraph; model: ClientModel } {
   const side = loadSide(inputs);
-  return { doc: side.doc, graph: side.graph };
+  return { doc: side.doc, graph: side.graph, model: side.model };
 }
 
 /** Kit generation loads every emitter; most diffs never need it, so it is imported on first use. */

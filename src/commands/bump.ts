@@ -1,12 +1,13 @@
 // `lockstep bump <spec> --base <ref> | --base-spec <file> [--kit <dir>] [--write]` (design-pr8 2.13): the
 // required level per package and the one kit version that satisfies the highest, from the ChangeSet.
 // `--write` calls applyRelease and nothing else: it records the release in .lockstep/release.json, and
-// `lockstep generate` renders CHANGELOG.md and MIGRATION.md from it. A rerun on the same spec pair writes
+// `lockstep generate` renders CHANGELOG.md and MIGRATION.md from it. A breaking release carries migration
+// text from the legacy spec comparison (src/kit/migration-guide.ts). A rerun on the same spec pair writes
 // nothing ("Already bumped").
 //
 // Exit codes: 0 decided (or written); 2 cannot judge; 3 decided on the reduced native fallback.
 import { resolve } from "node:path";
-import { buildChangeSet, changeSetJson } from "../change/changeset.js";
+import { buildChangeSet, changeSetJson, loadedSpec } from "../change/changeset.js";
 import { renderNotes } from "../change/render/changelog.js";
 import { renderTerminal } from "../change/render/terminal.js";
 import { EXIT } from "../exit-policy.js";
@@ -33,7 +34,9 @@ export async function runBump(argv: readonly string[], io: CommandIo, runtime: R
     const json = args.booleans.has("--json");
     const lines: string[] = [];
     if (write) {
-      const release = applyRelease(kitDir!, set, { changelog: renderNotes(set) }, runtime.now().toISOString().slice(0, 10));
+      // A breaking release keeps main's spec-diff migration guide until witness programs replace it (design-pr8 3.11).
+      const migration = set.kit.required === "major" ? (await import("../kit/migration-guide.js")).releaseMigration({ inputs: input.base, ...loadedSpec(input.base) }, { inputs: input.head, ...loadedSpec(input.head) }) : undefined;
+      const release = applyRelease(kitDir!, set, { changelog: renderNotes(set), ...(migration ? { migration } : {}) }, runtime.now().toISOString().slice(0, 10));
       lines.push(release.note, release.changed || set.kit.level !== "none" ? "Next: run lockstep generate. It renders CHANGELOG.md and MIGRATION.md from the release." : "");
     } else if (!json) {
       lines.push(`Dry run: nothing written. Pass --write to record the release in ${RELEASE_FILE}, then run lockstep generate.`);

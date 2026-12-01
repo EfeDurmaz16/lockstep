@@ -10,6 +10,9 @@ import { runBump } from "../src/commands/bump.js";
 import { runDiff, type CommandIo, type SpecOptions } from "../src/commands/diff.js";
 import { runPrCheck } from "../src/commands/pr-check.js";
 import { runRegenerate } from "../src/commands/regenerate.js";
+import { graphOfView, legacyApi } from "../src/graph/legacy.js";
+import { generateKit, kitFiles } from "../src/kit/generate.js";
+import { resolveInputs } from "../src/kit/inputs.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
 import { startRecordingServer, type RecordingServer } from "../src/wirekit/index.js";
 
@@ -176,6 +179,57 @@ describe("lockstep bump", () => {
     expect(await runBump(argv, second.io, runtime, { cwd: kit, env: {} })).toBe(0);
     expect(second.out()).toContain("Already bumped");
   }, 60_000);
+
+  // main's `generate --previous` wrote this guide for acme-v1 to T10 (a required request field); `bump --write`
+  // keeps it in the release entry, and generate renders it under the entry's heading (design-pr8 3.11 interim).
+  it("records main's before and after migration guide for a breaking release, and generate writes it to MIGRATION.md", async () => {
+    const kit = tempDir();
+    const runtime = runtimeOf();
+    const spec = join(SPECS, "T10.yaml");
+    const argv = [spec, "--base-spec", join(SPECS, "acme-v1.yaml"), "--kit", kit, "--write"];
+    expect(await runBump(argv, capture().io, runtime, { cwd: kit, env: {} })).toBe(0);
+    const before = readFileSync(join(kit, ".lockstep/release.json"), "utf8");
+    const second = capture();
+    expect(await runBump(argv, second.io, runtime, { cwd: kit, env: {} })).toBe(0);
+    expect(second.out()).toContain("Already bumped");
+    expect(readFileSync(join(kit, ".lockstep/release.json"), "utf8")).toBe(before);
+    const text = readFileSync(spec, "utf8");
+    const view = legacyApi(spec, { text });
+    const files = kitFiles(generateKit(graphOfView(view), resolveInputs(kit, { cwd: kit, project: null, specOverride: spec, specText: text }), { view }));
+    expect(files["MIGRATION.md"]).toBe(
+      [
+        "# Migrating Acme",
+        "",
+        "Each section lists what a release breaks and the code to change, newest release first.",
+        "",
+        "## [2.0.0] - 2026-12-01",
+        "",
+        "1 change in this release can break existing code. Each section names the change and shows the code to update. Examples assume a client from the README's Usage section.",
+        "",
+        "### 1. `NewWidget.owner_id` (used by `widgets.create`) is now required",
+        "",
+        "Before:",
+        "",
+        "```ts",
+        'await client.widgets.create({ name: "Example widget" });',
+        "```",
+        "",
+        "After:",
+        "",
+        "```ts",
+        'await client.widgets.create({ name: "Example widget", owner_id: "owner_123" });',
+        "```",
+        "",
+        "```python",
+        "# before",
+        'client.widgets.create(name="Example widget")',
+        "# after",
+        'client.widgets.create(name="Example widget", owner_id="owner_123")',
+        "```",
+        "",
+      ].join("\n"),
+    );
+  }, 120_000);
 
   it("needs a base", async () => {
     const run = capture();
