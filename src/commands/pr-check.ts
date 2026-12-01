@@ -11,7 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { approve, BREAKING_OK_LABEL } from "../change/approvals.js";
-import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
+import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput, type RemoteDocs } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy } from "../change/model.js";
 import type { ObserveResult } from "../change/observe.js";
 
@@ -26,7 +26,7 @@ import { EXIT } from "../exit-policy.js";
 import { GitHubApiError, GitHubClient, parseRepo, repoName, type RepoRef } from "../github/client.js";
 import { actionsEnvOf, pullLabels, readActionsContext, type ActionsContext } from "../github/context.js";
 import { fileAtCommit, isMissing, repoRelative, specAtBase } from "../github/git.js";
-import { annotationCommands, appendJobSummary, type Annotation } from "../github/output.js";
+import { annotationCommands, appendJobSummary, toSarif, type Annotation } from "../github/output.js";
 import { CommandFence, oneLine } from "../github/sanitize.js";
 import { upsertCheckRun, upsertComment, type CheckConclusion, type UpsertResult } from "../github/upsert.js";
 import type { GenerationInputs, KitSources } from "../kit/inputs.js";
@@ -41,9 +41,12 @@ import {
   engineErrorExit,
   engineOptions,
   failOnOf,
+  hasFlag,
   ioOf,
   parseArgs,
   reducedOr,
+  refusePrivateSpecUrl,
+  refuseWhen,
   rowFlags,
   sideInputs,
   targetsOf,
@@ -66,6 +69,8 @@ export interface GithubDeps {
   env: Readonly<Record<string, string | undefined>>;
   /** Set in GitHub Actions: stdout runs inside a stop-commands block. */
   fence?: CommandFence;
+  /** The remote $ref documents --fetch-refs read before the command ran. */
+  remote?: RemoteDocs;
 }
 
 export interface LocatedSpecs {
@@ -178,6 +183,7 @@ export function changeInputOf(located: LocatedSpecs & { base: NonNullable<Locate
     labels: { base: oneLine(located.base.label), head: located.specPath },
     ...(located.base.commit || located.context.sha ? { commits: { ...(located.base.commit ? { base: located.base.commit } : {}), ...(located.context.sha ? { head: located.context.sha } : {}) } } : {}),
     files: options.files,
+    ...(deps.remote ? { remote: deps.remote } : {}),
   };
 }
 
@@ -264,8 +270,17 @@ export function dryRunFooter(client: GitHubClient): string[] {
 }
 
 /** The deps of a CLI run: the Actions variables from the runtime's environment view, never the process's own. */
-export function cliDeps(runtime: RuntimeContext, cwd: string, project: ProjectConfig | undefined): GithubDeps {
-  return { cwd, env: actionsEnvOf(runtime.env), ...(project ? { project } : {}) };
+export function cliDeps(runtime: RuntimeContext, cwd: string, project: ProjectConfig | undefined, remote?: RemoteDocs): GithubDeps {
+  return { cwd, env: actionsEnvOf(runtime.env), ...(project ? { project } : {}), ...(remote ? { remote } : {}) };
+}
+
+/**
+ * The flags pr-check and bump share and refuse (exit 2), each with what to use instead. bootstrap puts the token
+ * of --token-env or --token-stdin on argv as --token; neither command sends it anywhere.
+ */
+export function refuseSharedGithubFlags(args: ParsedArgs, command: string): void {
+  refusePrivateSpecUrl(args, command, "reads its spec from a file, never from a URL");
+  refuseWhen(args.values.has("--token"), `${command} does not read --token-env or --token-stdin: ${command === "bump" ? "it sends no request" : `the GitHub token comes from ${GITHUB_TOKEN_NAMES.join(", ")} in the environment`}. Remove the token flag.`);
 }
 
 /** The ChangeSet with every spec-controlled string the outputs print on one line (a fork can put `::` lines in a name). */
@@ -297,6 +312,13 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
   const fence = deps.fence;
   try {
     const args = parseArgs(argv, rowFlags("pr-check"));
+    // Flags of the pr-check before the ChangeSet whose scans are gone (design-pr8 4.9): refused with what replaced them.
+    refuseWhen(args.values.has("--scenarios"), "pr-check --scenarios is not supported: the report no longer names scenario flows, and --observe finds path ids by walking the spec's list reads. Remove --scenarios.");
+    refuseWhen(args.values.has("--docs"), "pr-check --docs is not supported: the scan of docs examples left pr-check. Remove --docs and run lockstep docs-check <docs-dir> --spec <spec> to check the examples.");
+    refuseWhen(args.values.has("--fleet"), "pr-check --fleet is not supported: the SDK fleet is read by sync. Remove --fleet and run lockstep sync --fleet <file> for the per-repository changes.");
+    refuseSharedGithubFlags(args, "pr-check");
+    const withoutApprove = ["--reason", "--ticket", "--expires"].filter((name) => hasFlag(args, name));
+    refuseWhen(withoutApprove.length > 0 && !args.values.has("--approve"), `pr-check ${withoutApprove.join(", ")} ${withoutApprove.length === 1 ? "goes" : "go"} with --approve <fingerprint>: without it no approval is stored. Add --approve, or remove ${withoutApprove.length === 1 ? "it" : "them"}.`);
     const failOn = failOnOf(args);
     const observing = args.booleans.has("--observe");
     if (failOn === "observed" && !observing) throw new UsageError("--fail-on observed needs --observe");
@@ -378,6 +400,8 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
       conclusion = "neutral";
       title = "No base spec to compare";
       terminal = `PR CHECK NEUTRAL: No base spec to compare\n${specPath}: ${why}\n`;
+      // A code scanning upload step reads the file whatever the verdict: an empty run, not a missing file.
+      sarif = `${JSON.stringify(toSarif([]), null, 2)}\n`;
     }
 
     if (outDir) {
@@ -457,5 +481,5 @@ export async function run(ctx: CommandContext): Promise<number> {
   const { cliOptions } = await import("./diff.js");
   const options = await cliOptions(ctx.argv);
   const io = ioOf(ctx);
-  return fenced(cliDeps(ctx.runtime, options.cwd, options.project), io, (deps, fencedIo) => runPrCheck(ctx.argv, fencedIo, ctx.runtime, deps));
+  return fenced(cliDeps(ctx.runtime, options.cwd, options.project, options.remote), io, (deps, fencedIo) => runPrCheck(ctx.argv, fencedIo, ctx.runtime, deps));
 }

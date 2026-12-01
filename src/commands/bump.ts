@@ -14,13 +14,16 @@ import { EXIT } from "../exit-policy.js";
 import { applyRelease } from "../kit/release-write.js";
 import { RELEASE_FILE } from "../kit/release.js";
 import type { RuntimeContext } from "../runtime/context.js";
-import { cliOptions, engineErrorExit, engineOptions, ioOf, parseArgs, reducedOr, rowFlags, targetsOf, UsageError, valueOf, type CommandIo } from "./diff.js";
-import { changeInputOf, cliDeps, fenced, locateSpecs, oneLineSet, type GithubDeps } from "./pr-check.js";
+import { cliOptions, engineErrorExit, engineOptions, ioOf, parseArgs, reducedOr, refuseWhen, rowFlags, targetsOf, UsageError, valueOf, type CommandIo } from "./diff.js";
+import { changeInputOf, cliDeps, fenced, locateSpecs, oneLineSet, refuseSharedGithubFlags, type GithubDeps } from "./pr-check.js";
 import type { CommandContext } from "./registry.js";
 
 export async function runBump(argv: readonly string[], io: CommandIo, runtime: RuntimeContext, deps: GithubDeps): Promise<number> {
   try {
     const args = parseArgs(argv, rowFlags("bump"));
+    refuseWhen(args.values.has("--scenarios"), "bump --scenarios is not supported: the version is decided from the two specs alone, and no scenario file is read. Remove --scenarios.");
+    refuseWhen(args.booleans.has("--verbose"), "bump --verbose is not supported: bump sends no GitHub request, so there is nothing to log. Remove --verbose.");
+    refuseSharedGithubFlags(args, "bump");
     const located = locateSpecs(args, deps, true);
     const base = located.base;
     if (!base) throw new UsageError(`${located.noBase ?? `${located.specPath} has no base`} There is no earlier version to bump from.`);
@@ -51,5 +54,5 @@ export async function runBump(argv: readonly string[], io: CommandIo, runtime: R
 
 export async function run(ctx: CommandContext): Promise<number> {
   const options = await cliOptions(ctx.argv);
-  return fenced(cliDeps(ctx.runtime, options.cwd, options.project), ioOf(ctx), (deps, io) => runBump(ctx.argv, io, ctx.runtime, deps));
+  return fenced(cliDeps(ctx.runtime, options.cwd, options.project, options.remote), ioOf(ctx), (deps, io) => runBump(ctx.argv, io, ctx.runtime, deps));
 }

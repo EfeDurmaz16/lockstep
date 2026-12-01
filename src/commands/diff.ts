@@ -6,7 +6,7 @@
 // Exit codes: 0 nothing failing; 1 a breaking change with --fail-on-predicted, or a probe that failed with
 // --observe; 2 the run could not judge (a bad argument, the engine refused or crashed); 3 the run would have
 // passed but rests on the native fallback with reduced wire coverage (pass --engine native to choose it).
-import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
+import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput, type RemoteDocs } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy, SurfaceTarget } from "../change/model.js";
 import type { ObserveResult } from "../change/observe.js";
 
@@ -97,6 +97,21 @@ export function targetsOf(args: ParsedArgs): SurfaceTarget[] | undefined {
   return out;
 }
 
+/** One flag a change command refuses (exit 2): when it is given, the reason and what to use instead. */
+export function refuseWhen(given: boolean, reason: string): void {
+  if (given) throw new UsageError(reason);
+}
+
+/** Given on the command line: a value flag or a boolean. */
+export function hasFlag(args: ParsedArgs, name: string): boolean {
+  return args.values.has(name) || args.booleans.has(name);
+}
+
+/** --allow-private-spec-url governs only an api.spec URL; diff, pr-check and bump fetch none (shared refusal). */
+export function refusePrivateSpecUrl(args: ParsedArgs, command: string, reads: string): void {
+  refuseWhen(hasFlag(args, "--allow-private-spec-url"), `${command} --allow-private-spec-url is not read: it governs only a spec URL in lockstep.yaml's api.spec, and ${command} ${reads}. Remove it.`);
+}
+
 export function failOnOf(args: ParsedArgs): ReleasePolicy["failOn"] | undefined {
   const raw = valueOf(args, "--fail-on");
   if (raw === undefined) return undefined;
@@ -165,14 +180,18 @@ export interface SpecOptions {
   project: ProjectConfig | undefined;
   /** Reads a spec argument: the path resolved from where the user typed it, and its text (a URL dispatch already fetched). */
   read(ref: string): { input: string; text: string };
+  /** The remote $ref documents --fetch-refs read before the command ran. */
+  remote?: RemoteDocs;
 }
 
 /** The options as the CLI resolved them: the project file (--config), and specs by path or prefetched URL. */
 export async function cliOptions(argv: readonly string[]): Promise<SpecOptions> {
-  const { projectOf, sources, specRef } = await import("./spec-load.js");
+  const { projectOf, remoteRefOptions, sources, specRef } = await import("./spec-load.js");
+  const remote = remoteRefOptions();
   return {
     cwd: invocationCwd(),
     project: projectOf([...argv]),
+    ...(remote ? { remote } : {}),
     read(ref) {
       const input = specRef(ref);
       try {
@@ -215,6 +234,7 @@ export function specPair(args: ParsedArgs, options: SpecOptions, files: boolean,
     ...(targets ? { targets } : {}),
     labels: { base: beforeRef, head: afterRef },
     ...(files ? { files: true } : {}),
+    ...(options.remote ? { remote: options.remote } : {}),
   };
 }
 
@@ -223,7 +243,15 @@ export async function runDiff(argv: readonly string[], io: CommandIo, runtime: R
     const args = parseArgs(argv, rowFlags("diff"));
     // The observe pass sends only the --token-env bearer credential. Accepting --header and dropping it would probe a
     // host that needs an API-key header without it and report its 401s as what broke.
-    if (args.values.has("--header")) throw new UsageError("diff --header is not supported: the observe pass sends only the --token-env credential (Authorization: Bearer). Remove --header, or observe a host that takes a bearer token.");
+    refuseWhen(args.values.has("--header"), "diff --header is not supported: the observe pass sends only the --token-env credential (Authorization: Bearer). Remove --header, or observe a host that takes a bearer token.");
+    // The impact scan that named scenario flows is gone, and observe finds path ids by walking the spec's own list
+    // reads: a scenario file would change nothing.
+    refuseWhen(args.values.has("--scenarios"), "diff --scenarios is not supported: the report no longer names scenario flows, and --observe finds path ids by walking the spec's list reads. Remove --scenarios; to send your own values to a host, run lockstep check --base-url <url> --cases <file>.");
+    refusePrivateSpecUrl(args, "diff", "fetches the URLs given as arguments without it");
+    const probing = args.booleans.has("--observe");
+    refuseWhen(args.values.has("--base-url") && !probing, "diff --base-url needs --observe: without it diff sends no request, so the host would not be read.");
+    // bootstrap puts the token of --token-env or --token-stdin on argv as --token; only a live probe sends it.
+    refuseWhen(args.values.has("--token") && !(probing && args.values.has("--base-url")), "diff reads --token-env and --token-stdin only with --observe --base-url, the one diff that sends a request to a host. Remove the token flag.");
     const targets = targetsOf(args);
     const input: ChangeInput = {
       ...specPair(args, options, args.booleans.has("--files"), targets),
@@ -234,7 +262,7 @@ export async function runDiff(argv: readonly string[], io: CommandIo, runtime: R
     const set = await buildChangeSet(input, runtime, engineOptions(args));
     let observe: ObserveResult[] | undefined;
     const baseUrl = valueOf(args, "--base-url");
-    if (args.booleans.has("--observe")) {
+    if (probing) {
       const token = valueOf(args, "--token");
       observe = await (observing ??= await import("../change/observe.js")).observeChangeSet(set, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, { ...(baseUrl ? { baseUrl } : {}), ...(token ? { token } : {}) }, runtime);
     }
