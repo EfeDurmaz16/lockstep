@@ -9,6 +9,7 @@ import { fromMatches } from "../read/eval/program.js";
 import type { SdkModel } from "../read/model.js";
 import type { SpecView } from "../read/spec-view.js";
 import { extractPage } from "./adapters/index.js";
+import { htmlParserReady } from "./adapters/html.js";
 import type { FetchedPage, PageExtraction, RawBlock } from "./adapters/types.js";
 import { bindGroups, operationFor } from "./bind.js";
 import { parseFenceContract } from "./fence.js";
@@ -379,7 +380,11 @@ export async function modelFromExtractions(pages: AsyncIterable<ExtractedPage> |
 export async function buildDocsModel(inputs: ModelInputs): Promise<DocsModel> {
   const { pages, ...core } = inputs;
   async function* extracted(): AsyncIterable<ExtractedPage> {
-    for await (const page of pages) yield { page: page.ref, extraction: extractPage(page, inputs.site) };
+    for await (const page of pages) {
+      // parse5 loads with the first page that has an HTML rendition (docs/adapters/html.ts).
+      if (page.renditions.some((rendition) => /html/i.test(rendition.contentType) || /^\s*</.test(rendition.text))) await htmlParserReady();
+      yield { page: page.ref, extraction: extractPage(page, inputs.site) };
+    }
   }
   return modelFromExtractions(extracted(), core);
 }
