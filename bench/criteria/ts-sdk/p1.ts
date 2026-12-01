@@ -4,7 +4,9 @@
 import type { OpBinding } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
 import { defineCriterion } from "../../core/criterion.js";
-import { replaceInFile } from "../../core/mutation.js";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { replaceInFile, replaceInFiles } from "../../core/mutation.js";
 import type { EvidenceRef } from "../../core/types.js";
 import { readIr } from "../../core/roles.js";
 import { describeRequest, queryParams } from "../../core/wire.js";
@@ -18,8 +20,8 @@ const SIBLING_PAGERS = ["paginate", "listAutoPaging", "iter", "iterate", "all", 
 export const p1 = defineCriterion({
   id: "ts-sdk/P1",
   area: "ts-sdk",
-  // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
-  version: 3,
+  // v4: red fixtures mutate the native runtime of PR 6, or a legacy kit's modules where no native runtime is vendored; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -96,6 +98,13 @@ export const p1 = defineCriterion({
       describe: "list() returns a plain first-page promise and the separate auto-pager stops after page one",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        if (!nativeKit(base.root)) {
+          return fx.mutate(
+            base,
+            replaceInFile("dist/sdk/core/api-promise.mjs", "return new PagePromise(lazy, iterate, pages);", "return lazy;", "list() returns a plain thenable"),
+            replaceInFiles(["dist/sdk/resources/*.mjs"], "for await (const page of this.pages(query, opts))\n            yield* page.items;", "for (const page of [(await this.pages(query, opts).next()).value].filter(Boolean))\n            yield* page.items;", "the separate auto-pager stops after page one"),
+          );
+        }
         return fx.mutate(
           base,
           replaceInFile("dist/sdk/core/pagination.mjs", "super(start, true);\n        Object.defineProperty(this, Symbol.asyncIterator, { value: () => this.iterItems() });", "super(start, true);", "list() returns a plain thenable"),
@@ -108,6 +117,7 @@ export const p1 = defineCriterion({
       describe: "the pager never sends the next cursor, so the walk ends on page one",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        if (!nativeKit(base.root)) return fx.mutate(base, replaceInFiles(["dist/sdk/resources/*.mjs"], '...(cursor == null ? {} : { "cursor": String(cursor) })', "...{}", "never send the next cursor"));
         return fx.mutate(base, replaceInFile("dist/sdk/core/pagination.mjs", "            return set(step.param, cursor);", "            return set(step.param, undefined);", "never send the next cursor"));
       },
     },
@@ -118,4 +128,9 @@ function defaultBindings(ctx: { subject: { manifest?: { operations: Array<{ key:
   const out: Record<string, OpBinding> = {};
   for (const row of ctx.subject.manifest?.operations ?? []) if (row.ts) out[row.key] = row.ts;
   return out;
+}
+
+/** A native kit (PR 6) vendors its runtime under sdk/core, with credential resolution in auth.mjs. */
+function nativeKit(root: string): boolean {
+  return existsSync(join(root, "dist/sdk/core/auth.mjs"));
 }

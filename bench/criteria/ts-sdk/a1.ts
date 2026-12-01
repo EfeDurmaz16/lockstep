@@ -2,7 +2,7 @@
 // fails early with a fix. Read by behavior through the TS host: which env name puts a canary on the
 // wire, what construction does with no key at all, and whether a secret-key client refuses to start
 // in a browser-like global scope.
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { WirekitError } from "../../../src/wirekit/index.js";
 import type { OwnedRunContext } from "../../core/context.js";
@@ -48,7 +48,8 @@ export const a1 = defineCriterion({
   // v2: the browser-globals adapter constructs as the subject is built (constructPrelude), not with
   // new Client({ baseUrl }), so an exemplar with its own construct adapter is judged on its own client.
   // v3: red fixtures retargeted at the native runtime and kit layout of PR 6; run() unchanged.
-  version: 3,
+  // v4: red fixtures mutate the native runtime of PR 6, or a legacy kit's client module where no native runtime is vendored; run() unchanged.
+  version: 4,
   owner: 6,
   mode: "machine",
   buyerFirst: true,
@@ -138,6 +139,8 @@ export const a1 = defineCriterion({
       describe: "the SDK never reads its credential env var",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        // A native kit (PR 6) reads credentials in its vendored runtime; a legacy kit in its one client module.
+        if (!existsSync(join(base.root, "dist/sdk/core/auth.mjs"))) return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", "envValue(API_KEY_ENV)", "undefined", "do not read the credential env var"));
         return fx.mutate(base, replaceInFile("dist/sdk/core/auth.mjs", "const env = envValue(constants.extraCredentialEnv[scheme.id] ?? scheme.env) ?? (constants.extraCredentialEnv[scheme.id] ? envValue(scheme.env) : undefined);", "const env = undefined;", "do not read the credential env var"));
       },
     },
@@ -146,6 +149,9 @@ export const a1 = defineCriterion({
       describe: "with no key the SDK sends the request without a credential instead of failing",
       async build(fx) {
         const base = await fx.base({ kind: "kit", specId: "harbor" });
+        if (!existsSync(join(base.root, "dist/sdk/core/auth.mjs"))) {
+          return fx.mutate(base, replaceInFile("dist/sdk/core/client.mjs", /throw new AuthProviderError\(`authentication required;[^`]*`\);/, "return;", "send without a credential when none is configured"));
+        }
         return fx.mutate(
           base,
           replaceInFile("dist/sdk/core/auth.mjs", "throw this.missing(alternatives[0]);", "return placed;", "send without a credential when none is configured"),
