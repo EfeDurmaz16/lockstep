@@ -9,6 +9,8 @@
 import type { Evidence } from "../../findings/types.js";
 import type { DocBlock, DocValue, ExampleGroup, SdkCall, WireCall } from "../types.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder } from "../names.js";
+import { operationFor } from "../bind.js";
+import { parseOperationKey } from "../../match/key.js";
 import { blockEvidence } from "./common.js";
 import type { DocsIssue, Judge, JudgeInput, Observation } from "./types.js";
 
@@ -80,10 +82,36 @@ export const tabsJudge: Judge = {
   id: "tabs",
   async run(input: JudgeInput): Promise<Observation> {
     const observation: Observation = { judge: "tabs", judged: [], notJudged: [], issues: [], claims: [] };
-    for (const group of input.model.groups) judgeGroup(group, observation);
+    for (const group of input.model.groups) {
+      if (group.source === "adjacent-fences" && input.spec && operationsOf(group, input.spec.view).size > 1) continue;
+      judgeGroup(group, observation);
+    }
     return observation;
   },
 };
+
+/**
+ * The spec operations the request members of a group bind to one by one. Blocks grouped only because they sit
+ * next to each other (adjacent fences) can be examples of different operations; such a group is not tabs of one
+ * request and is not compared. Platform tabs and code groups are always compared: there a tab that names another
+ * operation is the drift.
+ */
+function operationsOf(group: ExampleGroup, view: NonNullable<JudgeInput["spec"]>["view"]): Set<string> {
+  const context = { table: view.table, basePaths: view.basePaths };
+  const out = new Set<string>();
+  for (const block of group.requests) {
+    for (const call of block.lowered) {
+      let operation: string | undefined;
+      if (call.kind === "wire") operation = operationFor(call.method, call.path, block, context);
+      if (call.kind === "sdk" && call.resolved?.operation) {
+        const parsed = parseOperationKey(call.resolved.operation);
+        operation = parsed ? operationFor(parsed.method, parsed.path, undefined, context) : undefined;
+      }
+      if (operation) out.add(operation);
+    }
+  }
+  return out;
+}
 
 function judgeGroup(group: ExampleGroup, observation: Observation): void {
   if (group.requests.length < 2) return;

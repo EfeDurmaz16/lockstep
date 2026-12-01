@@ -255,6 +255,8 @@ export interface BindingEvidence {
 
 export interface ExampleGroup {
   id: string;
+  /** How the adapter grouped the blocks (TabGroup.source); absent on groups built by hand. */
+  source?: TabGroup["source"];
   operation?: OperationKey;
   binding: BindingEvidence[];
   requests: DocBlock[];

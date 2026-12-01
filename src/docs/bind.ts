@@ -124,6 +124,7 @@ function finish(group: TabGroup, held: Held[]): ExampleGroup {
   const canGate = operation !== undefined && agrees.some((item) => RANK[item.confidence] >= RANK.medium);
   return {
     id: `eg_${hex16(["example-group", group.id])}`,
+    source: group.source,
     ...(operation ? { operation } : {}),
     binding,
     requests: group.blocks.filter(isRequest),
