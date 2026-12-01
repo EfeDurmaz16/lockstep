@@ -177,7 +177,8 @@ export function parseShell(code: string): ShellCommand[] {
 
 export type HttpBody =
   | { kind: "json"; value: unknown; text: string }
-  | { kind: "form"; fields: [string, string][] }
+  /** multipart: curl -F, which always sends multipart/form-data whatever headers the example sets. */
+  | { kind: "form"; fields: [string, string][]; multipart?: true }
   | { kind: "unparsed"; text: string; reason: string };
 
 export interface Span {
@@ -439,7 +440,7 @@ export function parseCurlCalls(code: string): HttpCall[] {
     } else if (data.length && get) {
       for (const word of data) for (const [key, value] of parseBodyText(word.value).kind === "form" ? (parseBodyText(word.value) as { fields: [string, string][] }).fields : []) parts.query.push([key, value]);
     } else if (form.length) {
-      body = { kind: "form", fields: form };
+      body = { kind: "form", fields: form, multipart: true };
     }
     const inferred = head ? "HEAD" : get ? "GET" : data.length || form.length || json ? "POST" : upload ? "PUT" : "GET";
     calls.push({
@@ -472,7 +473,7 @@ export function wireBodyOf(body: HttpBody | undefined, table: HoleTable, content
     return { encoding: "json", value: docValueOf(body.value, table), fields };
   }
   if (body.kind === "form") {
-    const multipart = /multipart/i.test(contentType ?? "");
+    const multipart = body.multipart === true || /multipart/i.test(contentType ?? "");
     return { encoding: multipart ? "multipart" : "form", value: { t: "obj", fields: body.fields.map(([key, value]) => [key, table.value(value)]) }, fields: body.fields.map(([key]) => key) };
   }
   return { encoding: "text", value: { t: "lit", v: body.text }, fields: [] };

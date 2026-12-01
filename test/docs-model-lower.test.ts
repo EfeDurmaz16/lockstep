@@ -55,6 +55,10 @@ describe("curl (moved from v1 docs-check shell.ts)", () => {
     const [multi] = lowerCurl("curl https://api.x.com/files -H 'Content-Type: multipart/form-data' -F purpose=docs -u key:");
     expect(multi).toMatchObject({ body: { encoding: "multipart", fields: ["purpose"] }, headers: [["Content-Type", { t: "lit" }], ["Authorization", { t: "lit", v: "Basic key:" }]] });
   });
+  it("-F is multipart with no Content-Type header (Resend contact imports gave request-content-type)", () => {
+    const [multi] = lowerCurl("curl -X POST https://api.x.com/contacts/imports -F 'file=@contacts.csv;type=text/csv' -F on_conflict=upsert");
+    expect(multi).toMatchObject({ body: { encoding: "multipart", fields: ["file", "on_conflict"] } });
+  });
 });
 
 describe("raw HTTP (moved from v1 docs-check shell.ts)", () => {
