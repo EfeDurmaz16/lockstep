@@ -33,7 +33,8 @@ does not read Swagger 2.0 schema changes; that is reduced coverage too (the bann
 oasdiff never reads a `$ref` that leaves the document: it would fetch URLs and read local files outside Lockstep's
 network policy. A spec split over sibling files is handed to it bundled by Lockstep's own loader; a ref the loader did
 not follow (a URL not fetched with `--fetch-refs`, a path outside the spec folder) sends the pair to the native
-differ, with the banner.
+differ, with the banner. Such a ref is also named on an `UNREAD $REF` line: what it holds is not judged, so the run is
+reduced coverage (neutral, exit 3) even under `--engine native`. Pass `--fetch-refs` to read a remote document.
 
 ## Predicted and observed
 

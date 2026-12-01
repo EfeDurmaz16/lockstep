@@ -58,7 +58,7 @@ import { treeOfFiles } from "./surface/index.js";
 import { EngineRefused, native, resolveEngine, type EngineOptions, type ResolvedEngine } from "./wire/engine.js";
 import { causeFindingKey, groupCauses } from "./wire/group.js";
 import { nativeWire } from "./wire/native.js";
-import { oasdiffInput, onlyLocalRefsInText, runOasdiff, type OasdiffRow } from "./wire/oasdiff.js";
+import { externalRefs, oasdiffInput, onlyLocalRefsInText, runOasdiff, type OasdiffRow } from "./wire/oasdiff.js";
 import { lineOf, parseWithLines, primeLines, resolveRows, warmLines } from "./wire/resolve.js";
 
 export type { EngineOptions };
@@ -381,6 +381,15 @@ function emptyRecord<T>(keys: readonly PackageKey[], value: () => T): Record<Pac
   return out;
 }
 
+/** $refs still pointing outside each side's bundled document (the loader did not read them), sorted, once each. */
+function unreadRefs(base: Side, head: Side): string[] {
+  const text = (json: string): string => {
+    const value: unknown = JSON.parse(json);
+    return typeof value === "string" ? value : json;
+  };
+  return [...new Set([...externalRefs(base.doc.root, 50), ...externalRefs(head.doc.root, 50)].map(text))].sort(compareText);
+}
+
 /** The ChangeSet of one spec change. Throws EngineRefused and EngineFailed (the caller exits 2). */
 export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext, options: EngineOptions = {}): Promise<ChangeSet> {
   // oasdiff reads the texts only: start it first, so the child runs while the graphs and models are built.
@@ -482,7 +491,8 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
   }
   const api = decideApi(causes, decisionList, baseSnapshots);
   const kit = decideKit(decisionList, from, input.proposed, policy);
-  const partial = { causes, surface, decisions, files, api, kit, engine };
+  const unread = unreadRefs(base, head);
+  const partial = { causes, surface, decisions, files, api, kit, engine, ...(unread.length ? { unread } : {}) };
   const verdict = verdictOf(partial, policy);
   if (sdkPackages.some(([, pkg]) => ledger.get(pkg.key) === "missing")) {
     notes.push(`SDK package levels come from the wire changes alone (${NO_LEDGER}); they are marked unproven`);
@@ -505,6 +515,7 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
     kit,
     verdict,
     notes,
+    ...(unread.length ? { unread } : {}),
   };
   return { ...set, findings: changeSetFindings(set) };
 }

@@ -12,6 +12,16 @@ export function reducedBanner(context: RenderContext): string | undefined {
   return `REDUCED WIRE COVERAGE: the pinned diff engine was not used (${engine.why}: ${engine.detail}). Some wire changes may be missing; pass --engine native to accept the native differ.`;
 }
 
+/** One line naming the $refs the loader did not read, and how to read them. */
+export function unreadLine(context: RenderContext): string | undefined {
+  const unread = context.set.unread ?? [];
+  if (!unread.length) return undefined;
+  const remote = unread.some((ref) => /^https?:/i.test(ref));
+  const local = unread.some((ref) => !/^https?:/i.test(ref));
+  const how = [remote ? "pass --fetch-refs to read a remote document" : "", local ? "keep a referenced file inside the spec's folder" : ""].filter(Boolean).join("; ");
+  return `UNREAD $REF: ${unread.map((ref) => JSON.stringify(ref)).join(", ")} ${unread.length === 1 ? "was" : "were"} not read, so what ${unread.length === 1 ? "it holds is" : "they hold is"} not judged (reduced coverage); ${how}.`;
+}
+
 function engineLine(context: RenderContext): string {
   const engine = context.set.engine;
   return engine.name === "oasdiff" ? `oasdiff ${engine.version} (${engine.from})` : `native engine (${engine.why}, ${engine.coverage})`;
@@ -22,6 +32,8 @@ export function renderTerminal(context: RenderContext): string {
   const lines: string[] = [];
   const banner = reducedBanner(context);
   if (banner) lines.push(banner);
+  const unread = unreadLine(context);
+  if (unread) lines.push(unread);
   lines.push(`${set.verdict.conclusion.toUpperCase()}: ${set.verdict.title}`);
   lines.push(`${set.base.label} -> ${set.head.label}, wire changes from ${engineLine(context)}`);
   if (set.verdict.noChange) return `${lines.join("\n")}\n`;

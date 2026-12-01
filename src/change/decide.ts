@@ -287,13 +287,15 @@ export function isReducedCoverage(engine: ChangeSet["engine"]): boolean {
  * "No API change" only when the wire ledger, every surface ledger and every file list are empty
  * (decision 7). A run whose success would rest on the reduced native engine is neutral, not success.
  */
-export function verdictOf(set: Pick<ChangeSet, "causes" | "surface" | "decisions" | "files" | "api" | "kit" | "engine">, policy: ReleasePolicy): ChangeSet["verdict"] {
+export function verdictOf(set: Pick<ChangeSet, "causes" | "surface" | "decisions" | "files" | "api" | "kit" | "engine" | "unread">, policy: ReleasePolicy): ChangeSet["verdict"] {
   const surfaces = Object.values(set.surface) as (readonly SurfaceChange[])[];
   const fileLists = Object.values(set.files) as (readonly FileDelta[])[];
   const decisions = Object.values(set.decisions) as SemverDecision[];
   const surfaceCount = surfaces.reduce((sum, list) => sum + list.length, 0);
   const fileCount = fileLists.reduce((sum, list) => sum + list.length, 0);
-  const reducedCoverage = isReducedCoverage(set.engine);
+  // A $ref that was not read leaves part of the spec unjudged, whichever engine ran.
+  const unread = set.unread?.length ?? 0;
+  const reducedCoverage = isReducedCoverage(set.engine) || unread > 0;
   // The native fallback models a fraction of the wire rules: an empty ledger from it is not proof of no change.
   const empty = set.causes.length === 0 && surfaceCount === 0 && fileCount === 0;
   const noChange = empty && !reducedCoverage;
@@ -301,7 +303,9 @@ export function verdictOf(set: Pick<ChangeSet, "causes" | "surface" | "decisions
   const gatePending = decisions.filter((decision) => decision.gate === "needs-approval");
 
   let title: string;
-  if (empty && reducedCoverage) {
+  if (empty && unread) {
+    title = `No wire change found, but ${plural(unread, "$ref was", "$refs were")} not read`;
+  } else if (empty && reducedCoverage) {
     title = "No wire change found, but the native differ checked only part of the wire rules";
   } else if (noChange) {
     title = "No API change";

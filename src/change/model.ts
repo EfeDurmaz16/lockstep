@@ -372,4 +372,9 @@ export interface ChangeSet {
   /** Every cause and every surface change as a kernel Finding. `diff --json`, `pr-check --json` and `bump --json` print this object. */
   findings: readonly Finding[];
   notes: readonly string[];
+  /**
+   * $refs the loader did not read on either side: a remote document without --fetch-refs, or a file outside the
+   * spec's folder. What hangs on them is not judged, so the run is reduced coverage. Absent when every ref was read.
+   */
+  unread?: readonly string[];
 }

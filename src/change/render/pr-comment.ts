@@ -67,7 +67,8 @@ function render(context: RenderContext, detail: boolean): string {
   lines.push(`**${icon}: ${set.verdict.title}.**${action}`, "");
   if (set.verdict.reducedCoverage) {
     const engine = set.engine;
-    lines.push(`> **Reduced wire coverage.** The pinned diff engine was not used${engine.name === "native" ? ` (${engine.why}: ${engine.detail})` : ""}. Some wire changes may be missing.`, "");
+    if (set.unread?.length) lines.push(`> **Unread \`$ref\`.** ${set.unread.map((ref) => `\`${ref}\``).join(", ")} ${set.unread.length === 1 ? "was" : "were"} not read, so the parts of the spec behind ${set.unread.length === 1 ? "it" : "them"} are not judged. Pass \`--fetch-refs\` to read a remote document.`, "");
+    if (engine.name !== "native" || engine.why !== "requested") lines.push(`> **Reduced wire coverage.** The pinned diff engine was not used${engine.name === "native" ? ` (${engine.why}: ${engine.detail})` : ""}. Some wire changes may be missing.`, "");
   }
   const engine = set.engine.name === "oasdiff" ? `oasdiff ${set.engine.version}` : "the native engine";
   lines.push(`\`${specPath}\`: ${set.base.label} to ${set.head.label}. Wire changes from ${engine}.`, "");

@@ -468,5 +468,25 @@ describe("change commands with --fetch-refs", () => {
       expect(bumped.code).toBe(0);
       expect(parseChangeSet(bumped.stdout).api.breaking).toEqual([]);
     }, 120_000);
+
+    // Without --fetch-refs the remote document is not read: one warning names the ref and the flag, and the
+    // run is reduced coverage (exit 3 instead of 0), even when the user chose the native differ.
+    it("warns once about a remote $ref it did not read, and calls the run reduced coverage", async () => {
+      const result = await cli(["diff", "head.yaml", "head.yaml", "--engine", "native"]);
+      const warnings = result.stdout.split("\n").filter((line) => line.startsWith("UNREAD $REF"));
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatch(/http:\/\/127\.0\.0\.1:\d+\/pet\.yaml/);
+      expect(warnings[0]).toContain("--fetch-refs");
+      expect(result.stdout).not.toMatch(/SUCCESS|No API change/);
+      expect(result.code).toBe(3);
+      const json = await cli(["diff", "head.yaml", "head.yaml", "--engine", "native", "--json"]);
+      const set = parseChangeSet(json.stdout);
+      expect(set.verdict).toMatchObject({ reducedCoverage: true, noChange: false });
+      expect(set.unread).toEqual([expect.stringMatching(/pet\.yaml$/)]);
+      expect(json.code).toBe(3);
+      const read = await cli(["diff", "head.yaml", "head.yaml", "--engine", "native", "--fetch-refs"]);
+      expect(read.stdout).not.toContain("UNREAD $REF");
+      expect(read.code).toBe(0);
+    }, 120_000);
   });
 });
