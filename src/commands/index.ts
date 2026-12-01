@@ -26,6 +26,23 @@ const READ_FLAGS: readonly FlagSpec[] = [
   { name: "--out", kind: "value", summary: "also write the JSON to this file" },
 ];
 
+/** Every flag `audit-surface` takes; src/commands/surface-audit.ts parses them. */
+export const AUDIT_SURFACE_FLAGS: readonly FlagSpec[] = [
+  { name: "--spec", kind: "value", summary: "the reference: an OpenAPI file (repeat for an API split over several files)" },
+  { name: "--docs", kind: "value", summary: "the reference: a docs URL or folder, instead of --spec" },
+  { name: "--sdk", kind: "value", summary: "a sibling SDK (path or github:org/repo): calls on it are followed, and it votes; without --spec or --docs the SDKs form the reference (repeat for more)" },
+  { name: "--blackbox", kind: "boolean", summary: "start the binary, or connect to the URL, and list its tools or commands" },
+  { name: "--base-url-env", kind: "value", summary: "the variable the binary reads its API base URL from; with --blackbox, each read-only entry is called once against a local recording server" },
+  { name: "--credential-env", kind: "value", summary: "the variable the binary reads its token from; in call mode it holds a placeholder, never a real token" },
+  { name: "--probe", kind: "boolean", summary: "one GET / to each default host the source falls back to (twice, 10 s apart, when the first answer looks dead)" },
+  { name: "--deadline", kind: "value", summary: "seconds before the static read stops (default 60)" },
+  { name: "--json", kind: "boolean", summary: "print lockstep.surface-audit/v1 JSON" },
+  { name: "--out", kind: "value", summary: "also write the JSON to this file" },
+  { name: "--baseline", kind: "value", summary: "a lockstep-baseline.json whose entries are suppressed" },
+  // bootstrap puts a token read from --token-env or --token-stdin here, in memory; a token typed on argv is refused before any command runs
+  { name: "--token", kind: "value" },
+];
+
 /** Every flag `check` takes. The registry refuses anything else before the command loads. */
 export const CHECK_FLAGS: readonly FlagSpec[] = [
   // subjects
@@ -116,13 +133,15 @@ export const COMMANDS: readonly Command[] = [
   { name: "pr-check", group: "provider", summary: "spec pull request: impact comment and check", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "bump", group: "provider", summary: "semver bump and changelog from the diff", flags: legacy, load: lazy(() => import("./github.js")) },
   { name: "sync", group: "provider", summary: "fix pull request per SDK repo; dry run unless --write", flags: legacy, load: lazy(() => import("./github.js")) },
-  { name: "audit", group: "provider", summary: "published clients vs live HTTP", flags: legacy, load: lazy(() => import("./audit.js")) },
+  // "own": audit.ts runs the legacy flag check itself, after forwarding `audit --surface` to audit-surface (PR 9 D9).
+  { name: "audit", group: "provider", summary: "published clients vs live HTTP", flags: "own", load: lazy(() => import("./audit.js")) },
   { name: "adapt", group: "provider", summary: "map a published SDK by route, write its adapter", flags: legacy, readsSource: true, load: lazy(() => import("./adapt.js")) },
   { name: "docs-check", group: "provider", summary: "docs examples vs spec, SDKs and CLI", flags: "own", load: lazy(() => import("./docs-check.js")) },
   { name: "run", group: "provider", summary: "generate into lockstep-out", flags: legacy, load: lazy(() => import("./run.js")) },
   // No spec yet
   { name: "routes", group: "no-spec", summary: "every HTTP call site in an SDK's source", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
   { name: "fleet", group: "no-spec", summary: "SDK by SDK by docs drift matrix", flags: legacy, readsSource: true, load: lazy(() => import("./routes.js")) },
+  { name: "audit-surface", group: "no-spec", summary: "a hand-built CLI or MCP server: its tools and commands against the spec", flags: AUDIT_SURFACE_FLAGS, readsSource: true, load: lazy(() => import("./surface-audit.js")) },
   { name: "org", group: "no-spec", summary: "facts about a company's SDKs, CLIs and MCP servers, two links each", flags: "own", load: lazy(() => import("./org.js")) },
   { name: "recover", group: "no-spec", summary: "draft OpenAPI with provenance", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },
   { name: "import", group: "no-spec", summary: "OpenAPI 3.1 from traffic or a collection", flags: legacy, rawAfterDoubleDash: true, load: lazy(() => import("./recover.js")) },

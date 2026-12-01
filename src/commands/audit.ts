@@ -3,11 +3,19 @@ import { clientLines, explainAudit, formatAuditHeadline, loadAuditConfig, notCom
 import { CannotJudgeError, EXIT, judgeEngine } from "../exit-policy.js";
 import { runHarborDemo } from "../harbor-demo.js";
 import { isSpecUrl } from "../spec-source.js";
-import { arg, parseHeaders, positionals, usage } from "./flags.js";
+import { arg, parseHeaders, positionals, rejectUnknownFlags, usage } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { projectOf, refuseStubSpec, reportJudgment } from "./shared.js";
 
-export async function run({ argv, runtime }: CommandContext): Promise<number | void> {
+export async function run(context: CommandContext): Promise<number | void> {
+  const { argv, runtime } = context;
+  // `audit --surface cli=<...>` is `audit-surface cli=<...>` (design PR 9 decision D9). The row is "own" so --surface
+  // reaches here; every other audit keeps the registry's legacy flag check and spec prefetch, done here instead.
+  if (argv.includes("--surface")) return (await import("./surface-audit.js")).run({ ...context, argv: argv.filter((word) => word !== "--surface") });
+  rejectUnknownFlags("audit", argv);
+  const { fetchRemoteDocsFor, prefetchSpecs } = await import("./spec-load.js");
+  await prefetchSpecs("audit", argv);
+  if (argv.includes("--fetch-refs")) await fetchRemoteDocsFor(argv);
   try {
     if (argv.includes("--demo")) {
       const out = resolve(arg("--out", argv) ?? "lockstep-audit");

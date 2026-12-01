@@ -35,6 +35,7 @@ No spec yet
   routes <path|npm:pkg|pypi:pkg|github:org/repo>   every HTTP call site in an SDK's source
   fleet <sdk>... [--docs url|dir] [--spec file]    SDK by SDK by docs drift matrix
   org <name|domain|npm:pkg|docs-url> [--out dir]   facts about a company's SDKs, CLIs and MCP servers
+  audit-surface cli|mcp=<path|github:org/repo|cmd|url> [--spec f]  a hand-built CLI or MCP server against the spec
   recover [--sdk src] [--har f] [--postman f] [--docs d]  draft OpenAPI with provenance
   import har|postman <file> [--out openapi.json]   OpenAPI 3.1 from traffic or a collection
   record --target <api-url> [--out traffic.har] [-- test command]   record your tests to HAR
@@ -125,6 +126,40 @@ verb), with either output. Overrides: x-lockstep-name in the spec, names: in
 lockstep.yaml. See docs/naming.md.
 `,
   "docs-check": DOCS_CHECK_HELP,
+  "audit-surface": `lockstep audit-surface (cli|mcp)=<path | github:org/repo | command | https url> [flags]
+
+Audit a CLI or MCP server a company wrote by hand. Its tools or commands are
+read from the source (or listed from the running binary with --blackbox), each
+linked to the HTTP requests its handler sends, and compared with a reference:
+--spec, --docs, or with neither the sibling SDKs given by --sdk. Findings: a
+tool that calls a deprecated or unknown operation, a method or path that
+differs, a readOnlyHint on a tool that writes, a default host that does not
+answer (--probe), a result its own outputSchema refuses (--blackbox with
+--base-url-env). Blame comes from triangulation: one surface against one
+spec blames neither side.
+
+A path or github:org/repo is read as source. An https URL is a hosted MCP
+server: without --blackbox and a token (--token-env NAME) nothing about it is
+provable and the exit is 2. Anything else is a command line, started only
+with --blackbox. In call mode the binary talks to a local recording server,
+never to the API, and its token variable (--credential-env) holds a
+placeholder.
+
+  --spec <file>          the reference (repeat for an API split over files)
+  --docs <url|dir>       the reference, instead of --spec
+  --sdk <path|github:org/repo>  a sibling SDK: delegation and a vote (repeat)
+  --blackbox             start the binary or connect to the URL and list it
+  --base-url-env NAME    with --blackbox: call each read-only entry once
+  --credential-env NAME  the variable the binary reads its token from
+  --probe                one GET / to each default host
+  --json                 print lockstep.surface-audit/v1
+  --out <file>           also write the JSON here
+  --baseline <file>      suppress the findings a baseline lists
+
+Exit 0 audited and no finding of severity high or medium, 1 such a finding,
+2 not audited (the reason is printed). lockstep audit --surface cli=<...> is
+the same command. See docs/audit-surface.md.
+`,
   inspect: `lockstep inspect [spec]
 
 Print resources, operations, and auth from an OpenAPI file or GraphQL SDL.
