@@ -3,14 +3,17 @@
 //
 // 1. Requests the snippet makes with fetch, http.request, http.get, https.request or https.get to a host in
 //    `apiHosts` go to `baseUrl` instead (the recording proxy on loopback), so they are recorded and judged.
-// 2. net.connect, net.createConnection and tls.connect refuse every address that is not loopback, with the
-//    error code LOCKSTEP_EGRESS_REFUSED. A request the rewrite missed cannot leave the machine; the run judge
-//    reads the refusal as notJudged "egress-refused".
+// 2. net.connect, net.createConnection, tls.connect, net.Socket.prototype.connect (so `new net.Socket().connect()`
+//    too) and dgram sends refuse every address that is not loopback, with the error code LOCKSTEP_EGRESS_REFUSED. A
+//    request the rewrite missed cannot leave the machine; the run judge reads the refusal as notJudged
+//    "egress-refused". child_process, worker_threads, addons and WASI are refused by Node's permission model
+//    (run.ts starts the child with --permission), and on macOS the child also runs in a loopback-only seatbelt.
 //
 // Ambient-authority exception (design decision 2): this file imports node:http and node:https because
 // patching them is its whole job. It runs only in the snippet's child, never in the Lockstep process, sends
 // nothing itself and reads no environment: its settings come from `.lockstep-preload.json` in the child's
 // working directory, which run.ts writes. It imports nothing from Lockstep, so it runs as one file.
+import dgram from "node:dgram";
 import { readFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -124,7 +127,42 @@ function redirectRequest(config: PreloadConfig, plain: RequestFn, original: Requ
   };
 }
 
+/** Socket.prototype.connect: the path every TCP and TLS client socket takes, whoever made the socket. */
+function guardSocketPrototype(): void {
+  const proto = net.Socket.prototype as unknown as { connect: (...args: unknown[]) => net.Socket };
+  const original = proto.connect;
+  proto.connect = function guardedConnect(this: net.Socket, ...args: unknown[]): net.Socket {
+    const first = args[0];
+    // Node passes its own normalized [options, callback] array from net.connect; read the options inside it.
+    const host = connectHost(Array.isArray(first) ? (first as unknown[]) : args);
+    if (!isLoopback(host)) {
+      process.nextTick(() => this.destroy(refusal(host ?? "unknown")));
+      return this;
+    }
+    return original.apply(this, args);
+  };
+}
+
+/** UDP: send and connect to a loopback address only. */
+function guardDgram(): void {
+  const proto = dgram.Socket.prototype as unknown as { send: (...args: unknown[]) => void; connect: (...args: unknown[]) => void };
+  const send = proto.send;
+  const connect = proto.connect;
+  proto.send = function guardedSend(this: dgram.Socket, ...args: unknown[]): void {
+    const address = args.find((arg, index) => index > 0 && typeof arg === "string" && !/^\d+$/.test(arg)) as string | undefined;
+    if (address !== undefined && !isLoopback(address)) throw refusal(address);
+    send.apply(this, args);
+  };
+  proto.connect = function guardedConnect(this: dgram.Socket, ...args: unknown[]): void {
+    const address = typeof args[1] === "string" ? args[1] : "localhost";
+    if (!isLoopback(address)) throw refusal(address);
+    connect.apply(this, args);
+  };
+}
+
 export function install(config: PreloadConfig | undefined = readConfig()): void {
+  guardSocketPrototype();
+  guardDgram();
   const netConnect = net.connect as unknown as Connect;
   const netCreate = net.createConnection as unknown as Connect;
   const tlsConnect = tls.connect as unknown as Connect;

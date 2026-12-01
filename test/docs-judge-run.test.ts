@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { goFindingMessages, judgeRun, planRuns, splitGoImports, wrapGo, type RunOptions } from "../src/docs/judge/run.js";
+import { goFindingMessages, judgeRun, networkSandbox, planRuns, splitGoImports, wrapGo, type RunOptions } from "../src/docs/judge/run.js";
 import { openDocsContract, openDocsTarget, type DocsTarget } from "../src/docs/judge/target.js";
 import type { JudgeInput } from "../src/docs/judge/types.js";
 import type { DocsModel, Lowered, SdkCall, WireCall } from "../src/docs/types.js";
@@ -54,9 +54,20 @@ describe("planRuns", () => {
     expect(plans).toHaveLength(1);
     expect(["compiled", "static"]).toContain(plans[0]!.tier);
     expect(plans[0]!.why).toContain("cannot be set from outside");
-    // With the variable named, it runs.
-    expect(planRuns(inputOf(model([python]), fakeTarget, pySdk, { "base-url-env:harbor": "HARBOR_BASE_URL" }), run)[0]!.tier).toBe("ran");
-    expect(planRuns(inputOf(model([python]), fakeTarget, pySdk), { ...run, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]!.tier).toBe("ran");
+    // With the variable named and an OS network sandbox, it runs. Without the sandbox it does not (fix-review:
+    // proxy variables are a convention a raw socket ignores).
+    const sandbox = ["/usr/bin/sandbox-exec", "-p", "(version 1)"];
+    expect(planRuns(inputOf(model([python]), fakeTarget, pySdk, { "base-url-env:harbor": "HARBOR_BASE_URL" }), { ...run, sandbox })[0]!.tier).toBe("ran");
+    expect(planRuns(inputOf(model([python]), fakeTarget, pySdk), { ...run, sandbox, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]!.tier).toBe("ran");
+    expect(planRuns(inputOf(model([python]), fakeTarget, pySdk), { ...run, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]).toMatchObject({ tier: "static", why: expect.stringContaining("no OS network sandbox") });
+  });
+
+  it("a snippet read from a docs URL is never run, only one from a local docs folder (fix-review)", () => {
+    const fromUrl = block("db_url", "python", [sdkCall("python", "harbor", ["customers", "list"])], "import harbor");
+    const docs = model([fromUrl]);
+    docs.blocks[0]!.anchor.rendition = "html";
+    const sandbox = ["/usr/bin/sandbox-exec", "-p", "(version 1)"];
+    expect(planRuns(inputOf(docs, fakeTarget, pySdk), { ...run, sandbox, baseUrlEnv: { "sdk:harbor": "HARBOR_BASE_URL" } })[0]).toMatchObject({ tier: "static", why: expect.stringContaining("docs URL is never run") });
   });
 
   it("never runs an SDK that was not given by local path or as a kit, and nothing without --run", () => {
@@ -101,6 +112,9 @@ describe("the Node preload", () => {
           'await new Promise((done) => net.connect(443, "93.184.215.14").on("error", (error) => { codes.push(error.code); done(); }).on("connect", done));',
           'await new Promise((done) => connect({ host: "1.1.1.1", port: 443 }).on("error", (error) => { codes.push(error.code); done(); }).on("secureConnect", done));',
           'try { await fetch("https://example.com/"); } catch (error) { codes.push(error.cause?.code ?? error.code); }',
+          'await new Promise((done) => new net.Socket().on("error", (error) => { codes.push(error.code); done(); }).on("connect", done).connect(443, "93.184.215.14"));',
+          'import dgram from "node:dgram";',
+          'try { dgram.createSocket("udp4").send("x", 53, "1.1.1.1"); codes.push("udp sent"); } catch (error) { codes.push(error.code); }',
           'const answer = await fetch("https://api.harbor.test/v1/customers?limit=1");',
           "codes.push(answer.status);",
           "console.log(JSON.stringify(codes));",
@@ -108,11 +122,37 @@ describe("the Node preload", () => {
       );
       const result = await ctx.spawn.run("node", ["--import", PRELOAD, join(dir, "probe.mjs")], { cwd: dir, timeoutMs: 30_000 });
       expect(result.stderr).toBe("");
-      expect(JSON.parse(result.stdout)).toEqual(["LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", 200]);
+      // new net.Socket().connect() and a UDP send are refused too (fix-review: the prototype path was open).
+      expect(JSON.parse(result.stdout)).toEqual(["LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", "LOCKSTEP_EGRESS_REFUSED", 200]);
       expect(server.exchanges().map((exchange) => [exchange.request.method, exchange.request.path, exchange.request.query])).toEqual([["GET", "/v1/customers", "limit=1"]]);
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("the OS network sandbox and Node's permission model (fix-review)", () => {
+  it.skipIf(process.platform !== "darwin")("a Python child in the sandbox reaches loopback and nothing else", async () => {
+    const sandbox = networkSandbox(ctx);
+    expect(sandbox).toBeDefined();
+    const server = await startRecordingServer();
+    try {
+      server.load({ name: "ok", steps: [{ id: "any", match: {}, respond: [{ status: 200, body: { text: "ok" } }] }] });
+      const code = ["import socket, urllib.request", `print(urllib.request.urlopen("${server.url}/x").status)`, "try:", "    socket.create_connection(('1.1.1.1', 443), timeout=3); print('LEAK')", "except OSError as e:", "    print('refused', e.errno)"].join("\n");
+      const [wrapper, ...prefix] = sandbox!;
+      const result = await ctx.spawn.run(wrapper!, [...prefix, "python3", "-I", "-c", code], { cwd: scratch, timeoutMs: 30_000 });
+      expect(result.stdout.trim().split("\n")).toEqual(["200", "refused 1"]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it("a Node snippet under --permission cannot start a child process", async () => {
+    const dir = join(scratch, "permission");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "cp.mjs"), 'import { execSync } from "node:child_process";\ntry { execSync("echo hi"); console.log("LEAK"); } catch (error) { console.log(error.code); }');
+    const result = await ctx.spawn.run("node", ["--permission", "--allow-fs-read=*", `--allow-fs-write=${dir}`, "--allow-net", "--no-warnings=ExperimentalWarning", "--import", PRELOAD, join(dir, "cp.mjs")], { cwd: dir, timeoutMs: 30_000 });
+    expect(result.stdout.trim()).toBe("ERR_ACCESS_DENIED");
   });
 });
 

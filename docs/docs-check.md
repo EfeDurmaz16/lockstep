@@ -177,6 +177,13 @@ no finding.
   SDK method graph is empty gives no SDK finding.
 - Python keys inside a TypedDict argument and Python return types are not read
   yet.
-- A snippet runs only under `--run`, and only against SDKs you passed.
+- A snippet runs only under `--run`, only against SDKs you passed, and only
+  from a local docs folder: a snippet read from a docs URL is never run. A run
+  executes the snippet's code on your machine. Node snippets run under Node's
+  permission model (no child process, no worker, writes only in the run folder)
+  and a preload that refuses sockets to anything but loopback. Python and Go
+  snippets run only inside an OS sandbox that refuses every connection except
+  loopback (`sandbox-exec` on macOS); without one they are compiled or read
+  statically. Each run gets its own HOME.
 - `--base-url` sends GET and HEAD only, with `LOCKSTEP_TOKEN` as the only
   credential.

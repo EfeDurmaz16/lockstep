@@ -31,7 +31,7 @@ import { capSeverity, groupOfBlock, isError, issueToFinding } from "./findings.j
 import { auditAgentDocs, type AgentDocsFacts } from "./judge/agent-docs.js";
 import { cliJudge } from "./judge/cli.js";
 import { judgeLive } from "./judge/live.js";
-import { judgeRun, planRuns, type RunOptions } from "./judge/run.js";
+import { judgeRun, networkSandbox, planRuns, type RunOptions } from "./judge/run.js";
 import { sdkJudge } from "./judge/sdk.js";
 import { sdkTsJudge } from "./judge/sdk-ts.js";
 import { specJudge } from "./judge/spec.js";
@@ -314,7 +314,8 @@ async function runJudges(input: JudgeInput, options: CheckDocsOptions, extra: { 
   }
   const tiers = new Map<string, RunTier>();
   if (input.target || options.run) {
-    const runOptions: RunOptions = { run: options.run, runnable: extra.sdks.map((sdk) => sdk.artifact), scratch: join(extra.scratch, "run") };
+    const sandbox = options.run ? networkSandbox(input.ctx) : undefined;
+    const runOptions: RunOptions = { run: options.run, runnable: extra.sdks.map((sdk) => sdk.artifact), scratch: join(extra.scratch, "run"), ...(sandbox ? { sandbox } : {}) };
     for (const plan of planRuns(input, runOptions)) tiers.set(plan.block, plan.tier);
     observations.push(await judgeRun(input, runOptions));
   }

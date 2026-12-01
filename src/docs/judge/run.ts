@@ -40,6 +40,24 @@ export interface RunOptions {
   goCache?: string;
   /** The compiled Node preload. Default: preload/node.js next to this module (preload/node.ts when run from source). */
   preload?: string;
+  /**
+   * An OS sandbox that refuses every connection except to loopback, as an argv prefix (networkSandbox). Python and
+   * Go snippets run only inside it: their proxy variables are a convention a raw socket ignores. Node snippets run
+   * inside it too when it exists, on top of the preload.
+   */
+  sandbox?: readonly string[];
+}
+
+/**
+ * The macOS seatbelt profile for a snippet run: everything is allowed except the network, and the network only to
+ * loopback addresses (the proxy and the stand-in). Unix sockets are refused too, so a name lookup cannot leave.
+ */
+export const SANDBOX_PROFILE = '(version 1)(allow default)(deny network*)(allow network* (remote ip "localhost:*"))';
+
+/** The argv prefix of an OS network sandbox on this machine, or undefined when there is none (no snippet in Python or Go runs). */
+export function networkSandbox(ctx: JudgeInput["ctx"]): string[] | undefined {
+  const seatbelt = ctx.spawn.which("sandbox-exec");
+  return seatbelt ? [seatbelt, "-p", SANDBOX_PROFILE] : undefined;
 }
 
 /** Per child process (design 4.5). */
@@ -128,16 +146,20 @@ function planOf(input: JudgeInput, block: DocBlock, options: RunOptions, sdks: r
   const compiledTs = (language === "ts" || language === "js") && (sdk.language === "ts" || sdk.language === "js");
   const wantsRun = options.run === true || check === "run";
 
-  if (wantsRun && runnable && target && check !== "compile") {
-    if (language === "ts" || language === "js") return { tier: "ran", why: "run under the Node preload, which redirects the API host and refuses other connections" };
+  // Code from a crawled docs URL is someone else's code: it is never run, only from a local docs folder.
+  const local = block.anchor.rendition === "local-file";
+  if (wantsRun && runnable && target && check !== "compile" && local) {
+    if (language === "ts" || language === "js") return { tier: "ran", why: options.sandbox ? "run under the Node preload inside a loopback-only OS sandbox" : "run under the Node preload, which redirects the API host and refuses other connections" };
     const envName = baseUrlEnvOf(sdk, call, input, options);
-    if (envName) return { tier: "ran", why: `run with ${envName} set to the target and the proxy variables closed` };
+    if (envName && options.sandbox) return { tier: "ran", why: `run with ${envName} set to the target, inside a loopback-only OS sandbox` };
   }
   if (compiledTs) return { tier: "compiled", why: "type-checked against the SDK; nothing runs" };
   if (language === "go" && runnable && (wantsRun || check === "compile")) return { tier: "compiled", why: "built with go build against the local SDK; nothing runs" };
   if (!runnable) return { tier: "static", why: `${sdk.artifact} was not given by local path or as a Lockstep kit, so its code is never run (decision D4)` };
   if (!wantsRun) return { tier: "static", why: "--run was not given" };
   if (!target) return { tier: "static", why: "no target to send the snippet's requests to" };
+  if (!local) return { tier: "static", why: "a snippet read from a docs URL is never run; only snippets in a local docs folder are" };
+  if (!options.sandbox && baseUrlEnvOf(sdk, call, input, options)) return { tier: "static", why: "no OS network sandbox (sandbox-exec) on this machine, so a Python or Go snippet could leave it" };
   return { tier: "static", why: `the base URL of ${sdk.artifact} cannot be set from outside, so a run could leave the machine` };
 }
 
@@ -340,7 +362,7 @@ export async function judgeRun(input: JudgeInput, options: RunOptions = {}): Pro
     try {
       outcome = await target.capture(async () => {
         if (block.language === "ts" || block.language === "js") return runNode(block, sdk, call, target, dir, options, ctx);
-        if (block.language === "python") return runPython(block, sdk, baseUrlEnvOf(sdk, call, input, options)!, target, dir, ctx);
+        if (block.language === "python") return runPython(block, sdk, baseUrlEnvOf(sdk, call, input, options)!, target, dir, options, ctx);
         const page = block.contract.session ?? block.anchor.page;
         return runGo(block, sdk, "run", sessionImports.get(page) ?? [], dir, options, ctx, { envName: baseUrlEnvOf(sdk, call, input, options)!, target });
       });
@@ -432,11 +454,17 @@ async function runNode(block: DocBlock, sdk: SdkRef, call: SdkCall, target: Docs
   writeFileSync(join(dir, ".lockstep-preload.json"), JSON.stringify({ apiHosts: target.apiHosts, baseUrl: target.baseUrl }));
   const env: Record<string, string> = { HTTP_PROXY: CLOSED_PROXY, HTTPS_PROXY: CLOSED_PROXY, ALL_PROXY: CLOSED_PROXY, NO_PROXY: "127.0.0.1,localhost" };
   for (const name of credentialNames(block)) env[name] = PLACEHOLDER_KEY;
-  const result = await ctx.spawn.run(node, ["--import", options.preload ?? defaultPreload(), file], { cwd: dir, env, timeoutMs: RUN_TIMEOUT_MS });
+  env.HOME = dir;
+  // Node's permission model refuses child_process, worker_threads, addons and WASI, and writes outside the run's
+  // folder; --allow-net is all or nothing, so the preload guards sockets and the OS sandbox (when there is one)
+  // refuses anything that is not loopback.
+  const permission = ["--permission", "--allow-fs-read=*", `--allow-fs-write=${dir}`, "--allow-net", "--no-warnings=ExperimentalWarning"];
+  const result = await sandboxed(ctx, options, node, [...permission, "--import", options.preload ?? defaultPreload(), file], { cwd: dir, env, timeoutMs: RUN_TIMEOUT_MS });
   return { result, file };
 }
 
-async function runPython(block: DocBlock, sdk: SdkRef, envName: string, target: DocsTarget, dir: string, ctx: JudgeInput["ctx"]): Promise<RunOutcome> {
+async function runPython(block: DocBlock, sdk: SdkRef, envName: string, target: DocsTarget, dir: string, options: RunOptions, ctx: JudgeInput["ctx"]): Promise<RunOutcome> {
+  if (!options.sandbox) return { skipped: { reason: "sdk-not-runnable", detail: "no OS network sandbox on this machine: a Python snippet is not run" } };
   const python = ctx.spawn.which("python3");
   if (!python) return { skipped: { reason: "toolchain-missing", detail: "python3 was not found on the PATH" } };
   mkdirSync(dir, { recursive: true });
@@ -455,7 +483,8 @@ async function runPython(block: DocBlock, sdk: SdkRef, envName: string, target: 
   writeFileSync(file, block.code);
   const env: Record<string, string> = { [envName]: target.baseUrl, HTTP_PROXY: CLOSED_PROXY, HTTPS_PROXY: CLOSED_PROXY, ALL_PROXY: CLOSED_PROXY, http_proxy: CLOSED_PROXY, https_proxy: CLOSED_PROXY, NO_PROXY: "127.0.0.1,localhost", no_proxy: "127.0.0.1,localhost" };
   for (const name of credentialNames(block)) env[name] = PLACEHOLDER_KEY;
-  const result = await ctx.spawn.run(venvPython, [file], { cwd: dir, env, timeoutMs: RUN_TIMEOUT_MS });
+  env.HOME = dir;
+  const result = await sandboxed(ctx, options, venvPython, [file], { cwd: dir, env, timeoutMs: RUN_TIMEOUT_MS });
   return { result, file };
 }
 
@@ -469,6 +498,7 @@ async function runGo(
   ctx: JudgeInput["ctx"],
   live?: { envName: string; target: DocsTarget },
 ): Promise<RunOutcome> {
+  if (mode === "run" && !options.sandbox) return { skipped: { reason: "sdk-not-runnable", detail: "no OS network sandbox on this machine: a Go snippet is not run" } };
   const go = ctx.spawn.which("go");
   if (!go) return { skipped: { reason: "toolchain-missing", detail: "go was not found on the PATH" } };
   const module = goModulePath(sdk.root!);
@@ -494,11 +524,21 @@ async function runGo(
   for (const name of credentialNames(block)) env[name] = PLACEHOLDER_KEY;
   // -mod=mod goes on the command line: GOFLAGS is in ENV_NEVER and is never set for a child.
   const args = mode === "build" ? ["build", "-mod=mod", "-gcflags=-e", "-o", join(dir, "snippet.bin"), "."] : ["run", "-mod=mod", "."];
-  const result = await ctx.spawn.run(go, args, { cwd: dir, env, timeoutMs: mode === "build" ? RUN_TIMEOUT_MS * 4 : RUN_TIMEOUT_MS });
+  // go build compiles and runs nothing of the snippet; go run executes it, so only that runs inside the sandbox.
+  const result = mode === "run"
+    ? await sandboxed(ctx, options, go, args, { cwd: dir, env: { ...env, HOME: dir }, timeoutMs: RUN_TIMEOUT_MS })
+    : await ctx.spawn.run(go, args, { cwd: dir, env, timeoutMs: RUN_TIMEOUT_MS * 4 });
   if (mode === "build" && result.exit !== 0 && goFindingMessages(result.stderr).length === 0 && /cannot find module|missing go.sum entry|module lookup disabled|no required module/.test(result.stderr)) {
     return { skipped: { reason: "sdk-not-runnable", detail: excerpt(result.stderr) } };
   }
   return { result, file };
+}
+
+/** A child run inside options.sandbox when there is one; Node runs without it only under the preload's own guard. */
+function sandboxed(ctx: JudgeInput["ctx"], options: RunOptions, command: string, args: string[], init: Parameters<JudgeInput["ctx"]["spawn"]["run"]>[2]): ReturnType<JudgeInput["ctx"]["spawn"]["run"]> {
+  if (!options.sandbox?.length) return ctx.spawn.run(command, args, init);
+  const [wrapper, ...prefix] = options.sandbox;
+  return ctx.spawn.run(wrapper!, [...prefix, command, ...args], init);
 }
 
 export const runJudge: Judge = { id: "run", run: (input) => judgeRun(input) };
