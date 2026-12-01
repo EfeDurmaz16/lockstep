@@ -22,7 +22,8 @@ export interface AgentDocsFacts {
     /** Set when the index was not read in this audit: its links, dead links and fullIsIndex are not measured. */
     notChecked?: "budget" | "no-answer";
   };
-  twins: { pages: number; withTwin: number; lossy: Array<{ page: string; htmlBlocks: number; twinBlocks: number; sdkCallsOnlyInHtml: boolean }> };
+  /** lossy: a page whose twin lacks a language the HTML page shows a request example in, or holds no SDK call the page shows. */
+  twins: { pages: number; withTwin: number; lossy: Array<{ page: string; htmlBlocks: number; twinBlocks: number; sdkCallsOnlyInHtml: boolean; missing: string[] }> };
   spec: { advertised?: SpecLink; sdkBuiltFrom?: string; same: "same" | "differs" | "not-comparable"; detail: string };
 }
 
@@ -34,6 +35,11 @@ export interface AgentDocsOptions {
   maxRequests?: number;
   /** Operations in the spec Lockstep was given, compared with SpecLink.operations. */
   specOperations?: number;
+  /**
+   * Each spec Lockstep was given, when there are several or their content is known: the advertised spec is the
+   * same when it is one of them (by URL or content digest), and the merged operation count is not compared.
+   */
+  givenSpecs?: ReadonlyArray<{ url?: string; digest?: string; operations: number }>;
 }
 
 const MAX_INDEXES = 20;
@@ -100,7 +106,13 @@ function compareSpec(model: DocsModel, lineage: LineageFacts, options: AgentDocs
   if (given?.apiVersion !== undefined && advertised.version !== undefined) {
     (given.apiVersion === advertised.version ? same : differs).push(`advertised version ${advertised.version}, given ${given.apiVersion}`);
   }
-  if (options.specOperations !== undefined && advertised.operations !== undefined) {
+  const givenSpecs = options.givenSpecs ?? [];
+  const oneOfGiven = givenSpecs.find((spec) => (spec.url !== undefined && sameUrl(spec.url, advertised.url)) || (spec.digest !== undefined && spec.digest === advertised.sha256));
+  if (oneOfGiven) same.push(`the advertised spec ${advertised.url} is one of the given specs`);
+  else if (givenSpecs.length) {
+    if (advertised.sha256 !== undefined && givenSpecs.every((spec) => spec.digest !== undefined)) differs.push(`advertised ${advertised.sha256}, given ${givenSpecs.map((spec) => spec.digest).join(", ")}`);
+    if (advertised.operations !== undefined && !givenSpecs.some((spec) => spec.operations === advertised.operations)) differs.push(`advertised ${advertised.operations} operations, given ${givenSpecs.map((spec) => spec.operations).join(", ")}`);
+  } else if (options.specOperations !== undefined && advertised.operations !== undefined) {
     (options.specOperations === advertised.operations ? same : differs).push(`advertised ${advertised.operations} operations, given ${options.specOperations}`);
   }
   // The SDK's own spec is compared by URL and version only: a generator's spec hash is of a transformed document.
@@ -189,20 +201,24 @@ export async function auditAgentDocs(
   for (const page of pages) {
     const twin = await twinCount(page, blocksByPage.get(page.url) ?? [], budget);
     if (!twin) continue;
-    if (twin.twinBlocks < twin.htmlBlocks || twin.sdkCallsOnlyInHtml) {
-      twins.lossy.push({ page: page.url, htmlBlocks: twin.htmlBlocks, twinBlocks: twin.twinBlocks, sdkCallsOnlyInHtml: twin.sdkCallsOnlyInHtml });
+    // Parity is by language, not by count: the HTML page repeats one request per documented response and shows a
+    // hand-written and a generated sample of one language, while the twin writes each language once (Fern, MEASURED
+    // on Cohere: 65 HTML blocks, 9 twin blocks, the same 9 languages).
+    if (twin.missing.length || twin.sdkCallsOnlyInHtml) {
+      twins.lossy.push({ page: page.url, htmlBlocks: twin.htmlBlocks, twinBlocks: twin.twinBlocks, sdkCallsOnlyInHtml: twin.sdkCallsOnlyInHtml, missing: twin.missing });
       const evidence: Evidence = {
         class: "artifact-diff",
         source: "docs",
         file: page.url,
         anchor: page.mdTwin,
-        excerpt: clip(`HTML ${twin.htmlBlocks} code blocks, markdown twin ${twin.twinBlocks}${twin.sdkCallsOnlyInHtml ? "; SDK calls only in HTML" : ""}`),
+        excerpt: clip(`HTML ${twin.htmlBlocks} code blocks, markdown twin ${twin.twinBlocks}${twin.missing.length ? `; no ${twin.missing.join(", ")} in the twin` : ""}${twin.sdkCallsOnlyInHtml ? "; SDK calls only in HTML" : ""}`),
       };
+      const lacks = [...(twin.missing.length ? [`no ${twin.missing.join(", ")} sample`] : []), ...(twin.sdkCallsOnlyInHtml ? ["no SDK call"] : [])].join(" and ");
       issues.push({
         kind: "twin-lossy",
         blocks: twin.htmlIds,
-        found: `the markdown twin has ${twin.twinBlocks} code blocks${twin.sdkCallsOnlyInHtml ? " and no SDK call" : ""}`,
-        expected: `${twin.htmlBlocks} code blocks as on the HTML page`,
+        found: `the markdown twin has ${lacks}`,
+        expected: `${twin.htmlLangs.join(", ")} as on the HTML page`,
         evidence: [evidence],
         blame: "docs",
         severity: "low",
@@ -231,7 +247,7 @@ async function twinCount(
   page: PageRef,
   blocks: readonly DocBlock[],
   budget: { get: PageFetcher["get"]; left: () => number },
-): Promise<{ htmlBlocks: number; twinBlocks: number; sdkCallsOnlyInHtml: boolean; htmlIds: string[] } | undefined> {
+): Promise<{ htmlBlocks: number; twinBlocks: number; sdkCallsOnlyInHtml: boolean; htmlIds: string[]; htmlLangs: string[]; missing: string[] } | undefined> {
   if (page.mdTwin === undefined) return undefined;
   const html = blocks.filter((block) => block.anchor.rendition === "html");
   if (!html.length) return undefined;
@@ -239,17 +255,37 @@ async function twinCount(
   const fromModel = blocks.filter((block) => block.anchor.rendition === "md-twin");
   let twinBlocks: number;
   let twinSdk: boolean;
+  let twinLangs: string[];
   if (fromModel.length) {
     twinBlocks = fromModel.length;
     twinSdk = fromModel.some(hasSdkCall);
+    twinLangs = fromModel.map((block) => block.lang.toLowerCase());
   } else {
     if (budget.left() <= 0) return undefined;
     const got = await budget.get(page.mdTwin, { accept: "text/markdown, text/plain" });
     if (!fetched(got) || got.status >= 400) return undefined;
     const langs = fenceLangs(got.text, page.mdTwin);
     twinBlocks = langs.length;
+    twinLangs = langs;
     const sdkLangs = new Set(htmlSdk.map((block) => block.lang.toLowerCase()));
     twinSdk = langs.some((lang) => sdkLangs.has(lang));
   }
-  return { htmlBlocks: html.length, twinBlocks, sdkCallsOnlyInHtml: htmlSdk.length > 0 && !twinSdk, htmlIds: html.map((block) => block.id) };
+  // The languages the page shows request examples in (install lines and response samples aside), each against the twin.
+  const htmlLangs = [...new Set(html.filter((block) => block.kind === "api").map((block) => langFamily(block.lang)).filter((lang) => lang !== ""))];
+  const inTwin = new Set(twinLangs.map(langFamily));
+  const missing = htmlLangs.filter((lang) => !inTwin.has(lang));
+  return { htmlBlocks: html.length, twinBlocks, sdkCallsOnlyInHtml: htmlSdk.length > 0 && !twinSdk, htmlIds: html.map((block) => block.id), htmlLangs, missing };
+}
+
+const LANG_FAMILY: Readonly<Record<string, string>> = {
+  ts: "typescript", tsx: "typescript", js: "javascript", node: "javascript", nodejs: "javascript", py: "python", python3: "python", golang: "go",
+  rb: "ruby", cs: "csharp", "c#": "csharp", dotnet: "csharp", kt: "kotlin", rs: "rust",
+  curl: "shell", bash: "shell", sh: "shell", shell: "shell", zsh: "shell", console: "shell", terminal: "shell", http: "http",
+};
+
+/** One name per language for the parity check: "ts" and "typescript" are one language, so are curl and bash. Empty for data fences. */
+function langFamily(lang: string): string {
+  const name = lang.toLowerCase().split(/\s+/)[0] ?? "";
+  if (/^(json|jsonc|json5|text|txt|plaintext|yaml|yml|xml|html|markdown|md)?$/.test(name)) return "";
+  return LANG_FAMILY[name] ?? name;
 }

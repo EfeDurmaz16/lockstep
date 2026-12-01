@@ -5,10 +5,11 @@
 //
 // Determinism (gate G9-17): pages in manifest order, findings sorted by (page, heading path, ordinal, code),
 // rows in block order, no timestamp and no timing in the report body.
-import { existsSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, extname, join, resolve } from "node:path";
 import type { Evidence, Finding } from "../findings/types.js";
 import type { ApiGraph } from "../graph/types.js";
+import { contentDigest } from "../source/document.js";
 import { openApi } from "../graph/lower.js";
 import type { LanguageId } from "../lang.js";
 import { claimsFor } from "../read/claims/claim.js";
@@ -327,7 +328,13 @@ async function runJudges(input: JudgeInput, options: CheckDocsOptions, extra: { 
   let agentDocs: AgentDocsFacts | undefined;
   if (options.agentDocs && extra.fetcher) {
     const { auditAgentDocs } = await import("./judge/agent-docs.js");
-    const audit = await auditAgentDocs(input.model, extra.fetcher, extra.facts, { ...(extra.spec ? { specOperations: extra.spec.view.operations.length } : {}) });
+    const given = extra.spec;
+    const givenSpecs = given?.paths.map((path, index) => ({
+      ...(URL_SOURCE.test(given.shown[index] ?? "") ? { url: given.shown[index]! } : {}),
+      digest: contentDigest(readFileSync(path)),
+      operations: given.graphs[index]?.operations.size ?? 0,
+    }));
+    const audit = await auditAgentDocs(input.model, extra.fetcher, extra.facts, { ...(given ? { specOperations: given.view.operations.length, givenSpecs } : {}) });
     agentDocs = audit.facts;
     observations.push({ judge: "agent-docs", judged: [], notJudged: [], issues: audit.issues, claims: [] });
   }
