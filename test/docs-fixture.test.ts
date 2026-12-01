@@ -121,6 +121,23 @@ describe("docs-check on the v1 fixture, through checkDocs", () => {
 });
 
 describe("the routes view (docs/legacy/routes-view.ts) that src/routes/docs.ts re-exports", () => {
+  it("reads .rst, .txt and .adoc pages as v1 did (fix-review regression: they gave zero endpoints)", async () => {
+    const { extractDocs } = await import("../src/docs/legacy/routes-view.js");
+    const { mkdtempSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const dir = mkdtempSync(join(tmpdir(), "routes-view-rst-"));
+    try {
+      writeFileSync(join(dir, "api.rst"), "Messages\n========\n\nPOST /v1/messages sends one.\n\nGET /v1/messages lists them.\n");
+      writeFileSync(join(dir, "notes.txt"), "GET /v1/orders returns orders.\n");
+      writeFileSync(join(dir, "guide.adoc"), "= Guide\n\nDELETE /v1/orders/{id} removes one.\n");
+      const view = await extractDocs(dir);
+      expect(view.filesRead).toBe(3);
+      expect(view.endpoints.map((endpoint) => endpoint.shape).sort()).toEqual(["DELETE /v1/orders/{}", "GET /v1/messages", "GET /v1/orders", "POST /v1/messages"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("lists each request example and each endpoint named outside code, as the v1 reader did", async () => {
     const { extractDocs } = await import("../src/docs/legacy/routes-view.js");
     const view = await extractDocs(join(root, "docs"));

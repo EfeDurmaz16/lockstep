@@ -154,12 +154,12 @@ function clientFor(argv: string[], deps: CommandDeps, context: ActionsContext): 
   });
 }
 
-/** Docs pages through the docs site reader (src/docs/site/local.ts): Markdown, MDX and HTML. */
+/** Docs pages through the docs site reader (src/docs/site/local.ts): Markdown, MDX, HTML and, as v1 did, .rst. */
 function readDocs(folders: string[]): ScannedFile[] {
   const pages: ScannedFile[] = [];
   for (const folder of folders) {
     if (!existsSync(folder)) continue;
-    for (const page of readLocalDocs(folder)) pages.push({ file: repoRelative(join(folder, page.file), folder), text: page.text });
+    for (const page of readLocalDocs(folder, { plainText: [".rst"] })) pages.push({ file: repoRelative(join(folder, page.file), folder), text: page.text });
   }
   return pages;
 }

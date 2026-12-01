@@ -12,7 +12,7 @@ import type { FetchLike } from "../../routes/registry.js";
 import { createRuntimeContext } from "../../runtime/context.js";
 import { hostName, isLocalHost } from "../hosts.js";
 import { createPageFetcher, crawlBudget, type FetchedText, type PageFetcher } from "../site/fetcher.js";
-import { localPages, localSiteManifest } from "../site/local.js";
+import { LEGACY_TEXT_EXTENSIONS, readLocalDocs } from "../site/local.js";
 import type { DocsModel, EndpointRef, WireCall } from "../types.js";
 import { extractDocsText } from "./text-reader.js";
 
@@ -203,14 +203,12 @@ export async function extractDocs(source: string, fetchImpl?: FetchLike): Promis
     return { source, filesRead: 1, endpoints, hosts, notes };
   }
   if (!existsSync(source)) throw new Error(`docs: ${source} does not exist`);
-  const site = localSiteManifest(source);
+  // The v1 extension set: Markdown, MDX and HTML, and the plain-text formats (.txt, .rst, .adoc) v1 also read.
   const endpoints: DocumentedEndpoint[] = [];
   let filesRead = 0;
-  for await (const page of localPages(source, site)) {
-    const rendition = page.renditions[0];
-    if (!rendition) continue;
+  for (const file of readLocalDocs(source, { plainText: LEGACY_TEXT_EXTENSIONS })) {
     filesRead += 1;
-    endpoints.push(...extractDocsText(rendition.text, page.ref.url));
+    endpoints.push(...extractDocsText(file.text, file.file));
   }
   const hosts = [...new Set(endpoints.map((endpoint) => endpoint.host).filter((host): host is string => host !== undefined))].sort();
   return { source, filesRead, endpoints, hosts, notes: [] };
