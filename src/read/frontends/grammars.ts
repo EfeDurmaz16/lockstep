@@ -6,9 +6,10 @@
 // file's sha256 is checked against the value pinned here before it is loaded, so a changed file is
 // refused, not run. A grammar that is missing, changed or of an ABI the runtime refuses is a typed
 // result, never a throw: the files of that language are listed as skipped (grammar-missing) and the
-// language abstains unsupported-language. Landing A pins Python and Go; landing B adds Java, PHP,
-// Ruby and C# rows keyed by LanguageId. To update a grammar: install the new package version in a
-// scratch folder, copy its .wasm and LICENSE into vendor/tree-sitter, and change the row's version and sha256.
+// language abstains unsupported-language. Python and Go are pinned since landing A; Java, PHP (the
+// full grammar that reads `<?php` files, not php_only), Ruby and C# since landing B. To update a
+// grammar: install the new package version in a scratch folder, copy its .wasm and LICENSE into
+// vendor/tree-sitter, and change the row's version and sha256.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -37,6 +38,10 @@ export const RUNTIME_PIN: WasmPin = { package: "web-tree-sitter", version: "0.27
 export const GRAMMAR_PINS: Readonly<Partial<Record<LanguageId, WasmPin>>> = {
   python: { package: "tree-sitter-python", version: "0.25.0", file: "tree-sitter-python.wasm", sha256: "16108b50df4ee9a30168794252ab55e7c93bfc5765d7fa0aa3e335752c515f47", vendored: true },
   go: { package: "tree-sitter-go", version: "0.25.0", file: "tree-sitter-go.wasm", sha256: "9504573f352b20be7f2f1911754d710622aedc15afff16d5ed8fb5645681aee7", vendored: true },
+  java: { package: "tree-sitter-java", version: "0.23.5", file: "tree-sitter-java.wasm", sha256: "4fdeac4ca6ca089f06c6f7e562abcac1733cd465728cc7031ebb73c2019122c4", vendored: true },
+  php: { package: "tree-sitter-php", version: "0.24.2", file: "tree-sitter-php.wasm", sha256: "d4df6a6ff08c87c3ec4f9cbb785fe09998a0cb570e03f57d7b19b3acfb146aa7", vendored: true },
+  ruby: { package: "tree-sitter-ruby", version: "0.23.1", file: "tree-sitter-ruby.wasm", sha256: "09a96427d7c72f0613ed470cd9812223fc4a91d6a9c025c0235cc6bd59ff96f4", vendored: true },
+  csharp: { package: "tree-sitter-c-sharp", version: "0.24.0", file: "tree-sitter-c_sharp.wasm", sha256: "e137386fcdfc2562a058f8048c76ab77b0663a318cb62d8026cd4d2e94944231", vendored: true },
 };
 
 /** The folder the vendored grammar files ship in, at the package root (listed in package.json files). */

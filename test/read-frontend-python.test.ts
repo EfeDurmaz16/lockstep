@@ -491,3 +491,181 @@ describe("Python value flow end to end (readSnippet, old extractors off)", () =>
     expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort()).toEqual(["DELETE /contacts/{contact_id}", "GET /audiences/{audience_id}/contacts", "GET /contacts", "GET /segments/{segment_id}/contacts"]);
   });
 });
+
+describe("Python string methods on paths (readSnippet, old extractors off)", () => {
+  it("path.lstrip('/') keeps the path (slackapi/python-slack-sdk@1b59fea3 web/internal_utils.py _get_url shape, MIT)", async () => {
+    // OLD (165eb7c7): lstrip was no builtin, so every api_call path was unknown and 104 routes were read only by the old extractor.
+    const facts = await readSnippet("python", {
+      "client.py": [
+        "from urllib.parse import urljoin",
+        "import requests",
+        "",
+        "def _get_url(base_url, api_method):",
+        '    api_method = api_method.lstrip("/")',
+        "    return urljoin(base_url, api_method)",
+        "",
+        "class WebClient:",
+        '    base_url = "https://slack.com/api/"',
+        "",
+        "    def chat_post_message(self, channel):",
+        '        return requests.post(_get_url(self.base_url, "chat.postMessage"), json={"channel": channel})',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["POST /api/chat.postMessage"]);
+  });
+
+  it("the pieces of a parameter split on '/' are still the caller's value (replicate/replicate-python@d2956ff9 deployment.py, Apache-2.0)", async () => {
+    // OLD (165eb7c7): `owner, name = name.split("/", 1)` made both pieces unknown, so the path was a dynamic-path site.
+    const facts = await readSnippet("python", {
+      "deployments.py": [
+        "import httpx",
+        "",
+        "class Deployments:",
+        "    def __init__(self, client: httpx.Client):",
+        "        self._client = client",
+        "",
+        "    def get(self, name):",
+        '        owner, name = name.split("/", 1)',
+        '        return self._client.request("GET", f"/v1/deployments/{owner}/{name}")',
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate.replace(/\{[^}]*\}/g, "{}")}`)).toEqual(["GET /v1/deployments/{}/{}"]);
+  });
+});
+
+// Landing B recall stage: one case per cause that kept the Python frontend below the old extractors on a
+// non-held-out clone. Each snippet is a trimmed copy of the named file; the shapes are kept, the bodies cut.
+describe("Python recall causes with the old extractors off (landing B)", () => {
+  const shapes = (model: Awaited<ReturnType<typeof readSnippetModel>>): string[] => judgedRequests(model).map((fact) => `${fact.verb} ${fact.pathTemplate}`).sort();
+
+  it("reads swagger-codegen API classes built on the ApiClient their constructor defaults to, each one an entry (Asana/python-asana@a91a7505, MIT)", async () => {
+    // asana/api/users_api.py: `if api_client is None: api_client = ApiClient()` then `self.api_client = api_client`.
+    const api = (name: string, verb: string, path: string): string =>
+      ["from asana.api_client import ApiClient", "", `class ${name}(object):`, "    def __init__(self, api_client=None):", "        if api_client is None:", "            api_client = ApiClient()", "        self.api_client = api_client", "", "    def call(self, gid):", `        return self.api_client.call_api('${path}', '${verb}')`, ""].join("\n");
+    const model = await readSnippetModel("python", {
+      "asana/__init__.py": "from asana.api_client import ApiClient\nfrom asana.api.users_api import UsersApi\nfrom asana.api.tasks_api import TasksApi\n",
+      "asana/api_client.py": ["from asana.rest import RESTClientObject", "", "class ApiClient(object):", "    def __init__(self):", "        self.rest_client = RESTClientObject()", "", "    def call_api(self, resource_path, method):", "        return self.request(method, 'https://app.asana.com/api/1.0' + resource_path)", "", "    def request(self, method, url):", "        return self.rest_client.request(method, url)", ""].join("\n"),
+      "asana/rest.py": ["import urllib3", "", "class RESTClientObject(object):", "    def __init__(self):", "        self.pool_manager = urllib3.PoolManager()", "", "    def request(self, method, url):", "        return self.pool_manager.request(method, url)", ""].join("\n"),
+      "asana/api/__init__.py": "",
+      "asana/api/users_api.py": api("UsersApi", "GET", "/users/{user_gid}"),
+      "asana/api/tasks_api.py": api("TasksApi", "POST", "/tasks"),
+    });
+    expect(shapes(model)).toEqual(["GET /api/1.0/users/{user_gid}", "POST /api/1.0/tasks"]);
+    expect(model.abstain).toBeUndefined();
+  });
+
+  it("reads a field declared with a typing.Protocol as the class the constructor's callers pass (ActiveCampaign/postmark-python@2baa7682, MIT)", async () => {
+    // postmark/models/bounces/manager.py: BounceManager(client: HTTPClient), built as BounceManager(self) in ServerClient.
+    const facts = await readSnippet("python", {
+      "postmark/utils/types.py": ["from typing import Protocol", "", "class HTTPClient(Protocol):", "    async def get(self, endpoint, params=None): ...", ""].join("\n"),
+      "postmark/models/bounces/manager.py": ["from postmark.utils.types import HTTPClient", "", "class BounceManager:", "    def __init__(self, client: HTTPClient):", "        self.client = client", "", "    async def get_delivery_stats(self):", '        return await self.client.get("/deliverystats")', ""].join("\n"),
+      "postmark/clients/server_client.py": ["import httpx", "from postmark.models.bounces.manager import BounceManager", "", "class ServerClient:", "    def __init__(self, token):", '        self._http_client = httpx.AsyncClient(base_url="https://api.postmarkapp.com")', "        self.bounces = BounceManager(self)", "", "    async def request(self, method, endpoint, **kwargs):", "        return await self._http_client.request(method, endpoint, **kwargs)", "", "    async def get(self, endpoint, params=None):", '        return await self.request("GET", endpoint, params=params)', ""].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /deliverystats"]);
+  });
+
+  it("follows a transport handed by keyword through super().__init__ and a local set in two arms (ramp-public/ramp-python@21dcf421, MIT)", async () => {
+    // src/ramp/client.py Ramp.__init__ and src/ramp/_generated/agent_tools.py: Ramp -> AgentTools -> AgentToolsAccounting.
+    const facts = await readSnippet("python", {
+      "ramp/_types.py": ["from typing import Protocol", "", "class SyncTransport(Protocol):", "    def request(self, *, method, path): ...", ""].join("\n"),
+      "ramp/_http.py": ["import httpx", "", "class HttpxTransport:", "    def __init__(self, access_token=None):", "        self._client = httpx.Client()", "", "    def request(self, *, method, path):", '        return self._client.request(method, "https://api.ramp.com" + path)', ""].join("\n"),
+      "ramp/_generated/agent_tools.py": [
+        "from .._types import SyncTransport",
+        "",
+        "class AgentToolsAccounting:",
+        "    def __init__(self, transport: SyncTransport) -> None:",
+        "        self._transport = transport",
+        "",
+        "    def categories(self):",
+        '        return self._transport.request(method="POST", path="/developer/v1/agent-tools/get-tracking-categories")',
+        "",
+        "class AgentTools:",
+        "    def __init__(self, transport: SyncTransport) -> None:",
+        "        self.accounting = AgentToolsAccounting(transport)",
+        "",
+        "class Ramp:",
+        "    def __init__(self, *, transport: SyncTransport) -> None:",
+        "        self.agent_tools = AgentTools(transport)",
+        "",
+      ].join("\n"),
+      "ramp/client.py": [
+        "from ._generated.agent_tools import Ramp as _GeneratedRamp",
+        "from ._http import HttpxTransport",
+        "",
+        "class Ramp(_GeneratedRamp):",
+        "    def __init__(self, *, access_token=None, transport=None) -> None:",
+        "        if transport is not None:",
+        "            resolved_transport = transport",
+        "        else:",
+        "            resolved_transport = HttpxTransport(access_token=access_token)",
+        "        super().__init__(transport=resolved_transport)",
+        "",
+      ].join("\n"),
+      "ramp/__init__.py": "from .client import Ramp\n",
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["POST /developer/v1/agent-tools/get-tracking-categories"]);
+  });
+
+  it("reads `.format(**mapping)` placeholders the mapping fills at run time as holes (stytchauth/stytch-python@4e1bf1bc, MIT)", async () => {
+    // stytch/core/api_base.py url_for: urljoin(base, route) then url.format(**{k: quote(v) for k, v in data.items()}).
+    const facts = await readSnippet("python", {
+      "stytch/api.py": [
+        "import requests",
+        "",
+        "def url_for(route, data):",
+        '    url = "https://test.stytch.com" + route',
+        "    encoded = {key: str(value) for key, value in data.items()}",
+        "    return url.format(**encoded)",
+        "",
+        "def get_member(organization_id, member_id):",
+        '    url = url_for("/v1/b2b/organizations/{organization_id}/members/{member_id}", {"organization_id": organization_id, "member_id": member_id})',
+        "    return requests.get(url)",
+        "",
+      ].join("\n"),
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["GET /v1/b2b/organizations/{organization_id}/members/{member_id}"]);
+  });
+
+  it("reads mixin API classes through the executor their subclass builds from a mapping default and a local class (okta/okta-sdk-python@380294d2, Apache-2.0)", async () => {
+    // okta/client.py: class Client(AgentPoolsApi, ...) sets self._request_executor = user_config.get("requestExecutor", RequestExecutor)(...);
+    // okta/request_executor.py: impl = http_client or HTTPClient; self._http_client = impl(...).
+    const facts = await readSnippet("python", {
+      "okta/http_client.py": ["import aiohttp", "", "class HTTPClient:", "    def __init__(self, config):", "        self._session = aiohttp.ClientSession()", "", "    async def send_request(self, request):", '        return await self._session.request(request["method"], request["url"])', ""].join("\n"),
+      "okta/request_executor.py": [
+        "from okta.http_client import HTTPClient",
+        "",
+        "class RequestExecutor:",
+        "    def __init__(self, config, cache, http_client=None):",
+        "        http_client_impl = http_client or HTTPClient",
+        "        self._http_client = http_client_impl({})",
+        "",
+        "    async def create_request(self, method, url):",
+        '        return {"method": method, "url": "https://example.okta.com" + url}',
+        "",
+        "    async def execute(self, request):",
+        "        return await self._http_client.send_request(request)",
+        "",
+      ].join("\n"),
+      "okta/api/agent_pools_api.py": [
+        "class AgentPoolsApi:",
+        "    async def activate_agent_pools_update(self, pool_id):",
+        '        request = await self._request_executor.create_request("POST", "/api/v1/agentPools/{poolId}/activate".format(poolId=pool_id))',
+        "        return await self._request_executor.execute(request)",
+        "",
+      ].join("\n"),
+      "okta/client.py": [
+        "from okta.api.agent_pools_api import AgentPoolsApi",
+        "from okta.request_executor import RequestExecutor",
+        "",
+        "class Client(AgentPoolsApi):",
+        "    def __init__(self, user_config={}):",
+        '        self._request_executor = user_config.get("requestExecutor", RequestExecutor)({}, None, user_config.get("httpClient", None))',
+        "",
+      ].join("\n"),
+      "okta/__init__.py": "from okta.client import Client\n",
+    });
+    expect(facts.map((fact) => `${fact.verb} ${fact.pathTemplate}`)).toEqual(["POST /api/v1/agentPools/{pool_id}/activate"]);
+  });
+});

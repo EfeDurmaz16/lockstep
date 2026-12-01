@@ -80,5 +80,16 @@ for (const generator of ["openapi-generator", "swagger-codegen"] as const satisf
   row({ id: `go/${generator}.prepareRequest`, receiver: "^client$", method: "prepareRequest", generator, verb: { arg: 2 }, url: { arg: 1 }, body: { arg: 3 } });
 }
 
+// coinbase/core-go, the HTTP layer of coinbase/prime-sdk-go and its siblings (github.com/coinbase/core-go
+// http.go, read 2026-11-25): HttpGet, HttpPost, HttpPut, HttpDelete and HttpPatch(ctx, client, path, query,
+// expectedHttpStatusCodes, request, response, headersFunc, parseError) each forward to call(...) with
+// http.Method<Verb>; only POST, PUT and PATCH attach the request as the JSON body.
+const COINBASE_CORE = "github.com/coinbase/core-go";
+for (const verb of ["Get", "Post", "Put", "Delete", "Patch"]) {
+  const entry: Omit<SinkRow, "language" | "provenance"> = { id: `go/coinbase-core.Http${verb}`, receiver: "^github\\.com/coinbase/core-go$", method: `Http${verb}`, requiresImport: COINBASE_CORE, verb: { const: verb.toUpperCase() }, url: { arg: 2 }, query: { arg: 3 } };
+  if (verb === "Post" || verb === "Put" || verb === "Patch") entry.body = { arg: 5 };
+  row(entry);
+}
+
 /** The Go sink rows, SDK runtimes before the libraries they wrap: the first row that binds wins. */
 export const GO_SINKS: readonly SinkRow[] = [...rows.filter((entry) => entry.generator !== undefined), ...rows.filter((entry) => entry.generator === undefined)];

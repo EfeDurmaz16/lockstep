@@ -1,6 +1,6 @@
 // Read a few source files written into a fresh temp folder with the one reader (readSdk), the old
 // extractors off for every language that has a syntax frontend. Tests of a reading rule use this
-// instead of building their own pipeline.
+// instead of building their own pipeline. A test of the old extractors passes `legacy: "dual"`.
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";

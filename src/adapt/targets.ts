@@ -5,7 +5,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import type { ReadResult } from "../read/index.js";
 import { readSdkIsolated } from "../read/isolate.js";
-import type { AdaptEcosystem, AdaptLanguage } from "./types.js";
+import { ADAPT_LANGUAGES, type AdaptEcosystem, type AdaptLanguage } from "./types.js";
 
 export class AdaptUsageError extends Error {}
 
@@ -59,7 +59,7 @@ export function readKey(target: AdaptTarget, dir: string): string {
 
 /** The one read adapt makes of a target's folder. */
 export function readTarget(target: AdaptTarget, dir: string): Promise<ReadResult> {
-  return readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : ["python"] });
+  return readSdkIsolated(dir, { label: target.package, kind: "sdk", languages: target.language === "ts" ? ["ts", "js"] : [ADAPT_LANGUAGES[target.language]] });
 }
 
 /**
