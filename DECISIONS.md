@@ -1911,17 +1911,21 @@ The alternative was an own tolerant tokenizer of about 400 lines in `adapters/ht
 
 What would flip it: a page the count check (design-pr9 4.3) shows parse5 losing blocks on, which a narrow tokenizer reads, would put that tokenizer behind the same file; a second runtime dependency in a later parse5 release would be read again before the pin moves.
 
-## The routes view keeps the v1 text reader (2026-12-01, PR 9 fix-review)
+## The routes view reads HTML through parse5; there is one HTML reader (2026-12-01)
 
-`src/docs/legacy/text-reader.ts` is the v1 endpoint reader of `src/routes/docs.ts`, moved unchanged, with its own regular expressions over HTML tags. It is a second HTML reader beside parse5 (`src/docs/adapters/html.ts`), kept on purpose and only for the routes view (`extractDocs`, used by fleet, routes, recover and the org probe).
+The routes view (`src/docs/legacy/routes-view.ts`, `extractDocs` and `extractDocsText`, re-exported by the `src/routes/docs.ts` shim for fleet, routes, recover, read and the org probe) reads HTML through `src/docs/adapters/html.ts`, the only file that imports parse5. The v1 regex reader `src/docs/legacy/text-reader.ts` is deleted. Markdown, MDX and the plain-text formats (`.txt`, `.rst`, `.adoc`) are still read as text with the v1 rules.
 
-Why: the docs model does not hold endpoint mentions in tables and lists, which five `test/fleet.test.ts` assertions and the org probe's one-GET contract depend on. Moving the routes view onto the model would change what those commands report.
+What the routes view reads in HTML: verb-and-path mentions in text outside scripts, with their context (code, heading, table, list, block, prose) taken from the elements around them and their anchor from the nearest preceding heading or id; curl samples in text, in script and noscript text parsed again as HTML (a sample in `<script type="text/template">`), and in attribute values (island props). Inside one code or pre element highlighter spans join with nothing and a line break with a newline, so a highlighted curl sample keeps its whole URL. Lines are page lines (offsets mapped back through entity decoding).
+
+Why: one HTML reader, so entity decoding and malformed markup are handled one way. The routes view still does not read the docs model: the model does not hold endpoint mentions in tables and lists, which `test/fleet.test.ts` and the org probe's one-GET contract depend on.
+
+Measured against the deleted reader on 4,070 local pages (test fixtures, apps/web, experiments HTML and Markdown): 4,243 endpoints before, 4,245 after, three rows differ, all on recorded docs pages: two highlighted or Markdoc curl samples the regex reader missed (Sentry `GET /api/0/projects/{}/{}/events`, Stripe `POST /v1/customers`) and one curl sample whose body keys it missed (ElevenLabs).
 
 Rules:
-- Nothing else imports `text-reader.ts`. The docs engine reads HTML only through parse5.
-- The one converter from a DocsModel to endpoint rows is `triangulate/consensus.ts` `referenceFromDocsModel`. A second converter (`toDocsExtraction`, no caller) was deleted.
+- Nothing but `src/docs/adapters/html.ts` imports parse5.
+- The one converter from a DocsModel to endpoint rows is `triangulate/consensus.ts` `referenceFromDocsModel`.
 
-What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel` and text-reader.ts is deleted.
+What would flip it: the docs model gaining table and list endpoint mentions; then the routes view moves onto `referenceFromDocsModel`.
 
 ## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
 
