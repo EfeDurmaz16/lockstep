@@ -72,7 +72,9 @@ describe("GeneratorRef", () => {
       env: { PATH: process.env.PATH ?? "", HOME: scratch, npm_config_userconfig: join(scratch, "npmrc"), npm_config_cache: join(scratch, "npm-cache"), npm_config_update_notifier: "false" },
     });
     expect(packed.status, packed.stderr).toBe(0);
-    const [result] = JSON.parse(packed.stdout) as Array<{ filename: string }>;
+    // npm 10 prints an array of results; npm 11.19 prints an object keyed by package name.
+    const parsed = JSON.parse(packed.stdout) as Array<{ filename: string }> | Record<string, { filename: string }>;
+    const [result] = Array.isArray(parsed) ? parsed : Object.values(parsed);
     const unpacked = join(scratch, "unpacked");
     mkdirSync(unpacked);
     expect(spawnSync("tar", ["-xzf", join(out, result!.filename), "-C", unpacked]).status).toBe(0);

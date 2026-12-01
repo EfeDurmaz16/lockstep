@@ -163,7 +163,9 @@ async function tarballTreeDigest(pkg, tarball, work, env) {
 function pack(pkg, out, version, env) {
   mkdirSync(out, { recursive: true });
   const packed = run("npm pack", "npm", ["pack", "--json", "--ignore-scripts", "--pack-destination", out], { cwd: pkg, env });
-  const [result] = JSON.parse(packed.stdout);
+  // npm 10 prints an array of results; npm 11.19 prints an object keyed by package name.
+  const parsed = JSON.parse(packed.stdout);
+  const [result] = Array.isArray(parsed) ? parsed : Object.values(parsed ?? {});
   if (!result || typeof result.filename !== "string") throw new Error(`npm pack printed no file name: ${packed.stdout.slice(0, 400)}`);
   const tarball = join(out, result.filename);
   const inside = JSON.parse(run("read packed package.json", "tar", ["-xzOf", tarball, "package/package.json"], { env }).stdout);
