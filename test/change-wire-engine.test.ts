@@ -55,31 +55,37 @@ const acme = () => ({
   head: { text: readFileSync(join(SPECS, "acme-v2.yaml"), "utf8"), name: "acme-v2.yaml" },
 });
 
+/** The real pin with this platform's binary sha256 replaced (the stub stands in for the binary). */
+function binaryPinFor(sha: string): OasdiffPin {
+  return { ...OASDIFF_PIN, binarySha256: { ...OASDIFF_PIN.binarySha256, [PLATFORM]: sha } };
+}
+
 function asOasdiff(engine: ResolvedEngine): Extract<ResolvedEngine, { kind: "oasdiff" }> {
   if (engine.kind !== "oasdiff") throw new Error(`expected oasdiff, got native: ${engine.info.detail}`);
   return engine;
 }
 
 describe("resolveEngine without a network", () => {
-  it("uses a cached binary whose sha256 equals its record, and runs it through runtime.spawn", async () => {
+  it("uses a cached binary whose sha256 equals the pinned binary sha256, and runs it through runtime.spawn", async () => {
     const root = tempDir();
     const runtime = runtimeFor(root);
     const bin = cachedBinaryPath(runtime, PLATFORM);
     stubAt(join(bin, ".."));
-    writeFileSync(`${bin}.sha256`, `${sha256(readFileSync(bin))}\n`);
-    const engine = asOasdiff(await resolveEngine(runtime, { platform: PLATFORM, offline: true }));
+    const pin = binaryPinFor(sha256(readFileSync(bin)));
+    const engine = asOasdiff(await resolveEngine(runtime, { platform: PLATFORM, offline: true }, pin));
     expect(engine.info).toMatchObject({ name: "oasdiff", version: "1.38.0", from: "cache", table: "1.38.0" });
     expect(bin).toBe(join(root, "cache", "tools", "oasdiff", "1.38.0", PLATFORM, "oasdiff"));
     const { base, head } = acme();
     expect(await runOasdiff(engine, base, head, runtime)).toEqual(ACME_ROWS);
   });
 
-  it("drops a cached binary whose bytes no longer match the record; offline that is a miss that runs native with the banner", async () => {
+  it("drops a cached binary whose bytes are not the pinned binary, even when the record beside it was rewritten to match; offline that is a miss that runs native with the banner", async () => {
     const root = tempDir();
     const runtime = runtimeFor(root);
     const bin = cachedBinaryPath(runtime, PLATFORM);
     stubAt(join(bin, ".."));
-    writeFileSync(`${bin}.sha256`, `${"0".repeat(64)}\n`);
+    // Whoever replaced the binary also rewrote the record: the pin, not the record, decides.
+    writeFileSync(`${bin}.sha256`, `${sha256(readFileSync(bin))}\n`);
     const engine = await resolveEngine(runtime, { platform: PLATFORM, offline: true });
     expect(engine.kind).toBe("native");
     if (engine.kind !== "native") return;
@@ -138,7 +144,7 @@ describe("resolveEngine downloading from a loopback release host", () => {
     status = 200;
   });
 
-  const pinFor = (sha: string): OasdiffPin => ({ ...OASDIFF_PIN, archiveSha256: { ...OASDIFF_PIN.archiveSha256, [PLATFORM]: sha } });
+  const pinFor = (sha: string, binary = sha256(readFileSync(STUB))): OasdiffPin => ({ ...binaryPinFor(binary), archiveSha256: { ...OASDIFF_PIN.archiveSha256, [PLATFORM]: sha } });
 
   it("downloads, checks the archive against the pin, unpacks, records the binary's sha256, then serves it from the cache", async () => {
     const root = tempDir();
@@ -161,6 +167,14 @@ describe("resolveEngine downloading from a loopback release host", () => {
     const root = tempDir();
     const runtime = runtimeFor(root, {}, server.url);
     const refused = resolveEngine(runtime, { platform: PLATFORM }, pinFor("f".repeat(64)));
+    await expect(refused).rejects.toMatchObject({ name: "EngineRefused", code: "checksum" });
+    expect(existsSync(cachedBinaryPath(runtime, PLATFORM))).toBe(false);
+  });
+
+  it("refuses an archive whose unpacked binary is not the pinned binary, and installs nothing", async () => {
+    const root = tempDir();
+    const runtime = runtimeFor(root, {}, server.url);
+    const refused = resolveEngine(runtime, { platform: PLATFORM }, pinFor(sha256(archive), "e".repeat(64)));
     await expect(refused).rejects.toMatchObject({ name: "EngineRefused", code: "checksum" });
     expect(existsSync(cachedBinaryPath(runtime, PLATFORM))).toBe(false);
   });

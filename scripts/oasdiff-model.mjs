@@ -8,10 +8,14 @@
 //   V=1.38.0
 //   curl -sSL https://github.com/oasdiff/oasdiff/releases/download/v$V/checksums.txt -o checksums.txt
 //   curl -sSL https://raw.githubusercontent.com/oasdiff/openapi-changes-model/<commit>/openapi-changes-model.yaml -o model.yaml
-//   node scripts/oasdiff-model.mjs --version $V --checksums checksums.txt --model model.yaml --model-commit <commit>
+//   for a in darwin_all linux_amd64 linux_arm64; do curl -sSLO https://github.com/oasdiff/oasdiff/releases/download/v$V/oasdiff_${V}_$a.tar.gz; done
+//   node scripts/oasdiff-model.mjs --version $V --checksums checksums.txt --model model.yaml --model-commit <commit> --archives .
 //
-// The script reads local files only. It refuses a model whose `generated_from` is not the version.
+// The script reads local files only. It refuses a model whose `generated_from` is not the version, and an
+// archive whose sha256 is not the checksum file's. From each archive it pins the sha256 of the unpacked
+// binary too, so the engine checks a cached binary against the pin, not against a record beside it.
 import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -135,6 +139,20 @@ function checksumsOf(text, version) {
   return out;
 }
 
+/** sha256 of the `oasdiff` binary inside each platform's archive, after checking the archive against the checksum file. */
+function binariesOf(dir, version, checksums) {
+  const out = {};
+  for (const [platform, asset] of Object.entries(PLATFORM_ASSETS)) {
+    const path = join(dir, `oasdiff_${version}_${asset}.tar.gz`);
+    const archive = readFileSync(path);
+    const got = createHash("sha256").update(archive).digest("hex");
+    if (got !== checksums[platform]) throw new Error(`${path} has sha256 ${got}, not the checksum file's ${checksums[platform]}`);
+    const binary = execFileSync("tar", ["-xzOf", path, "oasdiff"], { maxBuffer: 256 * 1024 * 1024 });
+    out[platform] = createHash("sha256").update(binary).digest("hex");
+  }
+  return out;
+}
+
 const q = (value) => JSON.stringify(value);
 
 function main() {
@@ -142,6 +160,7 @@ function main() {
   const modelPath = arg("model");
   const modelCommit = arg("model-commit");
   const checksums = checksumsOf(readFileSync(arg("checksums"), "utf8"), version);
+  const binaries = binariesOf(arg("archives"), version, checksums);
   const modelBytes = readFileSync(modelPath);
   const modelSha256 = createHash("sha256").update(modelBytes).digest("hex");
   const model = parseYaml(modelBytes.toString("utf8"));
@@ -215,6 +234,8 @@ export interface OasdiffPin {
   version: string;
   /** sha256 of the release archive per platform, copied from the release's checksum file. */
   archiveSha256: Readonly<Record<Platform, string>>;
+  /** sha256 of the unpacked \`oasdiff\` binary per platform. A cached binary is checked against this on every start. */
+  binarySha256: Readonly<Record<Platform, string>>;
   /** sha256 of the model file the table was generated from. */
   modelSha256: string;
   /** The openapi-changes-model commit whose model says \`generated_from: oasdiff v<version>\`. */
@@ -229,6 +250,9 @@ export const OASDIFF_PIN: OasdiffPin = Object.freeze({
   version: ${q(version)},
   archiveSha256: Object.freeze({
 ${Object.entries(checksums).map(([platform, sha]) => `    ${q(platform)}: ${q(sha)},`).join("\n")}
+  }),
+  binarySha256: Object.freeze({
+${Object.entries(binaries).map(([platform, sha]) => `    ${q(platform)}: ${q(sha)},`).join("\n")}
   }),
   modelSha256: ${q(modelSha256)},
   modelCommit: ${q(modelCommit)},

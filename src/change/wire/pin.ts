@@ -8,6 +8,8 @@ export interface OasdiffPin {
   version: string;
   /** sha256 of the release archive per platform, copied from the release's checksum file. */
   archiveSha256: Readonly<Record<Platform, string>>;
+  /** sha256 of the unpacked `oasdiff` binary per platform. A cached binary is checked against this on every start. */
+  binarySha256: Readonly<Record<Platform, string>>;
   /** sha256 of the model file the table was generated from. */
   modelSha256: string;
   /** The openapi-changes-model commit whose model says `generated_from: oasdiff v<version>`. */
@@ -25,6 +27,12 @@ export const OASDIFF_PIN: OasdiffPin = Object.freeze({
     "darwin-x64": "8a85428df3b00e76e7d41c49d222533c9beec813e9cbdc8162f3a6e776604c18",
     "linux-x64": "613037fd6a1d3362a1b742d6d86c338c0eb5ab3511f4942ce3948e78720ea2da",
     "linux-arm64": "a5ebb16d90f729f6b436a92d3054c11ba5633ddfb639dfdfb64b0023cd03680c",
+  }),
+  binarySha256: Object.freeze({
+    "darwin-arm64": "f395f98a97a5e2ada2cf927597075692dbec0666eeb240f9bffdf9a3ac323435",
+    "darwin-x64": "f395f98a97a5e2ada2cf927597075692dbec0666eeb240f9bffdf9a3ac323435",
+    "linux-x64": "71a675b6bde3d24413f0cfb57b0477f6a468228d2efdd4b3aa2912397181dd53",
+    "linux-arm64": "766d0e91a72a0022e6c91b86e4d3b369aa7ebdf082fc0318fb572604d49dd583",
   }),
   modelSha256: "d77a0871f1f375ac08335478215162195d98343ea30898caa4c5eb8c64ae8968",
   modelCommit: "93f311255e597586cfc7ae453526985b8c86c890",

@@ -103,16 +103,17 @@ async function fromEnv(runtime: RuntimeContext, path: string, pin: OasdiffPin): 
   return oasdiff(path, fileSha256(path), "env", pin);
 }
 
-/** The cached binary when it is there and its sha256 equals the record. A mismatch removes both (a later step downloads again). */
-function fromCache(bin: string, pin: OasdiffPin): ResolvedEngine | undefined {
-  const record = `${bin}.sha256`;
-  if (!existsSync(bin) || !existsSync(record)) return undefined;
-  const want = readFileSync(record, "utf8").trim();
-  if (!lstatSync(bin).isFile()) return undefined;
+/**
+ * The cached binary when it is there and its sha256 equals the pinned binary sha256 (pin.ts, generated from the
+ * release archives). The pin, not the `.sha256` record beside the binary, is the trust root: whoever can replace
+ * the binary in the cache can rewrite the record too. A mismatch removes both (a later step downloads again).
+ */
+function fromCache(bin: string, pin: OasdiffPin, platform: Platform): ResolvedEngine | undefined {
+  if (!existsSync(bin) || !lstatSync(bin).isFile()) return undefined;
   const got = fileSha256(bin);
-  if (got === want) return oasdiff(bin, got, "cache", pin);
+  if (got === pin.binarySha256[platform]) return oasdiff(bin, got, "cache", pin);
   rmSync(bin, { force: true });
-  rmSync(record, { force: true });
+  rmSync(`${bin}.sha256`, { force: true });
   return undefined;
 }
 
@@ -148,6 +149,7 @@ async function download(runtime: RuntimeContext, platform: Platform, bin: string
     if (!existsSync(found) || !statSync(found).isFile()) throw new EngineRefused("unpack", `the oasdiff ${pin.version} archive holds no file named oasdiff at its root`);
     chmodSync(found, 0o755);
     const sha = fileSha256(found);
+    if (sha !== pin.binarySha256[platform]) throw new EngineRefused("checksum", `the oasdiff ${pin.version} binary for ${platform} has sha256 ${sha}, not the pinned ${pin.binarySha256[platform]}; it was not installed`);
     renameSync(found, bin);
     writeFileSync(`${bin}.sha256`, `${sha}\n`);
     return oasdiff(bin, sha, "download", pin);
@@ -178,7 +180,7 @@ export async function resolveEngine(runtime: RuntimeContext, options: EngineOpti
     return native("no-binary", detail);
   }
   const bin = cachedBinaryPath(runtime, platform, pin);
-  const cached = fromCache(bin, pin);
+  const cached = fromCache(bin, pin, platform);
   if (cached) return cached;
   if (options.offline) {
     const detail = `offline and oasdiff ${pin.version} is not in ${dirname(bin)}`;
