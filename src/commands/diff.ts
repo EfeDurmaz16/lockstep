@@ -218,6 +218,9 @@ export function specPair(args: ParsedArgs, options: SpecOptions, files: boolean,
 export async function runDiff(argv: readonly string[], io: CommandIo, runtime: RuntimeContext, options: SpecOptions): Promise<number> {
   try {
     const args = parseArgs(argv, rowFlags("diff"));
+    // The observe pass sends only the --token-env bearer credential. Accepting --header and dropping it would probe a
+    // host that needs an API-key header without it and report its 401s as what broke.
+    if (args.values.has("--header")) throw new UsageError("diff --header is not supported: the observe pass sends only the --token-env credential (Authorization: Bearer). Remove --header, or observe a host that takes a bearer token.");
     const targets = targetsOf(args);
     const input: ChangeInput = {
       ...specPair(args, options, args.booleans.has("--files"), targets),

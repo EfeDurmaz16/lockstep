@@ -70,6 +70,20 @@ describe("lockstep diff", () => {
     expect((await diff(["--engine", "fast", "acme-v1.yaml", "T05.yaml"])).code).toBe(2);
   });
 
+  it("refuses --header with exit 2 rather than probing without the header it names", async () => {
+    const result = await diff(["acme-v1.yaml", "acme-v2.yaml", "--observe", "--header", "x-api-key:secret"]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain("diff --header is not supported");
+  });
+
+  it("calls a Swagger 2.0 pair reduced coverage: banner, never success, exit 3", async () => {
+    const swagger = resolve("test/fixtures/swagger2-notes.yaml");
+    const result = await diff([swagger, swagger]);
+    expect(result.stdout.split("\n")[0]).toMatch(/^REDUCED WIRE COVERAGE: /);
+    expect(result.stdout).not.toMatch(/SUCCESS|No API change/);
+    expect(result.code).toBe(3);
+  });
+
   it("offline with an empty cache: runs native, the banner is the first line, and a clean pair exits 3", async () => {
     const result = await diff(["acme-v1.yaml", "acme-v1.yaml", "--offline"], runtimeOf({}));
     expect(result.stdout.split("\n")[0]).toMatch(/^REDUCED WIRE COVERAGE: /);

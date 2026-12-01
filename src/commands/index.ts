@@ -115,7 +115,7 @@ const DIFF_FLAGS: readonly FlagSpec[] = [
   { name: "--scenarios", kind: "value", summary: "not read: the impact scan that named scenario flows is gone" },
   { name: "--observe", kind: "boolean", summary: "probe the stand-in of the new spec, or --base-url, and report what broke on the wire" },
   { name: "--base-url", kind: "value", summary: "with --observe: GET a live host instead of the stand-in" },
-  { name: "--header", kind: "value", summary: "not read: observe sends no extra header" },
+  { name: "--header", kind: "value", summary: "refused (exit 2): observe sends only the --token-env bearer credential" },
   { name: "--json", kind: "boolean", summary: "print the report as JSON" },
   { name: "--fail-on-predicted", kind: "boolean", summary: "exit 1 on a predicted breaking change" },
   { name: "--engine", kind: "value", summary: "auto, oasdiff or native" },
