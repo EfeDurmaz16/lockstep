@@ -27,8 +27,10 @@ import type { Digest } from "./source/document.js";
  * 1: artifact-manifest.json format 2 (this record, input digests, git blob ids).
  * 2: kit hygiene files (SECURITY.md, sbom.cdx.json, package-lock.json, ci/requirements-build.txt) and the release
  *    workflow that uses them (npm ci, hashed build toolchain, SBOM attached, timeout-minutes on every job).
+ * 3: the release workflow builds the Python package from a copy of the files the sdist lists, outside the work
+ *    tree (hatchling adds the nearest .gitignore), and kits pin the thin action at its own commit.
  */
-export const GENERATOR_CONTRACT = 2;
+export const GENERATOR_CONTRACT = 3;
 
 export interface GeneratorRef {
   name: "lockstep";
