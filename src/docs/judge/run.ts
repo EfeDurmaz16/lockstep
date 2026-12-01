@@ -425,6 +425,9 @@ function fillOf(block: DocBlock, set: Readonly<Record<string, string>>): (hole: 
 function issueOf(block: DocBlock, finding: Finding, exchange: Exchange, target: DocsTarget, via: string): DocsIssue | undefined {
   const kind = docsKindOf(finding);
   if (!kind) return undefined;
+  // PATCH is a partial update: a body that leaves out the create schema's required fields is not drift (the
+  // static spec judge applies the same rule).
+  if (kind === "missing-required" && finding.code === "LS-REQ-BODY-SCHEMA" && exchange.request.method.toUpperCase() === "PATCH") return undefined;
   const evidence: Evidence = { class: "executed-wire", source: target.kind === "live" ? "api" : "standin", file: target.baseUrl, exchange: exchange.seq, excerpt: excerpt(`${via}: ${exchange.request.method} ${exchange.request.path} -> ${exchange.response?.status ?? "no answer"}; ${finding.claim}`) };
   return {
     kind,

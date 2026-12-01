@@ -16,12 +16,14 @@ import { operationKey, type OperationKey } from "../../match/key.js";
 import type { SpecView } from "../../read/spec-view.js";
 import type { JsonValue } from "../../source/json.js";
 import type { ArtifactClaim, ClaimAspect } from "../../triangulate/claims.js";
-import type { DocBlock, DocValue, ExampleGroup, ParamDoc, ResponseSample, WireCall } from "../types.js";
+import type { DocBlock, DocValue, ExampleGroup, ParamDoc, ResponseSample, SdkCall, WireCall } from "../types.js";
 import { classifyHost } from "../hosts.js";
+import { readsValue } from "../lower/reads.js";
 import { docsKindOf } from "./pr5-kinds.js";
 import { assembleWireRequest, judgeWireRequest, openDocsContract } from "./target.js";
 import { cleanDocPath, isDocPlaceholder, isValuePlaceholder, levenshtein, nearestName } from "../names.js";
 import { blockEvidence, docsClaim, groupOf, outsideReason } from "./common.js";
+import { sdkMayName } from "./sdk-text.js";
 import type { DocsIssue, Judge, JudgeInput, NotJudgedReason, Observation } from "./types.js";
 
 /** The PR 5 contract of one spec file, as target.ts opens it. */
@@ -476,7 +478,8 @@ export function createSpecJudge(options: SpecJudgeOptions = {}): Judge {
       for (const block of input.model.blocks) {
         const wires = block.lowered.filter((item): item is WireCall => item.kind === "wire");
         const responses = block.lowered.filter((item): item is ResponseSample => item.kind === "response");
-        if (!wires.length && !responses.length) continue;
+        const sdkReads = block.lowered.filter((item): item is SdkCall => item.kind === "sdk" && Boolean(item.responseReads?.length));
+        if (!wires.length && !responses.length && !sdkReads.length) continue;
         const outside = outsideReason(block);
         if (outside) {
           observation.notJudged.push({ block: block.id, reason: outside });
@@ -491,7 +494,19 @@ export function createSpecJudge(options: SpecJudgeOptions = {}): Judge {
         let judged = true;
         // A call to another company's host inside an API block (a sample that first downloads an image) is not a
         // request to this API: only the block's calls to an API host, or with no host, are judged.
-        for (const call of wires) if (!call.host || classifyHost(call.host, { apiHosts: input.model.apiHosts, specServers: input.spec?.view.baseUrl ? [input.spec.view.baseUrl] : [], userHosts: [] }) !== "third-party") judgeCall(context, contracts, call);
+        for (const call of wires) {
+          if (call.host && classifyHost(call.host, { apiHosts: input.model.apiHosts, specServers: input.spec?.view.baseUrl ? [input.spec.view.baseUrl] : [], userHosts: [] }) === "third-party") continue;
+          judgeCall(context, contracts, call);
+          if (call.responseReads?.length) {
+            const route = routeOf(contracts, call.method.toUpperCase(), cleanDocPath(call.path));
+            if (route.kind === "match") judgeReads(context, contracts, route.key, call.responseReads, call.span);
+          }
+        }
+        for (const call of sdkReads) {
+          const key = context.group?.operation ?? call.resolved?.operation;
+          const root = input.sdks.find((sdk) => sdk.language === call.language)?.root;
+          if (key) judgeReads(context, contracts, key, call.responseReads!, call.span, root);
+        }
         for (const sample of responses) {
           const reason = judgeResponse(context, contracts, sample);
           if (reason) {
@@ -651,11 +666,16 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
     local({ kind, severity: severityOf(finding.severity === "low" || finding.severity === "info" ? "warning" : "error"), found: anchor("body:") ?? queryName ?? headerName ?? finding.claim });
   }
 
+  const partialUpdate = method === "PATCH";
   if (call.body && media?.schema && bodyNode && call.body.encoding === "json") {
     walkBody(call.body.value, bodyNode, bodyDeref, (issue) => {
       const where = issue.path.join(".");
       if (issue.kind === "unknown-field") local({ kind: issue.kind, severity: severityOf("error"), found: where, ...(issue.expected ? { expected: [...issue.path.slice(0, -1), issue.expected].join(".") } : {}) }, docsClaim(route.key, "body-field", where, true, evidence));
-      else if (issue.kind === "missing-required") local({ kind: issue.kind, severity: severityOf("error"), expected: where });
+      else if (issue.kind === "missing-required") {
+        // PATCH is a partial update (RFC 5789): an API that reuses its create schema for PATCH still takes a body
+        // that leaves required fields out, so a docs example that sends only what it changes is not drift.
+        if (!partialUpdate) local({ kind: issue.kind, severity: severityOf("error"), expected: where });
+      }
       else if (issue.kind === "invalid-enum") local({ kind: issue.kind, severity: severityOf("error"), found: issue.found, expected: issue.expected }, docsClaim(route.key, "enum-value", `${where}=${issue.found}`, true, evidence));
       else local({ kind: issue.kind, severity: severityOf("error"), found: issue.found, expected: issue.expected }, docsClaim(route.key, "type", where || "body", issue.found ?? null, evidence));
     });
@@ -671,7 +691,7 @@ function judgeCall(context: CallContext, contracts: readonly DocsContract[], cal
         const suggestion = nearestName(key, [...view.properties.keys()]);
         local({ kind: "unknown-field", severity: severityOf("error"), found: key, ...(suggestion ? { expected: suggestion } : {}) }, docsClaim(route.key, "body-field", key, true, evidence));
       }
-      for (const name of view.required) if (!sent.has(name)) local({ kind: "missing-required", severity: severityOf("error"), expected: name });
+      if (!partialUpdate) for (const name of view.required) if (!sent.has(name)) local({ kind: "missing-required", severity: severityOf("error"), expected: name });
     }
   }
   if (!call.body && !call.bodyUnread && op.body?.required && !issues.some((issue) => issue.kind === "missing-required" && issue.found === undefined && issue.expected === undefined)) {
@@ -738,6 +758,26 @@ function judgeResponse(context: CallContext, contracts: readonly DocsContract[],
     context.claims.push(docsClaim(key, "response-field", where, true, evidence));
   }
   return undefined;
+}
+
+/**
+ * Response fields a code example reads (lower/reads.ts) against the success schema, as a response sample is.
+ * Through an SDK, a name the SDK itself writes (or an SDK that converts key case) is not judged: the SDK may
+ * rename the field. Evidence is static-lexical, so the finding is never above medium.
+ */
+function judgeReads(context: CallContext, contracts: readonly DocsContract[], key: OperationKey, reads: readonly string[][], span: WireCall["span"], sdkRoot?: string): void {
+  const contract = contracts.find((item) => item.graph.operations.has(key));
+  if (!contract) return;
+  const schema = successSchema(contract, key, contract.graph.operations.get(key));
+  if (!schema) return;
+  const evidence = blockEvidence(context.block, "static-lexical", span);
+  for (const missing of walkResponse(readsValue(reads), schema.node(), (value) => schema.deref(value))) {
+    const name = missing.path.at(-1) ?? "";
+    if (sdkRoot && sdkMayName(sdkRoot, name)) continue;
+    const where = missing.path.join(".");
+    context.issues.push({ kind: "unknown-response-field", blocks: [context.block.id], operation: key, found: where, ...(missing.suggestion ? { expected: missing.suggestion } : {}), evidence: [evidence], severity: severityOf("error") });
+    context.claims.push(docsClaim(key, "response-field", where, true, evidence));
+  }
 }
 
 /** Endpoints named outside code (frontmatter, headings, prose): the route rules only (moved from v1 docs-check index.ts). */
