@@ -130,9 +130,11 @@ def jsonable(value, depth=0):
         return jsonable(value.body, depth + 1)
     dump = safe_attr(value, "model_dump")
     if callable(dump):
-        # Wire names (aliases): a field the SDK renamed (type_) is compared under the name the server sent.
+        # Wire names (aliases): a field the SDK renamed (type_) is compared under the name the server sent. Only the
+        # fields the model was given (exclude_unset): a member the answer left out stays out, and an explicit null
+        # stays null, as the SDK's own to_dict() reads them.
         try:
-            return jsonable(dump(mode="json", by_alias=True), depth + 1)
+            return jsonable(dump(mode="json", by_alias=True, exclude_unset=True), depth + 1)
         except TypeError:
             return jsonable(dump(), depth + 1)
     to_dict = safe_attr(value, "to_dict")
