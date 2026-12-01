@@ -41,11 +41,17 @@ export function causeKey(change: WireChange): string {
   return JSON.stringify([change.rule, change.owner?.type ?? "", change.owner?.path ?? [], causeArgs(change), change.argsRecovered ? "" : change.text]);
 }
 
-/** The anchors of the kernel Finding a cause becomes: the owner type, its path and the cause's arguments. */
-export function causeAnchors(cause: Pick<WireCause, "owner" | "args">): string[] {
+/**
+ * The anchors of the kernel Finding a cause becomes: the owner type, its path and the cause's arguments.
+ * A cause with no owner is named only by its rule and arguments, so when it reaches several operations
+ * they are anchors too: otherwise an approval of "removed /alpha and /beta" (a baseline entry, kept across
+ * pull requests) would also approve a later removal of /gamma and /delta.
+ */
+export function causeAnchors(cause: Pick<WireCause, "owner" | "args"> & Partial<Pick<WireCause, "operations">>): string[] {
   const anchors: string[] = [];
   if (cause.owner) anchors.push(`owner:${cause.owner.type}`, `path:${cause.owner.path.join("/")}`);
   cause.args.forEach((value, index) => anchors.push(`arg${index}:${value}`));
+  if (!cause.owner && cause.operations && cause.operations.length > 1) for (const op of [...cause.operations].sort()) anchors.push(`op:${op}`);
   return anchors;
 }
 
@@ -93,7 +99,7 @@ export function groupCauses(changes: readonly WireChange[], context: { base: Gra
     const args = causeArgs(first);
     const draft = { rule: first.rule, owner, args, operations };
     causes.push({
-      id: `wc_${createHash("sha256").update(key).digest("hex").slice(0, 12)}`,
+      id: `wc_${createHash("sha256").update(owner || operations.length < 2 ? key : `${key}${JSON.stringify(operations)}`).digest("hex").slice(0, 12)}`,
       rule: first.rule,
       level,
       direction: first.direction,

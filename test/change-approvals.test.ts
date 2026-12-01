@@ -76,3 +76,37 @@ describe("approve", () => {
     expect(() => approve(path, acme(), acme().findings[0]!.fingerprint, { reason: "  " }, "2026-12-01")).toThrow(/needs a reason/);
   });
 });
+
+describe("a baseline approval names the operations it approved", () => {
+  const spec = (paths: string[]): string =>
+    `openapi: 3.0.3\ninfo: { title: Paths, version: 1.0.0 }\npaths:\n${paths.map((p) => `  /${p}:\n    get:\n      operationId: get_${p}\n      responses: { "200": { description: ok } }\n`).join("")}`;
+
+  async function causesOf(baseText: string, headText: string, approvals?: Baseline) {
+    const { buildChangeSet } = await import("../src/change/changeset.js");
+    const { DEFAULT_POLICY } = await import("../src/change/model.js");
+    const { inputsOf } = await import("../src/kit/inputs.js");
+    const { createRuntimeContext } = await import("../src/runtime/context.js");
+    const dir = mkdtempSync(join(tmpdir(), "lockstep-approve-"));
+    dirs.push(dir);
+    const side = (text: string) => inputsOf({}, { cwd: dir, project: null, specOverride: join(dir, "openapi.yaml"), specText: text });
+    const runtime = createRuntimeContext({ cwd: dir, processEnv: { PATH: process.env.PATH ?? "" }, cacheDir: join(dir, "cache"), now: () => new Date("2026-12-01T00:00:00Z") });
+    const set = await buildChangeSet({ base: side(baseText), head: side(headText), policy: DEFAULT_POLICY, ...(approvals ? { baseline: approvals } : {}) }, runtime, { engine: "native" });
+    return set.causes.filter((c) => c.operations.length > 1);
+  }
+
+  it("does not carry an approval of two removed paths over to the removal of two other paths", async () => {
+    const all = spec(["alpha", "beta", "gamma", "delta"]);
+    const [first] = await causesOf(all, spec(["gamma", "delta"]));
+    const [second] = await causesOf(all, spec(["alpha", "beta"]));
+    expect(first?.operations).toEqual(["GET /alpha", "GET /beta"]);
+    expect(second?.operations).toEqual(["GET /delta", "GET /gamma"]);
+    expect(second?.rule).toBe(first?.rule);
+    expect(second?.finding).not.toBe(first?.finding);
+    expect(second?.id).not.toBe(first?.id);
+    const entry: Baseline = { schema: "lockstep.baseline/v1", entries: [{ fingerprint: first!.finding, first_seen: "2026-12-01", last_seen: "2026-12-01", reason: "alpha and beta are retired" }] };
+    const [again] = await causesOf(all, spec(["alpha", "beta"]), entry);
+    expect(again?.approval).toBeUndefined();
+    const [same] = await causesOf(all, spec(["gamma", "delta"]), entry);
+    expect(same?.approval).toMatchObject({ by: "baseline", reason: "alpha and beta are retired" });
+  });
+});
