@@ -7,6 +7,7 @@ import { parseOpenApi, generateSurfaces } from "./helpers/compat.js";
 import { clientClassName } from "../src/legacy-emit/plan.js";
 import { validateValue } from "../src/legacy-emit/shared.js";
 import { readCliSpec } from "../src/cli-kit/emit.js";
+import { formatInspect } from "../src/adapter.js";
 
 const spec = readFileSync(resolve("examples/widget/openapi.yaml"), "utf8");
 
@@ -652,5 +653,62 @@ describe("AGENTS.md surface map fidelity", () => {
     });
     const req = generateSurfaces(parseOpenApi("r", required), { sanitizeIds: true }).files["AGENTS.md"] ?? "";
     expect(req).toMatch(/paginate\w*\(query, opts\?\) \[async iterator\]/);
+  });
+});
+
+// Ported from the deleted test/impact.test.ts and test/regen.test.ts: generator facts those diffs relied on.
+describe("generated Harbor and deep response surfaces", () => {
+  const harbor = () => parseOpenApi("harbor", readFileSync(resolve("examples/harbor/openapi.yaml"), "utf8"));
+
+  it("types Harbor list query params instead of a bag of strings, with the pagers on the resource", () => {
+    const ts = generateSurfaces(harbor()).files["sdk.ts"] ?? "";
+    expect(ts).toContain("cursor?:");
+    expect(ts).toContain("limit?:");
+    expect(ts).not.toMatch(/listOrders\([^)]*Record<string, string/);
+    expect(ts).toContain("  async *paginate(");
+    expect(ts).toContain("  async listAll(");
+    expect(ts).toContain('paginateOrders: OrdersResource["paginate"];');
+    expect(ts).toContain('listAllOrders: OrdersResource["listAll"];');
+    expect(ts).toContain("AsyncGenerator<Order>");
+  });
+
+  it("does not call health a list", () => {
+    const health = harbor().resources.find((resource) => resource.name === "health")?.operations[0];
+    expect(health?.kind).toBe("action");
+    expect(formatInspect(harbor())).toContain("| health | getHealth | action |");
+  });
+
+  it("changes generated TypeScript when a deep response field is renamed", () => {
+    const fields = Array.from({ length: 20 }, (_, i) => `                          f${i}: { type: string }`).join("\n");
+    const deep = (field: string) => parseOpenApi(`deep-${field}`, `openapi: 3.0.3
+info: { title: Deep, version: "1" }
+paths:
+  /chain/{id}:
+    get:
+      operationId: getChain
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  chain:
+                    type: object
+                    properties:
+                      details:
+                        type: object
+                        properties:
+                          ${field}: { type: integer }
+${fields}
+`);
+    const before = generateSurfaces(deep("region_id")).files["sdk.ts"] ?? "";
+    const after = generateSurfaces(deep("region")).files["sdk.ts"] ?? "";
+    expect(before).toContain("region_id");
+    expect(after).toMatch(/\bregion\b/);
+    expect(after).not.toContain("region_id");
   });
 });
