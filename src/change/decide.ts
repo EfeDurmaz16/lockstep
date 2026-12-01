@@ -83,6 +83,11 @@ function wireOnlyLevel(cause: WireCause, policy: ReleasePolicy): Level {
   return /(^|-)added$/.test(cause.rule) ? "minor" : "patch";
 }
 
+function isHighCause(id: string, byId: ReadonlyMap<string, WireCause>): boolean {
+  const severity = byId.get(id)?.severity;
+  return severity === "high" || severity === "critical";
+}
+
 function approved(id: string, byId: ReadonlyMap<string, WireCause>): boolean {
   return byId.get(id)?.approval !== undefined;
 }
@@ -129,7 +134,8 @@ export function decidePackage(
       reasons.push({ level: change.requires, source: "surface", refs: [change.finding, ...change.causes], note: `${change.rule}: ${change.symbol} ${change.change} (${change.evidence})` });
       if (change.compat !== "breaking") continue;
       if (!change.causes.length) generatorRegression = true;
-      else if (!change.causes.every((id) => approved(id, byId))) needsApproval = true;
+      // Approval is asked of breaking wire causes (approvals.ts approves those); a non-breaking cause joined to the same symbol asks nothing.
+      else if (change.causes.some((id) => isHighCause(id, byId) && !approved(id, byId))) needsApproval = true;
     }
     if (silent.length && policy.wireOnlyBreak === "major") {
       level = "major";
@@ -223,7 +229,8 @@ function plural(count: number, word: string, many = `${word}s`): string {
 
 /** True when the wire ledger came from the native fallback with reduced coverage. */
 export function isReducedCoverage(engine: ChangeSet["engine"]): boolean {
-  return engine.name === "native" && engine.coverage === "reduced";
+  // --engine native is a choice the user made, not a fallback: no neutral, no exit 3 (design-pr8 3.2).
+  return engine.name === "native" && engine.coverage === "reduced" && engine.why !== "requested";
 }
 
 /**

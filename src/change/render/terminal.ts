@@ -8,7 +8,7 @@ import { causeSentence, decisionLine, isBreakingCause, orderedCauses, packageLab
 
 export function reducedBanner(context: RenderContext): string | undefined {
   const engine = context.set.engine;
-  if (engine.name !== "native" || engine.coverage !== "reduced") return undefined;
+  if (engine.name !== "native" || engine.coverage !== "reduced" || engine.why === "requested") return undefined;
   return `REDUCED WIRE COVERAGE: the pinned diff engine was not used (${engine.why}: ${engine.detail}). Some wire changes may be missing.`;
 }
 
@@ -61,7 +61,7 @@ export function renderTerminal(context: RenderContext): string {
       const changes = (set.surface[decision.package.key] ?? []) as readonly SurfaceChange[];
       if (!changes.length) continue;
       lines.push("", `${packageLabel(decision.package)}: ${changes.length} surface change${changes.length === 1 ? "" : "s"}`);
-      for (const change of changes) lines.push(`  ${change.requires.padEnd(5)} ${plain(surfaceSentence(change))}${change.causes.length ? "" : " (no API change explains it)"}`);
+      for (const change of changes) lines.push(`  ${change.requires.padEnd(5)} ${plain(surfaceSentence(change))}${change.causes.length ? "" : " (no wire change explains it)"}`);
     }
   }
   if (set.notes.length) lines.push("", ...set.notes.map((note) => `note: ${note}`));
