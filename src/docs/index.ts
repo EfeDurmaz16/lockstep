@@ -564,7 +564,10 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
       blocksOf.set(id, set);
     }
   }
-  const covered = new Set(issues.filter((issue) => issue.operation).map((issue) => issue.operation));
+  const covered = new Set<string>(issues.filter((issue) => issue.operation).map((issue) => issue.operation!));
+  // An endpoint named in prose has no block, so the block rule below cannot cover it: its unknown-endpoint issue
+  // names the route it found, and the disagreement on that route is the same finding (Resend oauth/authorize).
+  for (const issue of issues) if (issue.kind === "unknown-endpoint" && !issue.blocks.length && issue.found) covered.add(issue.found);
   // A block that already has an issue is not reported a second time as a disagreement, whether or not the issue
   // names an operation (an unknown-endpoint issue has none: fix-review found it reported twice).
   const blocksWithIssue = new Set(issues.flatMap((issue) => issue.blocks));

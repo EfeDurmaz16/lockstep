@@ -1,5 +1,7 @@
 // The docs-check report v2 (design PR 9 section 3.9): the exit policy of v1, byte-identical JSON for two runs on
 // one snapshot (gate G9-17), fence contracts that expect a failure, and no finding on a localhost block (G9-14).
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkDocs, type CheckDocsOptions } from "../src/docs/index.js";
@@ -67,4 +69,20 @@ describe("the report body", () => {
     expect(docsExitCode(report)).toBe(0);
     expect(docsExitCode(report, true)).toBe(1);
   }, 120_000);
+});
+
+describe("an endpoint named in prose is one finding (Resend oauth/authorize gave unknown-endpoint and LS-TRI-OPERATION)", () => {
+  it("does not report the docs-vs-spec disagreement on the same route a second time", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "docs-prose-endpoint-"));
+    try {
+      mkdirSync(join(dir, "docs"));
+      writeFileSync(join(dir, "docs", "scopes.md"), "# Scopes\n\nThe `emails:send` scope is enough for `POST /email/sending`.\n");
+      writeFileSync(join(dir, "openapi.yaml"), "openapi: 3.0.3\ninfo: { title: T, version: '1' }\nservers: [{ url: 'https://api.example.test' }]\npaths:\n  /emails:\n    post:\n      responses: { '200': { description: ok } }\n");
+      const report = await checkDocs({ source: join(dir, "docs"), spec: [join(dir, "openapi.yaml")], sdks: [], hosts: [], mode: "static", run: false, set: {}, agentDocs: false }, createRuntimeContext({ cwd: dir, processEnv: {} }));
+      const routes = report.findings.filter((finding) => (finding.anchors ?? []).some((anchor) => anchor.includes("/email/sending")) || finding.operationKey === "POST /email/sending");
+      expect(routes.map((finding) => finding.code)).toEqual(["LS-DOCS-UNKNOWN-ENDPOINT"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
