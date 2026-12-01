@@ -170,6 +170,25 @@ describe("a dialect oasdiff does not read is reduced coverage, never full", () =
     expect(set.verdict.title).not.toMatch(/No API/);
   });
 
+  // Ported from the deleted test/impact-graph.test.ts: a GraphQL pair still diffs (it has no oasdiff route).
+  it("diffs a GraphQL SDL pair on the native differ as reduced, and names the added field", async () => {
+    const path = join(process.cwd(), "examples/linear/schema.graphql");
+    const text = readFileSync(path, "utf8");
+    const name = /^type (\w+) \{/m.exec(text)![1]!;
+    // The product name of a GraphQL SDL without a project is its folder's: keep it, so only the field changes.
+    const dir = join(mkdtempSync(join(root, "graphql-")), "linear");
+    mkdirSync(dir);
+    const head = join(dir, "schema.graphql");
+    writeFileSync(head, text.replace(new RegExp(`^type ${name} \\{`, "m"), `type ${name} {\n  lockstepProbe: String`));
+    const set = await buildChangeSet({ base: sideAt(path), head: sideAt(head), policy: DEFAULT_POLICY }, runtimeWith(fakeOasdiff()));
+    expect(set.engine).toMatchObject({ name: "native", why: "dialect", coverage: "reduced" });
+    expect(set.verdict).toMatchObject({ noChange: false, reducedCoverage: true });
+    expect(set.wire.map((row) => [row.rule, row.operationKey])).toEqual([["lockstep/operation.endpoint-added", "POST /graphql#lockstepProbe"]]);
+    // An addition: every package a minor, nothing breaks, and the reduced run is neutral.
+    expect(Object.values(set.decisions).map((decision) => decision.required)).toEqual(Object.values(set.decisions).map(() => "minor"));
+    expect(set.verdict.conclusion).toBe("neutral");
+  }, 60_000);
+
   it("accepts the native differ without exit 3 when the user asks for it", async () => {
     const file = join(process.cwd(), "test/fixtures/swagger2-notes.yaml");
     const set = await buildChangeSet({ base: sideAt(file), head: sideAt(file), policy: DEFAULT_POLICY }, runtimeWith(fakeOasdiff()), { engine: "native" });
