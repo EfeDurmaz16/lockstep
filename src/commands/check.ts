@@ -10,6 +10,7 @@ import type { RuntimeContext } from "../runtime/context.js";
 import { BASELINE_FILE, loadBaseline, writeBaseline } from "../suppress/baseline.js";
 import { exitCodeOf, formatVerdict, nextBaseline } from "../verdict/verdict.js";
 import { readRunDir } from "../engine/evidence.js";
+import { crossTable, formatCross } from "../verdict/cross.js";
 import { formatSelfTest, runSelfTest } from "../selftest/run.js";
 import { readExchanges, EXCHANGES_FILE } from "../targets/replay.js";
 import { exportRun } from "../verdict/export.js";
@@ -23,6 +24,9 @@ import { isSpecUrl } from "../spec-source.js";
 import { arg, argsAll } from "./flags.js";
 import type { CommandContext } from "./registry.js";
 import { projectOf, refuseStub, remoteRefOptions, sources, specRef } from "./shared.js";
+import { CONTROL_ID } from "../subjects/control.js";
+import { parsePublishedRef, publishedExtra } from "../subjects/published.js";
+import type { PublishedRef } from "../subjects/types.js";
 
 /* ------------------------------------------------------------------------------------------------
  * lockstep check, on the evidence engine (src/engine).
@@ -65,7 +69,6 @@ function removedFlag(argv: readonly string[]): string | undefined {
   if (argv.includes("--require-oracle")) return "check --require-oracle was removed: requests and responses are always judged against the raw document.";
   if (argv.includes("--header")) return "check --header is not supported: a credential comes from --token-env <NAME> or the project's token env, and is placed where the spec declares it.";
   if (argv.includes("--mcp")) return "check --mcp is not supported: set the MCP mode in lockstep.yaml, or generate the kit and pass --kit <dir>.";
-  for (const flag of ["--published"]) if (argv.includes(flag)) return `check ${flag} is not available in this build.`;
   return undefined;
 }
 
@@ -171,6 +174,17 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     numbers[name] = read;
   }
   const subjects = argsAll("--subject", argv);
+  const publishedRefs: PublishedRef[] = [];
+  for (const text of argsAll("--published", argv)) {
+    const ref = parsePublishedRef(text, process.cwd());
+    if ("bad" in ref) return refuse(ref.bad);
+    publishedRefs.push(ref);
+  }
+  if (publishedRefs.length > 0) {
+    // A published package is compared with the spec and with the other packages of the run, not with a kit.
+    for (const flag of ["--kit", "--gen", "--self-test"]) if (argv.includes(flag)) return refuse(`${flag} is about a Lockstep kit; --published compares published packages. Run them in separate checks.`);
+    if (subjects.some((id) => id !== CONTROL_ID)) return refuse("--subject names kit surfaces; with --published the subjects are the packages (and the control).");
+  }
 
   /* ---- the project and the spec */
   const project = projectOf(argv);
@@ -188,7 +202,7 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     load: { ...projectLoadOptions(project), ...(remote ?? {}), ...(text !== undefined ? { text } : {}) },
     ...(arg("--kit", argv) !== undefined ? { kit: arg("--kit", argv)! } : {}),
     ...(argv.includes("--gen") ? { gen: true } : {}),
-    ...(subjects.length ? { subjects } : {}),
+    ...(publishedRefs.length > 0 ? { subjects: [CONTROL_ID], published: publishedRefs, extra: publishedExtra(publishedRefs) } : subjects.length ? { subjects } : {}),
     ...(url !== undefined ? { baseUrl: url } : {}),
     ...(allowWrites.length ? { allowWrites } : {}),
     ...(replay !== undefined ? { replay } : {}),
@@ -234,6 +248,17 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     }
     if (options.writeCases) writeFileSync(join(cwd, CASES_FILE), formatCaseFile(plan.cases));
     let verdict = await runCheck(plan, options, runtime);
+    // Two or more published packages: the cross-SDK table, from what the run wrote.
+    const compared = (options.extra?.ids ?? []).filter((id) => verdict.run.judge?.counted.includes(id));
+    if (options.published && compared.length >= 2 && verdict.run.judge?.valuesKept !== false) {
+      try {
+        verdict = { ...verdict, cross: crossTable(readRunDir(plan.runDir), [...verdict.findings, ...verdict.quarantined], compared, plan.contract) };
+      } catch (error) {
+        verdict = { ...verdict, notes: [...verdict.notes, `the cross-SDK table could not be built: ${error instanceof Error ? error.message : String(error)}`] };
+      }
+    } else if (options.published && compared.length >= 2) {
+      verdict = { ...verdict, notes: [...verdict.notes, "the cross-SDK table needs response values: on a live target pass --keep-values"] };
+    }
     const selfTest = options.selfTest ? await runSelfTest(plan, options, runtime) : undefined;
     if (selfTest) verdict = { ...verdict, selfTest };
     const exported = options.record !== undefined ? exportsOf(plan, verdict) : {};
@@ -251,6 +276,7 @@ export async function run(ctx: CommandContext): Promise<number | void> {
     if (options.json) process.stdout.write(`${JSON.stringify(listed.length > 0 ? { ...verdict, exported: listed } : verdict, null, 2)}\n`);
     else {
       process.stdout.write(formatVerdict(verdict));
+      if (verdict.cross) process.stdout.write(`\n${formatCross(verdict.cross)}`);
       if (selfTest) process.stdout.write(`\n${formatSelfTest(selfTest)}`);
       if (listed.length > 0) process.stdout.write(`\nexported tests (each fails until the finding is fixed)\n${listed.map((test) => `  ${test.kind}  ${test.path}\n    run: ${test.runWith}\n`).join("")}`);
       if (options.report !== undefined) process.stdout.write(`\nreport written to ${options.report}\n`);

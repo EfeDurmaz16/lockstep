@@ -32,7 +32,7 @@ export const CHECK_FLAGS: readonly FlagSpec[] = [
   { name: "--kit", kind: "value", summary: "check the kit in this directory (default: the kit in the working directory, else one generated into scratch)" },
   { name: "--gen", kind: "boolean", summary: "generate a kit into scratch even when the working directory holds one" },
   { name: "--subject", kind: "value", summary: "run only this subject (ts, python, python-async, go, cli, mcp, control); may be repeated" },
-  { name: "--published", kind: "value", summary: "a published package as a subject (not available in this build)" },
+  { name: "--published", kind: "value", summary: "a published SDK as a subject: npm:<name>[@v], pypi:<name>[@v] or a folder; may be repeated, and the packages are compared with each other" },
   // target
   { name: "--base-url", kind: "value", summary: "a live target, read-only unless --allow-writes names its host" },
   { name: "--against", kind: "value", summary: "alias of --base-url" },

@@ -14,6 +14,7 @@ import { loadPrecision, precisionFor } from "../findings/precision.js";
 import { BLAMES, type Blame, type Finding } from "../findings/types.js";
 import { codeInfo } from "../judge/codes.js";
 import { EXCHANGES_FILE, readExchanges } from "../targets/replay.js";
+import type { CrossTable } from "./cross.js";
 import type { TeardownReport } from "../targets/types.js";
 import type { AccessReport, AccessReportFinding, AccessReportOptions, Verdict } from "./types.js";
 import { plural } from "./verdict.js";
@@ -106,6 +107,7 @@ export function buildAccessReport(verdict: Verdict, runDir: string, options: Acc
     quarantined: verdict.quarantined.length,
     baselined: verdict.baselined.length,
     notes: [...verdict.notes],
+    ...(verdict.cross ? { cross: verdict.cross } : {}),
   };
 }
 
@@ -297,6 +299,22 @@ function findingHtml(row: AccessReportFinding, failing: boolean): string {
   return `<div class="finding">${parts.join("")}</div>`;
 }
 
+/** Where the published SDKs differ from each other: one block per field, most frequent first, then the first rows in full. */
+function crossHtml(table: CrossTable): string {
+  const parts: string[] = ["<h2>Where the SDKs differ</h2>"];
+  parts.push(`<p>${esc(`${table.subjects.join(" and ")}: ${table.compared} calls made through every SDK with the same input and the same answers; ${table.same} the same on every SDK, ${table.compared - table.same} differ. ${table.notCompared} calls were not compared (an SDK could not make them).`)}</p>`);
+  parts.push(`<p class="muted">${esc("Key order, header case, percent-encoding, headers the spec does not name, returned key case, and null against absent in a returned value are not differences. A side differs from the spec when its own call drew a finding on that field; a returned value matches when it equals the answer on the wire.")}</p>`);
+  if (table.summary.length === 0) parts.push("<p>No difference.</p>");
+  for (const row of table.summary.slice(0, 60)) {
+    const blamed = Object.entries(row.blamed).map(([subject, n]) => `${subject} differs from the spec on ${n}`);
+    const verdict = blamed.length ? blamed.join("; ") : row.specAllowsBoth === row.calls ? "the spec allows each value" : "which side matches the spec is unclear";
+    const example = Object.entries(row.example.values).map(([subject, value]) => `${subject}: ${value}`).join("\n");
+    parts.push(`<div class="finding"><p><strong>${esc(`${row.kind} ${row.field}`)}</strong></p><p class="tag">${esc(`${row.calls} call${row.calls === 1 ? "" : "s"}; ${verdict}`)}</p><p class="muted">${esc(`For example ${row.example.call}`)}</p><pre class="q">${esc(example)}</pre></div>`);
+  }
+  if (table.summary.length > 60) parts.push(`<p class="muted">${esc(`${table.summary.length - 60} more fields are in the JSON (cross.summary).`)}</p>`);
+  return parts.join("");
+}
+
 /** One static file: no script, no link, no remote asset. Reads at phone width (one column under 30rem). */
 export function renderAccessHtml(report: AccessReport): string {
   const failing = new Set(report.gating);
@@ -335,6 +353,8 @@ export function renderAccessHtml(report: AccessReport): string {
   if (groups.length === 0) out.push("<p>Every operation was proven on every subject.</p>");
   else out.push(`<ul>${groups.map((group) => `<li><strong>${esc(group.reason)}</strong>: ${esc(`${plural(group.pairs, "operation and subject pair")} (${group.subjects.join(", ")})`)}<br><span class="muted">${esc(`for example ${group.sample.join("; ")}`)}</span></li>`).join("")}</ul>`);
   if (report.notes.length) out.push(`<ul>${report.notes.map((note) => `<li class="muted">${esc(note)}</li>`).join("")}</ul>`);
+
+  if (report.cross) out.push(crossHtml(report.cross));
 
   if (report.cleanup) {
     out.push(`<h2>Cleanup</h2>${dl([["Removed", String(report.cleanup.removed)], ["Skipped", String(report.cleanup.skipped)], ["Failed", String(report.cleanup.failed.length)]])}`);
