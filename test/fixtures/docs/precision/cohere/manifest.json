@@ -376,5 +376,22 @@
    "file": "cohere-api.json",
    "contentType": "application/json; charset=utf-8"
   }
+ ],
+ "d8Exceptions": [
+  {
+   "file": "pages/v2__reference__chat.html",
+   "vendorLines": 325,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  },
+  {
+   "file": "pages/v2__reference__chat-v1.html",
+   "vendorLines": 158,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  },
+  {
+   "file": "pages/v2__reference__create-audio-transcription.html",
+   "vendorLines": 85,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  }
  ]
 }

@@ -117,5 +117,12 @@
    "contentType": "text/markdown; charset=utf-8"
   }
  ],
- "expectExit": 0
+ "expectExit": 0,
+ "d8Exceptions": [
+  {
+   "file": "pages/v2__reference__chat.html",
+   "vendorLines": 329,
+   "why": "Over the about-60-line D8 rule on purpose: every tab of the Fern example repeats the same large request body, and cutting any one tab creates a new tab mismatch, so these pages keep every tab. Measured as lines of vendor text in the trimmed page."
+  }
+ ]
 }
