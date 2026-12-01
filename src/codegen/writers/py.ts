@@ -39,6 +39,40 @@ function pyLiteral(value: JsonValue): Code {
 }
 
 /**
+ * The rows of a descriptor literal (design G6-08 budget): a value whose line fits LINE_WIDTH stays inline; otherwise
+ * it opens a block whose entries are packed into rows as wide as the line allows, the way callPart packs arguments,
+ * and an entry that still does not fit opens its own block. `prefix` and `suffix` are counted in the width.
+ */
+function packedLiteral(prefix: string, value: JsonValue, suffix: string, depth: number): string[] {
+  const pad = "    ".repeat(depth);
+  const inline = `${pad}${prefix}${inlineLiteral(value)}${suffix}`;
+  if (inline.length <= LINE_WIDTH || value === null || typeof value !== "object") return [inline];
+  const inner = "    ".repeat(depth + 1);
+  const entries: [string, JsonValue][] = Array.isArray(value)
+    ? value.map((item): [string, JsonValue] => ["", item])
+    : definedEntries(value).map(([key, item]): [string, JsonValue] => [`${pyString(key)}: `, item]);
+  const rows: string[] = [];
+  let row = "";
+  for (const [key, item] of entries) {
+    const entry = packedLiteral(key, item, ",", depth + 1);
+    if (entry.length > 1) {
+      if (row) rows.push(row);
+      row = "";
+      rows.push(...entry);
+      continue;
+    }
+    const text = entry[0]!.slice(inner.length);
+    if (row && row.length + 1 + text.length > LINE_WIDTH) {
+      rows.push(row);
+      row = "";
+    }
+    row = row ? `${row} ${text}` : `${inner}${text}`;
+  }
+  if (row) rows.push(row);
+  return Array.isArray(value) ? [`${pad}${prefix}[`, ...rows, `${pad}]${suffix}`] : [`${pad}${prefix}{`, ...rows, `${pad}}${suffix}`];
+}
+
+/**
  * Docstring text. Allowed escaping (no-text-patching list): a backslash is doubled, and a quote next to another quote
  * or at the very end is escaped, so prose can never close the docstring early.
  */
@@ -147,7 +181,9 @@ export function pyWriterFor(options: PyWriterOptions = {}): LanguageWriter {
     string: pyString,
     literal: pyLiteral,
     descriptor(name: string, data: OperationDescriptorData, type?: Sym): Code {
-      const value = pyLiteral(data as unknown as JsonValue);
+      const prefix = type ? `${name}: ${type.name} = ` : `${name} = `;
+      const rows = packedLiteral(prefix, data as unknown as JsonValue, "", 0);
+      const value = lines([rows[0]!.slice(prefix.length), ...rows.slice(1)]);
       return type ? code`${name}: ${type} = ${value}` : code`${name} = ${value}`;
     },
   };
