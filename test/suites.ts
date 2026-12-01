@@ -32,6 +32,7 @@ export const SLOW_SUITE: readonly string[] = [
   "test/adapt.test.ts", // 7.5
   "test/audit-engine.test.ts", // audit with client subjects against a local API (needs dist and uv)
   "test/body-pagination-default-server.test.ts", // 9.4
+  "test/python-type-hints.test.ts", // uv runs the kit's type modules
   "test/check-robustness.test.ts", // 7.8
   "test/cases-property.test.ts", // 1.1 warm; reads the pinned regrade specs (fetches them when BENCH_CACHE is empty)
   "test/cases-specs.test.ts", // 4.6 warm; same specs

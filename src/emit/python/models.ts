@@ -182,6 +182,9 @@ export function emitModels(ctx: EmitContext, layout: PyLayout, typing: Typing = 
     for (const [symbol, part] of parts) file.declare(symbol, part);
     // The names a star import takes (types/__init__.py imports each module that way for type checkers).
     file.add(code`\n\n\n__all__ = [\n${indent(lines(packedNames(order.map((item) => item.name))))}\n]`);
+    // The cycle's names again, bound at run time once every class above exists, so typing.get_type_hints
+    // (and any tool that reads annotations from the module) resolves them; the import above serves type checkers.
+    if (typeOnly.size) file.add(code`\n\n# Bound after the definitions above: the modules of one cycle import each other here, once both are defined.\n${lines(localImports(pyWriter, module, [...typeOnly.values()]))}\n`);
     files.push(file);
   }
 
