@@ -8,7 +8,7 @@ import { lowerCurl, parseCurlCalls, parseShell } from "../src/docs/lower/curl.js
 import { lowerHttp, parseHttpBlock } from "../src/docs/lower/http.js";
 import { responseReadsOf } from "../src/docs/lower/reads.js";
 import { lowerResponse } from "../src/docs/lower/response.js";
-import { lowerSdkCalls } from "../src/docs/lower/sdk-call.js";
+import { goLocalName, lowerSdkCalls } from "../src/docs/lower/sdk-call.js";
 import { docValueToJson, type SdkCall, type WireCall } from "../src/docs/types.js";
 import { readSdk } from "../src/read/index.js";
 
@@ -183,6 +183,13 @@ describe("SDK snippets through PR 4's frontends", () => {
     const code = ['body := strings.NewReader(`{"name": "Ada"}`)', 'req, _ := http.NewRequest("PATCH", "https://api.harbor.test/v1/customers/cus_1", body)', 'req.Header.Set("Content-Type", "application/json")'].join("\n");
     const calls = await lowerSdkCalls(code, "go", { packages: [], scratch });
     expect(calls).toMatchObject([{ kind: "wire", method: "PATCH", path: "/v1/customers/cus_1", body: { encoding: "json", fields: ["name"] }, span: { start: code.indexOf("req, _") } }]);
+  });
+
+  it("Go: a fragment names the --sdk module without importing it; a composite literal and a package function are not clients", async () => {
+    const code = ['sc := stripe.NewClient("sk_test")', "params := &stripe.CustomerListParams{}", 'params.SetStripeAccount("acct_1")', "c, err := sc.V1Customers.Create(context.TODO(), params)"].join("\n");
+    const calls = await lowerSdkCalls(code, "go", { packages: [{ name: "github.com/stripe/stripe-go/v87", language: "go" }], scratch });
+    expect(calls.map((call) => (call.kind === "sdk" ? call.chain.join(".") : call.kind))).toEqual(["V1Customers.Create"]);
+    expect([goLocalName("github.com/stripe/stripe-go/v87"), goLocalName("github.com/resend/resend-go/v2"), goLocalName("github.com/acme/go-acme")]).toEqual(["stripe", "resend", "acme"]);
   });
 
   it("a snippet with no call lowers to nothing, and a language with no frontend says so", async () => {

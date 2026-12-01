@@ -47,14 +47,14 @@ interface Prepared {
   shift: number;
 }
 
-function prepare(item: Item, index: number): { text: string; prepared: Prepared } | undefined {
+function prepare(item: Item, index: number, goPackages: readonly string[] = []): { text: string; prepared: Prepared } | undefined {
   const extension = EXTENSION[item.language];
   if (!extension) return undefined;
   const rel = `b${String(index).padStart(5, "0")}${extension}`;
   if (item.language !== "go" || /^\s*package\s+\w+/m.test(item.code)) return { text: item.code, prepared: { rel, shift: 0 } };
   // A docs fragment leaves its imports out. Standard-library packages it names get an import line, as goimports
   // would add, so `http.NewRequest` resolves to net/http (G9-09: every Go net/http block read as no call).
-  const imports = /^import\b/m.test(item.code) ? [] : goStdImports(item.code);
+  const imports = /^import\b/m.test(item.code) ? [] : [...goStdImports(item.code), ...goPackages.filter((path) => usesGoName(item.code, goLocalName(path)))];
   const head = imports.length ? `package main\nimport (\n${imports.map((path) => `"${path}"`).join("\n")}\n)\n` : "package main\n";
   const headLines = imports.length ? imports.length + 3 : 1;
   if (/^(import|func|type|var|const)\b/m.test(item.code)) return { text: `${head}${item.code}`, prepared: { rel, shift: headLines } };
@@ -66,6 +66,17 @@ const GO_STD: ReadonlyArray<readonly [string, string]> = [
   ["http", "net/http"], ["url", "net/url"], ["strings", "strings"], ["bytes", "bytes"], ["json", "encoding/json"],
   ["os", "os"], ["io", "io"], ["fmt", "fmt"], ["log", "log"], ["context", "context"], ["time", "time"],
 ];
+
+/** The name a Go module path is used by: its last element without a /vN suffix and a go- or -go affix (stripe-go/v87: stripe). */
+export function goLocalName(path: string): string {
+  const parts = path.split("/").filter(Boolean);
+  const last = /^v\d+$/.test(parts.at(-1) ?? "") ? parts.at(-2) : parts.at(-1);
+  return (last ?? "").replace(/^go-/, "").replace(/-go$/, "").replace(/[^A-Za-z0-9_]/g, "");
+}
+
+function usesGoName(code: string, local: string): boolean {
+  return local.length > 0 && new RegExp(`(^|[^\\w.])${local}\\.[A-Z]`, "m").test(code);
+}
 
 function goStdImports(code: string): string[] {
   return GO_STD.filter(([local]) => new RegExp(`(^|[^\\w.])${local}\\.[A-Z]`, "m").test(code)).map(([, path]) => path);
@@ -255,6 +266,8 @@ function clientOf(name: string, scope: Scope, language: LanguageId, context: Sdk
 /** `new Resend(...)`, `Resend(...)`, `resend.NewClient(...)`: a value built by an SDK's constructor. */
 function constructorOf(expr: Expr, scope: Scope, language: LanguageId, context: SdkLowerContext, depth = 0): Client | undefined {
   if (expr.k === "new") {
+    // A Go composite literal (&stripe.CustomerListParams{}) is a value, not a client: its methods are not API calls.
+    if (language === "go") return undefined;
     const root = expr.type.replace(/^&/, "").split(".")[0]!;
     const client = clientOf(root, scope, language, context, depth + 1);
     return client && scope.imports.has(root) ? client : undefined;
@@ -265,7 +278,9 @@ function constructorOf(expr: Expr, scope: Scope, language: LanguageId, context: 
     const client = clientOf(chain.root, scope, language, context, depth + 1);
     // resend.NewClient(...), Resend(...), stripe.Client(...): a constructor name, not a call path into the API.
     const last = chain.chain.at(-1) ?? client?.prefix.at(-1) ?? chain.root;
-    if (client && (/^(New\w*|new\w*|[A-Z]\w*)$/.test(last) && chain.chain.length <= 1)) return client;
+    // In Go an exported function is capitalized anyway (stripe.String): only a New... function makes a client.
+    const constructor = language === "go" ? /^New\w*$/ : /^(New\w*|new\w*|[A-Z]\w*)$/;
+    if (client && constructor.test(last) && chain.chain.length <= 1) return client;
   }
   return undefined;
 }
@@ -488,7 +503,7 @@ export async function lowerSdkBatch(items: ReadonlyArray<{ code: string; languag
       mkdirSync(sub, { recursive: true });
       const prepared = new Map<number, Prepared>();
       for (const index of indexes) {
-        const ready = prepare(full[index]!, index);
+        const ready = prepare(full[index]!, index, context.packages.filter((pkg) => pkg.language === "go").map((pkg) => pkg.name));
         if (!ready) continue;
         writeFileSync(join(sub, ready.prepared.rel), ready.text);
         prepared.set(index, ready.prepared);

@@ -177,6 +177,11 @@ function judgeCall(input: JudgeInput, block: DocBlock, call: SdkCall, issues: Do
     // PR 4's method graph can be partial (a nested class or a class alias it does not model: resend-python's
     // Automations.Runs, Contacts.Segments = ContactSegments). A call whose parent namespace holds no method in the
     // graph says nothing about the SDK, so it is not judged. Only a missing leaf under a known namespace is a finding.
+    // A one-word Go call on the package (stripe.String, customer.New in a sub-package) is a package function, and
+    // PR 4's Go method graph holds the methods of the client type only: such a name missing from it says nothing.
+    if (call.chain.length === 1 && call.language === "go") {
+      return { reason: "no-method-graph", detail: `${model.label}: the Go method graph models no package function such as ${last}` };
+    }
     if (call.chain.length > 1 && !siblings.length) {
       return { reason: "no-method-graph", detail: `${model.label}: no method under ${prefix} in the method graph (the graph may not model this namespace)` };
     }
