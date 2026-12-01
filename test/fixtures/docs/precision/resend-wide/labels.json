@@ -1,0 +1,159 @@
+{
+  "findings": [
+    {
+      "key": "LS-DOCS-UNKNOWN-SDK-ARGUMENT|/docs/api-reference/pagination|GET /segments/{id}/contacts|Pagination > Strategies|limit|-",
+      "verdict": "true",
+      "why": "docs defect: resend-python v2.56.2 (e3ac058) Contacts.list takes (audience_id, params, segment_id), so resend.Contacts.list(limit=..., after=...) raises TypeError"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-SDK-ARGUMENT|/docs/api-reference/pagination|GET /segments/{id}/contacts|Pagination > Strategies|after|-",
+      "verdict": "true",
+      "why": "docs defect: resend-python v2.56.2 (e3ac058) Contacts.list takes (audience_id, params, segment_id), so resend.Contacts.list(limit=..., after=...) raises TypeError"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-SDK-ARGUMENT|/docs/api-reference/pagination|GET /segments/{id}/contacts|Pagination > Strategies|limit|-#2",
+      "verdict": "true",
+      "why": "docs defect: resend-python v2.56.2 (e3ac058) Contacts.list takes (audience_id, params, segment_id), so resend.Contacts.list(limit=..., after=...) raises TypeError"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-SDK-ARGUMENT|/docs/api-reference/pagination|GET /segments/{id}/contacts|Pagination > Strategies|before|-",
+      "verdict": "true",
+      "why": "docs defect: resend-python v2.56.2 (e3ac058) Contacts.list takes (audience_id, params, segment_id), so resend.Contacts.list(limit=..., after=...) raises TypeError"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-SDK-METHOD|/docs/api-reference/segments/get-segment-metrics|-|Retrieve Metrics > Metrics|metrics|-",
+      "verdict": "true",
+      "why": "resend-node v6.41.0 (2f0034e) Segments has create, list, get, update and remove only (main too); the docs call segments.metrics"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/segments/get-segment-metrics|-|Retrieve Metrics > Metrics|GET /segments/metrics|metrics fills {id} of /segments/{id} (ids-elsewhere)",
+      "verdict": "true-not-defect",
+      "why": "the spec lacks GET /segments/metrics, a route the docs document; the word fills no id, since get-segment puts a UUID there"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/segments/create-segment|POST /segments|Create Segment > Body Parameters|name|-",
+      "verdict": "true",
+      "why": "spec defect: the docs and resend-node v6.41.0 (2f0034e) CreateSegmentResponseSuccess carry name; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/token|-|Token > Authorization code grant|POST /oauth/token|-",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/token|-|Token > Authorization code grant|POST /oauth/token|-#2",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/token|-|Token > Authorization code grant|POST /oauth/token|-#3",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/token|-|Token > Authorization code grant|POST /oauth/token|-#4",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/token|-|Token > Authorization code grant|POST /oauth/token|-#5",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/revoke|-|Revoke Token > Body Parameters|POST /oauth/revoke|-",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/revoke|-|Revoke Token > Body Parameters|POST /oauth/revoke|-#2",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/revoke|-|Revoke Token > Body Parameters|POST /oauth/revoke|-#3",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/revoke|-|Revoke Token > Body Parameters|POST /oauth/revoke|-#4",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/register|-|Register Client > Response Fields|POST /oauth/register|-",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/register|-|Register Client > Response Fields|POST /oauth/register|-#2",
+      "verdict": "true-not-defect",
+      "why": "the spec has no OAuth paths (resend-openapi 52ced564); the docs document them, so the spec is the incomplete side"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/oauth/list-grants|GET /oauth/grants|List Grants > Query Parameters|data.resource|-",
+      "verdict": "true",
+      "why": "neither the spec nor resend-node v6.41.0 (2f0034e) (OAuthGrant) declares resource; blames the docs"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/retrieve-received-email|GET /emails/receiving/{email_id}|Retrieve Received Email > Response Fields|authentication|-",
+      "verdict": "true",
+      "why": "neither the spec nor resend-node v6.41.0 (2f0034e) GetReceivingEmailResponseSuccess has authentication; blames the docs"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/retrieve-received-email|GET /emails/receiving/{email_id}|Retrieve Received Email > Response Fields|raw|-",
+      "verdict": "true",
+      "why": "spec defect: resend-node v6.41.0 (2f0034e) declares raw {download_url, expires_at} as the docs show; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/retrieve-received-email|GET /emails/receiving/{email_id}|Retrieve Received Email > Response Fields|html_format|-",
+      "verdict": "true",
+      "why": "html_format is a request option in resend-node v6.41.0 (2f0034e), not a response field, and the spec lacks it; blames the docs"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/update-email|PATCH /emails/{email_id}|Update Email > Body Parameters|id|-",
+      "verdict": "true",
+      "why": "spec defect: resend-node v6.41.0 (2f0034e) UpdateEmailResponseSuccess is {id, object} as the docs show; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-RESPONSE-FIELD|/docs/api-reference/emails/update-email|PATCH /emails/{email_id}|Update Email > Body Parameters|object|-",
+      "verdict": "true",
+      "why": "spec defect: resend-node v6.41.0 (2f0034e) UpdateEmailResponseSuccess is {id, object} as the docs show; blames the spec"
+    },
+    {
+      "key": "LS-DOCS-TAB-MISMATCH|/docs/api-reference/emails/get-metrics|GET /emails/metrics|Retrieve Metrics > Metrics|Node.js: argument broadcastId|cURL: no broadcastId in the request",
+      "verdict": "true",
+      "why": "the Node and Python tabs filter by broadcast_id with dimensions period,broadcast; the cURL tab sends dimensions period,domain and no broadcast_id: the tabs show different requests"
+    },
+    {
+      "key": "LS-DOCS-TAB-MISMATCH|/docs/api-reference/emails/get-metrics|GET /emails/metrics|Retrieve Metrics > Metrics|Python: argument broadcast_id|cURL: no broadcast_id in the request",
+      "verdict": "true",
+      "why": "the Node and Python tabs filter by broadcast_id with dimensions period,broadcast; the cURL tab sends dimensions period,domain and no broadcast_id: the tabs show different requests"
+    },
+    {
+      "key": "LS-DOCS-TAB-MISMATCH|/docs/api-reference/automations/create-automation|POST /automations|Create Automation > Body Parameters|Python: argument status|cURL: no status in the request",
+      "verdict": "true-not-defect",
+      "why": "the Python tab sets the optional status the cURL tab leaves out; both are valid requests"
+    },
+    {
+      "key": "LS-DOCS-TAB-MISMATCH|/docs/api-reference/topics/create-topic|POST /topics|Create Topic > Body Parameters|Python: argument description|cURL: no description in the request",
+      "verdict": "true-not-defect",
+      "why": "the Python tab sets the optional description the cURL tab leaves out; both are valid requests"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/authorize|-|-|POST /email|POST /emails",
+      "verdict": "true-not-defect",
+      "why": "the scopes prose names send routes (POST /email, /email/sending, /emails/sending) the spec does not declare; the docs describe routes the spec lacks"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/authorize|-|-|POST /email/sending|PATCH /emails/{email_id}",
+      "verdict": "true-not-defect",
+      "why": "the scopes prose names send routes (POST /email, /email/sending, /emails/sending) the spec does not declare; the docs describe routes the spec lacks"
+    },
+    {
+      "key": "LS-DOCS-UNKNOWN-ENDPOINT|/docs/api-reference/oauth/authorize|-|-|POST /emails/sending|sending fills {email_id} of /emails/{email_id} (sibling-literal)",
+      "verdict": "true-not-defect",
+      "why": "the scopes prose names send routes (POST /email, /email/sending, /emails/sending) the spec does not declare; the docs describe routes the spec lacks"
+    }
+  ]
+}
