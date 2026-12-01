@@ -15,11 +15,15 @@ import { createSpawner } from "../runtime/spawn.js";
 import { gateTargets } from "./gate-flags.js";
 import { startTsChecks, type TsChecks } from "./ts-check.js";
 
-/** `argv` is everything after `generate`. Undefined when generate starts them itself or runs no TypeScript gate. */
-export function startTsChecksAtEntry(argv: readonly string[], processEnv: Readonly<Record<string, string | undefined>> = process.env): TsChecks | string | undefined {
+/**
+ * `argv` is everything after `generate`; `proc` is the CLI's process, passed in by src/cli.ts the way
+ * src/runtime/bootstrap.ts takes it, so this module holds no ambient read. Undefined when generate starts the
+ * checkers itself or runs no TypeScript gate.
+ */
+export function startTsChecksAtEntry(argv: readonly string[], proc: { readonly env: Readonly<Record<string, string | undefined>> }): TsChecks | string | undefined {
   if (argv.some((value) => value === "--help" || value === "-h")) return undefined;
   if (argv.some((value) => value === "--env-file" || value.startsWith("--env-file="))) return undefined;
   const targets = gateTargets(argv);
   if ("error" in targets || !targets.targets.includes("ts")) return undefined;
-  return startTsChecks(createSpawner(buildEnvView({ processEnv })));
+  return startTsChecks(createSpawner(buildEnvView({ processEnv: proc.env })));
 }

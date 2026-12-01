@@ -25,7 +25,7 @@ async function main(): Promise<void> {
   if (row?.readsSource) void import("./read/isolate.js").then((reader) => reader.warmReader());
   // generate starts its typecheck processes next, before the runtime, the flag table and the command load: they load
   // the compiler and parse the standard library meanwhile, and their check is what ends a small kit's generate.
-  const tsChecks = row?.startsTypecheck ? (await import("./emit/ts-check-entry.js")).startTsChecksAtEntry(argv.slice(1)) : undefined;
+  const tsChecks = row?.startsTypecheck ? (await import("./emit/ts-check-entry.js")).startTsChecksAtEntry(argv.slice(1), process) : undefined;
   try {
     // The runtime reads the environment once, through an allowlist; .env is read only with --env-file.
     const { bootstrapRuntime } = await import("./runtime/bootstrap.js");
