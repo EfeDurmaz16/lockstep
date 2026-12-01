@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildChangeSet, type ChangeInput } from "../src/change/changeset.js";
 import { DEFAULT_POLICY } from "../src/change/model.js";
+import { runPrCheck } from "../src/commands/pr-check.js";
 import { externalRefs, oasdiffInput, onlyLocalRefsInText } from "../src/change/wire/oasdiff.js";
 import { inputsOf } from "../src/kit/inputs.js";
 import { createRuntimeContext, type RuntimeContext } from "../src/runtime/context.js";
@@ -159,6 +160,27 @@ describe("buildChangeSet never lets oasdiff follow a ref", () => {
     expect(set.engine).toMatchObject({ name: "native", why: "external-refs" });
     expect(hits).toEqual([]);
   });
+
+  // Main read a split spec and failed pr-check on a break in the sibling file. Through the loader's bundle
+  // the pinned oasdiff sees the break; a sibling outside the spec's folder is not read and goes native.
+  it.skipIf(!existsSync(pinned))("with the real pinned oasdiff, a break in a sibling file fails pr-check; a ref out of the folder is reduced", async () => {
+    const dir = join(root, "split-real");
+    const ref = (path: string) => `                $ref: '${path}#/Me'`;
+    const a = write(join(dir, "a", "openapi.yaml"), spec(ref("./schemas.yaml")));
+    write(join(dir, "a", "schemas.yaml"), "Me:\n  type: object\n  required: [name]\n  properties:\n    name: { type: string }\n    id: { type: string }\n");
+    const b = write(join(dir, "b", "openapi.yaml"), spec(ref("./schemas.yaml")));
+    write(join(dir, "b", "schemas.yaml"), "Me:\n  type: object\n  properties:\n    id: { type: string }\n");
+    const set = await buildChangeSet({ base: sideAt(a), head: sideAt(b), policy: DEFAULT_POLICY }, runtimeWith(pinned));
+    expect(set.engine).toMatchObject({ name: "oasdiff" });
+    expect(set.verdict).toMatchObject({ conclusion: "failure", reducedCoverage: false });
+    expect(set.causes.some((cause) => cause.severity === "high" && /required-property-removed/.test(cause.rule))).toBe(true);
+    let out = "";
+    const io = { out: async (text: string) => void (out += text), err: () => undefined };
+    expect(await runPrCheck([b, "--base-spec", a], io, runtimeWith(pinned), { cwd: dir, env: {} }), out).toBe(1);
+    const c = write(join(dir, "c", "openapi.yaml"), spec(ref("../a/schemas.yaml")));
+    const outside = await buildChangeSet({ base: sideAt(a), head: sideAt(c), policy: DEFAULT_POLICY }, runtimeWith(pinned));
+    expect(outside.engine).toMatchObject({ name: "native", why: "external-refs", coverage: "reduced" });
+  }, 60_000);
 });
 
 describe("a dialect oasdiff does not read is reduced coverage, never full", () => {
