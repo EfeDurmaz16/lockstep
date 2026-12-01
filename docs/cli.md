@@ -33,13 +33,16 @@ pnpm lockstep help --all
 | `check --legacy` | Removed with the engine `check` ran on before: exit 2, with the replacement named. `--no-sweep`, `--require-oracle` and `--ir` are refused the same way |
 | `propose` | High-signal scenarios. Humans replace `TODO_*` |
 | `serve` | Reference server from the model |
-| `diff` | Predicted impact. Exit 0 |
-| `diff --observe` | Executed impact on the v2 reference API |
-| `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone |
-| `regenerate` | Which generated files change |
-| `pr-check --base <ref>` | Spec pull request: breaking changes, methods and files per SDK, docs lines affected. Posts one comment and a check run with `--write`. See [github.md](github.md) |
-| `bump --base <ref>` | Semver bump per SDK and a changelog entry from the diff. `--write` sets `publish.version` and `CHANGELOG.md` |
-| `sync` | One fix pull request per generated SDK repository, one issue per hand-written one. Dry run unless `--write` |
+| `diff` | The ChangeSet between two specs: wire causes, CLI and MCP surface changes, the version each package needs, the verdict. Exit 0 on a predicted break (1 with `--fail-on-predicted`), 3 on the reduced native fallback. `--engine auto\|oasdiff\|native`, `--offline`, `--files`. See [change-impact.md](change-impact.md) |
+| `diff --observe` | Probe the stand-in of the new spec. Results are labeled stand-in, never observed |
+| `diff --observe --base-url` | Live GET probes. Exit 1 only if a predicted removal is gone. Only these results are observed |
+| `regenerate` | Which generated files change, per package (the same as `diff --files`) |
+| `pr-check --base <ref>` | Spec pull request: each breaking cause on its spec line, the version each package needs, and whether `.lockstep/release.json` proposes it. One comment and a check run with `--write`. `--approve <fingerprint> --reason` writes a lasting approval. See [github.md](github.md) |
+| `bump --base <ref>` | The level each package needs and the kit's next version. `--write` records it in the kit's `.lockstep/release.json`; a rerun on the same pair writes nothing. Then `generate` renders `CHANGELOG.md` |
+| `sync` | The release train: one rolling pull request per generated target on `lockstep/<id>`, one issue per hand-written target, 0 writes on a rerun. Dry run unless `--write`. See [train.md](train.md) |
+| `verify` | The drift gate: the kit against `artifact-manifest.json` and a fresh generation. Exit 0 clean, custom or generator upgrade (1 with `--strict`), 1 drift, 2 no record. `--published npm\|pypi` compares the registry package. See [custom-code.md](custom-code.md) for sealed hand edits |
+| `generate --dry-run`, `--pristine` | List what generate would write; drop every sealed hand edit and write the kit as generated |
+| `doctor` | Tools, versions, the cached differ and the kit's recorded generator. `--online`, `--json`. Exit 1 when a required tool is missing |
 | `audit` | Published clients against the spec on real HTTP, on the evidence engine: each configured client is a subject, scenarios are authored flows. Read-only on a live API unless `live.allowWrites` names its host. Writes `report.json`, `REPORT.md`, `report.html` and `repro/` ([audit.md](audit.md)) |
 | `audit --explain` | Also print what each finding code that was raised means |
 | `audit --demo` | Harbor before/after folders and `harbor-demo.html` |

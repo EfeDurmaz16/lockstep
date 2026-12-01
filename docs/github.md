@@ -6,8 +6,8 @@ Lockstep and nothing leaves your runners except calls to the GitHub REST API.
 | Command | When | What it leaves on GitHub |
 | --- | --- | --- |
 | `lockstep pr-check` | a pull request edits the spec | one comment on the pull request, one check run, annotations on the spec lines, a job summary |
-| `lockstep bump` | before a release | nothing. It sets `publish.version` and writes `CHANGELOG.md` locally |
-| `lockstep sync` | the spec lands on the default branch | one pull request per generated SDK repository, one issue per hand-written SDK repository |
+| `lockstep bump` | before a release | nothing. It writes `.lockstep/release.json` in the kit; `lockstep generate` renders `CHANGELOG.md` from it |
+| `lockstep sync` | the spec lands on the default branch | one rolling pull request per generated target on `lockstep/<id>`, one issue per hand-written target (see docs/train.md) |
 
 Read this first:
 
@@ -28,6 +28,8 @@ Read this first:
   by GitHub is scrubbed of it before it is shown.
 - **Hand-written code is never edited.** For an SDK Lockstep did not generate
   it opens an issue with file and line. It does not guess a fix.
+- **Nothing is written under `.github/workflows`.** A sync target whose change
+  would touch a workflow file is blocked before any write.
 
 ## Permissions
 
@@ -50,10 +52,9 @@ a fine-grained personal access token, stored as a secret and passed as
 | Repository permission | Access | Why |
 | --- | --- | --- |
 | Metadata | read | find the default branch |
-| Contents | read and write | read the current kit; write the tree, commit and `lockstep/sync-<id>` branch |
+| Contents | read and write | read the current kit; write the tree, commit and `lockstep/<id>` branch |
 | Pull requests | read and write | find, open and edit the fix pull request (generated SDKs) |
 | Issues | read and write | find, open, edit and close the issue (hand-written SDKs) |
-| Workflows | read and write | only if the fleet file sets `allowWorkflows: true` |
 
 `LOCKSTEP_GITHUB_TOKEN` is used when set, otherwise `GITHUB_TOKEN`. Without
 either, commands still run: they plan offline and say that GitHub was not read.
@@ -69,15 +70,18 @@ lockstep pr-check openapi.yaml --base origin/main            # dry run, prints t
 lockstep pr-check openapi.yaml --base origin/main --write    # posts it
 ```
 
-It compares the spec to its version at the merge base with `--base` and reports:
+It compares the spec to its version at the merge base with `--base` (or the file
+`--base-spec` names) and builds the same ChangeSet `lockstep diff` prints. It reports:
 
-- each change, with the spec line that caused it and one sentence on what breaks;
-- per surface (TypeScript, Python, Go, CLI, MCP): methods added, removed or
-  changed, the files that regenerate, and the version bump;
-- docs lines that call a changed operation, in the generated README and
-  quickstarts and in your own docs folders (`--docs dir`, or `docs:` in the
-  fleet file);
-- for each hand-written SDK in the fleet file, where the change lands in its code.
+- each wire change, grouped into causes with a stable fingerprint, on the spec
+  line that caused it, with the engine's sentence;
+- the CLI and MCP symbols each cause changes, and the version each package needs;
+- whether the kit's `.lockstep/release.json` already proposes that version.
+
+The wire engine is oasdiff 1.38.0, pinned by sha256 and downloaded once. When it
+cannot be had, the native differ runs, the comment says REDUCED WIRE COVERAGE,
+and a run that would pass exits 3 with a neutral check. `--engine native` chooses
+the native differ on purpose. `--offline` never downloads.
 
 The verdict:
 
@@ -87,9 +91,12 @@ The verdict:
 | `observed` | a predicted break also failed against a reference server built from the new spec (needs `--observe`) |
 | `never` | never. The comment is still posted |
 
-A failing verdict passes once a human accepts it: add the label
-`lockstep:breaking-ok` to the pull request and rerun, or pass `--allow-breaking`.
-The comment then reads "accepted" and the annotations drop from error to warning.
+A failing verdict passes once a human accepts it. For one run: add the label
+`lockstep:breaking-ok` to the pull request and rerun (the labels are read from
+GitHub, so a label added after the event counts), or pass `--allow-breaking`.
+For good: `lockstep pr-check --approve <fingerprint> --reason <text>` writes an
+entry to `lockstep-baseline.json` (`--expires YYYY-MM-DD`, `--ticket id`), which
+you commit. An approved cause no longer fails the check.
 
 When there is no earlier spec to compare (the file is new, or no base was
 given), the check is neutral with the title "No base spec to compare". It is
@@ -97,7 +104,7 @@ never green. A spec moved on this branch is followed to its old path: by git's
 rename detection, or, when the move also rewrote the file, by the one deleted
 file with the same name.
 
-Exit code: 1 when failing, 0 otherwise (also when neutral), 2 on a usage error.
+Exit code: 1 when failing, 0 otherwise (also when neutral with no base), 3 when it would pass only on the reduced native fallback, 2 on a usage error, an engine refusal or failure, or a GitHub API that does not answer within 20 seconds.
 
 Outputs besides the comment:
 
@@ -146,235 +153,50 @@ comments that do not overwrite each other.
 ## Version bump and changelog
 
 ```sh
-lockstep bump openapi.yaml --base v1.4.0            # prints the decision and the changelog entry
-lockstep bump openapi.yaml --base v1.4.0 --write    # sets publish.version, writes CHANGELOG.md
-lockstep generate                                    # rebuilds the kit at the new version
+lockstep bump openapi.yaml --base v1.4.0            # prints the decision per package and for the kit
+lockstep bump openapi.yaml --base v1.4.0 --write    # records the release in .lockstep/release.json
+lockstep generate                                    # renders CHANGELOG.md and MIGRATION.md from the record
 ```
 
-| The diff has | Bump at 1.0.0 or later | Bump below 1.0.0 |
+| The change | Bump at 1.0.0 or later | Bump below 1.0.0 |
 | --- | --- | --- |
-| a breaking change | major | minor |
-| a new operation, field, enum value or error status | minor | patch |
+| breaks a caller | major | minor |
+| adds an operation, a field, an enum value or an error status | minor | patch |
 | any other change to generated code | patch | patch |
 | nothing that changes generated code | none | none |
 
-The bump is decided per SDK: a change that leaves one SDK's generated code
-byte-identical does not release that SDK. A kit publishes its SDKs under one
-version, so the kit takes the highest.
+A required level is decided per package (TypeScript, Python, Go, CLI, MCP). A kit
+publishes its packages under one version, so the kit takes the highest. Until the
+language lanes land, the TypeScript, Python and Go levels come from the wire
+change alone and are marked unproven. A pre-release version moves the way
+`npm version` moves it (`1.0.0-rc.1` with a major gives `1.0.0`).
 
-A version with a pre-release suffix (`1.0.0-rc.1`) is not bumped. Set
-`publish.version` by hand.
+The record is keyed by the base and head spec digests. A second `bump --write` on
+the same pair says "Already bumped" and writes nothing; when the change on the
+branch grows, the unshipped entry is replaced in place. `generate --previous` is
+retired: it prints that it was not read and points here.
 
-The version is bumped from the base side, not from the working tree, so
-`bump --write`, `generate`, `bump --write` moves the version once:
+## Release train: pull requests and issues in SDK repositories
 
-1. With `--base <git ref>`: the kit's `release-manifest.json`, else
-   `publish.version` in `lockstep.yaml`, as they were at the merge base.
-2. Otherwise, the newest `CHANGELOG.md` section, when an earlier bump of the
-   same base spec wrote it. Each section `bump` writes carries a hidden line
-   with the version it was measured from and a digest of the base spec.
-3. Otherwise the working tree, for a first bump.
-
-When the result is already in place, `bump --write` says "Already bumped" and
-writes nothing. When the diff grows on the same branch (an additive change
-becomes breaking), the bump is measured from the same base again, and the
-section from the earlier bump, which never shipped, is replaced.
-
-The changelog entry has no date, so the same diff always gives the same bytes.
-`CHANGELOG.md` written by `bump` starts with `<!-- lockstep:changelog -->`.
-`lockstep generate` and `lockstep artifact-proof` keep a file that starts with
-that line and treat it as an input. A `CHANGELOG.md` without the line is
-regenerated as before.
-
-## Fix pull requests and issues
-
-`sync` needs a fleet file that lists the SDK repositories. It looks for
-`.lockstep/fleet.yml`, or takes `--fleet <file>`.
-
-```yaml
-# .lockstep/fleet.yml
-sdks:
-  - id: sdk                    # part of the branch name and of the markers. Do not rename it
-    repo: acme/acme-sdk
-    kind: generated            # default
-    path: .                    # folder in that repository that holds the kit
-    # base: main               # default: the repository's default branch
-    # branch: lockstep/sync-sdk
-    # include: ["sdk.py", "src/**", "pyproject.toml"]   # sync only some kit files
-    # draft: true
-    # allowWorkflows: true     # allow writing under .github/workflows
-  - id: python
-    repo: acme/acme-python
-    kind: handwritten
-    language: python           # typescript, python or go: which files to scan
-    checkout: sdks/acme-python # a local checkout, relative to the repository root
-    # labels: [lockstep]
-docs:
-  - docs                       # folders of Markdown scanned for affected examples
-```
-
-```sh
-lockstep sync openapi.yaml                       # dry run
-lockstep sync openapi.yaml --write               # send
-lockstep sync openapi.yaml --only sdk --write    # one SDK
-```
-
-### Generated SDK repositories
-
-For each one, `sync`:
-
-1. Reads the repository at its base branch: the spec it was last generated
-   from, its version, its changelog, its `lockstep.lock`, and the list of files
-   the last generation owned.
-2. Regenerates the kit from the current spec. If nothing differs, it stops.
-3. Diffs the old spec against the new one, bumps the version, and writes the
-   changelog entry.
-4. Writes one commit on top of the base branch tip, on `lockstep/sync-<id>`,
-   and opens or updates the pull request. The body lists every change in a
-   sentence, the version bump, the files by SDK, and a link to the spec change.
-
-What it refuses to do, and says so with exit code 1:
-
-| Situation | What happens |
-| --- | --- |
-| The sync branch has a commit Lockstep did not write | Blocked. It will not overwrite a human's commit. Move the commit, or pass `--force-branch`. A merge of the base branch into the sync branch (GitHub's "Update branch" button) is not a human's commit and does not block |
-| The sync branch moved between reading it and writing | Refused before any write. Nothing is overwritten. Rerun to plan against the new tip |
-| The pull request for this exact change was closed without merging | Blocked. It is not reopened. A later spec change opens a new one |
-| The repository is too large to list in one request | Refused, because stale generated files could be missed |
-| A kit path falls under `.github/workflows/` | Left out and named in the pull request body, unless `allowWorkflows: true`. That holds for deleting a workflow the kit stopped emitting too |
-
-A file the previous generation owned and the new one no longer emits is deleted
-in the same commit. Files Lockstep never generated are not touched.
-
-The branch is moved before the pull request is created. If a run dies between
-the two, the next run finds the branch, sees its own commit, and opens the
-pull request.
-
-### Hand-written SDK repositories
-
-`sync` reads the checkout and looks for each operation's route as a string,
-with the HTTP method next to it. It then opens or updates one issue with:
-
-- calls to operations the spec removed, with file and line;
-- changes this SDK must follow: for an operation the SDK calls, each spec
-  change that reaches code the SDK owns, with file, line, the enclosing
-  function, and one sentence per change, as a checkbox;
-- operations in the spec that the SDK never calls, with the closest existing code.
-
-A change is listed only where the SDK models what changed: an enum value it
-still spells, a field it declares without null, a type it defines that lacks a
-new or newly required field. An SDK that passes request and response bodies
-through untyped has nothing to change for a new required field, so that is
-not listed. A change to the operation itself (status, auth, deprecation) is
-always listed.
-
-The issue tracks the SDK, not one push. Changed and removed items are kept in
-a hidden line of the issue body and merged with each run's spec diff, so a
-push that does not touch the spec, or a run with no base, keeps them. An item
-leaves the list when:
-
-- the scan shows the code handles it (the field now allows null, the type now
-  declares the field, the enum value is gone, the call to a removed operation
-  is gone), or
-- a human ticks its box in the issue. One tick resolves the change under every
-  operation that listed it.
-
-The issue is closed only when nothing is left: no open item and no missing
-operation. An empty spec diff alone never closes it. `sync` prints what it
-carried and what it resolved, and why.
-
-If the repository has more open issues than `sync` will read (1000) and none
-is the Lockstep issue, it refuses to open one, because it could be a duplicate.
-
-Limits of the scan: it is a text search, not a parser. It reads a route
-written as one literal (`"/v1/customers"`, `f"/v1/customers/{id}"`,
-`` `/v1/customers/${id}` ``), with a base URL in front of it
-(`f"{base_url}/v1/customers"`), or with the last id added on
-(`"/v1/customers/" + id`). A route assembled by a helper function
-(`f"{inbox_path(id)}/threads"`) is not followed, so that operation shows as
-missing when it is not. A route is never credited to a shorter one that it
-ends with: `/threads/{id}/emails` is not `/emails`. Comments, Python
-docstrings and `/* */` blocks are skipped. Only TypeScript or JavaScript,
-Python and Go files are read. Without `checkout:` the issue lists the changes
-with no file and line.
-
-Checked on resend 2.51.0 (Python, hand-written) against its 142-operation
-spec: 109 operations found, every sampled file and line correct.
-
-### Dry run output
-
-A dry run writes to `--out` (default `.lockstep/sync`):
-
-| File | Content |
-| --- | --- |
-| `<id>.patch` | the change as a unified diff. `git apply` accepts it in the SDK repository |
-| `<id>.pr.md` | the pull request title and body |
-| `<id>.issue.md` | the issue title and body |
-| `plan.json` | the action per SDK and the write requests that would be sent |
-
-With a token, a dry run reads the SDK repositories, so the plan says "would
-update #12" or "already carries this change". Without one it compares against
-the kit that `--base` generates and says that GitHub was not read.
-
-Workflow for the spec repository:
-
-```yaml
-name: Sync SDKs
-on:
-  push:
-    branches: [main]
-    paths: [openapi.yaml]
-permissions:
-  contents: read
-jobs:
-  sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0   # the commit before the push must be present to read the old spec
-          persist-credentials: false
-      # Only for hand-written SDKs:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          repository: acme/acme-python
-          path: sdks/acme-python
-          token: ${{ secrets.LOCKSTEP_GITHUB_TOKEN }}
-          persist-credentials: false
-      # Install the lockstep CLI here. See docs/install.md.
-      - run: lockstep sync openapi.yaml --write
-        env:
-          LOCKSTEP_GITHUB_TOKEN: ${{ secrets.LOCKSTEP_GITHUB_TOKEN }}
-```
-
-On a `push` event `sync` compares the spec against the commit before the push
-(`github.event.before`), so no `--base` is needed. Outside a push, pass
-`--base <git ref>` or `--base-spec <file>`. When there is no base, or the
-commit before the push is not in a shallow checkout, `sync` says so: it cannot
-list what this push changed, and it keeps the items already open on each
-hand-written SDK's issue. Generated SDKs do not need a base: their pull request
-is built from the spec the SDK repository was last generated from.
+`lockstep sync` is the release train. Its file, its rules and its exit codes are
+in docs/train.md. A legacy `.lockstep/fleet.yml` is still read, with a notice to
+move it to `.lockstep/train.yml`.
 
 ## Rehearsing without GitHub
 
-`examples/harbor/fleet.yml` lists one generated SDK and the two hand-written
-Harbor clients under `examples/harbor/clients`. With no token set, every
-command plans offline and sends nothing:
+With no token set, `pr-check` and `sync` plan offline and send nothing:
 
 ```sh
 pnpm build
 cd examples/harbor
-node ../../dist/src/cli.js pr-check openapi-v2.yaml --base-spec openapi.yaml --fleet fleet.yml
+node ../../dist/src/cli.js pr-check openapi-v2.yaml --base-spec openapi.yaml
 node ../../dist/src/cli.js sync openapi-v2.yaml --base-spec openapi.yaml --fleet fleet.yml --out /tmp/harbor-sync
 ```
 
-`src/github/fake.ts` is an in-memory GitHub API that records every request.
-The tests run against it, and you can too:
-
-```sh
-node dist/src/github/fake.js 4010 acme/acme-sdk
-GITHUB_API_URL=http://127.0.0.1:4010 LOCKSTEP_GITHUB_TOKEN=local lockstep sync openapi.yaml --write
-```
+`canary/run.mjs` runs the whole loop (generate, verify, pr-check, bump, sync and a
+verify of the rolling pull request) against a GitHub REST fake on a loopback
+socket; see canary/README.md. The tests use the fake in `test/helpers/github-fake.ts`;
+nothing in src ships a fake.
 
 `GITHUB_API_URL` also points the commands at GitHub Enterprise Server.
 Requests pin `X-GitHub-Api-Version: 2022-11-28`.
@@ -384,4 +206,5 @@ Requests pin `X-GitHub-Api-Version: 2022-11-28`.
 - A hosted GitHub App. Everything here runs in your Actions with your token.
 - Reading a hand-written SDK through the API. It needs a local checkout.
 - A regression-test pull request for hand-written SDKs. Only the issue is opened.
+- `sync --adopt`: a repository with no `artifact-manifest.json` is blocked until a kit is generated and committed there.
 - Closing a stale sync pull request when the spec change is reverted.

@@ -1,45 +1,47 @@
 # Change impact
 
-`lockstep diff` compares two OpenAPI documents through the IR.
+`lockstep diff old.yaml new.yaml` builds one ChangeSet for a spec change. `pr-check`, `bump` and `sync` build the
+same one. It holds:
 
-It is a semantic spec diff with a surface hit list. It is not HTTP. If the spec lies, the impact report lies.
+- **Wire changes.** oasdiff 1.38.0 rows (pinned by sha256; see DECISIONS.md, 2026-12-01), each with its rule id,
+  level, direction, the operation it lands on and its spec line, grouped into causes with a stable fingerprint. A
+  cause shared by many operations is one cause, not many rows.
+- **Surface changes.** What each cause does to the CLI and MCP surfaces of the kit, read from the client model:
+  a flag that became required, a removed enum value a flag accepted, a renamed tool property. Each one names the
+  symbol the user types (`acme widgets list --region`).
+- **Decisions.** The level each package needs and the kit's next version. TypeScript, Python and Go levels come from
+  the wire change alone until their surface lanes land, and are marked unproven.
+- **The verdict.** Fails on a breaking cause nobody approved. It never says "No API change" when a wire change or a
+  generated file differs.
 
-Predicted and observed are different evidence. A report with 73 predicted breaking changes and 0 gone is not a live break. `diff` exits 0. `diff --observe --base-url` exits 1 only when a predicted removal is gone on the wire.
+It is a spec diff, not HTTP. If the spec lies, the report lies.
 
-## What it detects
+## The engine
 
-| Category | Kind | Example |
-| --- | --- | --- |
-| nullable false → true | breaking | Customer.email |
-| enum value removed | breaking | Order.status cancelled |
-| required field added | breaking | NewShipment.country |
-| operation removed | breaking | |
-| path or method change | breaking | |
-| type kind change | breaking | string → integer |
-| field removed | breaking | |
-| auth none → bearer | breaking | |
-| field added (optional) | safe | Customer.note |
-| operation added | safe | listShipments |
-| enum value added | safe | |
-| deprecated | warning | |
-| success status change | warning | |
+`auto` (the default) uses `LOCKSTEP_OASDIFF` when it reports 1.38.0, else the cached binary (its sha256 rechecked on
+every start), else downloads the release from GitHub and checks its sha256 before unpacking. When none of that works
+the native graph differ runs: the first line says `REDUCED WIRE COVERAGE` and a run that would pass exits 3.
+`--engine native` chooses it on purpose and drops the warning; `--engine oasdiff` refuses to run without the binary
+(exit 2). `--offline` never downloads. Swagger 2.0 and GraphQL always use the native differ, because oasdiff 1.38.0
+does not read Swagger 2.0 schema changes.
 
-Rename vs delete+add is two events. We do not guess renames.
+## Predicted and observed
 
-## Surfaces named
+`diff` is predicted and exits 0 on a predicted break (1 with `--fail-on-predicted`). `diff --observe` probes the
+stand-in of the new spec; those results are labeled stand-in. Only `diff --observe --base-url <url>` against a live
+API is observed, and it exits 1 only when a predicted removal is gone on the wire. It sends GET only.
 
-sdk.ts, sdk.py, the Go service method (`Orders.Get`), CLI `resource verb`, the code-mode `mcp.ts` catalog entry or classic tool definition, docs path, skill pack, scenarios that call the operation.
-
-## Harbor measurement
+## Harbor
 
 ```text
-pnpm lockstep diff --observe
+pnpm lockstep diff examples/harbor/openapi.yaml examples/harbor/openapi-v2.yaml
 ```
 
-From this repository, `lockstep.yaml` already names the Harbor pair.
+Harbor v2 makes `Customer.email` nullable, removes the `cancelled` order status, requires `country` on a new
+shipment and adds `listShipments`. `diff --files` (or `lockstep regenerate`) lists the generated files each package
+changes; `bump` says the version.
 
-3 predicted breaking, 2 safe. Country and cancelled fail against the v2 reference API. Email becoming nullable stays predicted.
+## Output
 
-Observed: missing `country` and `status: cancelled` fail against the v2 reference API. Email becoming nullable does not fail until a client validates the response. Tested in `test/impact.test.ts`.
-
-`lockstep regenerate` compares generated surfaces after the spec change. Harbor v2 adds `listShipments`.
+`--json` prints the ChangeSet (`format: lockstep.changeset/1`): `engine`, `wire`, `causes`, `surface`, `snapshots`,
+`files`, `decisions`, `kit`, `api`, `verdict`, `findings` and `notes`. With `--observe` it also carries `observe` and `observed`.
