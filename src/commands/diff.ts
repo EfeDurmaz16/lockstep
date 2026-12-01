@@ -8,7 +8,10 @@
 // passed but rests on the native fallback with reduced wire coverage (pass --engine native to choose it).
 import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy, SurfaceTarget } from "../change/model.js";
-import { observeChangeSet, observeSummary, type ObserveResult } from "../change/observe.js";
+import type { ObserveResult } from "../change/observe.js";
+
+/** The observe module loads the check engine; it is imported only when a probe runs. */
+let observing: typeof import("../change/observe.js") | undefined;
 import { policyOf } from "../change/policy.js";
 import { renderTerminal } from "../change/render/terminal.js";
 import { fixedGeneratorRef, lockstepVersion } from "../generator-identity.js";
@@ -233,10 +236,10 @@ export async function runDiff(argv: readonly string[], io: CommandIo, runtime: R
     const baseUrl = valueOf(args, "--base-url");
     if (args.booleans.has("--observe")) {
       const token = valueOf(args, "--token");
-      observe = await observeChangeSet(set, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, { ...(baseUrl ? { baseUrl } : {}), ...(token ? { token } : {}) }, runtime);
+      observe = await (observing ??= await import("../change/observe.js")).observeChangeSet(set, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, { ...(baseUrl ? { baseUrl } : {}), ...(token ? { token } : {}) }, runtime);
     }
     if (args.booleans.has("--json")) {
-      const extra = observe ? { observe: observeSummary(set, observe, baseUrl ? "base-url" : "stand-in"), observed: observe } : {};
+      const extra = observe ? { observe: observing!.observeSummary(set, observe, baseUrl ? "base-url" : "stand-in"), observed: observe } : {};
       await io.out(changeSetJson({ ...set, ...extra }));
     } else {
       await io.out(renderTerminal({ set, specPath: input.labels?.head ?? input.head.spec.input, ...(observe ? { observe } : {}), detail: true }));

@@ -20,11 +20,9 @@ import type { ClientModel } from "../client/model.js";
 import { planClient } from "../client/plan.js";
 import type { Evidence, Finding } from "../findings/types.js";
 import { makeFinding } from "../findings/fingerprint.js";
-import { toLegacyIr } from "../graph/legacy.js";
 import { openApi } from "../graph/lower.js";
 import type { ApiGraph, GraphIndex } from "../graph/types.js";
 import { isGraphqlSource } from "../graphql.js";
-import { generateKit, kitFiles } from "../kit/generate.js";
 import type { GenerationInputs } from "../kit/inputs.js";
 import { projectLoadOptions } from "../project.js";
 import type { RuntimeContext } from "../runtime/context.js";
@@ -148,7 +146,9 @@ export function loadedSpec(inputs: GenerationInputs): { doc: SourceDocument; gra
   return { doc: side.doc, graph: side.graph };
 }
 
-function kitOf(side: Side): Record<string, string> {
+/** Kit generation loads every emitter; most diffs never need it, so it is imported on first use. */
+async function kitOf(side: Side): Promise<Record<string, string>> {
+  const [{ toLegacyIr }, { generateKit, kitFiles }] = await Promise.all([import("../graph/legacy.js"), import("../kit/generate.js")]);
   const view = toLegacyIr(side.graph, side.doc.dialect === "graphql" ? {} : { doc: side.doc });
   return kitFiles(generateKit(side.graph, side.inputs, { view }));
 }
@@ -398,8 +398,8 @@ export async function buildChangeSet(input: ChangeInput, runtime: RuntimeContext
 
   const files: Record<PackageKey | "docs" | "release", readonly FileDelta[]> = { ...emptyRecord<readonly FileDelta[]>(keys, () => []), docs: [], release: [] };
   if (needKits) {
-    const baseTree = treeOfFiles(kitOf(base));
-    const headTree = treeOfFiles(kitOf(head));
+    const baseTree = treeOfFiles(await kitOf(base));
+    const headTree = treeOfFiles(await kitOf(head));
     const byOwner = new Map<FileOwner, FileDelta[]>();
     for (const { owner, ...delta } of diffKitFiles(baseTree, headTree)) {
       const list = byOwner.get(owner) ?? [];

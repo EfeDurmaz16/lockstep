@@ -13,7 +13,10 @@ import { basename, dirname, join, resolve } from "node:path";
 import { approve, BREAKING_OK_LABEL } from "../change/approvals.js";
 import { buildChangeSet, changeSetJson, loadedSpec, type ChangeInput } from "../change/changeset.js";
 import type { ChangeSet, ReleasePolicy } from "../change/model.js";
-import { observeChangeSet, observeSummary, type ObserveResult } from "../change/observe.js";
+import type { ObserveResult } from "../change/observe.js";
+
+/** The observe module loads the check engine; it is imported only when a probe runs. */
+let observeModule: typeof import("../change/observe.js") | undefined;
 import { policyOf } from "../change/policy.js";
 import { renderAnnotations } from "../change/render/annotations.js";
 import { commentMarker, renderComment } from "../change/render/pr-comment.js";
@@ -348,7 +351,7 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
           baseline: loadBaseline(baselinePath),
         };
         const built = oneLineSet(await buildChangeSet(input, runtime, engineOptions(args)));
-        if (observing) observe = await observeChangeSet(built, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, {}, runtime);
+        if (observing) observe = await (observeModule ??= await import("../change/observe.js")).observeChangeSet(built, { base: loadedSpec(input.base), head: loadedSpec(input.head) }, {}, runtime);
         return built;
       };
       set = await build();
@@ -408,7 +411,7 @@ export async function runPrCheck(argv: readonly string[], io: CommandIo, runtime
 
     if (args.booleans.has("--json")) {
       const planned = client.planned.map((row) => ({ method: row.method, path: row.path, summary: row.summary }));
-      const extra = { comment, github, planned, ...(observe && set ? { observe: observeSummary(set, observe, "stand-in"), observed: observe } : {}), ...(set ? {} : { noBase: located.noBase ?? "no base" }) };
+      const extra = { comment, github, planned, ...(observe && set ? { observe: observeModule!.observeSummary(set, observe, "stand-in"), observed: observe } : {}), ...(set ? {} : { noBase: located.noBase ?? "no base" }) };
       await io.out(set ? changeSetJson({ ...set, ...extra }) : `${JSON.stringify({ verdict: { conclusion, title, noChange: false, reducedCoverage: false }, specPath, findings: [], ...extra }, null, 2)}\n`);
     } else {
       await io.out([
