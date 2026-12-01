@@ -507,7 +507,10 @@ async function runGo(
   const module = goModulePath(sdk.root!);
   if (!module) return { skipped: { reason: "sdk-not-runnable", detail: `${sdk.artifact} has no go.mod with a module line` } };
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "go.mod"), `module lockstep.snippet/docs\n\ngo 1.21\n\nrequire ${module} v0.0.0\n\nreplace ${module} => ${sdk.root}\n`);
+  // A module path ending in /vN (github.com/stripe/stripe-go/v87) needs a vN version in require; v0.0.0 is a go.mod error.
+  const major = /\/v(\d+)$/.exec(module)?.[1];
+  const version = major && Number(major) >= 2 ? `v${major}.0.0` : "v0.0.0";
+  writeFileSync(join(dir, "go.mod"), `module lockstep.snippet/docs\n\ngo 1.21\n\nrequire ${module} ${version}\n\nreplace ${module} => ${sdk.root}\n`);
   const file = join(dir, "main.go");
   writeFileSync(file, wrapGo(block.code, sessionImports));
   const env: Record<string, string> = {
