@@ -12,7 +12,7 @@ import { invocationCwd, resolveProject, resolveUserPath } from "../project.js";
 import type { CommandContext } from "./registry.js";
 
 const VALUE_FLAGS = new Set([
-  "--spec", "--sdk", "--cli", "--cli-source", "--base-url", "--format", "--out", "--max-pages", "--delay-ms", "--host", "--config",
+  "--spec", "--sdk", "--cli", "--cli-source", "--base-url", "--format", "--out", "--max-pages", "--delay-ms", "--reuse-pages", "--host", "--config",
   "--set", "--baseline", "--site-out", "--patch",
 ]);
 const BOOLEAN_FLAGS = new Set(["--execute", "--strict", "--json", "--help", "-h", "--run", "--no-agent-docs", "--write"]);
@@ -34,6 +34,8 @@ export interface DocsCheckArgs {
   out?: string;
   maxPages?: number;
   delayMs?: number;
+  /** --reuse-pages MINUTES: pages stored by an earlier run less than this long ago are used with no request. */
+  reusePages?: number;
   hosts: string[];
   strict: boolean;
   config?: string;
@@ -79,6 +81,7 @@ export function parseDocsCheckArgs(argv: readonly string[]): DocsCheckArgs {
   };
   const maxPages = number("--max-pages");
   const delayMs = number("--delay-ms");
+  const reusePages = number("--reuse-pages");
   const baseUrl = values.get("--base-url")?.[0];
   if (baseUrl && !/^https?:\/\//.test(baseUrl)) throw new UsageError("--base-url must be an http(s) URL");
   if (baseUrl && booleans.has("--execute")) throw new UsageError("--execute uses the stand-in API; --base-url uses a live API. Pick one.");
@@ -107,6 +110,7 @@ export function parseDocsCheckArgs(argv: readonly string[]): DocsCheckArgs {
     ...(one("--out") !== undefined ? { out: one("--out")! } : {}),
     ...(maxPages !== undefined ? { maxPages } : {}),
     ...(delayMs !== undefined ? { delayMs } : {}),
+    ...(reusePages !== undefined ? { reusePages } : {}),
     hosts: values.get("--host") ?? [],
     strict: booleans.has("--strict"),
     ...(one("--config") !== undefined ? { config: one("--config")! } : {}),
@@ -155,7 +159,7 @@ export async function run({ argv, runtime, stdout, stderr }: CommandContext): Pr
       hosts: args.hosts,
       mode: args.baseUrl ? { live: args.baseUrl } : args.execute ? "execute" : "static",
       run: args.run,
-      budget: { ...(args.maxPages !== undefined ? { maxPages: args.maxPages } : {}), ...(args.delayMs !== undefined ? { minIntervalMs: args.delayMs } : {}) },
+      budget: { ...(args.maxPages !== undefined ? { maxPages: args.maxPages } : {}), ...(args.delayMs !== undefined ? { minIntervalMs: args.delayMs } : {}), ...(args.reusePages ? { reuseFreshMs: args.reusePages * 60_000 } : {}) },
       set: args.set,
       ...(args.baseline ? { baseline: path(args.baseline) } : {}),
       agentDocs: args.agentDocs,

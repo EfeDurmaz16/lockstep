@@ -29,7 +29,7 @@ export interface FetchedText {
 /** The narrow port the site reader depends on. Production builds it on RuntimeContext.http; the legacy shim builds it on a FetchLike. */
 export interface PageFetcher {
   get(url: string, options?: { accept?: string; maxBytes?: number }): Promise<FetchedText | { url: string; failed: string; status?: number }>;
-  stats(): { requests: number; notModified: number; bytes: number; failed: number; perHostPeak: number };
+  stats(): { requests: number; notModified: number; reused?: number; bytes: number; failed: number; perHostPeak: number };
 }
 
 /** robots.txt as read for one user agent. site/robots.ts parses it and re-exports this type. */
@@ -81,7 +81,7 @@ export const DEFAULT_CRAWL_BUDGET: Readonly<CrawlBudget> = Object.freeze({
 
 /** The defaults with `partial` laid over them, clamped: concurrency 1 to 4, pages 1 to 10,000, nothing negative. */
 export function crawlBudget(partial: Partial<CrawlBudget> = {}): CrawlBudget {
-  const pick = (key: keyof CrawlBudget): number => {
+  const pick = (key: Exclude<keyof CrawlBudget, "reuseFreshMs">): number => {
     const value = partial[key];
     return typeof value === "number" && Number.isFinite(value) ? value : DEFAULT_CRAWL_BUDGET[key];
   };
@@ -91,6 +91,7 @@ export function crawlBudget(partial: Partial<CrawlBudget> = {}): CrawlBudget {
     wallMs: Math.max(1, pick("wallMs")),
     perHostConcurrency: Math.max(1, Math.min(MAX_PER_HOST, Math.floor(pick("perHostConcurrency")))),
     minIntervalMs: Math.max(0, pick("minIntervalMs")),
+    ...(typeof partial.reuseFreshMs === "number" && partial.reuseFreshMs > 0 ? { reuseFreshMs: partial.reuseFreshMs } : {}),
   };
 }
 
@@ -139,7 +140,7 @@ export function createPageFetcher(ctx: RuntimeContext, store: FactStore, budget:
   const userAgent = `lockstep-docs/${ctx.version}`;
   const started = performance.now();
   const hosts = new Map<string, HostState>();
-  const counters = { requests: 0, notModified: 0, bytes: 0, failed: 0, perHostPeak: 0 };
+  const counters = { requests: 0, notModified: 0, reused: 0, bytes: 0, failed: 0, perHostPeak: 0 };
   let rules: Robots | undefined = robots;
   let stopped: CrawlStop | undefined;
 
@@ -189,11 +190,11 @@ export function createPageFetcher(ctx: RuntimeContext, store: FactStore, budget:
     state.rateLimitedInRow = 0;
   };
 
-  const readStore = (key: StoreKey): { page: StoredPage; etag?: string; fresh: boolean } | undefined => {
+  const readStore = (key: StoreKey): { page: StoredPage; etag?: string; fresh: boolean; storedAt: string } | undefined => {
     try {
       const known = store.get<StoredPage>(key);
       if (!known || known.failed) return undefined;
-      return { page: known.value, ...(known.etag !== undefined ? { etag: known.etag } : {}), fresh: known.fresh };
+      return { page: known.value, ...(known.etag !== undefined ? { etag: known.etag } : {}), fresh: known.fresh, storedAt: known.storedAt };
     } catch (error) {
       if (error instanceof OfflineMiss) return undefined;
       throw error;
@@ -308,6 +309,12 @@ export function createPageFetcher(ctx: RuntimeContext, store: FactStore, budget:
     if (rules && url.pathname !== "/robots.txt" && !robotsAllows(rules, url.pathname + url.search)) return fail(href, "robots");
     const known = readStore({ kind: "http", url: href });
     if (store.offline) return known ? fromStore(known.page, known.etag) : fail(href, "offline: not in the snapshot");
+    // A page stored less than budget.reuseFreshMs ago is used without asking the server again (a warm run).
+    const reuse = limits.reuseFreshMs ?? 0;
+    if (known?.fresh && reuse > 0 && ctx.now().getTime() - Date.parse(known.storedAt) < reuse) {
+      counters.reused += 1;
+      return fromStore(known.page, known.etag);
+    }
     if (stopped) return fail(href, `crawl stopped: ${stopped}`);
     const state = hostOf(url.host);
     await acquire(state);

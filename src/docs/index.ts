@@ -18,7 +18,7 @@ import { referenceFromSpec } from "../read/reference.js";
 import { specView, type SpecView } from "../read/spec-view.js";
 import type { RuntimeContext } from "../runtime/context.js";
 import type { FactStore } from "../org/store.js";
-import { memoryFactStore } from "../org/store.js";
+import { memoryFactStore, openFactStore } from "../org/store.js";
 import { applyBaseline, loadBaseline } from "../suppress/baseline.js";
 import type { SurfaceInventory } from "../surface-audit/types.js";
 import { triangulate, type Disagreement } from "../triangulate/blame.js";
@@ -417,7 +417,10 @@ async function checkInScratch(options: CheckDocsOptions, ctx: RuntimeContext, sc
   // Start a reader worker now, while the site and the spec load (the CLI warms one only for readsSource rows).
   // Small local sources are read in process (read/sized.ts), so a worker is warmed only for a large one.
   if (options.sdks.length || options.cli?.source) warmReaderFor([...options.sdks.map((raw) => ({ root: resolve(parseSdkRef(raw).path) })), ...(options.cli?.source ? [{ root: resolve(options.cli.source) }] : [])]);
-  const opened = await openSite(options.source, ctx, options.budget ? { budget: options.budget } : {});
+  // A crawled site's pages go to the workspace's page store, so the next run sends conditional GETs (and, with
+  // --reuse-pages, reads recent pages with no request at all).
+  const store = /^https?:\/\//i.test(options.source) ? openFactStore({ dir: join(ctx.workspace.root, "docs-pages"), now: () => ctx.now() }) : undefined;
+  const opened = await openSite(options.source, ctx, { ...(options.budget ? { budget: options.budget } : {}), ...(store ? { store } : {}) });
   const site = opened.site;
   if (options.siteOut) writeFileSync(options.siteOut, `${JSON.stringify(site, null, 2)}\n`);
   const notes: string[] = [];

@@ -227,6 +227,18 @@ describe("createPageFetcher", () => {
     expect(!isFetchFailure(cached) && cached.fromCache).toBe(true);
   });
 
+  it("with reuseFreshMs, a warm run reads recently stored pages with no request", async () => {
+    const server = await track(pagedSite(5, 0));
+    const store = memoryFactStore(now);
+    expect(await readAll(`${server.url}/docs/`, fetcherFor(store))).toBe(5);
+    const stored = server.exchanges().filter((exchange) => exchange.response?.status === 200).map((exchange) => exchange.request.path);
+    server.reset();
+    const warm = fetcherFor(store, { reuseFreshMs: 60_000 });
+    expect(await readAll(`${server.url}/docs/`, warm)).toBe(5);
+    expect(server.exchanges().filter((exchange) => stored.includes(exchange.request.path))).toEqual([]);
+    expect(warm.stats()).toMatchObject({ reused: stored.length, notModified: 0 });
+  });
+
   it("waits once on Retry-After and retries once", async () => {
     let calls = 0;
     const server = await track(

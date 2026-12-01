@@ -43,6 +43,7 @@ a spec, an SDK, or a CLI source.
 | `--strict` | Fail on low findings too. |
 | `--baseline file` | Suppress findings listed in a `lockstep-baseline.json`. |
 | `--max-pages N`, `--delay-ms N` | Crawl limits for a URL source. Defaults: 2,000 pages (at most 10,000), no pause beyond `Crawl-delay`. |
+| `--reuse-pages MINUTES` | A crawled page is kept in the cache folder. The next run sends a conditional GET for it; with this flag, a page stored less than MINUTES ago is read with no request. Default: every page is asked for again. |
 | `--site-out file` | Write the site manifest (pages, specs found, pages skipped and why) as JSON. |
 | `--no-agent-docs` | Skip the `llms.txt`, markdown twin and advertised spec checks. |
 | `--write`, `--patch file` | Apply the fixes blamed on the docs to local files, or write them as a unified diff. |

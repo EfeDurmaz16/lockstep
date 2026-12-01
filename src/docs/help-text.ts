@@ -2,13 +2,15 @@
 export const DOCS_CHECK_HELP = `lockstep docs-check <docs-dir|file|url> [--spec file|url]... [--sdk [lang:]dir]... [--cli name [--cli-source dir]]
                    [--host api.example.com]... [--execute | --base-url url] [--run] [--set name=value]...
                    [--format text|json|markdown|github] [--out report.json] [--strict] [--baseline file]
-                   [--max-pages N] [--delay-ms N] [--site-out manifest.json] [--no-agent-docs] [--write | --patch file]
+                   [--max-pages N] [--delay-ms N] [--reuse-pages MINUTES] [--site-out manifest.json] [--no-agent-docs] [--write | --patch file]
 
 Find docs examples that no longer match the API, the spec, the SDKs or the CLI.
 
 Reads Markdown, MDX and HTML from a folder or one file, or crawls a public docs
 URL: same origin and path prefix, robots.txt obeyed, llms.txt and sitemaps
 preferred, at most 4 requests at a time per host, 2,000 pages unless --max-pages.
+Pages are kept in the cache folder; the next run asks with a conditional GET, and
+--reuse-pages MINUTES reads pages stored less than that long ago with no request.
 
 Each code block is classified (API call, install line, app code, response
 sample), lowered to the request or SDK call it makes, bound to an operation,

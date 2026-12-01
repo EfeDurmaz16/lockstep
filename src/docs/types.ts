@@ -47,6 +47,8 @@ export interface CrawlBudget {
   perHostConcurrency: number;
   /** Default 0; robots Crawl-delay overrides it upward. */
   minIntervalMs: number;
+  /** A stored page younger than this is used with no request (a warm run). Default 0: every page is revalidated. */
+  reuseFreshMs?: number;
 }
 
 export interface SiteManifest {
