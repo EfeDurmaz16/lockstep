@@ -131,6 +131,11 @@ describe("argument claims (fix-review: path ids and GET arguments were claimed a
     expect(argumentClaims("PATCH /automations/{id}", hole("params", ["automation_id"]), ["automation_id", "name"], undefined)).toEqual([{ aspect: "body-field", wire: "name" }]);
     expect(argumentClaims("POST /domains/{id}/verify", hole("domain_id"), ["domain_id"], undefined)).toEqual([]);
   });
+  it("an opaque body says no wire name in an object-style SDK, and keeps the key in a dict-style one", () => {
+    const opaque = { ...bare, routes: [{ request: "r", site: { file: "f", line: 1 }, shape: "POST /contacts/imports", path: "/contacts/imports", holes: [], body: { kind: "opaque", ref: { index: 0, name: "payload" } }, via: [] }] } as SdkModel["methods"][number];
+    expect(argumentClaims("POST /contacts/imports", opaque, ["columnMap"], undefined)).toEqual([]);
+    expect(argumentClaims("POST /contacts/imports", opaque, ["column_map"], undefined, { keysAsGiven: true })).toEqual([{ aspect: "body-field", wire: "column_map" }]);
+  });
   it("a POST argument with no binding is still a body-field claim", () => {
     expect(argumentClaims("POST /emails", bare, ["subject"], undefined)).toEqual([{ aspect: "body-field", wire: "subject" }]);
   });
