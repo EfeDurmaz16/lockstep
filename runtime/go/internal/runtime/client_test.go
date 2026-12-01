@@ -96,7 +96,7 @@ func TestCallBuildsTheRequestFromTheDescriptor(t *testing.T) {
 	if req.Path != "/v1/items/a%2Fb%20c" {
 		t.Fatalf("path %s", req.Path)
 	}
-	for _, part := range []string{"tags=x", "tags=y", "ids=1%2C2", "colors=red%7Cblue", "filter%5Bstatus%5D=open", "kind=fixed", "limit=0"} {
+	for _, part := range []string{"tags=x", "tags=y", "ids=1,2", "colors=red%7Cblue", "filter%5Bstatus%5D=open", "kind=fixed", "limit=0"} {
 		if !strings.Contains(req.RawQuery, part) {
 			t.Fatalf("query %s lacks %s", req.RawQuery, part)
 		}

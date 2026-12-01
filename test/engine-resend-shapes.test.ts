@@ -2,12 +2,16 @@
 // through the built CLI against the engine's own HTTP stand-in on every subject:
 // - an after-id list (`after` + `has_more`, items whose id has one example value): the scripted pages
 //   must continue at each page's last item id, so a correct pager is not stopped by "repeated page";
+// - a form array with explode false (`folders=inbox,sent`): the items are joined by a literal comma,
+//   the delimiter the document declares; an encoded comma (%2C) is a comma inside one item.
 // Needs a built dist, uv and go for the six-subject run.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Verdict } from "../src/verdict/types.js";
 import { lockstep, sandbox, type CliResult, type Sandbox } from "./fixtures/engine/cli.js";
+
+const gatingOf = (verdict: Verdict) => verdict.findings.filter((finding) => verdict.gating.includes(finding.fingerprint));
 
 const SPEC = `openapi: 3.1.0
 info: { title: Mailer, version: 1.0.0 }
@@ -90,5 +94,16 @@ describe("lockstep check on a fresh kit of Resend's list shapes", () => {
     // The page walk was run, not refused: the list is proven on every subject that implements it.
     const row = verdict.operations.find((one) => one.operation === "GET /emails")!;
     expect(row.subjects.filter((cell) => cell.status !== "not-implemented" && cell.status !== "proven").map((cell) => `${cell.subject} ${cell.status} ${cell.reason ?? ""}`)).toEqual([]);
+  });
+
+  it("a form array with explode false is sent comma-joined and read as its items on every subject", () => {
+    const verdict = run.json<Verdict>();
+    expect(verdict.findings.filter((finding) => finding.operationKey === "GET /threads").map((finding) => `${finding.code} ${finding.subject}: ${finding.claim}`)).toEqual([]);
+  });
+
+  it("nothing fails the run", () => {
+    const verdict = run.json<Verdict>();
+    expect(gatingOf(verdict).map((finding) => `${finding.code} ${finding.subject} ${finding.operationKey}`)).toEqual([]);
+    expect(run.status, run.stderr).toBe(0);
   });
 });

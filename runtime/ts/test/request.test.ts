@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { OperationDescriptor } from "../src/descriptor.ts";
 import { ValidationError } from "../src/errors.ts";
-import { acceptOf, encodeBody, fillPath, pathSegment, queryPairs, simpleValue, splitInput } from "../src/request.ts";
+import { acceptOf, commaItems, encodeBody, encodeQuery, fillPath, pathSegment, queryPairs, simpleValue, splitInput } from "../src/request.ts";
 
 const search = {
   id: "search.list", key: "GET /v1/search", method: "get", path: "/v1/search/{scope}", retry: "safe", response: { kind: "json" },
@@ -20,6 +20,18 @@ test("path: each value is one encoded segment; empty, dot and dot-dot (plain or 
   assert.equal(fillPath("/v1/files/{name}/content", { name: "a/b c?d#é" }), "/v1/files/a%2Fb%20c%3Fd%23%C3%A9/content");
   assert.equal(pathSegment("../admin", "id"), "..%2Fadmin");
   for (const value of ["", ".", "..", "%2e%2e", "%2E.", "%2e", undefined, null]) assert.throws(() => pathSegment(value, "id"), ValidationError, String(value));
+});
+
+test("query wire: a form array with explode false keeps its delimiting commas literal, a comma inside an item encoded", () => {
+  const items = commaItems(["a b", "c,d"], "form", false)!;
+  assert.deepEqual(items, ["a b", "c,d"]);
+  assert.equal(encodeQuery([["q", "a b,c,d"], ["x", "1,2"]], { q: items }), "q=a+b,c%2Cd&x=1%2C2");
+  assert.equal(encodeQuery([["f", "s,o"]], { f: commaItems({ s: "o" }, "form", false)! }), "f=s,o");
+  // A value replaced after the split (a default or dispatch query of the same name) is not the joined one: encoded whole.
+  assert.equal(encodeQuery([["q", "a,b"]], { q: ["a", "c"] }), "q=a%2Cb");
+  assert.equal(commaItems(["a"], "form", true), undefined);
+  assert.equal(commaItems(["a"], "pipeDelimited", false), undefined);
+  assert.equal(encodeQuery([["n", "x y!'()~*"]]), new URLSearchParams([["n", "x y!'()~*"]]).toString());
 });
 
 test("query: styles, explode, 0 and false sent, undefined and null not, empty array nothing", () => {
