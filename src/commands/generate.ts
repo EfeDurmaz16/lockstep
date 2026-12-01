@@ -3,7 +3,7 @@ import { graphOfView } from "../graph/legacy.js";
 import { join } from "node:path";
 import { beginGoGate, reportGoGateResult } from "../go/gate.js";
 import { ledgerCounts } from "../client/ledger.js";
-import { applyKit, conflictLines, customSummary } from "../kit/apply.js";
+import { applyKit, applyLines, conflictLines, customSummary } from "../kit/apply.js";
 import { isStatePath } from "../kit/ownership.js";
 import { generateKit, StrictError } from "../kit/generate.js";
 import { exitAfterOutput } from "./exit.js";
@@ -58,22 +58,19 @@ async function generateAndWrite(argv: string[], runtime: CommandContext["runtime
   }
   const dryRun = argv.includes("--dry-run");
   const result = await applyKit(kit, out, runtime, { pristine: argv.includes("--pristine"), dryRun, ...(inputs.project ? { project: inputs.project } : {}) });
-  const kitPaths = result.outcomes.filter((row) => row.result !== "removed" && row.result !== "kept-orphan").length;
-  const writes = new Set(result.written);
-  const changed = result.outcomes.filter((row) => writes.has(row.path)).length;
   if (dryRun) {
     process.stdout.write(`dry run: would write ${result.written.length} files and remove ${result.removed.length} in ${out}\n`);
     for (const path of result.written) process.stdout.write(`  write  ${path}\n`);
     for (const path of result.removed) process.stdout.write(`  remove ${path}\n`);
+    const summary = customSummary(result);
+    if (summary) process.stdout.write(`${summary}\n`);
+    for (const line of conflictLines(result)) process.stdout.write(`${line}\n`);
   } else {
-    process.stdout.write(`wrote ${kitPaths} files to ${out}${kitPaths - changed ? ` (${kitPaths - changed} unchanged)` : ""}\n`);
-    const retired = result.removed.filter((path) => !isStatePath(path));
-    if (retired.length) process.stdout.write(`removed ${retired.length} file${retired.length === 1 ? "" : "s"} the generator no longer writes: ${retired.join(", ")}\n`);
-    if (argv.includes("--pristine") && result.removed.some(isStatePath)) process.stdout.write("--pristine: dropped every sealed edit and custom delete\n");
+    const [wrote, ...rest] = applyLines(result, out);
+    process.stdout.write(`${wrote}\n`);
+    if (argv.includes("--pristine") && result.removed.some(isStatePath)) rest.splice(rest[0]?.startsWith("removed ") ? 1 : 0, 0, "--pristine: dropped every sealed edit and custom delete");
+    for (const line of rest) process.stdout.write(`${line}\n`);
   }
-  const summary = customSummary(result);
-  if (summary) process.stdout.write(`${summary}\n`);
-  for (const line of conflictLines(result)) process.stdout.write(`${line}\n`);
   for (const line of ledgerCounts(kit.ledger)) process.stdout.write(`ledger ${line}\n`);
   for (const line of fidelityLines(view)) process.stdout.write(`${line}\n`);
   for (const notice of kit.notices) process.stderr.write(`${notice}\n`);

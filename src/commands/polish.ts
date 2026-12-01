@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { graphOfView } from "../graph/legacy.js";
-import { generateKit, writeKit } from "../kit/generate.js";
+import { applyKit, applyLines } from "../kit/apply.js";
+import { generateKit } from "../kit/generate.js";
 import { collectVendorPhrases, formatPolishReview, polishApi } from "../polish.js";
 import { packageRoot } from "../project.js";
 import { arg } from "./flags.js";
@@ -9,7 +10,7 @@ import type { CommandContext } from "./registry.js";
 import { commandGeneration, generateOutOf, projectOf, sources, specFrom } from "./shared.js";
 import { exitAfterOutput } from "./exit.js";
 
-export async function run({ argv }: CommandContext): Promise<void> {
+export async function run({ argv, runtime }: CommandContext): Promise<void> {
   const project = projectOf(argv);
   const file = specFrom(argv, project);
   const out = generateOutOf(argv, project);
@@ -34,7 +35,9 @@ export async function run({ argv }: CommandContext): Promise<void> {
   for (const note of inputs.lockNotes) process.stderr.write(`${note}\n`);
   // The polished lock replaces the kit's; every other input is the one generate resolves.
   const kit = generateKit(graphOfView(view), { ...inputs, lock: result.lock }, loaded);
-  const { written, skipped } = writeKit(kit, out);
+  // applyKit, not a plain write: a sealed hand edit is kept (or merged) here exactly as generate keeps it.
+  const applied = await applyKit(kit, out, runtime, inputs.project ? { project: inputs.project } : {});
   process.stdout.write(formatPolishReview(result, argv.includes("--review") ? inputs.lock : undefined));
-  process.stdout.write(`wrote ${written.length + skipped.length} files to ${out}${skipped.length ? ` (${skipped.length} unchanged)` : ""}\n`);
+  for (const line of applyLines(applied, out)) process.stdout.write(`${line}\n`);
+  if (applied.conflicts.length) return exitAfterOutput(1);
 }

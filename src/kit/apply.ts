@@ -16,7 +16,7 @@ import { atomicWriteGenerated, ensureSafeDirectory } from "../safe-write.js";
 import { kitFiles, type GeneratedKit } from "./generate.js";
 import { ARTIFACT_MANIFEST_FILE, parseArtifactManifestJson, readArtifactManifest } from "./manifest.js";
 import { gitMergeFile, mergeKit, type MergeOutcome, type MergePlan, type ThreeWay } from "./merge.js";
-import { CUSTOM_FILE, formatSeal, ownershipOf, PRISTINE_DIR, readSeal } from "./ownership.js";
+import { CUSTOM_FILE, formatSeal, isStatePath, ownershipOf, PRISTINE_DIR, readSeal } from "./ownership.js";
 import { gitReaderFor } from "./pristine.js";
 import { treeOfDir, treeOfFiles } from "./tree.js";
 
@@ -122,6 +122,24 @@ export function customSummary(result: ApplyResult): string | undefined {
   const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
   const kept = `kept ${plural(result.kept.length, "custom edit")}${result.kept.length ? ` (${result.kept.join(", ")})` : ""}`;
   return `${kept}, ${plural(deletes.length, "custom delete")}, ${plural(result.conflicts.length, "conflict")}`;
+}
+
+/**
+ * The lines every kit writer prints after applyKit: what was written, the retired files removed, the kept
+ * hand edits, and one line per conflict. generate, polish, upgrade and `lockstep <spec>` all print these, so
+ * a sealed edit is never kept by one writer and silently dropped by another.
+ */
+export function applyLines(result: ApplyResult, outDir: string): string[] {
+  const kitPaths = result.outcomes.filter((row) => row.result !== "removed" && row.result !== "kept-orphan").length;
+  const writes = new Set(result.written);
+  const changed = result.outcomes.filter((row) => writes.has(row.path)).length;
+  const lines = [`wrote ${kitPaths} files to ${outDir}${kitPaths - changed ? ` (${kitPaths - changed} unchanged)` : ""}`];
+  const retired = result.removed.filter((path) => !isStatePath(path));
+  if (retired.length) lines.push(`removed ${retired.length} file${retired.length === 1 ? "" : "s"} the generator no longer writes: ${retired.join(", ")}`);
+  const summary = customSummary(result);
+  if (summary) lines.push(summary);
+  lines.push(...conflictLines(result));
+  return lines;
 }
 
 /** One line per conflict: the path and what to do. */
