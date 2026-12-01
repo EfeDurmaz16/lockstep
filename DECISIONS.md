@@ -1931,7 +1931,7 @@ What would flip it: the docs model gaining table and list endpoint mentions; the
 
 `src/cli.ts` calls `module.enableCompileCache()` before it loads a command, as `tsc` and the reader's worker (`src/read/isolate.ts`) already do. A warm start then reads compiled code for the TypeScript compiler (9 MB) and the command's modules instead of compiling them again: on docs-check over the v1 fixture, 438 to 365 ms with two SDKs and 251 to 188 ms with the spec alone (medians of 10 paired runs, 2026-12-01).
 
-The cache lives under the OS temp folder (or `NODE_COMPILE_CACHE`). Node checks every entry against its source, so an upgrade or an edited module recompiles. It holds compiled JavaScript of Lockstep and its dependencies, never a spec, a token or user data. A folder that cannot be written, or a Node without the API, only means no cache.
+The cache lives under the Lockstep cache root, `~/.cache/lockstep/node-compile-cache`, not the OS temp folder: commands promise to leave nothing in TMPDIR, and the engine tests check that. Node checks every entry against its source, so an upgrade or an edited module recompiles. It holds compiled JavaScript of Lockstep and its dependencies, never a spec, a token or user data. A folder that cannot be written, or a Node without the API, only means no cache.
 
 ## `check --published`: how a published SDK is bound, and what the cross-SDK table counts as a difference (2026-12-01)
 
